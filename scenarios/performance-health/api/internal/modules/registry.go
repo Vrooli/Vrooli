@@ -34,6 +34,7 @@ import (
 	trendH "performance-health/handlers/trend"
 	validationH "performance-health/handlers/validation"
 	localdb "performance-health/internal/database"
+	"performance-health/internal/packaged"
 
 	analysisv1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/analysis"
 	auditv1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/audit"
@@ -41,6 +42,7 @@ import (
 	budgetsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/budgets"
 	fleetv1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/fleet"
 	lighthousev1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/lighthouse"
+	packagedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/packaged"
 	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/readiness"
 	startupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/startup"
 	sweepv1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/sweep"
@@ -61,6 +63,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, budgetsH.Endpoints...)
 	out = append(out, fleetH.Endpoints...)
 	out = append(out, lighthouseH.Endpoints...)
+	out = append(out, packaged.Endpoints...)
 	out = append(out, startupH.Endpoints...)
 	out = append(out, sweepH.Endpoints...)
 	out = append(out, trendH.Endpoints...)
@@ -100,6 +103,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "budgets", File: budgetsv1.File_performance_health_v1_budgets_budgets_proto},
 		{Module: "fleet", File: fleetv1.File_performance_health_v1_fleet_fleet_proto},
 		{Module: "lighthouse", File: lighthousev1.File_performance_health_v1_lighthouse_lighthouse_proto},
+		{Module: "packaged", File: packagedv1.File_performance_health_v1_packaged_packaged_proto},
 		{Module: "startup", File: startupv1.File_performance_health_v1_startup_startup_proto},
 		{Module: "sweep", File: sweepv1.File_performance_health_v1_sweep_sweep_proto},
 		{Module: "trend", File: trendv1.File_performance_health_v1_trend_trend_proto},

@@ -37,7 +37,7 @@
   "runnability": {
     "needsUI": true,
     "requiredResources": [
-      "browser-automation-studio"
+      "device-control"
     ]
   },
   "docs": {
@@ -225,8 +225,8 @@
             "id": "L1",
             "name": "Runtime foundation",
             "status_label": "Foundation",
-            "description": "The UI can be driven in a browser when BAS and the target are available.",
-            "capability_summary": "The UI can be driven in a browser when BAS and the target are available.",
+            "description": "The UI can be driven in a browser when Device Control and the target are available.",
+            "capability_summary": "The UI can be driven in a browser when Device Control and the target are available.",
             "next_unlock": "A successful iframe handshake and basic render."
           },
           {
@@ -1220,7 +1220,7 @@
         "severity_default": "SEVERITY_INFO",
         "recommended_skill_ids": [
           "ui-health",
-          "browser-automation-studio"
+          "device-control"
         ],
         "clean_requirement": "required"
       },

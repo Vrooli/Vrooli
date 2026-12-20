@@ -112,11 +112,11 @@ func TestEvidenceProducerDeclarationAndSafeResolution(t *testing.T) {
 }
 
 func TestProducerOnlyDeclarationDoesNotBecomeValidationPhase(t *testing.T) {
-	root, paths := writeSchemaFixtureDescriptors(t, map[string]string{"browser-automation-studio": `{
+	root, paths := writeSchemaFixtureDescriptors(t, map[string]string{"device-control": `{
   "$schema":"https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
   "schemaVersion":"1.0.0",
-  "scenario":"browser-automation-studio",
-  "evidenceProducers":{"evidence-completeness":{"argv":["node","api/cmd/evidence-completeness-cohort/qualification.mjs","{output_dir}"],"workingDirectory":".","timeout":"10m","maximumOutputBytes":16777216}}
+  "scenario":"device-control",
+  "evidenceProducers":{"evidence-completeness":{"argv":["node","browser/cmd/evidence-completeness-cohort/qualification.mjs","{output_dir}"],"workingDirectory":".","timeout":"10m","maximumOutputBytes":16777216}}
 }`})
 	loaded := Load(LoadOptions{RepoRoot: root, Paths: paths})
 	if err := loaded.Err(); err != nil {
@@ -128,7 +128,7 @@ func TestProducerOnlyDeclarationDoesNotBecomeValidationPhase(t *testing.T) {
 	if len(loaded.ProducerDeclarations) != 1 || loaded.ProducerDeclarations[0].ProducerOnly != true {
 		t.Fatalf("producer-only declaration projection = %+v", loaded.ProducerDeclarations)
 	}
-	resolved, err := loaded.ProducerDeclarations[0].ResolveEvidenceProducer(filepath.Join(root, "scenarios", "browser-automation-studio"), "evidence-completeness", "run-1")
+	resolved, err := loaded.ProducerDeclarations[0].ResolveEvidenceProducer(filepath.Join(root, "scenarios", "device-control"), "evidence-completeness", "run-1")
 	if err != nil {
 		t.Fatalf("resolve producer-only declaration: %v", err)
 	}
@@ -138,10 +138,10 @@ func TestProducerOnlyDeclarationDoesNotBecomeValidationPhase(t *testing.T) {
 }
 
 func TestProducerOnlyDeclarationRejectsPartialPhaseFields(t *testing.T) {
-	root, paths := writeSchemaFixtureDescriptors(t, map[string]string{"browser-automation-studio": `{
+	root, paths := writeSchemaFixtureDescriptors(t, map[string]string{"device-control": `{
   "$schema":"https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
   "schemaVersion":"1.0.0",
-  "scenario":"browser-automation-studio",
+  "scenario":"device-control",
   "phase":"evidence-completeness",
   "evidenceProducers":{"evidence-completeness":{"argv":["true"],"workingDirectory":".","timeout":"1m","maximumOutputBytes":1024}}
 }`})
@@ -152,10 +152,10 @@ func TestProducerOnlyDeclarationRejectsPartialPhaseFields(t *testing.T) {
 }
 
 func TestProducerOnlyDeclarationRequiresCanonicalSchema(t *testing.T) {
-	path := writeDescriptor(t, "browser-automation-studio", `{
+	path := writeDescriptor(t, "device-control", `{
   "$schema":"https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
   "schemaVersion":"1.0.0",
-  "scenario":"browser-automation-studio",
+  "scenario":"device-control",
   "evidenceProducers":{"evidence-completeness":{"argv":["true"],"workingDirectory":".","timeout":"1m","maximumOutputBytes":1024}}
 }`)
 	loaded := Load(LoadOptions{Paths: []string{path}})
@@ -165,19 +165,19 @@ func TestProducerOnlyDeclarationRequiresCanonicalSchema(t *testing.T) {
 }
 
 func TestLoadRejectsDuplicateProducerAcrossDescriptorShapes(t *testing.T) {
-	phaseBody := strings.Replace(validDescriptor("browser-automation-studio", "contracts"),
+	phaseBody := strings.Replace(validDescriptor("device-control", "contracts"),
 		`"validation":{"contract":"scenario-validation/v1","includeExecution":true}`,
 		`"validation":{"contract":"scenario-validation/v1","includeExecution":true},"evidenceProducers":{"evidence-completeness":{"argv":["node","qualification.mjs"],"workingDirectory":".","timeout":"1m","maximumOutputBytes":1024}}`, 1)
 	phaseBody = strings.Replace(phaseBody, "{\n  \"schemaVersion\"", "{\n  \"$schema\":\"https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json\",\n  \"schemaVersion\"", 1)
 	producerBody := `{
   "$schema":"https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
   "schemaVersion":"1.0.0",
-  "scenario":"browser-automation-studio",
+  "scenario":"device-control",
   "evidenceProducers":{"evidence-completeness":{"argv":["node","qualification.mjs"],"workingDirectory":".","timeout":"1m","maximumOutputBytes":1024}}
 }`
 	root, paths := writeSchemaFixtureDescriptors(t, map[string]string{
-		"browser-automation-studio/test-genie-phase.json":    phaseBody,
-		"browser-automation-studio/test-genie-producer.json": producerBody,
+		"device-control/test-genie-phase.json":    phaseBody,
+		"device-control/test-genie-producer.json": producerBody,
 	})
 	loaded := Load(LoadOptions{RepoRoot: root, Paths: paths})
 	if !hasDiagnostic(loaded.Diagnostics, "duplicate_evidence_producer") {

@@ -195,7 +195,18 @@ export function ExecutionForm({ scenarioOptions: _scenarioOptions, datalistId, s
           Reset
         </Button>
       </div>
-      <Form className="mt-6 space-y-4" onSubmit={handleSubmit} aria-label="Run Test Genie execution" idleStatus="Ready to run">
+      <Form
+        className="mt-6"
+        onSubmit={handleSubmit}
+        aria-label="Run Test Genie execution"
+        idleStatus={isStreaming ? "Running tests" : "Ready to run"}
+        footer={
+          <Button type="submit" disabled={isStreaming} data-testid={selectors.forms.submitExecution}>
+            {isStreaming ? "Streaming..." : "Run tests"}
+            <ArrowUpRight className="ml-2 h-4 w-4" />
+          </Button>
+        }
+      >
         {!scenarioName && (
           <label className="block text-sm">
             <span className="text-slate-300">Target</span>
@@ -334,15 +345,6 @@ export function ExecutionForm({ scenarioOptions: _scenarioOptions, datalistId, s
           )}
         </div>
 
-        <Button
-          className="w-full"
-          type="submit"
-          disabled={isStreaming}
-          data-testid={selectors.forms.submitExecution}
-        >
-          {isStreaming ? "Streaming..." : "Run tests"}
-          <ArrowUpRight className="ml-2 h-4 w-4" />
-        </Button>
         {executionFeedback && (
           <p
             className={cn(
@@ -358,42 +360,42 @@ export function ExecutionForm({ scenarioOptions: _scenarioOptions, datalistId, s
           </p>
         )}
 
-        {logTitle && (
-          <div className="rounded-xl border border-white/10 bg-black/40 p-4">
-            <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-[0.2em] text-slate-400">
-              <span>{logTitle}</span>
-              <span className={cn(
-                "font-semibold",
-                streamStatus === "streaming" ? "text-emerald-300" : streamStatus === "error" ? "text-red-300" : "text-slate-300"
-              )}>
-                {streamStatus === "streaming" ? "Streaming" : streamStatus === "error" ? "Error" : "Complete"}
-              </span>
-            </div>
-            <div
-              ref={logContainerRef}
-              onScroll={handleLogScroll}
-              className="max-h-64 space-y-1 overflow-y-auto rounded-lg bg-black/60 p-3 font-mono text-xs text-slate-100"
-            >
-              {logs.length === 0 && (
-                <p className="text-slate-500">{streamStatus === "streaming" ? "Waiting for output..." : "No output"}</p>
-              )}
-              {logs.map((log) => (
-                <div
-                  key={log.id}
-                  className={cn(
-                    "flex gap-2",
-                    log.level === "error" ? "text-red-300" : "text-slate-100"
-                  )}
-                >
-                  {log.timestamp && <span className="text-slate-500">{log.timestamp}</span>}
-                  {log.phase && <span className="text-cyan-300">[{log.phase}]</span>}
-                  <span className="flex-1">{log.message}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </Form>
+      {logTitle && (
+        <div className="rounded-xl border border-white/10 bg-black/40 p-4">
+          <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-[0.2em] text-slate-400">
+            <span>{logTitle}</span>
+            <span className={cn(
+              "font-semibold",
+              streamStatus === "streaming" ? "text-emerald-300" : streamStatus === "error" ? "text-red-300" : "text-slate-300"
+            )}>
+              {streamStatus === "streaming" ? "Streaming" : streamStatus === "error" ? "Error" : "Complete"}
+            </span>
+          </div>
+          <div
+            ref={logContainerRef}
+            onScroll={handleLogScroll}
+            className="max-h-64 space-y-1 overflow-y-auto rounded-lg bg-black/60 p-3 font-mono text-xs text-slate-100"
+          >
+            {logs.length === 0 && (
+              <p className="text-slate-500">{streamStatus === "streaming" ? "Waiting for output..." : "No output"}</p>
+            )}
+            {logs.map((log) => (
+              <div
+                key={log.id}
+                className={cn(
+                  "flex gap-2",
+                  log.level === "error" ? "text-red-300" : "text-slate-100"
+                )}
+              >
+                {log.timestamp && <span className="text-slate-500">{log.timestamp}</span>}
+                {log.phase && <span className="text-cyan-300">[{log.phase}]</span>}
+                <span className="flex-1">{log.message}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

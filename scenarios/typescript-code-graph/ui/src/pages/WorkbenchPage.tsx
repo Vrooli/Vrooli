@@ -5,9 +5,9 @@ import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { EmptyState } from "../components/EmptyState";
-import { ErrorState } from "../components/ErrorState";
-import { LoadingState } from "../components/LoadingState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { SidecarStatusPanel } from "../features/health/SidecarStatusPanel";
 import { useExtract } from "../features/explorer/controllers/useExtract";
@@ -138,6 +138,7 @@ export function WorkbenchPage() {
           <EmptyState
             title={t(strings.workbench.status.idleTitle)}
             description={t(strings.workbench.status.idleDescription)}
+            density="compact"
           />
         </div>
       ) : extract.isPending ? (

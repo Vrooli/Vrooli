@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"test-genie/internal/orchestrator/providerreadiness"
 	sharedartifacts "test-genie/internal/shared/artifacts"
 	sharedruns "test-genie/internal/shared/runs"
+	"test-genie/internal/testsqlite"
 
 	"github.com/vrooli/freshness-go/treedigest"
 
@@ -173,6 +175,250 @@ func TestListAndGetRun(t *testing.T) {
 	// Missing run → NotFound.
 	if _, err := svc.GetRun(context.Background(), connect.NewRequest(&runspb.GetRunRequest{Target: "demo", RunId: "nope"})); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("expected NotFound, got %v", err)
+	}
+}
+
+func TestListRunsBoundedPagesAreSnapshotPinnedAndNewestFirst(t *testing.T) {
+	svc, root := newTestService(t)
+	started := time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC)
+	for index, id := range []string{"r1", "r2", "r3"} {
+		seedRecord(t, root, sharedruns.RunRecord{
+			RunID: id, Scenario: "demo", StartedAt: started.Add(time.Duration(index) * time.Minute),
+			Status: sharedruns.StatusFailed,
+		})
+	}
+
+	first, err := svc.ListRuns(context.Background(), connect.NewRequest(&runspb.ListRunsRequest{
+		Target: "demo", Status: "failed", PageSize: 2,
+	}))
+	if err != nil {
+		t.Fatalf("ListRuns first page: %v", err)
+	}
+	if got := []string{first.Msg.GetRuns()[0].GetRunId(), first.Msg.GetRuns()[1].GetRunId()}; got[0] != "r3" || got[1] != "r2" {
+		t.Fatalf("first page IDs = %v, want [r3 r2]", got)
+	}
+	if first.Msg.GetNextCursor() != "r2" || first.Msg.GetSnapshotFingerprint() == "" {
+		t.Fatalf("first page continuation = (%q, %q), want cursor r2 and fingerprint", first.Msg.GetNextCursor(), first.Msg.GetSnapshotFingerprint())
+	}
+
+	second, err := svc.ListRuns(context.Background(), connect.NewRequest(&runspb.ListRunsRequest{
+		Target: "demo", Status: "failed", PageSize: 2, Cursor: first.Msg.GetNextCursor(),
+		SnapshotFingerprint: first.Msg.GetSnapshotFingerprint(),
+	}))
+	if err != nil {
+		t.Fatalf("ListRuns second page: %v", err)
+	}
+	if len(second.Msg.GetRuns()) != 1 || second.Msg.GetRuns()[0].GetRunId() != "r1" || second.Msg.GetNextCursor() != "" {
+		t.Fatalf("second page = (%v, %q), want [r1] and no cursor", second.Msg.GetRuns(), second.Msg.GetNextCursor())
+	}
+}
+
+func TestListRunsRejectsSnapshotDriftDuringPagination(t *testing.T) {
+	svc, root := newTestService(t)
+	started := time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC)
+	for index, id := range []string{"r1", "r2"} {
+		seedRecord(t, root, sharedruns.RunRecord{
+			RunID: id, Scenario: "demo", StartedAt: started.Add(time.Duration(index) * time.Minute),
+			Status: sharedruns.StatusFailed,
+		})
+	}
+	first, err := svc.ListRuns(context.Background(), connect.NewRequest(&runspb.ListRunsRequest{Target: "demo", Status: "failed", PageSize: 1}))
+	if err != nil {
+		t.Fatalf("ListRuns first page: %v", err)
+	}
+	seedRecord(t, root, sharedruns.RunRecord{
+		RunID: "r3", Scenario: "demo", StartedAt: started.Add(2 * time.Minute), Status: sharedruns.StatusFailed,
+	})
+	_, err = svc.ListRuns(context.Background(), connect.NewRequest(&runspb.ListRunsRequest{
+		Target: "demo", Status: "failed", PageSize: 1,
+		Cursor: first.Msg.GetNextCursor(), SnapshotFingerprint: first.Msg.GetSnapshotFingerprint(),
+	}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("ListRuns after index drift code = %v, want FailedPrecondition (err %v)", connect.CodeOf(err), err)
+	}
+}
+
+func TestListRunsBoundsAndValidatesPaginationArguments(t *testing.T) {
+	svc, _ := newTestService(t)
+	for _, req := range []*runspb.ListRunsRequest{
+		{Target: "demo", PageSize: 1001},
+		{Target: "demo", PageSize: 1, Limit: 1},
+		{Target: "demo", Cursor: "r1"},
+		{Target: "demo", PageSize: 1, Cursor: "r1", SnapshotFingerprint: "   "},
+		{Target: "demo", PageSize: 1, Cursor: "missing", SnapshotFingerprint: "unused"},
+	} {
+		_, err := svc.ListRuns(context.Background(), connect.NewRequest(req))
+		if err == nil || connect.CodeOf(err) != connect.CodeInvalidArgument && connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Errorf("ListRuns(%+v) error = %v, want argument or cursor error", req, err)
+		}
+	}
+}
+
+func TestListDeletedRunsRejectsWhitespaceSnapshotWithCursor(t *testing.T) {
+	svc, root := newTestService(t)
+	seedRecord(t, root, sharedruns.RunRecord{RunID: "gone", Scenario: "demo", StartedAt: time.Now().UTC(), Status: sharedruns.StatusFailed})
+	if _, err := svc.DeleteRun(context.Background(), connect.NewRequest(&runspb.DeleteRunRequest{Target: "demo", RunId: "gone"})); err != nil {
+		t.Fatalf("DeleteRun: %v", err)
+	}
+	for _, snapshot := range []string{"", "   "} {
+		_, err := svc.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{
+			Target: "demo", PageSize: 1, Cursor: "gone", SnapshotFingerprint: snapshot,
+		}))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("ListDeletedRuns with snapshot %q code=%v err=%v, want InvalidArgument", snapshot, connect.CodeOf(err), err)
+		}
+	}
+}
+
+func TestListDeletedRunsIsBoundedAndSeparateFromActiveRuns(t *testing.T) {
+	svc, root := newTestService(t)
+	started := time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC)
+	for index, id := range []string{"gone-1", "gone-2", "retained"} {
+		seedRecord(t, root, sharedruns.RunRecord{RunID: id, Scenario: "demo", StartedAt: started.Add(time.Duration(index) * time.Minute), Status: sharedruns.StatusFailed})
+	}
+	for _, id := range []string{"gone-2", "gone-1"} {
+		if _, err := svc.DeleteRun(context.Background(), connect.NewRequest(&runspb.DeleteRunRequest{Target: "demo", RunId: id})); err != nil {
+			t.Fatalf("DeleteRun(%s): %v", id, err)
+		}
+	}
+	active, err := svc.ListRuns(context.Background(), connect.NewRequest(&runspb.ListRunsRequest{Target: "demo"}))
+	if err != nil || len(active.Msg.GetRuns()) != 1 || active.Msg.GetRuns()[0].GetRunId() != "retained" {
+		t.Fatalf("ListRuns after deletion = %+v, err=%v; want only retained run", active, err)
+	}
+	first, err := svc.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{Target: "demo", PageSize: 1}))
+	if err != nil || len(first.Msg.GetDeletedRuns()) != 1 || first.Msg.GetDeletedRuns()[0].GetRunId() != "gone-1" || first.Msg.GetDeletedRuns()[0].GetReason() != "explicit" {
+		t.Fatalf("ListDeletedRuns first page = %+v, err=%v", first, err)
+	}
+	second, err := svc.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{
+		Target: "demo", PageSize: 1, Cursor: first.Msg.GetNextCursor(), SnapshotFingerprint: first.Msg.GetSnapshotFingerprint(),
+	}))
+	if err != nil || len(second.Msg.GetDeletedRuns()) != 1 || second.Msg.GetDeletedRuns()[0].GetRunId() != "gone-2" || second.Msg.GetNextCursor() != "" {
+		t.Fatalf("ListDeletedRuns second page = %+v, err=%v", second, err)
+	}
+	seedRecord(t, root, sharedruns.RunRecord{RunID: "gone-3", Scenario: "demo", StartedAt: started.Add(4 * time.Minute), Status: sharedruns.StatusFailed})
+	if _, err := svc.DeleteRun(context.Background(), connect.NewRequest(&runspb.DeleteRunRequest{Target: "demo", RunId: "gone-3"})); err != nil {
+		t.Fatalf("DeleteRun(gone-3): %v", err)
+	}
+	_, err = svc.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{
+		Target: "demo", PageSize: 1, Cursor: first.Msg.GetNextCursor(), SnapshotFingerprint: first.Msg.GetSnapshotFingerprint(),
+	}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("ListDeletedRuns after snapshot drift code=%v err=%v, want FailedPrecondition", connect.CodeOf(err), err)
+	}
+}
+
+func TestListDeletedRunsStatusFilterPreservesFullHistoryForOtherConsumers(t *testing.T) {
+	svc, root := newTestService(t)
+	now := time.Now().UTC()
+	for _, record := range []sharedruns.RunRecord{
+		{RunID: "policy-pass", Scenario: "demo", StartedAt: now.Add(-72 * time.Hour), Status: sharedruns.StatusPassed},
+		{RunID: "policy-failed", Scenario: "demo", StartedAt: now.Add(-72 * time.Hour), Status: sharedruns.StatusFailed},
+		{RunID: "explicit-pass", Scenario: "demo", StartedAt: now, Status: sharedruns.StatusPassed},
+		{RunID: "explicit-failed", Scenario: "demo", StartedAt: now, Status: sharedruns.StatusFailed},
+		{RunID: "explicit-aborted", Scenario: "demo", StartedAt: now, Status: sharedruns.StatusAborted},
+		{RunID: "legacy-unknown", Scenario: "demo", StartedAt: now, Status: sharedruns.StatusFailed},
+	} {
+		seedRecord(t, root, record)
+	}
+	artifactRoot := filepath.Join(root, "demo")
+	policyReport, err := sharedruns.NewRetentionService(artifactRoot, sharedruns.RetentionPolicy{KeepMaxAgeDays: 1}).Collect(context.Background())
+	if err != nil || len(policyReport.Deleted) != 2 {
+		t.Fatalf("policy Collect deleted=%v err=%v; want two expired runs", policyReport.Deleted, err)
+	}
+	for _, runID := range []string{"explicit-pass", "explicit-failed", "explicit-aborted"} {
+		if _, err := svc.DeleteRun(context.Background(), connect.NewRequest(&runspb.DeleteRunRequest{Target: "demo", RunId: runID})); err != nil {
+			t.Fatalf("DeleteRun(%s): %v", runID, err)
+		}
+	}
+	legacyDir := filepath.Join(artifactRoot, sharedartifacts.CoverageRoot, "retention-tombstones")
+	if err := os.MkdirAll(legacyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := json.Marshal(map[string]any{
+		"runId": "legacy-unknown", "createdAt": now.Format(time.RFC3339Nano), "reason": "explicit",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyDir, "legacy-unknown.json"), legacy, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := sharedruns.NewRetentionService(artifactRoot, sharedruns.DefaultRetentionPolicy()).Reconcile(context.Background()); err != nil {
+		t.Fatalf("Reconcile legacy pointer: %v", err)
+	}
+
+	all := make([]*runspb.DeletedRunInfo, 0)
+	var cursor, snapshot string
+	for page := 0; page < 4; page++ {
+		response, err := svc.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{
+			Target: "demo", PageSize: 2, Cursor: cursor, SnapshotFingerprint: snapshot,
+		}))
+		if err != nil {
+			t.Fatalf("ListDeletedRuns unfiltered page %d: %v", page, err)
+		}
+		all = append(all, response.Msg.GetDeletedRuns()...)
+		cursor, snapshot = response.Msg.GetNextCursor(), response.Msg.GetSnapshotFingerprint()
+		if cursor == "" {
+			break
+		}
+	}
+	if len(all) != 6 {
+		t.Fatalf("unfiltered owner history returned %d rows, want all six: %+v", len(all), all)
+	}
+	allStatuses := make(map[string]string, len(all))
+	for _, row := range all {
+		allStatuses[row.GetRunId()] = row.GetStatus()
+	}
+	for runID, want := range map[string]string{
+		"policy-pass": sharedruns.StatusPassed, "policy-failed": sharedruns.StatusFailed,
+		"explicit-pass": sharedruns.StatusPassed, "explicit-failed": sharedruns.StatusFailed,
+		"explicit-aborted": sharedruns.StatusAborted,
+		"legacy-unknown":   "unknown",
+	} {
+		if allStatuses[runID] != want {
+			t.Errorf("unfiltered status for %s = %q, want %q", runID, allStatuses[runID], want)
+		}
+	}
+
+	filteredFirst, err := svc.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{
+		Target: "demo", PageSize: 2, Statuses: []string{"unknown", "failed"},
+	}))
+	if err != nil || len(filteredFirst.Msg.GetDeletedRuns()) != 2 || filteredFirst.Msg.GetDeletedRuns()[0].GetRunId() != "explicit-failed" || filteredFirst.Msg.GetDeletedRuns()[1].GetRunId() != "legacy-unknown" {
+		t.Fatalf("filtered first page = %+v, err=%v", filteredFirst, err)
+	}
+	filteredSecond, err := svc.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{
+		Target: "demo", PageSize: 2, Cursor: filteredFirst.Msg.GetNextCursor(),
+		SnapshotFingerprint: filteredFirst.Msg.GetSnapshotFingerprint(), Statuses: []string{"failed", "unknown"},
+	}))
+	if err != nil || len(filteredSecond.Msg.GetDeletedRuns()) != 1 || filteredSecond.Msg.GetDeletedRuns()[0].GetRunId() != "policy-failed" {
+		t.Fatalf("filtered second page = %+v, err=%v", filteredSecond, err)
+	}
+	for _, page := range [][]*runspb.DeletedRunInfo{filteredFirst.Msg.GetDeletedRuns(), filteredSecond.Msg.GetDeletedRuns()} {
+		for _, row := range page {
+			if row.GetStatus() != sharedruns.StatusFailed && row.GetStatus() != "unknown" {
+				t.Fatalf("filtered owner view included non-failure %s with status %q", row.GetRunId(), row.GetStatus())
+			}
+		}
+	}
+	if _, err := svc.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{
+		Target: "demo", PageSize: 2, Statuses: []string{"future-status"},
+	})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("invalid deleted-run status filter code=%v err=%v", connect.CodeOf(err), err)
+	}
+}
+
+func TestListDeletedRunsUsesIndexedRetentionStore(t *testing.T) {
+	svc, root := newTestService(t)
+	repo := execution.NewSuiteExecutionRepository(testsqlite.Open(t))
+	svc.SetRetentionStore(repo)
+	runID := "sqlite-deleted-run"
+	seedRecord(t, root, sharedruns.RunRecord{RunID: runID, Scenario: "demo", StartedAt: time.Now().UTC(), Status: sharedruns.StatusFailed})
+	if _, err := svc.DeleteRun(context.Background(), connect.NewRequest(&runspb.DeleteRunRequest{Target: "demo", RunId: runID})); err != nil {
+		t.Fatalf("DeleteRun through indexed owner: %v", err)
+	}
+	page, err := svc.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{Target: "demo", PageSize: 1, Statuses: []string{"failed"}}))
+	if err != nil || len(page.Msg.GetDeletedRuns()) != 1 || page.Msg.GetDeletedRuns()[0].GetRunId() != runID || page.Msg.GetDeletedRuns()[0].GetStatus() != "failed" || page.Msg.GetSnapshotFingerprint() == "" {
+		t.Fatalf("ListDeletedRuns from indexed owner = %+v, err=%v", page, err)
 	}
 }
 

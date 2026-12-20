@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -26,6 +28,80 @@ func writeFixture(t *testing.T, files map[string]string) string {
 
 func alwaysFound(string) (string, error) { return "/usr/bin/found", nil }
 
+func testOutput(t *testing.T, name string, args []string) string {
+	t.Helper()
+	flag := "--outDir"
+	want := []string{"run", "build", flag}
+	if name == "go" {
+		flag = "-o"
+		want = []string{"build", flag}
+	} else if name == "npm" {
+		want = []string{"run", "build", "--", flag}
+	}
+	i := slices.Index(args, flag)
+	if i < 0 || i+1 >= len(args) || !slices.Equal(args[:i+1], want) {
+		t.Fatalf("missing private output argument in %s %q", name, args)
+	}
+	output := args[i+1]
+	if !filepath.IsAbs(output) || !isDir(output) {
+		t.Fatalf("build output directory unavailable: %q", output)
+	}
+	t.Cleanup(func() {
+		if _, err := os.Stat(output); !os.IsNotExist(err) {
+			t.Errorf("benchmark left temporary output %q: %v", output, err)
+		}
+	})
+	return output
+}
+
+func buildFixture(t *testing.T, name string, args []string) error {
+	t.Helper()
+	return os.WriteFile(filepath.Join(testOutput(t, name, args), "artifact"), []byte("fresh"), 0600)
+}
+
+func TestCLIRunnerNeverReadsServingBundle(t *testing.T) {
+	root := writeFixture(t, map[string]string{
+		"ui/package.json":    `{"scripts":{"build":"vite build"},"packageManager":"pnpm@9"}`,
+		"ui/dist/index.html": "deployed bundle must remain untouched",
+	})
+	for _, variant := range []string{"success", "no output", "broken build"} {
+		t.Run(variant, func(t *testing.T) {
+			r := &CLIRunner{
+				Resolve: func(_, _ string) (string, error) { return root, nil },
+				Lookup:  alwaysFound,
+				Exec: func(_ context.Context, dir, name string, args ...string) error {
+					if variant == "no output" {
+						testOutput(t, name, args)
+						return nil
+					}
+					if err := buildFixture(t, name, args); err != nil {
+						return err
+					}
+					if variant == "broken build" {
+						return errors.New("build failed")
+					}
+					return nil
+				},
+			}
+			res, err := r.Run(context.Background(), "demo", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if variant == "success" {
+				if res.Outcome != OutcomeMeasured || res.BundleBytes != 5 {
+					t.Fatalf("wrong bundle evidence: %+v", res)
+				}
+			} else if res.Outcome != OutcomeFailed || res.BundleBytes != 0 || variant == "no output" && !strings.Contains(res.Reason, "--outDir") {
+				t.Fatalf("incomplete build accepted: %+v", res)
+			}
+			body, err := os.ReadFile(filepath.Join(root, "ui", "dist", "index.html"))
+			if err != nil || string(body) != "deployed bundle must remain untouched" {
+				t.Fatalf("deployed bundle changed: %v", err)
+			}
+		})
+	}
+}
+
 // [REQ:PH-BENCH-001] The runner times go + ui surfaces and reports MEASURED with
 // per-surface timings against budgets from .vrooli/testing.json.
 func TestCLIRunnerMeasuresGoAndUI(t *testing.T) {
@@ -40,7 +116,7 @@ func TestCLIRunnerMeasuresGoAndUI(t *testing.T) {
 		Lookup:  alwaysFound,
 		Exec: func(_ context.Context, dir, name string, args ...string) error {
 			ran = append(ran, name)
-			return nil
+			return buildFixture(t, name, args)
 		},
 	}
 	res, err := r.Run(context.Background(), "demo", "")
@@ -74,7 +150,7 @@ func TestCLIRunnerMeasuresUIForDeclaredPythonAPI(t *testing.T) {
 			if dir != filepath.Join(root, "ui") || name != "pnpm" {
 				t.Fatalf("unexpected build command %q in %q", name, dir)
 			}
-			return nil
+			return buildFixture(t, name, args)
 		},
 	}
 	res, err := r.Run(context.Background(), "demo", "")
@@ -130,7 +206,7 @@ func TestCLIRunnerOverBudgetDoesNotEarlyExit(t *testing.T) {
 		Lookup:  alwaysFound,
 		Exec: func(_ context.Context, dir, name string, args ...string) error {
 			ran = append(ran, name)
-			return nil
+			return buildFixture(t, name, args)
 		},
 	}
 	res, _ := r.Run(context.Background(), "demo", "")

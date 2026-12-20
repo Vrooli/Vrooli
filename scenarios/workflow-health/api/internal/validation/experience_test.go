@@ -3,7 +3,7 @@ package validation
 import (
 	"testing"
 
-	"workflow-health/internal/workflows"
+	"github.com/vrooli/api-core/workflows"
 
 	"github.com/stretchr/testify/require"
 )
@@ -90,4 +90,49 @@ func TestExperienceCoverageAggregatesAsyncLifecycleAcrossRouteWorkflows(t *testi
 		{ID: "ready", Path: "bas/cases/results-ready.json", Routes: []workflows.RouteRef{{Path: "/results"}}, Selectors: []workflows.SelectorRef{{Raw: "[data-testid=results]"}, {Raw: "[data-experience-state=ready]"}}},
 	}
 	require.Empty(t, experienceCoverageFindings(&workflows.ScenarioWorkflowCatalog{Scenario: "demo", Assets: assets}, profile))
+}
+
+func TestExperienceCoverageAttributesLifecycleToItsOwnRegion(t *testing.T) {
+	region := func(id string) readinessRegion {
+		r := readinessRegion{ID: id, Required: true}
+		r.Binding.TestID = id
+		r.Lifecycle.Kind = "async"
+		r.Lifecycle.States = []string{"loading", "ready"}
+		return r
+	}
+	profile := &readinessProfile{Pages: []readinessPage{{Routes: []string{"/archive"}, Regions: []readinessRegion{region("archive"), region("messages")}}}}
+	check := func(extra ...string) []Finding {
+		asset := workflows.WorkflowAsset{ID: "archive", Routes: []workflows.RouteRef{{Path: "/archive"}}}
+		for _, raw := range append([]string{`[data-testid="archive"][data-experience-state="loading"]`, `[data-testid=archive][data-experience-state=ready]`}, extra...) {
+			asset.Selectors = append(asset.Selectors, workflows.SelectorRef{Raw: raw})
+		}
+		return experienceCoverageFindings(&workflows.ScenarioWorkflowCatalog{Assets: []workflows.WorkflowAsset{asset}}, profile)
+	}
+	for _, wrong := range []string{"[data-experience-state=ready]", "[data-testid=messages][data-experience-state=already]", "[data-testid=messages]:not([data-experience-state=ready])", "[data-testid=messages], [data-experience-state=ready]"} {
+		findings := check("[data-testid=messages][data-experience-state=loading]", wrong)
+		require.Len(t, findings, 1, wrong)
+		require.Equal(t, CodeExperienceStateMissing, findings[0].Code)
+	}
+	require.Empty(t, check("[data-testid='messages'][data-experience-state=loading]", "[data-testid=messages] [data-experience-state='ready']"))
+	findings := check("[data-testid=messages-preview]")
+	require.Len(t, findings, 1)
+	require.Equal(t, CodeExperienceBindingMissing, findings[0].Code)
+}
+
+func TestExperienceCoverageDoesNotBorrowBareStatesFromAnotherWorkflow(t *testing.T) {
+	region := readinessRegion{ID: "messages", Required: true}
+	region.Binding.Selector = "#conversation"
+	region.Lifecycle.Kind = "async"
+	region.Lifecycle.States = []string{"loading", "ready"}
+	profile := &readinessProfile{Pages: []readinessPage{{Routes: []string{"/archive"}, Regions: []readinessRegion{region}}}}
+	route := []workflows.RouteRef{{Path: "/archive"}}
+	catalog := &workflows.ScenarioWorkflowCatalog{Assets: []workflows.WorkflowAsset{
+		{ID: "reader", Routes: route, Selectors: []workflows.SelectorRef{{Raw: "#conversation[data-experience-state=loading]"}}},
+		{ID: "other", Routes: route, Selectors: []workflows.SelectorRef{{Raw: "[data-experience-state=ready]"}}},
+	}}
+	findings := experienceCoverageFindings(catalog, profile)
+	require.Len(t, findings, 1)
+	require.Equal(t, CodeExperienceStateMissing, findings[0].Code)
+	catalog.Assets[1].Selectors = []workflows.SelectorRef{{Key: "messages.ready"}}
+	require.Empty(t, experienceCoverageFindings(catalog, profile))
 }

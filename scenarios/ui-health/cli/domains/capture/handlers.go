@@ -10,8 +10,10 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/browsercapture"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/cli-core/cliapp"
 
@@ -20,7 +22,6 @@ import (
 	aiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/ai/aiconnect"
 	searchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/search"
 	searchconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/search/search_v1connect"
-	visualv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/visualhealth"
 	visualconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/visualhealth/visualhealth_v1connect"
 )
 
@@ -30,7 +31,7 @@ type handlers struct {
 	search   searchconnect.SearchServiceClient
 	visual   visualconnect.VisualHealthServiceClient
 	ai       aiconnect.AIServiceClient
-	http     connect.HTTPClient
+	browser  browsercapture.Client
 }
 
 // CommandGroup exposes capture as the top-level `ui-health capture` command.
@@ -120,10 +121,12 @@ type envelope struct {
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
+	browser := browsercapture.Owner(120 * time.Second)
 	return &handlers{
 		core:     core,
 		resolver: discovery.NewResolver(discovery.ResolverConfig{}),
-		http:     httpClient,
+		browser:  browser,
+		ai:       aiconnect.NewAIServiceClient(browser.HTTP, browser.BaseURL),
 		search:   searchconnect.NewSearchServiceClient(httpClient, baseURL),
 		visual:   visualconnect.NewVisualHealthServiceClient(httpClient, baseURL),
 	}
@@ -169,15 +172,9 @@ func (h *handlers) run(ctx cliapp.RunContext) error {
 		return h.render(ctx, env, nil)
 	}
 
-	basURL, err := h.resolver.ResolveScenarioURLDefault(context.Background(), "browser-automation-studio")
-	if err != nil || strings.TrimSpace(basURL) == "" {
-		env.Status = "unavailable"
-		env.Error = "browser-automation-studio is not running; start it with `vrooli scenario start browser-automation-studio`"
-		return h.render(ctx, env, nil)
-	}
 	for _, viewport := range viewports {
 		for _, theme := range themes {
-			artifact, finds, captureErr := h.captureOne(context.Background(), basURL, scenario, baseURL, resolved, viewport, theme, strictTokens)
+			artifact, finds, captureErr := h.captureOne(context.Background(), scenario, baseURL, resolved, viewport, theme, strictTokens)
 			if captureErr != nil {
 				env.Error = firstError(env.Error, captureErr.Error())
 				continue
@@ -273,7 +270,7 @@ func (h *handlers) resolve(ctx context.Context, scenario, text, targetURL string
 	}
 	// A route can be observed even when static inventory has no page component
 	// for it (for example the RCL catalog workspace). Re-read the running base
-	// page through BAS as the deterministic route-table fallback; this is still
+	// page through Device Control as the deterministic route-table fallback; this is still
 	// a bounded anchor observation, not vision navigation.
 	if link, ok, err := h.observeBaseLink(ctx, targetURL, text); err != nil {
 		return nil, err
@@ -324,13 +321,6 @@ type observedLink struct {
 }
 
 func (h *handlers) observeBaseLink(ctx context.Context, targetURL, query string) (observedLink, bool, error) {
-	if h.ai == nil {
-		basURL, err := h.resolver.ResolveScenarioURLDefault(ctx, "browser-automation-studio")
-		if err != nil {
-			return observedLink{}, false, nil
-		}
-		h.ai = aiconnect.NewAIServiceClient(h.http, strings.TrimRight(basURL, "/"))
-	}
 	resp, err := h.ai.GetDOMTree(ctx, connect.NewRequest(&aiv1.GetDOMTreeRequest{Url: targetURL, WaitUntil: aiv1.WaitUntil_WAIT_UNTIL_LOAD, SettleMs: 800, MaxNodes: 4000}))
 	if err != nil || resp == nil || resp.Msg == nil || resp.Msg.Tree == nil {
 		return observedLink{}, false, nil
@@ -363,23 +353,23 @@ func (h *handlers) observeBaseLink(ctx context.Context, targetURL, query string)
 	return found, found.route != "", nil
 }
 
-func (h *handlers) captureOne(ctx context.Context, basURL, scenario, baseURL string, resolved *resolution, viewport, theme string, strictTokens bool) (captureArtifact, []finding, error) {
+func (h *handlers) captureOne(ctx context.Context, scenario, baseURL string, resolved *resolution, viewport, theme string, strictTokens bool) (captureArtifact, []finding, error) {
 	if resolved == nil || !concreteRoute(resolved.Route) {
 		return captureArtifact{}, nil, errors.New(unresolvedRouteReason)
 	}
-	bundle, files, err := h.captureUXBundle(ctx, basURL, scenario, resolved.Route, theme, viewport, strictTokens)
+	bundle, files, err := h.captureUXBundle(ctx, scenario, resolved.Route, theme, viewport, strictTokens)
 	if err != nil {
 		return captureArtifact{}, nil, err
 	}
-	finds, err := analyzeUXBundle(ctx, h.visual, scenario, strings.TrimRight(baseURL, "/")+resolved.Route, viewport, theme, bundle.Manifest, files)
+	finds, err := analyzeUXBundle(ctx, h.visual, scenario, strings.TrimRight(baseURL, "/")+resolved.Route, viewport, theme, bundle, files)
 	if err != nil {
 		return captureArtifact{}, nil, fmt.Errorf("analyze %s/%s: %w", viewport, theme, err)
 	}
 	lens := map[string]any{}
-	for name, value := range bundle.Manifest.Lenses {
+	for name, value := range bundle.Lenses {
 		lens[name] = map[string]string{"status": value.Status, "reason": value.Reason}
 	}
-	artifact := captureArtifact{Viewport: viewport, Theme: theme, ExecutionID: bundle.Manifest.ID, BundleSchema: bundle.Manifest.SchemaVersion, BundleID: bundle.Manifest.ID, Lenses: lens}
+	artifact := captureArtifact{Viewport: viewport, Theme: theme, ExecutionID: bundle.Id, BundleSchema: bundle.SchemaVersion, BundleID: bundle.Id, Lenses: lens}
 	if strictTokens {
 		var diagnostic struct {
 			Schema                string `json:"schema"`
@@ -387,7 +377,7 @@ func (h *handlers) captureOne(ctx context.Context, basURL, scenario, baseURL str
 			SentinelElementCount  int    `json:"sentinel_element_count"`
 			NonSentinelColorCount int    `json:"non_sentinel_color_count"`
 		}
-		if err := json.Unmarshal(files["diagnostics/strict-tokens.json"], &diagnostic); err != nil {
+		if err := json.Unmarshal(files["strict-token-diagnostic"], &diagnostic); err != nil {
 			return artifact, nil, fmt.Errorf("strict-token diagnostic is missing or invalid: %w", err)
 		}
 		if diagnostic.Schema != "bas-strict-token-diagnostic/v1" {
@@ -446,19 +436,6 @@ func normalizeValues(values, defaults []string) []string {
 		out = append(out, v)
 	}
 	return out
-}
-
-func viewportFor(name string) *visualv1.Viewport {
-	width, height := int32(0), int32(0)
-	switch name {
-	case "desktop":
-		width, height = 1440, 900
-	case "tablet":
-		width, height = 1024, 768
-	case "mobile":
-		width, height = 390, 844
-	}
-	return &visualv1.Viewport{DeviceProfile: name, Width: width, Height: height}
 }
 
 func observedScore(query string, hit *searchv1.SearchResult) float64 {

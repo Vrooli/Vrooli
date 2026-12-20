@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 export interface EntityListProps<T> {
   rows: T[];
@@ -67,7 +69,7 @@ export function EntityList<T>({
       <label className="relative min-w-0">
         <span className="sr-only">{searchLabel}</span>
         <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-app-muted-foreground" />
-        <input
+        <RclInput
           type="search"
           value={query}
           placeholder={searchPlaceholder}
@@ -102,7 +104,7 @@ export function EntityList<T>({
 
       {pageCount > 1 && (
         <nav className="flex items-center justify-between gap-3" aria-label={t(strings.list.pagination.label)}>
-          <button
+          <RclButton
             type="button"
             onClick={() => setPage((current) => Math.max(0, current - 1))}
             disabled={safePage === 0}
@@ -110,11 +112,11 @@ export function EntityList<T>({
           >
             <ChevronLeft aria-hidden className="h-4 w-4" />
             {t(strings.list.pagination.prev)}
-          </button>
+          </RclButton>
           <span className="text-sm tabular-nums text-app-muted-foreground">
             {t(strings.list.pagination.status, { page: safePage + 1, total: pageCount })}
           </span>
-          <button
+          <RclButton
             type="button"
             onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
             disabled={safePage >= pageCount - 1}
@@ -122,7 +124,7 @@ export function EntityList<T>({
           >
             {t(strings.list.pagination.next)}
             <ChevronRight aria-hidden className="h-4 w-4" />
-          </button>
+          </RclButton>
         </nav>
       )}
     </div>

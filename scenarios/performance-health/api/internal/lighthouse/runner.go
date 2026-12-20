@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -15,19 +16,13 @@ import (
 	"github.com/vrooli/api-core/discovery"
 
 	"performance-health/internal/scenarioroot"
+	"performance-health/internal/toolrun"
 )
 
 const uiPortKey = "UI_PORT"
 
-// CLIRunner is the production Lighthouse Runner. It owns its OWN Chrome via the
-// Lighthouse CLI (NOT via BAS): it resolves the scenario's served UI URL, loads
-// per-page thresholds from .vrooli/lighthouse.json, runs Lighthouse once per
-// configured page, and reports category scores plus any threshold violations.
-//
-// It is Tier 0 (works on any URL) and SILENTLY SKIPS (never errors) when:
-//   - Lighthouse config is disabled or has no pages,
-//   - the Lighthouse CLI is absent (and npx cannot supply it),
-//   - the scenario serves no resolvable UI URL.
+// CLIRunner resolves the scenario's served UI and measures the pages declared
+// in .vrooli/lighthouse.json using a fresh sandboxed Chrome for each audit.
 type CLIRunner struct {
 	RepoRoot string
 
@@ -46,13 +41,25 @@ type CLIRunner struct {
 	// scores keyed by category id; nil uses the real CLI. Accessibility scores are
 	// retained as evidence but never independently gated by Lighthouse thresholds.
 	RunAudit func(ctx context.Context, lighthouse, url string, options AuditOptions) (map[string]float64, error)
+
+	// Reviewed loads need the measured URL and paint timing from the report.
+	runReport func(ctx context.Context, lighthouse, url string, options AuditOptions) ([]byte, error)
 }
 
 var _ Runner = (*CLIRunner)(nil)
 
 // Run scores a scenario's pages with Lighthouse, skipping cleanly when impossible.
 func (r *CLIRunner) Run(ctx context.Context, scenario, path string) (Result, error) {
-	root, err := r.resolveRoot(scenario, path)
+	return r.run(ctx, scenario, path, Selection{})
+}
+
+func (r *CLIRunner) run(ctx context.Context, scenario, path string, selection Selection) (Result, error) {
+	route := selection.Path
+	name := scenario
+	if route != "" {
+		name, _, _ = strings.Cut(scenario, "@")
+	}
+	root, err := r.resolveRoot(name, path)
 	if err != nil {
 		return Result{Scenario: scenario, Outcome: OutcomeSkipped, Reason: "could not resolve scenario root: " + err.Error()}, nil
 	}
@@ -68,9 +75,25 @@ func (r *CLIRunner) Run(ctx context.Context, scenario, path string) (Result, err
 		return Result{Scenario: scenario, Outcome: OutcomeConfigurationInvalid, Reason: err.Error()}, nil
 	}
 
+	if route != "" {
+		cfg.Pages = slices.DeleteFunc(cfg.Pages, func(p pageConfig) bool { return p.Path != route })
+		if len(cfg.Pages) != 1 {
+			return Result{Scenario: scenario, Outcome: OutcomeConfigurationInvalid, Reason: "reviewed route must match exactly one declared Lighthouse page"}, nil
+		}
+	}
 	baseURL, err := r.resolveUIURL(ctx, scenario)
 	if err != nil || strings.TrimSpace(baseURL) == "" {
 		return Result{Scenario: scenario, Outcome: OutcomeUnavailable, Reason: "no resolvable UI URL for scenario"}, nil
+	}
+	if route != "" {
+		origin, ok := localUIOrigin(baseURL)
+		if !ok {
+			return Result{Scenario: scenario, Outcome: OutcomeFailed, Reason: "reviewed route requires a local HTTP UI port"}, nil
+		}
+		if selection.origin != "" && selection.origin != origin {
+			return Result{Scenario: scenario, Outcome: OutcomeFailed, Reason: "reviewed URL does not match the scenario UI origin"}, nil
+		}
+		baseURL = origin
 	}
 
 	lh, err := r.lookLighthouse(ctx)
@@ -79,6 +102,10 @@ func (r *CLIRunner) Run(ctx context.Context, scenario, path string) (Result, err
 	}
 
 	categories := cfg.categories()
+	if route != "" {
+		page := cfg.Pages[0]
+		return r.measureRoute(ctx, lh, scenario, baseURL, page, cfg.auditOptions(page, categories), selection.ColdLoads), nil
+	}
 	var pages []PageScore
 	for _, page := range cfg.Pages {
 		url := joinURL(baseURL, page.Path)
@@ -173,6 +200,8 @@ type AuditOptions struct {
 	Throttling       map[string]any
 	ChromeFlags      []string
 	Timeout          time.Duration
+	// Set only by the reviewed load owner. Scenario files cannot supply it.
+	proxyURL string
 }
 
 type config struct {
@@ -202,11 +231,13 @@ type pageConfig struct {
 }
 
 func (c config) auditOptions(page pageConfig, categories []string) AuditOptions {
-	o := AuditOptions{Categories: categories, Timeout: 120 * time.Second,
-		ChromeFlags: []string{"--headless", "--no-sandbox", "--disable-gpu"}}
+	o := AuditOptions{
+		Categories: categories, Timeout: 120 * time.Second,
+		ChromeFlags: []string{"--headless", "--disable-gpu"},
+	}
 	if g := c.GlobalOptions; g != nil {
 		if len(g.ChromeFlags) > 0 {
-			o.ChromeFlags = g.ChromeFlags
+			o.ChromeFlags, _ = browserFlags(g.ChromeFlags)
 		}
 		if g.TimeoutMS > 0 {
 			o.Timeout = time.Duration(g.TimeoutMS) * time.Millisecond
@@ -242,6 +273,11 @@ func (c config) validateConfig() error {
 	}
 	if len(c.Pages) == 0 {
 		return errors.New("lighthouse pages are required for a browser UI")
+	}
+	if c.GlobalOptions != nil {
+		if _, err := browserFlags(c.GlobalOptions.ChromeFlags); err != nil {
+			return err
+		}
 	}
 	for _, page := range c.Pages {
 		o := c.auditOptions(page, c.categories())
@@ -295,7 +331,7 @@ func defaultLookLighthouse(ctx context.Context) (string, error) {
 	if _, err := exec.LookPath("npx"); err == nil {
 		probe, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		if exec.CommandContext(probe, "npx", "--no", "lighthouse", "--version").Run() == nil {
+		if exec.CommandContext(probe, "npx", "--offline", "--no", "--", "lighthouse", "--version").Run() == nil {
 			return "npx", nil
 		}
 		// npx exists but lighthouse is not pre-installed: do NOT auto-install in
@@ -307,6 +343,21 @@ func defaultLookLighthouse(ctx context.Context) (string, error) {
 
 // defaultRunAudit shells the Lighthouse CLI once and returns 0..1 category scores.
 func defaultRunAudit(ctx context.Context, lh, url string, options AuditOptions) (map[string]float64, error) {
+	raw, err := runAuditReport(ctx, lh, url, options)
+	if err != nil {
+		return nil, err
+	}
+	return parseScores(raw)
+}
+
+func runAuditReport(ctx context.Context, lh, url string, options AuditOptions) ([]byte, error) {
+	flags, err := browserFlags(options.ChromeFlags)
+	if err != nil {
+		return nil, err
+	}
+	if options.proxyURL != "" {
+		flags = append(flags, "--proxy-server="+options.proxyURL, "--proxy-bypass-list=<-loopback>", "--disable-quic", "--disable-background-networking")
+	}
 	tmp, err := os.MkdirTemp("", "perf-health-lh-*")
 	if err != nil {
 		return nil, err
@@ -318,7 +369,7 @@ func defaultRunAudit(ctx context.Context, lh, url string, options AuditOptions) 
 		url,
 		"--output=json",
 		"--output-path=" + out,
-		"--chrome-flags=" + strings.Join(options.ChromeFlags, " "),
+		"--chrome-flags=" + strings.Join(flags, " "),
 		"--only-categories=" + strings.Join(options.Categories, ","),
 	}
 
@@ -353,14 +404,21 @@ func defaultRunAudit(ctx context.Context, lh, url string, options AuditOptions) 
 	defer cancel()
 	var cmd *exec.Cmd
 	if lh == "npx" {
-		cmd = exec.CommandContext(runCtx, "npx", append([]string{"lighthouse"}, args...)...)
+		cmd = exec.CommandContext(runCtx, "npx", append([]string{"--offline", "--no", "--", "lighthouse"}, args...)...)
 	} else {
 		cmd = exec.CommandContext(runCtx, lh, args...)
 	}
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("lighthouse CLI: %w: %s", err, strings.TrimSpace(string(output)))
+	if err := configureBrowser(cmd, tmp); err != nil {
+		return nil, err
+	}
+	if err := toolrun.Run(cmd); err != nil {
+		return nil, fmt.Errorf("lighthouse CLI: %w", err)
 	}
 
+	info, err := os.Lstat(out)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 32<<20 {
+		return nil, errors.New("missing or oversized Lighthouse report")
+	}
 	raw, err := os.ReadFile(out)
 	if err != nil {
 		return nil, fmt.Errorf("read lighthouse output: %w", err)
@@ -378,16 +436,12 @@ func defaultRunAudit(ctx context.Context, lh, url string, options AuditOptions) 
 			return nil, fmt.Errorf("lighthouse measured %q instead of declared %q", report.ConfigSettings.FormFactor, options.FormFactor)
 		}
 	}
-	return parseScores(raw)
+	return raw, nil
 }
 
 // parseScores extracts 0..1 category scores from a Lighthouse JSON report.
 func parseScores(raw []byte) (map[string]float64, error) {
-	var lhr struct {
-		Categories map[string]struct {
-			Score *float64 `json:"score"`
-		} `json:"categories"`
-	}
+	var lhr auditReport
 	if err := json.Unmarshal(raw, &lhr); err != nil {
 		return nil, fmt.Errorf("parse lighthouse output: %w", err)
 	}

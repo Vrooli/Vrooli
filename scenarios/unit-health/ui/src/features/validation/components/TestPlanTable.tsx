@@ -8,6 +8,7 @@ import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { Panel, Pill } from "./shared";
 import { statusToneClass } from "./tone";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /**
  * TestPlanTable joins discovered workspaces with the planned commands. It flags
@@ -38,7 +39,7 @@ export function TestPlanTable({
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <Table mode="semantic" className="w-full text-left text-sm">
             <thead className="text-xs uppercase text-app-muted-foreground">
               <tr>
                 <th className="py-1 pr-3">{t(strings.validation.colWorkspace)}</th>
@@ -90,7 +91,7 @@ export function TestPlanTable({
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </Panel>

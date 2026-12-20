@@ -6,6 +6,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
 import { useTranslation } from "../../i18n";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 interface FleetTableProps {
   rows: ScoreRow[];
@@ -43,7 +44,7 @@ export function FleetTable({ rows, hasNextPage, loading, onNextPage }: FleetTabl
         </p>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table data-testid={selectors.scoring.fleet.table} className="w-full min-w-[760px] table-fixed text-sm">
+          <Table mode="semantic" data-testid={selectors.scoring.fleet.table} className="w-full min-w-[760px] table-fixed text-sm">
             <thead>
               <tr className="border-b border-app-border text-app-muted-foreground">
                 <th scope="col" className="w-52 py-2 text-start">{t(strings.scoring.fleet.scenario)}</th>
@@ -68,7 +69,7 @@ export function FleetTable({ rows, hasNextPage, loading, onNextPage }: FleetTabl
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </section>

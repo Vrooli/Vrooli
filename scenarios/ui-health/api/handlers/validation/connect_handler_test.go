@@ -171,7 +171,7 @@ func TestInformationalVisualRulesAreAdvisoryAndRequiredNativeScreenStillFails(t 
 		Code:     "runtime_skipped_bas_unavailable",
 	}}
 	if status := NewConnectHandler(Deps{}).sharedStatus(basUnavailable); status != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED {
-		t.Fatalf("unavailable BAS must report NOT_EVALUATED, got %v", status)
+		t.Fatalf("unavailable Device Control must report NOT_EVALUATED, got %v", status)
 	}
 
 	errorReport := manifestvalidation.Report{Scenario: "demo", Findings: []manifestvalidation.Finding{{

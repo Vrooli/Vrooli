@@ -2,6 +2,8 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { assets, uiText } from "./workflowData";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 export function InventoryPage() {
   const { t } = useTranslation();
@@ -39,18 +41,18 @@ export function InventoryPage() {
           <h3 className="text-lg font-semibold">{uiText.inventory.catalog}</h3>
           <div className="flex flex-wrap gap-2 text-xs">
             {uiText.inventory.tabLabels.map((label) => (
-              <button
+              <RclButton
                 key={label}
                 type="button"
                 className="rounded-md border border-app-border px-3 py-1.5 font-medium text-app-muted-foreground hover:text-app-foreground"
               >
                 {label}
-              </button>
+              </RclButton>
             ))}
           </div>
         </div>
         <div className="mt-4 overflow-x-auto">
-          <table data-testid={selectors.workflow.assetTable} className="min-w-full text-left text-sm">
+          <Table mode="semantic" data-testid={selectors.workflow.assetTable} className="min-w-full text-left text-sm">
             <thead className="text-xs uppercase text-app-muted-foreground">
               <tr>
                 {uiText.inventory.headers.map((header) => (
@@ -72,7 +74,7 @@ export function InventoryPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       </section>
     </section>

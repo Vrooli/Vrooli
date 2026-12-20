@@ -56,14 +56,14 @@ type handler struct {
 	// checkVersion is the draft-publish preflight (`components check`); tests
 	// replace it, production asks the component authoring service.
 	checkVersion func(context.Context, string, string) (components.CheckComponentVersionResult, error)
-	evidenceMu sync.Mutex
-	logger     interface{ Warn(string, ...any) }
+	evidenceMu   sync.Mutex
+	logger       interface{ Warn(string, ...any) }
 }
 
 type (
-	skipCalibrationContextKey  struct{}
-	skipJobAdmissionContextKey struct{}
-	preparedSetsContextKey     struct{}
+	skipCalibrationContextKey   struct{}
+	skipJobAdmissionContextKey  struct{}
+	preparedSetsContextKey      struct{}
 	assetCheckProfileContextKey struct{}
 	assetCheckVersionContextKey struct{}
 )
@@ -1108,7 +1108,7 @@ func (h *handler) ensureQuarantines(definitions []catalogcoverage.GateDefinition
 		return nil
 	}
 	for _, definition := range definitions {
-	if !definition.Blocking {
+		if !definition.Blocking {
 			continue
 		}
 		calibration, err := gates.Calibrate(h.repoRoot, definition.ID, gates.GateRunnerFor(definition.ID))
@@ -1329,7 +1329,7 @@ func (h *handler) CaptureEvidence(ctx context.Context, req *connect.Request[cata
 		}
 		if runErr != nil {
 			rows = append(rows, captureRow{AssetID: id, Version: impl.Latest, ArtifactKind: "individual", Result: "failed", Report: map[string]any{"error": runErr.Error(), "libraryId": libraryID}})
-			measurement, _ := json.Marshal(map[string]any{"runner": "browser-automation-studio.ux-capture.v1", "error": runErr.Error()})
+			measurement, _ := json.Marshal(map[string]any{"runner": "device-control.ux-capture.v1", "error": runErr.Error()})
 			evidenceRows = append(evidenceRows, catalogcoverage.GateEvidence{AssetID: id, Target: assetTarget, Gate: "visual", Version: impl.Latest, Result: "fail", MeasurementJSON: string(measurement), SourceRevision: revision})
 			continue
 		}
@@ -1349,14 +1349,14 @@ func (h *handler) CaptureEvidence(ctx context.Context, req *connect.Request[cata
 			}
 			rows = append(rows, row)
 		}
-		measurement, _ := json.Marshal(map[string]any{"runner": "browser-automation-studio.ux-capture.v1", "reportId": report.ID, "artifacts": report.Artifacts})
+		measurement, _ := json.Marshal(map[string]any{"runner": "device-control.ux-capture.v1", "reportId": report.ID, "artifacts": report.Artifacts})
 		result := "fail"
 		if assetPassed {
 			result = "pass"
 		}
 		evidenceRows = append(evidenceRows, catalogcoverage.GateEvidence{AssetID: id, Target: assetTarget, Gate: "visual", Version: impl.Latest, Result: result, MeasurementJSON: string(measurement), SourceRevision: revision})
 	}
-	manifest := map[string]any{"asset_id": assetID, "changed_only": req.Msg.GetChangedOnly(), "runner": "browser-automation-studio.ux-capture.v1", "captured_at": time.Now().UTC().Format(time.RFC3339Nano), "captures": rows, "bounded": req.Msg.GetAll() && req.Msg.GetLimit() > 0, "offset": req.Msg.GetOffset(), "limit": req.Msg.GetLimit()}
+	manifest := map[string]any{"asset_id": assetID, "changed_only": req.Msg.GetChangedOnly(), "runner": "device-control.ux-capture.v1", "captured_at": time.Now().UTC().Format(time.RFC3339Nano), "captures": rows, "bounded": req.Msg.GetAll() && req.Msg.GetLimit() > 0, "offset": req.Msg.GetOffset(), "limit": req.Msg.GetLimit()}
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("encode capture manifest: %w", err))

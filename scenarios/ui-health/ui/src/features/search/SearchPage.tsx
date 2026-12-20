@@ -1,8 +1,8 @@
 import { AlertTriangle, Loader2, Search as SearchIcon, SearchX } from "lucide-react";
 
 import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
-import { EmptyState } from "../../components/ui/EmptyState";
-import { SearchInput } from "../../components/ui/SearchInput";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -61,12 +61,12 @@ export function SearchPage() {
         <CardContent className="flex flex-col gap-4">
           <SearchInput
             value={query}
-            onChange={setQuery}
+            onValueChange={setQuery}
             onClear={clear}
-            ariaLabel={t(strings.pages.search.input.label)}
+            aria-label={t(strings.pages.search.input.label)}
             clearLabel={t(strings.pages.search.input.clear)}
             placeholder={t(strings.pages.search.placeholder)}
-            data-testid={selectors.search.input}
+            testId={selectors.search.input}
           />
 
           <fieldset
@@ -130,12 +130,13 @@ export function SearchPage() {
 
       {/* Empty pre-query state */}
       {effectiveQuery.length === 0 && !isShortQuery ? (
-        <EmptyState
-          icon={SearchIcon}
-          title={t(strings.pages.search.empty.title)}
-          description={t(strings.pages.search.empty.description)}
-          data-testid={selectors.search.empty}
-        />
+        <div data-testid={selectors.search.empty}>
+          <EmptyState
+            icon={<SearchIcon aria-hidden className="h-6 w-6" />}
+            title={t(strings.pages.search.empty.title)}
+            description={t(strings.pages.search.empty.description)}
+          />
+        </div>
       ) : null}
 
       {/* Short query hint */}
@@ -151,20 +152,20 @@ export function SearchPage() {
 
       {/* No hits returned */}
       {noHits ? (
-        <EmptyState
-          icon={SearchX}
-          title={t(strings.pages.search.noResults.title, { query: effectiveQuery })}
-          description={t(strings.pages.search.noResults.description)}
-          data-testid={selectors.search.noResults}
-        />
+        <div data-testid={selectors.search.noResults}>
+          <EmptyState
+            icon={<SearchX aria-hidden className="h-6 w-6" />}
+            title={t(strings.pages.search.noResults.title, { query: effectiveQuery })}
+            description={t(strings.pages.search.noResults.description)}
+          />
+        </div>
       ) : null}
 
       {/* Hits returned but filter narrows to zero */}
       {noHitsForFilter ? (
         <EmptyState
-          icon={AlertTriangle}
+          icon={<AlertTriangle aria-hidden className="h-6 w-6" />}
           title={t(strings.pages.search.noResultsForFilter)}
-          data-testid={selectors.search.noResultsForFilter}
         />
       ) : null}
 

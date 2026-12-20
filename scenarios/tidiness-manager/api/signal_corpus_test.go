@@ -8,21 +8,6 @@ import (
 	"testing"
 )
 
-type signalCorpus struct {
-	Groups []signalCorpusGroup `json:"groups"`
-}
-
-type signalCorpusGroup struct {
-	ID        string   `json:"id"`
-	Scenario  string   `json:"scenario"`
-	Label     string   `json:"label"`
-	Rationale string   `json:"rationale"`
-	Excerpt   string   `json:"excerpt"`
-	Lines     int      `json:"lines"`
-	Role      string   `json:"role"`
-	Locations []string `json:"locations"`
-}
-
 func TestSignalCorpusClassifierQuality(t *testing.T) {
 	data, err := os.ReadFile("testdata/signal-corpus/groups.json")
 	if err != nil {

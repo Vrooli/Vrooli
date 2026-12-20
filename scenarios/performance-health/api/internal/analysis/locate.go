@@ -2,6 +2,9 @@ package analysis
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,18 +12,8 @@ import (
 	"strings"
 )
 
-// SourceLocator resolves a React component name to its definition site by
-// scanning a scenario's UI source tree (ui/src) for the component's declaration.
-// It is deterministic — pure file/text scanning, NO AI. It recognizes the common
-// React component declaration forms:
-//
-//	function Foo(            export function Foo(
-//	const Foo = (           export const Foo = (
-//	const Foo: React.FC     class Foo extends
-//	export default function Foo(
-//
-// The returned definition is "ui/src/relative/path.tsx:line" (repo-relative to
-// the scenario root). Returns ok=false when the component can't be located.
+// SourceLocator resolves each component reference using declarations in the
+// selected scenario. Only locally declared names can replace opaque references.
 type SourceLocator struct {
 	// RepoRoot is the Vrooli repository root; scenarios live under
 	// <RepoRoot>/scenarios/<scenario>/ui/src.
@@ -30,114 +23,80 @@ type SourceLocator struct {
 	ScenarioRoot string
 }
 
-// Locate finds the file:line where the named component is defined.
-func (l SourceLocator) Locate(scenario, component string) (string, bool) {
-	root := l.uiSrcRoot(scenario)
-	if root == "" {
-		return "", false
-	}
-	pattern := declPattern(component)
-	if pattern == nil {
-		return "", false
-	}
-
-	var found string
-	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil //nolint:nilerr // best-effort scan; skip unreadable entries
+// Device Control's performance.trace.v1 names a React component by the first
+// 128 bits of SHA-256 of its identifier. A single source walk resolves both
+// native names in historical traces and opaque references in new captures.
+func (l SourceLocator) Resolve(scenario string, components []ComponentTiming) {
+	pending := make(map[string]int, len(components))
+	for i, c := range components {
+		if c.Definition == "" && c.Component != "" {
+			pending[c.Component] = i
 		}
-		if found != "" {
-			return filepath.SkipAll
+	}
+	if len(pending) == 0 {
+		return
+	}
+	root := l.ScenarioRoot
+	if root == "" {
+		if l.RepoRoot == "" || !filepath.IsLocal(scenario) || filepath.Base(scenario) != scenario || strings.HasPrefix(scenario, ".") {
+			return
+		}
+		root = filepath.Join(l.RepoRoot, "scenarios", scenario)
+	}
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return
+	}
+	defer dir.Close()
+	files := dir.FS()
+	_ = fs.WalkDir(files, "ui/src", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
 		}
 		if d.IsDir() {
 			if skipDir(d.Name()) {
-				return filepath.SkipDir
+				return fs.SkipDir
 			}
 			return nil
 		}
-		if !isTSX(path) {
+		if !isTSX(path) || !d.Type().IsRegular() {
 			return nil
 		}
-		if line, ok := scanFile(path, pattern); ok {
-			rel := relTo(l.scenarioRoot(scenario), path)
-			found = rel + ":" + strconv.Itoa(line)
-			return filepath.SkipAll
+		f, err := files.Open(path)
+		if err != nil {
+			return nil
+		}
+		defer f.Close()
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+		for line := 1; sc.Scan(); line++ {
+			for _, match := range declaration.FindAllStringSubmatch(sc.Text(), -1) {
+				name := match[1] + match[2] + match[3]
+				hash := sha256.Sum256([]byte(name))
+				for _, key := range []string{name, "component-" + hex.EncodeToString(hash[:16])} {
+					if i, ok := pending[key]; ok {
+						components[i].Component = name
+						components[i].Definition = path + ":" + strconv.Itoa(line)
+						delete(pending, key)
+					}
+				}
+				if len(pending) == 0 {
+					return fs.SkipAll
+				}
+			}
 		}
 		return nil
 	})
-	if found == "" {
-		return "", false
-	}
-	return found, true
 }
 
-// uiSrcRoot resolves the ui/src directory for a scenario.
-func (l SourceLocator) uiSrcRoot(scenario string) string {
-	base := l.scenarioRoot(scenario)
-	if base == "" {
-		return ""
-	}
-	src := filepath.Join(base, "ui", "src")
-	if info, err := os.Stat(src); err == nil && info.IsDir() {
-		return src
-	}
-	return ""
-}
+const identifier = "([A-Za-z_$][A-Za-z0-9_$]*)"
 
-func (l SourceLocator) scenarioRoot(scenario string) string {
-	if strings.TrimSpace(l.ScenarioRoot) != "" {
-		return l.ScenarioRoot
-	}
-	if strings.TrimSpace(l.RepoRoot) == "" || strings.TrimSpace(scenario) == "" {
-		return ""
-	}
-	return filepath.Join(l.RepoRoot, "scenarios", scenario)
-}
-
-// declPattern builds the regexp matching any declaration form for the named
-// component. The name is anchored on a word boundary so "List" doesn't match
-// "ListItem".
-func declPattern(component string) *regexp.Regexp {
-	name := strings.TrimSpace(component)
-	if name == "" || !isIdentifier(name) {
-		return nil
-	}
-	q := regexp.QuoteMeta(name)
-	// Common React component declaration forms.
-	return regexp.MustCompile(
-		`(?:^|\b)(?:export\s+)?(?:default\s+)?` +
-			`(?:function\s+` + q + `\b` +
-			`|(?:const|let|var)\s+` + q + `\b\s*(?::[^=]+)?=\s*(?:\(|[A-Za-z_$]+\s*=>|React\.|memo\(|forwardRef\()` +
-			`|class\s+` + q + `\b)`,
-	)
-}
-
-// scanFile returns the 1-based line where pattern first matches.
-func scanFile(path string, pattern *regexp.Regexp) (int, bool) {
-	f, err := os.Open(path)
-	if err != nil {
-		return 0, false
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	line := 0
-	for sc.Scan() {
-		line++
-		if pattern.MatchString(sc.Text()) {
-			return line, true
-		}
-	}
-	return 0, false
-}
-
-func relTo(scenarioRoot, path string) string {
-	rel, err := filepath.Rel(scenarioRoot, path)
-	if err != nil {
-		return filepath.ToSlash(path)
-	}
-	return filepath.ToSlash(rel)
-}
+var declaration = regexp.MustCompile(
+	"(?:^|\\b)(?:export\\s+)?(?:default\\s+)?" +
+		"(?:function\\s+" + identifier +
+		"|(?:const|let|var)\\s+" + identifier + "\\s*(?::[^=]+)?=\\s*(?:\\(|[A-Za-z_$]+\\s*=>|React\\.|memo\\(|forwardRef\\()" +
+		"|class\\s+" + identifier + ")",
+)
 
 func isTSX(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
@@ -153,17 +112,4 @@ func skipDir(name string) bool {
 		return true
 	}
 	return false
-}
-
-func isIdentifier(s string) bool {
-	for i, r := range s {
-		if r == '_' || r == '$' || (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') {
-			continue
-		}
-		if i > 0 && r >= '0' && r <= '9' {
-			continue
-		}
-		return false
-	}
-	return true
 }

@@ -19,6 +19,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/localhttp"
 
 	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/ai"
 	aiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/ai/aiconnect"
@@ -62,6 +63,7 @@ type observedDiscovery struct {
 	base     DiscoverySource
 	resolver *discovery.Resolver
 	client   *http.Client
+	browser  aiconnect.AIServiceClient
 
 	mu      sync.RWMutex
 	byJob   map[string]RouteReport
@@ -73,6 +75,7 @@ func newObservedDiscovery(base DiscoverySource) *observedDiscovery {
 		base:     base,
 		resolver: discovery.NewResolver(discovery.ResolverConfig{}),
 		client:   &http.Client{Timeout: 30 * time.Second},
+		browser:  aiconnect.NewAIServiceClient(&http.Client{Transport: localhttp.NewScenarioTransport("device-control", false), Timeout: 30 * time.Second}, localhttp.BaseURL),
 		byJob:    map[string]RouteReport{},
 		byRoute:  map[string]map[string]RouteObservation{},
 	}
@@ -113,13 +116,6 @@ func (d *observedDiscovery) Observe(ctx context.Context, scenario string) RouteR
 		report.Warning = fmt.Sprintf("target UI is not running: %v", err)
 		return report
 	}
-	basURL, err := d.resolver.ResolveScenarioURLDefault(ctx, "browser-automation-studio")
-	if err != nil || strings.TrimSpace(basURL) == "" {
-		report.Warning = fmt.Sprintf("browser-automation-studio is not running: %v", err)
-		return report
-	}
-
-	bas := aiconnect.NewAIServiceClient(d.client, strings.TrimRight(basURL, "/"))
 	baseURL, err := urlpkg.Parse(strings.TrimRight(uiURL, "/"))
 	if err != nil || baseURL.Scheme == "" || baseURL.Host == "" {
 		report.Warning = fmt.Sprintf("invalid target UI URL %q", uiURL)
@@ -137,7 +133,7 @@ func (d *observedDiscovery) Observe(ctx context.Context, scenario string) RouteR
 		}
 		visited[canonical] = struct{}{}
 
-		obs, links, statusErr := d.observeURL(ctx, bas, baseURL, item.URL, scenario)
+		obs, links, statusErr := d.observeURL(ctx, d.browser, baseURL, item.URL, scenario)
 		report.Observations = append(report.Observations, obs)
 		if obs.HTTPStatus < 200 || obs.HTTPStatus >= 300 {
 			report.DeadRoutes = append(report.DeadRoutes, obs.Route)
@@ -170,7 +166,7 @@ type domLink struct {
 	text string
 }
 
-func (d *observedDiscovery) observeURL(ctx context.Context, bas aiconnect.AIServiceClient, base *urlpkg.URL, rawURL, scenario string) (RouteObservation, []domLink, error) {
+func (d *observedDiscovery) observeURL(ctx context.Context, browser aiconnect.AIServiceClient, base *urlpkg.URL, rawURL, scenario string) (RouteObservation, []domLink, error) {
 	u, _ := urlpkg.Parse(rawURL)
 	obs := RouteObservation{
 		Scenario:   scenario,
@@ -188,7 +184,7 @@ func (d *observedDiscovery) observeURL(ctx context.Context, bas aiconnect.AIServ
 		return obs, nil, nil
 	}
 
-	resp, err := bas.GetDOMTree(ctx, connect.NewRequest(&aiv1.GetDOMTreeRequest{
+	resp, err := browser.GetDOMTree(ctx, connect.NewRequest(&aiv1.GetDOMTreeRequest{
 		Url:       rawURL,
 		WaitUntil: aiv1.WaitUntil_WAIT_UNTIL_LOAD,
 		SettleMs:  observationSettle,

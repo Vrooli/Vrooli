@@ -7,39 +7,110 @@ import (
 	visualpb "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/visualhealth"
 )
 
+// The catalog and the evaluator share one definition per geometry rule.
+type geometryRule struct {
+	id            string
+	severity      visualpb.VisualSeverity
+	needsViewport bool
+	remediation   string
+}
+
+func (r geometryRule) descriptor() *visualpb.VisualRule {
+	artifacts := []string{"layout_json"}
+	if r.needsViewport {
+		artifacts = append(artifacts, "viewport")
+	}
+	return &visualpb.VisualRule{Id: r.id, Category: categoryLayout, Severity: r.severity, RequiredArtifacts: artifacts, Remediation: r.remediation}
+}
+
+var (
+	ruleTextClipped = geometryRule{"visual_text_clipped", severityWarning, false,
+		"Allow text containers to grow, wrap, or scroll instead of clipping meaningful text."}
+	ruleViewportOverflow = geometryRule{"visual_viewport_overflow", severityError, true,
+		"Constrain page width to the viewport and move wide content into an intentional scroll container."}
+	ruleInspectorFrameUnderfill = geometryRule{"visual_inspector_frame_underfill", severityWarning, false,
+		"Let the sole embedded document fill its inspector. Give the inspector a bounded height and allow the frame to grow beyond the browser default."}
+	ruleDialogFrameOverflow = geometryRule{"visual_dialog_frame_overflow", severityWarning, true,
+		"Size the embedded document to the space remaining below the dialog header and keep scrolling inside the document."}
+	ruleControlIntercepted = geometryRule{"visual_control_intercepted", severityError, false,
+		"Separate the competing hit areas so tapping the center activates the intended control."}
+	ruleOffscreenAlert = geometryRule{"visual_offscreen_alert", severityError, true,
+		"Show the alert near the action that triggered it or scroll it into view when it appears."}
+	ruleOffscreenInteractive = geometryRule{"visual_offscreen_interactive", severityError, true,
+		"Keep interactive controls inside the visible viewport or inside reachable scroll containers."}
+	ruleUnsafeEdgeTapZone = geometryRule{"visual_unsafe_edge_tap_zone", severityError, true,
+		"Move interactive controls out of unsafe edge and notch zones or pad the layout with env(safe-area-inset-*)."}
+	ruleTouchTargetTooSmall = geometryRule{"visual_touch_target_too_small", severityError, true,
+		"Give mobile controls at least 44 by 44 CSS pixels of interactive area, including icon-only controls."}
+	ruleChromeOutsideViewport = geometryRule{"visual_chrome_outside_viewport", severityError, true,
+		"Keep application navigation and chrome inside the captured viewport."}
+	ruleMultilineChromeLabel = geometryRule{"visual_multiline_chrome_label", severityWarning, false,
+		"Keep navigation and chrome labels on one line; shorten or restructure controls when labels do not fit."}
+	ruleSurfaceDoesNotFillViewport = geometryRule{"visual_surface_does_not_fill_viewport", severityError, true,
+		"Make the root application surface fill at least 98% of the captured viewport in both dimensions."}
+	ruleGeometryUnmeasured = geometryRule{"visual_geometry_unmeasured", visualpb.VisualSeverity_VISUAL_SEVERITY_INFO, true,
+		"Retain viewport dimensions and element bounds in layout_json."}
+	ruleSurfaceRootUnmeasured = geometryRule{"visual_surface_root_unmeasured", visualpb.VisualSeverity_VISUAL_SEVERITY_INFO, true,
+		"Identify the root application surface in layout_json to measure viewport fill."}
+)
+
+// Analyze the same geometry pack as a full run without inspecting other
+// artifacts. Unreadable evidence must never satisfy a geometry claim.
+func analyzeGeometryStep(step *visualpb.VisualStepArtifact) *visualpb.StepVerdict {
+	snap, err := parseLayoutSnapshot(step)
+	if err != nil {
+		snap = layoutSnapshot{}
+	}
+	out := &visualpb.StepVerdict{StepId: step.GetStepId(), Findings: geometryFindings(step, snap)}
+	for _, finding := range out.Findings {
+		if finding.Code == ruleGeometryUnmeasured.id {
+			out.Status = "skipped"
+		}
+	}
+	return out
+}
+
 // geometryFindings is the sole owner of browser-layout geometry rules. It
 // accepts the versioned VisualStepArtifact layout shape, which other
 // evaluators can produce from a captured accessibility snapshot without
 // reimplementing these thresholds.
 func geometryFindings(step *visualpb.VisualStepArtifact, snap layoutSnapshot) []*visualpb.VisualFinding {
 	var findings []*visualpb.VisualFinding
-	if !snap.hasViewport() {
+	report := func(rule geometryRule, message, location, evidence string, metrics ...*visualpb.VisualMetric) {
 		findings = append(findings, &visualpb.VisualFinding{
-			Code: "visual_geometry_unmeasured", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_INFO, Category: categoryLayout,
-			Message: "browser layout geometry is incomplete", Location: locationFor(step),
-			Evidence: "a positive viewport is required", Remediation: "Retain viewport dimensions in layout_json or the VisualStepArtifact viewport.", StepId: step.GetStepId(),
+			Code: rule.id, Severity: rule.severity, Category: categoryLayout,
+			Remediation: rule.remediation, StepId: step.GetStepId(),
+			Message: message, Location: location, Evidence: evidence, Metrics: metrics,
 		})
+	}
+	for _, el := range snap.Elements {
+		if !el.visible() {
+			continue
+		}
+		if el.Tag == "input" && el.Width > 1 && el.Height > 1 && el.PlaceholderOverflowPx > 1 {
+			report(ruleTextClipped, "search or input hint exceeds the available field width",
+				firstNonEmpty(el.Selector, locationFor(step)), fmt.Sprintf("placeholder overflow %.1fpx", el.PlaceholderOverflowPx))
+		} else if el.hasClippedText() {
+			report(ruleTextClipped, "text element appears clipped by its box",
+				firstNonEmpty(el.Selector, locationFor(step)), el.describeOverflow())
+		}
+	}
+	if !snap.hasViewport() {
+		report(ruleGeometryUnmeasured, "browser layout geometry is incomplete",
+			locationFor(step), "a positive viewport is required")
 		return findings
 	}
 	if snap.ViewportWidth > 0 && snap.DocumentWidth > 0 {
 		overflow := max(0, snap.DocumentWidth-snap.ViewportWidth)
 		if overflow > snap.OverflowSlackPx {
-			findings = append(findings, &visualpb.VisualFinding{
-				Code: "visual_viewport_overflow", Severity: severityError, Category: categoryLayout,
-				Message: "layout width exceeds the visible viewport", Location: locationFor(step),
-				Evidence:    fmt.Sprintf("document width %.0fpx exceeds viewport width %.0fpx", snap.DocumentWidth, snap.ViewportWidth),
-				Remediation: "Constrain page width to the viewport and move wide content into an intentional scroll container.",
-				StepId:      step.GetStepId(), Metrics: []*visualpb.VisualMetric{metric("overflow_px", overflow)},
-			})
+			report(ruleViewportOverflow, "layout width exceeds the visible viewport",
+				locationFor(step), fmt.Sprintf("document width %.0fpx exceeds viewport width %.0fpx", snap.DocumentWidth, snap.ViewportWidth), metric("overflow_px", overflow))
 		}
 	}
 	if len(snap.Elements) == 0 {
 		if snap.DocumentWidth == 0 {
-			findings = append(findings, &visualpb.VisualFinding{
-				Code: "visual_geometry_unmeasured", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_INFO, Category: categoryLayout,
-				Message: "browser layout geometry is incomplete", Location: locationFor(step),
-				Evidence: "element bounds and document width are absent", Remediation: "Retain element bounds or document width in layout_json.", StepId: step.GetStepId(),
-			})
+			report(ruleGeometryUnmeasured, "browser layout geometry is incomplete",
+				locationFor(step), "element bounds and document width are absent")
 		}
 		return findings
 	}
@@ -49,74 +120,73 @@ func geometryFindings(step *visualpb.VisualStepArtifact, snap layoutSnapshot) []
 		if !el.visible() {
 			continue
 		}
-		if el.isInteractive() && !el.InScrollContainer && snap.hasViewport() && el.offscreen(snap) && !snap.sameNodeReachedByKeyboard(el) {
-			findings = append(findings, &visualpb.VisualFinding{
-				Code: "visual_offscreen_interactive", Severity: severityError, Category: categoryLayout,
-				Message:  "interactive element is outside the visible viewport",
-				Location: firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)), Evidence: el.describeRect(),
-				Remediation: "Keep interactive controls inside the visible viewport or inside reachable scroll containers.", StepId: step.GetStepId(),
-			})
+		if el.Tag == "iframe" && el.DialogFrameHeight > 0 && el.Height > el.DialogFrameHeight+snap.OverflowSlackPx {
+			report(ruleDialogFrameOverflow, "embedded document is taller than its dialog scroll area",
+				firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)),
+				fmt.Sprintf("frame height %.0fpx exceeds available height %.0fpx", el.Height, el.DialogFrameHeight),
+				metric("overflow_px", el.Height-el.DialogFrameHeight))
+		}
+		// A dialog limit alone says nothing about intended frame size. Only
+		// evaluate a document that owns the entire measured inspector.
+		if el.Tag == "iframe" && el.InspectorFrameHeight > 0 {
+			available := el.InspectorFrameHeight
+			if el.DialogFrameHeight > 0 {
+				available = min(available, el.DialogFrameHeight)
+			}
+			if el.Height+snap.OverflowSlackPx < available*0.98 {
+				report(ruleInspectorFrameUnderfill, "embedded document leaves its inspector partly empty",
+					firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)),
+					fmt.Sprintf("frame height %.0fpx in %.0fpx of available inspector space", el.Height, available),
+					metric("unused_height_px", available-el.Height))
+			}
+		}
+		if el.isInteractive() && !el.Disabled && el.InterceptedBy != "" {
+			report(ruleControlIntercepted, "another control receives taps at the center of this control",
+				firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)), fmt.Sprintf("%s intercepted by %s", el.describeRect(), el.InterceptedBy))
+		}
+		// A scroll container makes a control reachable, but does not tell
+		// someone that an alert has appeared outside their view.
+		outside := !layoutIntersectsViewport(el, snap)
+		if outside && el.Role == "alert" && el.Text != "" && el.Width > 1 && el.Height > 1 {
+			report(ruleOffscreenAlert, "alert is outside the visible viewport",
+				firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)), el.describeRect())
+		}
+		if outside && el.isInteractive() && !el.InScrollContainer && !snap.sameNodeReachedByKeyboard(el) {
+			report(ruleOffscreenInteractive, "interactive element is outside the visible viewport",
+				firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)), el.describeRect())
 		}
 		if snap.hasViewport() && !el.InScrollContainer && el.overflowsViewport(snap) {
-			findings = append(findings, &visualpb.VisualFinding{
-				Code: "visual_viewport_overflow", Severity: severityError, Category: categoryLayout,
-				Message:  "visible element extends beyond the captured viewport",
-				Location: firstNonEmpty(el.Selector, locationFor(step)), Evidence: el.describeRect(),
-				Remediation: "Constrain page width to the viewport and move wide content into an intentional scroll container.", StepId: step.GetStepId(),
-			})
+			report(ruleViewportOverflow, "visible element extends beyond the captured viewport",
+				firstNonEmpty(el.Selector, locationFor(step)), el.describeRect())
 		}
 		if snap.hasViewport() && isChromeElement(el, snap.ChromeScope) && !boundsInsideLayoutViewport(el, snap) && layoutIntersectsViewport(el, snap) {
-			findings = append(findings, &visualpb.VisualFinding{
-				Code: "visual_chrome_outside_viewport", Severity: severityError, Category: categoryLayout,
-				Message:  "application chrome extends beyond the captured viewport",
-				Location: firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)), Evidence: el.describeRect(),
-				Remediation: "Keep application navigation and chrome inside the captured viewport.", StepId: step.GetStepId(),
-			})
+			report(ruleChromeOutsideViewport, "application chrome extends beyond the captured viewport",
+				firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)), el.describeRect())
 		}
 		if snap.mobileLike() && el.isInteractive() && !el.Disabled &&
 			(!snap.TouchTargetsViewportOnly || layoutIntersectsViewport(el, snap)) &&
 			(el.Width < minMobileTapTargetPx || el.Height < minMobileTapTargetPx) {
-			findings = append(findings, &visualpb.VisualFinding{
-				Code: "visual_touch_target_too_small", Severity: severityError, Category: categoryLayout,
-				Message:     "interactive control is smaller than the mobile touch target floor",
-				Location:    firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)),
-				Evidence:    fmt.Sprintf("target %.1fx%.1fpx; minimum %dpx in both dimensions", el.Width, el.Height, minMobileTapTargetPx),
-				Remediation: "Give mobile controls at least 44 by 44 CSS pixels of interactive area, including icon-only controls.", StepId: step.GetStepId(),
-			})
+			report(ruleTouchTargetTooSmall, "interactive control is smaller than the mobile touch target floor",
+				firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)), fmt.Sprintf("target %.1fx%.1fpx; minimum %dpx in both dimensions", el.Width, el.Height, minMobileTapTargetPx))
 		}
 		scope := snap.UnsafeEdgeScope
 		if edge := el.unsafeSafeAreaEdge(snap); edge != "" && (scope != "app-chrome-controls" || isAppChromeControlTestID(el.TestID)) {
-			findings = append(findings, &visualpb.VisualFinding{
-				Code: "visual_unsafe_edge_tap_zone", Severity: severityError, Category: categoryLayout,
-				Message:  "interactive element overlaps an unsafe edge or notch zone",
-				Location: firstNonEmpty(el.Selector, locationFor(step)), Evidence: fmt.Sprintf("%s overlaps %s safe area", el.describeRect(), edge),
-				Remediation: "Move interactive controls out of unsafe edge and notch zones or pad the layout with env(safe-area-inset-*).", StepId: step.GetStepId(),
-			})
+			report(ruleUnsafeEdgeTapZone, "interactive element overlaps an unsafe edge or notch zone",
+				firstNonEmpty(el.Selector, locationFor(step)), fmt.Sprintf("%s overlaps %s safe area", el.describeRect(), edge))
 		}
 		if isChromeLabel(el, chromeDescendants[index]) && (strings.Contains(el.Text, "\n") || el.Height > 72) {
-			findings = append(findings, &visualpb.VisualFinding{
-				Code: "visual_multiline_chrome_label", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_WARNING, Category: categoryLayout,
-				Message:  "navigation or chrome label appears wrapped or too tall for a single-line control",
-				Location: firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)), Evidence: el.describeRect(),
-				Remediation: "Keep navigation and chrome labels on one line; shorten or restructure controls when labels do not fit.", StepId: step.GetStepId(),
-			})
+			report(ruleMultilineChromeLabel, "navigation or chrome label appears wrapped or too tall for a single-line control",
+				firstNonEmpty(el.NodeKey, el.Selector, locationFor(step)), el.describeRect())
 		}
 	}
 
 	root := layoutSurfaceRoot(snap.Elements)
 	if root == nil {
-		findings = append(findings, &visualpb.VisualFinding{
-			Code: "visual_surface_root_unmeasured", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_INFO, Category: categoryLayout,
-			Message: "root application surface geometry was not identified", Location: locationFor(step),
-			Evidence: "no surfaceRoot, document, html, or body element has measured bounds", Remediation: "Identify the root application surface in layout_json to measure viewport fill.", StepId: step.GetStepId(),
-		})
+		report(ruleSurfaceRootUnmeasured, "root application surface geometry was not identified",
+			locationFor(step), "no surfaceRoot, document, html, or body element has measured bounds")
 	} else if root.Width < snap.ViewportWidth*0.98 || root.Height < snap.ViewportHeight*0.98 {
-		findings = append(findings, &visualpb.VisualFinding{
-			Code: "visual_surface_does_not_fill_viewport", Severity: severityError, Category: categoryLayout,
-			Message:  "root application surface does not fill the captured viewport",
-			Location: firstNonEmpty(root.NodeKey, root.Selector, locationFor(step)), Evidence: root.describeRect(),
-			Remediation: "Make the root application surface fill at least 98% of the captured viewport in both dimensions.", StepId: step.GetStepId(),
-		})
+		report(ruleSurfaceDoesNotFillViewport, "root application surface does not fill the captured viewport",
+			firstNonEmpty(root.NodeKey, root.Selector, locationFor(step)), root.describeRect())
 	}
 	return findings
 }

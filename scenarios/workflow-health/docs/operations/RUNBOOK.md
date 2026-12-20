@@ -49,7 +49,7 @@ artifacts. Explicit cases cannot be combined with a workflow-path binding or an
 unsupported capability subset. Target/context bindings do not widen the case set.
 
 Get and Wait retain selection after terminal completion and restart. Restart
-marks interrupted work as an explicit recovery failure and never replays BAS.
+marks interrupted work as an explicit recovery failure and never replays Device Control.
 A running target alone does not establish routed isolation: qualify the target
 API/UI build, provider-owned SQL/file lease, heartbeat/cleanup and primary-write
 counters before original-consumer acceptance. Planner D6 additionally requires

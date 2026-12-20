@@ -544,13 +544,9 @@ func evidenceProducerStartOptions(current *validationv1.ValidationReceipt, inten
 		}
 	}
 	binding := intent.GetS2DCandidateArtifact()
-	lpbsJourney := pin.GetProvider() == "landing-page-business-suite" && pin.GetProducer() == "journey-qualification"
-	if lpbsJourney && binding == nil {
-		return runmanager.StartOptions{}, errors.New("LPBS journey qualification requires its admitted S2D candidate artifact")
-	}
-	if binding != nil && lpbsJourney {
+	if binding != nil {
 		if binding.GetSourceReleaseDigest() == "" {
-			return runmanager.StartOptions{}, errors.New("LPBS journey qualification requires its frozen S2C source release digest")
+			return runmanager.StartOptions{}, errors.New("candidate artifact production requires its frozen S2C source release digest")
 		}
 		q := binding.GetQualification()
 		if q == nil {

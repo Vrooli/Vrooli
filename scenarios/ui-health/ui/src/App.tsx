@@ -1,7 +1,7 @@
 import { Suspense, lazy, type ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { AppErrorBoundary as ErrorBoundary } from "./components/AppErrorBoundary";
 import { RouteSkeleton } from "./components/ui/RouteSkeleton";
 import { strings } from "./consts/strings";
 import { useTranslation } from "./i18n";

@@ -15,7 +15,6 @@ export const strings = {
   app: {
     brand: "app.brand",
     brandInitials: "app.brandInitials",
-    eyebrow: "app.eyebrow",
     title: "app.title",
   },
   common: {
@@ -27,7 +26,6 @@ export const strings = {
   },
   errorBoundary: {
     message: "errorBoundary.message",
-    retry: "errorBoundary.retry",
     title: "errorBoundary.title",
   },
   errors: {
@@ -60,10 +58,6 @@ export const strings = {
   },
   layout: {
     bottomNavLabel: "layout.bottomNavLabel",
-    closeDrawer: "layout.closeDrawer",
-    drawerLabel: "layout.drawerLabel",
-    main: "layout.main",
-    mobileHeaderLabel: "layout.mobileHeaderLabel",
     nav: {
       captures: "layout.nav.captures",
       dashboard: "layout.nav.dashboard",
@@ -73,7 +67,6 @@ export const strings = {
       settings: "layout.nav.settings",
       validation: "layout.nav.validation",
     },
-    openDrawer: "layout.openDrawer",
     sidebarLabel: "layout.sidebarLabel",
     skipToContent: "layout.skipToContent",
   },
@@ -225,7 +218,6 @@ export const strings = {
     reindex: {
       confirm: {
         accept: "pages.reindex.confirm.accept",
-        backdrop: "pages.reindex.confirm.backdrop",
         cancel: "pages.reindex.confirm.cancel",
         close: "pages.reindex.confirm.close",
         description: "pages.reindex.confirm.description",

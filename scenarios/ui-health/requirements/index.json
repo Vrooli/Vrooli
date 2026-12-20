@@ -119,7 +119,7 @@
       "id": "MOD-P0-015",
       "path": "15-runtime-render-validation-via-bas",
       "priority": "P0",
-      "title": "Runtime/render validation via BAS"
+      "title": "Runtime/render validation via Device Control"
     },
     {
       "id": "MOD-P0-016",

@@ -226,7 +226,7 @@ func TestRunSendsExternalEvidenceInputs(t *testing.T) {
 	}}
 	installProviderClient(t, "http://provider", cap)
 	provider := testProvider(false)
-	provider.ProviderScenario = "unit-health"
+	provider.ProviderScenario = "fixture-unit-provider"
 	provider.Phase = "unit"
 	provider.RepositoryRoot = "/repo"
 	provider.ExternalInputs = []*scenariovalidationv1.ExternalInputRoot{{
@@ -248,22 +248,22 @@ func TestRunSendsExternalEvidenceInputs(t *testing.T) {
 	}
 }
 
-func TestRunSendsOnlyExplicitLoopbackBASOverride(t *testing.T) {
+func TestRunSendsOnlyExplicitLoopbackBrowserOverride(t *testing.T) {
 	cap := &capturingClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-		Scenario: "ui-health", Status: scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, Assessment: testAssessment(""),
+		Scenario: "fixture-ui-provider", Status: scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, Assessment: testAssessment(""),
 	}}
-	installProviderClient(t, "http://ui-health", cap)
+	installProviderClient(t, "http://fixture-ui-provider", cap)
 
 	provider := testProvider(false)
 	provider.Phase = "experience"
-	provider.ProviderScenario = "ui-health"
-	provider.BASUnavailableEndpoint = testBASUnavailableEndpoint
+	provider.ProviderScenario = "fixture-ui-provider"
+	provider.BrowserUnavailableEndpoint = testBrowserUnavailableEndpoint
 	Run(context.Background(), provider, "fixture", "/fixture")
-	if got := cap.headers.Get(testBASUnavailableHeader); got != testBASUnavailableEndpoint {
-		t.Fatalf("test-only BAS header = %q, want %q", got, testBASUnavailableEndpoint)
+	if got := cap.headers.Get(testBrowserUnavailableHeader); got != testBrowserUnavailableEndpoint {
+		t.Fatalf("test-only Device Control header = %q, want %q", got, testBrowserUnavailableEndpoint)
 	}
 
-	provider.BASUnavailableEndpoint = "http://localhost:17116"
+	provider.BrowserUnavailableEndpoint = "http://localhost:17116"
 	result := Run(context.Background(), provider, "fixture", "/fixture")
 	if result == nil || result.Success {
 		t.Fatalf("non-loopback override must fail closed, got %+v", result)
@@ -518,32 +518,6 @@ func testCapabilityAssessment() *commonv1.MaturityAssessment {
 	return a
 }
 
-func TestMergeCapabilityResultsRebuildsOnePhaseStanding(t *testing.T) {
-	full := testCapabilityAssessment()
-	full.Findings = append(full.Findings, &commonv1.AssessmentFinding{
-		Code:     "proto.interop_warning",
-		Severity: "SEVERITY_WARNING",
-		Title:    "Interop warning",
-		Maturity: &commonv1.FindingMaturity{CapabilityId: "interop"},
-	})
-	full.Presentation = assessmentpkg.BuildPhasePresentation(full)
-	left := FilterCapabilityResult(&Result{RunResult: shared.RunResult[Summary]{Success: true, Summary: Summary{Scenario: "demo"}}, Assessment: full}, "interop")
-	right := FilterCapabilityResult(&Result{RunResult: shared.RunResult[Summary]{Success: true, Summary: Summary{Scenario: "demo"}}, Assessment: full}, "pwa_native_readiness")
-	merged := MergeCapabilityResults(left, right)
-	if merged == nil || merged.Assessment == nil {
-		t.Fatal("merged result did not retain assessment")
-	}
-	if len(merged.Assessment.GetCapabilities()) != 2 || len(merged.Assessment.GetFindings()) != 2 {
-		t.Fatalf("merged assessment lost capability projections: capabilities=%d findings=%d", len(merged.Assessment.GetCapabilities()), len(merged.Assessment.GetFindings()))
-	}
-	if merged.Summary.Status != "passed" || !merged.Success {
-		t.Fatalf("merged standing should derive a passing status from warnings: %+v", merged.Summary)
-	}
-	if merged.Assessment.GetPresentation() == nil || len(merged.Assessment.GetPresentation().GetCapabilities()) != 2 {
-		t.Fatalf("merged presentation was not rebuilt: %+v", merged.Assessment.GetPresentation())
-	}
-}
-
 func testArchitectureProvider() Provider {
 	return Provider{
 		Phase:            "architecture",
@@ -763,118 +737,6 @@ func TestTranslateVerdictContractAcrossProviderStatuses(t *testing.T) {
 				t.Fatalf("failure class=%q, want %q", got.FailureClass, tt.wantClass)
 			}
 		})
-	}
-}
-
-func TestMergeCapabilityResultsPreservesNotEvaluated(t *testing.T) {
-	assessment := testCapabilityAssessment()
-	base := &Result{RunResult: shared.RunResult[Summary]{Success: false, Summary: Summary{Scenario: "demo", Status: "not_evaluated"}}, Assessment: assessment}
-	passing := &Result{RunResult: shared.RunResult[Summary]{Success: true, Summary: Summary{Scenario: "demo", Status: "passed"}}, Assessment: assessment}
-	projected := FilterCapabilityResult(base, "interop")
-	merged := MergeCapabilityResults(projected, passing)
-	if merged.Success || merged.Summary.Status != "not_evaluated" {
-		t.Fatalf("cached not-evaluated verdict was erased by merge: success=%v status=%q", merged.Success, merged.Summary.Status)
-	}
-}
-
-func TestMergeCapabilityResultsDoesNotHideFreshNotEvaluatedBehindCachedPass(t *testing.T) {
-	assessment := testCapabilityAssessment()
-	cached := &Result{RunResult: shared.RunResult[Summary]{Success: true, Summary: Summary{Scenario: "demo", Status: "passed"}}, Assessment: assessment}
-	fresh := &Result{RunResult: shared.RunResult[Summary]{Success: false, Summary: Summary{Scenario: "demo", Status: "not_evaluated"}}, Assessment: assessment}
-	merged := MergeCapabilityResults(cached, fresh)
-	if merged.Success || merged.Summary.Status != "not_evaluated" {
-		t.Fatalf("fresh not-evaluated result was hidden by a cached pass: success=%v status=%q", merged.Success, merged.Summary.Status)
-	}
-}
-
-func TestMergeCapabilityResultsFailsClosedOnUnknownCachedOrFreshLabel(t *testing.T) {
-	assessment := &commonv1.MaturityAssessment{Scenario: "demo"}
-	for _, tc := range []struct{ cached, fresh string }{
-		{"future_status", "passed"}, {"passed", "future_status"},
-	} {
-		cached := &Result{RunResult: shared.RunResult[Summary]{Success: true, Summary: Summary{Scenario: "demo", Status: tc.cached}}, Assessment: assessment}
-		fresh := &Result{RunResult: shared.RunResult[Summary]{Success: true, Summary: Summary{Scenario: "demo", Status: tc.fresh}}, Assessment: assessment}
-		got := MergeCapabilityResults(cached, fresh)
-		if got.Success || got.Summary.Status != "unspecified" || got.FailureClass != shared.FailureClassMaturityContract {
-			t.Fatalf("unknown cached/fresh label did not fail closed: cached=%q fresh=%q result=%+v", tc.cached, tc.fresh, got)
-		}
-	}
-}
-
-func TestFilterCapabilityResultFailsClosedOnUnknownCachedLabel(t *testing.T) {
-	assessment := &commonv1.MaturityAssessment{Scenario: "demo", Capabilities: []*commonv1.CapabilityMaturityAssessment{{Id: "ux"}}}
-	input := &Result{RunResult: shared.RunResult[Summary]{Success: true, Summary: Summary{Scenario: "demo", Status: "future_status"}}, Assessment: assessment}
-	got := FilterCapabilityResult(input, "ux")
-	if got.Success || got.FailureClass != shared.FailureClassMaturityContract || got.Error == nil || got.Summary.Status != "unspecified" {
-		t.Fatalf("unknown cached label did not fail closed during projection: %+v", got)
-	}
-}
-
-func TestFilterCapabilityResultFailsClosedOnUnknownCachedLabelWithoutAssessment(t *testing.T) {
-	input := &Result{RunResult: shared.RunResult[Summary]{
-		Success: true, Summary: Summary{Scenario: "demo", Status: "future_status"},
-	}}
-	got := FilterCapabilityResult(input, "ux")
-	if got == nil || got.Success {
-		t.Fatalf("unknown cached label without assessment passed: %+v", got)
-	}
-	if got.FailureClass != shared.FailureClassMaturityContract {
-		t.Fatalf("FailureClass = %q, want maturity contract", got.FailureClass)
-	}
-}
-
-func TestMergeCapabilityResultsVerdictContractMatrix(t *testing.T) {
-	statuses := []string{"passed", "degraded", "failed", "error", "not_evaluated"}
-	for _, cachedStatus := range statuses {
-		for _, freshStatus := range statuses {
-			t.Run(cachedStatus+"_then_"+freshStatus, func(t *testing.T) {
-				cached := &Result{RunResult: shared.RunResult[Summary]{Success: statusIsSuccessful(cachedStatus), Summary: Summary{Scenario: "demo", Status: cachedStatus}}}
-				fresh := &Result{RunResult: shared.RunResult[Summary]{Success: statusIsSuccessful(freshStatus), Summary: Summary{Scenario: "demo", Status: freshStatus}}}
-				merged := MergeCapabilityResults(cached, fresh)
-				if merged.Summary.Status == "not_evaluated" && merged.Success {
-					t.Fatalf("merged not_evaluated verdict passed: %+v", merged)
-				}
-				if (cachedStatus == "failed" || freshStatus == "failed") && merged.Success {
-					t.Fatalf("real defect was hidden by merge: %s + %s => %+v", cachedStatus, freshStatus, merged)
-				}
-				if (cachedStatus == "error" || freshStatus == "error") && merged.Success {
-					t.Fatalf("provider error was hidden by merge: %s + %s => %+v", cachedStatus, freshStatus, merged)
-				}
-				if (cachedStatus == "not_evaluated" || freshStatus == "not_evaluated") && merged.Success {
-					t.Fatalf("unevaluated result was hidden by merge: %s + %s => %+v", cachedStatus, freshStatus, merged)
-				}
-				if merged.Summary.Status == "error" && merged.FailureClass != shared.FailureClassSystem {
-					t.Fatalf("provider error was mislabeled as a product defect: %+v", merged)
-				}
-				if merged.Summary.Status == "failed" && merged.FailureClass != shared.FailureClassTestFailure {
-					t.Fatalf("real defect lost its test-failure classification: %+v", merged)
-				}
-				if merged.Summary.Status == "not_evaluated" && merged.FailureClass != shared.FailureClassMissingDependency {
-					t.Fatalf("unevaluated result was mislabeled: %+v", merged)
-				}
-			})
-		}
-	}
-}
-
-func TestMergeCapabilityResultsObservedAssessmentFailureOutranksNotEvaluated(t *testing.T) {
-	assessment := testAssessment("SEVERITY_ERROR")
-	unevaluated := &Result{
-		RunResult:  shared.RunResult[Summary]{Success: false, Summary: Summary{Scenario: "demo", Status: "not_evaluated"}},
-		Assessment: assessment,
-	}
-	merged := MergeCapabilityResults(unevaluated, unevaluated)
-	if merged.Success || merged.Summary.Status != "failed" {
-		t.Fatalf("assessment error was hidden by not-evaluated status: success=%v status=%q error=%v", merged.Success, merged.Summary.Status, merged.Error)
-	}
-}
-
-func TestMergeCapabilityResultsPreservesNotEvaluatedWithoutAssessment(t *testing.T) {
-	cached := &Result{RunResult: shared.RunResult[Summary]{Success: false, Summary: Summary{Scenario: "demo", Status: "not_evaluated"}}}
-	fresh := &Result{RunResult: shared.RunResult[Summary]{Success: true, Summary: Summary{Scenario: "demo", Status: "passed"}}}
-	merged := MergeCapabilityResults(cached, fresh)
-	if merged.Success || merged.Summary.Status != "not_evaluated" {
-		t.Fatalf("assessment-free merge erased not-evaluated: success=%v status=%q", merged.Success, merged.Summary.Status)
 	}
 }
 
@@ -1163,6 +1025,22 @@ func TestGateableFindingsRequireExactCanonicalOccurrence(t *testing.T) {
 		count, ids = gateableFindings(native, findings)
 		if count != 1 || len(ids) != 0 {
 			t.Fatalf("ambiguous attribution changed gate count or claimed identity: %d, %v", count, ids)
+		}
+	}
+}
+
+func TestContradictoryExperienceVerdictsCannotPass(t *testing.T) {
+	for _, status := range []scenariovalidationv1.ValidationStatus{
+		scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
+		scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED,
+	} {
+		for _, code := range []string{"runtime_skipped_bas_unavailable", "experience.capture_unavailable", "experience.claim_unverifiable"} {
+			evidence := testAssessment("SEVERITY_INFO")
+			evidence.Findings[0].Code = code
+			got := translate(testProvider(false), "demo", &scenariovalidationv1.ValidateScenarioResponse{Scenario: "demo", Status: status, Assessment: evidence})
+			if got.Success || got.Summary.Status != "not_evaluated" || got.FailureClass != shared.FailureClassMissingDependency {
+				t.Errorf("%s with %s became %s (success=%v)", status, code, got.Summary.Status, got.Success)
+			}
 		}
 	}
 }

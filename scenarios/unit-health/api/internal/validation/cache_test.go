@@ -13,6 +13,7 @@ import (
 	"unit-health/internal/discovery"
 	"unit-health/internal/evidence"
 	"unit-health/internal/executor"
+	"unit-health/internal/runhistory"
 )
 
 type countingRunner struct{ calls atomic.Int32 }
@@ -20,6 +21,71 @@ type countingRunner struct{ calls atomic.Int32 }
 type delayedRunner struct {
 	calls atomic.Int32
 	delay time.Duration
+}
+
+func TestExternalInputsSeparateEvidenceAndReliabilityCohorts(t *testing.T) {
+	repoRoot := t.TempDir()
+	scenarioRoot := filepath.Join(repoRoot, "scenarios", "demo")
+	workspaceRoot := filepath.Join(scenarioRoot, "api")
+	externalRoot := filepath.Join(repoRoot, "scenarios", "gateway", "api")
+	for _, dir := range []string{filepath.Join(repoRoot, ".vrooli"), workspaceRoot, externalRoot} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(repoRoot, ".vrooli", "repo-contract.json"), []byte(`{"schema_version":1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, value string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(value), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(workspaceRoot, "go.mod"), "module demo\n")
+	write(filepath.Join(workspaceRoot, "main.go"), "package demo\n")
+	write(filepath.Join(externalRoot, "go.mod"), "module gateway\n")
+	write(filepath.Join(externalRoot, "go.sum"), "module lock v1\n")
+	write(filepath.Join(externalRoot, "handler.go"), "package gateway\n")
+	service := &Service{}
+	workspace := []Workspace{{ID: "api", RootPath: workspaceRoot, ToolchainIdentity: "go@1.26", AdapterID: "go", AdapterVersion: "1"}}
+	external := ExternalInputSet{
+		RepositoryRoot: repoRoot,
+		TargetRoot:     scenarioRoot,
+		Roots:          []ExternalInputRoot{{Name: "gateway-api", Path: "scenarios/gateway/api", Inputs: []string{"go.mod"}, Files: []string{"go.sum", "handler.go"}}},
+	}
+	first, err := service.evidenceKeyWithExternalInputs(scenarioRoot, "scenario", workspace, false, external)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unchanged, err := service.evidenceKeyWithExternalInputs(scenarioRoot, "scenario", workspace, false, external)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Digest != unchanged.Digest {
+		t.Fatal("unchanged external inputs changed the evidence identity")
+	}
+	firstCohort := &runhistory.ComparisonIdentity{Evidence: first, Selection: "go test ./..."}
+	write(filepath.Join(externalRoot, "go.sum"), "module lock v2\n")
+	second, err := service.evidenceKeyWithExternalInputs(scenarioRoot, "scenario", workspace, false, external)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondCohort := &runhistory.ComparisonIdentity{Evidence: second, Selection: "go test ./..."}
+	if first.Digest == second.Digest {
+		t.Fatal("external dependency lock change did not change evidence identity")
+	}
+	if firstCohort.Comparable(secondCohort) {
+		t.Fatal("outcomes across different external dependency inputs joined one reliability cohort")
+	}
+	write(filepath.Join(externalRoot, "handler.go"), "package gateway\n// changed source\n")
+	third, err := service.evidenceKeyWithExternalInputs(scenarioRoot, "scenario", workspace, false, external)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Digest == third.Digest {
+		t.Fatal("external dependency source change did not change evidence identity")
+	}
 }
 
 type blockingRunner struct {

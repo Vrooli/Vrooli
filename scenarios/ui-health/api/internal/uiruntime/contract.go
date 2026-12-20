@@ -1,11 +1,11 @@
-// Package uiruntime is ui-health's BAS-driven runtime/render check group. It
-// drives the target UI inside a host iframe through Browser Automation Studio's
+// Package uiruntime is UI Health's browser runtime/render check group. It
+// drives the target UI inside a host iframe through Device Control's
 // workflow engine and verifies the @vrooli/iframe-bridge handshake.
 //
-// It uses BAS's WorkflowsService.ExecuteAdhocWorkflow (not CaptureService — that
+// It uses Device Control's WorkflowsService.ExecuteAdhocWorkflow (not CaptureService — that
 // rejects the about:blank host shell) with a thin timeline reader: the handshake
 // assert + render screenshot ride in the RPC ExecutionTimeline; console/network
-// are best-effort. Everything degrades gracefully — an unreachable BAS or UI
+// are best-effort. Everything degrades gracefully — an unreachable Device Control or UI
 // yields skipped findings, never a hard failure.
 package uiruntime
 
@@ -17,21 +17,21 @@ import (
 	"ui-health/internal/services/manifestvalidation"
 )
 
-const testBASUnavailableEndpoint = "http://127.0.0.1:1"
+const testBrowserUnavailableEndpoint = "http://127.0.0.1:1"
 
-type basUnavailableEndpointContextKey struct{}
+type browserUnavailableEndpointContextKey struct{}
 
-// WithTestBASUnavailableEndpoint pins one validation request to a loopback
-// endpoint that cannot reach BAS. Only the exact test-only address is accepted.
-func WithTestBASUnavailableEndpoint(ctx context.Context, endpoint string) (context.Context, error) {
-	if endpoint != testBASUnavailableEndpoint {
-		return nil, errors.New("test-only BAS endpoint must be exactly http://127.0.0.1:1")
+// WithTestBrowserUnavailableEndpoint recognizes the test-only unavailable
+// marker. No request is sent to the marker or the running browser owner.
+func WithTestBrowserUnavailableEndpoint(ctx context.Context, endpoint string) (context.Context, error) {
+	if endpoint != testBrowserUnavailableEndpoint {
+		return nil, errors.New("test-only Device Control endpoint must be exactly http://127.0.0.1:1")
 	}
-	return context.WithValue(ctx, basUnavailableEndpointContextKey{}, endpoint), nil
+	return context.WithValue(ctx, browserUnavailableEndpointContextKey{}, endpoint), nil
 }
 
-func testBASUnavailableEndpointFromContext(ctx context.Context) string {
-	endpoint, _ := ctx.Value(basUnavailableEndpointContextKey{}).(string)
+func testBrowserUnavailableEndpointFromContext(ctx context.Context) string {
+	endpoint, _ := ctx.Value(browserUnavailableEndpointContextKey{}).(string)
 	return endpoint
 }
 
@@ -45,7 +45,7 @@ type Input struct {
 
 // Checker runs the runtime/render group and returns findings to fold into the
 // single ui-health report. Check never returns an error: infrastructure absence
-// (BAS down, UI not resolvable) is reported as skipped findings.
+// (Device Control down, UI not resolvable) is reported as skipped findings.
 type Checker interface {
 	Check(ctx context.Context, in Input) []manifestvalidation.Finding
 }

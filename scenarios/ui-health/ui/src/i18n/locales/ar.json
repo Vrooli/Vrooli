@@ -3,18 +3,12 @@
   "app": {
     "title": "UI Health",
     "brand": "UI Health",
-    "brandInitials": "UH",
-    "eyebrow": "وحدة التحكم التشغيلية"
+    "brandInitials": "UH"
   },
   "layout": {
     "sidebarLabel": "التنقل الرئيسي",
     "bottomNavLabel": "الرئيسي",
-    "mobileHeaderLabel": "الشريط العلوي",
-    "drawerLabel": "درج التنقل",
-    "openDrawer": "فتح التنقل",
-    "closeDrawer": "إغلاق التنقل",
     "skipToContent": "تخطي إلى المحتوى الرئيسي",
-    "main": "المحتوى الرئيسي",
     "nav": {
       "dashboard": "لوحة التحكم",
       "validation": "التحقق",
@@ -329,8 +323,7 @@
         "description": "Running reindex with an empty scenario name will scan and write surface records for every scenario. This is safe but may take a while.",
         "accept": "Reindex everything",
         "cancel": "Cancel",
-        "close": "Close dialog",
-        "backdrop": "Close dialog"
+        "close": "Close dialog"
       },
       "jobs": {
         "heading": "Jobs",
@@ -411,8 +404,7 @@
   },
   "errorBoundary": {
     "title": "حدث خطأ ما",
-    "message": "حدث خطأ غير متوقع أثناء عرض الصفحة. حاول مرة أخرى، أو أعد تحميل الصفحة إذا استمرت المشكلة.",
-    "retry": "إعادة المحاولة"
+    "message": "حدث خطأ غير متوقع أثناء عرض الصفحة. حاول مرة أخرى، أو أعد تحميل الصفحة إذا استمرت المشكلة."
   },
   "navigation": {
     "app-shell": {

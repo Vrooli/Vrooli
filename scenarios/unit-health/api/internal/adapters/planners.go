@@ -128,11 +128,13 @@ func (goPlanner) Identity() Identity   { return Identity{ID: "go", Version: "1.0
 func (goPlanner) Matches(m Match) bool { return strings.EqualFold(m.Language, "go") }
 func (goPlanner) Plan(f Facts) (Plan, error) {
 	executable := commandExecutable("go", f.Executable)
+	// Unit Health's bounded executor owns the command deadline. Disable Go's
+	// shorter process-local default so it cannot preempt workspace policy.
 	coverage := (*Command)(nil)
 	if f.CoverageScript {
-		coverage = &Command{Executable: executable, Args: []string{"test", "-trimpath", "-covermode=atomic", "-coverprofile=coverage.out", "./..."}, Display: "go test -trimpath -covermode=atomic -coverprofile=coverage.out ./...", Artifacts: []Artifact{{Label: "go coverage", Kind: "go-cover-profile", Path: "coverage.out"}}}
+		coverage = &Command{Executable: executable, Args: []string{"test", "-timeout=0", "-trimpath", "-covermode=atomic", "-coverprofile=coverage.out", "./..."}, Display: "go test -timeout=0 -trimpath -covermode=atomic -coverprofile=coverage.out ./...", Artifacts: []Artifact{{Label: "go coverage", Kind: "go-cover-profile", Path: "coverage.out"}}}
 	}
-	return Plan{Adapter: (goPlanner{}).Identity(), TestKind: "unit", Test: Command{Executable: executable, Args: []string{"test", "-trimpath", "./..."}, Display: "go test -trimpath ./..."}, Coverage: coverage}, nil
+	return Plan{Adapter: (goPlanner{}).Identity(), TestKind: "unit", Test: Command{Executable: executable, Args: []string{"test", "-timeout=0", "-trimpath", "./..."}, Display: "go test -timeout=0 -trimpath ./..."}, Coverage: coverage}, nil
 }
 
 type nodeVitestPlanner struct{}

@@ -236,7 +236,7 @@ export const pageIcons = {
 export const uiText = {
   overview: {
     scenarioLabel: "Scenario",
-    scenarios: ["workflow-health", "browser-automation-studio", "test-genie"] as const,
+    scenarios: ["workflow-health", "device-control", "test-genie"] as const,
     readySuffix: "ready",
     assetPosture: "Asset posture",
     latestRun: "Latest run",

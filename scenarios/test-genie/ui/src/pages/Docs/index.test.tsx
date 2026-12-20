@@ -61,7 +61,7 @@ describe("DocsPage", () => {
         content: [
           "# Quickstart", "", "Start with a scenario test.", "",
           "[Documentation](https://example.test/docs)", "", "```typescript",
-          "const ready = true;", "```", "", "long document text ".repeat(300),
+          "const ready = true;", "```", "", "long document text ".repeat(300), "DOCUMENT_END_SENTINEL",
         ].join("\n"),
       }));
     });
@@ -79,7 +79,7 @@ describe("DocsPage", () => {
     expect(screen.getByRole("link", { name: "Documentation" })).toHaveAttribute("href", "https://example.test/docs");
     expect(screen.getByTestId("data-display.code-block")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
-    expect(document.body.textContent).toContain("long document text ".repeat(300));
+    expect(document.body.textContent).toContain("DOCUMENT_END_SENTINEL");
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/docs/content?path=QUICKSTART.md"),
       expect.any(Object),

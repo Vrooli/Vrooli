@@ -128,14 +128,14 @@ func previewViteProfileMode(root string) ([]Candidate, error) {
 		return nil, err
 	}
 	before := string(raw)
-	after, changed := injectViteProfileMode(before)
+	after, changed := injectViteProfileMode(before, readiness.DeclaredViteMajor(uiRoot(root)))
 	if !changed {
 		return nil, nil
 	}
 	return []Candidate{{
 		RuleID:      readiness.RuleViteProfileMode,
 		FilePath:    path,
-		Description: "Add the conditional profile-mode block (react-dom/profiling alias + esbuild.keepNames) to vite.config.ts.",
+		Description: "Add the conditional profile-mode React alias and Vite-version-compatible function-name preservation to vite.config.ts.",
 		Before:      before,
 		After:       after,
 	}}, nil
@@ -145,7 +145,7 @@ func previewViteProfileMode(root string) ([]Candidate, error) {
 // whose default export is `defineConfig(({ mode }) => ({ ... }))` or
 // `defineConfig(() => ({ ... }))`. It returns (content, false) when the block
 // is already present or the config shape is not mechanically recognizable.
-func injectViteProfileMode(content string) (string, bool) {
+func injectViteProfileMode(content string, viteMajor int) (string, bool) {
 	if strings.Contains(content, "react-dom/profiling") && strings.Contains(content, "keepNames") {
 		return content, false
 	}
@@ -174,7 +174,7 @@ func injectViteProfileMode(content string) (string, bool) {
 	default:
 		return content, false
 	}
-	block := "\n" + viteProfileBlock()
+	block := "\n" + viteProfileBlock(viteMajor)
 	out := content[:braceOffset] + block + content[braceOffset:]
 	return out, true
 }
@@ -195,7 +195,11 @@ func ensureModeParam(content string, defineIdx int) string {
 	return content
 }
 
-func viteProfileBlock() string {
+func viteProfileBlock(viteMajor int) string {
+	namePreservation := `esbuild: { keepNames: true },`
+	if viteMajor >= 8 {
+		namePreservation = `build: { rolldownOptions: { output: { keepNames: true } } },`
+	}
 	return `    // Perf-build channel (managed by Performance Health). A regular build ships
     // the lean prod artifact; ` + "`vite build --mode profile`" + ` keeps React's
     // profiling instrumentation + real component names so <React.Profiler>'s
@@ -208,7 +212,7 @@ func viteProfileBlock() string {
               "react-dom$": "react-dom/profiling",
             },
           },
-          esbuild: { keepNames: true },
+          ` + namePreservation + `
         }
       : {}),`
 }

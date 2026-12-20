@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "The audit conductor: profile-mode build, BAS perf-capture invocation, restore, and graceful headless skip.",
+    "description": "The audit conductor: profile-mode build, Device Control performance capture invocation, restore, and graceful headless skip.",
     "last_validated_at": "2026-07-06T16:19:34-04:00",
     "module": "capture-orchestration",
     "prd_ref": "PRD.md",
@@ -15,7 +15,7 @@
       "prd_ref": "OT-P0-003",
       "category": "api",
       "criticality": "P0",
-      "description": "audit conducts profile-mode restart → verify the served bundle is the profile bundle → call BAS perf-capture (CDP trace + web-vitals) → restore the default build, behind restart/exec/BAS-client seams.",
+      "description": "audit conducts profile-mode restart → verify the served bundle is the profile bundle → call Device Control performance capture (CDP trace + web-vitals) → restore the default build, behind restart/exec/browser client seams.",
       "tags": [
         "orchestration",
         "bas-client",
@@ -27,7 +27,7 @@
           "ref": "api/internal/capture/orchestrator_test.go",
           "phase": "unit",
           "status": "failing",
-          "notes": "Fakes for restart/exec/BAS client assert the ordered pipeline and that the default build is always restored, even on capture failure."
+          "notes": "Fakes for restart/exec/Device Control client assert the ordered pipeline and that the default build is always restored, even on capture failure."
         }
       ]
     },
@@ -38,7 +38,7 @@
       "prd_ref": "OT-P0-003",
       "category": "api",
       "criticality": "P0",
-      "description": "Absent ⚛ component marks are a Tier 0 result, not an error; the audit records the achieved tier and proceeds. performance-health owns tier meaning; BAS stays agnostic.",
+      "description": "Absent ⚛ component marks are a Tier 0 result, not an error; the audit records the achieved tier and proceeds. performance-health owns tier meaning; Device Control stays agnostic.",
       "tags": [
         "tier-0",
         "capture",

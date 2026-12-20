@@ -6,10 +6,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"react-component-library/internal/components"
 	"strings"
 )
-
-import "react-component-library/internal/components"
 
 type Service struct {
 	runner  Runner
@@ -102,6 +101,13 @@ func (s *Service) execute(ctx context.Context, request Request) (Report, error) 
 	if key := executorFreshnessKey(s.runner.Executor); key != "" {
 		report.ID = withExecutorFreshness(report.ID, key)
 		report.ExecutorKey = key
+	}
+	// The durable report is the authority for these links. A consumer never
+	// receives a private owner URL or an unscoped archive proxy.
+	for i, artifact := range report.Artifacts {
+		if suffix, ok := strings.CutPrefix(artifact.Reference, ReportArtifactPrefix); ok {
+			report.Artifacts[i].Reference = ReportArtifactPrefix + report.ID + "/" + suffix
+		}
 	}
 	if err := s.reports.Save(ctx, report); err != nil {
 		return Report{}, err

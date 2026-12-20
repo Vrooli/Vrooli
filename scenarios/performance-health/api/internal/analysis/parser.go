@@ -35,7 +35,7 @@ type FileTraceLoader struct {
 // SymbolLocator resolves a React component name to its definition site
 // ("relative/path.tsx:line") within a scenario's UI source tree.
 type SymbolLocator interface {
-	Locate(scenario, component string) (string, bool)
+	Resolve(scenario string, components []ComponentTiming)
 }
 
 // traceEvent is the subset of a CDP trace event we consume.
@@ -60,9 +60,9 @@ type traceFile struct {
 }
 
 // webVitals mirrors the payload written by the injected PerformanceObserver in
-// the browser-automation-studio perf capture (the `web-vitals` capture
+// the device-control perf capture (the `web-vitals` capture
 // artifact). The producer is
-// `scenarios/browser-automation-studio/playwright-driver/src/tracing/web-vitals-script.ts`
+// `scenarios/device-control/playwright-driver/src/tracing/web-vitals-script.ts`
 // and it is the authority on these names — it stores raw PerformanceEntry
 // fields, so timings are `startTime`, never `start`.
 //
@@ -168,18 +168,10 @@ func (l FileTraceLoader) Load(_ context.Context, scenario, artifact string) (Res
 		}
 	}
 
-	// Deterministic finding derivation with symbol location.
+	if l.Locator != nil {
+		l.Locator.Resolve(scenario, res.Components)
+	}
 	if l.BudgetMs > 0 {
-		if l.Locator != nil {
-			for i := range res.Components {
-				if res.Components[i].Definition != "" {
-					continue
-				}
-				if def, ok := l.Locator.Locate(scenario, res.Components[i].Component); ok {
-					res.Components[i].Definition = def
-				}
-			}
-		}
 		res.Findings = DeriveFindings(res.Components, l.BudgetMs)
 	}
 	res.Findings = append(res.Findings, DeriveInteractionFindings(res.FrameSummary, res.BrowserWork, res.InputEvents)...)
@@ -428,7 +420,7 @@ func readWebVitals(tracePath string) (webVitals, bool) {
 		// "<trace>.web-vitals.json". This keeps two traces in the same directory
 		// (e.g. baseline + candidate) from sharing one vitals file.
 		filepath.Join(dir, strings.TrimSuffix(base, ".json")+".web-vitals.json"),
-		// Canonical BAS capture layout fallback.
+		// Canonical Device Control capture layout fallback.
 		filepath.Join(dir, "performance.web-vitals.json"),
 	}
 	for _, c := range candidates {

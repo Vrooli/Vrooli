@@ -32,7 +32,7 @@ func captureEvidence(result *runResult, profile viewportProfile) *commonv1.Asses
 	}
 	return &commonv1.AssessmentEvidence{
 		Kind:    "ui_health_runtime_capture.v1",
-		Summary: fmt.Sprintf("BAS observation for %s (%d × %d requested)", profile.id, profile.width, profile.height),
+		Summary: fmt.Sprintf("Device Control observation for %s (%d × %d requested)", profile.id, profile.width, profile.height),
 		Locator: locator,
 		Payload: mustJSON(proof),
 	}

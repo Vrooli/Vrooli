@@ -3,11 +3,11 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Inbox, Loader2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { Badge } from "../../components/ui/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
-import { EmptyState } from "../../components/ui/EmptyState";
-import { Modal } from "../../components/ui/Modal";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -35,12 +35,12 @@ const STATE_LABEL_KEY = {
   unknown: strings.pages.reindex.state.unknown,
 } as const satisfies Record<ReindexState, string>;
 
-const STATE_TONE: Record<ReindexState, "neutral" | "info" | "success" | "warn" | "error"> = {
+const STATE_TONE: Record<ReindexState, "neutral" | "info" | "success" | "warning" | "danger"> = {
   queued: "neutral",
   running: "info",
   succeeded: "success",
-  failed: "error",
-  cancelled: "warn",
+  failed: "danger",
+  cancelled: "warning",
   unknown: "neutral",
 };
 
@@ -214,12 +214,13 @@ export function ReindexPage() {
         </CardHeader>
         <CardContent>
           {jobs.length === 0 ? (
-            <EmptyState
-              icon={Inbox}
-              title={t(strings.pages.reindex.jobs.emptyTitle)}
-              description={t(strings.pages.reindex.jobs.emptyDescription)}
-              data-testid={selectors.reindex.emptyJobs}
-            />
+            <div data-testid={selectors.reindex.emptyJobs}>
+              <EmptyState
+                icon={<Inbox aria-hidden className="h-6 w-6" />}
+                title={t(strings.pages.reindex.jobs.emptyTitle)}
+                description={t(strings.pages.reindex.jobs.emptyDescription)}
+              />
+            </div>
           ) : (
             <ul
               className="flex flex-col gap-2"
@@ -236,14 +237,14 @@ export function ReindexPage() {
         </CardContent>
       </Card>
 
-      <Modal
+      <Dialog
         open={pendingSubmit !== null}
         onClose={() => setPendingSubmit(null)}
         title={t(strings.pages.reindex.confirm.title)}
         description={t(strings.pages.reindex.confirm.description)}
         closeLabel={t(strings.pages.reindex.confirm.close)}
-        backdropCloseLabel={t(strings.pages.reindex.confirm.backdrop)}
-        data-testid={selectors.reindex.confirmModal}
+        testId={selectors.reindex.confirmModal}
+        children={null}
         footer={
           <>
             <Button

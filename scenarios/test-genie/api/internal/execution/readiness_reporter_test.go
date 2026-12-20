@@ -20,6 +20,8 @@ import (
 	"test-genie/internal/orchestrator"
 )
 
+const lpbsScenario = "landing-page-business-suite"
+
 type readinessRoundTripper struct{ authorization string }
 
 func (rt *readinessRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {

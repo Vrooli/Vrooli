@@ -5,11 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"workflow-health/internal/execution"
+	workflowrun "workflow-health/internal/validationrun"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
@@ -19,32 +21,32 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api/apiconnect"
 	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
 	basexecution "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/execution"
+	bastimeline "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/timeline"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	scenariovalidationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1/scenariovalidationv1connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
-
-	workflowrun "workflow-health/internal/validationrun"
 )
 
-func TestDurableRunSurvivesConfiguredBASLossAndRetriesSameWorkflowOnRecoveredEndpoint(t *testing.T) {
+func TestDurableRunSurvivesConfiguredBrowserLossAndRetriesSameWorkflowOnRecoveredEndpoint(t *testing.T) {
+	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
 	ctx := context.Background()
 	var failedEndpointCalls atomic.Int32
-	failureEndpoint := newBASProviderFixture(t, func(context.Context, *connect.Request[basexecution.ExecuteAdhocRequest]) (*connect.Response[basexecution.ExecuteAdhocResponse], error) {
+	failureEndpoint := newBrowserProviderFixture(t, func(context.Context, *connect.Request[basexecution.ExecuteAdhocRequest]) (*connect.Response[basexecution.ExecuteAdhocResponse], error) {
 		failedEndpointCalls.Add(1)
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("configured BAS endpoint unavailable"))
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("configured Device Control endpoint unavailable"))
 	}, nil)
 	var recoveredValidations atomic.Int32
-	recoveryEndpoint := newBASProviderFixture(t, func(context.Context, *connect.Request[basexecution.ExecuteAdhocRequest]) (*connect.Response[basexecution.ExecuteAdhocResponse], error) {
+	recoveryEndpoint := newBrowserProviderFixture(t, func(context.Context, *connect.Request[basexecution.ExecuteAdhocRequest]) (*connect.Response[basexecution.ExecuteAdhocResponse], error) {
 		return connect.NewResponse(&basexecution.ExecuteAdhocResponse{ExecutionId: "recovered-execution", Status: basbase.ExecutionStatus_EXECUTION_STATUS_RUNNING}), nil
 	}, func(context.Context, *connect.Request[basapi.ValidateWorkflowRequest]) (*connect.Response[basapi.ValidateWorkflowResponse], error) {
 		recoveredValidations.Add(1)
-		return connect.NewResponse(&basapi.ValidateWorkflowResponse{}), nil
+		return connect.NewResponse(&basapi.ValidateWorkflowResponse{Result: &basapi.WorkflowValidationResult{Valid: true}}), nil
 	})
 
 	target := filepath.Join(t.TempDir(), "sample")
-	writeWorkflowJSON(t, filepath.Join(target, "bas", "cases", "saved-workflow.json"), `{"metadata":{"name":"Saved workflow","execution_mode":"observer","labels":{"reset":"none"}},"nodes":[]}`)
+	writeWorkflowJSON(t, filepath.Join(target, "bas", "cases", "saved-workflow.json"), `{"metadata":{"name":"Saved workflow","execution_mode":"observer","labels":{"reset":"none"}},"nodes":[{"id":"read","action":{"type":"ACTION_TYPE_WAIT","wait":{"duration_ms":50}}}]}`)
 
 	dbHandle := db.NewSQLite(t)
 	require.NoError(t, database.EnsureSchemas(ctx, dbHandle, database.SchemaProviderFunc(workflowrun.Schema)))
@@ -59,15 +61,8 @@ func TestDurableRunSurvivesConfiguredBASLossAndRetriesSameWorkflowOnRecoveredEnd
 	t.Cleanup(workflowHealthServer.Close)
 	client := scenariovalidationconnect.NewDurableValidationRunServiceClient(workflowHealthServer.Client(), workflowHealthServer.URL)
 
-	original, existed := os.LookupEnv("BROWSER_AUTOMATION_STUDIO_API_BASE")
-	t.Cleanup(func() {
-		if existed {
-			_ = os.Setenv("BROWSER_AUTOMATION_STUDIO_API_BASE", original)
-		} else {
-			_ = os.Unsetenv("BROWSER_AUTOMATION_STUDIO_API_BASE")
-		}
-	})
-	require.NoError(t, os.Setenv("BROWSER_AUTOMATION_STUDIO_API_BASE", failureEndpoint.URL))
+	resolver := &recordingBrowserURLResolver{base: failureEndpoint.URL}
+	handler.deps.BrowserURLResolver = resolver
 
 	first, err := client.StartValidationRun(ctx, connect.NewRequest(&scenariovalidationv1.StartValidationRunRequest{Scenario: "sample", Path: target, IdempotencyKey: "provider-loss"}))
 	require.NoError(t, err)
@@ -80,12 +75,12 @@ func TestDurableRunSurvivesConfiguredBASLossAndRetriesSameWorkflowOnRecoveredEnd
 	require.Equal(t, target, storedFailure.Run.Target.Path)
 	require.Equal(t, "provider-loss", storedFailure.Run.IdempotencyKey)
 
-	require.NoError(t, os.Setenv("BROWSER_AUTOMATION_STUDIO_API_BASE", recoveryEndpoint.URL))
+	resolver.base = recoveryEndpoint.URL
 	second, err := client.StartValidationRun(ctx, connect.NewRequest(&scenariovalidationv1.StartValidationRunRequest{Scenario: "sample", Path: target, IdempotencyKey: "provider-recovered"}))
 	require.NoError(t, err)
 	recovered, err := client.WaitValidationRun(ctx, connect.NewRequest(&scenariovalidationv1.WaitValidationRunRequest{RunId: second.Msg.GetRun().GetRunId(), Timeout: durationpb.New(5 * time.Second)}))
 	require.NoError(t, err)
-	// The BAS execution must recover, but maturity is a separate assessment of
+	// The browser execution must recover, but maturity is a separate assessment of
 	// this deliberately minimal fixture and correctly remains FAILED. Do not
 	// turn provider execution success into a false maturity pass.
 	require.Equalf(t, scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED, recovered.Msg.GetRun().GetTerminalResult().GetStatus(), "recovered terminal result = %+v; provider validations=%d", recovered.Msg.GetRun().GetTerminalResult(), recoveredValidations.Load())
@@ -107,29 +102,53 @@ func TestDurableRunSurvivesConfiguredBASLossAndRetriesSameWorkflowOnRecoveredEnd
 	require.NotEqual(t, retainedFailure.Run.ID, retainedRecovery.Run.ID)
 }
 
-func TestConfiguredBASRejectsUnsupportedEndpointBeforeDispatch(t *testing.T) {
-	t.Setenv("BROWSER_AUTOMATION_STUDIO_API_BASE", "ftp://bas.example/api/v1")
+func TestConfiguredBrowserRejectsUnsupportedEndpointBeforeDispatch(t *testing.T) {
 	handler := testHandler(t)
-	_, err := handler.basClient(context.Background(), "")
+	handler.deps.BrowserURLResolver = &recordingBrowserURLResolver{base: "ftp://device.example/api/v1"}
+	_, err := handler.browserClient(context.Background(), "")
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "absolute HTTP(S) URL")
+	require.Contains(t, err.Error(), "HTTP(S) origin")
 }
 
-func newBASProviderFixture(t *testing.T, execute func(context.Context, *connect.Request[basexecution.ExecuteAdhocRequest]) (*connect.Response[basexecution.ExecuteAdhocResponse], error), validate func(context.Context, *connect.Request[basapi.ValidateWorkflowRequest]) (*connect.Response[basapi.ValidateWorkflowResponse], error)) *httptest.Server {
+func newBrowserProviderFixture(t *testing.T, execute func(context.Context, *connect.Request[basexecution.ExecuteAdhocRequest]) (*connect.Response[basexecution.ExecuteAdhocResponse], error), validate func(context.Context, *connect.Request[basapi.ValidateWorkflowRequest]) (*connect.Response[basapi.ValidateWorkflowResponse], error)) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
 	validateHandler := validate
 	if validateHandler == nil {
 		validateHandler = func(context.Context, *connect.Request[basapi.ValidateWorkflowRequest]) (*connect.Response[basapi.ValidateWorkflowResponse], error) {
-			return connect.NewResponse(&basapi.ValidateWorkflowResponse{}), nil
+			return connect.NewResponse(&basapi.ValidateWorkflowResponse{Result: &basapi.WorkflowValidationResult{Valid: true}}), nil
 		}
 	}
 	mux.Handle(apiconnect.WorkflowsServiceValidateResolvedWorkflowProcedure, connect.NewUnaryHandler(apiconnect.WorkflowsServiceValidateResolvedWorkflowProcedure, validateHandler))
 	mux.Handle(apiconnect.WorkflowsServiceExecuteAdhocWorkflowProcedure, connect.NewUnaryHandler(apiconnect.WorkflowsServiceExecuteAdhocWorkflowProcedure, execute))
-	mux.Handle(apiconnect.ExecutionsServiceGetExecutionProcedure, connect.NewUnaryHandler(apiconnect.ExecutionsServiceGetExecutionProcedure, func(context.Context, *connect.Request[basapi.GetExecutionRequest]) (*connect.Response[basapi.GetExecutionResponse], error) {
+	mux.Handle(apiconnect.ExecutionsServiceWaitForExecutionProcedure, connect.NewUnaryHandler(apiconnect.ExecutionsServiceWaitForExecutionProcedure, func(context.Context, *connect.Request[basapi.WaitForExecutionRequest]) (*connect.Response[basapi.GetExecutionResponse], error) {
 		return connect.NewResponse(&basapi.GetExecutionResponse{Execution: &basexecution.Execution{ExecutionId: "recovered-execution", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED, CompletedAt: timestamppb.Now()}}), nil
+	}))
+	mux.Handle(apiconnect.ExecutionsServiceGetExecutionTimelineProcedure, connect.NewUnaryHandler(apiconnect.ExecutionsServiceGetExecutionTimelineProcedure, func(context.Context, *connect.Request[basapi.GetExecutionTimelineRequest]) (*connect.Response[bastimeline.ExecutionTimeline], error) {
+		return connect.NewResponse(completedReadTimeline("recovered-execution")), nil
 	}))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return server
+}
+
+func TestMissingValidationVerdictNeverExecutes(t *testing.T) {
+	var invocations atomic.Int32
+	server := newBrowserProviderFixture(t, func(context.Context, *connect.Request[basexecution.ExecuteAdhocRequest]) (*connect.Response[basexecution.ExecuteAdhocResponse], error) {
+		invocations.Add(1)
+		return nil, connect.NewError(connect.CodeInternal, errors.New("unexpected execution"))
+	}, func(context.Context, *connect.Request[basapi.ValidateWorkflowRequest]) (*connect.Response[basapi.ValidateWorkflowResponse], error) {
+		return connect.NewResponse(&basapi.ValidateWorkflowResponse{}), nil
+	})
+	handler := testHandler(t)
+	handler.deps.BrowserURLResolver = &recordingBrowserURLResolver{base: server.URL}
+	client, err := handler.browserClient(t.Context(), "")
+	require.NoError(t, err)
+	target := filepath.Join(t.TempDir(), "sample")
+	writeWorkflowJSON(t, filepath.Join(target, "bas", "cases", "observer.json"), `{"metadata":{"name":"Observer","execution_mode":"observer"},"nodes":[{"id":"read","action":{"type":"ACTION_TYPE_WAIT","wait":{"duration_ms":50}}}]}`)
+	report, err := execution.NewService(client).RunScenario(t.Context(), "sample", target, execution.Options{IncludeExecution: true})
+	require.NoError(t, err)
+	require.Zero(t, invocations.Load())
+	require.Equal(t, 1, report.Summary.Failed)
+	require.Contains(t, report.Runs[0].Error, "no validation verdict")
 }

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/api-core/browsercapture"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/readinessprofile"
 	inferenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference/inference_v1connect"
@@ -24,7 +25,7 @@ import (
 	"ui-health/internal/visualhealth"
 )
 
-const basScenarioID = "browser-automation-studio"
+const deviceControlScenarioID = "device-control"
 
 const defaultRuntimeGroupTimeout = 120 * time.Second
 
@@ -36,15 +37,15 @@ type viewportProfile struct {
 
 var runtimeViewportProfiles = []viewportProfile{
 	{id: "desktop", width: defaultViewportWidth, height: defaultViewportHeight},
-	{id: "mobile", width: 390, height: 844},
+	{id: "mobile", width: 360, height: 800},
 }
 
 // Runner is the production runtime/render Checker. It resolves the target UI,
-// drives the iframe-bridge handshake workflow on BAS, and maps the verdict to
+// drives the iframe-bridge handshake workflow on Device Control, and maps the verdict to
 // findings. Missing infrastructure degrades to skipped findings.
 type Runner struct {
-	bas    basRunner
-	vision visionJudge
+	browser browserRunner
+	vision  visionJudge
 	// resolveUI returns the target scenario's running UI base URL (or an error /
 	// empty when it is not up).
 	resolveUI        func(ctx context.Context, scenario string) (string, error)
@@ -53,7 +54,7 @@ type Runner struct {
 	readinessProfile func(context.Context, string) (*readinessProfile, error)
 }
 
-// New constructs the production runtime checker over BAS + discovery.
+// New constructs the production runtime checker over Device Control + discovery.
 func New(logger *log.Logger) *Runner {
 	if logger == nil {
 		logger = log.Default()
@@ -66,16 +67,15 @@ func New(logger *log.Logger) *Runner {
 		}
 		return inferenceconnect.NewInferenceServiceClient(&http.Client{Timeout: 90 * time.Second}, base), nil
 	})
+	owner := browsercapture.Owner(120 * time.Second).HTTP
 	runner := &Runner{
 		vision: vision,
-		bas: &connectRunner{
-			resolveBAS: func(ctx context.Context) (string, error) {
-				return resolver.ResolveScenarioURLDefault(ctx, basScenarioID)
+		browser: &connectRunner{
+			resolveBrowser: func(ctx context.Context) (string, error) {
+				return browserOrigin(ctx, owner)
 			},
-			startBAS:     startBASScenario,
-			httpClient:   &http.Client{Timeout: 120 * time.Second},
-			pollInterval: time.Second,
-			pollTimeout:  90 * time.Second,
+			startBrowser: startBrowserScenario,
+			httpClient:   owner,
 		},
 		resolveUI: func(ctx context.Context, scenario string) (string, error) {
 			return resolver.ResolveScenarioURL(ctx, scenario, "UI_PORT")
@@ -98,7 +98,7 @@ func New(logger *log.Logger) *Runner {
 // becomes a skipped finding so the single report still carries the static groups.
 func (r *Runner) Check(ctx context.Context, in Input) []manifestvalidation.Finding {
 	ctx = withVisionRunCircuit(ctx)
-	ctx = withBASStartAttempt(ctx)
+	ctx = withBrowserStartAttempt(ctx)
 	url, err := r.resolveUI(ctx, in.Scenario)
 	if err != nil || strings.TrimSpace(url) == "" {
 		return []manifestvalidation.Finding{skip(
@@ -326,7 +326,7 @@ func (r *Runner) checkProfiles(ctx context.Context, scenario, route, url string,
 
 	var all []manifestvalidation.Finding
 	var census []PagePatternCensus
-	var basErr error
+	var browserErr error
 	for _, res := range results {
 		all = append(all, res.findings...)
 		if res.census.Patterns != nil {
@@ -334,11 +334,11 @@ func (r *Runner) checkProfiles(ctx context.Context, scenario, route, url string,
 			census = append(census, res.census)
 		}
 		if res.err != nil {
-			basErr = res.err
+			browserErr = res.err
 		}
 	}
-	if basErr != nil {
-		return appendRuntimeSkip(all, url, basErr), census
+	if browserErr != nil {
+		return appendRuntimeSkip(all, url, browserErr), census
 	}
 	return all, census
 }
@@ -356,7 +356,7 @@ func (r *Runner) runtimeContext(ctx context.Context) (context.Context, context.C
 
 func (r *Runner) checkProfile(ctx context.Context, url string, index int, profile viewportProfile, expected []requiredSurface) profileResult {
 	def := buildHandshakeWorkflow(url, nil, expected, 0, profile.width, profile.height)
-	res, err := r.bas.Run(ctx, def)
+	res, err := r.browser.Run(ctx, def)
 	if err != nil {
 		return profileResult{index: index, err: err}
 	}
@@ -372,8 +372,8 @@ func (r *Runner) checkProfile(ctx context.Context, url string, index int, profil
 			Severity:   manifestvalidation.SeverityError,
 			Code:       "runtime_bas_execution_failed",
 			Location:   safePageRoute(url),
-			Message:    fmt.Sprintf("BAS execution failed before the iframe handshake [%s]", profile.id),
-			Suggestion: "Use the execution locator to inspect the BAS timeline and repair the executor or browser-session failure.",
+			Message:    fmt.Sprintf("Device Control execution failed before the iframe handshake [%s]", profile.id),
+			Suggestion: "Use the execution locator to inspect the Device Control timeline and repair the executor or browser-session failure.",
 			Evidence:   []*commonv1.AssessmentEvidence{proof},
 		}}}
 	}
@@ -435,7 +435,7 @@ func evidenceIncompleteFinding(url, profileID string, missing []string) manifest
 		Code:       "runtime_evidence_incomplete",
 		Location:   url,
 		Message:    fmt.Sprintf("runtime render evidence is incomplete%s: missing %s", profileSuffix, strings.Join(missing, ", ")),
-		Suggestion: "Repair the Browser Automation Studio artifact channel and rerun execution-enabled validation; incomplete runtime evidence is not a visual pass.",
+		Suggestion: "Repair the Device Control artifact channel and rerun execution-enabled validation; incomplete runtime evidence is not a visual pass.",
 	}
 }
 
@@ -453,19 +453,19 @@ func appendRuntimeSkip(findings []manifestvalidation.Finding, location string, e
 			Severity:   manifestvalidation.SeverityError,
 			Code:       "runtime_bas_start_failed",
 			Location:   location,
-			Message:    fmt.Sprintf("runtime render could not start browser-automation-studio (correlation=%s)", diagnostic.CorrelationID),
-			Suggestion: "Inspect the BAS scenario start operation and restore its API health before rerunning execution-enabled validation.",
+			Message:    fmt.Sprintf("runtime render could not start device-control (correlation=%s)", diagnostic.CorrelationID),
+			Suggestion: "Inspect the Device Control scenario start operation and restore its API health before rerunning execution-enabled validation.",
 		}
 		if encoded, marshalErr := json.Marshal(diagnostic); marshalErr == nil {
 			finding.Evidence = []*commonv1.AssessmentEvidence{{
 				Kind:    "ui_health_runtime_unavailable.v1",
-				Summary: "BAS lifecycle start failed",
+				Summary: "Device Control lifecycle start failed",
 				Payload: encoded,
 			}}
 		}
 		return append(findings, finding)
 	}
-	message := "runtime render skipped: browser-automation-studio is unavailable; static checks still ran"
+	message := "runtime render skipped: device-control is unavailable; static checks still ran"
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		message = "runtime render skipped: runtime deadline reached before all viewport profiles completed; static checks still ran"
 	}
@@ -479,12 +479,12 @@ func appendRuntimeSkip(findings []manifestvalidation.Finding, location string, e
 			TransportKind: unavailable.transportKind,
 			ConnectCode:   unavailable.connectCode,
 		}
-		finding.Message = fmt.Sprintf("runtime render could not collect BAS evidence (stage=%s, correlation=%s); static checks still ran", diagnostic.Stage, diagnostic.CorrelationID)
-		finding.Suggestion = "Inspect Browser Automation Studio request logs using the correlation ID and resolve the reported request stage before rerunning execution-enabled validation."
+		finding.Message = fmt.Sprintf("runtime render could not collect Device Control evidence (stage=%s, correlation=%s); static checks still ran", diagnostic.Stage, diagnostic.CorrelationID)
+		finding.Suggestion = "Inspect Device Control request logs using the correlation ID and resolve the reported request stage before rerunning execution-enabled validation."
 		if encoded, err := json.Marshal(diagnostic); err == nil {
 			finding.Evidence = []*commonv1.AssessmentEvidence{{
 				Kind:    "ui_health_runtime_unavailable.v1",
-				Summary: "BAS runtime collection stopped at " + string(diagnostic.Stage),
+				Summary: "Device Control runtime collection stopped at " + string(diagnostic.Stage),
 				Payload: encoded,
 			}}
 		}

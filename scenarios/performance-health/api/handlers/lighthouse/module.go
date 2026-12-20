@@ -14,10 +14,7 @@ import (
 // ProtoFile is the FileDescriptor backing the Connect-mounted LighthouseService.
 var ProtoFile = lighthousev1.File_performance_health_v1_lighthouse_lighthouse_proto
 
-// Module mounts the LighthouseService backed by the real Lighthouse CLI runner
-// (its own Chrome — NOT via BAS). It scores a scenario's configured pages
-// against per-page thresholds from .vrooli/lighthouse.json, silently skipping
-// when the CLI is absent or there is no resolvable UI URL.
+// Module mounts the production Lighthouse CLI and per-page threshold policy.
 func Module(logger *log.Logger, repoRoot string) module.Module {
 	svc := internallh.NewService(&internallh.CLIRunner{RepoRoot: repoRoot})
 	handler := NewHandler(svc, logger)
@@ -41,10 +38,10 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        lighthouseconnect.LighthouseServiceRunLighthouseProcedure,
 		Method:      "POST",
 		Summary:     "Score a scenario's UI with Lighthouse",
-		Description: "Wraps the Lighthouse CLI to score a scenario's pages against per-page thresholds; silently skips when the CLI is absent or there is no UI URL.",
+		Description: "Measure configured pages or a single declared route via the private owner socket.",
 		Category:    "lighthouse",
-		Request:     &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "path": "string"}},
-		Response:    &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "outcome": "LighthouseOutcome", "pages": "array<PageScore>", "reason": "string"}},
+		Request:     &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "path": "string", "routePath": "string", "coldLoads": "uint32"}},
+		Response:    &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "outcome": "LighthouseOutcome", "pages": "array<PageScore>", "reason": "string", "scope": "LighthouseScope", "routePath": "string", "coldLoads": "uint32"}},
 		Errors:      []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "Scenario is missing"}, {Status: 500, Code: "internal", Description: "Lighthouse run failure"}},
 	},
 }

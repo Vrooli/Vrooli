@@ -205,10 +205,6 @@ func CompareScenarioCensus(pages []PagePatternCensus, minorityThreshold float64)
 	return out
 }
 
-func dominantUntokenizedDesignValue(patterns map[string]int, tokenSet map[string]bool) string {
-	return dominantUntokenizedDesignEvidence(patterns, tokenSet, nil).Value
-}
-
 type designValueEvidence struct {
 	Value    string
 	Family   string

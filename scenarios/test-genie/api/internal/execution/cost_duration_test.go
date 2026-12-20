@@ -168,7 +168,7 @@ func TestMaxConcurrentEnvelopeUsesLargestSinglePhaseWhenDisjoint(t *testing.T) {
 
 // The same phase costs very different amounts on different scenarios —
 // `security` measured a 54 s median on prompt-manager against 137 s on
-// browser-automation-studio — so scenario history wins whenever there is
+// device-control — so scenario history wins whenever there is
 // enough of it.
 func TestPhaseDurationEstimatePrefersScenarioHistory(t *testing.T) {
 	db := testsqlite.Open(t)

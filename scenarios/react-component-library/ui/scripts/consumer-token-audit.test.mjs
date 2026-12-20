@@ -197,19 +197,19 @@ test("collects shipped UI roots and referenced files while excluding generated o
       "ui/dist-lab/generated.css": ".built { color: var(--not-a-consumer); }",
       "ui/tailwind.config.js": 'colors: { primary: "hsl(var(--color-primary))" }',
       "ui/tailwind.theme.json": '{"colors":{"primary":"hsl(var(--color-primary))"}}',
-      "templates/selected-tab-bridge/popup.html": '<script src="popup.js"></script>',
-      "templates/selected-tab-bridge/popup.js": 'document.body.style.color = "var(--color-primary)";',
+      "extension/popup.html": '<script src="popup.js"></script>',
+      "extension/popup.js": 'document.body.style.color = "var(--color-primary)";',
     };
     for (const [path, source] of Object.entries(files)) {
       const absolute = join(scenarioRoot, path);
       await mkdir(join(absolute, ".."), { recursive: true });
       await writeFile(absolute, source);
     }
-    const result = await collectBrowserSources(scenarioRoot, "scenario-to-extension");
+    const result = await collectBrowserSources(scenarioRoot, "device-control");
     assert.equal(result.sources.length, 9);
     assert.equal(result.sources.filter(entry => entry.kind === "build-config").length, 2);
     assert.deepEqual(result.sourceRoots.map(root => root.root), [
-      "templates/selected-tab-bridge",
+      "extension",
       "ui/build configuration",
       "ui/index.html",
       "ui/public",
@@ -218,7 +218,7 @@ test("collects shipped UI roots and referenced files while excluding generated o
     assert.equal(result.sources.some(entry => entry.path.endsWith("generated.js")), false);
     assert.equal(result.sources.some(entry => entry.path.endsWith("generated.css")), false);
     assert.deepEqual(result.expectedSourceRoots, [
-      "templates/selected-tab-bridge",
+      "extension",
       "ui/build configuration",
       "ui/index.html",
       "ui/public",

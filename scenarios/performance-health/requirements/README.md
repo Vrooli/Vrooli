@@ -11,7 +11,7 @@ will exist once the corresponding code lands (no phantom refs).
 |--------|----------------------------|
 | `01-scenario-boundary` | OT-P0-004, OT-P0-005 — dual-mount validation service, agent-readable maturity assessment, Test Genie performance provider |
 | `02-tier-and-readiness` | OT-P0-001, OT-P0-002 — code-facts-gated tier detection, perf-build infra detection, format-preserving autofix |
-| `03-capture-orchestration` | OT-P0-003 — profile-mode capture pipeline over BAS perf-capture, tier-0-never-fails, graceful headless skip |
+| `03-capture-orchestration` | OT-P0-003 — profile-mode capture pipeline over Device Control performance capture, tier-0-never-fails, graceful headless skip |
 | `04-analysis` | OT-P0-004, OT-P1-003 — per-component aggregation, deterministic located findings, before/after comparison |
 | `05-lighthouse-and-benchmarks` | OT-P1-001 — Lighthouse runner + silent-skip, build-time (axis ①) benchmarks |
 | `06-budgets-trends-fleet` | OT-P1-002, OT-P1-003, OT-P1-004 — budgets + suite-run gating, additive trend store, deterministic fleet offenders |

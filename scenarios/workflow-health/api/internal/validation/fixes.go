@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"workflow-health/internal/workflows"
+	"github.com/vrooli/api-core/workflows"
 
 	"github.com/vrooli/maturity-go/autofix"
 )

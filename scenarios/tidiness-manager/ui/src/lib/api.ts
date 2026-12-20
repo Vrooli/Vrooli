@@ -208,13 +208,14 @@ export interface ScenarioStats {
 }
 
 export interface FileStats {
+  totalIssues?: number;
   path: string;
   lines: number;
-  lint_issues: number;
-  type_issues: number;
-  ai_issues: number;
+  lint_issues?: number;
+  type_issues?: number;
+  ai_issues?: number;
   visit_count: number;
-  is_long_file: boolean;
+  is_long_file?: boolean;
   last_visited?: string;
   extension?: string;
 }
@@ -233,8 +234,11 @@ interface ScenarioStatsApiResponse {
 }
 
 interface ScenarioDetailApiResponse {
-  stats: ScenarioStats;
-  files: FileStats[];
+  scenario: string;
+  lightIssues: number;
+  aiIssues: number;
+  longFiles: number;
+  files: Array<{ path: string; lines: number; totalIssues: number; visitCount: number }>;
 }
 
 interface IssueApiResponse {
@@ -376,10 +380,19 @@ export async function fetchScenarioDetail(scenarioName: string): Promise<{ stats
 
   const data = await readJson<ScenarioDetailApiResponse>(res);
 
-  // API returns: { stats: {...}, files: [{...}] }
+  const files = data.files.map(({ visitCount, ...file }) => ({ ...file, visit_count: visitCount }));
   return {
-    stats: data.stats,
-    files: data.files
+    stats: {
+      scenario: data.scenario,
+      light_issues: data.lightIssues,
+      ai_issues: data.aiIssues,
+      long_files: data.longFiles,
+      total_files: files.length,
+      total_lines: files.reduce((sum, file) => sum + file.lines, 0),
+      visit_percent: 0,
+      campaign_status: "none",
+    },
+    files,
   };
 }
 

@@ -91,8 +91,8 @@ ui-health configure api_base
 
 ## Scenario commands — `visual`
 
-The `visual` domain is the generic browser visual-health authority. BAS
-and Playbooks supply artifacts; ui-health owns the rule registry,
+The `visual` domain is the generic browser visual-health authority. Device Control
+and Workflow Health supply artifacts. UI Health owns the rule registry,
 finding taxonomy, and pixel/layout/DOM judgment.
 
 ### `ui-health visual analyze-artifacts --request <path>`
@@ -114,7 +114,7 @@ the same `AnalyzeArtifacts` rules. The request uses a provisional UI Health
 adapter envelope until EX9 publishes the authoritative `ux-capture-set.v1`
 shape. It verifies each member's scenario, route, build/revision, capture ID,
 redaction, artifact path confinement, size, and SHA-256 before analysis. It
-never captures or starts BAS. Since replay does not prove a fresh run or
+never captures or starts Device Control. Since replay does not prove a fresh run or
 Test Genie maturity, runtime and L0–L6 remain `not-evaluated` in the result.
 
 ```json
@@ -147,6 +147,12 @@ Compare a JSON `VisualHealthService.CompareArtifactsRequest` file.
 This is the canonical visual delta analyzer; orchestrators such as
 Test Genie may enumerate run artifacts, but ui-health owns comparison
 logic and verdicts.
+
+Only matched screenshots with readable pixels produce a change fraction.
+`pixels-unavailable` indicates missing or unreadable screenshot bytes.
+`added` and `removed` identify inputs with no matching capture on the other
+side. These statuses describe evidence coverage. Review the served user task
+and its Experience Manager contract receipts before accepting a design.
 
 ```bash
 ui-health visual compare-artifacts --request ./visual-compare.json

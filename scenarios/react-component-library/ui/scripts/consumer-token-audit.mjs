@@ -14,7 +14,8 @@ const buildDataFiles = new Set(["tailwind.theme.json", "token-map.json"]);
 const nonConsumerDirectories = new Set(["__mocks__", "__tests__", "test-utils"]);
 const generatedDirectories = new Set(["node_modules", "dist", "dist-live", "build", "coverage", ".vite"]);
 const browserExtensionRoots = {
-  "scenario-to-extension": ["templates/selected-tab-bridge", "templates/vanilla"],
+  "device-control": ["extension"],
+  "scenario-to-extension": ["templates/vanilla"],
 };
 
 export function isConsumerSource(path) {

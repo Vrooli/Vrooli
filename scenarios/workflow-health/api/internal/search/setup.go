@@ -9,9 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"unicode"
 
-	"workflow-health/internal/workflows"
+	"github.com/vrooli/api-core/workflows"
 )
 
 const (
@@ -74,17 +73,17 @@ type setupRanked struct {
 	haystack string
 }
 
-// SearchTestSetup summarizes authored BAS setup declarations and their source
+// SearchTestSetup summarizes authored Device Control setup declarations and their source
 // files. It does not run tests or claim that setup data is used successfully.
 func SearchTestSetup(catalog *workflows.ScenarioWorkflowCatalog, query string, limit int) TestSetupResponse {
 	query = strings.TrimSpace(query)
 	resp := TestSetupResponse{Query: query, Results: []TestSetupResult{}, Inventory: []SetupEvidence{}, InventoryStatus: []SetupInventoryStatus{}, Degradations: []SetupDegradation{}}
 	if catalog == nil {
-		resp.Degradations = append(resp.Degradations, SetupDegradation{"catalog_unavailable", "Scenario BAS catalog is unavailable."})
+		resp.Degradations = append(resp.Degradations, SetupDegradation{"catalog_unavailable", "Scenario browser catalog is unavailable."})
 		return resp
 	}
 	resp.Scenario = catalog.Scenario
-	resp.Scope = fmt.Sprintf("scenario:%s BAS declarations; one scenario; source preflight capped at 500 BAS files/32 MiB and setup evidence at %d files/%d MiB; static setup evidence only", catalog.Scenario, maxSetupEvidence, maxSetupEvidenceBytes>>20)
+	resp.Scope = fmt.Sprintf("scenario:%s browser declarations; one scenario; source preflight capped at 500 browser files/32 MiB and setup evidence at %d files/%d MiB; static setup evidence only", catalog.Scenario, maxSetupEvidence, maxSetupEvidenceBytes>>20)
 	if query == "" {
 		resp.Degradations = append(resp.Degradations, SetupDegradation{"query_required", "A setup-anatomy query is required."})
 		return resp
@@ -104,9 +103,9 @@ func SearchTestSetup(catalog *workflows.ScenarioWorkflowCatalog, query string, l
 	if !registryOK && catalog.Registry.Exists {
 		resp.Degradations = append(resp.Degradations, SetupDegradation{"registry_evidence_unavailable", "Registry is present in the catalog but its bounded source fingerprint could not be read."})
 	} else if !catalog.Registry.Exists {
-		resp.Degradations = append(resp.Degradations, SetupDegradation{"registry_not_declared", "No BAS registry was present; case setup evidence may be incomplete."})
+		resp.Degradations = append(resp.Degradations, SetupDegradation{"registry_not_declared", "No browser registry was present; case setup evidence may be incomplete."})
 	}
-	terms := setupTokens(query)
+	terms := tokenize(query)
 	var ranked []setupRanked
 	for _, asset := range catalog.Cases {
 		entry, hasEntry := registryByPath[filepath.ToSlash(asset.Path)]
@@ -153,7 +152,7 @@ func SearchTestSetup(catalog *workflows.ScenarioWorkflowCatalog, query string, l
 			}
 		}
 		summary := setupSummary(asset, entry, hasEntry, fixtures, deps, phase, mockStatus, inventoryStatus)
-		score := scoreSetup(terms, strings.Join([]string{asset.Name, asset.Description, asset.Path, asset.ExecutionMode, asset.Reset, asset.Order, phase, strings.Join(fixtures, " "), strings.Join(deps, " "), strings.Join(setupLabelPairs(asset.Labels), " ")}, " "))
+		score := scoreSetup(terms, strings.Join([]string{asset.Name, asset.Description, asset.Path, asset.ExecutionMode, asset.Reset, asset.Order, phase, strings.Join(fixtures, " "), strings.Join(deps, " "), strings.Join(labelPairs(asset.Labels), " ")}, " "))
 		if score <= 0 {
 			continue
 		}
@@ -176,16 +175,16 @@ func SearchTestSetup(catalog *workflows.ScenarioWorkflowCatalog, query string, l
 		resp.Results = append(resp.Results, item.result)
 	}
 	if len(resp.Inventory) == 0 {
-		resp.Degradations = append(resp.Degradations, SetupDegradation{"setup_inventory_empty", "No fixture, seed, testdata, mock or fake files were found in the scanned BAS directories; this does not rule out setup elsewhere."})
+		resp.Degradations = append(resp.Degradations, SetupDegradation{"setup_inventory_empty", "No fixture, seed, testdata, mock or fake files were found in the scanned Device Control directories; this does not rule out setup elsewhere."})
 	}
 	if len(resp.Results) == 0 {
-		resp.Degradations = append(resp.Degradations, SetupDegradation{"no_setup_match", "No test case matched the query in the bounded static BAS scope."})
+		resp.Degradations = append(resp.Degradations, SetupDegradation{"no_setup_match", "No test case matched the query in the bounded static Device Control scope."})
 	}
 	return resp
 }
 
 func setupSummary(asset workflows.WorkflowCase, entry workflows.RegistryEntry, hasEntry bool, fixtures, deps []string, phaseStatus, mockStatus string, inventory []SetupInventoryStatus) string {
-	parts := []string{"BAS test-case setup declaration"}
+	parts := []string{"browser test-case setup declaration"}
 	if hasEntry && entry.Order != "" {
 		parts = append(parts, "registry order "+entry.Order)
 	}
@@ -227,7 +226,7 @@ func scanSetupInventory(catalog *workflows.ScenarioWorkflowCatalog) ([]SetupEvid
 				if os.IsNotExist(walkErr) {
 					return nil
 				}
-				degradations = append(degradations, SetupDegradation{"inventory_read_degraded", "A bounded BAS setup directory could not be read."})
+				degradations = append(degradations, SetupDegradation{"inventory_read_degraded", "A bounded Device Control setup directory could not be read."})
 				return filepath.SkipAll
 			}
 			if entry.IsDir() {
@@ -270,7 +269,7 @@ func scanSetupInventory(catalog *workflows.ScenarioWorkflowCatalog) ([]SetupEvid
 			return nil
 		})
 		if walkErr != nil && !os.IsNotExist(walkErr) {
-			degradations = append(degradations, SetupDegradation{"inventory_read_degraded", "A bounded BAS setup directory could not be completely inventoried."})
+			degradations = append(degradations, SetupDegradation{"inventory_read_degraded", "A bounded Device Control setup directory could not be completely inventoried."})
 		}
 	}
 	statuses := make([]SetupInventoryStatus, 0, len(categories))
@@ -344,28 +343,6 @@ func scoreSetup(terms []string, value string) float64 {
 		}
 	}
 	return float64(matched) / float64(len(terms))
-}
-func setupTokens(query string) []string {
-	fields := strings.FieldsFunc(strings.ToLower(query), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
-	seen := map[string]bool{}
-	var out []string
-	for _, field := range fields {
-		if len(field) < 2 || seen[field] {
-			continue
-		}
-		seen[field] = true
-		out = append(out, field)
-	}
-	sort.Strings(out)
-	return out
-}
-func setupLabelPairs(labels map[string]string) []string {
-	out := make([]string, 0, len(labels))
-	for key, value := range labels {
-		out = append(out, key+"="+value)
-	}
-	sort.Strings(out)
-	return out
 }
 func containsString(values []string, want string) bool {
 	for _, value := range values {

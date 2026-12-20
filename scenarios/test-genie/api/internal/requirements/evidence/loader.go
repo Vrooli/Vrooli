@@ -35,7 +35,7 @@ type Loader interface {
 	LoadManualValidations(ctx context.Context, scenarioRoot string) (*types.ManualManifest, error)
 
 	// LoadExternalAutomationEvidence loads receipts emitted by an external
-	// automation provider (for example, browser-automation-studio).
+	// automation provider (for example, device-control).
 	LoadExternalAutomationEvidence(ctx context.Context, scenarioRoot string) (types.EvidenceMap, error)
 }
 

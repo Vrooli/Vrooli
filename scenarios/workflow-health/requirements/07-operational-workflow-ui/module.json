@@ -16,7 +16,7 @@
           "type": "test",
           "phase": "experience",
           "status": "implemented",
-          "notes": "UI tests and BAS captures verify dashboard, inventory, search, run detail, and fix preview states across desktop and mobile without overlapping controls."
+          "notes": "UI tests and Device Control captures verify dashboard, inventory, search, run detail, and fix preview states across desktop and mobile without overlapping controls."
         }
       ]
     }

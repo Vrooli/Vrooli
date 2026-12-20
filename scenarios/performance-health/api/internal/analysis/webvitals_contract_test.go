@@ -9,9 +9,9 @@ import (
 )
 
 // testdata/web-vitals.json is a VERBATIM performance.web-vitals.json from a real
-// BAS capture (secrets-manager, 2026-08-21). It is the producer contract in
+// Device Control capture (secrets-manager, 2026-08-21). It is the producer contract in
 // fixture form: the payload shape is decided by
-// scenarios/browser-automation-studio/playwright-driver/src/tracing/web-vitals-script.ts,
+// scenarios/device-control/playwright-driver/src/tracing/web-vitals-script.ts,
 // which stores raw PerformanceEntry fields.
 //
 // It exists because the consumer struct drifted from that producer without

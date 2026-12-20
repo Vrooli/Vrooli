@@ -17,14 +17,21 @@ type DesignKitAdapter struct {
 }
 
 type DesignKitManifest struct {
-	ID          string                      `json:"id"`
-	Name        string                      `json:"name"`
-	Version     string                      `json:"version"`
-	Inherits    string                      `json:"inherits,omitempty"`
-	Default     bool                        `json:"default,omitempty"`
-	Description string                      `json:"description,omitempty"`
-	Tags        []string                    `json:"tags,omitempty"`
-	Adapters    map[string]DesignKitAdapter `json:"adapters,omitempty"`
+	ID         string                      `json:"id"`
+	Name       string                      `json:"name"`
+	Version    string                      `json:"version"`
+	Inherits   string                      `json:"extends"`
+	Default    bool                        `json:"default"`
+	Adapters   map[string]DesignKitAdapter `json:"adapters"`
+	Feel       []string                    `json:"feel"`
+	Aesthetics []string                    `json:"aesthetics"`
+	Density    string                      `json:"density"`
+	Modes      []string                    `json:"modes"`
+	Type       string                      `json:"type"`
+	Radius     string                      `json:"radius"`
+	Motion     string                      `json:"motion"`
+	Imagery    string                      `json:"imagery"`
+	Avoid      []string                    `json:"avoid"`
 }
 
 type DesignKitInfo struct {

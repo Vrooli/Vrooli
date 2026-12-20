@@ -100,9 +100,10 @@ func ResolveWorkspace(input WorkspaceInput) (WorkspaceResolution, []Diagnostic) 
 	case "bash":
 		resolveBashWorkspace(input, &resolution, add)
 	case "python":
+		mypyConfigured := pythonTypecheckConfigured(input.Surface.RootPath)
 		resolution.Framework = "pytest"
 		resolution.CanonicalFramework = "pytest"
-		if pythonTypecheckConfigured(input.Surface.RootPath) {
+		if mypyConfigured {
 			resolution.Framework = "mypy"
 			resolution.CanonicalFramework = "mypy"
 		}
@@ -115,7 +116,7 @@ func ResolveWorkspace(input WorkspaceInput) (WorkspaceResolution, []Diagnostic) 
 			"Track Code Facts Python parse-unit support; until then verify the pytest plan manually.")
 		if input.ResolveExecutable != nil {
 			candidates := []string{"python3", "python"}
-			if pythonTypecheckConfigured(input.Surface.RootPath) {
+			if mypyConfigured {
 				// mypy is declared through the uv workspace. Keep the resolver
 				// aligned with the planner instead of passing a Python launcher to
 				// `uv run mypy .`.
@@ -182,7 +183,26 @@ func ResolveWorkspace(input WorkspaceInput) (WorkspaceResolution, []Diagnostic) 
 			"Unsupported surfaces cannot be validated, so their maturity is unknown rather than proven.",
 			"Add support upstream in Code Facts/Unit Health or convert the surface to a supported language.")
 	}
+	if input.Language != "python" && pythonTypecheckConfigured(input.Surface.RootPath) {
+		applyMypyTypecheck(input, &resolution)
+	}
 	return resolution, diagnostics
+}
+
+func applyMypyTypecheck(input WorkspaceInput, resolution *WorkspaceResolution) {
+	facts := Facts{Language: "python", Framework: "mypy"}
+	if input.ResolveExecutable != nil {
+		if executable, ok := input.ResolveExecutable([]string{"uv"}); ok {
+			facts.Executable = executable
+		}
+	}
+	plan, err := pythonMypyPlanner{}.Plan(facts)
+	if err != nil {
+		return
+	}
+	resolution.TypecheckCommand = plan.Test.Display
+	resolution.TypecheckExecutable = plan.Test.Executable
+	resolution.TypecheckArgs = append([]string(nil), plan.Test.Args...)
 }
 
 func resolveNodeWorkspace(input WorkspaceInput, resolution *WorkspaceResolution, diagnostics *[]Diagnostic) {
@@ -351,8 +371,17 @@ func pythonCoverageConfigured(root string) bool {
 }
 
 func pythonTypecheckConfigured(root string) bool {
-	raw, err := os.ReadFile(filepath.Join(root, "pyproject.toml"))
-	return err == nil && strings.Contains(string(raw), "[tool.mypy]")
+	dir, err := filepath.Abs(root)
+	if err != nil {
+		return false
+	}
+	for dir = filepath.Clean(dir); dir != string(filepath.Separator); dir = filepath.Dir(dir) {
+		raw, err := os.ReadFile(filepath.Join(dir, "pyproject.toml"))
+		if err == nil && strings.Contains(string(raw), "[tool.mypy]") {
+			return true
+		}
+	}
+	return false
 }
 
 func normalizePackageManager(declared string) string {

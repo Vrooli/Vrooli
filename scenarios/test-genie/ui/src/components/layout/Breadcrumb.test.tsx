@@ -31,8 +31,7 @@ describe("Breadcrumb", () => {
       />
     );
 
-    const homeButton = screen.getByText("Home");
-    expect(homeButton.tagName).toBe("BUTTON");
+    expect(screen.getByRole("button", { name: "Home" })).toBeInTheDocument();
 
     const currentItem = screen.getByText("Current");
     expect(currentItem.tagName).toBe("SPAN");
@@ -49,7 +48,7 @@ describe("Breadcrumb", () => {
       />
     );
 
-    fireEvent.click(screen.getByText("Home"));
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 

@@ -4,6 +4,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { fixPreviews, uiText } from "./workflowData";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export function FixesPage() {
   const { t } = useTranslation();
@@ -27,13 +28,13 @@ export function FixesPage() {
               {uiText.fixes.previewDescription}
             </p>
           </div>
-          <button
+          <RclButton
             type="button"
             className="inline-flex items-center justify-center gap-2 rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground"
           >
             <Wrench aria-hidden="true" className="h-4 w-4" />
             {uiText.fixes.applySelected}
-          </button>
+          </RclButton>
         </div>
 
         <div data-testid={selectors.workflow.fixPreview} className="mt-4 grid gap-3">

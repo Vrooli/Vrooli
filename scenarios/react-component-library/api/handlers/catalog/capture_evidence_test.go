@@ -173,7 +173,7 @@ export const Card = () => <article>Card</article>;
 		ids[row.AssetID] = true
 		require.Equal(t, "visual", row.Gate)
 		require.Equal(t, "pass", row.Result)
-		require.Contains(t, row.MeasurementJSON, "browser-automation-studio.ux-capture.v1")
+		require.Contains(t, row.MeasurementJSON, "device-control.ux-capture.v1")
 	}
 	require.True(t, ids["controls.card"])
 	require.True(t, ids["controls.input"])

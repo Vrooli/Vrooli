@@ -75,6 +75,8 @@ func (h *Handler) ValidateScenario(ctx context.Context, req *connect.Request[val
 		IncludeExecution: req.Msg.GetIncludeExecution(),
 		UseCache:         req.Msg.GetUseCache(),
 		FastTestOnly:     req.Msg.GetFastTestOnly(),
+		RepositoryRoot:   req.Msg.GetRepositoryRoot(),
+		ExternalInputs:   externalInputsFromProto(req.Msg.GetExternalInputs()),
 		ReviewedCohortID: req.Msg.GetReviewedCohortId(), ReviewedSourceIdentity: req.Msg.GetReviewedSourceIdentity(), ReviewedObservationCount: req.Msg.GetReviewedObservationCount(),
 	})
 	if err != nil {
@@ -258,6 +260,8 @@ func (h *SharedHandler) ValidateScenario(ctx context.Context, req *connect.Reque
 		Scenario:         req.Msg.GetScenario(),
 		Path:             req.Msg.GetPath(),
 		IncludeExecution: req.Msg.GetIncludeExecution(),
+		RepositoryRoot:   req.Msg.GetRepositoryRoot(),
+		ExternalInputs:   req.Msg.GetExternalInputs(),
 		// Test Genie owns suite-level phase caching. Reusing Unit Health's
 		// target evidence here can serve a stale policy/discovery result to the
 		// shared contract, especially after a testing.json change.
@@ -280,6 +284,19 @@ func (h *SharedHandler) ValidateScenario(ctx context.Context, req *connect.Reque
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("build shared validation response: %w", err))
 	}
 	return connect.NewResponse(resp), nil
+}
+
+func externalInputsFromProto(inputs []*scenariovalidationv1.ExternalInputRoot) []internalvalidation.ExternalInputRoot {
+	converted := make([]internalvalidation.ExternalInputRoot, 0, len(inputs))
+	for _, input := range inputs {
+		if input == nil {
+			continue
+		}
+		converted = append(converted, internalvalidation.ExternalInputRoot{
+			Name: input.GetName(), Path: input.GetPath(), Inputs: append([]string(nil), input.GetInputs()...), Files: append([]string(nil), input.GetFiles()...),
+		})
+	}
+	return converted
 }
 
 func (h *SharedHandler) ValidateTarget(ctx context.Context, req *connect.Request[scenariovalidationv1.ValidateTargetRequest]) (*connect.Response[scenariovalidationv1.ValidateTargetResponse], error) {

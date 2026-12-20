@@ -25,7 +25,7 @@ import (
 // access without re-resolving the base URL.
 type handlers struct {
 	client     scoringconnect.ScoreServiceClient
-	httpClient *http.Client
+	httpClient connect.HTTPClient
 	baseURL    string
 }
 

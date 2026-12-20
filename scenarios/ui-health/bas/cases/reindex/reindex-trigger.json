@@ -3,11 +3,14 @@
     "name": "reindex-trigger",
     "description": "Submits a scoped dry-run reindex and verifies a tracked job row appears in the jobs list.",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
+      "requirements_json": "[\"REQ-P0-005\"]",
       "reset": "none",
       "navigation_spec": "ui-health.app.ui"
     },
     "version": "1",
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,
@@ -25,7 +28,9 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
-        "metadata": { "label": "Navigate to /reindex" }
+        "metadata": {
+          "label": "Navigate to /reindex"
+        }
       }
     },
     {
@@ -33,11 +38,13 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "[data-testid='page-reindex']",
+          "selector": "@selector/pages.reindex",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 10000
         },
-        "metadata": { "label": "Reindex page visible" }
+        "metadata": {
+          "label": "Reindex page visible"
+        }
       }
     },
     {
@@ -45,26 +52,36 @@
       "action": {
         "type": "ACTION_TYPE_INPUT",
         "input": {
-          "selector": "[data-testid='reindex-scenario-input']",
+          "selector": "@selector/reindex.scenarioInput",
           "value": "ui-health"
         },
-        "metadata": { "label": "Scope to ui-health" }
+        "metadata": {
+          "label": "Scope to ui-health"
+        }
       }
     },
     {
       "id": "toggle-dry-run",
       "action": {
         "type": "ACTION_TYPE_CLICK",
-        "click": { "selector": "[data-testid='reindex-dry-run-input']" },
-        "metadata": { "label": "Enable dry-run" }
+        "click": {
+          "selector": "@selector/reindex.dryRunInput"
+        },
+        "metadata": {
+          "label": "Enable dry-run"
+        }
       }
     },
     {
       "id": "submit",
       "action": {
         "type": "ACTION_TYPE_CLICK",
-        "click": { "selector": "[data-testid='reindex-submit']" },
-        "metadata": { "label": "Trigger reindex" }
+        "click": {
+          "selector": "@selector/reindex.submit"
+        },
+        "metadata": {
+          "label": "Trigger reindex"
+        }
       }
     },
     {
@@ -72,20 +89,88 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "[data-testid='reindex-jobs-list']",
+          "selector": "@selector/reindex.jobsList",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": { "label": "Jobs list populated" }
+        "metadata": {
+          "label": "Jobs list populated"
+        }
+      }
+    },
+    {
+      "id": "verify-reindex",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/reindex.jobsList",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "string_value": "ui-health"
+          },
+          "timeout_ms": 8000,
+          "failure_message": "The dry-run job must be scoped to UI Health."
+        },
+        "metadata": {
+          "label": "The dry-run job must be scoped to UI Health."
+        }
       }
     },
     {
       "id": "capture-final",
       "action": {
         "type": "ACTION_TYPE_SCREENSHOT",
-        "screenshot": { "full_page": true },
-        "metadata": { "label": "Capture job row" }
+        "screenshot": {
+          "full_page": true
+        },
+        "metadata": {
+          "label": "Capture job row"
+        }
       }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-wait-reindex-page",
+      "source": "navigate-reindex",
+      "target": "wait-reindex-page",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-type-scenario",
+      "source": "wait-reindex-page",
+      "target": "type-scenario",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-toggle-dry-run",
+      "source": "type-scenario",
+      "target": "toggle-dry-run",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-submit",
+      "source": "toggle-dry-run",
+      "target": "submit",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-wait-jobs-list",
+      "source": "submit",
+      "target": "wait-jobs-list",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-verify-reindex",
+      "source": "wait-jobs-list",
+      "target": "verify-reindex",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-capture-final",
+      "source": "verify-reindex",
+      "target": "capture-final",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]
 }

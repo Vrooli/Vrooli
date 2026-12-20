@@ -31,6 +31,8 @@ BadExample:
 <test-case id="spatial-nav-present" should-fail="false">
   <description>main entry initialises spatial navigation</description>
   <input>
+    [ui/package.json]
+    {"dependencies":{"@vrooli/iframe-bridge":"workspace:*"}}
     [ui/src/main.tsx]
     import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
     import App from "./App";
@@ -64,8 +66,6 @@ BadExample:
 package checks
 
 import (
-	"strings"
-
 	"ui-health/internal/uiinterop"
 )
 
@@ -86,7 +86,7 @@ func checkSpatialNavInit(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 		}
 	}
 
-	if strings.Contains(content, "initSpatialNav") || strings.Contains(content, "spatial-nav: disabled") {
+	if active, _ := spatialNavCall(ctx.ScenarioRoot, content); active || hasSpatialNavOptOut(content) {
 		return uiinterop.RuleResult{
 			RuleID:  ruleID,
 			Passed:  true,

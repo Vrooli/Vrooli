@@ -54,10 +54,10 @@ import (
 	workspacesH "react-component-library/handlers/workspaces"
 	capabilitiesH "react-component-library/internal/capabilities"
 
-	"github.com/vrooli/api-core/uimanifest"
 	"react-component-library/internal/availability"
 
-	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspace"
+	"github.com/vrooli/api-core/uimanifest"
+
 	activityInternal "react-component-library/internal/activity"
 	adoptionsInternal "react-component-library/internal/adoptions"
 	brandInternal "react-component-library/internal/brand"
@@ -74,6 +74,8 @@ import (
 	versionledgerInternal "react-component-library/internal/versionledger"
 	workflowsInternal "react-component-library/internal/workflows"
 	workspacesInternal "react-component-library/internal/workspaces"
+
+	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspace"
 )
 
 // workspaceActivityRecorder is the one adapter from the workspace aggregate's
@@ -542,7 +544,7 @@ func run(loggers runtimeLoggers) error {
 		RepositoryFor: func(ctx context.Context) (captureInternal.Repository, error) {
 			return captureInternal.NewSQLiteRepository(db), nil
 		},
-		Dispatcher: captureInternal.BASDispatcher{BASBaseURL: componenttestsInternal.NewBASCaptureExecutor().BASBaseURL, RCLTargetBaseURL: selfBaseURL()},
+		Dispatcher: captureInternal.NewDispatcher(selfBaseURL()),
 		AdoptExperience: func(ctx context.Context, scenario, page string, source []byte) (*workspacev1.Workspace, string, string, string, string, bool, error) {
 			workspace, receipt, alreadyAdopted, err := experienceImportInternal.AdoptPage(ctx, experienceWorkspaceRepo, scenario, page, source)
 			if err != nil {

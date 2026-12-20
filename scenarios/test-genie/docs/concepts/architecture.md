@@ -37,7 +37,7 @@ flowchart TB
 | `internal/execution` | Execution records and persisted execution history | Server-owned runs are the verification authority |
 | `internal/orchestrator` | Phase planning, execution, artifacts, presets | Central coordinator for phased runs |
 | `internal/orchestrator/phases` | Phase-specific orchestration adapters | Structure, quality, workflow, business, performance, etc. |
-| `internal/playbooks` | Legacy BAS registry and artifact compatibility | Workflow validation/execution and seed lifecycle are delegated to workflow-health |
+| `internal/playbooks` | Legacy Device Control registry and artifact compatibility | Workflow validation/execution and seed lifecycle are delegated to workflow-health |
 | `internal/scenarios` | Scenario summaries and local test-run adapters | Bridges scenario metadata into API/CLI surfaces |
 | `internal/requirements` | Requirement parsing, reporting, sync, evidence | Independent of any single phase |
 | `internal/app/httpserver` requirements handlers | Requirement view projection | Loads cached requirement snapshots, enriches them from source modules, and attaches sync metadata |
@@ -70,7 +70,7 @@ target startup, and other work the phase scheduler cannot overlap.
 
 ### Workflow assets vs delegated workflow phase
 
-`workflow-health` owns BAS catalog scanning, maturity, safe execution, findings, and seed lifecycle. Test Genie keeps the legacy registry for compatibility, but the catalog phase is `workflow` and it consumes provider output through `ScenarioValidationService` rather than running BAS workflows natively.
+`workflow-health` owns Device Control catalog scanning, maturity, safe execution, findings, and seed lifecycle. Test Genie keeps the legacy registry for compatibility, but the catalog phase is `workflow` and it consumes provider output through `ScenarioValidationService` rather than running browser workflows natively.
 
 ### CLI clients vs response parsing
 

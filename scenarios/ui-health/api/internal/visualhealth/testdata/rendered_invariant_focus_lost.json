@@ -1,0 +1,13 @@
+{
+  "renderedInvariantProbe": true,
+  "viewport": {"width": 360, "height": 800},
+  "documentWidth": 360,
+  "tokenDiff": {
+    "token": "--surface-page",
+    "beforeScreenshotSha256": "before-rendered-screenshot",
+    "afterScreenshotSha256": "after-rendered-screenshot",
+    "tokenBoundSurfaces": [{"x": 0, "y": 0, "width": 360, "height": 800}],
+    "changedPixelBounds": [{"x": 0, "y": 0, "width": 360, "height": 800}]
+  },
+  "overlayCloseFocusProbes": [{"overlay": "settings-dialog", "opener": "#settings", "focusedAfterClose": "body"}]
+}

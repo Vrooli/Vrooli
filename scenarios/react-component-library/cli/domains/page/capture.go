@@ -7,6 +7,8 @@ package page
 // `page render` turns an edited frozen page back into verified pixels.
 
 import (
+	"github.com/vrooli/api-core/browsercapture"
+
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -32,8 +34,9 @@ import (
 
 	"github.com/vrooli/cli-core/cliapp"
 
-	repocontract "github.com/vrooli/repo-contract-go"
 	"react-component-library/cli/internal/runtimeenv"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 const captureSetSchema = "ux-capture-set.v1"
@@ -168,7 +171,7 @@ func (c basClient) capture(ctx context.Context, kind string, request map[string]
 	if kind != "scenario" && kind != "public" && kind != "file" {
 		return out, fmt.Errorf("unsupported BAS capture kind %q", kind)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/api/v1/ux-capture/"+kind, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/api/v1/browser/ux-capture/"+kind, bytes.NewReader(body))
 	if err != nil {
 		return out, err
 	}
@@ -344,7 +347,7 @@ func (c basClient) artifact(ctx context.Context, bundle basResponse, kind string
 	for i := range parts {
 		parts[i] = url.PathEscape(parts[i])
 	}
-	artifactURL := c.base + "/api/v1/ux-capture/bundles/" + url.PathEscape(bundle.Manifest.ID) + "/artifacts/" + strings.Join(parts, "/")
+	artifactURL := c.base + "/api/v1/browser/ux-capture/bundles/" + url.PathEscape(bundle.Manifest.ID) + "/artifacts/" + strings.Join(parts, "/")
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, artifactURL, nil)
 	if err != nil {
 		return nil, err
@@ -396,16 +399,13 @@ var scenarioPorts = func(ctx context.Context, name string) (map[string]int, stri
 }
 
 func newBASClient(ctx context.Context, environment runtimeenv.Environment) (basClient, error) {
-	rawBase, _ := environment.LookupEnv("RCL_BAS_API_BASE")
+	rawBase, _ := environment.LookupEnv("RCL_DEVICE_CONTROL_API_URL")
 	base := strings.TrimRight(rawBase, "/")
 	if base == "" {
-		ports, _, err := scenarioPorts(ctx, "browser-automation-studio")
-		if err != nil {
-			return basClient{}, fmt.Errorf("BAS owns the browser for captures: %w", err)
-		}
-		base = "http://127.0.0.1:" + strconv.Itoa(ports["API_PORT"])
+		owner := browsercapture.Owner(150 * time.Second)
+		return basClient{base: owner.BaseURL, http: owner.HTTP}, nil
 	}
-	return basClient{base: base, http: &http.Client{Timeout: 150 * time.Second}}, nil
+	return basClient{base: base, http: &http.Client{Timeout: 150 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 func captureRoot(environment runtimeenv.Environment) string {

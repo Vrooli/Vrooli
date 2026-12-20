@@ -47,6 +47,40 @@ BadExample:
   </input>
 </test-case>
 
+<test-case id="focus-visible-app-base-css" should-fail="false">
+  <description>The app-wide base stylesheet is recognized as a global keyboard focus policy</description>
+  <input>
+    [ui/src/styles/base.css]
+    button:focus-visible, a:focus-visible { outline: 2px solid blue; outline-offset: 2px; }
+    [ui/src/App.tsx]
+    export function App() { return <a href="/">Overview</a>; }
+  </input>
+</test-case>
+
+<test-case id="focus-visible-mounted-rcl-base-styles" should-fail="false">
+  <description>Mounted RCL BaseStyles supplies focus rings for library controls while native controls retain browser focus indicators</description>
+  <input>
+    [ui/src/main.tsx]
+    import { BaseStyles } from '@vrooli/react-component-library/BaseStyles/1';
+    export function Main() { return <><BaseStyles /><button>Refresh</button></>; }
+    [ui/src/components/button.tsx]
+    export function Button() { return <button>Open</button>; }
+  </input>
+</test-case>
+
+<test-case id="focus-visible-unmounted-rcl-base-styles" should-fail="true">
+  <description>Importing RCL BaseStyles without mounting it is not an active focus policy</description>
+  <input>
+    [ui/src/main.tsx]
+    import { BaseStyles } from '@vrooli/react-component-library/BaseStyles/1';
+    export function Main() { return <button>Refresh</button>; }
+    [ui/src/components/button.tsx]
+    export function Button() { return <button>Open</button>; }
+  </input>
+  <expected-violations>2</expected-violations>
+  <expected-message>focus-visible</expected-message>
+</test-case>
+
 <test-case id="focus-visible-noninteractive" should-fail="false">
   <description>Non-interactive component needs no focus styling</description>
   <input>
@@ -72,6 +106,7 @@ package checks
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"ui-health/internal/uiinterop"
@@ -96,11 +131,11 @@ func checkFocusVisibleStyles(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 
 	// A scenario-wide :focus-visible policy in any global stylesheet satisfies
 	// the requirement for every component.
-	if scenarioHasGlobalFocusVisiblePolicy(files) {
+	if scenarioHasGlobalFocusVisiblePolicy(files) || scenarioMountsRCLBaseStyles(files) || activeSpatialFocusPolicy(ctx.ScenarioRoot) {
 		return uiinterop.RuleResult{
 			RuleID:  ruleID,
 			Passed:  true,
-			Message: "scenario declares a global :focus-visible policy",
+			Message: "scenario provides a global focus indicator through CSS, RCL BaseStyles or spatial navigation",
 		}
 	}
 
@@ -143,6 +178,24 @@ func checkFocusVisibleStyles(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 	}
 }
 
+var baseStylesImport = regexp.MustCompile(`\bimport\s*\{([^}]*)\}\s*from\s*['"]@vrooli/react-component-library/BaseStyles(?:/[^'"]+)?['"]`)
+
+func scenarioMountsRCLBaseStyles(files []uiinterop.SourceFile) bool {
+	for _, f := range files {
+		path := filepath.ToSlash(f.RelPath)
+		if !strings.HasSuffix(path, "/src/main.tsx") && !strings.HasSuffix(path, "/src/main.jsx") {
+			continue
+		}
+		imports, code := jsEntryViews(f.Content)
+		for _, component := range importAliases(imports, code, "BaseStyles", baseStylesImport) {
+			if regexp.MustCompile(`<\s*` + regexp.QuoteMeta(component) + `(?:\s|/?>)`).MatchString(code) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func hasFocusVisibleMarker(source string) bool {
 	return strings.Contains(source, "focus-visible") ||
 		strings.Contains(source, "data-spatial-focus") ||
@@ -173,7 +226,9 @@ func containsInteractiveUI(source, ext string) bool {
 func scenarioHasGlobalFocusVisiblePolicy(files []uiinterop.SourceFile) bool {
 	globalNames := map[string]bool{"styles.css": true, "index.css": true, "globals.css": true, "global.css": true, "main.css": true}
 	for _, f := range files {
-		if !globalNames[strings.ToLower(filepath.Base(f.RelPath))] {
+		path := strings.ToLower(filepath.ToSlash(f.RelPath))
+		isAppBaseStylesheet := strings.HasSuffix(path, "/src/styles/base.css")
+		if !globalNames[strings.ToLower(filepath.Base(f.RelPath))] && !isAppBaseStylesheet {
 			continue
 		}
 		if hasGlobalFocusVisiblePolicy(f.Content) {

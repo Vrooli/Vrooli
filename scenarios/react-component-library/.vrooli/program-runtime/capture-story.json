@@ -5,7 +5,7 @@
   "helpers": {
     "program": "1"
   },
-  "purpose": "Capture each requested immutable story directly in RCL\u2019s isolated Browser Automation Studio harness at the requested viewport and theme.",
+  "purpose": "Capture each requested immutable story directly in RCL\u2019s isolated Device Control harness at the requested viewport and theme.",
   "inputs": {
     "asset_id": {
       "type": "string",
@@ -41,7 +41,7 @@
   "assumptions": [
     "The selected immutable version has one validated story contract and its component manifest has a libraryId.",
     "The current RCL API port is read from vrooli/scenario/status; a missing or invalid port prevents capture.",
-    "browser-automation-studio owns navigation, readiness, durable screenshots, and computed DOM evidence.",
+    "device-control owns navigation, readiness, durable screenshots, and computed DOM evidence.",
     "Story captures use an isolated harness and a versioned baseline namespace distinct from historical full-sheet images."
   ],
   "invariants": [
@@ -57,11 +57,11 @@
       "effect": "read"
     },
     {
-      "id": "browser-automation-studio/capture/capture",
+      "id": "device-control/browser/capture",
       "effect": "write",
       "via": "binding",
       "optional": true,
-      "note": "BAS is optional at startup and may be unavailable or unauthenticated; capture reports unavailable/partial while catalog and workspace authoring remain usable."
+      "note": "Device Control is optional at startup and may be unavailable or unauthenticated; capture reports unavailable/partial while catalog and workspace authoring remain usable."
     }
   ],
   "outputs": {
@@ -105,7 +105,7 @@
         "no_governed_binding"
       ]
     },
-    "evidence": "BAS execution identity, requested harness URL, story readiness/result identity, screenshot/DOM artifacts, and isolated-story baseline keys"
+    "evidence": "Device Control execution identity, requested harness URL, story readiness/result identity, screenshot/DOM artifacts, and isolated-story baseline keys"
   },
   "budget": {
     "wall_ms": 120000,
@@ -147,7 +147,7 @@
       },
       "requires": [
         "react-component-library",
-        "browser-automation-studio"
+        "device-control"
       ]
     }
   ],

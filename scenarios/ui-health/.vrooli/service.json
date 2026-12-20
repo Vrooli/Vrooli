@@ -127,7 +127,7 @@
         "description": "Implements InventoryService.ScanScenario for React scenarios; ui-health dispatches per-scenario UI scans to it over Connect-RPC.",
         "degraded_behavior": "React scenarios are skipped during reindex; validation findings still emit."
       },
-      "browser-automation-studio": {
+      "device-control": {
         "type": "scenario",
         "enabled": true,
         "required": false,

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"workflow-health/internal/workflows"
+	"github.com/vrooli/api-core/workflows"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
@@ -79,7 +79,7 @@ func evidenceRuntimeFresh(ctx context.Context, scenario string) error {
 	return nil
 }
 
-// snapshotEvidence runs before BAS, never after the fact on historical output.
+// snapshotEvidence runs before Device Control, never after the fact on historical output.
 // Missing declarations use the complete owner-resolved scenario/build closure.
 func (h *connectHandler) snapshotEvidence(ctx context.Context, scenario, target string, cases []string) []evidenceSnapshot {
 	if h.deps.RepoRoot == "" {
@@ -174,7 +174,7 @@ func (h *connectHandler) snapshotEvidence(ctx context.Context, scenario, target 
 			group.Request.ContentInputs[0].Selections = append(group.Request.ContentInputs[0].Selections, &validationv1.InputSelection{Glob: name, Required: true})
 		}
 	}
-	// Include referenced BAS fragments/seeds, rather than hashing only the entry
+	// Include referenced Device Control fragments/seeds, rather than hashing only the entry
 	// case and silently reusing evidence after a dependency changed.
 	catalog, catalogErr := workflows.ScanScenario(target)
 	if catalogErr != nil {

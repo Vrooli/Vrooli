@@ -16,7 +16,7 @@ type handlers struct {
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
-	// A sweep audits every budgeted flow (profile restart + BAS capture each),
+	// A sweep audits every budgeted flow (profile restart + Device Control capture each),
 	// running many minutes. A zero timeout means no client-side deadline; the
 	// server bounds the work.
 	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(core, 0)

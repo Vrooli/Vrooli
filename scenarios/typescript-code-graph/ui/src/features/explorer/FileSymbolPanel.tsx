@@ -4,9 +4,10 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { cn } from "../../lib/utils";
-import { Badge } from "../../components/ui/badge";
-import { EmptyState } from "../../components/EmptyState";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import type { FileEntry } from "./lib/graphAdapter";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type KindKey = (typeof strings.explorer.kind)[keyof typeof strings.explorer.kind];
 
@@ -41,7 +42,7 @@ export function FileSymbolPanel({ files }: FileSymbolPanelProps) {
   if (files.length === 0) {
     return (
       <div data-testid={selectors.features.explorer.drilldown.empty}>
-        <EmptyState title={t(strings.explorer.files.empty)} />
+        <EmptyState title={t(strings.explorer.files.empty)} density="compact" />
       </div>
     );
   }
@@ -60,7 +61,7 @@ export function FileSymbolPanel({ files }: FileSymbolPanelProps) {
             const isActive = file.id === selectedId;
             return (
               <li key={file.id}>
-                <button
+                <RclButton
                   type="button"
                   onClick={() => setSelectedId(file.id)}
                   aria-pressed={isActive}
@@ -75,7 +76,7 @@ export function FileSymbolPanel({ files }: FileSymbolPanelProps) {
                   <span className="shrink-0 text-xs text-app-muted-foreground">
                     {t(strings.explorer.files.symbolCount, { count: file.symbols.length })}
                   </span>
-                </button>
+                </RclButton>
               </li>
             );
           })}
@@ -102,7 +103,7 @@ export function FileSymbolPanel({ files }: FileSymbolPanelProps) {
                 className="flex flex-col gap-1 rounded-control border border-app-border bg-app-surface-muted px-3 py-2 text-sm"
               >
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline">
+                  <Badge tone="neutral">
                     {t(KIND_LABEL_KEY[symbol.kind] ?? strings.explorer.kind.unknown)}
                   </Badge>
                   <span className="font-mono text-xs text-app-foreground">{symbol.name}</span>

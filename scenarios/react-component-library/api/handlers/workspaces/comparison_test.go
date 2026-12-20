@@ -37,14 +37,14 @@ func TestBASImageToolsCompareUsesValidatedOwnerArtifacts(t *testing.T) {
 			result, err := protojson.Marshal(&executionv1.GetScreenshotsResponse{
 				ExecutionId: request.GetExecutionId(),
 				Screenshots: []*executionv1.ExecutionScreenshot{{NodeId: "target", Screenshot: &domainv1.TimelineScreenshot{
-					ArtifactId: "artifact-1", Url: "/api/v1/screenshots/" + request.GetExecutionId() + "/artifacts/screenshots/target.png",
+					ArtifactId: "artifact-1", Url: "/api/v1/browser/screenshots/" + request.GetExecutionId() + "/artifacts/screenshots/target.png",
 					Width: 1180, Height: 780, ContentType: "image/png",
 				}}},
 			})
 			require.NoError(t, err)
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write(result)
-		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/screenshots/"):
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/browser/screenshots/"):
 			screenshotRequests++
 			w.Header().Set("Content-Type", "image/png")
 			_, _ = w.Write(png)
@@ -76,7 +76,7 @@ func TestBASImageToolsCompareUsesValidatedOwnerArtifacts(t *testing.T) {
 	}))
 	defer server.Close()
 	resolve := func(_ context.Context, scenario string) (string, error) {
-		if scenario != "image-tools" && scenario != "browser-automation-studio" {
+		if scenario != "image-tools" && scenario != "device-control" {
 			return "", fmt.Errorf("unexpected scenario %s", scenario)
 		}
 		return server.URL, nil
@@ -113,7 +113,7 @@ func TestScreenshotResolverRejectsMetadataOutsideExecutionRoute(t *testing.T) {
 		var request basapi.GetExecutionScreenshotsRequest
 		_ = protojson.Unmarshal(body, &request)
 		response, _ := protojson.Marshal(&executionv1.GetScreenshotsResponse{ExecutionId: request.GetExecutionId(), Screenshots: []*executionv1.ExecutionScreenshot{{NodeId: "target", Screenshot: &domainv1.TimelineScreenshot{
-			Url: "http://attacker.invalid/api/v1/screenshots/execution-1/image.png", ContentType: "image/png", Width: 1180, Height: 780,
+			Url: "http://attacker.invalid/api/v1/browser/screenshots/execution-1/image.png", ContentType: "image/png", Width: 1180, Height: 780,
 		}}}})
 		_, _ = w.Write(response)
 	}))

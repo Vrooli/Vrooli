@@ -3,18 +3,12 @@
   "app": {
     "title": "UI Health",
     "brand": "UI Health",
-    "brandInitials": "UH",
-    "eyebrow": "運用コンソール"
+    "brandInitials": "UH"
   },
   "layout": {
     "sidebarLabel": "メインナビゲーション",
     "bottomNavLabel": "メイン",
-    "mobileHeaderLabel": "トップバー",
-    "drawerLabel": "ナビゲーションドロワー",
-    "openDrawer": "ナビゲーションを開く",
-    "closeDrawer": "ナビゲーションを閉じる",
     "skipToContent": "メインコンテンツへスキップ",
-    "main": "メインコンテンツ",
     "nav": {
       "dashboard": "ダッシュボード",
       "validation": "検証",
@@ -329,8 +323,7 @@
         "description": "Running reindex with an empty scenario name will scan and write surface records for every scenario. This is safe but may take a while.",
         "accept": "Reindex everything",
         "cancel": "Cancel",
-        "close": "Close dialog",
-        "backdrop": "Close dialog"
+        "close": "Close dialog"
       },
       "jobs": {
         "heading": "Jobs",
@@ -411,8 +404,7 @@
   },
   "errorBoundary": {
     "title": "問題が発生しました",
-    "message": "ページの表示中に予期しないエラーが発生しました。再試行するか、解決しない場合はページを再読み込みしてください。",
-    "retry": "再試行"
+    "message": "ページの表示中に予期しないエラーが発生しました。再試行するか、解決しない場合はページを再読み込みしてください。"
   },
   "navigation": {
     "app-shell": {

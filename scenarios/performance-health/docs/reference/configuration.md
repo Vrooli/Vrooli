@@ -161,7 +161,80 @@ The native runner reads each page's `viewport` (`desktop` or `mobile`) before
 Global `screenEmulation` and `throttling` fields override that preset; a page
 switching device gets that device's defaults instead of the global device's
 screen/throttle overrides. The runner also forwards `onlyCategories`,
-`skipAudits`, `throttlingMethod`, `global_options.chrome_flags` and `timeout_ms`.
+`skipAudits`, `throttlingMethod` and `timeout_ms`.
 It rejects unknown device/throttling values and refuses to score a report whose
 recorded `configSettings.formFactor` differs from the declared device. Thresholds
 are unchanged. This fixes report `knw-1792123967704779496`.
+
+### Lighthouse browser isolation
+
+Install Lighthouse for the service user, or provision the local npm cache
+against the same Node version used by the service. The runner probes a
+cached CLI with `npx --offline --no -- lighthouse --version` and never
+downloads it for an audit. Use an installed Chrome or an absolute
+`CHROME_PATH` supplied by the host.
+
+`global_options.chrome_flags` supports `--headless`, `--headless=new`,
+`--disable-gpu`, `--disable-dev-shm-usage`, `--disable-background-networking`
+and `--disable-quic`. Existing `--no-sandbox` requests are ignored.
+Other flags are rejected. Scenarios cannot choose a profile, turn off
+browser isolation or attach to an existing desktop session.
+
+On Linux, [chrome-launcher](https://github.com/GoogleChrome/chrome-launcher/blob/main/src/chrome-launcher.ts)
+adds `--disable-setuid-sandbox` by default. The runner removes that switch
+and launches Chrome with a temporary home and minimal environment. The
+[helper check](../../../../packages/platform-go/chromesandbox/helper_linux.go)
+accepts only a system-installed, root-owned
+[Chrome sandbox helper](https://github.com/chromium/chromium/blob/main/docs/linux/suid_sandbox_development.md)
+under trusted directories. An inherited helper override is discarded.
+Chrome can also use its native namespace sandbox on supported hosts.
+If neither mechanism works, the audit is unavailable. Run audits on an
+appropriate unprivileged host and keep system policy intact.
+
+### Measure one reviewed page
+
+Use the generated `LighthouseService.RunLighthouse` client on the Performance
+Health owner's private socket. Pass `localhttp.BaseURL` and
+`localhttp.NewTransport(localhttp.ScenarioNamespace("performance-health"), false)`.
+A TCP call, even to localhost, cannot launch this mode. A caller in a variant
+requires its corresponding Performance Health owner. If it is unavailable,
+leave the measurement unavailable.
+
+Set `scenario` to the exact running target, including its variant when present.
+Supply a canonical `routePath` such as `/` or `/runs` and `coldLoads` of 1 or 3.
+Omit `path`. The selected route must appear exactly once in the scenario's
+enabled Lighthouse config. Queries, fragments, directory overrides, ambiguous
+viewports and automatic routing to a different instance are rejected.
+
+For an agent with a grant for one exact local page, send `reviewedUrl` and
+`coldLoads: 1` and omit both `routePath` and `path`. The reviewed URL must use
+HTTP with a loopback host, an explicit UI port and a declared canonical route.
+The owner compares the origin to scenario discovery before starting Lighthouse.
+For example, a grant for `http://localhost:8100/runs` excludes
+`http://127.0.0.1:8100/runs`. Verify the sole returned page URL against the
+grant. An older owner rejects the missing route. Do not retry with a broader
+selection.
+
+Each load starts with a fresh browser. An ephemeral proxy admits one HTTP
+document on that scenario's loopback UI port and same-origin static assets.
+Cookies, redirects, frames, API requests, sockets and external resources are
+blocked. A failed or redirected main document stops Lighthouse immediately.
+A blocked static asset leaves the document eligible for measurement.
+Each browser load is limited to 1,024 proxy requests to interrupt
+runaway retries. This measures the anonymous page shell. A journey with live data
+or authentication needs separate evidence.
+
+Require `scope` to be `LIGHTHOUSE_SCOPE_ANONYMOUS_LANDING` and label the
+result as anonymous landing-page health. Accept a score only when the
+scenario, route, completed count and single page also match. Three loads produce medians for
+performance, accessibility, best practices and SEO. `lcpMs` is present when
+every load reports largest contentful paint. `errorViolations` contains the
+blocking subset of `violations`. Accessibility remains observational here.
+An incomplete run reports the number of verified loads and no page score.
+
+Run the two-port isolation check from `scenarios/performance-health/api`
+with the local dependencies described above.
+
+```sh
+PH_TEST_LOCAL_LIGHTHOUSE=1 go test -mod=readonly -count=1 ./internal/lighthouse -run '^Test(ReviewedRoute|ReviewedURL|RejectedDocument)InChrome$'
+```

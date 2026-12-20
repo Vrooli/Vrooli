@@ -61,10 +61,21 @@ automatically):
 
 ```bash
 performance-health status
-performance-health <domain> <command>   # e.g. list/create commands for your domain
+performance-health readiness validate <scenario> --json
 ```
 
-Or directly via HTTP:
+For a browser trace, first check that profiling and restoring the target
+will not interrupt ongoing work. An audit can rebuild and restart the target.
+Select an observer flow from the [browser workflow guide](../../../docs/testing/BROWSER-WORKFLOWS.md#performance-capture).
+
+```bash
+performance-health audit run <scenario> --workflow <flow-slug> --json
+```
+
+The returned receipt identifies the trace, web vitals and process evidence.
+Keep unavailable measurements distinct from zeroes.
+
+To check the local service directly, run
 
 ```bash
 API_PORT=$(vrooli scenario port performance-health API_PORT)

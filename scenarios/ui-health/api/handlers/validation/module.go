@@ -58,9 +58,9 @@ func Module(logger *log.Logger, repoRoot string) module.Module {
 		// content-hash engine (typed vrooli CLI). Degrades gracefully when the
 		// engine can't be resolved.
 		Freshness: vroolicli.New(),
-		// Runtime drives the BAS iframe-bridge handshake + render group when a
+		// Runtime drives the Device Control iframe-bridge handshake + render group when a
 		// caller requests execution (include_execution=true) against a UI scenario.
-		// It degrades gracefully — unreachable BAS/UI yields skipped findings.
+		// It degrades gracefully — unreachable Device Control/UI yields skipped findings.
 		Runtime: uiruntime.New(logger),
 	}), describer))
 	return module.Module{

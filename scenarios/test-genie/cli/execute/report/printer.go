@@ -913,8 +913,8 @@ func (p *Printer) printDebugGuides(phasesData []execTypes.Phase) {
 			fmt.Fprintf(p.w, "  • %s: common issues → missing migrations, stale module cache, missing deps\n", p.color.Bold("UNIT"))
 			fmt.Fprintln(p.w, p.color.Cyan("    Quick checks: go clean -testcache | reinstall UI deps | rerun go/node tests directly"))
 		case "integration":
-			fmt.Fprintf(p.w, "  • %s: common issues → scenario not running (API_PORT), stale UI bundle, missing BAS CLI\n", p.color.Bold("INTEGRATION"))
-			fmt.Fprintln(p.w, p.color.Cyan("    Quick checks: vrooli scenario restart <scenario> | vrooli scenario status <scenario> | install BAS CLI"))
+			fmt.Fprintf(p.w, "  • %s: common issues → scenario not running (API_PORT), stale UI bundle, unavailable Device Control browser\n", p.color.Bold("INTEGRATION"))
+			fmt.Fprintln(p.w, p.color.Cyan("    Quick checks: vrooli scenario restart <scenario> | vrooli scenario status <scenario> | device-control status"))
 		case "performance":
 			fmt.Fprintf(p.w, "  • %s: common issues → Lighthouse scores, bundle too large, slow page load\n", p.color.Bold("PERFORMANCE"))
 			fmt.Fprintln(p.w, p.color.Cyan("    Quick checks: open coverage/lighthouse/*.html | pnpm run analyze | inspect ui/dist/assets"))

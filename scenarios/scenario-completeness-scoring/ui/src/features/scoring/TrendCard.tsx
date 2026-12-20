@@ -49,7 +49,9 @@ export function TrendCard({ snapshots, trend }: TrendCardProps) {
           <div key={`${snapshot.digest}-${snapshot.calculatedAt?.seconds ?? 0}`} className="flex h-28 items-end">
             <div
               className="w-full rounded-t-sm bg-emerald-500"
-              style={{ height: `${Math.max(6, Math.min(100, snapshot.score))}%` }}
+              style={{
+                height: `${Math.max(6, Math.min(100, snapshot.score))}%`,
+              }}
               title={`${snapshot.score}/100`}
             />
           </div>

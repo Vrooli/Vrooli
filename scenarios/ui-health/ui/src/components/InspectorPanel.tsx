@@ -9,7 +9,7 @@ import { X } from "lucide-react";
 
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
-import { useIsMobile } from "../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useTranslation } from "../i18n";
 
@@ -22,7 +22,7 @@ interface Props {
 
 export function InspectorPanel({ open, onClose, title, children }: Props) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 767px)");
 
   useEscapeKey(open, onClose);
 
@@ -43,7 +43,7 @@ export function InspectorPanel({ open, onClose, title, children }: Props) {
           aria-label={t(strings.inspector.close)}
           onClick={onClose}
           className="absolute inset-0 cursor-default"
-          style={{ background: "color-mix(in srgb, var(--color-shell) 60%, transparent)" }}
+          data-style-background="color-mix(in srgb, var(--color-shell) 60%, transparent)"
         />
         <section className="pb-safe relative z-10 mt-auto flex max-h-[80vh] flex-col rounded-t-panel border-t border-app-border bg-app-surface shadow-2xl">
           <Header title={title} onClose={onClose} />

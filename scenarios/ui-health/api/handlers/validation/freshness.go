@@ -21,7 +21,7 @@ type freshnessClient interface {
 
 // freshnessFindings runs the UI-bundle freshness group (check group 4 in the
 // consolidated report). It is a STATIC group: it runs on every validation,
-// including --static-only, and needs no BAS — it delegates to the canonical
+// including --static-only, and needs no Device Control — it delegates to the canonical
 // content-hash freshness engine via the typed vrooli CLI, which folds in file:
 // workspace deps (e.g. @vrooli/iframe-bridge), keyed build inputs (NODE_ENV,
 // toolchain), and per-file content hashing.

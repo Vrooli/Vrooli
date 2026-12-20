@@ -106,7 +106,7 @@ Structure → Contracts → UI Health → API → Architecture → Dependencies 
 | **Performance** | Run benchmarks (optional) | 60s |
 | **Unit** | Run unit tests (Go, Node, Python) | 60s |
 | **Storage** | Validate storage and test-isolation seams | 120s |
-| **Workflow** | Execute BAS browser automation workflows | 120s |
+| **Workflow** | Delegate browser validation to Workflow Health | 15m |
 | **Business** | Validate workflows and rules | 180s |
 | **Tidiness** | File/function quality checks | 120s |
 | **Security** | Security posture validation | 180s |
@@ -133,7 +133,7 @@ See [Phased Testing Guide](guides/phased-testing.md) for the complete architectu
 - [Quality Phase](phases/quality/README.md) - Static quality contracts
 - [Docs Phase](phases/docs/README.md) - Markdown, mermaid, and link validation
 - [Unit Phase](phases/unit/README.md) - Test runners and coverage
-- [Workflow Phase](phases/workflow/README.md) - BAS workflow validation through workflow-health
+- [Workflow Phase](phases/workflow/README.md) - browser workflow validation through workflow-health
 - [Business Phase](phases/business/README.md) - Requirements validation
 - [Performance Phase](phases/performance/README.md) - Build benchmarks and Lighthouse
 
@@ -143,8 +143,8 @@ See [Phased Testing Guide](guides/phased-testing.md) for the complete architectu
 - [Requirements Sync](phases/business/requirements-sync.md) - Automatic requirement tracking
 - [Test Authoring Guide](/docs/testing/UNIT-TEST-AUTHORING.md) - Behavior-first test design
 - [UI Testability](guides/ui-testability.md) - Design testable UIs
-- [Workflow Phase](phases/workflow/README.md) - Vrooli Ascension workflow validation
-- [UI Smoke Testing](phases/structure/ui-smoke.md) - Fast UI validation on Browser Automation Studio
+- [Run one browser workflow](reference/workflow-runner.md) - Selected cases and execution evidence
+- [UI Smoke Testing](phases/structure/ui-smoke.md) - Fast UI validation on Device Control
 - [Lighthouse Integration](phases/performance/lighthouse.md) - Performance and accessibility testing
 - [Performance Testing](phases/performance/performance-testing.md) - Build benchmarks and regression detection
 - [CLI Manifest Contract](phases/structure/cli-approaches.md) - Manifest-driven scenario CLI adapter patterns

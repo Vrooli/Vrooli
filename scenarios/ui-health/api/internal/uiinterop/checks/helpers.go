@@ -6,22 +6,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"golang.org/x/net/html"
 
 	"ui-health/internal/uiinterop"
 )
-
-func provenanceField(source, key string) string {
-	re := regexp.MustCompile(regexp.QuoteMeta(key) + `\s+([^\n\r*]+)`)
-	match := re.FindStringSubmatch(source)
-	if len(match) < 2 {
-		return ""
-	}
-	return strings.TrimSpace(match[1])
-}
 
 func findRepoRoot(start string) string {
 	for dir := start; ; dir = filepath.Dir(dir) {
@@ -35,23 +25,6 @@ func findRepoRoot(start string) string {
 			return ""
 		}
 	}
-}
-
-func serviceDeclaresDesignStyle(scenarioRoot string) bool {
-	data, err := os.ReadFile(filepath.Join(scenarioRoot, ".vrooli", "service.json"))
-	if err != nil {
-		return false
-	}
-	var service struct {
-		Generation struct {
-			Design struct {
-				ID      string `json:"id"`
-				Adapter string `json:"adapter"`
-			} `json:"design"`
-		} `json:"generation"`
-	}
-	return json.Unmarshal(data, &service) == nil &&
-		(strings.TrimSpace(service.Generation.Design.ID) != "" || strings.TrimSpace(service.Generation.Design.Adapter) != "")
 }
 
 // mainEntryNames lists possible UI entry file names in priority order.

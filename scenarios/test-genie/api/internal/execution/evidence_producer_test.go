@@ -34,10 +34,10 @@ func (f candidateSourceBundleReaderFunc) Materialize(ctx context.Context, digest
 	return f(ctx, digest, commit, destination)
 }
 
-type candidateSourceDependencyInstallerFunc func(context.Context, string) error
+type candidateSourceDependencyInstallerFunc func(context.Context, string, string) error
 
-func (f candidateSourceDependencyInstallerFunc) Install(ctx context.Context, sourceTree string) error {
-	return f(ctx, sourceTree)
+func (f candidateSourceDependencyInstallerFunc) Install(ctx context.Context, sourceTree, provider string) error {
+	return f(ctx, sourceTree, provider)
 }
 
 func TestEvidenceProducerReadsAdmittedArtifactAndMountsReadOnlyForLPBS(t *testing.T) {
@@ -49,7 +49,7 @@ func TestEvidenceProducerReadsAdmittedArtifactAndMountsReadOnlyForLPBS(t *testin
 	}
 	work, artifacts := t.TempDir(), t.TempDir()
 	service := NewSuiteExecutionService(nil, &serviceRecorder{})
-	qualification := artifactreader.QualificationIdentity{Scenario: "demo", ProfileID: "profile", CandidateCommit: "commit", ArtifactManifestDigest: "manifest", Target: "linux-x64", Channel: "stable", PolicyVersion: 2, CandidateID: "candidate", DestinationRevisionID: "destination", AuthorizationEpoch: 3}
+	qualification := artifactreader.QualificationIdentity{Scenario: "landing-page-business-suite", ProfileID: "profile", CandidateCommit: "commit", ArtifactManifestDigest: "manifest", Target: "linux-x64", Channel: "stable", PolicyVersion: 2, CandidateID: "candidate", DestinationRevisionID: "destination", AuthorizationEpoch: 3}
 	called := false
 	service.SetCandidateArtifactReader(candidateArtifactReaderFunc(func(_ context.Context, id, digest string, got artifactreader.QualificationIdentity, dst io.Writer) error {
 		called = true
@@ -74,7 +74,7 @@ func TestEvidenceProducerReadsAdmittedArtifactAndMountsReadOnlyForLPBS(t *testin
 		return sourcebundle.SourceIdentity{ReleaseDigest: digest, Commit: commit, Snapshot: "snapshot", ContentManifestSHA256: strings.Repeat("c", 64)}, nil
 	}))
 	dependencyInstallCalled := false
-	service.SetCandidateSourceDependencyInstaller(candidateSourceDependencyInstallerFunc(func(_ context.Context, sourceTree string) error {
+	service.SetCandidateSourceDependencyInstaller(candidateSourceDependencyInstallerFunc(func(_ context.Context, sourceTree, _ string) error {
 		dependencyInstallCalled = true
 		if _, err := os.Stat(filepath.Join(sourceTree, "scenarios", "landing-page-business-suite", "scripts", "qualify-journeys.sh")); err != nil {
 			return err

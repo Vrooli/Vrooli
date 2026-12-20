@@ -11,7 +11,7 @@ func TestDefaultPlannerRegistryPlansTypedCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Adapter.ID != "go" || plan.Test.Executable != "go" || len(plan.Test.Args) != 3 || plan.Test.Args[1] != "-trimpath" {
+	if plan.Adapter.ID != "go" || plan.Test.Executable != "go" || len(plan.Test.Args) != 4 || plan.Test.Args[1] != "-timeout=0" || plan.Test.Args[2] != "-trimpath" {
 		t.Fatalf("plan=%+v", plan)
 	}
 	if plan.Coverage != nil {
@@ -20,6 +20,9 @@ func TestDefaultPlannerRegistryPlansTypedCommands(t *testing.T) {
 	coveragePlan, err := r.Resolve(Facts{Language: "go", Framework: "go test", CoverageScript: true})
 	if err != nil || coveragePlan.Coverage == nil {
 		t.Fatalf("coverage Go plan=%+v err=%v", coveragePlan, err)
+	}
+	if coveragePlan.Coverage.Args[1] != "-timeout=0" {
+		t.Fatalf("coverage Go command must leave deadline enforcement to Unit Health: %+v", coveragePlan.Coverage)
 	}
 	plan, err = r.Resolve(Facts{Language: "typescript", Framework: "vitest", PackageManager: "pnpm", CoverageScript: true})
 	if err != nil {

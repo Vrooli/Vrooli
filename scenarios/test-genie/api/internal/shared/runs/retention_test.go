@@ -230,6 +230,241 @@ func TestDeleteRunRefusesPinnedWithoutForce(t *testing.T) {
 	}
 }
 
+func TestDeletionPointerDistinguishesExplicitAndRetentionPolicyAndReconcilesIdempotently(t *testing.T) {
+	dir := t.TempDir()
+	idx := NewIndex(dir)
+	now := time.Now().UTC()
+	seedRun(t, idx, dir, "explicit-run", now, 1, false)
+	seedRun(t, idx, dir, "policy-run", now.Add(-72*time.Hour), 1, false)
+	service := NewRetentionService(dir, RetentionPolicy{KeepMostRecent: 1, KeepMaxAgeDays: 1})
+	if err := service.Delete(context.Background(), "explicit-run", false); err != nil {
+		t.Fatalf("Delete explicit: %v", err)
+	}
+	if _, err := idx.Find("explicit-run"); err != ErrRunNotFound {
+		t.Fatalf("explicit run remains in active index: %v", err)
+	}
+	report, err := service.Collect(context.Background())
+	if err != nil {
+		t.Fatalf("Collect policy deletion: %v", err)
+	}
+	if len(report.Deleted) != 1 || report.Deleted[0] != "policy-run" {
+		t.Fatalf("Collect deleted = %v, want [policy-run]", report.Deleted)
+	}
+	deleted, err := service.ListDeleted()
+	if err != nil {
+		t.Fatalf("ListDeleted: %v", err)
+	}
+	if len(deleted) != 2 || deleted[0].RunID != "explicit-run" || deleted[0].Reason != DeletionReasonExplicit || deleted[1].RunID != "policy-run" || deleted[1].Reason != DeletionReasonRetentionPolicy {
+		t.Fatalf("deletion pointers = %+v, want explicit and retention-policy pointers", deleted)
+	}
+	for i := 0; i < 2; i++ {
+		if err := service.Reconcile(context.Background()); err != nil {
+			t.Fatalf("Reconcile repeat %d: %v", i+1, err)
+		}
+	}
+	again, err := service.ListDeleted()
+	if err != nil {
+		t.Fatalf("ListDeleted after repeat cleanup: %v", err)
+	}
+	if len(again) != len(deleted) || !again[0].DeletedAt.Equal(deleted[0].DeletedAt) || !again[1].DeletedAt.Equal(deleted[1].DeletedAt) {
+		t.Fatalf("repeat cleanup changed deletion history: before=%+v after=%+v", deleted, again)
+	}
+}
+
+func TestDeletionPointersPreservePolicyExplicitAndLegacyRunStatuses(t *testing.T) {
+	dir := t.TempDir()
+	idx := NewIndex(dir)
+	now := time.Now().UTC()
+	for _, run := range []struct {
+		id      string
+		started time.Time
+		status  string
+	}{
+		{"policy-pass", now.Add(-72 * time.Hour), StatusPassed},
+		{"policy-failed", now.Add(-72 * time.Hour), StatusFailed},
+		{"explicit-pass", now, StatusPassed},
+		{"explicit-failed", now, StatusFailed},
+		{"explicit-aborted", now, StatusAborted},
+		{"legacy-unknown", now, StatusFailed},
+	} {
+		seedRun(t, idx, dir, run.id, run.started, 0, false)
+		if err := idx.Update(run.id, func(record *RunRecord) error {
+			record.Status = run.status
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := NewRetentionService(dir, RetentionPolicy{KeepMaxAgeDays: 1})
+	report, err := service.Collect(context.Background())
+	if err != nil || len(report.Deleted) != 2 {
+		t.Fatalf("Collect policy deletions = %v, err=%v; want both old runs", report.Deleted, err)
+	}
+	for _, runID := range []string{"explicit-pass", "explicit-failed", "explicit-aborted"} {
+		if err := service.Delete(context.Background(), runID, false); err != nil {
+			t.Fatalf("Delete(%s): %v", runID, err)
+		}
+	}
+	if err := os.MkdirAll(service.tombstoneDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacyBytes, err := json.Marshal(retentionTombstone{
+		RunID: "legacy-unknown", CreatedAt: now, // historical tombstone omitted reason, status, and completion time
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(service.tombstoneDir(), "legacy-unknown.json"), legacyBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Reconcile(context.Background()); err != nil {
+		t.Fatalf("Reconcile legacy tombstone: %v", err)
+	}
+	deleted, err := service.ListDeleted()
+	if err != nil {
+		t.Fatalf("ListDeleted: %v", err)
+	}
+	got := make(map[string]DeletedRun, len(deleted))
+	for _, run := range deleted {
+		got[run.RunID] = run
+	}
+	want := map[string]struct {
+		reason DeletionReason
+		status string
+	}{
+		"policy-pass":      {DeletionReasonRetentionPolicy, StatusPassed},
+		"policy-failed":    {DeletionReasonRetentionPolicy, StatusFailed},
+		"explicit-pass":    {DeletionReasonExplicit, StatusPassed},
+		"explicit-failed":  {DeletionReasonExplicit, StatusFailed},
+		"explicit-aborted": {DeletionReasonExplicit, StatusAborted},
+		"legacy-unknown":   {DeletionReasonUnknown, "unknown"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("deletion pointers = %+v; want IDs %v", got, want)
+	}
+	for runID, expected := range want {
+		actual := got[runID]
+		if actual.Reason != expected.reason || actual.Status != expected.status {
+			t.Errorf("%s pointer = reason %q status %q; want reason %q status %q", runID, actual.Reason, actual.Status, expected.reason, expected.status)
+		}
+	}
+}
+
+func TestListDeletedEmptyHistoryDoesNotCreateLifecycleState(t *testing.T) {
+	dir := t.TempDir()
+	service := NewRetentionService(dir, DefaultRetentionPolicy())
+	deleted, err := service.ListDeleted()
+	if err != nil || len(deleted) != 0 {
+		t.Fatalf("ListDeleted empty history = %+v, err=%v", deleted, err)
+	}
+	if _, err := os.Stat(service.tombstoneDir()); !os.IsNotExist(err) {
+		t.Fatalf("empty history read materialized tombstone directory: %v", err)
+	}
+	if err := os.MkdirAll(service.tombstoneDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	deleted, err = service.ListDeleted()
+	if err != nil || len(deleted) != 0 {
+		t.Fatalf("ListDeleted legacy empty directory = %+v, err=%v", deleted, err)
+	}
+	if _, err := os.Stat(filepath.Join(service.tombstoneDir(), ".lifecycle.lock")); !os.IsNotExist(err) {
+		t.Fatalf("empty history read materialized lifecycle lock: %v", err)
+	}
+}
+
+func TestConcurrentExplicitAndPolicyDeletionPreserveOneCompleteReason(t *testing.T) {
+	dir := t.TempDir()
+	idx := NewIndex(dir)
+	seedRun(t, idx, dir, "shared-run", time.Now().UTC().Add(-72*time.Hour), 1, false)
+	explicit := NewRetentionService(dir, DefaultRetentionPolicy())
+	policy := NewRetentionService(dir, RetentionPolicy{KeepMaxAgeDays: 1})
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	go func() {
+		<-start
+		results <- explicit.Delete(context.Background(), "shared-run", false)
+	}()
+	go func() {
+		<-start
+		_, err := policy.Collect(context.Background())
+		results <- err
+	}()
+	close(start)
+	first, second := <-results, <-results
+	if first != nil && first != ErrRunNotFound {
+		t.Fatalf("concurrent lifecycle operation failed: %v", first)
+	}
+	if second != nil && second != ErrRunNotFound {
+		t.Fatalf("concurrent lifecycle operation failed: %v", second)
+	}
+	deleted, err := NewRetentionService(dir, DefaultRetentionPolicy()).ListDeleted()
+	if err != nil || len(deleted) != 1 || deleted[0].RunID != "shared-run" {
+		t.Fatalf("concurrent deletion history = %+v, err=%v; want one complete pointer", deleted, err)
+	}
+	if deleted[0].Reason != DeletionReasonExplicit && deleted[0].Reason != DeletionReasonRetentionPolicy {
+		t.Fatalf("concurrent deletion reason = %q", deleted[0].Reason)
+	}
+}
+
+func TestConcurrentPinAndDeletePreserveTheLeaseBoundary(t *testing.T) {
+	dir := t.TempDir()
+	idx := NewIndex(dir)
+	seedRun(t, idx, dir, "pin-race", time.Now().UTC(), 1, false)
+	service := NewRetentionService(dir, DefaultRetentionPolicy())
+	start := make(chan struct{})
+	pinResult := make(chan error, 1)
+	deleteResult := make(chan error, 1)
+	go func() {
+		<-start
+		_, err := service.Pin(context.Background(), "pin-race", "consumer", "baseline", DefaultPinLeaseTTL, time.Now())
+		pinResult <- err
+	}()
+	go func() {
+		<-start
+		deleteResult <- service.Delete(context.Background(), "pin-race", false)
+	}()
+	close(start)
+	pinErr, deleteErr := <-pinResult, <-deleteResult
+	switch {
+	case pinErr == nil && deleteErr == ErrRunPinned:
+		if _, err := idx.Find("pin-race"); err != nil {
+			t.Fatalf("successful pin did not preserve the run: %v", err)
+		}
+	case pinErr == ErrRunNotFound && deleteErr == nil:
+		if _, err := idx.Find("pin-race"); err != ErrRunNotFound {
+			t.Fatalf("successful delete retained the run: %v", err)
+		}
+	default:
+		t.Fatalf("pin/delete race returned pin=%v delete=%v; want pin+ErrRunPinned or delete+ErrRunNotFound", pinErr, deleteErr)
+	}
+}
+
+func TestPinReconcilesAnInterruptedDeletionBeforeGrantingLease(t *testing.T) {
+	dir := t.TempDir()
+	idx := NewIndex(dir)
+	seedRun(t, idx, dir, "interrupted-before-pin", time.Now().UTC(), 1, false)
+	service := NewRetentionService(dir, DefaultRetentionPolicy())
+	if err := os.MkdirAll(service.tombstoneDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(retentionTombstone{
+		RunID: "interrupted-before-pin", CreatedAt: time.Now().UTC(), Reason: string(DeletionReasonRetentionPolicy),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(service.tombstoneDir(), "interrupted-before-pin.json"), payload, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Pin(context.Background(), "interrupted-before-pin", "consumer", "baseline", DefaultPinLeaseTTL, time.Now()); err != ErrRunNotFound {
+		t.Fatalf("Pin after interrupted deletion = %v, want ErrRunNotFound", err)
+	}
+	deleted, err := service.ListDeleted()
+	if err != nil || len(deleted) != 1 || deleted[0].Reason != DeletionReasonRetentionPolicy {
+		t.Fatalf("recovered history after Pin = %+v, err=%v", deleted, err)
+	}
+}
+
 func TestGCDeletesExpiredLease(t *testing.T) {
 	dir := t.TempDir()
 	idx := NewIndex(dir)
@@ -256,12 +491,15 @@ func TestRetentionServiceReconcilesInterruptedDeletion(t *testing.T) {
 	if err := os.MkdirAll(service.tombstoneDir(), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	payload, err := json.Marshal(retentionTombstone{RunID: "interrupted", CreatedAt: time.Now().UTC()})
+	payload, err := json.Marshal(retentionTombstone{RunID: "interrupted", CreatedAt: time.Now().UTC(), Reason: string(DeletionReasonExplicit)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(service.tombstoneDir(), "interrupted.json"), payload, 0o644); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := service.ListDeleted(); err == nil {
+		t.Fatal("ListDeleted accepted an unfinished tombstone as a complete history snapshot")
 	}
 	if err := service.Reconcile(context.Background()); err != nil {
 		t.Fatalf("Reconcile: %v", err)
@@ -274,6 +512,13 @@ func TestRetentionServiceReconcilesInterruptedDeletion(t *testing.T) {
 	}
 	if _, err := os.Stat(sharedartifacts.RunLogsDir(dir, "interrupted")); !os.IsNotExist(err) {
 		t.Fatalf("log tree remains: %v", err)
+	}
+	if err := service.Reconcile(context.Background()); err != nil {
+		t.Fatalf("repeat Reconcile: %v", err)
+	}
+	deleted, err := service.ListDeleted()
+	if err != nil || len(deleted) != 1 || deleted[0].RunID != "interrupted" || deleted[0].Reason != DeletionReasonExplicit {
+		t.Fatalf("recovered deletion pointer = %+v, err=%v", deleted, err)
 	}
 }
 

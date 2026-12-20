@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -41,6 +42,79 @@ func TestParseProjectionExtractsDeclaredVitestContract(t *testing.T) {
 	}
 	if !ContainsAllSetupFiles(projection.SetupFiles, []string{"src/test-setup.ts"}) {
 		t.Fatalf("setup files = %v", projection.SetupFiles)
+	}
+}
+
+func TestParseKnowledgeObservatoryScenarioViteConfigUsesSharedDefaults(t *testing.T) {
+	repoRoot := findReactViteRepoRoot(t)
+	root := filepath.Join(repoRoot, "scenarios", "knowledge-observatory", "ui")
+	config, err := os.ReadFile(filepath.Join(root, "vite.config.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	projection := ParseWithScenarioViteDefaults(root, string(config), "")
+	if projection.Environment != "jsdom" || !ContainsAllSetupFiles(projection.SetupFiles, []string{"./src/test-setup.ts"}) {
+		t.Fatalf("shared environment/setup defaults were not projected: %+v", projection)
+	}
+	if projection.CoverageProvider != "v8" || !projection.HasReportOnFailure || !projection.ReportOnFailure {
+		t.Fatalf("shared coverage defaults were not projected: %+v", projection)
+	}
+	if !ContainsAllStrings(projection.CoverageInclude, []string{"src/**/*.{ts,tsx}"}) || len(projection.CoverageExclude) == 0 {
+		t.Fatalf("shared coverage denominator defaults were not projected: %+v", projection)
+	}
+	if !ContainsAllStrings(projection.CoverageReporters, []string{"json-summary", "json", "text"}) {
+		t.Fatalf("scenario reporter override was not projected: %+v", projection)
+	}
+	for _, drift := range AnalyzeProjection(ProjectionInput{RootPath: root, Policy: DefaultPolicy()}) {
+		if strings.Contains(drift.Observed, "missing jsdom environment") ||
+			strings.Contains(drift.Observed, "missing setupFiles") ||
+			strings.Contains(drift.Observed, "missing V8 coverage provider") ||
+			strings.Contains(drift.Observed, "missing source coverage include") ||
+			strings.Contains(drift.Observed, "missing coverage exclusions") ||
+			strings.Contains(drift.Observed, "missing coverage reportOnFailure") {
+			t.Fatalf("delegated helper default incorrectly reported as absent: %+v", drift)
+		}
+	}
+}
+
+func TestParseScenarioViteConfigMergesSharedDefaultsAndLiteralOverrides(t *testing.T) {
+	repoRoot := findReactViteRepoRoot(t)
+	helper, err := os.ReadFile(filepath.Join(repoRoot, "packages", "react-component-library", "tooling", "scenario-vite-config.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	uiRoot := filepath.Join(root, "scenarios", "demo", "ui")
+	helperPath := filepath.Join(root, "packages", "react-component-library", "tooling", "scenario-vite-config.mjs")
+	if err := os.MkdirAll(filepath.Dir(helperPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(helperPath, helper, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	config := `import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
+export default scenarioViteConfig([], {
+  test: {
+    environment: "happy-dom",
+    setupFiles: ["./custom-setup.ts"],
+    coverage: { provider: "istanbul", reporter: ["custom"], reportOnFailure: false, include: [] },
+  },
+});`
+	projection := ParseWithScenarioViteDefaults(uiRoot, config, "")
+	if projection.Environment != "happy-dom" || !ContainsAllSetupFiles(projection.SetupFiles, []string{"custom-setup.ts"}) {
+		t.Fatalf("literal test overrides were not applied: %+v", projection)
+	}
+	if projection.CoverageProvider != "istanbul" || !projection.HasReportOnFailure || projection.ReportOnFailure {
+		t.Fatalf("literal coverage overrides were not applied: %+v", projection)
+	}
+	if !ContainsAllStrings(projection.CoverageReporters, []string{"custom"}) || len(projection.CoverageInclude) != 0 {
+		t.Fatalf("array overrides, including an empty array, were not applied: %+v", projection)
+	}
+	if len(projection.CoverageExclude) == 0 {
+		t.Fatalf("unspecified nested coverage fields should inherit helper defaults: %+v", projection)
+	}
+	if !projection.HasVitestConfig {
+		t.Fatal("delegating config should remain recognized as Vitest config")
 	}
 }
 
@@ -139,4 +213,20 @@ func writeProjectionFile(t *testing.T, path, contents string) {
 	if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func findReactViteRepoRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 10; i++ {
+		if _, err := os.Stat(filepath.Join(dir, "packages", "react-component-library", "tooling", "scenario-vite-config.mjs")); err == nil {
+			return dir
+		}
+		dir = filepath.Dir(dir)
+	}
+	t.Fatal("repository-owned scenario Vite helper not found")
+	return ""
 }

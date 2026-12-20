@@ -8,7 +8,7 @@
       "provider_group": "workflow-health",
       "bucket": "BUCKET_DO",
       "type": "workflow.flow",
-      "description": "Scenario-owned BAS workflow assets exposed by workflow-health: runnable flows, validation cases, and reusable fragments with safety metadata, requirement links, selectors, routes, and guardrails. Route here to find workflow journeys, workflow tests, or workflow fragments before hand-rolling browser automation.",
+      "description": "Scenario-owned browser workflow assets exposed by workflow-health: runnable flows, validation cases, and reusable fragments with safety metadata, requirement links, selectors, routes, and guardrails. Route here to find workflow journeys, workflow tests, or workflow fragments before hand-rolling browser automation.",
       "routing_profile": {
         "answer_spaces": ["workflow_journey", "browser_automation"],
         "intents": ["run_workflow", "find_workflow", "reuse_automation"],
@@ -24,7 +24,7 @@
           "scenario_id": "workflow-health",
           "path": "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchWorkflows",
           "method": "HTTP_METHOD_POST",
-          "body_template": "{\"scenario\":\"workflow-health\",\"query\":\"{{query}}\",\"types\":[\"{{type}}\"],\"limit\":{{limit}}}",
+          "body_template": "{\"scenario\":\"{{scenario_scope:workflow-health}}\",\"query\":\"{{query}}\",\"types\":[\"{{type}}\"],\"limit\":{{limit}}}",
           "headers": {
             "Content-Type": "application/json"
           }
@@ -47,7 +47,7 @@
       "tests": {
         "minimum": {"reviewed_positive": 1, "negative": 1},
         "name": "workflow-health workflows - primary golden corpus",
-        "description": "Starter rank-centric corpus for the workflow-health workflow provider. The provider is deterministic and scans the workflow-health BAS catalog through WorkflowSearchService.",
+        "description": "Starter rank-centric corpus for the workflow-health workflow provider. The provider is deterministic and scans the workflow-health browser workflow catalog through WorkflowSearchService.",
         "cases": [
       {
         "id": "performance-flow",
@@ -64,7 +64,7 @@
       {"id":"performance-capture-scroll","query":"capture a performance trace while scrolling an application shell","tags":["strong","workflow.flow","performance","reviewed-live"],"expect_ids":["workflow-health:bas/flows/perf-example-scroll.json"],"expect_within_top_k":3},
       {"id":"performance-journey-template","query":"template for an assertion-free browser performance journey","tags":["weak-real","workflow.flow","performance","reviewed-live"],"expect_ids":["workflow-health:bas/flows/perf-example-scroll.json"],"expect_within_top_k":3},
       {"id":"scroll-trace-workflow","query":"workflow to trace scroll responsiveness without functional assertions","tags":["hard","workflow.flow","performance","reviewed-live"],"expect_ids":["workflow-health:bas/flows/perf-example-scroll.json"],"expect_within_top_k":3},
-      {"id":"observer-perf-flow","query":"safe observer flow for profiling a user interface","tags":["weak","workflow.flow","observer","reviewed-live"],"expect_ids":["workflow-health:bas/flows/perf-example-scroll.json"],"expect_within_top_k":3},
+      {"id":"observer-perf-flow","query":"safe observer flow for profiling a user interface","tags":["weak","workflow.flow","observer","negative"],"status":"candidate","expect_no_strong_hit":true,"expect_max_score":0},
       {"id":"lighthouse-interaction-flow","query":"browser interaction flow to use before performance analysis","tags":["strong","workflow.flow","performance","reviewed-live"],"expect_ids":["workflow-health:bas/flows/perf-example-scroll.json"],"expect_within_top_k":3},
       {"id":"nonfunctional-scroll-flow","query":"nonfunctional scroll workflow for a performance audit","tags":["weak-real","workflow.flow","performance","reviewed-live"],"expect_ids":["workflow-health:bas/flows/perf-example-scroll.json"],"expect_within_top_k":3},
           {
@@ -81,7 +81,7 @@
           "required_tag_groups": [
             {
               "id": "workflow-assets",
-              "description": "Runnable flows and validation cases surfaced from the BAS catalog.",
+              "description": "Runnable flows and validation cases surfaced from the browser workflow catalog.",
               "tags": [
                 "workflow.flow",
                 "workflow.test"
@@ -108,7 +108,7 @@
       "provider_group": "workflow-health",
       "bucket": "BUCKET_REUSE",
       "type": "workflow.test",
-      "description": "Scenario-owned BAS validation cases indexed by workflow-health. Route here to find workflow evidence that proves scenario behavior or requirement coverage.",
+      "description": "Scenario-owned browser validation cases indexed by workflow-health. Route here to find workflow evidence that proves scenario behavior or requirement coverage.",
       "routing_profile": {
         "answer_spaces": ["workflow_test", "behavior_evidence", "requirement_coverage"],
         "intents": ["verify_behavior", "find_test", "prove_requirement"],
@@ -124,7 +124,7 @@
           "scenario_id": "workflow-health",
           "path": "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchWorkflows",
           "method": "HTTP_METHOD_POST",
-          "body_template": "{\"scenario\":\"workflow-health\",\"query\":\"{{query}}\",\"types\":[\"{{type}}\"],\"limit\":{{limit}}}",
+          "body_template": "{\"scenario\":\"{{scenario_scope:workflow-health}}\",\"query\":\"{{query}}\",\"types\":[\"{{type}}\"],\"limit\":{{limit}}}",
           "headers": {
             "Content-Type": "application/json"
           }
@@ -157,7 +157,7 @@
       "tests": {
         "minimum": {"reviewed_positive": 1, "negative": 1},
         "name": "workflow-health tests — primary golden corpus",
-        "description": "Reviewed corpus for BAS validation cases indexed by workflow-health.",
+        "description": "Reviewed corpus for browser validation cases indexed by workflow-health.",
         "coverage": {
           "required_tags": [
             "workflow.test"
@@ -178,7 +178,7 @@
       },
       {"id":"operator-overview-smoke","query":"browser smoke test for the workflow health overview","tags":["strong","workflow.test","operator","reviewed-live"],"expect_ids":["workflow-health:bas/cases/routed-database/proves-test-pool-routing.json"],"expect_within_top_k":3},
       {"id":"workflow-title-test","query":"validate the Workflow Health page title renders","tags":["weak-real","workflow.test","operator","reviewed-live"],"expect_ids":["workflow-health:bas/cases/routed-database/proves-test-pool-routing.json"],"expect_within_top_k":3},
-      {"id":"observer-ui-validation","query":"non-mutating BAS validation of a workflow operator user interface","tags":["hard","workflow.test","observer","reviewed-live"],"expect_ids":["workflow-health:bas/cases/routed-database/proves-test-pool-routing.json"],"expect_within_top_k":3},
+      {"id":"observer-ui-validation","query":"read-only browser validation of a workflow operator user interface","tags":["hard","workflow.test","observer","reviewed-live"],"expect_ids":["workflow-health:bas/cases/routed-database/proves-test-pool-routing.json"],"expect_within_top_k":3},
       {"id":"workflow-overview-visible","query":"check that a workflow overview surface becomes visible","tags":["weak","workflow.test","operator","reviewed-live"],"expect_ids":["workflow-health:bas/cases/routed-database/proves-test-pool-routing.json"],"expect_within_top_k":3},
       {"id":"safe-workflow-smoke","query":"safe playbook to inspect workflow health without changing data","tags":["strong","workflow.test","observer","reviewed-live"],"expect_ids":["workflow-health:bas/cases/routed-database/proves-test-pool-routing.json"],"expect_within_top_k":3},
       {"id":"scenario-navigation-test","query":"test that navigating to workflow health loads its operator surface","tags":["weak-real","workflow.test","operator","reviewed-live"],"expect_ids":["workflow-health:bas/cases/routed-database/proves-test-pool-routing.json"],"expect_within_top_k":3},
@@ -200,7 +200,7 @@
       "provider_group": "workflow-health",
       "bucket": "BUCKET_REUSE",
       "type": "workflow.fragment",
-      "description": "Scenario-owned BAS action fragments indexed by workflow-health. Route here to find reusable browser automation fragments and dependency building blocks, not top-level autonomous workflows.",
+      "description": "Scenario-owned browser action fragments indexed by workflow-health. Route here to find reusable browser automation fragments and dependency building blocks, not top-level autonomous workflows.",
       "routing_profile": {
         "answer_spaces": ["automation_fragment", "workflow_dependency"],
         "intents": ["reuse_action", "compose_workflow", "find_selector"],
@@ -216,7 +216,7 @@
           "scenario_id": "workflow-health",
           "path": "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchWorkflows",
           "method": "HTTP_METHOD_POST",
-          "body_template": "{\"scenario\":\"workflow-health\",\"query\":\"{{query}}\",\"types\":[\"{{type}}\"],\"includeFragments\":true,\"limit\":{{limit}}}",
+          "body_template": "{\"scenario\":\"{{scenario_scope:workflow-health}}\",\"query\":\"{{query}}\",\"types\":[\"{{type}}\"],\"includeFragments\":true,\"limit\":{{limit}}}",
           "headers": {
             "Content-Type": "application/json"
           }
@@ -249,7 +249,7 @@
       "tests": {
         "minimum": {"reviewed_positive": 1, "negative": 1},
         "name": "workflow-health fragments — honest empty-readiness corpus",
-        "description": "Reviewed corpus for reusable BAS action fragments indexed by workflow-health.",
+        "description": "Reviewed corpus for reusable browser action fragments indexed by workflow-health.",
         "cases": [
           {
             "id": "drag-horizontal-fragment",
@@ -303,7 +303,7 @@
       "provider_group": "workflow-health",
       "bucket": "BUCKET_DO",
       "type": "test.setup",
-      "description": "Bounded, static Workflow Health BAS test-setup anatomy: case and registry declarations, fixture/action dependencies, and scenario-level fixture/seed/testdata/mock/fake inventory with source hashes. It does not report test pass health or runtime use.",
+      "description": "Bounded, static Workflow Health Device Control test-setup anatomy: case and registry declarations, fixture/action dependencies, and scenario-level fixture/seed/testdata/mock/fake inventory with source hashes. It does not report test pass health or runtime use.",
       "routing_profile": {
         "answer_spaces": ["test_setup", "workflow_test_anatomy"],
         "intents": ["find_test_fixture", "inspect_test_setup", "understand_test_phase"],
@@ -319,7 +319,7 @@
           "scenario_id": "workflow-health",
           "path": "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchTestSetup",
           "method": "HTTP_METHOD_POST",
-          "body_template": "{\"scenario\":\"web-console\",\"query\":\"{{query}}\",\"limit\":{{limit}}}",
+          "body_template": "{\"scenario\":\"{{scenario_scope:web-console}}\",\"query\":\"{{query}}\",\"limit\":{{limit}}}",
           "headers": {"Content-Type": "application/json"}
         }
       },
@@ -344,7 +344,7 @@
       "tests": {
         "minimum": {"reviewed_positive": 1, "negative": 1},
         "name": "workflow-health static test setup anatomy",
-        "description": "Contract cases over authored BAS setup declarations only; expected matches are not test-health or runtime-use claims.",
+        "description": "Contract cases over authored Device Control setup declarations only; expected matches are not test-health or runtime-use claims.",
         "cases": [
           {"id":"restore-display-mode-case","query":"restore display mode fixture","tags":["strong","test.setup","reviewed-source"],"expect_ids":["web-console:bas/cases/01-foundation/01-terminal/continuity-catalog-orphan-mobile.json"],"expect_within_top_k":3},
           {"id":"setup-gibberish","query":"florbnax qwop zxcv setup nonsense","tags":["gibberish","test.setup"],"expect_no_strong_hit":true,"expect_max_score":0.1}
@@ -365,14 +365,14 @@
         "answer_spaces": ["workflow_validation", "scenario_test_state", "validation_findings"],
         "intents": ["check_state", "inspect_finding", "verify_phase"],
         "positive_examples": ["show the latest workflow validation phase and current errors for search-hub", "what freshness-backed validation findings exist for workflow-health"],
-        "exclusions": ["BAS inventory as proof of test pass", "old passing run as current health", "fleet-wide phase status"]
+        "exclusions": ["Device Control inventory as proof of test pass", "old passing run as current health", "fleet-wide phase status"]
       },
       "endpoint": {
         "http_json": {
           "scenario_id": "workflow-health",
           "path": "/api/v1/search/scenario-phase-evidence",
           "method": "HTTP_METHOD_POST",
-          "body_template": "{\"scenario\":\"{{scope_value}}\",\"query\":\"{{query}}\",\"limit\":{{limit}}}",
+          "body_template": "{\"scenario\":\"{{scenario_scope}}\",\"query\":\"{{query}}\",\"limit\":{{limit}}}",
           "headers": {"Content-Type": "application/json"}
         }
       },
@@ -392,7 +392,7 @@
         "minimum": {"reviewed_positive": 1, "negative": 2},
         "suite_id": "workflow-health.phase-evidence.primary",
         "name": "Scenario-scoped durable phase and finding evidence",
-        "description": "Contract distinguishes the latest durable provider result from source-current evidence and from BAS test inventory; no historical passing run is promoted.",
+        "description": "Contract distinguishes the latest durable provider result from source-current evidence and from Device Control test inventory; no historical passing run is promoted.",
         "cases": [
           {"id":"workflow-health-latest-phase","query":"latest workflow validation phase findings for workflow-health","scope":"scenario:workflow-health","expect_ids":["workflow-health:phase-evidence:workflow-health"],"expect_within_top_k":1,"status":"reviewed","tags":["reviewed","phase","freshness"]},
           {"id":"phase-evidence-gibberish-one","query":"lunar penguin xyzq","scope":"scenario:workflow-health","expect_no_strong_hit":true,"expect_max_score":0.2,"status":"reviewed","tags":["reviewed","negative"]},

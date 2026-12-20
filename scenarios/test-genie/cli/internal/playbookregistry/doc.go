@@ -1,6 +1,4 @@
-// Package registry handles loading and parsing of playbook registry files.
-//
-// The registry file (bas/registry.json) defines which playbook
-// workflows should be executed during the playbooks phase, along with metadata
-// like execution order, requirements coverage, and fixture dependencies.
+// Package registry generates bas/registry.json for scenario-owned browser cases.
+// Workflow Health owns case discovery and execution. The registry records
+// ordering, requirement links and fixture references.
 package registry

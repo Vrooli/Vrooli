@@ -2,6 +2,7 @@ import { useState } from "react";
 import { QualityReason, RequirementRegistration, RequirementExecutionState, RequirementApplicability, type RequirementTraceabilityReport } from "@vrooli/proto-types/unit-health/v1/validation/test_quality_pb";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const unavailable = (reason: QualityReason) => reason !== QualityReason.NONE && reason !== QualityReason.UNSPECIFIED;
 const executionLabels: Readonly<Record<number, string>> = {
@@ -32,7 +33,7 @@ export function TraceabilityPanel({ report }: { report?: RequirementTraceability
       </details>;
     })}
     <p className="mt-2 text-xs">{t(strings.validation.qualityShowing, { shown: Math.min(visible, links.length), total: supported ? links.length : "unknown" })}</p>
-    {visible < links.length && <button type="button" className="mt-2 underline" onClick={() => setVisible((n) => n + 50)}>{t(strings.validation.qualityMore)}</button>}
+    {visible < links.length && <RclButton type="button" className="mt-2 underline" onClick={() => setVisible((n) => n + 50)}>{t(strings.validation.qualityMore)}</RclButton>}
     {report?.limitations.map((limitation, i) => <p key={i} className="mt-2 text-xs">{limitation}</p>)}
   </section>;
 }

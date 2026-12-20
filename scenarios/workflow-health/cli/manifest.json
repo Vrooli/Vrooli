@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
   "name": "workflow-health",
-  "description": "Workflow Health CLI surface for validating, fixing, and inspecting scenario-owned BAS workflow assets.",
+  "description": "Workflow Health CLI surface for validating, fixing, and inspecting scenario-owned browser workflow assets.",
   "groups": [
     {
       "name": "validate",
@@ -9,7 +9,7 @@
       "commands": [
         {
           "name": "scenario",
-          "description": "Perform fast static validation of a scenario's BAS workflow catalog",
+          "description": "Perform fast static validation of a scenario's browser workflow catalog",
           "positionals": [
             {
               "name": "scenario",
@@ -291,7 +291,7 @@
     },
     {
       "name": "workflows",
-      "description": "Inspect and search scenario-owned BAS workflow assets",
+      "description": "Inspect and search scenario-owned browser workflow assets",
       "commands": [
         {
           "name": "search",

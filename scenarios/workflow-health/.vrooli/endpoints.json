@@ -65,7 +65,7 @@
       "path": "/vrooli.scenario_validation.v1.ScenarioValidationService/ValidateScenario",
       "method": "POST",
       "summary": "Validate scenario workflow health",
-      "description": "Scans scenario-owned BAS cases, flows, actions, seeds, and registry metadata, optionally executes validation cases through BAS, and returns the shared scenario-validation response.",
+      "description": "Scans scenario-owned browser cases, flows, actions, seeds, and registry metadata, optionally executes validation cases through Device Control, and returns the shared scenario-validation response.",
       "category": "validation",
       "request": {
         "type": "object",
@@ -88,7 +88,7 @@
         {
           "status": 400,
           "code": "invalid_argument",
-          "description": "Scenario/path is missing, cannot be resolved, or workflow execution cannot reach BAS"
+          "description": "Scenario/path is missing, cannot be resolved, or workflow execution cannot reach Device Control"
         }
       ],
       "examples": [
@@ -277,11 +277,60 @@
       ]
     },
     {
+      "id": "search_scenario_phase_evidence",
+      "path": "/api/v1/search/scenario-phase-evidence",
+      "method": "POST",
+      "summary": "Search one scenario's latest durable validation phase and findings",
+      "description": "Reads only the latest durable Workflow Health validation run for an exact scenario. Returns historical phase/findings, captured/current Test Genie source identity scopes, and freshness. Identity mismatch is STALE; missing or unqualified evidence is UNKNOWN. Current test health is always UNKNOWN because this response is not an independent current test result; an active latest run never falls back to an older run.",
+      "category": "search",
+      "request": {
+        "type": "object",
+        "properties": {
+          "limit": "integer (default 5, max 10)",
+          "query": "string (required)",
+          "scenario": "exact scenario slug (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "currentTestHealth": "string (always UNKNOWN)",
+          "degradations": "array<{code,reason}>",
+          "results": "array<latest durable phase and finding evidence with per-scope captured/current identities>"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Scenario scope, query, limit, or request body is invalid"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Operator phase-evidence reports take a JSON scenario query and return Search Hub results with the latest validation run and freshness.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "workflows_search",
       "path": "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchWorkflows",
       "method": "POST",
       "summary": "Search scenario workflow assets",
-      "description": "Scans scenario-owned BAS workflow assets and returns typed workflow.flow, workflow.test, and workflow.fragment leaves with deterministic ranking and safety guardrails.",
+      "description": "Scans scenario-owned browser workflow assets and returns typed workflow.flow, workflow.test, and workflow.fragment leaves with deterministic ranking and safety guardrails.",
       "category": "workflows",
       "request": {
         "type": "object",
@@ -314,6 +363,44 @@
         {
           "name": "Search safe flows",
           "curl": "curl http://localhost:${API_PORT}/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchWorkflows -H 'Content-Type: application/json' -d '{\"scenario\":\"workflow-health\",\"query\":\"run workflow\",\"types\":[\"workflow.flow\"]}'"
+        }
+      ]
+    },
+    {
+      "id": "workflows_test_setup",
+      "path": "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchTestSetup",
+      "method": "POST",
+      "summary": "Search static browser test setup anatomy",
+      "description": "Returns bounded source-attributed fixture, seed, testdata, mock/fake inventory and explicit registry/case setup declarations for one scenario. Phase, test health and runtime execution stay unknown unless declared or independently observed.",
+      "category": "workflows",
+      "request": {
+        "type": "object",
+        "properties": {
+          "limit": "int32 (default 10, max 10)",
+          "query": "string (required)",
+          "scenario": "one scenario slug"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "degradations": "array<TestSetupDegradation>",
+          "inventory": "array<TestSetupEvidence>",
+          "inventory_status": "array<TestSetupInventoryStatus>",
+          "results": "array<TestSetupCandidate>",
+          "scope": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Scenario slug or query is invalid"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "browser source exceeds bounded scan or is unavailable"
         }
       ]
     }

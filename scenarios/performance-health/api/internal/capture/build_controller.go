@@ -252,7 +252,22 @@ func defaultRestartWithLayoutCacheArm(ctx context.Context, scenario string, prof
 		env = append(env, layoutCacheArmEnv+"="+string(arm))
 	}
 	cmd.Env = env
-	return cmd.Run()
+	restartErr := cmd.Run()
+	if cmd.Process == nil {
+		return fmt.Errorf("start lifecycle command for %s: %w", scenario, restartErr)
+	}
+	waitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
+	defer cancel()
+	wait := exec.CommandContext(waitCtx, "vrooli", "scenario", "wait", scenario)
+	wait.Env = env
+	waitErr := wait.Run()
+	if restartErr != nil {
+		restartErr = fmt.Errorf("restart %s: %w", scenario, restartErr)
+	}
+	if waitErr != nil {
+		waitErr = fmt.Errorf("wait for %s: %w", scenario, waitErr)
+	}
+	return errors.Join(restartErr, waitErr)
 }
 
 // scriptSrcRe extracts <script src="..."> module entries from the served HTML.

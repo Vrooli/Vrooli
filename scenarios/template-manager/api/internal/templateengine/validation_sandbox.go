@@ -68,7 +68,9 @@ func newValidationSandbox(repoRoot, root string, baseEnv []string) (*validationS
 		return nil, fmt.Errorf("prepare sandbox packages: %w", err)
 	}
 	env, err := templateHookEnv(baseEnv, map[string]string{
-		protogen.ArtifactRootEnv: filepath.Join(root, ".vrooli", "artifacts", "proto"),
+		// Keep the isolated snapshot store beside the copied repository, not
+		// inside it. The validation temp root owns and removes both trees.
+		protogen.ArtifactRootEnv: filepath.Join(filepath.Dir(root), "artifacts", "proto"),
 	})
 	if err != nil {
 		return nil, err

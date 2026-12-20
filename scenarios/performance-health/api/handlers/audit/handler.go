@@ -1,5 +1,5 @@
 // Package audit mounts performance-health's AuditService — the capture
-// orchestration conductor (profile-mode restart → BAS perf capture → restore),
+// orchestration conductor (profile-mode restart → Device Control perf capture → restore),
 // with a clean skip when capture is impossible.
 package audit
 

@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// WriteJSON writes an indented JSON fixture, creating its parent directory.
+// WriteJSONFixture writes an indented JSON fixture, creating its parent directory.
 // The trailing newline is conventional and ignored by JSON readers.
-func WriteJSON(t testing.TB, path string, value any) {
+func WriteJSONFixture(t testing.TB, path string, value any) {
 	t.Helper()
 
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

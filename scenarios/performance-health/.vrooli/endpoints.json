@@ -114,11 +114,12 @@
       "path": "/vrooli.performance_health.v1.audit.AuditService/RunAudit",
       "method": "POST",
       "summary": "Orchestrate a profile-mode perf capture of a scenario",
-      "description": "Restarts the scenario in profile build mode, drives a BAS perf capture on a chosen interaction, and restores the default build — cleanly skipping when capture is impossible (no browser / no UI / headless).",
+      "description": "Restarts the scenario in profile build mode, drives a Device Control perf capture on a chosen interaction, and restores the default build — cleanly skipping when capture is impossible (no browser / no UI / headless).",
       "category": "audit",
       "request": {
         "type": "object",
         "properties": {
+          "layout_cache_arm": "LayoutCacheArm",
           "path": "string",
           "scenario": "string",
           "workflow": "string"
@@ -127,6 +128,7 @@
       "response": {
         "type": "object",
         "properties": {
+          "layout_cache_arm": "LayoutCacheArm",
           "outcome": "AuditOutcome",
           "reason": "string",
           "scenario": "string",
@@ -139,7 +141,7 @@
         {
           "status": 400,
           "code": "invalid_argument",
-          "description": "Scenario is missing"
+          "description": "Invalid scenario, workflow, or layout cache arm"
         },
         {
           "status": 500,
@@ -336,6 +338,68 @@
           "description": "Lighthouse run failure"
         }
       ]
+    },
+    {
+      "id": "packaged_validate_experiment",
+      "path": "/vrooli.performance_health.v1.packaged.PackagedService/ValidateExperiment",
+      "method": "POST",
+      "summary": "Validate a packaged experiment manifest",
+      "description": "",
+      "category": "packaged",
+      "request": {
+        "type": "object",
+        "properties": {
+          "manifest_json": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "error": "string",
+          "valid": "bool"
+        }
+      }
+    },
+    {
+      "id": "packaged_capture",
+      "path": "/vrooli.performance_health.v1.packaged.PackagedService/Capture",
+      "method": "POST",
+      "summary": "Capture a packaged experiment cell",
+      "description": "",
+      "category": "packaged",
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_json": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "result_json": "string"
+        }
+      }
+    },
+    {
+      "id": "packaged_report",
+      "path": "/vrooli.performance_health.v1.packaged.PackagedService/Report",
+      "method": "POST",
+      "summary": "Read a packaged experiment report",
+      "description": "",
+      "category": "packaged",
+      "request": {
+        "type": "object",
+        "properties": {
+          "query_json": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "markdown": "string",
+          "report_json": "string"
+        }
+      }
     },
     {
       "id": "startup_benchmark_startup",

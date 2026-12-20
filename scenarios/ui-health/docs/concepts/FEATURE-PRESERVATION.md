@@ -1,18 +1,39 @@
 # Served feature preservation
 
-UI Health consumes BAS feature-diff bundles to turn a served disappearance into a
-version-bound Notification Hub decision. BAS owns the crawl and diff producer; UI Health
-enriches findings and builds phone-ready cards; Notification Hub checks the card, explainer,
-answer menu and finding identity together.
+When a feature disappears from a served page, UI Health turns the measured
+difference into a version-bound Notification Hub decision. Device Control’s
+[feature inventory](../../../device-control/playwright-driver/scripts/feature-inventory.mjs)
+captures and compares the pages. UI Health prepares a card for review.
+Notification Hub checks the card, explainer, answers and finding identity together.
+Follow the [local capture guide](../../../device-control/playwright-driver/docs/local-capture.md)
+to verify the browser package and rehearse capture on two loopback ports.
+
+## Compare the same viewport
+
+Both diff identities and both inventories must specify the same measured
+`identity.viewport`, for example `390x844`. The viewport contributes to the
+finding version and the Hub answer key. A desktop observation cannot close a
+phone finding, even on the same route. Both keep and drop require a follow-up
+inventory at the original size.
+
+The version also binds the route, feature kind, served identity and interaction
+state. Leave older findings without this binding open. Regenerate the card from
+the original measured inventories and obtain a decision for its new key.
+Do not guess a viewport or copy a previous answer.
 
 ## Build a card set
 
 Run the already-installed pinned Knip scanner against the same scenario UI source build, then
-run `prepare-feature-decision-cards.py` with that report, the exact BAS diff, and the before
+run `prepare-feature-decision-cards.py` with that report, the matching Device Control diff, and the before
 and after inventories. The tool refuses a build pair unless both inventories match the
 measured scenario and SHA-256 build identities. It verifies every card feature was present
 before and absent after, and it requires both a before-feature image and an after-screen
-image. A missing after screen is an evidence gap, not proof of a loss.
+image. The changed inventory must include a screenshot reference on the exact
+route. For a nested feature it must also show the same interaction path or
+control state. An unobserved interaction on that route blocks the comparison.
+Gaps on other routes do not. A feature with the same served identity under
+a new ID needs reconciliation before review. These checks inspect inventory
+metadata and cannot authenticate the contents of the screenshots.
 
 ```sh
 cd scenarios/notification-hub/ui
@@ -55,11 +76,20 @@ screenshots, or knip output that contains private source details.
 The Hub's resolved event echoes the card's derived subject key with the answer. Join that key
 to the card record to recover its ID, feature ID, finding version and before/after build
 identities. Then run `record-feature-disposition.py` with the card, resolution event and a
-later `bas-feature-inventory/v1` bundle. The inventory must declare `coverage.complete: true`
-and include the exact finding route in `coverage.routes`; otherwise the command refuses to
-treat absence as proof. A `keep` answer closes only after this inventory shows the feature
-present. A `drop` answer closes only after source-deletion evidence and the inventory shows
-the feature absent. Without either proof, the emitted disposition stays `open`.
+later `bas-feature-inventory/v1` bundle. For a keep decision, a feature observed directly by Device Control
+can establish restoration even when other screens remain unobserved. Its ID, route,
+kind and identity must match the card's served feature and its screenshot reference
+must be present. The disposition records that reference for review. The command checks
+the inventory metadata only. Inspect the referenced image before accepting visual fidelity.
+
+The inventory producer records observed rows and unobserved interactions. It does
+not emit a blanket completeness assertion. A missing feature in that output cannot
+prove deletion. Absence requires explicit `coverage.complete: true` and the exact
+finding route in `coverage.routes`. The same route and interaction checks apply
+to absence claims. Even a complete inventory must show the restored feature
+with its original interaction state and screenshot reference for a keep.
+The command rejects duplicate feature IDs and duplicate served identities. Leave the decision open when
+evidence is missing.
 
 For a drop, pass a `ui-health.feature-deletion-proof/v1` record containing the same card ID,
 feature ID, finding version and source path, `status: "deleted"`, a commit ID and at least one
@@ -81,7 +111,7 @@ the closure as accepted.
 }
 ```
 
-**Limits:** the tool creates cards for losses represented by BAS; it does not crawl pages,
+The tool creates cards for losses in the supplied diff. It cannot crawl pages,
 run Knip, claim capture completeness, or independently verify owner-provided source-removal
-proof. BAS capture authorization, inventory coverage and source-to-served attestation remain
+proof. Device Control capture authorization, inventory coverage and source-to-served attestation remain
 separate inputs.

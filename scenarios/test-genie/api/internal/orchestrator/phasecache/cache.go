@@ -18,6 +18,7 @@ import (
 	"test-genie/internal/orchestrator/phases"
 
 	"github.com/vrooli/freshness-go/treedigest"
+	"github.com/vrooli/maturity-go/assessment"
 	"github.com/vrooli/vrooli/packages/artifactpaths"
 	"github.com/vrooli/vrooli/packages/proto/architecture/findingid"
 	architecturev1 "github.com/vrooli/vrooli/packages/proto/gen/go/architecture/v1"
@@ -142,7 +143,7 @@ func Cacheable(status string) bool {
 // missing-role result would therefore turn a transient discovery observation
 // into a durable phase failure.
 func Reusable(result phases.ExecutionResult) bool {
-	if !Cacheable(result.Status) {
+	if !Cacheable(result.Status) || assessment.HasIncompleteExperienceEvidence(result.Assessment) {
 		return false
 	}
 	if strings.EqualFold(strings.TrimSpace(result.RunnabilityVerdict), "skip") {
@@ -154,6 +155,9 @@ func Reusable(result phases.ExecutionResult) bool {
 	for _, finding := range result.Findings {
 		if finding == nil {
 			continue
+		}
+		if assessment.IncompleteExperienceEvidence(finding.GetCode()) {
+			return false
 		}
 		code := strings.ToUpper(strings.TrimSpace(finding.GetCode()))
 		switch code {

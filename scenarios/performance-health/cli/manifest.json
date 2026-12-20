@@ -130,7 +130,7 @@
       "commands": [
         {
           "name": "run",
-          "description": "Restart a scenario in profile build mode, drive a BAS perf capture (optionally a specific interaction), and restore the default build. Returns a trace artifact; hand it to `analysis analyze --trace <key>` to read the \u269b component/web-vitals signals. Outcome 'unavailable' (no browser/BAS) is loud and distinct from 'skipped' (no UI).",
+          "description": "Restart a scenario in profile build mode, drive a browser performance capture (optionally a specific interaction), and restore the default build. Returns a trace artifact; hand it to `analysis analyze --trace <key>` to read the \u269b component/web-vitals signals. Outcome 'unavailable' (no Device Control browser) is loud and distinct from 'skipped' (no UI).",
           "positionals": [
             {
               "name": "scenario",
@@ -145,11 +145,11 @@
             },
             {
               "name": "workflow",
-              "description": "Perf-flow slug to drive a SPECIFIC interaction inside the trace window \u2014 resolves to <scenario>/bas/flows/<slug>.json (an assertion-free flow marked intent:performance; use literal [data-testid=...] selectors). Empty = default navigate+mount-settle. Example: --workflow scroll-dashboard. See the `performance` skill and bas/README.md for the authoring loop."
+              "description": "Read bas/flows/<slug>.json from the selected scenario. Use an observer flow marked intent=performance with local navigation, waits and scrolling. Scenario selectors resolve through @selector/<key>. Omit this flag for the default page-load capture."
             },
             {
               "name": "layout-cache-arm",
-              "description": "Select enabled or disabled cache only for swarm-manager --workflow graph-large-topology; omitted preserves the enabled default. The selected arm is returned in the audit receipt."
+              "description": "Select the preregistered cache arm for swarm-manager graph-large-topology. The selection never grants mutation authority. The current scripted interaction requires a supervised workflow and is refused by unattended capture."
             },
             {
               "name": "json",

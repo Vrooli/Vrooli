@@ -94,9 +94,11 @@ func TestShallowValidationNeverWritesSharedProtoTree(t *testing.T) {
 	if strings.HasPrefix(hook.Dir, repoRoot) {
 		t.Fatalf("post hook ran in the shared checkout: %s", hook.Dir)
 	}
-	sandboxRoot := filepath.Dir(filepath.Dir(hook.Dir))
-	if artifactRoot := envValue(hook.Env, protogen.ArtifactRootEnv); !strings.HasPrefix(artifactRoot, sandboxRoot+string(filepath.Separator)) {
-		t.Fatalf("post hook artifact root = %q, want one inside the sandbox %s", artifactRoot, sandboxRoot)
+	repositoryRoot := filepath.Dir(filepath.Dir(hook.Dir))
+	sandboxRoot := filepath.Dir(repositoryRoot)
+	artifactRoot := envValue(hook.Env, protogen.ArtifactRootEnv)
+	if !strings.HasPrefix(artifactRoot, sandboxRoot+string(filepath.Separator)) || strings.HasPrefix(artifactRoot, repositoryRoot+string(filepath.Separator)) {
+		t.Fatalf("post hook artifact root = %q, want beside the copied repository within sandbox %s", artifactRoot, sandboxRoot)
 	}
 	for _, call := range capture.calls {
 		if call.Name == "buf" && strings.HasPrefix(call.Dir, repoRoot) {

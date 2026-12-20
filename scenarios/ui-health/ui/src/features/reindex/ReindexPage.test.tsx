@@ -71,7 +71,9 @@ describe("ReindexPage", () => {
     // Cancel closes the modal without triggering
     await user.click(screen.getByTestId(selectors.reindex.confirmCancel));
     expect(reindex).not.toHaveBeenCalled();
-    expect(screen.queryByTestId(selectors.reindex.confirmModal)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTestId(selectors.reindex.confirmModal)).not.toBeInTheDocument(),
+    );
     // Re-submit and accept
     await user.click(screen.getByTestId(selectors.reindex.submit));
     await user.click(screen.getByTestId(selectors.reindex.confirmAccept));

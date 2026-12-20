@@ -144,7 +144,7 @@ def run_capture(url, viewport, theme, expected_story):
             "direction": "ltr",
             "browser_profile": {"fingerprint": {"colorScheme": theme}},
         }
-        result = browser_automation_studio.capture.capture(**kwargs)
+        result = device_control.browser.capture(**kwargs)
         rows = result.head(16)
         meta = result.meta()
     except Exception as exc:
@@ -292,7 +292,7 @@ else:
                         envelope["status"] = "unavailable"
                     else:
                         envelope["status"] = "partial"
-                    envelope["evidence"].append("BAS isolated story harness per story x viewport x theme")
+                    envelope["evidence"].append("Device Control isolated story harness per story x viewport x theme")
                     envelope["phase"] = "report"
 
 program.report(envelope)

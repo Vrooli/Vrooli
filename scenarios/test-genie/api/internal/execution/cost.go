@@ -475,7 +475,7 @@ func (r *SuiteExecutionRepository) PhaseDurationEstimate(ctx context.Context, sc
 	}
 	// Scenario-scoped history first: the same phase costs very different
 	// amounts on different scenarios (`security` measured a 54 s median on
-	// prompt-manager against 137 s on browser-automation-studio), so a fleet
+	// prompt-manager against 137 s on device-control), so a fleet
 	// blend would both over- and under-state the deadline risk. The fleet pool
 	// is a fallback for a phase this scenario has barely run.
 	samples, err := load(scenario)

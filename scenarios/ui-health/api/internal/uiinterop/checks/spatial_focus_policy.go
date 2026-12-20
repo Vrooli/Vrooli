@@ -16,64 +16,60 @@ var (
 // invokes iframe-bridge spatial navigation. It deliberately does not count
 // comments, strings, similarly named local helpers, or imports without a call.
 func activeSpatialNavEntry(scenarioRoot string) (bool, string) {
-	content, relPath, _, err := findMainEntry(scenarioRoot)
+	content, _, _, err := findMainEntry(scenarioRoot)
 	if err != nil {
 		return false, ""
 	}
-	code := stripJSCommentsAndStrings(content)
-	cleanImports := stripJSComments(content)
-	aliases := spatialNavImportAliases(cleanImports)
+	return spatialNavCall(scenarioRoot, content)
+}
+
+func spatialNavCall(scenarioRoot, content string) (bool, string) {
+	imports, code := jsEntryViews(content)
+	aliases := importAliases(imports, code, "initSpatialNav", spatialStatic, spatialDeferred)
 	if len(aliases) == 0 || !packageDeclaresIframeBridge(scenarioRoot) {
-		return false, relPath
+		return false, ""
 	}
 	for _, alias := range aliases {
 		call := regexp.MustCompile(`\b` + regexp.QuoteMeta(alias) + `\s*\(`)
 		if call.MatchString(code) {
-			return true, relPath
+			return true, code
 		}
 	}
-	return false, relPath
+	return false, ""
 }
 
-func spatialNavImportAliases(source string) []string {
-	staticImport := regexp.MustCompile(`(?m)import\s*\{([^}]*)\}\s*from\s*['"]@vrooli/iframe-bridge(?:/spatial)?['"]`)
-	dynamicImport := regexp.MustCompile(`(?s)import\s*\(\s*['"]@vrooli/iframe-bridge(?:/spatial)?['"]\s*\)\s*\.then\s*\(\s*\(\s*\{([^}]*)\}\s*\)\s*=>`)
-	var aliases []string
-	for _, match := range staticImport.FindAllStringSubmatch(source, -1) {
-		aliases = append(aliases, namedExportAliases(match[1])...)
-	}
-	for _, match := range dynamicImport.FindAllStringSubmatch(source, -1) {
-		aliases = append(aliases, namedExportAliases(match[1])...)
-	}
-	return aliases
-}
+var (
+	spatialStatic   = regexp.MustCompile(`(?m)\bimport\s*\{([^}]*)\}\s*from\s*['"]@vrooli/iframe-bridge(?:/spatial)?['"]`)
+	spatialDeferred = regexp.MustCompile(`(?s)\bimport\s*\(\s*['"]@vrooli/iframe-bridge(?:/spatial)?['"]\s*\)\s*\.then\s*\(\s*\(\s*\{([^}]*)\}\s*\)\s*=>`)
+)
 
-func namedExportAliases(list string) []string {
+// Match module paths in the source but require the import keyword to be code.
+// Both views preserve byte offsets, including across non-ASCII literals.
+func importAliases(imports, code, name string, patterns ...*regexp.Regexp) []string {
 	var aliases []string
-	for _, item := range strings.Split(list, ",") {
-		fields := strings.Fields(strings.TrimSpace(item))
-		if len(fields) == 0 || fields[0] != "initSpatialNav" {
-			continue
+	for _, pattern := range patterns {
+		for _, match := range pattern.FindAllStringSubmatchIndex(imports, -1) {
+			if !strings.HasPrefix(code[match[0]:], "import") {
+				continue
+			}
+			for _, item := range strings.Split(imports[match[2]:match[3]], ",") {
+				fields := strings.Fields(item)
+				if len(fields) == 1 && fields[0] == name {
+					aliases = append(aliases, name)
+				} else if len(fields) == 3 && fields[0] == name && fields[1] == "as" {
+					aliases = append(aliases, fields[2])
+				}
+			}
 		}
-		alias := fields[0]
-		if len(fields) == 3 && fields[1] == "as" {
-			alias = fields[2]
-		}
-		aliases = append(aliases, alias)
 	}
 	return aliases
 }
 
 func activeSpatialFocusPolicy(scenarioRoot string) bool {
-	active, relPath := activeSpatialNavEntry(scenarioRoot)
+	active, code := activeSpatialNavEntry(scenarioRoot)
 	if !active {
 		return false
 	}
-	content, err := os.ReadFile(filepath.Join(scenarioRoot, filepath.FromSlash(relPath)))
-	if err != nil {
-		return false
-	}
-	code := stripJSCommentsAndStrings(string(content))
 	styleOverride := regexp.MustCompile(`\binjectDefaultFocusStyle\s*:\s*false\b`)
 	return !styleOverride.MatchString(code)
 }
@@ -99,90 +95,49 @@ func packageDeclaresIframeBridge(scenarioRoot string) bool {
 	return dependency || devDependency
 }
 
-// stripJSComments preserves string literals so import parsing can still read
-// the module path. It handles quoted strings and template literals so URL
-// slashes inside strings are not mistaken for comments.
-func stripJSComments(source string) string {
-	var out strings.Builder
-	out.Grow(len(source))
-	var quote byte
-	escaped := false
-	for i := 0; i < len(source); i++ {
-		ch := source[i]
-		if quote != 0 {
-			out.WriteByte(ch)
-			if escaped {
-				escaped = false
-				continue
+// jsEntryViews hides comments in both views and literals only in the code view.
+func jsEntryViews(source string) (string, string) {
+	imports, code := []byte(source), []byte(source)
+	for i := 0; i < len(source); {
+		start := i
+		comment := false
+		switch ch := source[i]; {
+		case ch == '\'' || ch == '"' || ch == '`':
+			i++
+			for i < len(source) {
+				i++
+				if source[i-1] == ch {
+					break
+				}
+				if source[i-1] == '\\' && i < len(source) {
+					i++
+				}
 			}
-			if ch == '\\' {
-				escaped = true
-			} else if ch == quote {
-				quote = 0
-			}
-			continue
-		}
-		if ch == '\'' || ch == '"' || ch == '`' {
-			quote = ch
-			out.WriteByte(ch)
-			continue
-		}
-		if ch == '/' && i+1 < len(source) && source[i+1] == '/' {
+		case strings.HasPrefix(source[i:], "//"):
+			comment = true
 			for i < len(source) && source[i] != '\n' {
 				i++
 			}
-			if i < len(source) {
-				out.WriteByte('\n')
+		case strings.HasPrefix(source[i:], "/*"):
+			comment = true
+			end := strings.Index(source[i+2:], "*/")
+			if end < 0 {
+				i = len(source)
+			} else {
+				i += end + 4
 			}
-			continue
-		}
-		if ch == '/' && i+1 < len(source) && source[i+1] == '*' {
-			i += 2
-			for i+1 < len(source) && !(source[i] == '*' && source[i+1] == '/') {
-				if source[i] == '\n' {
-					out.WriteByte('\n')
-				}
-				i++
-			}
+		default:
 			i++
 			continue
 		}
-		out.WriteByte(ch)
-	}
-	return out.String()
-}
-
-func stripJSCommentsAndStrings(source string) string {
-	withoutComments := stripJSComments(source)
-	var out strings.Builder
-	out.Grow(len(withoutComments))
-	var quote byte
-	escaped := false
-	for i := 0; i < len(withoutComments); i++ {
-		ch := withoutComments[i]
-		if quote != 0 {
-			if ch == '\n' {
-				out.WriteByte('\n')
-			} else {
-				out.WriteByte(' ')
+		for j := start; j < i; j++ {
+			if source[j] != '\n' {
+				code[j] = ' '
+				if comment {
+					imports[j] = ' '
+				}
 			}
-			if escaped {
-				escaped = false
-				continue
-			}
-			if ch == '\\' {
-				escaped = true
-			} else if ch == quote {
-				quote = 0
-			}
-			continue
 		}
-		if ch == '\'' || ch == '"' || ch == '`' {
-			quote = ch
-			out.WriteByte(' ')
-			continue
-		}
-		out.WriteByte(ch)
 	}
-	return out.String()
+	return string(imports), string(code)
 }

@@ -1,6 +1,10 @@
 package componenttests
 
 import (
+	"github.com/vrooli/api-core/browsercapture"
+	"github.com/vrooli/api-core/localhttp"
+	pb "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/uxcapture"
+
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,16 +13,16 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"react-component-library/internal/components"
+
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/cli-core/cliutil"
-	"react-component-library/internal/components"
 )
 
 func TestStoryViewportUsesDeclaredPhoneGeometry(t *testing.T) {
@@ -28,12 +32,13 @@ func TestStoryViewportUsesDeclaredPhoneGeometry(t *testing.T) {
 
 func TestBASCaptureExecutorUsesCanonicalComponentEvidenceBundle(t *testing.T) {
 	contents := componentCaptureArtifacts()
-	var request uxScenarioCaptureRequest
+	var request browsercapture.ScenarioRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			require.Equal(t, uxScenarioCapturePath, r.URL.Path)
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&request))
 			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, componentCaptureResponse(contents))
 			return
 		}
@@ -54,7 +59,7 @@ func TestBASCaptureExecutorUsesCanonicalComponentEvidenceBundle(t *testing.T) {
 	require.Equal(t, "4.11.4", mustJSONNestedField(t, result.AccessibilityJSON, "axe", "version"))
 	require.Empty(t, mustJSONNestedField(t, result.AccessibilityJSON, "axe", "violations"))
 	require.Len(t, result.Artifacts, 7)
-	require.Equal(t, uxScenarioCaptureRequest{
+	require.Equal(t, browsercapture.ScenarioRequest{
 		Scenario:        "react-component-library",
 		ScenarioVariant: "authoring-api",
 		Route:           "/preview/rcl:OverlayActionBar/harness.html?aliases=1&runner=1&squeeze=1&story=phone&stress=1&version=1.0.0&widths=320%2C390",
@@ -62,12 +67,12 @@ func TestBASCaptureExecutorUsesCanonicalComponentEvidenceBundle(t *testing.T) {
 		Width:           390, Height: 844, EvidenceProfile: "componenttests", RegionSelector: `[data-preview-capture-boundary="component-sheet"]`,
 	}, request)
 	for _, artifact := range result.Artifacts {
-		require.Contains(t, artifact.Reference, "/embedded/browser-automation-studio/api/v1/ux-capture/bundles/44444444-4444-4444-8444-444444444444/artifacts/")
+		require.Contains(t, artifact.Reference, "/api/v1/component-tests/artifacts/44444444-4444-4444-8444-444444444444/artifacts/")
 	}
 }
 
 func TestBASCaptureExecutorSendsSelectedRCLCaptureVariant(t *testing.T) {
-	var request uxScenarioCaptureRequest
+	var request browsercapture.ScenarioRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, uxScenarioCapturePath, r.URL.Path)
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&request))
@@ -92,6 +97,7 @@ func TestBASCaptureExecutorFlagsHTTPFailuresFromRedactedNetworkEvidence(t *testi
 	response := componentCaptureResponse(contents)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, response)
 			return
 		}
@@ -107,32 +113,11 @@ func TestBASCaptureExecutorFlagsHTTPFailuresFromRedactedNetworkEvidence(t *testi
 }
 
 func TestRequireCompleteNetworkLensRejectsMissingAndTruncatedTelemetry(t *testing.T) {
-	for _, test := range []struct {
-		name   string
-		lenses map[string]struct {
-			Status string `json:"status"`
-			Reason string `json:"reason,omitempty"`
-		}
-	}{
-		{name: "missing"},
-		{name: "truncated", lenses: map[string]struct {
-			Status string `json:"status"`
-			Reason string `json:"reason,omitempty"`
-		}{"L5": {Status: "partial", Reason: "request metadata exceeded the capture budget"}}},
-		{name: "absent", lenses: map[string]struct {
-			Status string `json:"status"`
-			Reason string `json:"reason,omitempty"`
-		}{"L5": {Status: "absent"}}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			err := requireCompleteNetworkLens(uxCaptureBundle{Lenses: test.lenses})
-			require.Error(t, err)
-		})
+	require.Error(t, requireCompleteNetworkLens(&pb.Bundle{}))
+	for _, status := range []string{"absent", "partial", "present"} {
+		err := requireCompleteNetworkLens(&pb.Bundle{Lenses: map[string]*pb.Lens{"L5": {Status: status}}})
+		require.Equal(t, status != "present", err != nil, status)
 	}
-	require.NoError(t, requireCompleteNetworkLens(uxCaptureBundle{Lenses: map[string]struct {
-		Status string `json:"status"`
-		Reason string `json:"reason,omitempty"`
-	}{"L5": {Status: "present"}}}))
 }
 
 func TestBASCaptureExecutorPreservesConsoleAndFailedResourceEvidence(t *testing.T) {
@@ -144,6 +129,7 @@ func TestBASCaptureExecutorPreservesConsoleAndFailedResourceEvidence(t *testing.
 		`"L0":{"status":"partial","reason":"2 script requests failed or were blocked before pixels were captured; rendered content may be incomplete."}`, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, response)
 			return
 		}
@@ -201,6 +187,7 @@ func TestBASCaptureExecutorRequiresCompleteRedactionAndDeclaredArtifactIntegrity
 	contents := componentCaptureArtifacts()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, componentCaptureResponse(contents))
 			return
 		}
@@ -214,13 +201,14 @@ func TestBASCaptureExecutorRequiresCompleteRedactionAndDeclaredArtifactIntegrity
 	badManifest := strings.Replace(componentCaptureResponse(contents), `"redaction_status":"complete"`, `"redaction_status":"partial"`, 1)
 	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, badManifest)
 			return
 		}
 		_, _ = w.Write(contents[strings.TrimPrefix(r.URL.Path, uxArtifactPathPrefix+"44444444-4444-4444-8444-444444444444/artifacts/")])
 	})
 	_, err = executor.ExecuteStory(context.Background(), "rcl:Button", "1.0.0", "anatomy")
-	require.ErrorContains(t, err, "incompletely redacted")
+	require.ErrorContains(t, err, "unredacted")
 }
 
 // A decorative icon, an aria-hidden subject and a story that renders nothing
@@ -232,6 +220,7 @@ func TestBASCaptureExecutorAcceptsAnEmptyAccessibilityTree(t *testing.T) {
 		response := componentCaptureResponse(contents)
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodPost {
+				w.WriteHeader(http.StatusCreated)
 				_, _ = fmt.Fprint(w, response)
 				return
 			}
@@ -278,8 +267,8 @@ func TestBASInspectionUsesCanonicalCapturePath(t *testing.T) {
 	executor := BASCaptureExecutor{BASBaseURL: server.URL, HTTPClient: server.Client()}
 	inspection, err := executor.InspectProvider(context.Background())
 	require.NoError(t, err)
-	require.Equal(t, "/api/v1/ux-capture/scenario", uxScenarioCapturePath)
-	require.Equal(t, "/api/v1/ux-capture/bundles/", uxArtifactPathPrefix)
+	require.Equal(t, "/api/v1/browser/ux-capture/scenario", uxScenarioCapturePath)
+	require.Equal(t, "/api/v1/browser/ux-capture/bundles/", uxArtifactPathPrefix)
 	require.Equal(t, uxScenarioCapturePath, inspection.CapturePath)
 	require.Equal(t, "/health", gotPath)
 }
@@ -295,10 +284,11 @@ func TestSanitizedBASBaseURLRedactsCredentialAndRequestComponents(t *testing.T) 
 
 func TestCaptureScenarioURLUsesScenarioBundleAndStyleSample(t *testing.T) {
 	contents := componentCaptureArtifacts()
-	var request uxScenarioCaptureRequest
+	var request browsercapture.ScenarioRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&request))
+			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, componentCaptureResponseFor(contents, "rcl-fixture-positive"))
 			return
 		}
@@ -312,11 +302,6 @@ func TestCaptureScenarioURLUsesScenarioBundleAndStyleSample(t *testing.T) {
 	require.Equal(t, "/", request.Route)
 	require.Equal(t, "componenttests", request.EvidenceProfile)
 	require.Contains(t, capture.RegionStyle, "bas-region-style-sample/v1")
-}
-
-func TestBrowserVisibleBASArtifactPathUsesEmbeddedProxy(t *testing.T) {
-	got := browserVisibleBASArtifactPath("http://127.0.0.1:17116/api/v1/ux-capture/bundles/id/artifacts/pixels/region.png")
-	require.Equal(t, "/embedded/browser-automation-studio/api/v1/ux-capture/bundles/id/artifacts/pixels/region.png", got)
 }
 
 func TestPageStoryCaptureUsesConcreteStoryRoute(t *testing.T) {
@@ -333,10 +318,11 @@ func TestPageStoryCaptureUsesConcreteStoryRoute(t *testing.T) {
 
 func TestBASCaptureExecutorResolvesRCLUIWhenItBecomesAvailable(t *testing.T) {
 	contents := componentCaptureArtifacts()
-	var request uxScenarioCaptureRequest
+	var request browsercapture.ScenarioRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&request))
+			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, componentCaptureResponse(contents))
 			return
 		}
@@ -348,7 +334,7 @@ func TestBASCaptureExecutorResolvesRCLUIWhenItBecomesAvailable(t *testing.T) {
 	rclLookups := 0
 	executor := NewBASCaptureExecutorWithOptions(BASCaptureExecutorOptions{
 		LookupEnv: func(key string) string {
-			if key == "RCL_BAS_API_URL" || key == "BAS_API_URL" {
+			if key == "RCL_DEVICE_CONTROL_API_URL" || key == "DEVICE_CONTROL_API_URL" {
 				return server.URL
 			}
 			return ""
@@ -373,31 +359,20 @@ func TestBASCaptureExecutorResolvesRCLUIWhenItBecomesAvailable(t *testing.T) {
 }
 
 func TestNewBASCaptureExecutorUsesSelectedRuntimeAndExplicitOverrides(t *testing.T) {
-	t.Setenv("RCL_BAS_API_URL", "")
+	t.Setenv("RCL_DEVICE_CONTROL_API_URL", "")
 	t.Setenv("RCL_UI_BASE_URL", "http://rcl-ui.test")
-	t.Setenv("BAS_API_URL", "")
+	t.Setenv("DEVICE_CONTROL_API_URL", "")
 	t.Setenv(cliutil.EnvShadowScenarios, "")
 	t.Setenv(cliutil.EnvInstanceVariant, "rcl-capture-fixture")
-	t.Setenv(cliutil.EnvVariantDependencies, "browser-automation-studio")
-	calls := 0
-	restore := cliutil.SetPortLookupRunner(func(ctx context.Context, target, key string) cliutil.ScenarioPortOutcome {
-		calls++
-		require.Equal(t, "browser-automation-studio@rcl-capture-fixture", target)
-		require.Equal(t, "API_PORT", key)
-		return cliutil.ScenarioPortOutcome{Port: "19321", Output: "19321"}
-	})
-	defer restore()
-	require.Equal(t, "http://localhost:19321", NewBASCaptureExecutor().BASBaseURL)
-	require.Equal(t, 1, calls)
-	t.Setenv("BAS_API_URL", " http://bas-explicit.test/ ")
-	require.Equal(t, "http://bas-explicit.test", NewBASCaptureExecutor().BASBaseURL)
-	t.Setenv("RCL_BAS_API_URL", " http://rcl-bas-explicit.test/ ")
-	require.Equal(t, "http://rcl-bas-explicit.test", NewBASCaptureExecutor().BASBaseURL)
-	require.Equal(t, 1, calls)
+	t.Setenv(cliutil.EnvVariantDependencies, "device-control")
+	t.Setenv("DEVICE_CONTROL_API_URL", "http://unused.test")
+	require.Equal(t, localhttp.BaseURL, NewBASCaptureExecutor().BASBaseURL)
+	t.Setenv("RCL_DEVICE_CONTROL_API_URL", " http://rcl-capture-explicit.test/ ")
+	require.Equal(t, "http://rcl-capture-explicit.test", NewBASCaptureExecutor().BASBaseURL)
 }
 
 func TestBASCaptureExecutorConstructionUsesInjectedEnvironmentDiscoveryAndHTTP(t *testing.T) {
-	env := map[string]string{"RCL_BAS_API_URL": "", "BAS_API_URL": "", "RCL_UI_BASE_URL": "", "RCL_CAPTURE_SCENARIO_VARIANT": "authoring-api"}
+	env := map[string]string{"RCL_DEVICE_CONTROL_API_URL": "", "DEVICE_CONTROL_API_URL": "", "RCL_UI_BASE_URL": "", "RCL_CAPTURE_SCENARIO_VARIANT": "authoring-api"}
 	lookups := 0
 	client := &http.Client{Timeout: 17 * time.Second}
 	resolved := []string{}
@@ -409,15 +384,15 @@ func TestBASCaptureExecutorConstructionUsesInjectedEnvironmentDiscoveryAndHTTP(t
 		},
 		HTTPClient: client,
 	})
-	require.Equal(t, 4, lookups)
-	require.Equal(t, []string{"browser-automation-studio:API_PORT", "react-component-library:UI_PORT"}, resolved)
-	require.Equal(t, "http://browser-automation-studio.test", executor.BASBaseURL)
+	require.Equal(t, 3, lookups)
+	require.Equal(t, []string{"react-component-library:UI_PORT"}, resolved)
+	require.Equal(t, localhttp.BaseURL, executor.BASBaseURL)
 	require.Equal(t, "http://react-component-library.test", executor.RCLUIBaseURL)
 	require.Equal(t, "authoring-api", executor.RCLCaptureVariant)
 	require.Same(t, client, executor.HTTPClient)
 
 	// Explicit URLs bypass discovery, while still using the injected environment.
-	env["RCL_BAS_API_URL"] = " http://explicit-bas.test/ "
+	env["RCL_DEVICE_CONTROL_API_URL"] = " http://explicit-bas.test/ "
 	env["RCL_UI_BASE_URL"] = " http://explicit-rcl.test/ "
 	explicit := NewBASCaptureExecutorWithOptions(BASCaptureExecutorOptions{LookupEnv: func(key string) string { return env[key] }, ResolveScenarioURL: func(context.Context, string, string) (string, error) {
 		t.Fatal("explicit addresses must not invoke discovery")
@@ -430,10 +405,10 @@ func TestBASCaptureExecutorConstructionUsesInjectedEnvironmentDiscoveryAndHTTP(t
 
 func TestBASCaptureExecutorFallsBackToAllocatedLocalUIPort(t *testing.T) {
 	env := map[string]string{
-		"RCL_BAS_API_URL": "http://bas.test",
-		"BAS_API_URL":     "",
-		"RCL_UI_BASE_URL": "",
-		"UI_PORT":         "23906",
+		"RCL_DEVICE_CONTROL_API_URL": "http://bas.test",
+		"DEVICE_CONTROL_API_URL":     "",
+		"RCL_UI_BASE_URL":            "",
+		"UI_PORT":                    "23906",
 	}
 	executor := NewBASCaptureExecutorWithOptions(BASCaptureExecutorOptions{
 		LookupEnv: func(key string) string { return env[key] },
@@ -450,55 +425,34 @@ func TestBASCaptureExecutorFallsBackToAllocatedLocalUIPort(t *testing.T) {
 	}
 }
 
-func TestNewBASCaptureExecutorDoesNotGuessPortForMissingSelectedRuntime(t *testing.T) {
-	t.Setenv("RCL_BAS_API_URL", "")
-	t.Setenv("RCL_UI_BASE_URL", "http://rcl-ui.test")
-	t.Setenv("BAS_API_URL", "")
-	t.Setenv(cliutil.EnvShadowScenarios, "")
-	t.Setenv(cliutil.EnvInstanceVariant, "rcl-capture-missing")
-	t.Setenv(cliutil.EnvVariantDependencies, "browser-automation-studio")
-	restore := cliutil.SetPortLookupRunner(func(ctx context.Context, target, key string) cliutil.ScenarioPortOutcome {
-		require.Equal(t, "browser-automation-studio@rcl-capture-missing", target)
-		return cliutil.ScenarioPortOutcome{Output: "scenario is not running", Err: errors.New("scenario is not running")}
-	})
-	defer restore()
-	executor := NewBASCaptureExecutor()
-	require.Empty(t, executor.BASBaseURL)
-	require.ErrorContains(t, executor.Probe(context.Background()), "discovery")
-}
-
 func TestBASCaptureExecutorRecoversWhenSelectedRuntimeBecomesAvailable(t *testing.T) {
-	t.Setenv("RCL_BAS_API_URL", "")
+	t.Setenv("RCL_DEVICE_CONTROL_API_URL", "")
 	t.Setenv("RCL_UI_BASE_URL", "http://rcl-ui.test")
-	t.Setenv("BAS_API_URL", "")
+	t.Setenv("DEVICE_CONTROL_API_URL", "http://unused.test")
 	t.Setenv(cliutil.EnvShadowScenarios, "")
-	t.Setenv(cliutil.EnvInstanceVariant, "rcl-capture-recovery")
-	t.Setenv(cliutil.EnvVariantDependencies, "browser-automation-studio")
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/health", r.URL.Path)
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer server.Close()
-	parsed, err := url.Parse(server.URL)
-	require.NoError(t, err)
-	available := false
-	clock := time.Now()
-	cliutil.SetPortCacheNowForTest(func() time.Time { return clock })
-	defer cliutil.SetPortCacheNowForTest(nil)
-	restore := cliutil.SetPortLookupRunner(func(ctx context.Context, target, key string) cliutil.ScenarioPortOutcome {
-		require.Equal(t, "browser-automation-studio@rcl-capture-recovery", target)
-		if !available {
-			return cliutil.ScenarioPortOutcome{Output: "scenario is not running", Err: errors.New("scenario is not running")}
-		}
-		return cliutil.ScenarioPortOutcome{Port: parsed.Port(), Output: parsed.Port()}
-	})
-	defer restore()
+	t.Setenv(cliutil.EnvInstanceVariant, fmt.Sprintf("recover-%d", os.Getpid()))
+	t.Setenv(cliutil.EnvVariantDependencies, "device-control")
 	executor := NewBASCaptureExecutor()
 	require.Error(t, executor.Probe(context.Background()))
-	available = true
-	clock = clock.Add(5 * time.Second)
+	listener, err := localhttp.Listen(cliutil.ResolveShadowTarget("device-control"))
+	if errors.Is(err, localhttp.ErrUnsupported) {
+		t.Skip(err)
+	}
+	require.NoError(t, err)
+	defer listener.Close()
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !localhttp.IsOwner(r.Context()) || r.URL.Path != "/health" {
+			http.Error(w, "wrong authority", http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})}
+	go localhttp.Serve(server, listener)
+	defer server.Close()
 	require.NoError(t, executor.Probe(context.Background()))
 }
+
+const uxArtifactPathPrefix = browsercapture.Path + "bundles/"
 
 func componentCaptureArtifacts() map[string][]byte {
 	frozen := []byte(`<main><pre id="rcl-story-result" hidden>{"passed":true,"failures":[],"performance":{"mountMs":12.5,"commitCount":2,"nodeCount":8},"axe":{"schema":"rcl-axe-results/v1","status":"complete","engine":"axe-core","version":"4.11.4","violations":[],"violationCount":0}}</pre></main>`)
@@ -506,7 +460,7 @@ func componentCaptureArtifacts() map[string][]byte {
 	console := []byte(`{"schema":"bas-console-summary/v1","error_count":0,"warning_count":0}`)
 	performance := []byte(`{"schema":"bas-performance-metrics/v1","dom_content_loaded_ms":20,"load_ms":30,"resource_count":4}`)
 	network := []byte(`[]`)
-	region := []byte("crop-png")
+	region := []byte("\x89PNG\r\n\x1a\nfixture")
 	style := []byte(`{"schema":"bas-region-style-sample/v1","computed_style":{"color":"rgb(0, 0, 0)","background_color":"rgb(255, 255, 255)","border_color":"rgb(0, 0, 0)","border_style":"solid","border_width":"1px","visibility":"visible","display":"block","opacity":"1"}}`)
 	return map[string][]byte{"page/frozen.html": frozen, "accessibility/snapshot.json": accessibility, "console/summary.json": console, "network/summary.json": network, "performance/metrics.json": performance, "pixels/region.png": region, "style/region-sample.json": style}
 }
@@ -525,22 +479,13 @@ func componentCaptureResponse(contents map[string][]byte) string {
 }
 
 func componentCaptureResponseFor(contents map[string][]byte, scenario string) string {
-	artifacts := make([]uxCaptureArtifact, 0, len(contents))
+	artifacts := make([]*pb.Artifact, 0, len(contents))
 	kinds := map[string]string{"page/frozen.html": "frozen-page", "accessibility/snapshot.json": "accessibility-snapshot", "console/summary.json": "console-summary", "network/summary.json": "redacted-network", "performance/metrics.json": "performance-metrics", "pixels/region.png": "region-pixels", "style/region-sample.json": "region-style-sample"}
 	for path, content := range contents {
 		digest := sha256.Sum256(content)
-		artifacts = append(artifacts, uxCaptureArtifact{Kind: kinds[path], Path: path, SizeBytes: int64(len(content)), SHA256: hex.EncodeToString(digest[:])})
+		artifacts = append(artifacts, &pb.Artifact{Kind: kinds[path], Path: path, SizeBytes: int64(len(content)), Sha256: hex.EncodeToString(digest[:])})
 	}
-	body, _ := json.Marshal(map[string]any{"bundle_dir": "/private/bas/captures/ux/44444444-4444-4444-8444-444444444444", "manifest": uxCaptureBundle{SchemaVersion: "ux-capture.v1", ID: "44444444-4444-4444-8444-444444444444", Source: struct {
-		Kind     string `json:"kind"`
-		Scenario string `json:"scenario"`
-		Route    string `json:"route"`
-	}{Kind: "scenario", Scenario: scenario, Route: "/preview/[REDACTED]"}, Privacy: struct {
-		RedactionStatus string `json:"redaction_status"`
-	}{RedactionStatus: "complete"}, Lenses: map[string]struct {
-		Status string `json:"status"`
-		Reason string `json:"reason,omitempty"`
-	}{"L0": {Status: "present"}, "L5": {Status: "present"}}, Artifacts: artifacts}})
+	body, _ := json.Marshal(map[string]any{"manifest": &pb.Bundle{SchemaVersion: "ux-capture.v1", Id: "44444444-4444-4444-8444-444444444444", Source: &pb.Source{Kind: "scenario", Scenario: scenario, Route: "/preview/[REDACTED]"}, Privacy: &pb.Privacy{RedactionStatus: "complete"}, Lenses: map[string]*pb.Lens{"L0": {Status: "present"}, "L5": {Status: "present"}}, Artifacts: artifacts}})
 	return string(body)
 }
 

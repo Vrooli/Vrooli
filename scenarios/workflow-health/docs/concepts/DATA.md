@@ -17,7 +17,7 @@ Use this document to answer:
 
 Workflow Health uses embedded SQLite through `modernc.org/sqlite` for
 scenario-local catalog snapshots, validation runs, fix previews, and run
-metadata. Browser Automation Studio remains the source of browser execution
+metadata. Device Control remains the source of browser execution
 artifact files; workflow-health stores references and summaries.
 
 External storage resources should be introduced only when a real
@@ -30,7 +30,7 @@ domain needs them. Document those decisions in
 Each domain owns its persisted data. The `health` domain owns no product
 data. The catalog domain owns normalized facts derived from target scenario
 files; source workflow JSON remains in the target scenario. Execution owns
-workflow-health run state and artifact pointers, not BAS artifact bytes.
+workflow-health run state and artifact pointers, not browser artifact bytes.
 
 | Data | Owning Domain | Storage | Source Of Truth | Retention | Notes |
 |---|---|---|---|---|---|
@@ -38,8 +38,8 @@ workflow-health run state and artifact pointers, not BAS artifact bytes.
 | Asset facts | catalog | SQLite | `api/internal/workflows/schema.sql` | Same lifecycle as catalog snapshot. | Stable IDs, paths, roles, metadata, refs, and dependency edges. |
 | Validation run | validation | SQLite | `api/internal/validation/schema.sql` | Retained for operator history and Test Genie artifact references. | Shared response remains authoritative. |
 | Fix preview | remediation | SQLite | `api/internal/fixes/schema.sql` | Expires after apply, supersede, or retention cleanup. | Stores deterministic diff plans, not behavioral edits. |
-| Workflow run | execution | In-memory result + artifact JSON now; SQLite planned | `api/internal/execution` | Retained with artifact references; cleaned by run retention policy. | Includes safety verdict and BAS execution IDs. |
-| Artifact reference | execution | Target scenario `coverage/workflow-health/runs/**` now; SQLite + BAS output directory planned | `api/internal/artifacts` | Metadata retained with run; bytes follow BAS artifact retention. | Timeline/latest summaries now; screenshots/video/console/network/page-error references planned. |
+| Workflow run | execution | SQLite validation run ledger and artifact JSON | `api/internal/execution` | Retained with artifact references; cleaned by run retention policy. | Includes safety verdict and browser execution IDs. |
+| Artifact reference | execution | Target scenario `coverage/workflow-health/runs/**` and browser evidence references | `api/internal/artifacts` | Metadata retained with run; bytes follow Device Control artifact retention. | Timeline/latest summaries now; screenshots/video/console/network/page-error references planned. |
 | Search leaf metadata | search | In-memory response now; Search Hub provider cache after registration | `api/internal/search`, `.vrooli/search.json` | Rebuilt from latest catalog and run signals. | Publishes typed leaves through `WorkflowSearchService.SearchWorkflows`, `workflow-health workflows search`, and Search Hub self-registration. |
 
 ## Workflow Catalog Model
@@ -52,13 +52,13 @@ validation, execution, search, and UI domains.
 | Shape | Purpose | Source |
 |---|---|---|
 | `ScenarioWorkflowCatalog` | Scenario-level snapshot with registry metadata, assets, seeds, dependency edges, and stale registry paths. | Target scenario `bas/` tree. |
-| `WorkflowAsset` | Shared normalized facts for BAS cases, flows, actions, seeds, and registry-only entries. | `bas/cases`, `bas/flows`, `bas/actions`, `bas/seeds`, `bas/registry.json`. |
+| `WorkflowAsset` | Shared normalized facts for browser cases, flows, actions, seeds, and registry-only entries. | `bas/cases`, `bas/flows`, `bas/actions`, `bas/seeds`, `bas/registry.json`. |
 | `WorkflowCase` | Validation evidence asset; these are the only assets that feed the workflow validation phase by default. | `bas/cases/**/*.json`. |
 | `WorkflowFlow` | Agent-discoverable user journey candidate exposed as `workflow.flow` leaves with safety metadata. | `bas/flows/**/*.json`. |
 | `WorkflowAction` | Reusable dependency fragment; hidden from default action search unless explicitly requested. | `bas/actions/**/*.json`. |
 | `SeedContract` | Deterministic state setup entrypoint facts. | `bas/seeds/**`. |
 | `RequirementLink` | Requirement traceability from `requirements/**` validation refs, with workflow metadata as a legacy fallback. | `requirements/index.json`, requirement modules, workflow metadata labels. |
-| `SelectorRef` | Selector references used by workflow nodes, including `@selector/...` tokens and direct selector fields. | BAS node JSON. |
+| `SelectorRef` | Selector references used by workflow nodes, including `@selector/...` tokens and direct selector fields. | workflow node JSON. |
 | `RouteRef` | Scenario route references used by navigate nodes. | Current `action.navigate.scenario_path` and legacy `data.scenarioPath` shapes. |
 | `SafetyProfile` | Static safety summary derived from `execution_mode`, reset labels, and confirmation metadata. | Workflow metadata. |
 | `DependencyEdge` | Subflow/fixture graph between workflows. | Current `action.subflow.workflow_path`, `action.subflow.workflowPath`, legacy `data.workflowPath`, and `@fixture/<slug>` nodes. |
@@ -71,10 +71,10 @@ canonical source path.
 ## Execution And Artifact Model
 
 `api/internal/execution` now owns the first executable slice. It composes the
-static validation engine with a narrow BAS client seam and always runs safety
-preflight before any BAS call. Static-only requests return the selected assets
-without touching BAS. Observer cases can execute immediately. Mutating cases
-and flows refuse before BAS unless the caller provides explicit mutating
+static validation engine with a narrow Device Control client seam and always runs safety
+preflight before any Device Control call. Static-only requests return the selected assets
+without touching Device Control. Observer cases can execute immediately. Mutating cases
+and flows refuse before Device Control unless the caller provides explicit mutating
 confirmation and a routed-isolation proof; this keeps destructive workflows
 fail-closed while routed lease installation is still being moved from Test
 Genie.
@@ -88,9 +88,9 @@ Current artifact roots live in the target scenario, not workflow-health:
   timeline.json
 ```
 
-`latest.json` records the workflow asset path, BAS execution ID, terminal
+`latest.json` records the workflow asset path, browser execution ID, terminal
 status, success flag, timing, and timeline counts. `timeline.json` stores the
-BAS proto timeline JSON when available. Later phases can add screenshots,
+Device Control proto timeline JSON when available. Later phases can add screenshots,
 video, trace, HAR, console/network/page-error projections, and SQLite indexes
 without changing the safety gate.
 
@@ -129,7 +129,7 @@ The first rule set covers static workflow readiness:
 
 | Rule | Purpose | Fix Posture |
 |---|---|---|
-| `workflow.surface_absent` | No BAS workflow surface exists. | Manual. |
+| `workflow.surface_absent` | No browser workflow surface exists. | Manual. |
 | `workflow.registry_missing` | Cases exist without `bas/registry.json`. | Auto: rebuild registry from cases. |
 | `workflow.registry_stale` | Registry references missing cases. | Auto: rebuild registry from cases. |
 | `workflow.parse_error` | Workflow JSON cannot parse. | Manual. |
@@ -143,7 +143,7 @@ The first rule set covers static workflow readiness:
 | `workflow.mutating_safety_missing` | Mutating workflow lacks confirmation or routed isolation metadata. | Manual safety decision. |
 | `workflow.seed_missing` | Full-reset mutating workflow lacks seed/fixture setup. | Manual data safety decision. |
 | `workflow.execution_refused` | Runtime execution was refused by fail-closed workflow safety policy. | Manual operator proof or request change. |
-| `workflow.execution_failed` | BAS validation or execution did not complete successfully. | Manual workflow/runtime repair. |
+| `workflow.execution_failed` | Device Control validation or execution did not complete successfully. | Manual workflow/runtime repair. |
 
 Fix application composes rule-by-rule so multiple mechanical edits to the same
 workflow JSON do not overwrite each other.
@@ -179,7 +179,7 @@ backfills, add a scenario-specific migration plan here and update
 | `workflow-health workflows search "<query>" --json` | JSON / `SearchWorkflowsResponse` | search | implemented |
 | `workflow-health validate scenario <name> --json` | scenario-validation response JSON | validation | implemented |
 | `workflow-health fix preview <name> --json` | JSON diff plan | remediation | implemented |
-| Search Hub workflow leaves | provider descriptors from `.vrooli/search.json` | search | implemented for workflow-health's own BAS catalog |
+| Search Hub workflow leaves | provider descriptors from `.vrooli/search.json` | search | implemented for workflow-health's own browser workflow catalog |
 
 ## Retention And Deletion
 
@@ -187,7 +187,7 @@ backfills, add a scenario-specific migration plan here and update
 |---|---|---|---|
 | Catalog snapshots | New scan supersedes old snapshot or retention cleanup runs. | Keep enough history to explain latest validation/run artifacts. | Exact retention period is deferred until persistence schema is implemented. |
 | Validation and workflow runs | Explicit cleanup, scenario data reset, or retention cleanup. | Keep recent operator evidence and Test Genie artifact refs. | Cleanup command is deferred. |
-| BAS artifact bytes | BAS artifact retention policy. | Workflow Health stores pointers only. | Cross-scenario artifact retention contract needs implementation-phase confirmation. |
+| browser artifact bytes | Device Control artifact retention policy. | Workflow Health stores pointers only. | Cross-scenario artifact retention contract needs implementation-phase confirmation. |
 | Fix previews | Apply, supersede, cancel, or retention cleanup. | Short-lived; previews must not outlive the catalog version they were created from. | Preview expiration enforcement is deferred. |
 
 ## Privacy Notes

@@ -71,6 +71,28 @@ BadExample:
   <expected-violations>1</expected-violations>
   <expected-message>no base config found</expected-message>
 </test-case>
+
+<test-case id="relative-base-shared-helper-default" should-fail="false">
+  <description>The shared scenario Vite helper supplies its documented relative base default</description>
+  <input>
+    [ui/vite.config.ts]
+    import react from '@vitejs/plugin-react';
+    import { scenarioViteConfig } from '../../../packages/react-component-library/tooling/scenario-vite-config.mjs';
+    export default scenarioViteConfig([react()], () => ({ plugins: [] }));
+  </input>
+</test-case>
+
+<test-case id="relative-base-shared-helper-bad-override" should-fail="true">
+  <description>An explicit base override remains authoritative over the helper default</description>
+  <input>
+    [ui/vite.config.ts]
+    import react from '@vitejs/plugin-react';
+    import { scenarioViteConfig } from '../../../packages/react-component-library/tooling/scenario-vite-config.mjs';
+    export default scenarioViteConfig([react()], () => ({ base: '/root/', plugins: [] }));
+  </input>
+  <expected-violations>1</expected-violations>
+  <expected-message>has base set but not to './'</expected-message>
+</test-case>
 */
 
 package checks
@@ -84,8 +106,10 @@ import (
 )
 
 var (
-	relativeBasePattern = regexp.MustCompile(`base\s*:\s*['"]\.\/['"]`)
-	anyBasePattern      = regexp.MustCompile(`base\s*:\s*`)
+	relativeBasePattern             = regexp.MustCompile(`base\s*:\s*['"]\.\/['"]`)
+	anyBasePattern                  = regexp.MustCompile(`base\s*:\s*`)
+	scenarioViteConfigCallPattern   = regexp.MustCompile(`scenarioViteConfig\s*\(`)
+	scenarioViteConfigImportPattern = regexp.MustCompile(`(?s)import\s*\{\s*scenarioViteConfig\s*\}\s*from\s*['"][^'"]*scenario-vite-config\.mjs['"]`)
 )
 
 func init() {
@@ -142,6 +166,17 @@ func checkRelativeBase(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 				Line:           line,
 				Recommendation: "Change base to './' in your Vite config",
 			}},
+		}
+	}
+
+	// The shared scenario helper defaults `base` to "./". Treat that declared
+	// contract as equivalent to a local literal, but only when the config does
+	// not override it (the explicit override path above stays authoritative).
+	if scenarioViteConfigCallPattern.MatchString(content) && scenarioViteConfigImportPattern.MatchString(content) {
+		return uiinterop.RuleResult{
+			RuleID:  ruleID,
+			Passed:  true,
+			Message: "shared scenario Vite helper supplies the relative base default in " + relPath,
 		}
 	}
 

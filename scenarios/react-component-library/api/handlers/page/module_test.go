@@ -25,11 +25,11 @@ func TestMountedInspectReturnsRedactedCaptureAndRejectsUnsafeRoute(t *testing.T)
 	bundleID := "123e4567-e89b-42d3-a456-426614174000"
 	bas := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
-			require.Equal(t, "/api/v1/ux-capture/bundles/"+bundleID+"/artifacts/"+artifactPath, r.URL.Path)
+			require.Equal(t, "/api/v1/browser/ux-capture/bundles/"+bundleID+"/artifacts/"+artifactPath, r.URL.Path)
 			_, _ = w.Write(outline)
 			return
 		}
-		require.Equal(t, "/api/v1/ux-capture/scenario", r.URL.Path)
+		require.Equal(t, "/api/v1/browser/ux-capture/scenario", r.URL.Path)
 		var input map[string]any
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&input))
 		require.Equal(t, "/settings?token=secret", input["route"])
@@ -44,7 +44,7 @@ func TestMountedInspectReturnsRedactedCaptureAndRejectsUnsafeRoute(t *testing.T)
 
 	service := pageinspect.Service{
 		ResolveURL: func(_ context.Context, scenario, key string) (string, error) {
-			if scenario == "browser-automation-studio" && key == "API_PORT" {
+			if scenario == "device-control" && key == "API_PORT" {
 				return bas.URL, nil
 			}
 			require.Equal(t, "sample-app", scenario)

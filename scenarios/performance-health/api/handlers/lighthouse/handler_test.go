@@ -47,6 +47,9 @@ func TestRunLighthouseScoredMapsToProto(t *testing.T) {
 		t.Fatal("runner seam was not exercised")
 	}
 	msg := resp.Msg
+	if msg.Scope != lighthousev1.LighthouseScope_LIGHTHOUSE_SCOPE_CONFIGURED_PAGES {
+		t.Fatalf("configured page scope = %v", msg.Scope)
+	}
 	if msg.GetScenario() != "demo" {
 		t.Errorf("scenario = %q", msg.GetScenario())
 	}

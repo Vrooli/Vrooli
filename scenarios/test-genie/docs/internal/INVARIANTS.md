@@ -59,9 +59,26 @@
 
 ## Retention boundary
 
-- `RetentionService` is the sole owner of run artifact, run-log, and compact
-  SQLite execution-history deletion. It writes a tombstone before deletion and
-  reconciles an interrupted deletion before deciding new eligibility.
+- `RetentionService` is the sole owner of run artifact, run-log, compact SQLite
+  execution-history, and deleted-history lifecycle. The execution repository's
+  indexed SQLite journal records deletion intent before cleanup and marks it
+  complete afterward. Recovery replays only incomplete journal rows. The
+  completed row retains the stable run ID, deletion reason, pre-deletion run
+  status, and completion time; it contains no run result, artifact path, or
+  user supplied data. Existing per-run JSON tombstones are imported idempotently
+  before removal and are not a second production authority. The lifecycle lock serializes
+  collection, explicit deletion, `PinRun`/`UnpinRun`, recovery, and
+  deletion-history reads, so a successful active API lease cannot race with
+  evidence removal. Run-manager admission leases are granted before publishing
+  the run index row.
+- Retention-policy deletion and explicit `DeleteRun` are distinguished in that
+  pointer. Older tombstones without a reason read as `unknown`. `ListRuns`
+  continues to expose only retained runs; `ListDeletedRuns` exposes completed
+  pointers separately and fails closed while any deletion is incomplete. Its
+  default query returns full owner history. Status-filtered pages use indexed
+  keyset reads and a durable per-scope generation fingerprint; triage readers
+  can select failed and legacy-unknown rows without importing known successes
+  or aborted runs into the problem index.
 - A retention lease is stored at `coverage/pin-leases.json`, names an owner,
   and has a mandatory expiry. The compatibility `PinRun` RPC grants a 30-day
   lease; callers renew it if they still need the evidence.

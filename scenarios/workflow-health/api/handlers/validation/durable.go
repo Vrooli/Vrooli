@@ -14,8 +14,10 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/metrics"
 	core "github.com/vrooli/api-core/validationrun"
+	"github.com/vrooli/api-core/workflows"
 	"github.com/vrooli/maturity-go/assessment"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
@@ -27,7 +29,7 @@ import (
 )
 
 func (h *connectHandler) StartValidationRun(ctx context.Context, req *connect.Request[scenariovalidationv1.StartValidationRunRequest]) (*connect.Response[scenariovalidationv1.StartValidationRunResponse], error) {
-	if req.Msg.BrowserCaseSelector != nil {
+	if req.Msg.BrowserCaseSelector != nil || slices.Contains(req.Msg.CapabilitySubset, workflows.ObserverCapability) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("browser_case_selector requires StartSelectedValidationRun"))
 	}
 	return h.startValidationRun(ctx, req.Msg, nil)
@@ -41,7 +43,18 @@ func (h *connectHandler) StartSelectedValidationRun(ctx context.Context, req *co
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	if strings.TrimSpace(req.Msg.GetDesktopBinding().GetWorkflowPath()) != "" || len(req.Msg.CapabilitySubset) > 0 {
+	digest := req.Msg.GetBrowserCaseSelector().GetObserverDigest()
+	if digest != "" || slices.Contains(req.Msg.CapabilitySubset, workflows.ObserverCapability) {
+		// The capability is required even with a digest: older providers
+		// reject subsets on selected starts instead of ignoring a new field.
+		if !localhttp.IsOwner(ctx) {
+			return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("observer review requires a private local owner connection"))
+		}
+		if digest == "" || !slices.Equal(req.Msg.CapabilitySubset, []string{workflows.ObserverCapability}) ||
+			req.Msg.DesktopBinding != nil || len(paths) > workflows.MaxObserverCases || len(paths) != len(req.Msg.BrowserCaseSelector.CasePaths) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("observer review requires one capability, a digest, unique cases and no desktop binding"))
+		}
+	} else if strings.TrimSpace(req.Msg.GetDesktopBinding().GetWorkflowPath()) != "" || len(req.Msg.CapabilitySubset) > 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("selected browser cases do not support workflow-path bindings or capability_subset"))
 	}
 	if binding := req.Msg.DesktopBinding; binding != nil && (electronTarget(binding) == nil || strings.TrimSpace(binding.GetProfileId()) == "") {
@@ -65,11 +78,15 @@ func (h *connectHandler) startValidationRun(ctx context.Context, req *scenariova
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	variant := req.GetDesktopBinding().GetBrowserAutomationStudioVariant()
-	if _, err := browserAutomationStudioAddress(variant); err != nil {
+	if _, err := deviceControlAddress(variant); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	var selector *scenariovalidationv1.BrowserCaseSelector
+	if paths != nil {
+		selector = &scenariovalidationv1.BrowserCaseSelector{CasePaths: paths, ObserverDigest: req.GetBrowserCaseSelector().GetObserverDigest()}
+	}
 	if existing, err := h.deps.Ledger.FindByIdempotency(ctx, key); err == nil {
-		if !matchesRequest(existing, target, paths, req.GetDesktopBinding()) {
+		if !matchesRequest(existing, target, selector, req.GetDesktopBinding()) {
 			return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("idempotency_key belongs to a different target or browser case selection"))
 		}
 		return connect.NewResponse(&scenariovalidationv1.StartValidationRunResponse{Run: runProto(existing)}), nil
@@ -87,16 +104,16 @@ func (h *connectHandler) startValidationRun(ctx context.Context, req *scenariova
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("check lifecycle admission: %w", err))
 	}
 	defer releaseAdmission()
-	static, err := h.staticResponseWithSelector(ctx, target.Scenario, target.Path, execution.AssetSelector{CasesProvided: paths != nil, CasePaths: paths})
+	static, err := h.staticResponseWithSelector(ctx, target.Scenario, target.Path, execution.AssetSelector{CasesProvided: paths != nil, CasePaths: paths, ObserverDigest: selector.GetObserverDigest()})
 	if err != nil {
 		return nil, err
 	}
-	record := workflowrun.Record{Run: core.Run{ID: uuid.NewString(), Target: target, IdempotencyKey: key, ParentRunID: req.GetParentRunId(), State: core.StateQueued, CreatedAt: time.Now().UTC(), Version: 1}, ETA: 2 * time.Minute, Preliminary: static.Msg, ExecutionBinding: req.GetDesktopBinding(), BrowserCasePaths: paths}
+	record := workflowrun.Record{Run: core.Run{ID: uuid.NewString(), Target: target, IdempotencyKey: key, ParentRunID: req.GetParentRunId(), State: core.StateQueued, CreatedAt: time.Now().UTC(), Version: 1}, ETA: 2 * time.Minute, Preliminary: static.Msg, ExecutionBinding: req.GetDesktopBinding(), BrowserCasePaths: paths, ObserverDigest: selector.GetObserverDigest()}
 	if err := h.deps.Ledger.Create(ctx, record); err != nil {
 		// Another handler or process may have won the unique-key insert. Only
 		// its durable identity can permit replay; never launch the losing record.
 		if existing, readErr := h.deps.Ledger.FindByIdempotency(ctx, key); readErr == nil {
-			if !matchesRequest(existing, target, paths, req.GetDesktopBinding()) {
+			if !matchesRequest(existing, target, selector, req.GetDesktopBinding()) {
 				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("idempotency_key belongs to a different target or browser case selection"))
 			}
 			return connect.NewResponse(&scenariovalidationv1.StartValidationRunResponse{Run: runProto(existing)}), nil
@@ -107,14 +124,25 @@ func (h *connectHandler) startValidationRun(ctx context.Context, req *scenariova
 	return connect.NewResponse(&scenariovalidationv1.StartValidationRunResponse{Run: runProto(record)}), nil
 }
 
-func matchesRequest(record workflowrun.Record, target core.Target, paths []string, binding *scenariovalidationv1.DesktopValidationBinding) bool {
-	return record.Run.Target.Equal(target) && (record.BrowserCasePaths == nil) == (paths == nil) && slices.Equal(record.BrowserCasePaths, paths) && proto.Equal(record.ExecutionBinding, binding)
+func matchesRequest(record workflowrun.Record, target core.Target, selector *scenariovalidationv1.BrowserCaseSelector, binding *scenariovalidationv1.DesktopValidationBinding) bool {
+	return record.Run.Target.Equal(target) && proto.Equal(record.CaseSelector(), selector) && proto.Equal(record.ExecutionBinding, binding)
+}
+
+func (h *connectHandler) callerRun(ctx context.Context, id string) (workflowrun.Record, error) {
+	record, err := h.deps.Ledger.Get(ctx, id)
+	if err != nil {
+		return workflowrun.Record{}, runError(err)
+	}
+	if record.ObserverDigest != "" && !localhttp.IsOwner(ctx) {
+		return workflowrun.Record{}, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("observer run requires its private local owner"))
+	}
+	return record, nil
 }
 
 func (h *connectHandler) GetValidationRun(ctx context.Context, req *connect.Request[scenariovalidationv1.GetValidationRunRequest]) (*connect.Response[scenariovalidationv1.GetValidationRunResponse], error) {
-	record, err := h.deps.Ledger.Get(ctx, req.Msg.GetRunId())
+	record, err := h.callerRun(ctx, req.Msg.GetRunId())
 	if err != nil {
-		return nil, runError(err)
+		return nil, err
 	}
 	return connect.NewResponse(&scenariovalidationv1.GetValidationRunResponse{Run: h.currentEvidence(ctx, runProto(record))}), nil
 }
@@ -129,9 +157,9 @@ func (h *connectHandler) WaitValidationRun(ctx context.Context, req *connect.Req
 		// Subscribe before reading so a terminal transition between the read and
 		// subscription cannot strand a waiter on the next notification channel.
 		notice := h.notice(req.Msg.GetRunId())
-		record, err := h.deps.Ledger.Get(ctx, req.Msg.GetRunId())
+		record, err := h.callerRun(ctx, req.Msg.GetRunId())
 		if err != nil {
-			return nil, runError(err)
+			return nil, err
 		}
 		if record.Run.State.Terminal() {
 			return connect.NewResponse(&scenariovalidationv1.WaitValidationRunResponse{Run: h.currentEvidence(ctx, runProto(record))}), nil
@@ -145,9 +173,9 @@ func (h *connectHandler) WaitValidationRun(ctx context.Context, req *connect.Req
 }
 
 func (h *connectHandler) AbortValidationRun(ctx context.Context, req *connect.Request[scenariovalidationv1.AbortValidationRunRequest]) (*connect.Response[scenariovalidationv1.AbortValidationRunResponse], error) {
-	record, err := h.deps.Ledger.Get(ctx, req.Msg.GetRunId())
+	record, err := h.callerRun(ctx, req.Msg.GetRunId())
 	if err != nil {
-		return nil, runError(err)
+		return nil, err
 	}
 	if !record.Run.State.Terminal() {
 		next, err := core.Transition(record.Run, core.EventRequestAbort, time.Now().UTC())
@@ -223,9 +251,9 @@ func executionOptions(record workflowrun.Record) (execution.Options, error) {
 	if record.BrowserCasePaths != nil && record.ExecutionBinding != nil && (electronTarget(record.ExecutionBinding) == nil || strings.TrimSpace(record.ExecutionBinding.GetProfileId()) == "") {
 		return execution.Options{}, fmt.Errorf("saved selected desktop binding requires complete target and validation-cell identity")
 	}
-	opts := execution.Options{IncludeExecution: true, Selector: execution.AssetSelector{CasesProvided: record.BrowserCasePaths != nil, CasePaths: record.BrowserCasePaths}, RunID: record.Run.ID, Isolation: execution.NewRoutingIsolation(), ElectronTarget: electronTarget(record.ExecutionBinding), ValidationContext: electronValidationContext(record.ExecutionBinding, record.Run.ID)}
+	opts := execution.Options{IncludeExecution: true, Selector: execution.AssetSelector{CasesProvided: record.BrowserCasePaths != nil, CasePaths: record.BrowserCasePaths, ObserverDigest: record.ObserverDigest}, RunID: record.Run.ID, Isolation: execution.NewRoutingIsolation(), ElectronTarget: electronTarget(record.ExecutionBinding), ValidationContext: electronValidationContext(record.ExecutionBinding, record.Run.ID)}
 	if record.ExecutionBinding != nil {
-		opts.BASVariant = record.ExecutionBinding.GetBrowserAutomationStudioVariant()
+		opts.BrowserVariant = record.ExecutionBinding.GetBrowserAutomationStudioVariant()
 		opts.IsolationLeaseID = record.ExecutionBinding.GetIsolationLeaseId()
 		opts.PrepareIsolationRestart = record.ExecutionBinding.GetPrepareIsolationRestart()
 		opts.ResumeIsolationRestart = record.ExecutionBinding.GetResumeIsolationRestart()
@@ -362,9 +390,7 @@ func runError(err error) error {
 
 func runProto(record workflowrun.Record) *scenariovalidationv1.ValidationRun {
 	run := &scenariovalidationv1.ValidationRun{RunId: record.Run.ID, Scenario: record.Run.Target.Scenario, Path: record.Run.Target.Path, IdempotencyKey: record.Run.IdempotencyKey, ParentRunId: record.Run.ParentRunID, State: stateProto(record.Run.State), CreatedAt: timestamppb.New(record.Run.CreatedAt), StartedAt: timestamppb.New(record.Run.StartedAt), CompletedAt: timestamppb.New(record.Run.CompletedAt), EstimatedRemaining: durationpb.New(record.ETA), PreliminaryStaticResult: record.Preliminary, TerminalResult: record.Terminal, CancellationRequested: record.Run.CancellationRequested}
-	if record.BrowserCasePaths != nil {
-		run.BrowserCaseSelector = &scenariovalidationv1.BrowserCaseSelector{CasePaths: slices.Clone(record.BrowserCasePaths)}
-	}
+	run.BrowserCaseSelector = record.CaseSelector()
 	if record.Error != "" {
 		run.Error = &scenariovalidationv1.ValidationRunError{Code: errorCodeProto(record.ErrorCode), Message: record.Error}
 	}

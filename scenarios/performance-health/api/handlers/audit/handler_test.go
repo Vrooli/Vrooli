@@ -27,7 +27,7 @@ func (f *fakeTierer) Validate(_ context.Context, scenario, _ string) (readiness.
 	return readiness.Result{Scenario: scenario, Tier: f.tier}, f.err
 }
 
-// fakeBAS drives the capture Service's BAS seam.
+// fakeBAS drives the capture Service's Device Control seam.
 type fakeBAS struct {
 	arts capture.Artifacts
 	err  error
@@ -54,7 +54,7 @@ func (f *fakeBuild) StartProfileWithLayoutCacheArm(_ context.Context, _ string, 
 func (f *fakeBuild) RestoreDefault(_ context.Context, _ string) error       { return nil }
 func (f *fakeBuild) ResolveURL(_ context.Context, _ string) (string, error) { return f.url, f.err }
 
-// TestRunAuditCapturedMapsToProto builds the REAL capture service over fake BAS
+// TestRunAuditCapturedMapsToProto builds the REAL capture service over fake Device Control
 // + build seams, drives a Tier-1 capture via a fake tierer, and asserts the
 // captured outcome, tier, and artifacts map correctly to the proto response.
 func TestRunAuditCapturedMapsToProto(t *testing.T) {
@@ -96,12 +96,12 @@ func TestRunAuditCapturedMapsToProto(t *testing.T) {
 	}
 }
 
-// TestRunAuditNoTraceUnavailable proves BAS returning no trace (no browser) maps
+// TestRunAuditNoTraceUnavailable proves Device Control returning no trace (no browser) maps
 // to a loud UNAVAILABLE outcome with a reason — distinct from an N/A SKIP, never
 // a hard error.
 func TestRunAuditNoBrowserUnavailable(t *testing.T) {
 	tierer := &fakeTierer{tier: readiness.Tier0}
-	// BAS reachable but explicitly reports no browser => UNAVAILABLE.
+	// Device Control reachable but explicitly reports no browser => UNAVAILABLE.
 	bas := &fakeBAS{arts: capture.Artifacts{Unavailable: true, UnavailableReason: "no browser available"}}
 	build := &fakeBuild{url: "http://localhost:3000/"}
 	h := NewHandler(capture.NewService(bas, build).WithCaptureRetry(3, 0), tierer, nil)
@@ -118,7 +118,7 @@ func TestRunAuditNoBrowserUnavailable(t *testing.T) {
 	}
 }
 
-// A reachable BAS that returns no trace WITHOUT a no-browser signal is a
+// A reachable Device Control that returns no trace WITHOUT a no-browser signal is a
 // retryable FAILED — never a "no browser" UNAVAILABLE. Guards the honesty fix.
 func TestRunAuditTransientNoTraceFailed(t *testing.T) {
 	tierer := &fakeTierer{tier: readiness.Tier0}

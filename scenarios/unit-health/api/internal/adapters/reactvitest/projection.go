@@ -5,6 +5,7 @@ package reactvitest
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -55,6 +56,97 @@ func Parse(config, eslint string) Projection {
 	}
 	p.HasImportBanRule = hasESLintImportBanProjection(eslint)
 	return p
+}
+
+// ParseWithScenarioViteDefaults parses a Vite config that delegates to the
+// repository-owned scenarioViteConfig helper. The helper remains the source of
+// truth: its testConfig object is read from disk and parsed, then literal test
+// overrides from the scenario config are applied with the helper's deep-merge
+// semantics. No helper defaults are duplicated in Unit Health.
+func ParseWithScenarioViteDefaults(root, config, eslint string) Projection {
+	projection := Parse(config, eslint)
+	helperPath := scenarioViteHelperPath(root, config)
+	if helperPath == "" {
+		return projection
+	}
+	helper, err := os.ReadFile(helperPath)
+	if err != nil {
+		return projection
+	}
+	defaultsBlock, ok := objectDeclarationBlock(maskComments(string(helper)), "testConfig")
+	if !ok {
+		return projection
+	}
+	defaults := Parse("export default { test: {"+defaultsBlock+"} };", "")
+	defaults.HasImportBanRule = projection.HasImportBanRule
+	localTest, ok := objectValueBlock(maskComments(config), "test")
+	if !ok {
+		return defaults
+	}
+	localCoverage, _ := objectValueBlock(localTest, "coverage")
+	merged := defaults
+	if _, ok := propertyValueIndex(localTest, "environment"); ok {
+		merged.Environment = projection.Environment
+	}
+	if _, ok := propertyValueIndex(localTest, "setupFiles"); ok {
+		merged.SetupFiles = projection.SetupFiles
+	}
+	for key, apply := range map[string]func(){
+		"provider": func() { merged.CoverageProvider = projection.CoverageProvider },
+		"reporter": func() { merged.CoverageReporters = projection.CoverageReporters },
+		"include":  func() { merged.CoverageInclude = projection.CoverageInclude },
+		"exclude":  func() { merged.CoverageExclude = projection.CoverageExclude },
+	} {
+		if _, ok := propertyValueIndex(localCoverage, key); ok {
+			apply()
+		}
+	}
+	if _, ok := propertyValueIndex(localCoverage, "reportOnFailure"); ok {
+		merged.ReportOnFailure = projection.ReportOnFailure
+		merged.HasReportOnFailure = projection.HasReportOnFailure
+	}
+	if _, ok := propertyValueIndex(localCoverage, "thresholds"); ok {
+		merged.HasThresholds = projection.HasThresholds
+		merged.Thresholds = projection.Thresholds
+	}
+	merged.HasVitestConfig = true
+	return merged
+}
+
+func objectDeclarationBlock(src, name string) (string, bool) {
+	needle := "const " + name
+	i := strings.Index(src, needle)
+	if i < 0 {
+		return "", false
+	}
+	i += len(needle)
+	i = skipSpace(src, i)
+	if i >= len(src) || src[i] != '=' {
+		return "", false
+	}
+	i = skipSpace(src, i+1)
+	if i >= len(src) || src[i] != '{' {
+		return "", false
+	}
+	end := matchingDelimiter(src, i, '{', '}')
+	if end <= i {
+		return "", false
+	}
+	return src[i+1 : end], true
+}
+
+func scenarioViteHelperPath(root, config string) string {
+	clean := maskComments(config)
+	for _, specifier := range stringLiterals(clean) {
+		if !strings.HasSuffix(filepath.ToSlash(specifier), "/scenario-vite-config.mjs") && filepath.ToSlash(specifier) != "scenario-vite-config.mjs" {
+			continue
+		}
+		if filepath.IsAbs(specifier) {
+			return filepath.Clean(specifier)
+		}
+		return filepath.Clean(filepath.Join(root, filepath.FromSlash(specifier)))
+	}
+	return ""
 }
 
 func ContainsAllStrings(have, want []string) bool {

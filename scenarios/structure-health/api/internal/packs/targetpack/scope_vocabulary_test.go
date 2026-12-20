@@ -27,3 +27,24 @@ func TestScopeVocabularyRuleWalksProductionRepository(t *testing.T) {
 		t.Fatalf("repository scope vocabulary findings = %v", findings)
 	}
 }
+
+func TestScopeVocabularyDistinguishesMetadataFromEnforcement(t *testing.T) {
+	got := concreteScopeLiterals(`package demo
+ const (PermissionScope = "cli-core:read")
+var transport = mustTransportScope("interactive-session:write")
+ var probes = Setup{
+ CredentialScopes: []string{
+ "droplet:read",
+ },
+ Permission: "tag:read",
+ }
+ func check() {
+ // Resolve(ctx, "comment:read")
+ descriptor.Scope = "operator-session:read"
+ use(audio[read:read+1], "multi:part:read")
+ switch kind {case "label:read": authn.RequireCapability(ctx,"unknown:read")}
+ }`)
+	if len(got) != 1 || got[0] != "unknown:read" {
+		t.Fatalf("enforced scopes = %v", got)
+	}
+}

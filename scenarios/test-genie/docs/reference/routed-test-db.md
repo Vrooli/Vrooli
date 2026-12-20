@@ -4,11 +4,20 @@ Mutating browser workflows run against a live scenario process only when its
 leased test storage is installed and verified. This applies to both database
 and filesystem writes; restarting a scenario is not an isolation mechanism.
 
-The test-mode request header routes eligible persistence operations to the
-lease. When either storage leg is unavailable, workflow validation refuses the
-mutating case rather than falling back to primary storage. The lease teardown retains the counters its owner exposes as durable run evidence.
-Unavailable counters remain unavailable; a cleaned lease does not account for
-requests that never carried the routing header.
+Workflow Health installs and verifies the lease before dispatch. Each request
+to the leased target must carry both `X-Vrooli-Test-Mode: 1` and
+`X-Vrooli-Test-Lease-ID` with the exact installed identifier. Neither marker
+grants authority to select another caller’s lease. Missing storage, an expired
+generation or a failed heartbeat stops the case. The teardown receipt records
+the counters available from that owner.
+
+Setup may write a single bounded parameter object to
+`$PLAYBOOKS_SEED_STATE_DIR/seed-state.json` in the same private allocation as
+the test database. Workflow Health owns the worker and journal, clears the
+exact lease and retires that directory. A scenario-wide coverage file must
+remain untouched. Applications with privileged features can expose a
+restricted handler through `devrouting.WithIsolatedRoutes`. Unmounted routes
+stay unavailable inside the lease.
 
 Use `storage-manager validate scenario <name>` before enabling mutating E2E for
 a scenario. It verifies the routed database/file seams and namespaced external
@@ -19,10 +28,10 @@ For workflow authors, use explicit execution-mode and reset labels. Observer
 workflows must contain only read-only nodes; mutating workflows require the
 routed isolation contract and are rejected if it cannot be proven.
 
-Direct CLI, Connect and REST clients must propagate the header too. A test-mode
+Direct CLI, Connect and REST clients must propagate both headers too. A test-mode
 environment variable or routed-eligibility response alone does not prove that
 the actual client routes its requests. Before its first mutating journey, verify
-the current client transport forwards the header, using a captured request or
+the current client transport forwards both headers, using a captured request or
 a fixture-only read through that same transport. An empty list shared by both
 stores is not a routing discriminator. Repair an unsupported client before
 writing; an untagged request follows the ordinary primary-store path.
@@ -49,16 +58,15 @@ context lost the test-mode marker. A static storage-analysis pass does not
 prove the runtime handoff. Notification delivery needs its own isolation proof;
 correct persistence alone does not partition WebSocket subscribers.
 
-Chromium does not forward Playwright's `extraHTTPHeaders` on browser WebSocket
-upgrades. BAS therefore adds `__vrooli_test_mode=1` to new WebSocket URLs in
-fresh browser contexts explicitly configured with `X-Vrooli-Test-Mode: 1`.
-The shared API marker accepts this query only for GET WebSocket upgrades under
-the same development/explicit CI guard as the header. It grants no authority;
-the paired routing owner must still pin the exact live SQL/file lease before
-upgrading. Ordinary HTTP queries, malformed/duplicate values, and production
-requests cannot opt into test routing through this query. Existing sockets in
-attached application contexts are not retroactively reclassified; those
-contexts do not establish a routed browser journey through this mechanism.
+Workflow Health binds browser headers to the installed API and the selected
+UI through `BrowserProfile.header_origins`. Device Control checks every HTTP
+hop and frame before forwarding a header. A redirect to another port cannot
+carry the lease. For a new WebSocket from a trusted frame to an authorized
+endpoint, Device Control supplies `__vrooli_test_mode=1` and
+`__vrooli_test_lease_id` on the upgrade URL. The API accepts that pair only on
+a GET WebSocket upgrade under development or explicit CI routing. Malformed,
+duplicate and production markers cannot select a test pool. Existing sockets
+retain their original classification.
 
 ## Planned graceful restart qualification
 

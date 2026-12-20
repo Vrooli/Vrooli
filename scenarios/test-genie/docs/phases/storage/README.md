@@ -203,7 +203,7 @@ a Go scenario whose routed-DB seams are not wired **fails the storage phase**.
 The workflow phase keys mutating execution off the same L2 verdict through
 workflow-health. When isolation is statically proven, workflow-health can run
 destructive flows safely. When it cannot be proven — unwired seams, or a non-Go
-API that cannot be verified — workflow-health refuses those flows before BAS is
+API that cannot be verified — workflow-health refuses those flows before Device Control is
 called. There is no restart-based fallback: the unverified restart path was
 deleted in favour of this static, fail-closed gate.
 

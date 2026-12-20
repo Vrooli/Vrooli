@@ -10,7 +10,7 @@
       "prd_ref": "OT-P2-002",
       "category": "rollout",
       "criticality": "P2",
-      "description": "Workflow Health must document and support validation commands for full workflow-health scenario tests, provider-contract checks, Test Genie workflow phase runs, Search Hub discovery checks, BAS-backed execution checks, routed mutating fixtures, and baseline diffs for affected scenarios.",
+      "description": "Workflow Health must document and support validation commands for full workflow-health scenario tests, provider-contract checks, Test Genie workflow phase runs, Search Hub discovery checks, browser execution checks, routed mutating fixtures, and baseline diffs for affected scenarios.",
       "validation": [
         {
           "type": "manual",

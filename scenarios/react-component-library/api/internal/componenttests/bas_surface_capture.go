@@ -28,10 +28,7 @@ func (e BASCaptureExecutor) CaptureSurface(ctx context.Context, request *capture
 	if request == nil || strings.TrimSpace(request.GetRequestToken()) == "" {
 		return nil, errors.New("BAS surface capture requires a stable request token")
 	}
-	baseURL, err := e.basBaseURL(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("resolve BAS capture service: %w", err)
-	}
+	baseURL := e.BASBaseURL
 	client := captureconnect.NewCaptureServiceClient(e.client(), baseURL)
 	response, captureErr := client.Capture(ctx, connect.NewRequest(request))
 	if captureErr == nil {

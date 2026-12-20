@@ -39,17 +39,18 @@ Use this document to answer:
 
 ## Regression Procedure
 
-1. Run `make test`.
-2. Capture relevant API/UI command timing.
-3. For UI interaction regressions, author a perf flow
-   (`scenarios/<scenario>/bas/flows/<slug>.json`, `intent: performance`) and
-   capture it with `performance-health audit run <scenario> --workflow <slug>`
-   (see the `performance` steer skill). The old hand-edited
-   `ui/perf/capture.template.js` is retired — this is its productized superset.
+1. Run the relevant owner checks and record the scenario, route and build.
+2. Compare API and UI timings under the same conditions.
+3. For a UI regression, author an [observer flow](../../../../docs/testing/BROWSER-WORKFLOWS.md#performance-capture).
+   When a target restart is safe, capture it with
+   `performance-health audit run <scenario> --workflow <slug>`.
+   Device Control resolves local selectors and admits navigation, wait and
+   scroll. Gestures, clicks and scripts need a supervised isolated workflow.
+   Selecting a cache arm cannot authorize the historical scripted Swarm Manager
+   `graph-large-topology` interaction.
 4. Set or check a flow budget with `performance-health budget set <scenario>
    --flow <slug> ...` and `performance-health budget check <scenario> --flow
-   <slug>`. Budget breaches fail the test-genie Performance phase and therefore
-   the suite run, not `git-control-tower baseline diff`.
+   <slug>`. Budget breaches fail the Test Genie performance phase and its suite.
 5. Record persistent findings in this document or
    [`PROBLEMS.md`](PROBLEMS.md) depending on whether they are accepted
    constraints or unresolved debt.

@@ -235,7 +235,7 @@ func TestWriteFindingsArtifactPreservesSanitizedRuntimeFailureStage(t *testing.T
 			Code:     "runtime_skipped_bas_unavailable",
 			Evidence: []*architecturev1.Evidence{{
 				Kind:    "ui_health_runtime_unavailable.v1",
-				Summary: "BAS runtime collection stopped at get_execution_timeline",
+				Summary: "Device Control runtime collection stopped at get_execution_timeline",
 				Payload: payload,
 			}},
 		}},

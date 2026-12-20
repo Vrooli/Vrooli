@@ -9,6 +9,8 @@ running a binary by hand or when a scenario adds a new variable.
 
 ## Environment variables
 
+Workflow execution uses the private Device Control socket for the selected instance. There is no public HTTP fallback or environment override for owner calls.
+
 ### Required at runtime (set by the lifecycle)
 
 | Variable | Range / format | Purpose |
@@ -31,13 +33,16 @@ for the full policy.
 |---|---|---|
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
 | `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
-| `WORKFLOW_HEALTH_TARGET_LOCAL_SESSION_TOKEN_FILE` | unset | Optional explicit observer-validation binding. Reads an owner-provisioned local-session token and sends `Authorization: LocalSession …` only to the browser target; it is never sent to BAS control-plane RPCs. Leave unset unless the target was started with the same runtime-owned token file. A configured missing or empty file fails execution closed. |
-| `BROWSER_AUTOMATION_STUDIO_API_BASE` | scenario discovery | Optional Browser Automation Studio Connect endpoint override for workflow execution. It must be an absolute HTTP(S) URL with a host and without user information, query, or fragment. An invalid explicit value fails the run before dispatch. If unset, Workflow Health uses scenario discovery. |
+| `WORKFLOW_HEALTH_RUN_ARTIFACT_RETENTION_INTERVAL` | `6h` | Positive Go duration between run artifact retention checks. |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect
 RPC namespace to the API process using the lifecycle-provided `API_PORT`.
+
+### Retired target credentials
+
+Remove `WORKFLOW_HEALTH_TARGET_LOCAL_SESSION_TOKEN_FILE` from the environment that launches Workflow Health. The service ignores it, warns once at startup and never reads the named file. A browser-wide authorization header could reach other origins. Use an isolated test fixture for repeatable validation or a user-authorized session in Device Control for an authenticated task. Keep sign-in, credentials and consent with the user.
 
 ### Scenario-prefixed CLI variables
 

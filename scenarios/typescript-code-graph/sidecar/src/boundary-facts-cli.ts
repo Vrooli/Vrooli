@@ -4,9 +4,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { Project } from "ts-morph";
+import { Project, type SourceFile } from "ts-morph";
 
-import { BOUNDARY_FACTS_VERSION, extractBoundaryFacts } from "./boundary-facts.js";
+import { BOUNDARY_FACTS_VERSION, extractBoundaryFacts, mayContainBoundary } from "./boundary-facts.js";
 
 export interface BoundaryFactsCLIRequest {
   protocol_version: number;
@@ -40,16 +40,29 @@ export function extractBoundaryFactsRequest(request: BoundaryFactsCLIRequest): B
     return resolved;
   }))].sort();
 
-  const project = new Project({
-    skipAddingFilesFromTsConfig: true,
-    compilerOptions: { allowJs: true, checkJs: false },
-  });
-  for (const file of files) project.addSourceFileAtPath(file);
-
   return {
     protocol_version: BOUNDARY_FACTS_VERSION,
-    facts: extractBoundaryFacts({ project, rootDir: root, files }),
+    facts: extractBoundaryFacts({ sources: readSources(files), rootDir: root }),
   };
+}
+
+// Facts use only lexical bindings in the selected file. Keeping every tree
+// in the project made peak memory grow with the size of the entire fleet.
+function* readSources(files: string[]): Generator<SourceFile> {
+  const project = new Project({
+    useInMemoryFileSystem: true,
+    compilerOptions: { allowJs: true, checkJs: false },
+  });
+  for (const file of files) {
+    const text = fs.readFileSync(file, "utf8");
+    if (!mayContainBoundary(text)) continue;
+    const source = project.createSourceFile(file, text);
+    try {
+      yield source;
+    } finally {
+      project.removeSourceFile(source);
+    }
+  }
 }
 
 export function runBoundaryFactsCLI(): void {

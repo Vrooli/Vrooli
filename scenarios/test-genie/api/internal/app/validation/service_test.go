@@ -177,11 +177,11 @@ func TestProgramRuntimeFaultInjectionRunsGeneratedMatrix(t *testing.T) {
 			"program": "fixture.program", "fault": fault, "passed": true,
 			"execution_kind": "program_runtime_session_with_injected_library_handles", "native_qualification": false,
 			"injected_dependencies": []any{"fixture.child"}, "expected_child_status": status,
-			"capability_requirements":         []any{map[string]any{"library_program": "fixture.child"}},
-			"no_retry":                        true,
+			"capability_requirements":       []any{map[string]any{"library_program": "fixture.child"}},
+			"no_retry":                      true,
 			"expected_status_by_dependency": map[string]any{"fixture.child": status},
 			"observed_child_envelopes":      []any{map[string]any{"dependency": "fixture.child", "status": status, "errors": []any{}}},
-			"parent_status": parentStatus, "parent_status_enum": []any{"ok", "partial", "unavailable", "refused", "failed"},
+			"parent_status":                 parentStatus, "parent_status_enum": []any{"ok", "partial", "unavailable", "refused", "failed"},
 			"parent_phase": "report", "parent_phase_enum": []any{"report"},
 			"observable_fallback": map[string]any{"behavior": "owner_status_or_explicit_degraded_signal", "observed": true,
 				"status": parentStatus, "phase": "report", "error_classes": []any{}, "signal_markers": []any{}},
@@ -226,12 +226,19 @@ func TestProgramRuntimeFaultInjectionRunsRealGeneratedMatrixInProcess(t *testing
 		t.Fatalf("native detail: %v", err)
 	}
 	matrix := detail.GetFields()["fault_matrix"].GetStructValue()
-	if matrix == nil || matrix.GetFields()["program_count"].GetNumberValue() != 19 || matrix.GetFields()["row_count"].GetNumberValue() != 95 || matrix.GetFields()["failed_rows"].GetNumberValue() != 0 {
+	if matrix == nil {
+		t.Fatalf("incomplete matrix evidence: %v", matrix)
+	}
+	programCount := int(matrix.GetFields()["program_count"].GetNumberValue())
+	rowCount := int(matrix.GetFields()["row_count"].GetNumberValue())
+	faultCount := len(matrix.GetFields()["fault_classes"].GetListValue().GetValues())
+	if programCount <= 0 || faultCount != 5 || rowCount != programCount*faultCount ||
+		matrix.GetFields()["failed_rows"].GetNumberValue() != 0 {
 		t.Fatalf("incomplete matrix evidence: %v", matrix)
 	}
 	rows := matrix.GetFields()["matrix"].GetListValue().GetValues()
-	if len(rows) != 95 {
-		t.Fatalf("matrix rows=%d want 95", len(rows))
+	if len(rows) != rowCount {
+		t.Fatalf("matrix rows=%d want %d", len(rows), rowCount)
 	}
 	for _, value := range rows {
 		row := value.GetStructValue().GetFields()

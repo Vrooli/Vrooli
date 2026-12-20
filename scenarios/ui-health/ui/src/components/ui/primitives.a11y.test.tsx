@@ -12,22 +12,22 @@ import { Search } from "lucide-react";
 import { afterEach, describe, it } from "vitest";
 
 import { expectNoA11yViolations } from "@vrooli/api-base/testing";
-import { Badge } from "./Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { CodeBlock } from "./CodeBlock";
-import { EmptyState } from "./EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { Icon } from "./Icon";
-import { ConfirmDialog, Modal } from "./Modal";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { ProgressBar } from "./ProgressBar";
 import { RouteSkeleton } from "./RouteSkeleton";
-import { SearchInput } from "./SearchInput";
-import { Select } from "./Select";
-import { Skeleton } from "./Skeleton";
-import { StatusPill } from "./StatusPill";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { Skeleton } from "@vrooli/react-component-library/Skeleton/1";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { Table, type ColumnDef } from "./Table";
-import { Tabs } from "./Tabs";
-import { ToastHost, ToastProvider } from "./Toast";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
+import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
 
 describe("ui primitives — axe", () => {
   afterEach(() => {
@@ -63,8 +63,8 @@ describe("ui primitives — axe", () => {
     await expectNoA11yViolations(container);
   });
 
-  it("StatusPill", async () => {
-    const { container } = renderWithProviders(<StatusPill status="ok" label="Healthy" />);
+  it("StatusBadge", async () => {
+    const { container } = renderWithProviders(<StatusBadge tone="success">Healthy</StatusBadge>);
     await expectNoA11yViolations(container);
   });
 
@@ -103,43 +103,22 @@ describe("ui primitives — axe", () => {
 
   it("Modal (open)", async () => {
     const { container } = renderWithProviders(
-      <Modal
+      <Dialog
         open
         onClose={() => {}}
         title="Title"
         description="desc"
         closeLabel="close"
-        backdropCloseLabel="close backdrop"
       >
         <p>body</p>
-      </Modal>,
-    );
-    await expectNoA11yViolations(container);
-  });
-
-  it("ConfirmDialog", async () => {
-    const { container } = renderWithProviders(
-      <ConfirmDialog
-        open
-        onConfirm={() => {}}
-        onCancel={() => {}}
-        title="Confirm?"
-        description="This cannot be undone."
-        confirmLabel="Yes"
-        cancelLabel="No"
-        closeLabel="close"
-        backdropCloseLabel="close backdrop"
-        destructive
-      />,
+      </Dialog>,
     );
     await expectNoA11yViolations(container);
   });
 
   it("Toast host", async () => {
     const { container } = renderWithProviders(
-      <ToastProvider>
-        <ToastHost dismissLabel="dismiss" />
-      </ToastProvider>,
+      <ToastManagerProvider><Toast label="Notifications" /></ToastManagerProvider>,
     );
     await expectNoA11yViolations(container);
   });
@@ -148,8 +127,8 @@ describe("ui primitives — axe", () => {
     const { container } = renderWithProviders(
       <SearchInput
         value=""
-        onChange={() => {}}
-        ariaLabel="Search"
+        onValueChange={() => {}}
+        aria-label="Search"
         clearLabel="Clear"
         placeholder="Search…"
       />,
@@ -160,25 +139,10 @@ describe("ui primitives — axe", () => {
   it("Select", async () => {
     const { container } = renderWithProviders(
       <Select
-        ariaLabel="Choose"
+        aria-label="Choose"
         value="a"
         onChange={() => {}}
         options={[
-          { value: "a", label: "Alpha" },
-          { value: "b", label: "Beta" },
-        ]}
-      />,
-    );
-    await expectNoA11yViolations(container);
-  });
-
-  it("Tabs", async () => {
-    const { container } = renderWithProviders(
-      <Tabs
-        ariaLabel="Sections"
-        value="a"
-        onChange={() => {}}
-        items={[
           { value: "a", label: "Alpha" },
           { value: "b", label: "Beta" },
         ]}

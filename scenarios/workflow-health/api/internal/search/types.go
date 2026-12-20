@@ -1,6 +1,6 @@
 package search
 
-import "workflow-health/internal/workflows"
+import "github.com/vrooli/api-core/workflows"
 
 const (
 	LeafTypeFlow     = "workflow.flow"

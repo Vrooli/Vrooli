@@ -18,6 +18,7 @@ import (
 	"github.com/gorilla/mux"
 	_ "github.com/lib/pq"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
@@ -187,7 +188,7 @@ func (s *Server) setupRoutes() {
 
 // Router returns the HTTP handler for use with server.Run
 func (s *Server) Router() http.Handler {
-	return handlers.RecoveryHandler()(s.router)
+	return handlers.RecoveryHandler()(devrouting.WithIsolatedRoutes(s.router, nil, signalInventory))
 }
 
 // Cleanup releases resources when the server shuts down

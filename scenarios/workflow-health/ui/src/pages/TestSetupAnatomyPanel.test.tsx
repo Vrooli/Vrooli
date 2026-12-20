@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "../test-utils";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { searchTestSetup } from "../api/testSetup";
@@ -13,7 +14,7 @@ describe("TestSetupAnatomyPanel", () => {
     vi.mocked(searchTestSetup).mockResolvedValue({
       scenario: "web-console",
       query: "restore display mode fixture",
-      scope: "one scenario BAS declarations",
+      scope: "one scenario browser workflow declarations",
       results: [{
         id: "web-console:bas/cases/01-foundation/01-terminal/continuity-catalog-orphan-mobile.json",
         scenario: "web-console",
@@ -38,10 +39,10 @@ describe("TestSetupAnatomyPanel", () => {
       degradations: [],
     } as never);
 
-    render(<TestSetupAnatomyPanel />);
+    renderWithProviders(<TestSetupAnatomyPanel />);
     fireEvent.click(screen.getByRole("button", { name: "Search setup" }));
 
-    await waitFor(() => expect(screen.getByText(/test health UNKNOWN/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/test health UNKNOWN · runtime NOT_OBSERVED/)).toBeInTheDocument());
     expect(screen.getByTestId("setup-query-scope")).toHaveTextContent("scenario web-console; query “restore display mode fixture”");
     expect(screen.getByText(/attestation DECLARED/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Declared setup links" })).toBeInTheDocument();
@@ -59,7 +60,7 @@ describe("TestSetupAnatomyPanel", () => {
     vi.mocked(searchTestSetup).mockResolvedValue({
       scenario: "sample-scenario",
       query: "seed fixture",
-      scope: "scenario:sample-scenario BAS declarations; bounded static evidence",
+      scope: "scenario:sample-scenario browser workflow declarations; bounded static evidence",
       results: [{
         id: "sample-scenario:bas/cases/setup.json",
         scenario: "sample-scenario",
@@ -84,7 +85,7 @@ describe("TestSetupAnatomyPanel", () => {
       degradations: [{ code: "inventory_read_degraded", message: "One bounded setup directory was unavailable." }],
     } as never);
 
-    render(<TestSetupAnatomyPanel />);
+    renderWithProviders(<TestSetupAnatomyPanel />);
     fireEvent.click(screen.getByRole("button", { name: "Search setup" }));
 
     await waitFor(() => expect(screen.getByTestId("setup-degradation")).toHaveTextContent("inventory_read_degraded"));

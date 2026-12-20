@@ -1214,7 +1214,7 @@ func TestBuildWarningSummaryGroupsWarningObservationsByPhase(t *testing.T) {
 			LogPath: "coverage/logs/run/structure.log",
 			Observations: []phasespkg.Observation{
 				phasespkg.NewSuccessObservation("structure passed"),
-				phasespkg.NewWarningObservation("starter BAS registry is empty"),
+				phasespkg.NewWarningObservation("starter Device Control registry is empty"),
 			},
 		},
 		{

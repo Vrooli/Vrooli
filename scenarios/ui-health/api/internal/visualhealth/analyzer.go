@@ -2,6 +2,7 @@ package visualhealth
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -38,20 +39,34 @@ func (a Analyzer) Analyze(req *visualpb.AnalyzeArtifactsRequest) *visualpb.Analy
 		req = &visualpb.AnalyzeArtifactsRequest{}
 	}
 	resp := &visualpb.AnalyzeArtifactsResponse{
-		Scenario: req.GetScenario(),
-		RunId:    req.GetRunId(),
-		Verdict:  "passed",
+		GeometryOnly: req.GetGeometryOnly(),
+		Scenario:     req.GetScenario(),
+		RunId:        req.GetRunId(),
+		Verdict:      "passed",
 	}
 	for _, step := range req.GetSteps() {
-		verdict := a.analyzeStep(step)
+		var verdict *visualpb.StepVerdict
+		if req.GetGeometryOnly() {
+			verdict = analyzeGeometryStep(step)
+		} else {
+			verdict = a.analyzeStep(step)
+		}
 		if hasError(verdict.Findings) {
 			verdict.Status = "failed"
 			resp.Verdict = "failed"
+		} else if req.GetGeometryOnly() && verdict.Status == "skipped" && resp.Verdict != "failed" {
+			resp.Verdict = "skipped"
 		} else if verdict.Status == "" {
 			verdict.Status = "passed"
 		}
 		resp.Steps = append(resp.Steps, verdict)
 		resp.Findings = append(resp.Findings, verdict.Findings...)
+	}
+	if len(req.GetSteps()) == 0 {
+		resp.Verdict = "skipped"
+	}
+	if req.GetGeometryOnly() {
+		return resp
 	}
 	for _, temporal := range a.temporalFlickerFindings(req.GetSteps()) {
 		if temporal.stepIndex >= len(resp.Steps) {
@@ -62,9 +77,6 @@ func (a Analyzer) Analyze(req *visualpb.AnalyzeArtifactsRequest) *visualpb.Analy
 		stepVerdict.Findings = append(stepVerdict.Findings, temporal.finding)
 		resp.Findings = append(resp.Findings, temporal.finding)
 		resp.Verdict = "failed"
-	}
-	if len(req.GetSteps()) == 0 {
-		resp.Verdict = "skipped"
 	}
 	return resp
 }
@@ -101,7 +113,7 @@ func (a Analyzer) Compare(req *visualpb.CompareArtifactsRequest) *visualpb.Compa
 }
 
 func Rules() []*visualpb.VisualRule {
-	return []*visualpb.VisualRule{
+	rules := []*visualpb.VisualRule{
 		{
 			Id:                "visual_pixel_blank",
 			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_PIXEL,
@@ -144,27 +156,13 @@ func Rules() []*visualpb.VisualRule {
 			RequiredArtifacts: []string{"screenshot_png", "steady-state label"},
 			Remediation:       "Capture three same-route frames with the same `steady-state:<name>` label and remove unintended transient visual changes.",
 		},
-		{
-			Id:                "visual_viewport_overflow",
-			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT,
-			Severity:          visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR,
-			RequiredArtifacts: []string{"layout_json", "viewport"},
-			Remediation:       "Constrain page width to the viewport and move wide content into an intentional scroll container.",
-		},
-		{
-			Id:                "visual_offscreen_interactive",
-			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT,
-			Severity:          visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR,
-			RequiredArtifacts: []string{"layout_json", "viewport"},
-			Remediation:       "Keep interactive controls inside the visible viewport or inside reachable scroll containers.",
-		},
-		{
-			Id:                "visual_text_clipped",
-			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT,
-			Severity:          visualpb.VisualSeverity_VISUAL_SEVERITY_WARNING,
-			RequiredArtifacts: []string{"layout_json"},
-			Remediation:       "Allow text containers to grow, wrap, or scroll instead of clipping meaningful text.",
-		},
+		ruleViewportOverflow.descriptor(),
+		ruleDialogFrameOverflow.descriptor(),
+		ruleInspectorFrameUnderfill.descriptor(),
+		ruleControlIntercepted.descriptor(),
+		ruleOffscreenAlert.descriptor(),
+		ruleOffscreenInteractive.descriptor(),
+		ruleTextClipped.descriptor(),
 		{
 			Id:                "visual_focus_zoom_risk",
 			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_FOCUS,
@@ -211,25 +209,13 @@ func Rules() []*visualpb.VisualRule {
 			RequiredArtifacts: []string{"layout_json", "viewport"},
 			Remediation:       "Use a qualified nonzero-inset capture for safe-area coverage; installed OS chrome still needs device evidence.",
 		},
-		{
-			Id:                "visual_unsafe_edge_tap_zone",
-			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT,
-			Severity:          visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR,
-			RequiredArtifacts: []string{"layout_json", "viewport"},
-			Remediation:       "Move interactive controls out of unsafe edge and notch zones or pad the layout with env(safe-area-inset-*).",
-		},
-		{
-			Id:                "visual_touch_target_too_small",
-			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT,
-			Severity:          visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR,
-			RequiredArtifacts: []string{"layout_json", "viewport"},
-			Remediation:       "Give mobile controls at least 44 by 44 CSS pixels of interactive area, including icon-only controls.",
-		},
-		{Id: "visual_chrome_outside_viewport", Category: visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT, Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR, RequiredArtifacts: []string{"layout_json", "viewport"}, Remediation: "Keep application navigation and chrome inside the captured viewport."},
-		{Id: "visual_multiline_chrome_label", Category: visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT, Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_WARNING, RequiredArtifacts: []string{"layout_json"}, Remediation: "Keep navigation and chrome labels on one line; shorten or restructure controls when labels do not fit."},
-		{Id: "visual_surface_does_not_fill_viewport", Category: visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT, Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR, RequiredArtifacts: []string{"layout_json", "viewport"}, Remediation: "Make the root application surface fill at least 98% of the captured viewport in both dimensions."},
-		{Id: "visual_geometry_unmeasured", Category: visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT, Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_INFO, RequiredArtifacts: []string{"layout_json", "viewport"}, Remediation: "Retain viewport dimensions and element bounds in layout_json."},
-		{Id: "visual_surface_root_unmeasured", Category: visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT, Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_INFO, RequiredArtifacts: []string{"layout_json", "viewport"}, Remediation: "Identify the root application surface in layout_json to measure viewport fill."},
+		ruleUnsafeEdgeTapZone.descriptor(),
+		ruleTouchTargetTooSmall.descriptor(),
+		ruleChromeOutsideViewport.descriptor(),
+		ruleMultilineChromeLabel.descriptor(),
+		ruleSurfaceDoesNotFillViewport.descriptor(),
+		ruleGeometryUnmeasured.descriptor(),
+		ruleSurfaceRootUnmeasured.descriptor(),
 		{
 			Id:                "visual_heading_not_block",
 			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_LAYOUT,
@@ -252,6 +238,13 @@ func Rules() []*visualpb.VisualRule {
 			Remediation:       "Keep adjacent text inline by intent or place each block on its own line.",
 		},
 	}
+	var rendered []renderedInvariant
+	if json.Unmarshal(renderedInvariantData, &rendered) == nil {
+		for _, rule := range rendered {
+			rules = append(rules, &visualpb.VisualRule{Id: rule.ID, Category: categoryLayout, Severity: severityError, RequiredArtifacts: rule.RequiredArtifacts, Remediation: rule.Remediation})
+		}
+	}
+	return rules
 }
 
 func (a Analyzer) analyzeStep(step *visualpb.VisualStepArtifact) *visualpb.StepVerdict {
@@ -269,7 +262,7 @@ func (a Analyzer) analyzeStep(step *visualpb.VisualStepArtifact) *visualpb.StepV
 				Message:     "screenshot could not be decoded for visual health analysis",
 				Location:    locationFor(step),
 				Evidence:    err.Error(),
-				Remediation: "Verify the screenshot artifact is a PNG captured by browser-automation-studio.",
+				Remediation: "Verify the screenshot artifact is a PNG captured by device-control.",
 				StepId:      step.GetStepId(),
 			})
 		} else {
@@ -324,11 +317,11 @@ func (a Analyzer) analyzeStep(step *visualpb.VisualStepArtifact) *visualpb.StepV
 
 func (a Analyzer) comparePNG(base, cur []byte) (string, float64) {
 	if len(base) == 0 || len(cur) == 0 {
-		return "changed", 0
+		return "pixels-unavailable", 0
 	}
 	result, err := pixel.Compare(base, cur, a.thresholds)
 	if err != nil {
-		return "changed", 0
+		return "pixels-unavailable", 0
 	}
 	if result.Identical {
 		return "identical", 0
@@ -488,20 +481,6 @@ func clampInt(v, lo, hi int) int {
 		return hi
 	}
 	return v
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 func indexCompareArtifacts(in []*visualpb.CompareArtifact) map[string]*visualpb.CompareArtifact {

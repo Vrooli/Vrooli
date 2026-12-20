@@ -57,7 +57,7 @@ test-genie/
 | Smoke | 90s | UI handshake via iframe-bridge |
 | Unit | 60s | Run Go/Node/Python unit tests |
 | Integration | 120s | Test API endpoints, CLI commands |
-| Playbooks | 120s | Execute BAS browser automation workflows |
+| Workflow | 15m | Delegate browser workflow validation to Workflow Health |
 | Business | 180s | Validate requirements coverage |
 | Performance | 60s | Build time budgets, benchmarks (optional) |
 

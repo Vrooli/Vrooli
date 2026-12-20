@@ -2,6 +2,7 @@ import { useState } from "react";
 import { QualityCheckStatus, QualityReason, QualityEvidenceKind, QualitySeverity, QualityEnforcement, type TestQualityReport } from "@vrooli/proto-types/unit-health/v1/validation/test_quality_pb";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export function qualityStatus(status: QualityCheckStatus): string {
   switch (status) {
@@ -48,7 +49,7 @@ export function QualityPanel({ report }: { report?: TestQualityReport }) {
       }, null, 2)}</pre>
     </details>)}
     <p className="mt-2 text-xs">{t(strings.validation.qualityShowing, { shown: Math.min(visible, rows.length), total })}</p>
-    {visible < rows.length && <button type="button" className="mt-2 underline" onClick={() => setVisible((n) => n + 50)}>{t(strings.validation.qualityMore)}</button>}
+    {visible < rows.length && <RclButton type="button" className="mt-2 underline" onClick={() => setVisible((n) => n + 50)}>{t(strings.validation.qualityMore)}</RclButton>}
     {report?.truncated && <p className="mt-2 break-words text-xs">{t(strings.validation.qualityDetails)} <code>{report.detailsRef || "unknown"}</code></p>}
   </section>;
 }

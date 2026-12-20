@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/workflows"
+
 	"test-genie/cli/internal/playbookregistry/types"
 )
 
@@ -32,9 +34,8 @@ type BuildResult struct {
 // Build scans the scenario directory and generates a registry.
 func (b *Builder) Build() (*BuildResult, error) {
 	basRoot := filepath.Join(b.scenarioDir, "bas")
-	// Separation of concerns: test-genie executes only bas/cases/** as "test cases".
-	// Other bas/* directories (actions/, flows/, etc.) exist for reusable automation
-	// building blocks and are intentionally not executed by the Playbooks phase.
+	// This registry lists the functional cases selected by Workflow Health.
+	// Reusable actions, seeds and performance flows have their own catalog roles.
 	playbooksRoot := filepath.Join(basRoot, "cases")
 	requirementsDir := filepath.Join(b.scenarioDir, "requirements")
 	registryPath := filepath.Join(basRoot, RegistryFileName)
@@ -48,7 +49,7 @@ func (b *Builder) Build() (*BuildResult, error) {
 	}
 
 	// Collect requirement validations (maps playbook paths to requirement IDs)
-	validationsByFile, err := b.collectRequirementValidations(requirementsDir)
+	validationsByFile, err := workflows.RequirementReferences(b.scenarioDir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to collect requirement validations: %w", err)
 	}
@@ -164,82 +165,6 @@ func (b *Builder) collectPlaybooks(playbooksRoot string) ([]playbookFile, error)
 	return collected, nil
 }
 
-// requirementsIndex represents the structure of requirements/index.json.
-type requirementsIndex struct {
-	Imports []string `json:"imports"`
-}
-
-// requirementModule represents a requirement module file.
-type requirementModule struct {
-	Requirements []requirementDef `json:"requirements"`
-}
-
-// requirementDef represents a single requirement definition.
-type requirementDef struct {
-	ID         string          `json:"id"`
-	Validation []validationRef `json:"validation"`
-}
-
-// validationRef represents a validation reference.
-type validationRef struct {
-	Ref string `json:"ref"`
-}
-
-// collectRequirementValidations builds a map from playbook file paths to requirement IDs.
-func (b *Builder) collectRequirementValidations(requirementsDir string) (map[string][]string, error) {
-	result := make(map[string][]string)
-
-	indexPath := filepath.Join(requirementsDir, "index.json")
-	indexData, err := os.ReadFile(indexPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return result, nil
-		}
-		return nil, fmt.Errorf("failed to read requirements index: %w", err)
-	}
-
-	var index requirementsIndex
-	if err := json.Unmarshal(indexData, &index); err != nil {
-		return nil, fmt.Errorf("failed to parse requirements index: %w", err)
-	}
-
-	// Process each imported module
-	for _, relModule := range index.Imports {
-		modulePath := filepath.Join(requirementsDir, relModule)
-		moduleData, err := os.ReadFile(modulePath)
-		if err != nil {
-			if os.IsNotExist(err) {
-				continue
-			}
-			return nil, fmt.Errorf("failed to read module %s: %w", relModule, err)
-		}
-
-		var module requirementModule
-		if err := json.Unmarshal(moduleData, &module); err != nil {
-			return nil, fmt.Errorf("failed to parse module %s: %w", relModule, err)
-		}
-
-		for _, req := range module.Requirements {
-			for _, validation := range req.Validation {
-				if validation.Ref == "" {
-					continue
-				}
-				if !strings.HasPrefix(validation.Ref, "bas/") {
-					continue
-				}
-				result[validation.Ref] = append(result[validation.Ref], req.ID)
-			}
-		}
-	}
-
-	// Sort requirement IDs for deterministic output
-	for key := range result {
-		sort.Strings(result[key])
-	}
-
-	return result, nil
-}
-
 // buildEntry builds a registry entry from a playbook file.
 func (b *Builder) buildEntry(pf playbookFile, validationsByFile map[string][]string) (types.Entry, string, error) {
 	data, err := os.ReadFile(pf.path)
@@ -345,7 +270,7 @@ func normalizeResetValue(values ...string) (string, error) {
 		case "full":
 			return "full", nil
 		case "database":
-			// Legacy BAS metadata used "database" to indicate a mutating workflow
+			// Legacy workflow metadata used "database" to indicate a mutating workflow
 			// that needs a fresh seed state before the next case.
 			return "full", nil
 		default:
@@ -409,7 +334,7 @@ func extractFixturesFromWorkflow(workflow map[string]any) []string {
 			continue
 		}
 
-		// Current BAS: action.subflow.workflow_path: "actions/<slug>.json".
+		// Subflow path: action.subflow.workflow_path: "actions/<slug>.json".
 		subflowPath := getString(node, "action", "subflow", "workflow_path")
 		if subflowPath == "" {
 			subflowPath = getString(node, "action", "subflow", "workflowPath")

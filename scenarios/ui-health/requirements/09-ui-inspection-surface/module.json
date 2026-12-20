@@ -71,6 +71,20 @@
           "ref": "",
           "status": "pending",
           "type": "test"
+        },
+        {
+          "notes": "Verifies the validation and findings summary on the inspection dashboard.",
+          "phase": "playbooks",
+          "ref": "bas/cases/dashboard/dashboard-load.json",
+          "status": "pending",
+          "type": "test"
+        },
+        {
+          "notes": "Exercises the scenario validation request and waits for results.",
+          "phase": "playbooks",
+          "ref": "bas/cases/validation/validation-trigger.json",
+          "status": "pending",
+          "type": "test"
         }
       ]
     },
@@ -139,6 +153,13 @@
           "notes": "Developers can audit which components are custom vs. adopted and identify modified adoptions that may need review",
           "phase": "business",
           "ref": "",
+          "status": "pending",
+          "type": "test"
+        },
+        {
+          "notes": "Exercises free-text search and checks the results or empty state.",
+          "phase": "playbooks",
+          "ref": "bas/cases/search/search-query.json",
           "status": "pending",
           "type": "test"
         }

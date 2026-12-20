@@ -6,8 +6,8 @@ import (
 )
 
 func TestOfflinePNPMInstallUsesFrozenLockAndReadOnlyStoreWithoutNetwork(t *testing.T) {
-	args := offlinePNPMInstallArgs("/private/source", "/service/pnpm-store", "/usr/bin/pnpm")
-	for _, required := range []string{"--unshare-net", "--bind", "/private/source", "--ro-bind", "/service/pnpm-store", "--offline", "--frozen-lockfile", "--package-import-method=copy"} {
+	args := offlinePNPMInstallArgs("/private/source", "sample-provider", "/service/pnpm-store", "/usr/bin/pnpm")
+	for _, required := range []string{"--unshare-net", "--bind", "/private/source", "--ro-bind", "/service/pnpm-store", "/dev/shm/tg-source/scenarios/sample-provider/ui", "--offline", "--frozen-lockfile", "--package-import-method=copy"} {
 		if !slices.Contains(args, required) {
 			t.Errorf("offline pnpm sandbox args omit %q: %v", required, args)
 		}

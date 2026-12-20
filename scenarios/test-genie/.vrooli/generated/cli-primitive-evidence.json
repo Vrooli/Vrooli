@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "test-genie",
   "generator": "v1.0.0",
-  "manifest_hash": "d4fd1deb49a97367e1ddcc39220a166fe767d3a260f6cb7b6b2c036710b84f65",
+  "manifest_hash": "7150d7ba7ac8929312dd590a9960f19f81536e230379652b1820d466bd7bb698",
   "commands": [
     {
       "path": "eligibility check",

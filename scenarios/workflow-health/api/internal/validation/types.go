@@ -1,6 +1,6 @@
 package validation
 
-import "workflow-health/internal/workflows"
+import "github.com/vrooli/api-core/workflows"
 
 type Severity string
 

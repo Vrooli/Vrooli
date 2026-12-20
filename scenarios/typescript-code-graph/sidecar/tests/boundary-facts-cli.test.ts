@@ -28,6 +28,23 @@ describe("boundary facts CLI request", () => {
     }
   });
 
+  it("orders and deduplicates selected files and keeps bindings local to one source", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "tcg-boundary-stream-"));
+    try {
+      const files = ["z.tsx", "b.js", "a.ts", "z.tsx", "./a.ts"];
+      fs.writeFileSync(path.join(root, "b.js"), "const fetch = local; fetch('/embedded/shadow/api');");
+      for (const file of ["z.tsx", "a.ts"]) {
+        fs.writeFileSync(path.join(root, file), "fetch('/embedded/peer/api');");
+      }
+      const result = extractBoundaryFactsRequest({
+        protocol_version: BOUNDARY_FACTS_VERSION, root_dir: root, files,
+      });
+      expect(result.facts.map((item) => item.source.path)).toEqual(["a.ts", "z.tsx"]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("rejects unsupported versions and paths outside the repository root", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "tcg-boundary-cli-invalid-"));
     try {

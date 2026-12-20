@@ -129,7 +129,7 @@
           "type": "test"
         },
         {
-          "notes": "Start a reindex job and immediately query status; confirm state is RUNNING and scenarios_completed \u003c scenarios_total",
+          "notes": "Start a reindex job and immediately query status; confirm state is RUNNING and scenarios_completed < scenarios_total",
           "phase": "integration",
           "ref": "",
           "status": "pending",
@@ -146,6 +146,13 @@
           "notes": "Operators can monitor long-running reindex operations without blocking the terminal",
           "phase": "business",
           "ref": "",
+          "status": "pending",
+          "type": "test"
+        },
+        {
+          "notes": "Submits a dry run and checks the reindex job list.",
+          "phase": "playbooks",
+          "ref": "bas/cases/reindex/reindex-trigger.json",
           "status": "pending",
           "type": "test"
         }

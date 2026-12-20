@@ -4,7 +4,7 @@ import type { CodeGraphWarning } from "../../api/graph";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { SeverityBadge, type SeverityLevel } from "../../components/SeverityBadge";
 
 type WarnKindKey = (typeof strings.warnings.kind)[keyof typeof strings.warnings.kind];
@@ -70,7 +70,7 @@ export function WarningsTab({ warnings }: WarningsTabProps) {
 
       {warnings.length === 0 ? (
         <div data-testid={selectors.features.warnings.empty}>
-          <EmptyState title={t(strings.warnings.empty)} />
+          <EmptyState title={t(strings.warnings.empty)} density="compact" />
         </div>
       ) : (
         <ul data-testid={selectors.features.warnings.list} className="flex flex-col gap-2">

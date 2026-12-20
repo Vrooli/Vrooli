@@ -54,7 +54,7 @@ scenario lived under `scenarios/<scenario-id>` in the Vrooli repo.
 ```
 scenario/
 ├── test/
-│   └── playbooks/           # BAS automation workflows
+│   └── bas/cases/           # browser validation cases
 │       ├── capabilities/
 │       │   ├── projects/
 │       │   │   └── create-project.json
@@ -107,11 +107,11 @@ coverage/
 │   └── latest.json
 ├── manual-validations/      # Manual validation logs
 │   └── log.jsonl
-├── runtime/                 # Runtime state (seeds)
-│   └── seed-state.json      # Dynamic IDs for @seed/ tokens
 ├── go-coverage.out          # Go coverage data
 └── vitest-requirements.json # Vitest requirement evidence
 ```
+
+Workflow Health keeps seed IDs inside [the active isolated lease](../reference/routed-test-db.md). They expire at teardown.
 
 ## Environment Variables
 

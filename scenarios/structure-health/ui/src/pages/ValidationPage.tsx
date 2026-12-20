@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import {
@@ -55,18 +56,13 @@ export function ValidationPage() {
       >
         <label className="flex flex-col gap-1 text-sm">
           <span>{t(strings.validation.kind)}</span>
-          <select
+          <Select
             data-testid={selectors.validation.kind}
             value={kind}
             onChange={(event) => setKind(Number(event.target.value) as TargetKindValue)}
             className="h-10 rounded-md border border-white/20 bg-white/5 px-3 text-white"
-          >
-            {TARGET_KINDS.map((targetKind) => (
-              <option key={targetKind.value} value={targetKind.value} className="bg-slate-900">
-                {targetKind.label}
-              </option>
-            ))}
-          </select>
+            options={TARGET_KINDS.map((targetKind) => ({ value: String(targetKind.value), label: targetKind.label }))}
+          />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span>{t(strings.validation.id)}</span>

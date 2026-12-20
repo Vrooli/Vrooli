@@ -33,7 +33,7 @@
     },
     "inventory": {
       "title": "Inventory",
-      "description": "Inspect BAS cases, flows, actions, seeds, registry drift, requirement links, and safety metadata."
+      "description": "Inspect browser cases, flows, actions and seeds. Check registry changes, linked requirements and safety settings."
     },
     "search": {
       "title": "Workflow Search",

@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/api-core/workflows"
 	scenariov1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
 	"workflow-health/internal/execution"
-	"workflow-health/internal/workflows"
 )
 
 func evidenceFixture(t *testing.T) (*connectHandler, string, string) {
@@ -189,7 +189,7 @@ func TestBrowserEvidenceDoesNotInvalidateTheRunForAnUnrelatedEditDuringExecution
 	}
 }
 
-func TestBrowserEvidenceTracksTransitiveBASFragments(t *testing.T) {
+func TestBrowserEvidenceTracksTransitiveBrowserFragments(t *testing.T) {
 	h, _, target := evidenceFixture(t)
 	writeWorkflowJSON(t, filepath.Join(target, "bas/cases/settings.json"), `{"metadata":{"name":"settings"},"nodes":[{"id":"fragment","action":{"subflow":{"workflow_path":"actions/fragment.json"}}}]}`)
 	writeWorkflowJSON(t, filepath.Join(target, "bas/actions/fragment.json"), `{"metadata":{"name":"fragment"},"nodes":[{"id":"nested","action":{"subflow":{"workflow_path":"actions/nested.json"}}}]}`)

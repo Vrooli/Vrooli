@@ -1,14 +1,14 @@
 // Package capture is the capture-orchestration conductor: it does a profile-mode
 // restart of the target scenario, verifies the served bundle is instrumented,
-// drives a BAS perf capture (Tier 0 always; Tier 1 ⚛ marks ride along when the
+// drives a Device Control perf capture (Tier 0 always; Tier 1 ⚛ marks ride along when the
 // page emits them) on a chosen interaction, then restores the default build. It
 // gracefully SKIPS (never fails) when capture is impossible (no browser / no UI /
 // headless), mirroring the Lighthouse silent-skip.
 //
-// BAS stays a dumb mechanism; tier and build-mode meaning live here.
+// Device Control stays a dumb mechanism; tier and build-mode meaning live here.
 //
-// The external effects ride behind two seams: BASConnectClient (bas_client.go)
-// calls Browser Automation Studio's perf capture and derives Tier 0/1 from the
+// The external effects ride behind two seams: ConnectClient (browser_client.go)
+// calls Device Control's perf capture and derives Tier 0/1 from the
 // trace's ⚛ marks; CLIBuildController (build_controller.go) does the profile-mode
 // restart + served-bundle verification. Tests drive fakes for both.
 package capture
@@ -89,12 +89,12 @@ func ValidateLayoutCacheArm(scenario, workflow string, arm LayoutCacheArm) error
 	return nil
 }
 
-// Artifacts is what a BAS perf capture returns.
+// Artifacts is what a Device Control perf capture returns.
 type Artifacts struct {
 	TraceArtifact       string
 	WebVitalsArtifact   string
 	ProcessTreeArtifact string
-	// BAS references remain opaque and travel with their PH-retained copies.
+	// Device Control references remain opaque and travel with their PH-retained copies.
 	TraceReference         string
 	WebVitalsReference     string
 	ProcessTreeReference   string
@@ -102,24 +102,24 @@ type Artifacts struct {
 	ProcessTreeLeaseSHA256 string
 	// HasComponentMarks is true when ⚛ marks were present (Tier 1 reached).
 	HasComponentMarks bool
-	// Unavailable is true when BAS was reached but explicitly reported that it
+	// Unavailable is true when Device Control was reached but explicitly reported that it
 	// could not produce a trace (the perf artifact carried unavailable=true).
 	// Distinct from a transport failure (ErrCaptureUnavailable).
 	Unavailable bool
-	// UnavailableReason is the verbatim reason BAS gave for an unavailable
+	// UnavailableReason is the verbatim reason Device Control gave for an unavailable
 	// perf artifact, used to decide between a true no-browser environment and
 	// a retryable transient capture failure.
 	UnavailableReason string
 }
 
-// BASClient is the seam to Browser Automation Studio's perf-capture RPC. The
+// BrowserClient is the seam to Device Control's perf-capture RPC. The
 // real implementation is a Connect client; tests drive a fake.
-type BASClient interface {
+type BrowserClient interface {
 	// CapturePerf captures a perf trace for the given URL. interactionFlowJSON
 	// is a raw bas/flows-shape JSON body driving a specific interaction inside
 	// the trace window (empty = default navigate+mount-settle); the orchestrator
 	// resolves the --workflow slug to these bytes before calling. A nil error
-	// with empty artifacts means BAS could not capture (e.g. no browser).
+	// with empty artifacts means Device Control could not capture (e.g. no browser).
 	CapturePerf(ctx context.Context, url, interactionFlowJSON string) (Artifacts, error)
 }
 
@@ -157,13 +157,13 @@ type LayoutCacheArmBuildController interface {
 
 // Service is the capture-orchestration engine.
 type Service struct {
-	bas   BASClient
-	build BuildController
-	flows FlowResolver
+	browser BrowserClient
+	build   BuildController
+	flows   FlowResolver
 
 	// captureAttempts bounds how many times a single capture is attempted when
-	// a reachable BAS returns no usable trace. A perf capture is occasionally a
-	// transient casualty of concurrent capture load on the shared BAS, so one
+	// a reachable Device Control returns no usable trace. A perf capture is occasionally a
+	// transient casualty of concurrent capture load on the shared Device Control, so one
 	// retry usually recovers it. Default 3.
 	captureAttempts int
 	// captureBackoff is the pause between capture attempts. Default 2s.
@@ -174,10 +174,10 @@ type Service struct {
 
 const defaultCaptureAttempts = 3
 
-// NewService wires a capture Service over the BAS + build seams.
-func NewService(bas BASClient, build BuildController) *Service {
+// NewService wires a capture Service over the Device Control + build seams.
+func NewService(browser BrowserClient, build BuildController) *Service {
 	return &Service{
-		bas:             bas,
+		browser:         browser,
 		build:           build,
 		captureAttempts: defaultCaptureAttempts,
 		captureBackoff:  2 * time.Second,
@@ -229,8 +229,8 @@ func (s *Service) OrchestrateWithLayoutCacheArm(ctx context.Context, scenario, w
 	if s == nil {
 		return Result{}, errors.New("capture: service not wired")
 	}
-	if scenario == "" {
-		return Result{}, errors.New("capture: scenario is required")
+	if !flowSlugRE.MatchString(scenario) {
+		return Result{}, errors.New("capture: a valid scenario slug is required")
 	}
 	if err := ValidateLayoutCacheArm(scenario, workflow, arm); err != nil {
 		return Result{Scenario: scenario, Outcome: OutcomeFailed, Tier: tier, Reason: err.Error()}, nil
@@ -238,16 +238,15 @@ func (s *Service) OrchestrateWithLayoutCacheArm(ctx context.Context, scenario, w
 	if arm != LayoutCacheArmUnspecified && tier != readiness.Tier1 {
 		return Result{Scenario: scenario, Outcome: OutcomeFailed, Tier: tier, Reason: "layout cache arm requires a Tier-1 profile build"}, nil
 	}
-	armExplicit := arm != LayoutCacheArmUnspecified
 	if arm == LayoutCacheArmUnspecified && scenario == layoutCacheScenario && workflow == layoutCacheWorkflow && tier == readiness.Tier1 {
 		arm = LayoutCacheArmEnabled
 	}
-	if armExplicit && tier == readiness.Tier1 {
+	if arm != LayoutCacheArmUnspecified {
 		if _, ok := s.build.(LayoutCacheArmBuildController); !ok {
 			return Result{Scenario: scenario, Outcome: OutcomeFailed, Tier: tier, LayoutCacheArm: arm, Reason: "build controller cannot select the requested layout cache arm"}, nil
 		}
 	}
-	if reason, skip := skipReason(tier, s.bas, s.build); skip {
+	if reason, skip := skipReason(tier, s.browser, s.build); skip {
 		return Result{Scenario: scenario, Outcome: OutcomeSkipped, Tier: tier, Reason: reason}, nil
 	}
 
@@ -262,6 +261,9 @@ func (s *Service) OrchestrateWithLayoutCacheArm(ctx context.Context, scenario, w
 		raw, ferr := s.flows.Resolve(scenario, workflow)
 		if ferr != nil {
 			return Result{Scenario: scenario, Outcome: OutcomeFailed, Tier: tier, Reason: ferr.Error()}, nil
+		}
+		if err := ValidatePerfFlow(raw, scenario); err != nil {
+			return Result{Scenario: scenario, Outcome: OutcomeFailed, Tier: tier, Reason: "performance flow cannot run without supervision: " + err.Error()}, nil
 		}
 		interactionFlowJSON = string(raw)
 	}
@@ -278,7 +280,7 @@ func (s *Service) OrchestrateWithLayoutCacheArm(ctx context.Context, scenario, w
 			}
 		}()
 	}
-	uiURL, result, done := s.resolveCaptureURL(ctx, scenario, tier, arm, armExplicit)
+	uiURL, result, done := s.resolveCaptureURL(ctx, scenario, tier, arm)
 	if done {
 		return result, nil
 	}
@@ -286,7 +288,14 @@ func (s *Service) OrchestrateWithLayoutCacheArm(ctx context.Context, scenario, w
 		return Result{Scenario: scenario, Outcome: OutcomeSkipped, Tier: tier, LayoutCacheArm: arm, Reason: "scenario served no UI URL"}, nil
 	}
 
-	artifacts, err := s.captureWithRetry(ctx, uiURL, interactionFlowJSON)
+	// The UI build above confirms readiness. Preserve the scenario identity
+	// so Device Control resolves @scenario/self and @selector against its
+	// canonical project, never a caller-provided filesystem root.
+	target := uiURL
+	if interactionFlowJSON != "" {
+		target = "scenario=" + scenario
+	}
+	artifacts, err := s.captureWithRetry(ctx, target, interactionFlowJSON)
 	if errors.Is(err, ErrCaptureUnavailable) {
 		// Service discovery or transport remained unavailable. Preserve its
 		// cause without inferring that a browser was absent.
@@ -296,11 +305,11 @@ func (s *Service) OrchestrateWithLayoutCacheArm(ctx context.Context, scenario, w
 		return Result{Scenario: scenario, Outcome: OutcomeFailed, Tier: tier, LayoutCacheArm: arm, Reason: err.Error()}, nil
 	}
 	if artifacts.TraceArtifact == "" {
-		// BAS was reachable but produced no trace. Only call this UNAVAILABLE
-		// (a true degraded environment) when BAS's own reason says the browser
+		// Device Control was reachable but produced no trace. Only call this UNAVAILABLE
+		// (a true degraded environment) when Device Control's own reason says the browser
 		// was absent. Otherwise the browser ran but the trace was not finalized
 		// — a retryable FAILED, NOT a "no browser" claim. Conflating the two is
-		// exactly the trap that makes a busy-BAS hiccup read as "headless".
+		// exactly the trap that makes a temporary browser failure read as "headless".
 		if artifacts.Unavailable && isNoBrowserReason(artifacts.UnavailableReason) {
 			return Result{Scenario: scenario, Outcome: OutcomeUnavailable, Tier: tier, LayoutCacheArm: arm, Reason: "no browser available: " + artifacts.UnavailableReason}, nil
 		}
@@ -310,7 +319,7 @@ func (s *Service) OrchestrateWithLayoutCacheArm(ctx context.Context, scenario, w
 		}
 		return Result{
 			Scenario: scenario, Outcome: OutcomeFailed, Tier: tier, LayoutCacheArm: arm,
-			Reason: "BAS was reachable but produced no perf trace after retries (the browser ran; the trace was not finalized — often transient under concurrent capture load); reason: " + reason,
+			Reason: "Device Control was reachable but produced no perf trace after retries (the browser ran; the trace was not finalized — often transient under concurrent capture load); reason: " + reason,
 		}, nil
 	}
 
@@ -330,8 +339,8 @@ func (s *Service) OrchestrateWithLayoutCacheArm(ctx context.Context, scenario, w
 	}, nil
 }
 
-// captureWithRetry drives s.bas.CapturePerf with bounded retries. A perf
-// capture on the shared BAS is occasionally a transient casualty of concurrent
+// captureWithRetry drives s.browser.CapturePerf with bounded retries. A perf
+// capture on the shared Device Control is occasionally a transient casualty of concurrent
 // capture load (session evicted / trace not finalized), so a reachable-but-
 // empty result is retried. It does NOT retry a definitive no-browser result
 // (retrying won't grow a browser) and stops early if the context is done.
@@ -353,7 +362,7 @@ func (s *Service) captureWithRetry(ctx context.Context, url, interactionFlowJSON
 				break
 			}
 		}
-		art, err := s.bas.CapturePerf(ctx, url, interactionFlowJSON)
+		art, err := s.browser.CapturePerf(ctx, url, interactionFlowJSON)
 		lastArt, lastErr = art, err
 
 		switch {
@@ -362,7 +371,7 @@ func (s *Service) captureWithRetry(ctx context.Context, url, interactionFlowJSON
 		case err == nil && art.Unavailable && isNoBrowserReason(art.UnavailableReason):
 			return art, nil // definitive no-browser — retrying won't help
 		}
-		// Otherwise (unreachable BAS, or reachable-but-empty/transient) retry.
+		// Otherwise (unreachable Device Control, or reachable-but-empty/transient) retry.
 		if ctx.Err() != nil {
 			break
 		}
@@ -370,7 +379,7 @@ func (s *Service) captureWithRetry(ctx context.Context, url, interactionFlowJSON
 	return lastArt, lastErr
 }
 
-// isNoBrowserReason reports whether a BAS unavailable-reason indicates a
+// isNoBrowserReason reports whether a Device Control unavailable-reason indicates a
 // genuinely absent browser (a permanent degraded environment) rather than a
 // retryable capture failure.
 func isNoBrowserReason(reason string) bool {
@@ -381,11 +390,11 @@ func isNoBrowserReason(reason string) bool {
 // it does a profile-mode restart (Orchestrate owns deferred restoration);
 // for Tier 0 it resolves the already-served URL with no restart. When it returns
 // done=true the supplied result is terminal (e.g. a failed restart).
-func (s *Service) resolveCaptureURL(ctx context.Context, scenario string, tier readiness.Tier, arm LayoutCacheArm, armExplicit bool) (uiURL string, result Result, done bool) {
+func (s *Service) resolveCaptureURL(ctx context.Context, scenario string, tier readiness.Tier, arm LayoutCacheArm) (uiURL string, result Result, done bool) {
 	if tier == readiness.Tier1 {
 		var url string
 		var err error
-		if armExplicit {
+		if arm != LayoutCacheArmUnspecified {
 			armBuild, ok := s.build.(LayoutCacheArmBuildController)
 			if !ok {
 				return "", Result{Scenario: scenario, Outcome: OutcomeFailed, Tier: tier, LayoutCacheArm: arm, Reason: "build controller cannot select the requested layout cache arm"}, true

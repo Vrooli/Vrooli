@@ -5,12 +5,12 @@ import "performance-health/internal/readiness"
 // skipReason reports whether the capture should be cleanly skipped before any
 // restart, and why. Capture is impossible when the scenario can reach no browser
 // tier or the required seams are not wired.
-func skipReason(tier readiness.Tier, bas BASClient, build BuildController) (string, bool) {
+func skipReason(tier readiness.Tier, browser BrowserClient, build BuildController) (string, bool) {
 	if tier == readiness.TierNone {
 		return "scenario has no UI surface; browser perf is skipped", true
 	}
-	if bas == nil {
-		return "BAS perf-capture client is not wired", true
+	if browser == nil {
+		return "Device Control perf-capture client is not wired", true
 	}
 	if build == nil {
 		return "profile-mode build controller is not wired", true

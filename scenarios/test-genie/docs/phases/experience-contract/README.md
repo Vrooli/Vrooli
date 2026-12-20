@@ -87,7 +87,7 @@ fail the phase, so warnings and advisories are honest, non-failing debt.
 - **`attestation_expired`** → record a fresh human attestation (author, rationale,
   expiry) for the manual-tier claim.
 - **`capture_unavailable`** → an operational condition, not a source fix: make a
-  BAS accessibility capture reachable so machine-tier claims can be checked.
+  Device Control accessibility capture reachable so machine-tier claims can be checked.
 - **`importance_mismatch` / `glance_judge_mismatch`** → perception-tier debt,
   deferred to the P2 tier; visible but non-gating, no fix required for v1.
 
@@ -132,4 +132,4 @@ remediation; no environment variable may rewrite an ERROR into `PASSED`.
 
 ## Degradation
 
-Authored-spec parsing and cross-reference checks run without Browser Automation Studio. Any capture-dependent reconciliation that cannot obtain its required evidence is `not-evaluated`; missing capture infrastructure does not create a UX defect, and does not produce a passing experience verdict.
+Authored-spec parsing and cross-reference checks run without Device Control. Any capture-dependent reconciliation that cannot obtain its required evidence is `not-evaluated`; missing capture infrastructure does not create a UX defect, and does not produce a passing experience verdict.

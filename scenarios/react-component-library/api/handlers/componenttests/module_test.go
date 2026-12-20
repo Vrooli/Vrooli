@@ -131,7 +131,7 @@ func TestValidateScenarioReportsSelectedBASRouteWithoutCapture(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/health":
 			healthGets.Add(1)
 			w.WriteHeader(http.StatusOK)
-		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/ux-capture/scenario":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/browser/ux-capture/scenario":
 			capturePosts.Add(1)
 			w.WriteHeader(http.StatusInternalServerError)
 		default:
@@ -158,7 +158,7 @@ func TestValidateScenarioReportsSelectedBASRouteWithoutCapture(t *testing.T) {
 	require.NoError(t, anypb.UnmarshalTo(response.GetNativeDetail(), &detail, proto.UnmarshalOptions{}))
 	fields := detail.AsMap()
 	require.Equal(t, server.URL, fields["bas_base_url"])
-	require.Equal(t, "/api/v1/ux-capture/scenario", fields["capture_path"])
+	require.Equal(t, "/api/v1/browser/ux-capture/scenario", fields["capture_path"])
 	require.NotEmpty(t, fields["resolved_at"])
 	require.Equal(t, "healthy", fields["health_status"])
 	require.Equal(t, true, fields["inspection_only"])
@@ -175,7 +175,7 @@ func TestValidateScenarioInspectionOnlyDoesNotRunPopulatedCatalog(t *testing.T) 
 		case r.Method == http.MethodGet && r.URL.Path == "/health":
 			healthGets.Add(1)
 			w.WriteHeader(http.StatusOK)
-		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/ux-capture/scenario":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/browser/ux-capture/scenario":
 			capturePosts.Add(1)
 			w.WriteHeader(http.StatusBadGateway)
 			_, _ = w.Write([]byte(`{"error":"fixture capture unavailable"}`))
@@ -359,7 +359,7 @@ func TestSweepResumeTransitionsBlockedRunBackToRunningAndCompletes(t *testing.T)
 		http.NotFound(w, r)
 	}))
 	defer bas.Close()
-	t.Setenv("RCL_BAS_API_URL", bas.URL)
+	t.Setenv("RCL_DEVICE_CONTROL_API_URL", bas.URL)
 	database := db.NewSQLite(t)
 	require.NoError(t, apidb.EnsureSchemas(context.Background(), database, apidb.SchemaProviderFunc(localdb.SystemSchema), apidb.SchemaProviderFunc(internalcomponents.Schema)))
 	root := t.TempDir()

@@ -150,7 +150,7 @@ cat > /tmp/requirements_context_performance-health.md <<'EOF'
 Validation approach:
 - Unit:
 - Integration:
-- Business / BAS:
+- Browser workflows
 - Performance:
 
 Technical constraints:

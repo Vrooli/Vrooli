@@ -123,13 +123,16 @@ For scenarios with a UI, configure Lighthouse to audit web performance, accessib
 
 ### Prerequisites
 
-1. **Chrome/Chromium** installed on the system
-2. **Scenario running** with accessible UI
-3. **Configuration file** at `.vrooli/lighthouse.json`
+1. Provision Chrome or Chromium with a working sandbox and Lighthouse for
+   the Performance Health service user. The runner can use a cached CLI
+   offline. See [browser isolation and discovery](../../../../performance-health/docs/reference/configuration.md#lighthouse-browser-isolation).
+2. Start the scenario and verify that its UI is accessible.
+3. Put the pages to measure in `.vrooli/lighthouse.json`.
 
 ### Configuration
 
-Create `.vrooli/lighthouse.json` in your scenario:
+Choose the pages and thresholds for the scenario. The host controls the
+browser executable, temporary profile and sandbox.
 
 ```json
 {
@@ -166,7 +169,7 @@ Create `.vrooli/lighthouse.json` in your scenario:
     }
   ],
   "global_options": {
-    "chrome_flags": ["--headless", "--no-sandbox"],
+    "chrome_flags": ["--headless"],
     "timeout_ms": 60000,
     "retries": 2,
     "lighthouse": {
@@ -454,7 +457,8 @@ For pull requests, you may want stricter thresholds:
 
 | Symptom | Cause | Solution |
 |---------|-------|----------|
-| "Chrome not found" | Missing browser | Install chromium: `apt install chromium-browser` |
+| "Chrome not found" | Missing browser | Check the service user's Chrome installation or the host's absolute `CHROME_PATH`. |
+| Chrome sandbox unavailable | Host cannot isolate Chrome | Use an unprivileged account on a host with the supported browser sandbox. |
 | "Connection refused" | Scenario not running | Start scenario first |
 | "Timeout waiting for page" | Slow load or selector issue | Increase `waitForMs` or fix selector |
 | "Score 0 on accessibility" | Page not rendering | Check for JavaScript errors |

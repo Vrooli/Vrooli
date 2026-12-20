@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Enrich BAS served-loss cards with exact build and knip evidence for the Hub.
+"""Enrich browser feature-loss cards with exact build and knip evidence for the Hub.
 
-The script consumes a BAS `bas-feature-diff/v1` result and an optional
+The script consumes a Device Control `bas-feature-diff/v1` result and an optional
 `ui-health.knip-evidence.v1` report. It emits a `ui-health.feature-decisions/v2`
 document with one complete Hub decision card for each served feature loss.
 It does not infer that missing crawl rows are deleted when coverage is incomplete.
@@ -11,39 +11,44 @@ from __future__ import annotations
 import argparse
 import base64
 import binascii
-import hashlib
+import io
 import html
 import json
 import re
 import sys
 from pathlib import Path
 
+from feature_evidence import (
+    InvalidInput, Observations, interaction_state, bind_finding, measured_viewport,
+    read_json, required_text, subject_key as bind_subject, validate_build_pair,
+)
+
 DIFF_SCHEMA = "bas-feature-diff/v1"
 OUTPUT_SCHEMA = "ui-health.feature-decisions/v2"
 KNIP_SCHEMA = "ui-health.knip-evidence/v1"
-BUILD_ID = re.compile(r"^sha256:[0-9a-f]{64}$")
 MAX_CARD_IMAGE_BYTES = 1 << 20
 MAX_PAGE_EVIDENCE_BYTES = 1_350_000
+MAX_PAGE_PIXELS = 16_000_000
 
 
-class InvalidInput(ValueError):
-    pass
-
-
-def read_json(path: Path, label: str) -> dict:
+def _check_images(images: list[tuple[str, bytes]], label: str) -> None:
+    """Check the actual image streams within the Hub's decoded pixel budget."""
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise InvalidInput(f"{label} is not readable JSON") from exc
-    if not isinstance(value, dict):
-        raise InvalidInput(f"{label} must be a JSON object")
-    return value
-
-
-def _required_text(value: object, label: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise InvalidInput(f"{label} must be a non-empty string")
-    return value.strip()
+        from PIL import Image
+    except ImportError as exc:
+        raise InvalidInput("Install Pillow with PNG, JPEG and WebP support to verify evidence images") from exc
+    remaining = MAX_PAGE_PIXELS
+    for index, (kind, data) in enumerate(images):
+        try:
+            with Image.open(io.BytesIO(data), formats=[kind.upper()]) as image:
+                remaining -= image.width * image.height
+                if remaining < 0:
+                    raise InvalidInput(f"{label} evidence exceeds 16 megapixels combined; crop the screenshots")
+                image.verify()
+            with Image.open(io.BytesIO(data), formats=[kind.upper()]) as image:
+                image.load()
+        except (OSError, SyntaxError, Image.DecompressionBombError, KeyError) as exc:
+            raise InvalidInput(f"{label}.evidence[{index}] needs a complete, readable {kind} image") from exc
 
 
 def _source_key(value: object) -> str:
@@ -65,7 +70,7 @@ def _normalize_knip(knip: dict | None, before_features: dict[str, dict]) -> dict
         for row in rows:
             if not isinstance(row, dict):
                 raise InvalidInput("each knip finding must be an object")
-            feature_id = _required_text(row.get("feature_id"), "knip finding.feature_id")
+            feature_id = required_text(row.get("feature_id"), "knip finding.feature_id")
             by_feature.setdefault(feature_id, []).append(row)
         return by_feature
 
@@ -111,25 +116,23 @@ def build_cards(diff: dict, before_inventory: dict, after_inventory: dict, knip:
     before, after = diff.get("before"), diff.get("after")
     if not isinstance(before, dict) or not isinstance(after, dict):
         raise InvalidInput("diff must include measured before and after identities")
-    scenario = _required_text(before.get("scenario"), "before.scenario")
-    if scenario != _required_text(after.get("scenario"), "after.scenario"):
+    scenario = required_text(before.get("scenario"), "before.scenario")
+    if scenario != required_text(after.get("scenario"), "after.scenario"):
         raise InvalidInput("before and after must name the same scenario")
-    before_build = _required_text(before.get("build"), "before.build")
-    after_build = _required_text(after.get("build"), "after.build")
-    if not BUILD_ID.fullmatch(before_build) or not BUILD_ID.fullmatch(after_build):
-        raise InvalidInput("before and after must be full measured sha256 build identities")
-    if before_build == after_build:
-        raise InvalidInput("before and after must have different measured build identities")
+    before_build = required_text(before.get("build"), "before.build")
+    after_build = required_text(after.get("build"), "after.build")
+    validate_build_pair(before_build, after_build)
+    viewport = measured_viewport(before)
+    if measured_viewport(after) != viewport:
+        raise InvalidInput("before and after must name the same viewport")
     for inventory, label, expected_build in ((before_inventory, "before inventory", before_build), (after_inventory, "after inventory", after_build)):
-        if inventory.get("schema") != "bas-feature-inventory/v1":
-            raise InvalidInput(f"{label}.schema must be bas-feature-inventory/v1")
         identity = inventory.get("identity")
         if not isinstance(identity, dict) or identity.get("scenario") != scenario or identity.get("build") != expected_build:
             raise InvalidInput(f"{label} must match the diff's scenario and measured build")
-        if not isinstance(inventory.get("features"), list):
-            raise InvalidInput(f"{label}.features must be an array")
-    before_features = {row.get("id"): row for row in before_inventory["features"] if isinstance(row, dict) and isinstance(row.get("id"), str)}
-    after_ids = {row.get("id") for row in after_inventory["features"] if isinstance(row, dict)}
+        if measured_viewport(identity) != viewport:
+            raise InvalidInput(f"{label} must match the diff viewport")
+    before_features = Observations(before_inventory, "before inventory").rows
+    observations = Observations(after_inventory, "after inventory")
     knip_by_feature = _normalize_knip(knip, before_features)
 
     cards = diff.get("cards")
@@ -141,15 +144,17 @@ def build_cards(diff: dict, before_inventory: dict, after_inventory: dict, knip:
         label = f"diff.cards[{index}]"
         if not isinstance(raw, dict):
             raise InvalidInput(f"{label} must be an object")
-        feature_id = _required_text(raw.get("feature_id"), f"{label}.feature_id")
+        feature_id = required_text(raw.get("feature_id"), f"{label}.feature_id")
         if feature_id in seen:
             raise InvalidInput(f"duplicate disappeared feature id: {feature_id}")
         seen.add(feature_id)
         served_feature = before_features.get(feature_id)
         if served_feature is None:
             raise InvalidInput(f"{feature_id} is not present in the before inventory")
-        if feature_id in after_ids:
+        if feature_id in observations.rows:
             raise InvalidInput(f"{feature_id} is still present in the after inventory; this is not a served loss")
+        required_text(served_feature.get("screenshot"), "before feature screenshot")
+        observations.require_absence_evidence(served_feature)
         location = raw.get("location")
         if not isinstance(location, dict):
             raise InvalidInput(f"{label}.location must be an object")
@@ -158,26 +163,27 @@ def build_cards(diff: dict, before_inventory: dict, after_inventory: dict, knip:
         for row in finding_rows:
             source_rows.append({
                 "tool": "knip",
-                "symbol": _required_text(row.get("symbol"), f"knip finding for {feature_id}.symbol"),
-                "file": _required_text(row.get("file"), f"knip finding for {feature_id}.file"),
+                "symbol": required_text(row.get("symbol"), f"knip finding for {feature_id}.symbol"),
+                "file": required_text(row.get("file"), f"knip finding for {feature_id}.file"),
                 "line": row.get("line") if isinstance(row.get("line"), int) and row.get("line") > 0 else None,
-                "reason": _required_text(row.get("reason"), f"knip finding for {feature_id}.reason"),
+                "reason": required_text(row.get("reason"), f"knip finding for {feature_id}.reason"),
             })
         source = source_rows[0] if source_rows else None
         source_file = source["file"] if source else served_feature.get("source")
         component_name = source["symbol"] if source else (served_feature.get("label") if served_feature.get("kind") == "component" else "")
-        route = _required_text(location.get("screen"), f"{label}.location.screen")
-        kind = _required_text(raw.get("feature_kind", "served feature"), f"{label}.feature_kind")
-        version_payload = "\0".join((scenario, feature_id, before_build, after_build))
-        finding_version = "sha256:" + hashlib.sha256(version_payload.encode()).hexdigest()
-        subject_payload = "\0".join((str(raw.get("id", "")), feature_id, finding_version))
-        subject_key = "feature-loss:" + hashlib.sha256(subject_payload.encode()).hexdigest()
+        route = required_text(location.get("screen"), f"{label}.location.screen")
+        if route != served_feature.get("route"):
+            raise InvalidInput(f"{label}.location.screen must match the served feature route")
+        kind = required_text(raw.get("feature_kind", "served feature"), f"{label}.feature_kind")
+        finding_version = bind_finding(scenario, feature_id, before_build, after_build, viewport, served_feature)
+        card_id = required_text(raw.get("id"), f"{label}.id")
+        subject_key = bind_subject(card_id, feature_id, finding_version)
         evidence = raw.get("evidence")
         if not isinstance(evidence, list) or len(evidence) < 2:
             raise InvalidInput(f"{label} must carry both before-feature and after-screen images")
         if not any(isinstance(item, dict) and "after" in str(item.get("alt", "")).lower() for item in evidence):
             raise InvalidInput(f"{label} has no after-screen image; an absent feature is not proof of a served loss")
-        total_image_bytes = 0
+        images = []
         for evidence_index, item in enumerate(evidence):
             if not isinstance(item, dict) or not isinstance(item.get("image"), str) or not item["image"].startswith("data:image/"):
                 raise InvalidInput(f"{label}.evidence[{evidence_index}] must embed an image data URI")
@@ -190,13 +196,11 @@ def build_cards(diff: dict, before_inventory: dict, after_inventory: dict, knip:
                 raise InvalidInput(f"{label}.evidence[{evidence_index}] has invalid image base64") from exc
             if not image_bytes or len(image_bytes) > MAX_CARD_IMAGE_BYTES:
                 raise InvalidInput(f"{label}.evidence[{evidence_index}] image must be 1 byte to 1 MiB")
-            signatures = {"png": b"\x89PNG\r\n\x1a\n", "jpeg": b"\xff\xd8\xff", "webp": None}
-            valid = image_bytes.startswith(signatures[match[1]]) if match[1] != "webp" else image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP"
-            if not valid:
-                raise InvalidInput(f"{label}.evidence[{evidence_index}] bytes do not match its image type")
-            total_image_bytes += len(image_bytes)
-        if total_image_bytes > MAX_PAGE_EVIDENCE_BYTES:
+            required_text(item.get("alt"), f"{label}.evidence[{evidence_index}].alt")
+            images.append((match[1], image_bytes))
+        if sum(len(data) for _, data in images) > MAX_PAGE_EVIDENCE_BYTES:
             raise InvalidInput(f"{label} evidence exceeds the phone page's 1.35 MB image budget; use tighter crops or optimized images")
+        _check_images(images, label)
 
         reason = (
             f"The served feature disappeared, and knip also reports {source['symbol']} as unused. Review the source proof before choosing."
@@ -205,17 +209,17 @@ def build_cards(diff: dict, before_inventory: dict, after_inventory: dict, knip:
         )
         output.append({
             "schema": "research-feature-decision/v2",
-            "id": _required_text(raw.get("id"), f"{label}.id"),
+            "id": card_id,
             "scenario": scenario,
             "feature_id": feature_id,
-            "title": _required_text(raw.get("title"), f"{label}.title"),
+            "title": required_text(raw.get("title"), f"{label}.title"),
             "location": {
                 "screen": route,
                 "taps": location.get("taps") if isinstance(location.get("taps"), list) else [],
                 "component": component_name or "",
                 "source": source_file or "",
             },
-            "summary": _required_text(raw.get("summary"), f"{label}.summary"),
+            "summary": required_text(raw.get("summary"), f"{label}.summary"),
             "evidence": evidence,
             "options": [
                 {"key": "keep", "label": "Keep this feature", "effect": "Restore or retain this feature in the changed build, then verify it on the served screen."},
@@ -229,13 +233,17 @@ def build_cards(diff: dict, before_inventory: dict, after_inventory: dict, knip:
             "terms": [{"word": "knip", "meaning": "A code scanner that reports code with no known use. A report is evidence to review, not proof that a feature should be deleted."}],
             "finding": {
                 "version": finding_version,
+                "viewport": viewport,
                 "before_build": before_build,
                 "after_build": after_build,
                 "kind": str(served_feature.get("kind") or kind),
                 "component": component_name or "",
                 "source": source_file or "",
                 "knip": source_rows,
-                "served_feature": {"kind": served_feature.get("kind"), "identity": served_feature.get("identity"), "route": served_feature.get("route")},
+                "served_feature": {
+                    "kind": served_feature["kind"], "identity": served_feature["identity"], "route": route,
+                    **({"state": interaction_state(served_feature)} if "state" in served_feature else {}),
+                },
             },
         })
     return {"schema": OUTPUT_SCHEMA, "scenario": scenario, "before_build": before_build,
@@ -269,7 +277,7 @@ def render_card(card: dict) -> str:
         f'data-feature-id="{esc(card["feature_id"])}" data-finding-version="{esc(finding["version"])}" '
         f'data-before-build="{esc(finding["before_build"])}" data-after-build="{esc(finding["after_build"])}">'
         f'<h1>{esc(card["title"])}</h1><p>{esc(card["summary"])}</p>'
-        f'<p>Where: {esc(location["screen"])} · How to get there: {path}</p>{component}{source}'
+        f'<p>Where: {esc(location["screen"])} · {esc(finding["viewport"])} · How to get there: {path}</p>{component}{source}'
         f'{evidence}<p>Recommended: {esc(card["recommendation"])}. {esc(card["recommendation_reason"])}</p>'
         f'<h2>Your choices</h2>{choices}{terms_html}</main>'
         '<script>document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-od-answer]");if(b&&window.hub&&window.hub.prefill)window.hub.prefill("answer",b.getAttribute("data-od-answer"))});</script>'
@@ -285,7 +293,7 @@ def render_brief(card: dict) -> str:
     return (
         f"# {card['id']} · keep or drop {card['title']}\n\n"
         f"{card['summary']}\n\n"
-        f"**Where:** `{location['screen']}` ({taps}). **Component:** {location['component'] or 'not identified'}. **Source:** {source}.\n\n"
+        f"**Where:** `{location['screen']}` ({taps}) at {finding['viewport']}. **Component:** {location['component'] or 'not identified'}. **Source:** {source}.\n\n"
         f"**Finding version:** `{finding['version']}`. **Before:** `{finding['before_build']}`. **After:** `{finding['after_build']}`.\n\n"
         "## Work after the operator answers\n\n"
         "- **Keep:** restore or retain this exact feature, then take a new served inventory that shows it present.\n"
@@ -305,7 +313,7 @@ def main() -> int:
     parser.add_argument("--pages-dir", type=Path, help="where phone-ready Hub explainer pages are written")
     args = parser.parse_args()
     try:
-        result = build_cards(read_json(args.diff, "BAS diff"), read_json(args.before, "before inventory"),
+        result = build_cards(read_json(args.diff, "browser feature comparison"), read_json(args.before, "before inventory"),
                              read_json(args.after, "after inventory"), read_json(args.knip, "knip evidence"))
         args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         pages_dir = args.pages_dir or args.output.with_name(args.output.stem + "-pages")

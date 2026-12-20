@@ -30,7 +30,7 @@ scenario/
 │   │   └── test-integration.sh
 │   ├── cli/             ❌ NEVER reference (CLI wrapper tests)
 │   │   └── *.sh
-│   └── playbooks/       ✅ ALWAYS reference (e2e automation)
+│   └── bas/cases/       ✅ ALWAYS reference (e2e automation)
 │       └── **/*.json
 │
 ├── api/
@@ -58,7 +58,7 @@ npm run test           # Runs Vitest tests
 **Proper references**:
 - `api/handlers/projects_test.go` (specific Go test file)
 - `ui/src/components/ProjectModal.test.tsx` (specific Vitest test)
-- `bas/cases/01-foundation/01-projects/create.json` (specific BAS workflow)
+- `bas/cases/01-foundation/01-projects/create.json` (specific browser workflow)
 
 ### Why test/cli/ is Rejected
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -227,6 +228,21 @@ func TestValidateScenarioRejectsEmptyTarget(t *testing.T) {
 	}
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("error code = %v, want InvalidArgument", connect.CodeOf(err))
+	}
+}
+
+func TestExternalInputDeclarationsPreserveRepositoryRelativeSelections(t *testing.T) {
+	got := externalInputsFromProto([]*scenariovalidationv1.ExternalInputRoot{{
+		Name: "gateway-api", Path: "scenarios/ai-gateway/api", Inputs: []string{"go.mod", "**/*.go"}, Files: []string{"go.sum", "main.go"},
+	}})
+	if len(got) != 1 || got[0].Name != "gateway-api" || got[0].Path != "scenarios/ai-gateway/api" {
+		t.Fatalf("external inputs = %#v", got)
+	}
+	if !reflect.DeepEqual(got[0].Inputs, []string{"go.mod", "**/*.go"}) {
+		t.Fatalf("input globs = %v", got[0].Inputs)
+	}
+	if !reflect.DeepEqual(got[0].Files, []string{"go.sum", "main.go"}) {
+		t.Fatalf("exact input files = %v", got[0].Files)
 	}
 }
 

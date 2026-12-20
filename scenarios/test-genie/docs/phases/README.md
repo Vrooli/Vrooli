@@ -28,7 +28,7 @@ Every descriptor declares a **[Phase Capability Contract](../concepts/phase-capa
 | 14 | [Performance](performance/README.md) | 5m | `default_when_applicable` | `best_effort` | `gating` | Yes | validation-provider | Validates API/UI build performance and Lighthouse budgets through performance-health. |
 | 15 | [Unit](unit/README.md) | 15m | `default_when_applicable` | `required_when_applicable` | `gating` | No | validation-provider | Validates test execution, coverage, architecture, quality, and runtime diagnostics through unit-health. |
 | 16 | [Storage](storage/README.md) | 2m | `default_when_applicable` | `required_when_applicable` | `gating` | No | validation-provider | Validates storage conventions, migration hygiene, persistence seams, and test isolation through storage-manager. |
-| 17 | [Workflow](workflow/README.md) | 15m | `default_when_applicable` | `required_when_applicable` | `gating` | Yes | validation-provider | Validates BAS workflow assets and safe execution through workflow-health. |
+| 17 | [Workflow](workflow/README.md) | 15m | `default_when_applicable` | `required_when_applicable` | `gating` | Yes | validation-provider | Validates browser workflow assets and safe execution through workflow-health. |
 | 18 | [Business](business/README.md) | 2m | `default_when_applicable` | `required_when_applicable` | `gating` | No | validation-provider | Validates PRD, requirements registry, OT linkage, and evidence traceability through business-health. |
 | 19 | [Channel Conformance](/scenarios/switchboard/docs/internal/PROBLEMS.md) | 2m | `default_when_applicable` | `required_when_applicable` | `gating` | Yes | validation-provider | Runs the shared seven-case adapter contract for every registered Switchboard channel. |
 | 20 | [Experience Contract](experience-contract/README.md) | 10m | `default_when_applicable` | `required_when_applicable` | `gating` | No | validation-provider | Validates authored scenario-experience-spec/v1 contracts and their maturity; served-UI verdicts belong to the experience phase. |
@@ -90,7 +90,7 @@ Every descriptor declares a **[Phase Capability Contract](../concepts/phase-capa
 - [TypeScript Code Graph](architecture/README.md) - Validates live TypeScript graph extraction for declared targets.
 - [Long-form dictation soak](/scenarios/audio-tools/docs/internal/soak-qualification.md) - Runs the provider-owned accelerated browser qualification for the virtual-replay dictation cell and gates on its complete conformance artifact.
 - [Performance](performance/README.md) - Validates API/UI build performance and Lighthouse budgets through performance-health.
-- [Workflow](workflow/README.md) - Validates BAS workflow assets and safe execution through workflow-health.
+- [Workflow](workflow/README.md) - Validates browser workflow assets and safe execution through workflow-health.
 - [Channel Conformance](/scenarios/switchboard/docs/internal/PROBLEMS.md) - Runs the shared seven-case adapter contract for every registered Switchboard channel.
 - [Launch Video Media Gates](/scenarios/prompt-manager/docs/test-genie-launch-video-media.md) - Consumes catalog-published LV3 production-gate evidence and verifies the synthetic planted-defect matrix plus exact score-A baseline.
 - [Monetization Conformance](monetization-conformance/README.md) - Validates monetization trust boundaries, declarations, and meter admission/reporting posture.

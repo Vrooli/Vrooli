@@ -129,7 +129,7 @@ func AnalyzeProjection(input ProjectionInput) []ProjectionDrift {
 	if config == "" {
 		return nil
 	}
-	projection := Parse(config, readText(filepath.Join(root, "eslint.config.js")))
+	projection := ParseWithScenarioViteDefaults(root, config, readText(filepath.Join(root, "eslint.config.js")))
 	policy := input.Policy
 	var drifts []ProjectionDrift
 	add := func(file, message, evidence, expected, observed, remediation string) {
@@ -189,7 +189,7 @@ func AnalyzeProjectionChecks(input ProjectionInput) []adapters.ProjectionCheck {
 	configPath := EffectiveConfigPath(root, manifest.Scripts["test:coverage"])
 	config := readText(configPath)
 	eslintPath := filepath.Join(root, "eslint.config.js")
-	projection := Parse(config, readText(eslintPath))
+	projection := ParseWithScenarioViteDefaults(root, config, readText(eslintPath))
 	policy := input.Policy
 	checks := make([]adapters.ProjectionCheck, 0, 15)
 	add := func(key, owner, file, policyValue, nativeValue string, pass bool, remediation string) {

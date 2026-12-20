@@ -15,9 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"react-component-library/cli/internal/runtimeenv"
+
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/cli-core/cliapp"
-	"react-component-library/cli/internal/runtimeenv"
 )
 
 type fixedClock time.Time
@@ -40,9 +41,9 @@ func fakeBAS(t *testing.T, darkDiffers, blankPhone bool) *httptest.Server {
 	t.Helper()
 	bundles := map[string]map[string][]byte{}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/ux-capture/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/browser/ux-capture/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
-			parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/api/v1/ux-capture/bundles/"), "/artifacts/", 2)
+			parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/api/v1/browser/ux-capture/bundles/"), "/artifacts/", 2)
 			body, ok := bundles[parts[0]][parts[1]]
 			if !ok {
 				http.NotFound(w, r)
@@ -159,8 +160,8 @@ func TestCaptureWritesOneBundleWithEveryViewAndAnHonestThemeReport(t *testing.T)
 
 func TestCaptureAmbientEnvironmentIsInjectable(t *testing.T) {
 	environment := testEnvironment{
-		"RCL_BAS_API_BASE":    "https://bas.example.test/",
-		"RCL_UX_CAPTURE_ROOT": "/tmp/rcl-captures",
+		"RCL_DEVICE_CONTROL_API_URL": "https://bas.example.test/",
+		"RCL_UX_CAPTURE_ROOT":        "/tmp/rcl-captures",
 	}
 	client, err := newBASClient(context.Background(), environment)
 	require.NoError(t, err)

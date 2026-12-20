@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "title": "Workflow Health Documentation",
   "description": "Documentation contract for Workflow Health workflow validation, execution, search, and remediation",
-  "defaultDocument": "START-HERE.md",
+  "defaultDocument": "QUICKSTART.md",
   "contract": {
     "kind": "scenario-docs",
     "template": "react-vite",
@@ -80,14 +80,14 @@
             "orientation",
             "onboarding"
           ],
-          "description": "First implementation session after scenario generation",
+          "description": "Locate the owner for a workflow failure and select a focused check",
           "audience": [
             "developers",
             "agents"
           ],
           "canonicalFor": [
             "orientation",
-            "first-implementation-session"
+            "workflow-change-ownership"
           ],
           "maturity": "active",
           "requiredBy": [
@@ -95,14 +95,10 @@
             "oriented"
           ],
           "completion": "required",
-          "ownerSkills": [
-            "scenario-generation"
-          ],
           "validation": {
             "requiredHeadings": [
-              "Initialization Protocol",
-              "Architecture Rules",
-              "Replacing The Example Domain"
+              "Ownership",
+              "Verify a change"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -257,7 +253,7 @@
             "quick-start",
             "run-local"
           ],
-          "description": "Clone-to-running in five minutes",
+          "description": "Search and validate a scenario, then execute one registered observer",
           "audience": [
             "users",
             "operators",
@@ -276,10 +272,10 @@
           "validation": {
             "requiredHeadings": [
               "Prerequisites",
-              "1 \u2014 Setup",
-              "2 \u2014 Start",
-              "3 \u2014 Open",
-              "5 \u2014 Run the tests"
+              "Start Workflow Health",
+              "Inspect a case",
+              "Run one observer",
+              "Read the evidence"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"

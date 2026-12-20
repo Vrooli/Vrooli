@@ -1,6 +1,8 @@
 package workspaces
 
 import (
+	"github.com/vrooli/api-core/browsercapture"
+
 	"bytes"
 	"context"
 	"database/sql"
@@ -170,7 +172,8 @@ func NewBASImageToolsCompare() *BASImageToolsCompare {
 	resolver := func(ctx context.Context, scenario string) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, scenario)
 	}
-	return &BASImageToolsCompare{Screenshots: screenshotBytesResolver{client: client, resolve: resolver}, ImageTools: imageToolsComparator{client: client, resolve: resolver}}
+	owner := browsercapture.Owner(30 * time.Second)
+	return &BASImageToolsCompare{Screenshots: screenshotBytesResolver{client: owner.HTTP, resolve: func(context.Context, string) (string, error) { return owner.BaseURL, nil }}, ImageTools: imageToolsComparator{client: client, resolve: resolver}}
 }
 
 func (c *BASImageToolsCompare) Compare(ctx context.Context, baseline, current domain.CaptureReceipt) (*diffv1.DiffResult, error) {
@@ -202,7 +205,7 @@ func (r screenshotBytesResolver) Resolve(ctx context.Context, receipt domain.Cap
 	if err != nil || reference.Scheme != "bas-capture" || reference.User != nil || reference.Host == "" || reference.Host != receipt.CaptureID || reference.RawQuery != "" || reference.Fragment != "" || reference.RawPath != "" || reference.Path != "/screenshot" {
 		return nil, fmt.Errorf("capture screenshot reference is invalid")
 	}
-	baseURL, err := r.resolve(ctx, "browser-automation-studio")
+	baseURL, err := r.resolve(ctx, "device-control")
 	if err != nil {
 		return nil, fmt.Errorf("resolve browser automation studio: %w", err)
 	}
@@ -249,7 +252,7 @@ func (r screenshotBytesResolver) Resolve(ctx context.Context, receipt domain.Cap
 		return nil, fmt.Errorf("capture target screenshot is unavailable")
 	}
 	location, err := url.Parse(target.GetScreenshot().GetUrl())
-	allowedPrefix := "/api/v1/screenshots/" + receipt.CaptureID + "/"
+	allowedPrefix := "/api/v1/browser/screenshots/" + receipt.CaptureID + "/"
 	if err != nil || location.IsAbs() || location.Host != "" || location.User != nil || location.RawQuery != "" || location.Fragment != "" || location.RawPath != "" || path.Clean(location.Path) != location.Path || !strings.HasPrefix(location.Path, allowedPrefix) || len(location.Path) <= len(allowedPrefix) {
 		return nil, fmt.Errorf("BAS screenshot route is outside the capture owner")
 	}

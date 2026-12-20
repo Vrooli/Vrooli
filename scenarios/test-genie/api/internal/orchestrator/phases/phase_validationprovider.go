@@ -207,7 +207,7 @@ func providerRunner(provider validationprovider.Provider, client DelegatedClient
 		}
 		bound := provider
 		bound.RetainedEvidenceSets = env.RetainedEvidenceSets
-		if bound.ProviderScenario == "unit-health" && bound.Phase == "unit" {
+		if bound.Phase == "unit" {
 			externalInputs, err := workspace.PhaseExternalInputs(env.ScenarioDir, env.PhysicalAppRoot, bound.Phase)
 			if err != nil {
 				return RunReport{Err: err, FailureClassification: FailureClassMisconfiguration}
@@ -215,8 +215,8 @@ func providerRunner(provider validationprovider.Provider, client DelegatedClient
 			bound.RepositoryRoot = env.PhysicalAppRoot
 			bound.ExternalInputs = externalInputs
 		}
-		if bound.Phase == "experience" && bound.ProviderScenario == "ui-health" {
-			bound.BASUnavailableEndpoint = env.ExperienceBASUnavailableEndpoint
+		if bound.Phase == "experience" {
+			bound.BrowserUnavailableEndpoint = env.ExperienceBrowserUnavailableEndpoint
 		}
 		if bound.DeliveryMode == "durable-run" {
 			bound.OnStarted = func(ref validationprovider.RunReference) {

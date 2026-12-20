@@ -6,19 +6,21 @@ import (
 
 	"workflow-health/internal/artifacts"
 	"workflow-health/internal/validation"
-	"workflow-health/internal/workflows"
 
+	"github.com/vrooli/api-core/workflows"
 	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
 	basexecution "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/execution"
 	bastimeline "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/timeline"
+	basworkflows "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/workflows"
 )
 
 type AssetSelector struct {
 	// CasesProvided distinguishes an explicitly empty browser selection from
 	// the omitted/default catalog. Desktop flow selectors remain separate.
-	CasesProvided bool
-	CasePaths     []string
-	FlowPaths     []string
+	ObserverDigest string
+	CasesProvided  bool
+	CasePaths      []string
+	FlowPaths      []string
 }
 
 type Options struct {
@@ -28,13 +30,12 @@ type Options struct {
 	IsolationLeaseID        string
 	PrepareIsolationRestart bool
 	ResumeIsolationRestart  bool
-	BASVariant              string
+	BrowserVariant          string
 	Selector                AssetSelector
 	AllowFlowExecution      bool
 	InitialParams           map[string]any
 	InitialStore            map[string]any
 	Env                     map[string]any
-	ExtraHeaders            map[string]string
 	CollectConsole          bool
 	CollectNetwork          bool
 	CollectDOM              bool
@@ -62,6 +63,8 @@ type Report struct {
 // IsolationEvidence is the durable, provider-owned proof collected from the
 // target scenario after a workflow suite completes.
 type IsolationEvidence struct {
+	// Retain the exact endpoint that installed this lease. Never discover an unrelated replacement.
+	targetOrigin                    string
 	Installed                       bool
 	LeaseID                         string
 	LeaseWaits                      int
@@ -118,10 +121,10 @@ type WorkflowRun struct {
 	Timeline     *bastimeline.ExecutionTimeline
 }
 
-type BASClient interface {
-	ValidateResolved(ctx context.Context, definition map[string]any) (*ValidationResult, error)
+type BrowserClient interface {
+	ValidateResolved(ctx context.Context, definition *basworkflows.WorkflowDefinitionV2) (*ValidationResult, error)
 	ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*ExecuteResult, error)
-	Timeline(ctx context.Context, executionID string, headers map[string]string) (*bastimeline.ExecutionTimeline, error)
+	Timeline(ctx context.Context, executionID string) (*bastimeline.ExecutionTimeline, error)
 }
 
 type ValidationResult struct {
@@ -136,7 +139,7 @@ type ValidationIssue struct {
 }
 
 type ExecuteRequest struct {
-	Definition  map[string]any
+	Definition  *basworkflows.WorkflowDefinitionV2
 	Name        string
 	Description string
 	Parameters  Parameters
@@ -144,11 +147,13 @@ type ExecuteRequest struct {
 }
 
 type Parameters struct {
-	ProjectRoot   string
-	InitialParams map[string]any
-	InitialStore  map[string]any
-	Env           map[string]any
-	ExtraHeaders  map[string]string
+	ProjectRoot      string
+	InitialParams    map[string]any
+	InitialStore     map[string]any
+	Env              map[string]any
+	RoutingLeaseID   string
+	RoutingAPIOrigin string
+	RoutingScenario  string
 }
 
 type ExecuteOptions struct {

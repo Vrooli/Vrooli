@@ -50,11 +50,11 @@ func TestRunFindingsShowsRuntimeEvidenceAndItsLimits(t *testing.T) {
 			},
 		}},
 	})
-	if !strings.Contains(strings.Join(report.RetrievalHints, "\n"), `browser-automation-studio executions timeline "`+execution+`"`) {
+	if !strings.Contains(strings.Join(report.RetrievalHints, "\n"), `device-control browser executions timeline "`+execution+`"`) {
 		t.Fatalf("the retained execution read is missing: %v", report.RetrievalHints)
 	}
 	text := strings.Join(report.Results, "\n")
-	for _, want := range []string{"reused from prior", "requested 1440 × 900, observed 1366 × 768", execution, "observed viewport unavailable", "BAS execution unavailable", "Findings: visual_pixel_blank (more in the findings artifact)", "Additional capture evidence"} {
+	for _, want := range []string{"reused from prior", "requested 1440 × 900, observed 1366 × 768", execution, "observed viewport unavailable", "browser execution unavailable", "Findings: visual_pixel_blank (more in the findings artifact)", "Additional capture evidence"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("report omitted %q: %s", want, text)
 		}

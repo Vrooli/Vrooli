@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -210,7 +212,7 @@ func TestCLIRunnerUsesDeclaredDeviceAndPageOverride(t *testing.T) {
 	if phone.FormFactor != "mobile" || phone.ScreenEmulation != nil || phone.Throttling != nil {
 		t.Fatalf("phone inherited desktop emulation: %#v", phone)
 	}
-	if desktop.Timeout != 90*time.Second || desktop.ThrottlingMethod != "devtools" || !reflect.DeepEqual(desktop.Categories, []string{"performance", "accessibility"}) || !reflect.DeepEqual(desktop.ChromeFlags, []string{"--headless", "--no-sandbox"}) {
+	if desktop.Timeout != 90*time.Second || desktop.ThrottlingMethod != "devtools" || !reflect.DeepEqual(desktop.Categories, []string{"performance", "accessibility"}) || !reflect.DeepEqual(desktop.ChromeFlags, []string{"--headless"}) {
 		t.Fatalf("lost runner settings: %#v", desktop)
 	}
 }
@@ -218,6 +220,7 @@ func TestCLIRunnerUsesDeclaredDeviceAndPageOverride(t *testing.T) {
 func TestDefaultRunAuditPassesDesktopSettingsToCLI(t *testing.T) {
 	dir := t.TempDir()
 	executable := filepath.Join(dir, "fake-lighthouse")
+	t.Setenv("CHROME_PATH", executable)
 	capture := filepath.Join(dir, "args")
 	t.Setenv("LH_TEST_ARGS", capture)
 	script := `#!/bin/sh
@@ -244,7 +247,7 @@ printf '%s' '{"configSettings":{"formFactor":"desktop"},"categories":{"performan
 		t.Fatal(err)
 	}
 	args := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	for _, want := range []string{"--preset=desktop", "--throttling-method=simulate", "--screenEmulation.width=1440", "--screenEmulation.mobile=false", "--throttling.cpuSlowdownMultiplier=2", "--chrome-flags=--headless --no-sandbox", "--only-categories=performance"} {
+	for _, want := range []string{"--preset=desktop", "--throttling-method=simulate", "--screenEmulation.width=1440", "--screenEmulation.mobile=false", "--throttling.cpuSlowdownMultiplier=2", "--chrome-flags=--headless", "--only-categories=performance"} {
 		found := false
 		for _, arg := range args {
 			if arg == want {
@@ -264,7 +267,37 @@ printf '%s' '{"configSettings":{"formFactor":"desktop"},"categories":{"performan
 	if err == nil || !strings.Contains(err.Error(), `instead of declared "desktop"`) {
 		t.Fatalf("accepted a mobile report as desktop: %v", err)
 	}
+}
 
+func TestSandboxedChrome(t *testing.T) {
+	for _, value := range []string{"--headless --no-sandbox", "--user-data-dir=/tmp/other", "--disable-seccomp-filter-sandbox"} {
+		if _, err := browserFlags([]string{value}); err == nil {
+			t.Fatalf("accepted %q from scenario config", value)
+		}
+	}
+	if runtime.GOOS != "linux" {
+		return
+	}
+	dir := t.TempDir()
+	browser := filepath.Join(dir, "fixture browser")
+	if err := os.WriteFile(browser, []byte(`#!/bin/sh
+test "$HOME" = "$1" && test -z "$TEST_API_TOKEN" && test "$CHROME_DEVEL_SANDBOX" != /tmp/untrusted || exit 1
+shift
+printf '%s\n' "$@"
+`), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CHROME_PATH", browser)
+	t.Setenv("CHROME_DEVEL_SANDBOX", "/tmp/untrusted")
+	t.Setenv("TEST_API_TOKEN", "private")
+	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", `exec "$CHROME_PATH" "$PH_HOME" --disable-setuid-sandbox --headless "--user-data-dir=$PH_HOME/fresh profile"`)
+	if err := configureBrowser(cmd, dir); err != nil {
+		t.Fatal(err)
+	}
+	output, err := cmd.CombinedOutput()
+	if err != nil || string(output) != "--headless\n--user-data-dir="+dir+"/fresh profile\n" {
+		t.Fatalf("unexpected browser launch %s %v", output, err)
+	}
 }
 
 func TestCLIRunnerRejectsUnknownDevice(t *testing.T) {

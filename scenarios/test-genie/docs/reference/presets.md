@@ -78,7 +78,7 @@ test-genie execute my-scenario --preset comprehensive
 | Performance | Validates API/UI build performance and Lighthouse budgets through performance-health. | 5m |
 | Unit | Validates test execution, coverage, architecture, quality, and runtime diagnostics through unit-health. | 15m |
 | Storage | Validates storage conventions, migration hygiene, persistence seams, and test isolation through storage-manager. | 2m |
-| Workflow | Validates BAS workflow assets and safe execution through workflow-health. | 15m |
+| Workflow | Validates browser workflow assets and safe execution through workflow-health. | 15m |
 | Business | Validates PRD, requirements registry, OT linkage, and evidence traceability through business-health. | 2m |
 | Channel Conformance | Runs the shared seven-case adapter contract for every registered Switchboard channel. | 2m |
 | Experience Contract | Validates authored scenario-experience-spec/v1 contracts and their maturity; served-UI verdicts belong to the experience phase. | 10m |

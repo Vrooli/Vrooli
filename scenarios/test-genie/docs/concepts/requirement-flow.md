@@ -77,7 +77,7 @@ Each operational target maps to one or more technical requirements:
 
 ```json
 {
-  "id": "BAS-WORKFLOW-PERSIST-CRUD",
+  "id": "DEMO-WORKFLOW-PERSIST-CRUD",
   "title": "Workflows persist nodes, edges, and metadata",
   "prd_ref": "OT-P0-001",
   "status": "in_progress",
@@ -100,7 +100,7 @@ Developers implement features based on requirement specifications:
 
 ```go
 // api/workflow_service.go
-// Implements BAS-WORKFLOW-PERSIST-CRUD
+// Implements DEMO-WORKFLOW-PERSIST-CRUD
 
 func (s *WorkflowService) Create(ctx context.Context, req *CreateWorkflowRequest) (*Workflow, error) {
     // Validate nodes and edges
@@ -126,7 +126,7 @@ Tests use `[REQ:ID]` tags to link to requirements:
 // api/workflow_service_test.go
 
 func TestWorkflowService_Create(t *testing.T) {
-    t.Run("creates workflow with valid nodes [REQ:BAS-WORKFLOW-PERSIST-CRUD]", func(t *testing.T) {
+    t.Run("creates workflow with valid nodes [REQ:DEMO-WORKFLOW-PERSIST-CRUD]", func(t *testing.T) {
         service := NewWorkflowService(testDB)
 
         workflow, err := service.Create(ctx, &CreateWorkflowRequest{
@@ -155,7 +155,7 @@ Test Genie executes tests via the orchestrator:
 
 ```bash
 # Execute comprehensive tests
-test-genie execute browser-automation-studio --preset comprehensive
+test-genie execute device-control --preset comprehensive
 ```
 
 ### Phase Runners
@@ -182,7 +182,7 @@ Phase: unit
   "duration_ms": 12500,
   "requirements": [
     {
-      "id": "BAS-WORKFLOW-PERSIST-CRUD",
+      "id": "DEMO-WORKFLOW-PERSIST-CRUD",
       "status": "passed",
       "evidence": "TestWorkflowService_Create passed (12 assertions)",
       "test_file": "api/workflow_service_test.go",
@@ -224,7 +224,7 @@ The sync process updates requirement files:
 ```bash
 # Automatic after test execution
 # Or manual trigger:
-test-genie requirements sync --scenario "browser-automation-studio"
+test-genie requirements sync --scenario "device-control"
 ```
 
 **Sync logic:**
@@ -254,7 +254,7 @@ The sync process generates a snapshot for reporting:
 ```json
 {
   "generated_at": "2025-12-02T14:30:00Z",
-  "scenario": "browser-automation-studio",
+  "scenario": "device-control",
   "summary": {
     "total": 63,
     "complete": 45,
@@ -263,8 +263,8 @@ The sync process generates a snapshot for reporting:
     "pass_rate": 0.714
   },
   "requirements": {
-    "BAS-WORKFLOW-PERSIST-CRUD": {
-      "id": "BAS-WORKFLOW-PERSIST-CRUD",
+    "DEMO-WORKFLOW-PERSIST-CRUD": {
+      "id": "DEMO-WORKFLOW-PERSIST-CRUD",
       "status": "complete",
       "prd_ref": "OT-P0-001",
       "validation": [
@@ -304,7 +304,7 @@ Users can create, edit, and save browser automation workflows.
 **2. Requirement created:**
 ```json
 {
-  "id": "BAS-WORKFLOW-PERSIST-CRUD",
+  "id": "DEMO-WORKFLOW-PERSIST-CRUD",
   "title": "Workflows persist nodes, edges, and metadata",
   "prd_ref": "OT-P0-001",
   "status": "pending"
@@ -314,7 +314,7 @@ Users can create, edit, and save browser automation workflows.
 **3. Developer implements feature and writes test:**
 ```go
 func TestWorkflowService_Create(t *testing.T) {
-    t.Run("creates workflow [REQ:BAS-WORKFLOW-PERSIST-CRUD]", func(t *testing.T) {
+    t.Run("creates workflow [REQ:DEMO-WORKFLOW-PERSIST-CRUD]", func(t *testing.T) {
         // Test implementation
     })
 }
@@ -322,19 +322,19 @@ func TestWorkflowService_Create(t *testing.T) {
 
 **4. Test Genie executes:**
 ```bash
-test-genie execute browser-automation-studio --preset comprehensive
+test-genie execute device-control --preset comprehensive
 ```
 
 **5. Phase runner captures evidence:**
 ```
 [PASS] TestWorkflowService_Create/creates_workflow (0.05s)
-  → Extracted: [REQ:BAS-WORKFLOW-PERSIST-CRUD]
+  → Extracted: [REQ:DEMO-WORKFLOW-PERSIST-CRUD]
 ```
 
 **6. Sync updates requirement:**
 ```json
 {
-  "id": "BAS-WORKFLOW-PERSIST-CRUD",
+  "id": "DEMO-WORKFLOW-PERSIST-CRUD",
   "status": "complete",
   "validation": [
     {
@@ -350,8 +350,8 @@ test-genie execute browser-automation-studio --preset comprehensive
 **7. Dashboard shows progress:**
 ```
 OT-P0-001: Visual Workflow Builder
-├── BAS-WORKFLOW-PERSIST-CRUD ✅ (1/1 validations)
-├── BAS-WORKFLOW-DEMO-SEED    ⏳ (0/1 validations)
+├── DEMO-WORKFLOW-PERSIST-CRUD ✅ (1/1 validations)
+├── DEMO-WORKFLOW-DEMO-SEED    ⏳ (0/1 validations)
 └── Progress: 50% (1/2 requirements)
 ```
 

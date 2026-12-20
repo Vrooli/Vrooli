@@ -26,7 +26,7 @@ by the Test Genie lifecycle; start it with `make start` when needed.
 | `phases` | Inspect the live descriptor-backed phase catalog and execution plan. |
 | `requirements` | Inspect and synchronize requirement evidence. |
 | `health` / `status` | Inspect Test Genie self-health or API liveness. |
-| `registry` | Build or validate Browser Automation Studio workflow registry data. |
+| `registry` | Build or validate Device Control workflow registry data. |
 | `provider-contract` | Validate provider maturity-assessment contracts. |
 | `fleet` | Summarize stored execution health across scenarios. |
 

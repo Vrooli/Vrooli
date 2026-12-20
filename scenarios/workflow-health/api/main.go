@@ -2,11 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
+	"os"
 	"path/filepath"
 	"time"
 
+	"workflow-health/internal/execution"
+	"workflow-health/internal/execution/seeds"
 	"workflow-health/internal/modules"
 	"workflow-health/internal/server"
 
@@ -15,6 +19,7 @@ import (
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	repocontract "github.com/vrooli/repo-contract-go"
@@ -26,11 +31,33 @@ import (
 	workflowsH "workflow-health/handlers/workflows"
 )
 
+func retireTargetSessionConfig(logger *log.Logger) {
+	const name = "WORKFLOW_HEALTH_TARGET_LOCAL_SESSION_TOKEN_FILE"
+	if _, present := os.LookupEnv(name); present {
+		// Do not read the file, expose its path or pass a retired setting to
+		// child processes. Browser-wide headers cannot enforce target scope.
+		_ = os.Unsetenv(name)
+		logger.Printf("%s is ignored. Remove this setting from Workflow Health. Use an isolated test fixture or a user-authorized session in Device Control for authenticated targets.", name)
+	}
+}
+
 func main() {
+	retireTargetSessionConfig(log.Default())
+	if handled, code := seeds.RunWorker(os.Args[1:], os.Stderr); handled {
+		os.Exit(code)
+	}
 	// Preflight checks must run first so the binary can re-exec itself
 	// after a stale-source rebuild before any listeners are opened.
 	if preflight.Run(preflight.Config{ScenarioName: "workflow-health"}) {
 		return
+	}
+	ownerDir, err := seeds.DefaultOwnerDir()
+	if err != nil {
+		log.Fatalf("seed owner path resolution failed: %v", err)
+	}
+	seedOwner, err := seeds.OpenOwner(context.Background(), ownerDir)
+	if err != nil {
+		log.Fatalf("seed owner initialization failed: %v", err)
 	}
 
 	db, err := database.Open(context.Background(), database.Config{
@@ -40,6 +67,7 @@ func main() {
 		MaxIdleConns: 1,
 	})
 	if err != nil {
+		_ = seedOwner.Close(context.Background())
 		log.Fatalf("Database connection failed: %v", err)
 	}
 
@@ -53,6 +81,12 @@ func main() {
 	repoRoot, repoErr := repocontract.ResolveRepoRoot()
 	if repoErr != nil {
 		log.Printf("repo root resolution failed; workflow validation will report targets as unresolvable: %v", repoErr)
+	}
+	seedCoordinator := execution.NewNativeSeedCoordinator(seedOwner, repoRoot)
+	if err := seedCoordinator.Recover(context.Background()); err != nil {
+		_ = db.Close()
+		_ = seedOwner.Close(context.Background())
+		log.Fatalf("workflow-health seed lease recovery failed: %v", err)
 	}
 	syncCtx, cancelSearchRegistration := context.WithCancel(context.Background())
 	if repoRoot != "" {
@@ -71,7 +105,7 @@ func main() {
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "workflow-health-api", "1.0.0"),
-		validationH.Module(log.Default(), repoRoot, db),
+		validationH.Module(log.Default(), repoRoot, db, seedCoordinator),
 		workflowsH.Module(log.Default()),
 	)
 
@@ -92,14 +126,15 @@ func main() {
 	// Its 15-minute Workflow phase budget receives one minute of bounded
 	// transport headroom; Start/Get/Abort return promptly and do not rely on it.
 	if err := apiserver.Run(apiserver.Config{
-		Handler: handler,
+		Handler:          handler,
+		LocalOwnerSocket: localhttp.ScenarioNamespace("workflow-health"),
 		// Workflow Health installs its own durable validation-work fence and
 		// admission guard in the validation handlers.
 		LifecycleConfiguredExternally: true,
 		WriteTimeout:                  16 * time.Minute,
 		Cleanup: func(ctx context.Context) error {
 			cancelSearchRegistration()
-			return db.Close()
+			return errors.Join(seedOwner.Close(ctx), db.Close())
 		},
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)

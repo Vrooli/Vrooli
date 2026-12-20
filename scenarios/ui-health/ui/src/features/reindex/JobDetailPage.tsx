@@ -1,10 +1,10 @@
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
-import { Badge } from "../../components/ui/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
-import { EmptyState } from "../../components/ui/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -27,12 +27,12 @@ const STATE_LABEL_KEY = {
   unknown: strings.pages.reindex.state.unknown,
 } as const satisfies Record<ReindexState, string>;
 
-const STATE_TONE: Record<ReindexState, "neutral" | "info" | "success" | "warn" | "error"> = {
+const STATE_TONE: Record<ReindexState, "neutral" | "info" | "success" | "warning" | "danger"> = {
   queued: "neutral",
   running: "info",
   succeeded: "success",
-  failed: "error",
-  cancelled: "warn",
+  failed: "danger",
+  cancelled: "warning",
   unknown: "neutral",
 };
 
@@ -98,11 +98,12 @@ export function JobDetailPage() {
       ) : null}
 
       {!status.isLoading && !status.data ? (
-        <EmptyState
-          title={t(strings.pages.reindex.job.notFound.title)}
-          description={t(strings.pages.reindex.job.notFound.description, { jobId })}
-          data-testid={selectors.reindex.detail.notFound}
-        />
+        <div data-testid={selectors.reindex.detail.notFound}>
+          <EmptyState
+            title={t(strings.pages.reindex.job.notFound.title)}
+            description={t(strings.pages.reindex.job.notFound.description, { jobId })}
+          />
+        </div>
       ) : null}
 
       {status.data ? (

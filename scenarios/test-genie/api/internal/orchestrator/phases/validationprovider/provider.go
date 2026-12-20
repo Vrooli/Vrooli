@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"sort"
 	"strings"
 	"time"
 
@@ -32,11 +31,11 @@ import (
 type GateMode string
 
 const (
-	GateModeOff                GateMode = "off"
-	GateModeHighConfidence     GateMode = "high-confidence"
-	GateModeAll                GateMode = "all"
-	testBASUnavailableHeader            = "X-Vrooli-Experience-Test-BAS-Unavailable"
-	testBASUnavailableEndpoint          = "http://127.0.0.1:1"
+	GateModeOff                    GateMode = "off"
+	GateModeHighConfidence         GateMode = "high-confidence"
+	GateModeAll                    GateMode = "all"
+	testBrowserUnavailableHeader            = "X-Vrooli-Experience-Test-BAS-Unavailable"
+	testBrowserUnavailableEndpoint          = "http://127.0.0.1:1"
 )
 
 type Provider struct {
@@ -57,9 +56,9 @@ type Provider struct {
 	DeliveryMode         string
 	GateEnvVar           string
 	DefaultGateMode      GateMode
-	// BASUnavailableEndpoint is set only from the phase's explicit test-only
+	// BrowserUnavailableEndpoint is set only from the phase's explicit test-only
 	// testing.json field, whose sole accepted value is loopback port 1.
-	BASUnavailableEndpoint string
+	BrowserUnavailableEndpoint string
 	// OnStarted receives the provider-owned child reference immediately after a
 	// durable Start acknowledgement is accepted and before the parent waits.
 	// Test Genie uses this to persist/reconcile the parent-child link; providers
@@ -261,12 +260,12 @@ func Run(ctx context.Context, provider Provider, targetScenario, scenarioPath st
 		RepositoryRoot:       strings.TrimSpace(provider.RepositoryRoot),
 		ExternalInputs:       cloneExternalInputs(provider.ExternalInputs),
 	})
-	if provider.BASUnavailableEndpoint != "" {
-		if provider.Phase != "experience" || provider.ProviderScenario != "ui-health" || provider.BASUnavailableEndpoint != testBASUnavailableEndpoint {
+	if provider.BrowserUnavailableEndpoint != "" {
+		if provider.Phase != "experience" || provider.BrowserUnavailableEndpoint != testBrowserUnavailableEndpoint {
 			return failure(provider, targetScenario, shared.FailureClassMisconfiguration,
-				errors.New("test-only unavailable BAS override is restricted to experience on http://127.0.0.1:1"), "")
+				errors.New("test-only unavailable Device Control override is restricted to experience on http://127.0.0.1:1"), "")
 		}
-		request.Header().Set(testBASUnavailableHeader, provider.BASUnavailableEndpoint)
+		request.Header().Set(testBrowserUnavailableHeader, provider.BrowserUnavailableEndpoint)
 	}
 	if provider.ProviderScenario == "audio-tools" && provider.Phase == "soak" {
 		for key, values := range browsergrant.AudioToolsSoakHeaders(ctx) {
@@ -447,7 +446,8 @@ func translate(provider Provider, fallbackScenario string, resp *scenariovalidat
 	if scenario == "" {
 		scenario = fallbackScenario
 	}
-	summary := summarize(scenario, resp.GetStatus(), resp.GetAssessment())
+	status := assessment.ReconcileValidationStatus(resp.GetStatus(), resp.GetAssessment())
+	summary := summarize(scenario, status, resp.GetAssessment())
 	findings := assessment.AssessmentToArchitectureFindings(scenario, resp.GetAssessment(), provider.FindingSource)
 	observations := observations(provider, resp.GetAssessment())
 	if resp.GetAssessment().GetPresentation() == nil {
@@ -471,7 +471,7 @@ func translate(provider Provider, fallbackScenario string, resp *scenariovalidat
 		Presentation:    resp.GetAssessment().GetPresentation(),
 		FindingsSummary: buildFindingsSummary(summary),
 	}
-	switch resp.GetStatus() {
+	switch status {
 	case scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
 		scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED:
 		// Both are evaluated outcomes; degraded remains visible in Summary.
@@ -539,309 +539,6 @@ func summarize(scenario string, status scenariovalidationv1.ValidationStatus, a 
 		}
 	}
 	return s
-}
-
-// FilterCapabilityResult projects a provider result onto one capability. It
-// is the durable unit used by mixed-determinism caching: the provider owns the
-// capability ladder and finding attribution, while Test Genie only carries
-// the selected projection forward.
-func FilterCapabilityResult(result *Result, capabilityID string) *Result {
-	if result == nil || strings.TrimSpace(capabilityID) == "" {
-		return nil
-	}
-	out := *result
-	capabilityID = strings.TrimSpace(capabilityID)
-	if result.Assessment != nil {
-		assessmentCopy := proto.Clone(result.Assessment).(*commonv1.MaturityAssessment)
-		assessmentCopy.Capabilities = nil
-		for _, capability := range result.Assessment.GetCapabilities() {
-			if capability != nil && capability.GetId() == capabilityID {
-				assessmentCopy.Capabilities = append(assessmentCopy.Capabilities, capability)
-			}
-		}
-		assessmentCopy.Findings = filterAssessmentFindings(result.Assessment.GetFindings(), capabilityID)
-		assessmentCopy.Presentation = assessment.BuildPhasePresentation(assessmentCopy)
-		out.Assessment = assessmentCopy
-		out.Presentation = assessmentCopy.GetPresentation()
-		status, recognized := parseStatusLabel(result.Summary.Status)
-		if strings.TrimSpace(result.Summary.Status) == "" {
-			status = statusForAssessment(assessmentCopy)
-		} else if !recognized {
-			// Cached provider labels are durable input. Do not let a future or
-			// malformed label fall back to assessment-derived PASSED.
-			status = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED
-			out.Success = false
-			out.FailureClass = shared.FailureClassMaturityContract
-			out.Error = fmt.Errorf("cached capability result has unknown status %q", result.Summary.Status)
-		}
-		out.Summary = summarize(assessmentCopy.GetScenario(), status, assessmentCopy)
-		out.FindingsSummary = buildFindingsSummary(out.Summary)
-		out.Findings = filterArchitectureFindings(result.Findings, capabilityID, assessmentFindingCodes(assessmentCopy.GetFindings()))
-		return &out
-	}
-	if strings.TrimSpace(result.Summary.Status) != "" {
-		if _, recognized := parseStatusLabel(result.Summary.Status); !recognized {
-			// A cached result can outlive its assessment payload. Its remaining
-			// status label is still durable input and must not inherit Success.
-			out.Summary.Status = "unspecified"
-			out.Success = false
-			out.FailureClass = shared.FailureClassMaturityContract
-			out.Error = fmt.Errorf("cached capability result has unknown status %q", result.Summary.Status)
-		}
-	}
-	out.Findings = filterArchitectureFindings(result.Findings, capabilityID, nil)
-	return &out
-}
-
-// MergeCapabilityResults combines cached and fresh capability projections.
-// Duplicate findings are removed by stable semantic identity, and the final
-// status/standing is rebuilt from the merged assessment rather than inherited
-// from whichever projection happened to run last.
-func MergeCapabilityResults(cached, fresh *Result) *Result {
-	if cached == nil {
-		return fresh
-	}
-	if fresh == nil {
-		return cached
-	}
-	base := fresh
-	if base.Assessment == nil {
-		base = cached
-	}
-	out := *base
-	assessmentStatus := statusFromLabel(base.Summary.Status, scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED)
-	if cached.Assessment != nil || fresh.Assessment != nil {
-		merged := mergeAssessments(cached.Assessment, fresh.Assessment)
-		out.Assessment = merged
-		out.Presentation = merged.GetPresentation()
-		assessmentStatus = statusForAssessment(merged)
-		out.Summary = summarize(merged.GetScenario(), assessmentStatus, merged)
-		out.FindingsSummary = buildFindingsSummary(out.Summary)
-	}
-	status := mergeValidationStatuses(cached.Summary.Status, fresh.Summary.Status, assessmentStatus)
-	out.Summary.Status = statusLabel(status)
-	out.Findings = mergeArchitectureFindings(cached.Findings, fresh.Findings)
-	out.RunResult.Observations = append(append([]shared.Observation(nil), cached.RunResult.Observations...), fresh.RunResult.Observations...)
-	out.Success = statusIsSuccessful(out.Summary.Status)
-	if !out.Success {
-		var fallback error
-		switch out.Summary.Status {
-		case "not_evaluated":
-			out.FailureClass = shared.FailureClassMissingDependency
-			fallback = fmt.Errorf("merged capability result was not evaluated")
-		case "error":
-			out.FailureClass = shared.FailureClassSystem
-			fallback = fmt.Errorf("merged capability provider result reported an error")
-		case "failed":
-			out.FailureClass = shared.FailureClassTestFailure
-			fallback = fmt.Errorf("merged capability result contains blocking findings")
-		default:
-			out.FailureClass = shared.FailureClassMaturityContract
-			fallback = fmt.Errorf("merged capability result has unknown status %q", out.Summary.Status)
-		}
-		if out.Error == nil {
-			out.Error = fallback
-		}
-	}
-	return &out
-}
-
-func statusFromLabel(label string, fallback scenariovalidationv1.ValidationStatus) scenariovalidationv1.ValidationStatus {
-	status, ok := parseStatusLabel(label)
-	if !ok {
-		return fallback
-	}
-	return status
-}
-
-func parseStatusLabel(label string) (scenariovalidationv1.ValidationStatus, bool) {
-	switch strings.TrimSpace(strings.ToLower(label)) {
-	case "not_evaluated":
-		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED, true
-	case "degraded":
-		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED, true
-	case "skipped":
-		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_SKIPPED, true
-	case "error":
-		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_ERROR, true
-	case "failed":
-		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED, true
-	case "passed":
-		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, true
-	default:
-		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED, false
-	}
-}
-
-func mergeValidationStatuses(cached, fresh string, assessmentStatus scenariovalidationv1.ValidationStatus) scenariovalidationv1.ValidationStatus {
-	left, leftOK := parseStatusLabel(cached)
-	right, rightOK := parseStatusLabel(fresh)
-	if strings.TrimSpace(cached) == "" {
-		leftOK = true
-	}
-	if strings.TrimSpace(fresh) == "" {
-		rightOK = true
-	}
-	if !leftOK || !rightOK {
-		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED
-	}
-	for _, status := range []scenariovalidationv1.ValidationStatus{left, right} {
-		if status == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_ERROR || status == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED {
-			return status
-		}
-	}
-	// Findings are authoritative evidence too. A stale provider result can
-	// carry NOT_EVALUATED alongside a concrete assessment error; do not let the
-	// less informative phase label hide that defect during cache reconciliation.
-	if assessmentStatus == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED {
-		return assessmentStatus
-	}
-	for _, status := range []scenariovalidationv1.ValidationStatus{left, right} {
-		if status == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED {
-			return status
-		}
-	}
-	for _, status := range []scenariovalidationv1.ValidationStatus{left, right} {
-		if status == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED {
-			return status
-		}
-	}
-	return assessmentStatus
-}
-
-func statusIsSuccessful(status string) bool {
-	return status == "passed" || status == "degraded" || status == "skipped"
-}
-
-func mergeAssessments(left, right *commonv1.MaturityAssessment) *commonv1.MaturityAssessment {
-	var out *commonv1.MaturityAssessment
-	if right != nil {
-		out = proto.Clone(right).(*commonv1.MaturityAssessment)
-	} else {
-		out = proto.Clone(left).(*commonv1.MaturityAssessment)
-	}
-	capabilities := map[string]*commonv1.CapabilityMaturityAssessment{}
-	for _, source := range []*commonv1.MaturityAssessment{left, right} {
-		if source == nil {
-			continue
-		}
-		for _, capability := range source.GetCapabilities() {
-			if capability != nil && capability.GetId() != "" {
-				capabilities[capability.GetId()] = capability
-			}
-		}
-	}
-	out.Capabilities = out.Capabilities[:0]
-	for _, capability := range capabilities {
-		out.Capabilities = append(out.Capabilities, capability)
-	}
-	sort.Slice(out.Capabilities, func(i, j int) bool { return out.Capabilities[i].GetId() < out.Capabilities[j].GetId() })
-	out.Findings = mergeAssessmentFindings(left, right)
-	out.FindingsBySeverity = countAssessmentFindings(out.Findings)
-	out.Presentation = assessment.BuildPhasePresentation(out)
-	return out
-}
-
-func filterAssessmentFindings(findings []*commonv1.AssessmentFinding, capabilityID string) []*commonv1.AssessmentFinding {
-	out := make([]*commonv1.AssessmentFinding, 0, len(findings))
-	for _, finding := range findings {
-		if finding != nil && finding.GetMaturity().GetCapabilityId() == capabilityID {
-			out = append(out, finding)
-		}
-	}
-	return out
-}
-
-func filterArchitectureFindings(findings []*architecturev1.ArchitectureFinding, capabilityID string, assessmentCodes map[string]struct{}) []*architecturev1.ArchitectureFinding {
-	out := make([]*architecturev1.ArchitectureFinding, 0, len(findings))
-	for _, finding := range findings {
-		if finding == nil {
-			continue
-		}
-		if _, attributed := assessmentCodes[finding.GetCode()]; attributed {
-			out = append(out, finding)
-			continue
-		}
-		for _, location := range finding.GetLocations() {
-			if location == "capability:"+capabilityID {
-				out = append(out, finding)
-				break
-			}
-		}
-	}
-	return out
-}
-
-func assessmentFindingCodes(findings []*commonv1.AssessmentFinding) map[string]struct{} {
-	codes := make(map[string]struct{}, len(findings))
-	for _, finding := range findings {
-		if finding != nil && finding.GetCode() != "" {
-			codes[finding.GetCode()] = struct{}{}
-		}
-	}
-	return codes
-}
-
-func mergeAssessmentFindings(left, right *commonv1.MaturityAssessment) []*commonv1.AssessmentFinding {
-	seen := map[string]*commonv1.AssessmentFinding{}
-	for _, source := range []*commonv1.MaturityAssessment{left, right} {
-		if source == nil {
-			continue
-		}
-		for _, finding := range source.GetFindings() {
-			if finding == nil {
-				continue
-			}
-			key := finding.GetCode() + "\x00" + finding.GetLocation() + "\x00" + finding.GetMaturity().GetCapabilityId()
-			seen[key] = finding
-		}
-	}
-	out := make([]*commonv1.AssessmentFinding, 0, len(seen))
-	for _, finding := range seen {
-		out = append(out, finding)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].GetCode() < out[j].GetCode() })
-	return out
-}
-
-func mergeArchitectureFindings(left, right []*architecturev1.ArchitectureFinding) []*architecturev1.ArchitectureFinding {
-	seen := map[string]*architecturev1.ArchitectureFinding{}
-	for _, finding := range append(append([]*architecturev1.ArchitectureFinding(nil), left...), right...) {
-		if finding == nil {
-			continue
-		}
-		key := finding.GetCode() + "\x00" + strings.Join(finding.GetLocations(), "\x00")
-		seen[key] = finding
-	}
-	out := make([]*architecturev1.ArchitectureFinding, 0, len(seen))
-	for _, finding := range seen {
-		out = append(out, finding)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].GetCode() < out[j].GetCode() })
-	return out
-}
-
-func countAssessmentFindings(findings []*commonv1.AssessmentFinding) map[string]int32 {
-	counts := map[string]int32{}
-	for _, finding := range findings {
-		if finding != nil {
-			counts[finding.GetSeverity()]++
-		}
-	}
-	return counts
-}
-
-func statusForAssessment(a *commonv1.MaturityAssessment) scenariovalidationv1.ValidationStatus {
-	for _, finding := range a.GetFindings() {
-		if finding == nil {
-			continue
-		}
-		switch finding.GetSeverity() {
-		case "SEVERITY_BLOCKER", "SEVERITY_ERROR":
-			return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED
-		}
-	}
-	return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED
 }
 
 func capabilitySummaries(capabilities []*commonv1.CapabilityMaturityAssessment) []CapabilitySummary {

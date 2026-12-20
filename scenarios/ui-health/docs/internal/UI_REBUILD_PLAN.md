@@ -207,7 +207,7 @@ This is mandatory. Even if some issues appear pre-existing, fix them:
 4. `cd scenarios/ui-health/api && go build ./... && go test ./... -timeout 300s` — green (we shouldn't be touching API, but verify nothing broke through proto regen).
 5. `gofumpt -w` and `golangci-lint run` on any Go files touched.
 6. `vrooli scenario restart ui-health`.
-7. Verify health: `vrooli scenario status ui-health` and `curl -s http://localhost:<API_PORT>/health` returns `"readiness":true`.
+7. Run `vrooli scenario wait ui-health` once after the restart, then take one `vrooli scenario status ui-health` snapshot and verify `curl -s http://localhost:<API_PORT>/health` returns `"readiness":true`.
 8. Open the UI in a browser and walk through Dashboard → Validation → Search → Inventory → Reindex → Settings. Confirm no console errors, no layout overflow on a mobile-sized viewport, theme toggle works, and InspectorPanel opens/closes correctly.
 9. Run the BAS workflows from Phase 9 against the live scenario; all must pass.
 10. Update `docs/internal/SEAMS.md` with any new UI seams added; update `docs/manifest.json` if new user-facing docs were created.

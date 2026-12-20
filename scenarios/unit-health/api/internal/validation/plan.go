@@ -248,6 +248,12 @@ func applyAdapterPlan(workspace *Workspace) {
 	}
 	workspace.AdapterID = plan.Adapter.ID
 	workspace.AdapterVersion = plan.Adapter.Version
+	if plan.TestKind == "typecheck" {
+		workspace.TypecheckCommand = plan.Test.Display
+		workspace.TypecheckExecutable = plan.Test.Executable
+		workspace.TypecheckArgs = append([]string(nil), plan.Test.Args...)
+		return
+	}
 	workspace.TestKind = plan.TestKind
 	workspace.TestExecutable = plan.Test.Executable
 	workspace.TestArgs = append([]string(nil), plan.Test.Args...)

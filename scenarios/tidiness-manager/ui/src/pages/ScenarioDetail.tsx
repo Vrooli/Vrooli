@@ -68,7 +68,7 @@ export default function ScenarioDetail() {
 
   const filesWithTotals = (data?.files || []).map((file) => ({
     ...file,
-    totalIssues: file.lint_issues + file.type_issues + file.ai_issues,
+    totalIssues: file.totalIssues ?? ((file.lint_issues ?? 0) + (file.type_issues ?? 0) + (file.ai_issues ?? 0)),
   }));
 
   const sortedFiles = [...filesWithTotals].sort((a, b) => {
@@ -331,7 +331,7 @@ export default function ScenarioDetail() {
                         )}>
                           {file.totalIssues}
                         </span>
-                        {file.totalIssues > 0 && (
+                        {file.totalIssues > 0 && file.lint_issues != null && file.type_issues != null && file.ai_issues != null && (
                           <span className="text-xs text-slate-500">
                             {file.lint_issues}L · {file.type_issues}T · {file.ai_issues}AI
                           </span>

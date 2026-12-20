@@ -37,7 +37,7 @@ func ExtractControlPlaneResolverEdges(root string) ([]Edge, error) {
 				return walkErr
 			}
 			if entry.IsDir() {
-				if skipBoundaryDir(entry.Name()) {
+				if skipBoundaryDir(path) {
 					return filepath.SkipDir
 				}
 				return nil

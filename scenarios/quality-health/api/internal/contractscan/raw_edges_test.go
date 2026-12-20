@@ -160,3 +160,36 @@ func TestDeclaredScenarioAPIPortsRejectAmbiguousOwners(t *testing.T) {
 		t.Fatalf("duplicate port error = %v", err)
 	}
 }
+
+func TestRawAddressesResolveOnlyWithinTheCallScope(t *testing.T) {
+	root := t.TempDir()
+	writeScanFixture(t, root, "scenarios/caller/.vrooli/service.json", `{"dependencies":{"scenarios":{"peer":{}}}}`)
+	writeScanFixture(t, root, "scenarios/peer/.vrooli/service.json", `{"ports":{"api":{"port":18234}}}`)
+	writeScanFixture(t, root, "scenarios/caller/api/calls.go", `package caller
+ const addr="http://localhost:18234"
+ func run(){
+   unused.Show(addr)
+   for _,addr:=range incoming {http.Get(addr)}
+   func(addr string) { http.Get(addr) }("external")
+   http.NewRequestWithContext(ctx, "GET", addr, nil)
+   shell := "vrooli scenario port first"
+   exec.CommandContext(ctx, "tool", shell, addr)
+   exec.CommandContext()
+   exec.Command("vrooli","scenario","run")
+   exec.CommandContext(ctx,"vrooli","scenario","call")
+ }`)
+	edges, err := rawEdgeExtractor(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(edges) != 2 {
+		t.Fatalf("want the direct address and subprocess only, got %+v", edges)
+	}
+	byTransport := map[string]string{}
+	for _, edge := range edges {
+		byTransport[edge.Transport] = edge.Target
+	}
+	if byTransport["subprocess"] != "peer" || byTransport["http"] != "peer" {
+		t.Fatalf("wrong targets %+v", byTransport)
+	}
+}

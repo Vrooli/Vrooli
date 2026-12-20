@@ -9,7 +9,7 @@
 // significant failure message + the console/network/page-error counts).
 //
 // The model is deliberately free of any browser-engine transport detail. The
-// playbooks phase maps Browser Automation Studio (BAS) timelines onto this type
+// playbooks phase maps Device Control timelines onto this type
 // for browser execution observations, while generic visual artifact judgment is
 // delegated to ui-health.
 package evidence

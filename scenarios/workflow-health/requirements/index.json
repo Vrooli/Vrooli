@@ -33,7 +33,7 @@
       "id": "MOD-P0-003",
       "path": "03-safe-bas-execution",
       "priority": "P0",
-      "title": "Safe BAS execution"
+      "title": "Safe Device Control execution"
     },
     {
       "id": "MOD-P0-004",

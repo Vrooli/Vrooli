@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -145,10 +144,6 @@ func (c *Client) Materialize(ctx context.Context, digest, expectedCommit, destin
 	_, err = binaryfetch.ExtractSourceSnapshotBounded(archivePath, "tar.gz", destination, binaryfetch.ExtractOptions{Context: ctx})
 	if err != nil {
 		return SourceIdentity{}, fmt.Errorf("safely extract S2C source bundle: %w", err)
-	}
-	lpbsRoot := filepath.Join(destination, "scenarios", "landing-page-business-suite")
-	if info, statErr := os.Stat(filepath.Join(lpbsRoot, "scripts", "qualify-journeys.sh")); statErr != nil || !info.Mode().IsRegular() {
-		return SourceIdentity{}, errors.New("verified S2C bundle does not contain the LPBS journey qualification source")
 	}
 	return identity, nil
 }

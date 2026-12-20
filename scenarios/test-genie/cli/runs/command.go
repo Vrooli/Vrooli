@@ -308,7 +308,7 @@ func Register(manifest []byte, apiClient *cliutil.APIClient) (cliapp.SubcommandG
 		"RunsService.UnpinRun":         cliapp.ProtoMutation(unpinRunCall(apiClient), unpinRunReport),
 		"RunsService.CompareRuns":      cliapp.ProtoListOutcome(compareRunsCall(apiClient), compareRunsReport, compareExitFromResponse),
 		"RunsService.GetCostReport":    cliapp.ProtoList(costReportCall(apiClient), costReportReport),
-		"RunsService.CheckFreshness": cliapp.ProtoListOutcome(checkFreshnessCall(apiClient), checkFreshnessReport, freshnessExit),
+		"RunsService.CheckFreshness":   cliapp.ProtoListOutcome(checkFreshnessCall(apiClient), checkFreshnessReport, freshnessExit),
 		"freshness-changed": cliapp.ContentAction(func(ctx cliapp.RunContext) error {
 			return runFreshnessChanged(apiClient, ctx.JSON(), ctx.Stdout())
 		}),
@@ -443,6 +443,10 @@ func listRunsCall(apiClient *cliutil.APIClient) func(cliapp.OperationContext) (*
 		if err != nil {
 			return nil, err
 		}
+		pageSize, err := intFlag(ctx, "page-size")
+		if err != nil {
+			return nil, err
+		}
 		cl, err := client(apiClient)
 		if err != nil {
 			return nil, err
@@ -450,7 +454,9 @@ func listRunsCall(apiClient *cliutil.APIClient) func(cliapp.OperationContext) (*
 		resp, err := cl.ListRuns(context.Background(), connect.NewRequest(&runspb.ListRunsRequest{
 			Target: strings.TrimSpace(ctx.Flag("scenario")),
 			Status: strings.TrimSpace(ctx.Flag("status")),
-			Limit:  int32(limit),
+			Limit:  int32(limit), PageSize: int32(pageSize),
+			Cursor:              strings.TrimSpace(ctx.Flag("cursor")),
+			SnapshotFingerprint: strings.TrimSpace(ctx.Flag("snapshot-fingerprint")),
 		}))
 		if err != nil {
 			return nil, &exitErr{code: exitNotComparable, err: err}
@@ -459,9 +465,16 @@ func listRunsCall(apiClient *cliutil.APIClient) func(cliapp.OperationContext) (*
 	}
 }
 
-func listRunsReport(_ cliapp.OperationContext, msg *runspb.ListRunsResponse) cliapp.ListReport {
+func listRunsReport(ctx cliapp.OperationContext, msg *runspb.ListRunsResponse) cliapp.ListReport {
+	pageSummary := []string{}
+	if msg.GetNextCursor() != "" {
+		pageSummary = append(pageSummary, fmt.Sprintf(
+			"Next page: test-genie runs list --scenario %s --status %s --page-size %s --cursor %s --snapshot-fingerprint %s",
+			ctx.Flag("scenario"), ctx.Flag("status"), ctx.Flag("page-size"),
+			msg.GetNextCursor(), msg.GetSnapshotFingerprint()))
+	}
 	if len(msg.GetRuns()) == 0 {
-		return cliapp.ListReport{Summary: []string{"No runs recorded."}}
+		return cliapp.ListReport{Summary: append([]string{"No runs recorded."}, pageSummary...)}
 	}
 	results := make([]string, 0, len(msg.GetRuns()))
 	for _, r := range msg.GetRuns() {
@@ -471,7 +484,9 @@ func listRunsReport(_ cliapp.OperationContext, msg *runspb.ListRunsResponse) cli
 		}
 		results = append(results, fmt.Sprintf("%s  %-11s  %s%s", r.GetRunId(), r.GetStatus(), r.GetStartedAt(), pinMark))
 	}
-	return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d run(s) recorded.", len(results))}, ResultsHeading: "Runs", Results: results}
+	summary := []string{fmt.Sprintf("%d run(s) recorded.", len(results))}
+	summary = append(summary, pageSummary...)
+	return cliapp.ListReport{Summary: summary, ResultsHeading: "Runs", Results: results}
 }
 
 func getRunCall(apiClient *cliutil.APIClient) func(cliapp.OperationContext) (*runspb.GetRunResponse, error) {
@@ -776,6 +791,9 @@ func runList(apiClient *cliutil.APIClient, args []string, w io.Writer) error {
 	scenario := fs.String("scenario", "", "Scenario slug")
 	status := fs.String("status", "", "Filter by status (passed|failed|...)")
 	limit := fs.Int("limit", 0, "Max runs to return (0 = all)")
+	pageSize := fs.Int("page-size", 0, "Bounded page size (1-1000)")
+	cursor := fs.String("cursor", "", "Last run ID returned by the previous page")
+	snapshot := fs.String("snapshot-fingerprint", "", "Snapshot fingerprint returned by the previous page")
 	jsonOut := fs.Bool("json", false, "Emit JSON")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -789,7 +807,8 @@ func runList(apiClient *cliutil.APIClient, args []string, w io.Writer) error {
 		return err
 	}
 	resp, err := cl.ListRuns(context.Background(), connect.NewRequest(&runspb.ListRunsRequest{
-		Target: scen, Status: strings.TrimSpace(*status), Limit: int32(*limit),
+		Target: scen, Status: strings.TrimSpace(*status), Limit: int32(*limit), PageSize: int32(*pageSize),
+		Cursor: strings.TrimSpace(*cursor), SnapshotFingerprint: strings.TrimSpace(*snapshot),
 	}))
 	if err != nil {
 		return &exitErr{code: exitNotComparable, err: err}
@@ -800,6 +819,10 @@ func runList(apiClient *cliutil.APIClient, args []string, w io.Writer) error {
 	runs := resp.Msg.GetRuns()
 	if len(runs) == 0 {
 		fmt.Fprintln(w, "No runs recorded.")
+		if resp.Msg.GetNextCursor() != "" {
+			fmt.Fprintf(w, "Next page: test-genie runs list --scenario %s --status %s --page-size %d --cursor %s --snapshot-fingerprint %s\n",
+				scen, strings.TrimSpace(*status), *pageSize, resp.Msg.GetNextCursor(), resp.Msg.GetSnapshotFingerprint())
+		}
 		return nil
 	}
 	for _, r := range runs {
@@ -808,6 +831,10 @@ func runList(apiClient *cliutil.APIClient, args []string, w io.Writer) error {
 			pinMark = "  [pinned]"
 		}
 		fmt.Fprintf(w, "%s  %-11s  %s%s\n", r.GetRunId(), r.GetStatus(), r.GetStartedAt(), pinMark)
+	}
+	if resp.Msg.GetNextCursor() != "" {
+		fmt.Fprintf(w, "Next page: test-genie runs list --scenario %s --status %s --page-size %d --cursor %s --snapshot-fingerprint %s\n",
+			scen, strings.TrimSpace(*status), *pageSize, resp.Msg.GetNextCursor(), resp.Msg.GetSnapshotFingerprint())
 	}
 	return nil
 }

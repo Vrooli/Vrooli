@@ -206,8 +206,7 @@ function AuditResult({ result }: { result: RunAuditResponse }) {
           : result.outcome === AuditOutcome.FAILED
             ? "failed"
             : "unknown";
-  // UNAVAILABLE (no browser / BAS down) is a degraded environment, not a pass —
-  // warning styling, distinct from a clean N/A skip and from a hard failure.
+  // When the browser is unavailable, keep the degraded environment visible.
   const outcomeClass =
     outcomeKey === "captured"
       ? "border border-app-success/40 bg-app-success/10 text-app-success"

@@ -17,10 +17,10 @@ var ProtoFile = auditv1.File_performance_health_v1_audit_audit_proto
 
 // Module mounts the AuditService backed by the real capture conductor: a
 // readiness-driven tier decision, a profile-mode build controller, and a Connect
-// client to Browser Automation Studio's perf capture. Captures skip cleanly when
-// impossible (no browser / no UI / headless / BAS unreachable).
+// client to Device Control's perf capture. Captures skip cleanly when
+// impossible (no browser / no UI / headless / Device Control unreachable).
 func Module(logger *log.Logger, repoRoot string) module.Module {
-	svc := capture.NewService(capture.NewBASConnectClient(), &capture.CLIBuildController{}).
+	svc := capture.NewService(capture.NewConnectClient(), &capture.CLIBuildController{}).
 		WithFlowResolver(&capture.FileFlowResolver{RepoRoot: repoRoot})
 	tierer := readiness.NewService(readiness.NewCodeFactsClient(repoRoot))
 	handler := NewHandler(svc, tierer, logger)
@@ -44,7 +44,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        auditconnect.AuditServiceRunAuditProcedure,
 		Method:      "POST",
 		Summary:     "Orchestrate a profile-mode perf capture of a scenario",
-		Description: "Restarts the scenario in profile build mode, drives a BAS perf capture on a chosen interaction, and restores the default build — cleanly skipping when capture is impossible (no browser / no UI / headless).",
+		Description: "Restarts the scenario in profile build mode, drives a Device Control perf capture on a chosen interaction, and restores the default build — cleanly skipping when capture is impossible (no browser / no UI / headless).",
 		Category:    "audit",
 		Request:     &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "path": "string", "workflow": "string", "layout_cache_arm": "LayoutCacheArm"}},
 		Response:    &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "outcome": "AuditOutcome", "tier": "CaptureTier", "trace_artifact": "string", "web_vitals_artifact": "string", "reason": "string", "layout_cache_arm": "LayoutCacheArm"}},

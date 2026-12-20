@@ -10,7 +10,7 @@
 //
 // The model is deliberately free of any browser-engine transport detail so the
 // same analysis serves every producer. The ui-health runtime group produces
-// [Evidence] from a Browser Automation Studio (BAS) workflow timeline, while
+// [Evidence] from a Device Control workflow timeline, while
 // generic screenshot/DOM/layout findings are produced by the visual-health
 // analyzer.
 package evidence

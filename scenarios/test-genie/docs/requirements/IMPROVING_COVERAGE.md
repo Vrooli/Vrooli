@@ -79,7 +79,7 @@ test-genie execute <scenario>
 
 # Or, if you only changed one area, you can sync explicitly without a full run
 # of every phase (advanced; uses whatever evidence is already on disk):
-test-genie requirements sync --scenario "browser-automation-studio"
+test-genie requirements sync --scenario "device-control"
 ```
 
 After a full run, the report's **Changes this run** section tells you exactly
@@ -99,10 +99,10 @@ fails. The report names the requirement and its `prd_ref`. To resolve it:
 
 ```bash
 # Human-readable rollup of requirement/OT status:
-vrooli scenario requirements report browser-automation-studio
+vrooli scenario requirements report device-control
 
 # Machine-readable:
-vrooli scenario requirements report browser-automation-studio --format json
+vrooli scenario requirements report device-control --format json
 ```
 
 ## See also

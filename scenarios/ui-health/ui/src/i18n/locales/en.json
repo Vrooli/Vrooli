@@ -3,7 +3,6 @@
   "app": {
     "brand": "UI Health",
     "brandInitials": "UH",
-    "eyebrow": "Operational Console",
     "title": "UI Health"
   },
   "common": {
@@ -15,7 +14,6 @@
   },
   "errorBoundary": {
     "message": "An unexpected error occurred while rendering the page. Try again, or reload if the problem persists.",
-    "retry": "Try again",
     "title": "Something went wrong"
   },
   "errors": {
@@ -48,10 +46,6 @@
   },
   "layout": {
     "bottomNavLabel": "Primary",
-    "closeDrawer": "Close navigation",
-    "drawerLabel": "Navigation drawer",
-    "main": "Main content",
-    "mobileHeaderLabel": "Top bar",
     "nav": {
       "captures": "Captures",
       "dashboard": "Dashboard",
@@ -61,7 +55,6 @@
       "settings": "Settings",
       "validation": "Validation"
     },
-    "openDrawer": "Open navigation",
     "sidebarLabel": "Primary navigation",
     "skipToContent": "Skip to main content"
   },
@@ -213,7 +206,6 @@
     "reindex": {
       "confirm": {
         "accept": "Reindex everything",
-        "backdrop": "Close dialog",
         "cancel": "Cancel",
         "close": "Close dialog",
         "description": "Running reindex with an empty scenario name will scan and write surface records for every scenario. This is safe but may take a while.",

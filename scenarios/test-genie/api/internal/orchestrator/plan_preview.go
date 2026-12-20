@@ -132,7 +132,7 @@ func (o *SuiteOrchestrator) loadExecutionPlanContext(req SuiteExecutionRequest) 
 	}
 	if config != nil {
 		if experience, ok := config.Phases["experience"]; ok {
-			env.ExperienceBASUnavailableEndpoint = experience.BASUnavailableEndpoint
+			env.ExperienceBrowserUnavailableEndpoint = experience.BrowserUnavailableEndpoint
 		}
 		env.UnitAdmission = config.Unit.Admission
 	}

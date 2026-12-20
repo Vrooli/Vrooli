@@ -132,7 +132,12 @@ func (r *CLIRunner) Run(ctx context.Context, scenario, path string) (Result, err
 		if _, lerr := lookup("go"); lerr != nil {
 			return Result{Scenario: scenario, Outcome: OutcomeSkipped, Reason: "go toolchain not found"}, nil
 		}
-		dur, berr := timeBuild(ctx, exec, apiDir, "go", goBuildArgs()...)
+		output, err := os.MkdirTemp("", "perf-health-go-*")
+		if err != nil {
+			return Result{Scenario: scenario, Outcome: OutcomeFailed, Reason: "could not allocate private Go build output: " + err.Error()}, nil
+		}
+		defer os.RemoveAll(output)
+		dur, berr := timeBuild(ctx, exec, apiDir, "go", "build", "-o", output, "./...")
 		timings = append(timings, BuildTiming{
 			Surface:    "go",
 			DurationMs: dur.Milliseconds(),
@@ -168,8 +173,7 @@ func (r *CLIRunner) Run(ctx context.Context, scenario, path string) (Result, err
 
 // benchmarkUI times the UI build, returning (timing, bundleBytes, reason,
 // failed). A nil timing with empty reason means the UI surface was cleanly
-// skipped. bundleBytes is the total size of the production build output dir,
-// measured right after a successful build (0 when no output dir is found).
+// skipped. Only this invocation's staged production bundle counts.
 func (r *CLIRunner) benchmarkUI(ctx context.Context, root string, th thresholds, exec CommandExecutor, lookup CommandLookup) (*BuildTiming, int64, string, bool) {
 	uiDir := detectWorkspaceDir(root)
 	if uiDir == "" {
@@ -183,7 +187,18 @@ func (r *CLIRunner) benchmarkUI(ctx context.Context, root string, th thresholds,
 	if _, lerr := lookup(pm); lerr != nil {
 		return nil, 0, "", false
 	}
-	dur, berr := timeBuild(ctx, exec, uiDir, pm, "run", "build")
+	// Match lifecycle's pnpm_vite staged output contract. The deployed dist/
+	// must stay intact while browser validation reads it, including on failure.
+	output, err := os.MkdirTemp("", "perf-health-ui-*")
+	if err != nil {
+		return nil, 0, "could not allocate private UI build output: " + err.Error(), true
+	}
+	defer os.RemoveAll(output)
+	args := []string{"run", "build"}
+	if pm == "npm" {
+		args = append(args, "--")
+	}
+	dur, berr := timeBuild(ctx, exec, uiDir, pm, append(args, "--outDir", output)...)
 	timing := &BuildTiming{
 		Surface:    "ui",
 		DurationMs: dur.Milliseconds(),
@@ -193,34 +208,29 @@ func (r *CLIRunner) benchmarkUI(ctx context.Context, root string, th thresholds,
 	if berr != nil {
 		return timing, 0, "ui build failed: " + berr.Error(), true
 	}
-	return timing, measureBundleBytes(uiDir), "", false
+	size, err := measureBundleBytes(output)
+	if err != nil {
+		return timing, 0, "could not measure staged UI build: " + err.Error(), true
+	}
+	if size == 0 {
+		return timing, 0, "UI build produced no staged bundle. The build script must honor --outDir.", true
+	}
+	return timing, size, "", false
 }
 
-// measureBundleBytes sums the file sizes under the UI build output dir. Vite's
-// default output is <uiDir>/dist; it falls back to build/ and out/ for other
-// toolchains. Returns 0 when no known output dir exists (cheap stat walk; never
-// fails the benchmark).
-func measureBundleBytes(uiDir string) int64 {
-	for _, name := range []string{"dist", "build", "out"} {
-		dir := filepath.Join(uiDir, name)
-		if !isDir(dir) {
-			continue
+func measureBundleBytes(output string) (int64, error) {
+	var total int64
+	err := filepath.WalkDir(output, func(_ string, d os.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
 		}
-		var total int64
-		_ = filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return nil //nolint:nilerr // best-effort sizing; skip unreadable entries
-			}
-			if info, ierr := d.Info(); ierr == nil {
-				total += info.Size()
-			}
-			return nil
-		})
-		if total > 0 {
-			return total
+		info, err := d.Info()
+		if err == nil {
+			total += info.Size()
 		}
-	}
-	return 0
+		return err
+	})
+	return total, err
 }
 
 func (r *CLIRunner) resolveRoot(scenario, path string) (string, error) {
@@ -249,17 +259,6 @@ func timeBuild(ctx context.Context, run CommandExecutor, dir, name string, args 
 	start := time.Now()
 	err := run(ctx, dir, name, args...)
 	return time.Since(start), err
-}
-
-// goBuildArgs builds `go build -o <tmp> ./...` so the multi-package build does
-// not write binaries into the source tree (matching test-genie's runner).
-func goBuildArgs() []string {
-	tmp, err := os.MkdirTemp("", "perf-health-bench-*")
-	if err != nil {
-		return []string{"build", "./..."}
-	}
-	// Best-effort cleanup is handled by the OS temp reaper; the dir is small.
-	return []string{"build", "-o", tmp, "./..."}
 }
 
 func defaultExec(ctx context.Context, dir, name string, args ...string) error {

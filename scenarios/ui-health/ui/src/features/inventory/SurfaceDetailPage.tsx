@@ -2,10 +2,10 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
-import { Badge } from "../../components/ui/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { CodeBlock } from "../../components/ui/CodeBlock";
-import { EmptyState } from "../../components/ui/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -38,11 +38,11 @@ const PROVENANCE_LABEL_KEY = {
 
 const PROVENANCE_TONE: Record<
   ProvenanceTag,
-  "neutral" | "info" | "success" | "warn" | "error"
+  "neutral" | "info" | "success" | "warning" | "danger"
 > = {
   custom: "info",
   "adopted-unmodified": "success",
-  "adopted-modified": "warn",
+  "adopted-modified": "warning",
   unknown: "neutral",
   unspecified: "neutral",
 };
@@ -77,14 +77,15 @@ export function SurfaceDetailPage() {
         <h2 id="surface-detail-heading" className="text-2xl font-semibold tracking-tight">
           {t(strings.pages.inventory.detail.title)}
         </h2>
-        <EmptyState
-          title={t(strings.pages.inventory.detail.notFound.title)}
-          description={t(strings.pages.inventory.detail.notFound.description, {
-            slot: surfaceId,
-            scenario: "—",
-          })}
-          data-testid={selectors.inventory.detail.notFound}
-        />
+        <div data-testid={selectors.inventory.detail.notFound}>
+          <EmptyState
+            title={t(strings.pages.inventory.detail.notFound.title)}
+            description={t(strings.pages.inventory.detail.notFound.description, {
+              slot: surfaceId,
+              scenario: "—",
+            })}
+          />
+        </div>
       </section>
     );
   }
@@ -130,14 +131,15 @@ export function SurfaceDetailPage() {
       ) : null}
 
       {query_.isSuccess && !surface ? (
-        <EmptyState
-          title={t(strings.pages.inventory.detail.notFound.title)}
-          description={t(strings.pages.inventory.detail.notFound.description, {
-            slot,
-            scenario,
-          })}
-          data-testid={selectors.inventory.detail.notFound}
-        />
+        <div data-testid={selectors.inventory.detail.notFound}>
+          <EmptyState
+            title={t(strings.pages.inventory.detail.notFound.title)}
+            description={t(strings.pages.inventory.detail.notFound.description, {
+              slot,
+              scenario,
+            })}
+          />
+        </div>
       ) : null}
 
       {surface ? (

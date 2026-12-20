@@ -41,6 +41,7 @@ below is provider-delegated and declares a maturity ladder; every phase's
 | `event-capture-conformance` | vrooli-events | 1 | provider-delegated | `scenarios/test-genie/docs/phases/event-capture-conformance/README.md` |
 | `fault-injection` | test-genie | 1 | test-genie-native (validation-provider) | `scenarios/data-backup-manager/docs/reference/support-matrix.md` |
 | `go-code-graph` | go-code-graph | 1 | provider-delegated | `scenarios/test-genie/docs/phases/architecture/README.md` |
+| `launch-video-media` | prompt-manager | 1 | provider-delegated | `scenarios/prompt-manager/docs/test-genie-launch-video-media.md` |
 | `measures` | measures-health | 5 | provider-delegated | `scenarios/test-genie/docs/phases/measures/README.md` |
 | `model-eval` | ai-gateway | 1 | provider-delegated | `scenarios/ai-gateway/docs/operations/model-eval.md` |
 | `monetization-conformance` | landing-page-business-suite | 1 | provider-delegated | `scenarios/test-genie/docs/phases/monetization-conformance/README.md` |

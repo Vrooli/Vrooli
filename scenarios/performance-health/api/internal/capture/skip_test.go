@@ -8,21 +8,21 @@ import (
 	"performance-health/internal/readiness"
 )
 
-// basResult is one scripted CapturePerf return for seqBAS.
-type basResult struct {
+// browserResult is one scripted CapturePerf return for seqBrowser.
+type browserResult struct {
 	art Artifacts
 	err error
 }
 
-// seqBAS is a BASClient fake that returns a scripted sequence of results, one
+// seqBrowser is a BrowserClient fake that returns a scripted sequence of results, one
 // per CapturePerf call, so retry behaviour is testable. The last result is
 // repeated if calls exceed the script.
-type seqBAS struct {
-	results []basResult
+type seqBrowser struct {
+	results []browserResult
 	calls   int
 }
 
-func (s *seqBAS) CapturePerf(context.Context, string, string) (Artifacts, error) {
+func (s *seqBrowser) CapturePerf(context.Context, string, string) (Artifacts, error) {
 	i := s.calls
 	s.calls++
 	if i >= len(s.results) {
@@ -35,7 +35,7 @@ func (s *seqBAS) CapturePerf(context.Context, string, string) (Artifacts, error)
 // [REQ:PH-CAPTURE-003] Capture cleanly SKIPS (never errors) when the scenario
 // has no UI surface, mirroring the Lighthouse silent-skip.
 func TestOrchestrateSkipsNoUI(t *testing.T) {
-	svc := NewService(fakeBAS{}, &fakeBuild{})
+	svc := NewService(fakeBrowser{}, &fakeBuild{})
 	res, err := svc.Orchestrate(context.Background(), "demo", "", readiness.TierNone)
 	if err != nil {
 		t.Fatalf("Orchestrate should not error on skip: %v", err)
@@ -52,12 +52,12 @@ func fastRetry(s *Service) *Service {
 	return s
 }
 
-// [REQ:PH-CAPTURE-007] When BAS is reachable and explicitly reports no browser,
+// [REQ:PH-CAPTURE-007] When Device Control is reachable and explicitly reports no browser,
 // the capture is UNAVAILABLE — distinct from a clean N/A skip — so a degraded
 // headless run is not read as success.
 func TestOrchestrateUnavailableNoBrowser(t *testing.T) {
 	svc := fastRetry(NewService(
-		fakeBAS{artifacts: Artifacts{Unavailable: true, UnavailableReason: "no browser available"}},
+		fakeBrowser{artifacts: Artifacts{Unavailable: true, UnavailableReason: "no browser available"}},
 		&fakeBuild{uiURL: "http://localhost:3000"},
 	))
 	res, err := svc.Orchestrate(context.Background(), "demo", "", readiness.Tier0)
@@ -65,17 +65,17 @@ func TestOrchestrateUnavailableNoBrowser(t *testing.T) {
 		t.Fatalf("Orchestrate: %v", err)
 	}
 	if res.Outcome != OutcomeUnavailable {
-		t.Fatalf("expected UNAVAILABLE when BAS reports no browser, got %#v", res)
+		t.Fatalf("expected UNAVAILABLE when Device Control reports no browser, got %#v", res)
 	}
 }
 
-// [REQ:PH-CAPTURE-007] When BAS is reachable, the browser ran, but no trace was
+// [REQ:PH-CAPTURE-007] When Device Control is reachable, the browser ran, but no trace was
 // finalized (a transient capture failure — no no-browser signal), the capture
 // is a retryable FAILED, NOT a "no browser" UNAVAILABLE. This is the honesty
-// guarantee: a busy-BAS hiccup must not read as a headless environment.
+// guarantee: a temporary browser failure must not read as a headless environment.
 func TestOrchestrateTransientCaptureFailureIsFailedNotNoBrowser(t *testing.T) {
 	svc := fastRetry(NewService(
-		fakeBAS{artifacts: Artifacts{Unavailable: true, UnavailableReason: "the browser session did not finalize a performance trace this run (capture failed)"}},
+		fakeBrowser{artifacts: Artifacts{Unavailable: true, UnavailableReason: "the browser session did not finalize a performance trace this run (capture failed)"}},
 		&fakeBuild{uiURL: "http://localhost:3000"},
 	))
 	res, err := svc.Orchestrate(context.Background(), "demo", "", readiness.Tier0)
@@ -87,10 +87,10 @@ func TestOrchestrateTransientCaptureFailureIsFailedNotNoBrowser(t *testing.T) {
 	}
 }
 
-// [REQ:PH-CAPTURE-007] An ErrCaptureUnavailable from the BAS client (BAS
+// [REQ:PH-CAPTURE-007] An ErrCaptureUnavailable from the Device Control client (Device Control
 // unreachable) yields UNAVAILABLE, not FAILED and not SKIPPED.
-func TestOrchestrateUnavailableBASUnreachable(t *testing.T) {
-	svc := fastRetry(NewService(fakeBAS{err: ErrCaptureUnavailable}, &fakeBuild{uiURL: "http://localhost:3000"}))
+func TestOrchestrateUnavailableBrowserUnreachable(t *testing.T) {
+	svc := fastRetry(NewService(fakeBrowser{err: ErrCaptureUnavailable}, &fakeBuild{uiURL: "http://localhost:3000"}))
 	res, err := svc.Orchestrate(context.Background(), "demo", "", readiness.Tier0)
 	if err != nil {
 		t.Fatalf("Orchestrate: %v", err)
@@ -104,7 +104,7 @@ func TestOrchestrateUnavailableBASUnreachable(t *testing.T) {
 // succeeds on a retry yields CAPTURED — the bounded retry recovers a capture
 // that was a casualty of concurrent capture load.
 func TestOrchestrateRetryRecoversTransientFailure(t *testing.T) {
-	seq := &seqBAS{results: []basResult{
+	seq := &seqBrowser{results: []browserResult{
 		{art: Artifacts{Unavailable: true, UnavailableReason: "capture failed (transient)"}},
 		{art: Artifacts{TraceArtifact: "/runs/performance.json"}},
 	}}
@@ -124,7 +124,7 @@ func TestOrchestrateRetryRecoversTransientFailure(t *testing.T) {
 // [REQ:PH-CAPTURE-007] A definitive no-browser result is NOT retried — retrying
 // cannot grow a browser, so the capture stops after a single attempt.
 func TestOrchestrateNoBrowserDoesNotRetry(t *testing.T) {
-	seq := &seqBAS{results: []basResult{
+	seq := &seqBrowser{results: []browserResult{
 		{art: Artifacts{Unavailable: true, UnavailableReason: "no browser available"}},
 	}}
 	svc := fastRetry(NewService(seq, &fakeBuild{uiURL: "http://localhost:3000"}))

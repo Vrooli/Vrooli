@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
+	"net/http"
 	"strings"
 	"sync"
 
@@ -15,13 +15,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/cli-core/cliutil"
 
+	"github.com/vrooli/api-core/workflows"
 	"workflow-health/internal/artifacts"
 	"workflow-health/internal/execution"
 	internalvalidation "workflow-health/internal/validation"
 	workflowrun "workflow-health/internal/validationrun"
-	"workflow-health/internal/workflows"
 
-	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/metrics"
 	"github.com/vrooli/maturity-go/assessment"
 	"github.com/vrooli/maturity-go/autofix"
@@ -30,16 +30,17 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-const basScenario = "browser-automation-studio"
+const deviceControlScenario = "device-control"
 
 type Deps struct {
-	Logger         *log.Logger
-	Engine         *internalvalidation.Engine
-	MaturitySpec   *assessment.Spec
-	RepoRoot       string
-	Environment    *commonv1.CaptureEnvironment
-	BASClient      execution.BASClient
-	BASURLResolver interface {
+	Logger             *log.Logger
+	Engine             *internalvalidation.Engine
+	MaturitySpec       *assessment.Spec
+	RepoRoot           string
+	Environment        *commonv1.CaptureEnvironment
+	BrowserClient      execution.BrowserClient
+	Seeds              execution.SeedCoordinator
+	BrowserURLResolver interface {
 		ResolveScenarioURLDefault(context.Context, string) (string, error)
 	}
 	Ledger               workflowrun.Repository
@@ -185,18 +186,19 @@ func (h *connectHandler) run(ctx context.Context, scenario, path string, opts ex
 			return providerReport{}, err
 		}
 		if opts.Selector.CasesProvided {
-			if _, err := execution.ValidateCaseSelection(report.Catalog, opts.Selector.CasePaths); err != nil {
+			if _, err := opts.Selector.Validate(report.Catalog); err != nil {
 				return providerReport{}, err
 			}
 		}
 		return providerReport{Scenario: report.Scenario, Findings: report.Findings, Catalog: report.Catalog}, nil
 	}
-	client, err := h.basClient(ctx, opts.BASVariant)
+	client, err := h.browserClient(ctx, opts.BrowserVariant)
 	if err != nil {
 		return providerReport{}, err
 	}
 	svc := execution.NewService(client)
 	svc.Validator = h.deps.Engine
+	svc.Seeds = h.deps.Seeds
 	report, err := svc.RunScenario(ctx, scenario, path, opts)
 	if err != nil {
 		return providerReport{}, err
@@ -211,67 +213,54 @@ func (h *connectHandler) run(ctx context.Context, scenario, path string, opts ex
 	}, nil
 }
 
-func browserAutomationStudioAddress(variant string) (string, error) {
+func deviceControlAddress(variant string) (string, error) {
 	variant = strings.TrimSpace(variant)
 	if variant == "" {
-		return basScenario, nil
+		return deviceControlScenario, nil
 	}
-	address := basScenario + "@" + variant
+	address := deviceControlScenario + "@" + variant
 	node, scenario, parsedVariant, err := cliutil.SplitAddress(address)
-	expected := basScenario + "@" + strings.ToLower(variant)
+	expected := deviceControlScenario + "@" + strings.ToLower(variant)
 	if strings.EqualFold(variant, cliutil.DefaultVariant) {
-		expected = basScenario
+		expected = deviceControlScenario
 	}
-	if err != nil || node != "" || scenario != basScenario || parsedVariant == "" || cliutil.InstanceSlug(scenario, parsedVariant) != expected {
-		return "", fmt.Errorf("invalid %s instance variant %q", basScenario, variant)
+	if err != nil || node != "" || scenario != deviceControlScenario || parsedVariant == "" || cliutil.InstanceSlug(scenario, parsedVariant) != expected {
+		return "", fmt.Errorf("invalid %s instance variant %q", deviceControlScenario, variant)
 	}
 	return cliutil.InstanceSlug(scenario, parsedVariant), nil
 }
 
-func (h *connectHandler) basClient(ctx context.Context, variant string) (execution.BASClient, error) {
-	clientForBase := func(base string) (execution.BASClient, error) {
-		client, err := execution.NewConnectClient(base, nil)
-		if err != nil {
-			return nil, fmt.Errorf("invalid Browser Automation Studio API base: %w", err)
-		}
-		return client, nil
+func (h *connectHandler) browserClient(ctx context.Context, variant string) (execution.BrowserClient, error) {
+	variant = strings.TrimSpace(variant)
+	if variant == "" && h.deps.BrowserClient != nil {
+		return h.deps.BrowserClient, nil
 	}
-	if strings.TrimSpace(variant) != "" {
-		address, err := browserAutomationStudioAddress(variant)
-		if err != nil {
-			return nil, err
-		}
-		resolve := h.deps.BASURLResolver
-		if resolve == nil {
-			resolve = scenarioURLResolver{}
-		}
-		base, err := resolve.ResolveScenarioURLDefault(ctx, address)
+	address, err := deviceControlAddress(variant)
+	if err != nil {
+		return nil, err
+	}
+	// An explicitly injected owner supplies an endpoint for isolated fixtures.
+	// Production uses the authenticated local listener with no TCP fallback.
+	if resolver := h.deps.BrowserURLResolver; resolver != nil {
+		base, err := resolver.ResolveScenarioURLDefault(ctx, address)
 		if err != nil {
 			return nil, fmt.Errorf("resolve %s URL for workflow execution: %w", address, err)
 		}
-		return clientForBase(base)
+		return execution.NewConnectClient(base, nil)
 	}
-	if h.deps.BASClient != nil {
-		return h.deps.BASClient, nil
+	transport := localhttp.NewScenarioTransport(deviceControlScenario, false)
+	if variant != "" {
+		transport = localhttp.NewTransport(address, false)
 	}
-	if base := strings.TrimSpace(os.Getenv("BROWSER_AUTOMATION_STUDIO_API_BASE")); base != "" {
-		return clientForBase(base)
-	}
-	base, err := discovery.ResolveScenarioURLDefault(ctx, basScenario)
-	if err != nil {
-		return nil, fmt.Errorf("resolve %s URL for workflow execution: %w", basScenario, err)
-	}
-	return clientForBase(base)
-}
-
-type scenarioURLResolver struct{}
-
-func (scenarioURLResolver) ResolveScenarioURLDefault(ctx context.Context, scenario string) (string, error) {
-	return discovery.ResolveScenarioURLDefault(ctx, scenario)
+	return execution.NewConnectClient(localhttp.BaseURL, &http.Client{Transport: transport})
 }
 
 func validationStatusOptions(report providerReport) []assessment.ValidationResponseOption {
-	status := assessment.ObservedValidationStatus(report.Summary.Failed > 0, report.Summary.NotEvaluated > 0 || report.Summary.Refused > 0)
+	summary := report.Summary
+	// A canceled run can stop between cases, before the next case has a
+	// receipt. Every selection needs proof of completion to pass.
+	incomplete := summary.NotEvaluated > 0 || summary.Refused > 0 || summary.Passed < summary.Selected
+	status := assessment.ObservedValidationStatus(summary.Failed > 0, incomplete)
 	if status != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED {
 		return []assessment.ValidationResponseOption{assessment.WithValidationStatus(status)}
 	}

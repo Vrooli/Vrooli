@@ -385,17 +385,16 @@ an actionable diff showing exactly which entries diverged.
 
 | Seam | Declaration | Production wiring | Test substitution | Purpose |
 |---|---|---|---|---|
-| `SeedCoordinator` | `api/internal/execution/seed_isolation.go` | `NewService` constructs `NewSeedIsolation`; its discovered generated Test Genie client uses `SeedService` | `seed_isolation_test.go` private Connect owner | Acquire one seeded paired lease, forward seed-owned values, observe owner loss, and retain cleanup counters. |
+| `SeedCoordinator` | `api/internal/execution/native_seed.go` | Validation handlers inject the native Workflow Health coordinator backed by the process owner | `native_seed_test.go` routing owner | Apply seeds against a paired routed lease, pass seed values to BAS, and recover exact leases after restart. |
 
-`SeedLease` carries the existing isolation lifecycle plus seed values; it does
-not provision resources or execute scripts locally. Declared seeds select this
-owner before the ordinary empty-lease path. A seed declaration is an execution
-dependency even for a read-only observer: failed acquisition or invalid seed
-proof refuses the asset before any BAS call. The 10-second GetSeed monitor
-renews Test Genie's 60-second consumer lease; process loss therefore stops
-renewal and lets the owner retire exact backing. Unseeded cases retain the existing
-routing coordinator. Electron-bound seeded execution refuses until a seed owner
-can prove that exact target; it never falls back to a fleet instance. Explicit
+`SeedLease` carries the routed isolation lifecycle plus the seed state values.
+Workflow Health runs the seed through its native seed worker and persists each
+active target lease in private owner state. Startup recovery clears that exact
+lease before retiring its state and backing. A seed declaration is an execution
+dependency even for a read-only observer: failed acquisition refuses the asset
+before any BAS call. Unseeded cases retain the existing routing coordinator.
+Electron-bound seeded execution refuses until a seed owner can prove that exact
+target; it never falls back to a fleet instance. Explicit
 inputs cannot replace seed-owned values. Tokens stay in memory and are omitted
 from public validation evidence. Setup/clear retries retain the same request
 identity or token and re-resolve discovery; owner loss fails the running case.

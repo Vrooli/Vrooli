@@ -90,7 +90,7 @@ polling loops.
 | RPC group | Methods | Contract |
 | --- | --- | --- |
 | Lifecycle | `StartRun`, `FollowRun`, `WaitRun`, `AbortRun`, `GetRunStatus` | The server owns execution. A client disconnect only detaches. Terminal `WaitRun` projects the same persisted snapshot as `GetRun`. |
-| History/retention | `ListRuns`, `GetRun`, `DeleteRun`, `PinRun`, `UnpinRun`, `FindRun` | Run IDs are durable; owner-scoped pins are idempotent and protect retained evidence. |
+| History/retention | `ListRuns`, `ListDeletedRuns`, `GetRun`, `DeleteRun`, `PinRun`, `UnpinRun`, `FindRun` | `ListRuns` contains retained evidence only. `ListDeletedRuns` pages durable ID/reason/status/time pointers separately; active owner-scoped pins are idempotent and protect retained evidence. |
 | Comparison | `CompareRuns`, `CompareRunVisuals` | Joins immutable phase keys from each run's captured descriptor snapshot and returns typed comparability reasons. Visual deltas are advisory. |
 | Evidence | `ListRunArtifacts`, `GetRunArtifact`, `GetRunFindings` | Returns path-free typed metadata and opaque run-scoped IDs. Artifact bytes stream only through the validated opaque HTTP route. |
 | Compatibility | `GetPhaseArtifact`, `ListRunVideos`, `ListRunVisuals` | Retained for older callers; new consumers use the typed artifact catalog and never filter by producer phase. The legacy relative-path artifact HTTP route has been removed. |
@@ -100,6 +100,23 @@ snapshot, the planning-time descriptor snapshot, and the runtime evidence
 catalog. Each carries schema/digest metadata. Missing legacy fields, digest
 failure, corrupt snapshots, or absent bytes produce explicit degraded/errors;
 they are never converted into an empty successful run.
+
+Completed retention-policy cleanup and explicit `DeleteRun` leave a minimal
+owner lifecycle pointer in the execution repository's indexed SQLite journal:
+stable run ID, reason, pre-deletion status, and deletion time. The pointer does
+not retain run results or artifacts. The journal records intent before cleanup;
+the next lifecycle operation completes interrupted rows. Existing
+JSON tombstones are imported idempotently before removal from their legacy
+location, without maintaining two production registries.
+
+`ListDeletedRuns` uses bounded snapshot-pinned keyset pagination over the
+journal's run-ID and status indexes. Its snapshot fingerprint includes the
+scope generation and normalized status filter; any concurrent deletion makes
+continuation fail with `FailedPrecondition`. A pending deletion fails closed
+until recovery finishes. With no status filter it returns full owner history;
+callers may provide statuses to narrow a page set. Legacy tombstones without a
+recorded reason or status report `unknown`. This history is lifecycle evidence
+and does not imply that a run was resolved.
 
 The opaque byte route is:
 
@@ -231,7 +248,7 @@ location.
     },
     {
       "name": "workflow",
-      "description": "Delegates BAS workflow validation and safe execution to workflow-health.",
+      "description": "Delegates browser workflow validation and safe execution to workflow-health.",
       "optional": false,
       "estimatedDurationSeconds": 900,
       "timeoutSeconds": 900,
@@ -589,7 +606,7 @@ Returns the provider-backed phase catalog with descriptions and configuration.
     {
       "name": "workflow",
       "optional": false,
-      "description": "Delegates BAS workflow validation and safe execution to workflow-health.",
+      "description": "Delegates browser workflow validation and safe execution to workflow-health.",
       "source": "validation-provider",
       "defaultTimeoutSeconds": 900
     }

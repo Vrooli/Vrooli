@@ -941,13 +941,17 @@ func TestValidateDesignKitRequiresSpecTokensAndStateContract(t *testing.T) {
 	if err := os.MkdirAll(adapterDir, 0o755); err != nil {
 		t.Fatalf("mkdir adapter: %v", err)
 	}
-	writeTestFile(t, filepath.Join(kitDir, "metadata.json"), `{
+	writeTestFile(t, filepath.Join(kitDir, "kit.json"), `{
   "id": "demo-kit",
   "name": "Demo Kit",
   "version": "0.1.0",
+  "extends": "_base",
+  "default": false,
+  "feel": [], "aesthetics": [], "density": "balanced", "modes": ["light"],
+  "type": "ui", "radius": "subtle", "motion": "standard", "imagery": "none", "avoid": [],
   "adapters": {
     "react-vite-tailwind": {
-      "path": "adapters/react-vite-tailwind"
+      "path": "adapters/react-vite-tailwind", "supports": ["templates/scenarios/react-vite"]
     }
   }
 }`)
@@ -989,17 +993,24 @@ tokens:
 
 func TestResolveAndCopyDesignAssets(t *testing.T) {
 	repoRoot := t.TempDir()
+	schema, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", ".vrooli", "schemas", "design-kit.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, filepath.Join(repoRoot, ".vrooli", "schemas", "design-kit.schema.json"), string(schema))
 	kitDir := filepath.Join(repoRoot, "templates", "design", "demo-kit")
 	adapterDir := filepath.Join(kitDir, "adapters", "react-vite-tailwind")
 	if err := os.MkdirAll(adapterDir, 0o755); err != nil {
 		t.Fatalf("mkdir adapter: %v", err)
 	}
-	writeTestFile(t, filepath.Join(kitDir, "metadata.json"), `{
+	writeTestFile(t, filepath.Join(kitDir, "kit.json"), `{
   "id": "demo-kit",
   "name": "Demo Kit",
   "version": "0.1.0",
-  "inherits": "_base",
+  "extends": "_base",
   "default": true,
+  "feel": [], "aesthetics": [], "density": "balanced", "modes": ["light"],
+  "type": "ui", "radius": "subtle", "motion": "standard", "imagery": "none", "avoid": [],
   "adapters": {
     "react-vite-tailwind": {
       "path": "adapters/react-vite-tailwind",
@@ -1100,7 +1111,7 @@ Generated UI must describe pending, success, failure, and retry transitions.
 func TestLoadDesignKitsSkipsReservedBaseVocabulary(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "templates", "design", "_base", "tokens.css"), ":root {}\n")
-	writeTestFile(t, filepath.Join(root, "templates", "design", "demo", "metadata.json"), `{"id":"demo","name":"Demo","version":"1"}`)
+	writeTestFile(t, filepath.Join(root, "templates", "design", "demo", "kit.json"), `{"id":"demo","name":"Demo","version":"1"}`)
 
 	kits, err := loadDesignKits(root)
 	if err != nil {

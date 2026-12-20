@@ -1,8 +1,8 @@
 # Experience Phase
 
-The `experience` phase is the single Test Genie verdict for a scenario's served UI. `ui-health` owns this phase and evaluates static UI contracts, runtime render and interaction evidence, and the shared artifact-backed visual/layout evaluator. Experience Manager separately validates authored `scenario-experience-spec/v1` contracts through `experience-contract`; it does not create a second served-UI verdict. It runs in **execution mode** (`IncludeExecution: true`) and produces one consolidated report covering: `ui/manifest.json` bindings + slot directories + overlay rules; static UI-interop rules; net-new UI standards (i18n parity, design-token/no-raw-hex, a gating axe harness, PWA/viewport, tsconfig-strict, eslint stability); UI-bundle freshness (the canonical content-hash engine — a stale bundle gates); and a **BAS-driven runtime render + iframe-bridge handshake** group. The runtime group absorbed the retired native `smoke` phase.
+The `experience` phase is the single Test Genie verdict for a scenario's served UI. `ui-health` owns this phase and evaluates static UI contracts, runtime render and interaction evidence, and the shared artifact-backed visual/layout evaluator. Experience Manager separately validates authored `scenario-experience-spec/v1` contracts through `experience-contract`; it does not create a second served-UI verdict. It runs in **execution mode** (`IncludeExecution: true`) and produces one consolidated report covering: `ui/manifest.json` bindings + slot directories + overlay rules; static UI-interop rules; net-new UI standards (i18n parity, design-token/no-raw-hex, a gating axe harness, PWA/viewport, tsconfig-strict, eslint stability); UI-bundle freshness (the canonical content-hash engine — a stale bundle gates); and a **Device Control runtime render + iframe-bridge handshake** group. The runtime group absorbed the retired native `smoke` phase.
 
-The phase declares `NeedsUI: true` and `RequiredResources: [browser-automation-studio]`. Runtime evidence has three explicit states: evaluated, skipped/unavailable, and evidence-incomplete. A missing browser or incomplete runtime evidence is `not-evaluated`, which never passes. An unavailable BAS/UI is an infrastructure condition rather than a source defect, but it returns `NOT_EVALUATED` (never a pass); static-only runs likewise report `runtime_not_evaluated_static_only`. A runtime maturity rung can advance only when every configured viewport has downloadable screenshot, DOM, layout, viewport provenance, and handshake/interaction evidence.
+Test Genie checks that the target has a UI. UI Health owns the Device Control dependency and checks browser availability when it captures runtime evidence. An unreachable browser, unavailable UI or incomplete evidence yields `NOT_EVALUATED` unless a real defect takes precedence. Static-only runs report `runtime_not_evaluated_static_only`. A runtime maturity rung can advance only when every configured viewport has downloadable screenshot, DOM, layout, viewport provenance and handshake or interaction evidence.
 
 When the selected `experience` phase is not evaluated and no phase reports a real defect, Test Genie persists the suite verdict `NOT_EVALUATED`. Its `success` field is false and the command exits non-zero. This verdict also takes precedence over `PARTIAL` when another required phase is skipped or unavailable; a real failing phase takes precedence over both and keeps the suite verdict `FAIL`.
 
@@ -51,7 +51,7 @@ Each finding caps the capability it names at the rung below its impact; only ERR
 - **Manifest-contract findings** → repair `ui/manifest.json` and `service.json`: declare a known `template`, fix contract kind/schema, populate slots and overlays, and align slot directories on the filesystem. Some (`slot_dir_missing`, `slot_parent_dir_missing`) have implemented safe fixers.
 - **Interop findings** → adopt the relative Vite base, router basename, proxy-preserved API base, iframe bridge, and frame-ancestor helmet; remove hardcoded localhost. `interop_h_screen` and `interop_protective_comments` have safe fixers.
 - **Freshness findings** → rebuild the UI bundle so its content hash matches source (`freshness_ui_bundle_stale` gates); a stale bundle means the running UI does not reflect committed code.
-- **Runtime-render findings** → fix the live render: repair the iframe handshake, clear console/network/page errors, resolve visual defects (blank pixels, broken assets, viewport overflow, unsafe edge tap zones), and restore any missing artifact channel before claiming a visual pass. `runtime_bas_execution_failed` means BAS itself failed before the handshake; its message includes the BAS execution ID and causal error, which should be inspected in the execution timeline rather than misdiagnosed as a scenario bridge timeout.
+- **Runtime-render findings** → fix the live render: repair the iframe handshake, clear console/network/page errors, resolve visual defects (blank pixels, broken assets, viewport overflow, unsafe edge tap zones), and restore any missing artifact channel before claiming a visual pass. `runtime_bas_execution_failed` means Device Control itself failed before the handshake; its message includes the Device Control execution ID and causal error, which should be inspected in the execution timeline rather than misdiagnosed as a scenario bridge timeout.
 - **Project-standards findings** → restore i18n locale parity, replace raw hex with design tokens, add the required axe dependency, canonical helper, and baseline harness test, enable strict tsconfig, and satisfy React-stability lint. Several (i18n parity, tsconfig-strict) have implemented mechanical fixers. The harness is a static gate for UI scenarios; live browser unavailability is `not-evaluated`, never a static pass.
 - **PWA findings** → complete install metadata, launch scope, service-worker offline fallback, and optional platform fields to climb toward native readiness.
 
@@ -60,7 +60,7 @@ Each finding caps the capability it names at the rung below its impact; only ERR
 ```bash
 # See the current rung, gaps, and next move for every capability:
 ui-health validate scenario <scenario>
-ui-health validate scenario <scenario> --static-only   # static groups only, no BAS
+ui-health validate scenario <scenario> --static-only   # static groups only, no Device Control
 
 # Or drive it through Test Genie and read the per-phase scorecard:
 vrooli scenario test <scenario> --phases experience
@@ -69,13 +69,13 @@ test-genie runs findings --scenario <scenario>
 
 ## How It Runs
 
-Test Genie calls the `ui-health` provider through `scenario-validation/v1.ScenarioValidationService.ValidateScenario` with `include_execution: true`. The provider runs its static groups always; when execution is requested and the scenario has a UI, it resolves the running UI via discovery and drives BAS for the render + handshake check, then returns shared `status` plus `assessment.findings`.
+Test Genie calls the `ui-health` provider through `scenario-validation/v1.ScenarioValidationService.ValidateScenario` with `include_execution: true`. The provider runs its static groups always; when execution is requested and the scenario has a UI, it resolves the running UI via discovery and drives Device Control for the render + handshake check, then returns shared `status` plus `assessment.findings`.
 
 Equivalent human operator flow:
 
 ```bash
 ui-health validate scenario <scenario>            # full report (static + runtime)
-ui-health validate scenario <scenario> --static-only   # static groups only, no BAS
+ui-health validate scenario <scenario> --static-only   # static groups only, no Device Control
 ```
 
 ## Opt-Out

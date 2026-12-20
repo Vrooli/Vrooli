@@ -24,7 +24,7 @@ func TestSearchWorkflowsReturnsTypedLeaves(t *testing.T) {
     "execution_mode": "observer",
     "labels": { "intent": "create project", "reset": "none" }
   },
-  "nodes": []
+  "nodes": [{"id":"wait","action":{"type":"ACTION_TYPE_WAIT","wait":{}}}]
 }`)
 	writeWorkflowJSON(t, filepath.Join(target, "bas", "cases", "prove-project.json"), `{
   "metadata": {

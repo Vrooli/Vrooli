@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { configureTestProviders } from "@vrooli/api-base/testing";
+import { configureTestProviders, installConsoleGuard} from "@vrooli/api-base/testing";
 import { Providers } from "./app/providers";
 
 configureTestProviders((children) => createElement(Providers, null, children));
@@ -32,38 +32,16 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, vi } from "vitest";
 import { i18n } from "./i18n";
 
-let consoleError: ReturnType<typeof vi.spyOn>;
-let consoleWarn: ReturnType<typeof vi.spyOn>;
+let finishConsoleGuard: () => void;
 
 beforeEach(async () => {
   window.localStorage.clear();
   await i18n.changeLanguage("cimode");
-  consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-  consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  finishConsoleGuard = installConsoleGuard();
 });
 
 afterEach(() => {
-  // jsdom 25 reports the RCL @layer token sheet as a parser error. Keep the
-  // strict console guard for application errors and other CSS diagnostics.
-  const isJSDOMStylesheetParserLimitation = (args: unknown[]) => {
-    const diagnostic = args.map(String).join("\n");
-    return (
-      diagnostic.includes("Could not parse CSS stylesheet") &&
-      diagnostic.includes("jsdom/lib/jsdom/living/helpers/stylesheets.js")
-    );
-  };
-  const errorCalls = consoleError.mock.calls.filter((args) => !isJSDOMStylesheetParserLimitation(args));
-  const warnCalls = consoleWarn.mock.calls;
-  consoleError.mockRestore();
-  consoleWarn.mockRestore();
-
-  if (errorCalls.length > 0 || warnCalls.length > 0) {
-    const formatted = [
-      ...errorCalls.map((args) => `console.error: ${args.map(String).join(" ")}`),
-      ...warnCalls.map((args) => `console.warn: ${args.map(String).join(" ")}`),
-    ].join("\n");
-    throw new Error(`Unexpected console output during test:\n${formatted}`);
-  }
+  finishConsoleGuard();
 });
 
 // Process-wide spy by intent — axe-core probes canvas during every a11y

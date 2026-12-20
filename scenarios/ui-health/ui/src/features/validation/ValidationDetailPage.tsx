@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Info, Loader2, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 
-import { Badge } from "../../components/ui/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
-import { EmptyState } from "../../components/ui/EmptyState";
-import { StatusPill } from "../../components/ui/StatusPill";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -24,9 +24,9 @@ import {
 
 type SeverityFilter = "all" | "error" | "warning" | "info";
 
-const SEVERITY_TONE: Record<FindingSeverity, "error" | "warn" | "info" | "neutral"> = {
-  error: "error",
-  warning: "warn",
+const SEVERITY_TONE: Record<FindingSeverity, "danger" | "warning" | "info" | "neutral"> = {
+  error: "danger",
+  warning: "warning",
   info: "info",
   unspecified: "neutral",
 };
@@ -94,15 +94,19 @@ export function ValidationDetailPage() {
             {scenarioId}
           </h2>
           {result ? (
-            <StatusPill
+            <StatusBadge
               data-testid={selectors.validation.detail.statusBadge}
-              status={result.passed ? "ok" : "error"}
-              label={
-                result.passed
-                  ? t(strings.pages.validation.status.passed)
-                  : t(strings.pages.validation.status.failed)
-              }
-            />
+              tone={result.passed ? "success" : "danger"}
+            >
+              {result.passed ? (
+                <CheckCircle2 aria-hidden className="h-3.5 w-3.5" />
+              ) : (
+                <XCircle aria-hidden className="h-3.5 w-3.5" />
+              )}
+              {result.passed
+                ? t(strings.pages.validation.status.passed)
+                : t(strings.pages.validation.status.failed)}
+            </StatusBadge>
           ) : null}
           <Button
             variant="secondary"
@@ -156,13 +160,13 @@ export function ValidationDetailPage() {
               >
                 <SummaryStat
                   icon={XCircle}
-                  tone="error"
+                  tone="danger"
                   label={t(strings.pages.validation.summary.errors)}
                   value={result.summary.errors}
                 />
                 <SummaryStat
                   icon={Info}
-                  tone="warn"
+                  tone="warning"
                   label={t(strings.pages.validation.summary.warnings)}
                   value={result.summary.warnings}
                 />
@@ -212,14 +216,15 @@ export function ValidationDetailPage() {
                 ))}
               </fieldset>
               {result.findings.length === 0 ? (
-                <EmptyState
-                  icon={CheckCircle2}
-                  title={t(strings.pages.validation.findings.empty)}
-                  data-testid={selectors.validation.detail.empty}
-                />
+                <div data-testid={selectors.validation.detail.empty}>
+                  <EmptyState
+                    icon={<CheckCircle2 aria-hidden className="h-6 w-6" />}
+                    title={t(strings.pages.validation.findings.empty)}
+                  />
+                </div>
               ) : filtered.length === 0 ? (
                 <EmptyState
-                  icon={ShieldCheck}
+                  icon={<ShieldCheck aria-hidden className="h-6 w-6" />}
                   title={t(strings.pages.validation.findings.noneForFilter)}
                 />
               ) : (
@@ -290,14 +295,14 @@ function SummaryStat({
   value,
 }: {
   icon: typeof XCircle;
-  tone: "error" | "warn" | "info";
+  tone: "danger" | "warning" | "info";
   label: string;
   value: number;
 }) {
   const toneClass =
-    tone === "error"
+    tone === "danger"
       ? "text-app-danger"
-      : tone === "warn"
+      : tone === "warning"
       ? "text-app-warning"
       : "text-app-info";
   return (

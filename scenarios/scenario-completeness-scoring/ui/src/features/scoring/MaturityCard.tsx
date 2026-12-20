@@ -2,6 +2,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import type { MaturityHeadline } from "../../api/scoring";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 interface MaturityCardProps {
   maturity: MaturityHeadline;
@@ -65,7 +66,7 @@ export function MaturityCard({ maturity, digest, digestError }: MaturityCardProp
         </div>
       </dl>
       {maturity.dimensions.length > 0 && (
-        <table data-testid={selectors.scoring.maturity.dimensions} className="mt-3 w-full text-sm">
+        <Table mode="semantic" data-testid={selectors.scoring.maturity.dimensions} className="mt-3 w-full text-sm">
           <thead>
             <tr className="text-start text-xs uppercase text-app-muted-foreground">
               <th scope="col" className="py-1 text-start">{t(strings.scoring.maturity.dimensionHeader)}</th>
@@ -91,7 +92,7 @@ export function MaturityCard({ maturity, digest, digestError }: MaturityCardProp
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </section>
   );

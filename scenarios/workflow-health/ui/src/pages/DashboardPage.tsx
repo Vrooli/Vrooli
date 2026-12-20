@@ -2,6 +2,8 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { assets, findings, stats, timeline, uiText } from "./workflowData";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 export function DashboardPage() {
   const { t } = useTranslation();
@@ -26,17 +28,11 @@ export function DashboardPage() {
         </div>
         <label className="flex w-full flex-col gap-1 text-sm font-medium text-app-muted-foreground sm:w-72">
           {uiText.overview.scenarioLabel}
-          <select
+          <RclSelect options={[...uiText.overview.scenarios.map((scenario) => ({ value: String(scenario), label: String(scenario) }))]}
             data-testid={selectors.workflow.scenarioSelect}
             className="rounded-md border border-app-border bg-app-surface px-3 py-2 text-app-foreground"
             defaultValue="workflow-health"
-          >
-            {uiText.overview.scenarios.map((scenario) => (
-              <option key={scenario} value={scenario}>
-                {scenario}
-              </option>
-            ))}
-          </select>
+          ></RclSelect>
         </label>
       </div>
 
@@ -72,7 +68,7 @@ export function DashboardPage() {
             </span>
           </div>
           <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
+            <Table mode="semantic" className="min-w-full text-left text-sm">
               <thead className="text-xs uppercase text-app-muted-foreground">
                 <tr>
                   {uiText.overview.assetHeaders.map((header) => (
@@ -95,7 +91,7 @@ export function DashboardPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </section>
 

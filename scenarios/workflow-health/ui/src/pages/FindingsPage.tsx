@@ -2,6 +2,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { findings, uiText } from "./workflowData";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const severityClass = {
   Critical: "bg-red-100 text-red-800",
@@ -30,7 +31,7 @@ export function FindingsPage() {
 
       <section className="rounded-panel border border-app-border bg-app-surface p-4">
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
+          <Table mode="semantic" className="min-w-full text-left text-sm">
             <thead className="text-xs uppercase text-app-muted-foreground">
               <tr>
                 {uiText.findings.headers.map((header) => (
@@ -55,7 +56,7 @@ export function FindingsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       </section>
     </section>

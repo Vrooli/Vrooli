@@ -1,5 +1,4 @@
 @import "./design-tokens.css";
-@import "./theme/tokens.css";
 
 @tailwind base;
 @tailwind components;
@@ -20,3 +19,4 @@ body {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+

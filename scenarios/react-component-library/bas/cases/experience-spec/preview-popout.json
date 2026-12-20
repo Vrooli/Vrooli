@@ -59,7 +59,7 @@
         },
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "@selector/preview-popout",
+          "selector": "@selector/previewPopout",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         }

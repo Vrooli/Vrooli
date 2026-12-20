@@ -1,15 +1,17 @@
 {
   "metadata": {
     "description": "[REQ:TM-UI-006] Verify dark theme is applied consistently",
-    "requirements": [
-      "TM-UI-006"
-    ],
-    "phase": "business",
-    "surface": "ui",
-    "capability": "04-ui-dashboard",
-    "reset": "none",
+    "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
+      "phase": "business",
+      "surface": "ui",
+      "capability": "04-ui-dashboard",
+      "reset": "none",
+      "requirements_json": "[\"TM-UI-006\"]"
+    },
     "version": "1",
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,

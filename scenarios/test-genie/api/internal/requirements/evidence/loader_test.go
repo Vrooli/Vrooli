@@ -272,7 +272,7 @@ func TestLoader_LoadExternalAutomationEvidence_WithProviderReceipt(t *testing.T)
 	}
 	reader.files[dir+"/journeys.json"] = []byte(`{
 		"schema_version": 1,
-		"producer": "browser-automation-studio",
+		"producer": "device-control",
 		"scenario": "test-scenario",
 		"generated_at": "2026-08-12T22:00:00Z",
 		"records": [{
@@ -280,7 +280,7 @@ func TestLoader_LoadExternalAutomationEvidence_WithProviderReceipt(t *testing.T)
 			"validation_ref": "bas/cases/experience/first-run.json",
 			"status": "passed",
 			"phase": "integration",
-			"evidence": "BAS execution run-1 produced video.webm",
+			"evidence": "browser execution run-1 produced video.webm",
 			"source_path": "bas/cases/experience/first-run.json",
 			"run_id": "run-1",
 			"metadata": {"artifact_sha256": "abc"}
@@ -312,7 +312,7 @@ func TestLoader_LoadExternalAutomationEvidence_RejectsUnprovenRows(t *testing.T)
 	}
 	reader.files[dir+"/invalid.json"] = []byte(`{
 		"schema_version": 1,
-		"producer": "browser-automation-studio",
+		"producer": "device-control",
 		"scenario": "test-scenario",
 		"generated_at": "2026-08-12T22:00:00Z",
 		"records": [{"requirement_id":"REQ-JOURNEY","status":"passed"}]

@@ -23,13 +23,14 @@ import (
 )
 
 type notEvaluatedValidationOwner struct {
+	status scenariovalidationv1.ValidationStatus
 	scenariovalidationconnect.UnimplementedScenarioValidationServiceHandler
 }
 
 // The Connect fixture stands in for a provider whose runtime evaluator is
-// unavailable. UI Health's production runner against an unreachable BAS port
+// unavailable. UI Health's production runner against an unreachable Device Control port
 // has its own regression; this test proves Test Genie's wire and phase path.
-func (notEvaluatedValidationOwner) ValidateScenario(_ context.Context, req *connect.Request[scenariovalidationv1.ValidateScenarioRequest]) (*connect.Response[scenariovalidationv1.ValidateScenarioResponse], error) {
+func (owner notEvaluatedValidationOwner) ValidateScenario(_ context.Context, req *connect.Request[scenariovalidationv1.ValidateScenarioRequest]) (*connect.Response[scenariovalidationv1.ValidateScenarioResponse], error) {
 	if req.Msg.GetScenario() != "fixture" || req.Msg.GetPhase() != "experience" || !req.Msg.GetIncludeExecution() {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errUnexpectedExperienceRequest)
 	}
@@ -40,11 +41,11 @@ func (notEvaluatedValidationOwner) ValidateScenario(_ context.Context, req *conn
 		Findings: []*commonv1.AssessmentFinding{{
 			Severity: "SEVERITY_INFO",
 			Code:     "runtime_skipped_bas_unavailable",
-			Message:  "runtime render could not collect BAS evidence at a typed failure stage",
+			Message:  "runtime render could not collect Device Control evidence at a typed failure stage",
 			Maturity: &commonv1.FindingMaturity{GlobalImpact: commonv1.GlobalImpact_GLOBAL_IMPACT_ADVISORY},
 			Evidence: []*commonv1.AssessmentEvidence{{
 				Kind:    "ui_health_runtime_unavailable.v1",
-				Summary: "BAS runtime collection stopped at get_execution_timeline",
+				Summary: "Device Control runtime collection stopped at get_execution_timeline",
 				Payload: []byte(`{"schemaVersion":1,"stage":"get_execution_timeline","correlationId":"2d6ae1c9-36ab-4e02-b6a7-8382f8f7c09d","executionId":"78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1","transportKind":"connect_error","connectCode":"unavailable"}`),
 			}},
 		}},
@@ -52,7 +53,7 @@ func (notEvaluatedValidationOwner) ValidateScenario(_ context.Context, req *conn
 	phaseAssessment.Presentation = assessment.BuildPhasePresentation(phaseAssessment)
 	return connect.NewResponse(&scenariovalidationv1.ValidateScenarioResponse{
 		Scenario:   "fixture",
-		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED,
+		Status:     owner.status,
 		Assessment: phaseAssessment,
 	}), nil
 }
@@ -60,7 +61,21 @@ func (notEvaluatedValidationOwner) ValidateScenario(_ context.Context, req *conn
 var errUnexpectedExperienceRequest = errors.New("unexpected canonical experience request")
 
 func TestCanonicalExperienceConnectRunDoesNotPassProviderNotEvaluated(t *testing.T) {
-	path, handler := scenariovalidationconnect.NewScenarioValidationServiceHandler(notEvaluatedValidationOwner{})
+	// Also replay older providers that emitted a positive status with the
+	// same unavailable-browser finding. Preserve its diagnostic all the way
+	// through the persisted phase pointer.
+	for _, status := range []scenariovalidationv1.ValidationStatus{
+		scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED,
+		scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED,
+		scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
+	} {
+		t.Run(status.String(), func(t *testing.T) { checkUnavailableExperience(t, status) })
+	}
+}
+
+func checkUnavailableExperience(t *testing.T, status scenariovalidationv1.ValidationStatus) {
+	t.Helper()
+	path, handler := scenariovalidationconnect.NewScenarioValidationServiceHandler(notEvaluatedValidationOwner{status: status})
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	server := httptest.NewServer(mux)

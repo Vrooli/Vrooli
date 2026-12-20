@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { clsx } from "clsx";
 
 import { usePersistedDisclosure } from "../../hooks/usePersistedDisclosure";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export interface DetailSectionProps {
   title: string;
@@ -61,7 +62,7 @@ export function DetailSection({
         )}
       >
         {collapsible ? (
-          <button
+          <RclButton
             type="button"
             data-testid={testId ? `${testId}-toggle` : undefined}
             aria-expanded={expanded}
@@ -73,7 +74,7 @@ export function DetailSection({
               className={clsx("h-4 w-4 shrink-0 transition-transform", !expanded && "-rotate-90")}
             />
             {headingContent}
-          </button>
+          </RclButton>
         ) : (
           <h3 className="flex min-h-11 min-w-0 flex-1 items-center">{headingContent}</h3>
         )}

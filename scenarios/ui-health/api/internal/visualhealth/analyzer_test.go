@@ -167,10 +167,14 @@ func TestCompareArtifacts(t *testing.T) {
 		Base: []*visualpb.CompareArtifact{
 			{Page: "/", Label: "Home", ScreenshotPng: testGradientPNG(t)},
 			{Page: "/removed", ScreenshotPng: testGradientPNG(t)},
+			{Page: "/missing-pixels", ScreenshotPng: testGradientPNG(t)},
+			{Page: "/invalid-pixels", ScreenshotPng: testGradientPNG(t)},
 		},
 		Current: []*visualpb.CompareArtifact{
 			{Page: "/", Label: "Home", ScreenshotPng: testGradientPNG(t)},
 			{Page: "/added", ScreenshotPng: testGradientPNG(t)},
+			{Page: "/missing-pixels", ScreenshotRef: &visualpb.ArtifactRef{RelPath: "candidate.png"}},
+			{Page: "/invalid-pixels", ScreenshotPng: []byte("not an image")},
 		},
 	})
 	byPage := map[string]string{}
@@ -179,6 +183,11 @@ func TestCompareArtifacts(t *testing.T) {
 	}
 	if byPage["/"] != "identical" || byPage["/added"] != "added" || byPage["/removed"] != "removed" {
 		t.Fatalf("statuses = %#v", byPage)
+	}
+	for _, page := range []string{"/missing-pixels", "/invalid-pixels"} {
+		if got := byPage[page]; got != "pixels-unavailable" {
+			t.Errorf("status for %s = %q, want pixels-unavailable", page, got)
+		}
 	}
 }
 
@@ -451,6 +460,23 @@ func TestAnalyzeReportsClippedText(t *testing.T) {
 		LayoutJson: `{"elements":[{"selector":".title","text":"Important visible label","clientWidth":80,"scrollWidth":160,"clientHeight":24,"scrollHeight":24,"overflowX":"hidden","rect":{"x":0,"y":0,"width":80,"height":24}}]}`,
 	}}})
 	assertFindingCodes(t, resp, "visual_text_clipped")
+}
+
+func TestAnalyzeClippedPlaceholder(t *testing.T) {
+	resp := NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{GeometryOnly: true, Steps: []*visualpb.VisualStepArtifact{{
+		StepId: "toolbar",
+		LayoutJson: `{"viewportWidth":320,"viewportHeight":800,"elements":[
+			{"tag":"input","selector":"#long","placeholderOverflowPx":35,"rect":{"width":100,"height":36}},
+			{"tag":"input","selector":"#short","placeholderOverflowPx":0.5,"rect":{"width":100,"height":36}},
+			{"tag":"input","selector":"#hidden","placeholderOverflowPx":35,"rect":{"width":1,"height":1}}
+		]}`,
+	}}})
+	assertFindingCodes(t, resp, "visual_text_clipped")
+	for _, f := range resp.GetFindings() {
+		if f.GetCode() == "visual_text_clipped" && f.GetLocation() != "#long" {
+			t.Fatalf("unexpected hint clipping: %v", f)
+		}
+	}
 }
 
 func TestAnalyzeIgnoresScreenReaderOnlyClippedText(t *testing.T) {
@@ -999,6 +1025,34 @@ func TestInstalledChromeRequirementRejectsEmulatedAndUnknownCapture(t *testing.T
 		}
 		if !matched {
 			t.Fatalf("installed app qualification accepted %s without physical screen evidence: %+v", capture, findings)
+		}
+	}
+}
+
+func TestGeometryScopeUsesSharedRulesAndExcludesOtherEvidence(t *testing.T) {
+	step := &visualpb.VisualStepArtifact{StepId: "reader", ScreenshotPng: []byte("invalid"), LayoutJson: `{
+ "viewport":{"width":1200,"height":820},
+ "elements":[
+ {"tag":"main","surfaceRoot":true,"width":1200,"height":820},
+ {"tag":"iframe","width":752,"height":150,"inspectorFrameHeight":679},
+ {"tag":"span","text":"Approve release","width":60,"height":20,"clientWidth":60,"scrollWidth":120,"overflowX":"hidden"}
+ ]}`}
+	req := &visualpb.AnalyzeArtifactsRequest{Steps: []*visualpb.VisualStepArtifact{step}}
+	analyzer := DefaultAnalyzer()
+	full := analyzer.Analyze(req)
+	assertFindingCodes(t, full, "visual_pixel_unreadable", "visual_text_clipped", "visual_inspector_frame_underfill")
+	req.GeometryOnly = true
+	geometry := analyzer.Analyze(req)
+	assertFindingCodes(t, geometry, "visual_text_clipped", "visual_inspector_frame_underfill")
+	if !geometry.GeometryOnly || full.GeometryOnly || len(geometry.Findings) != 2 {
+		t.Fatalf("scope mismatch %v", geometry)
+	}
+	for _, layout := range []string{"", "{", "{}"} {
+		step.LayoutJson = layout
+		incomplete := analyzer.Analyze(req)
+		assertFindingCodes(t, incomplete, "visual_geometry_unmeasured")
+		if incomplete.Verdict != "skipped" {
+			t.Fatalf("invalid evidence passed: %v", incomplete)
 		}
 	}
 }

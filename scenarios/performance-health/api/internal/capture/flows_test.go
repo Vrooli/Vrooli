@@ -14,7 +14,7 @@ func TestFileFlowResolverReadsFlow(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	want := []byte(`{"nodes":[]}`)
+	want := []byte(`{"nodes":[{"id":"scroll","action":{"type":"ACTION_TYPE_SCROLL","scroll":{"delta_y":120}}}]}`)
 	if err := os.WriteFile(filepath.Join(dir, "scroll-list.json"), want, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -50,18 +50,18 @@ func TestFileFlowResolverRejectsUnsafeSlug(t *testing.T) {
 // node belongs in bas/cases/**, not a perf trace.
 func TestValidatePerfFlowRejectsAsserts(t *testing.T) {
 	withAssert := []byte(`{"nodes":[{"id":"a","action":{"type":"ACTION_TYPE_ASSERT","assert":{}}}]}`)
-	if err := ValidatePerfFlow(withAssert); err == nil {
+	if err := ValidatePerfFlow(withAssert, "demo"); err == nil {
 		t.Fatal("expected an assertion-bearing flow to be rejected")
 	}
 	clean := []byte(`{"nodes":[{"id":"s","action":{"type":"ACTION_TYPE_SCROLL","scroll":{"delta_y":100}}}]}`)
-	if err := ValidatePerfFlow(clean); err != nil {
+	if err := ValidatePerfFlow(clean, "demo"); err != nil {
 		t.Fatalf("assertion-free flow should validate: %v", err)
 	}
 }
 
 func TestValidatePerfFlowRejectsFromToEdges(t *testing.T) {
 	raw := []byte(`{"nodes":[{"id":"a"},{"id":"b"}],"edges":[{"from":"a","to":"b"}]}`)
-	err := ValidatePerfFlow(raw)
+	err := ValidatePerfFlow(raw, "demo")
 	if err == nil {
 		t.Fatal("expected from/to edge shape to be rejected")
 	}
@@ -71,8 +71,8 @@ func TestValidatePerfFlowRejectsFromToEdges(t *testing.T) {
 }
 
 func TestValidatePerfFlowAcceptsSourceTargetEdges(t *testing.T) {
-	raw := []byte(`{"nodes":[{"id":"a"},{"id":"b"}],"edges":[{"source":"a","target":"b"}]}`)
-	if err := ValidatePerfFlow(raw); err != nil {
+	raw := []byte(`{"nodes":[{"id":"a","action":{"type":"ACTION_TYPE_WAIT","wait":{"duration_ms":10}}},{"id":"b","action":{"type":"ACTION_TYPE_SCROLL","scroll":{"delta_y":120}}}],"edges":[{"source":"a","target":"b"}]}`)
+	if err := ValidatePerfFlow(raw, "demo"); err != nil {
 		t.Fatalf("expected source/target edge shape to validate: %v", err)
 	}
 }
@@ -87,10 +87,48 @@ func TestTemplatePerfExampleFlowIsConformant(t *testing.T) {
 	if err != nil {
 		t.Skipf("template perf example not found (%v)", err)
 	}
-	if err := ValidatePerfFlow(data); err != nil {
+	if err := ValidatePerfFlow(data, "demo"); err != nil {
 		t.Fatalf("template perf example must be assertion-free: %v", err)
 	}
 	if !strings.Contains(string(data), `"intent": "performance"`) {
 		t.Fatal("template perf example must carry metadata.labels.intent:performance")
+	}
+}
+
+func TestValidatePerfFlowChecksTheTypedAction(t *testing.T) {
+	for _, raw := range []string{
+		`{"flow_definition":{"nodes":[{"id":"a","action":{"type":5,"assert":{}}}]}}`,
+		`{"nodes":[{"id":"a","action":{"type":"ACTION_TYPE_WAIT","assert":{}}}]}`,
+		`{"nodes":[],"nodes":[{"id":"a","action":{"type":"ACTION_TYPE_WAIT","wait":{}}}]}`,
+		`{"flow_definition":{"nodes":[]},"definition_v2":{"nodes":[]}}`,
+	} {
+		if ValidatePerfFlow([]byte(raw), "demo") == nil {
+			t.Errorf("ambiguous or asserted flow accepted: %s", raw)
+		}
+	}
+	if err := ValidatePerfFlow([]byte(`{"metadata":{"description":"The ACTION_TYPE_ASSERT enum is prohibited"},"nodes":[{"id":"s","action":{"type":"ACTION_TYPE_SCROLL","scroll":{}}}]}`), "demo"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFileFlowResolverRejectsScenarioTraversalAndLinks(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "scenarios", "demo", "bas", "flows")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(dir, "valid.json")
+	if err := os.WriteFile(source, []byte(`{"nodes":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(source, filepath.Join(dir, "linked.json")); err != nil {
+		t.Fatal(err)
+	}
+	resolver := &FileFlowResolver{RepoRoot: root}
+	if _, err := resolver.Resolve("../scenarios/demo", "valid"); err == nil {
+		t.Error("scenario traversal accepted")
+	}
+	if _, err := resolver.Resolve("demo", "linked"); err == nil {
+		t.Error("symlinked flow accepted")
 	}
 }

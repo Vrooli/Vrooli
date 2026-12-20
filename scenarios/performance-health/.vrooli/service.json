@@ -120,7 +120,18 @@
     }
   },
   "dependencies": {
-    "resources": {}
+    "resources": {},
+    "scenarios": {
+      "device-control": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "Performance Health calls the Device Control browser capture service over Connect.",
+        "degraded_behavior": "Static readiness remains available. Live performance capture reports unavailable when Device Control cannot be reached.",
+        "versionRange": ">=0.0.1",
+        "description": "Browser performance traces, Web Vitals and process tree evidence."
+      }
+    }
   },
   "environment": {},
   "components": {

@@ -4,8 +4,8 @@ inputs = program.inputs()
 
 LABELS = {"behavioral", "weak_oracle", "missing_negative_case", "implementation_coupled", "valid_exception", "insufficient_context", "uncertain"}
 MAX_ROWS = 64
-env = {"program":"unit-health.test-quality-sample", "version":"1", "status":"failed", "phase":"validate", "signals":{}, "errors":[], "evidence":[]}
-program.attach(env)
+env = program.envelope("unit-health.test-quality-sample", "1", inputs={})
+env.pop("inputs", None)  # Preserve the existing public output shape.
 
 
 def identity(row):

@@ -35,6 +35,17 @@ func TestCountAutofixableCountsAvailableFixes(t *testing.T) {
 	}))
 }
 
+func TestAuditDoesNotTreatMissingComponentAsUncoveredSource(t *testing.T) {
+	root := t.TempDir()
+	report := runAuditWithSurfaces(t, root, []surfaces.Surface{{
+		ID: "runtime", Kind: "runtime", Language: "unknown", RootPath: filepath.Join(root, "runtime"), Status: "missing",
+	}}, nil)
+	require.Empty(t, report.Inventory.Surfaces)
+	for _, finding := range report.Findings {
+		require.NotEqual(t, contracts.RuleCoverageGap, finding.RuleID)
+	}
+}
+
 func (f fakeDiscoverer) Discover(context.Context, string, string, bool) (surfaces.Inventory, error) {
 	return f.inv, nil
 }

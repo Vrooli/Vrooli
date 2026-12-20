@@ -110,7 +110,7 @@ func (d BASDispatcher) ResolveScreenshot(ctx context.Context, op Operation, arti
 	location, err := url.Parse(shot.GetUrl())
 	// Only the owner's declared, execution-scoped image route is permitted.
 	// Reject alternate origins, query redirects, and ambiguous path encodings.
-	if err != nil || location.IsAbs() || location.Host != "" || location.RawQuery != "" || location.Fragment != "" || location.RawPath != "" || path.Clean(location.Path) != location.Path || !strings.HasPrefix(location.Path, "/api/v1/screenshots/"+op.ProducerID+"/") {
+	if err != nil || location.IsAbs() || location.Host != "" || location.RawQuery != "" || location.Fragment != "" || location.RawPath != "" || path.Clean(location.Path) != location.Path || !strings.HasPrefix(location.Path, "/api/v1/browser/screenshots/"+op.ProducerID+"/") {
 		return Screenshot{}, fmt.Errorf("screenshot location is outside its producer route")
 	}
 	return Screenshot{Reference: artifact.Reference, URL: owner.ResolveReference(location).String(), Width: int(shot.GetWidth()), Height: int(shot.GetHeight()), ContentType: shot.GetContentType()}, nil

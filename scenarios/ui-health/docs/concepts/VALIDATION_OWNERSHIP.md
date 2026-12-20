@@ -9,7 +9,7 @@ another provider's evidence, but it must not duplicate its verdict.
 | Library ownership of application chrome | ui-health | Declared archetype, parsed production JSX, file-scoped ejection reason | Required source error; never a provenance advisory |
 | Rendered chrome/safe-area alignment and iframe-safe geometry | ui-health | Runtime screenshot, DOM, layout, viewport profile | Required runtime finding, grouped by viewport |
 | Root height, scroll ownership, and cross-boundary scrolling | ui-health | Source plus runtime layout | Cross-boundary `scrollIntoView`/`window.scrollTo` advisory; scoped container `scrollTo` allowed |
-| Stateful user intent such as restoration, selection scrolling, and tab transitions | Experience Manager | Explicit BAS interaction trace plus capture | Required claim failure with its state precondition |
+| Stateful user intent such as restoration, selection scrolling, and tab transitions | Experience Manager | Explicit Device Control interaction trace plus capture | Required claim failure with its state precondition |
 | Governed component provenance and adoption freshness | react-component-library | Adoption inventory | Grouped governance advisory; never placed ahead of correctness blockers |
 | Validation truth versus whether a run blocks policy | Test Genie | Provider result, evidence state, configured policy | Show provider truth first, then independent gate classification |
 
@@ -58,7 +58,7 @@ The GCT report probe measures 100dvh and 100lvh independently of innerHeight.
 `chrome.requireNativeScreen=true` makes `visual_native_screen_unverified` an
 error when capture metadata and screenshot artifacts do not establish a
 `physical_screen` capture. Ordinary browser analysis reports this limitation as
-INFO. BAS runtime artifacts explicitly declare `capture.kind=browser_viewport`.
+INFO. Device Control runtime artifacts explicitly declare `capture.kind=browser_viewport`.
 A synthetic standalone flag, nonzero CDP insets, or browser geometry never
 satisfies installed native-screen qualification. Physical-screen producers must
 retain their device transport provenance with the screenshot; a metadata label

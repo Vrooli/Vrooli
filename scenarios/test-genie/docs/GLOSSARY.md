@@ -10,7 +10,7 @@ One of 7 sequential test stages that progressively validate scenario quality:
 2. **Dependencies** (30s) - Package and resource availability
 3. **Unit** (60s) - Code-level tests
 4. **Integration** (120s) - Component interactions
-5. **E2E** (120s) - BAS browser automation workflows
+5. **E2E** (120s) - browser workflows
 6. **Business** (180s) - Requirements coverage validation
 7. **Performance** (60s) - Benchmarks and load testing
 
@@ -20,7 +20,7 @@ Phases run sequentially and fail-fast - each phase must pass before the next exe
 
 ### Requirement
 A product or technical need defined in the PRD or requirement registry. Requirements have:
-- **Unique ID**: Pattern `[A-Z][A-Z0-9]+-[A-Z0-9-]+` (e.g., `BAS-WORKFLOW-PERSIST-CRUD`)
+- **Unique ID**: Pattern `[A-Z][A-Z0-9]+-[A-Z0-9-]+` (e.g., `DEMO-WORKFLOW-PERSIST-CRUD`)
 - **Status**: Current implementation state (pending, planned, in_progress, complete, not_implemented)
 - **Criticality**: Priority level (P0, P1, P2)
 - **Validations**: Methods used to verify the requirement (tests, automations, manual checks)
@@ -32,7 +32,7 @@ Requirements bridge the gap between PRD and technical implementation.
 ### Validation
 A method of verifying a requirement is met. Three types:
 - **test**: Unit, integration, or business tests (Go, Vitest, Python)
-- **automation**: BAS workflow automation for UI testing
+- **automation**: browser workflow automation for UI testing
 - **manual**: Manual verification steps or exploratory testing
 
 Each validation has a **ref** (file path or workflow ID) and **status** (not_implemented, planned, implemented, failing).
@@ -41,10 +41,10 @@ Each validation has a **ref** (file path or workflow ID) and **status** (not_imp
 Tag format for linking tests to requirements. Place in test names:
 ```typescript
 // Vitest
-describe('projectStore [REQ:BAS-WORKFLOW-PERSIST-CRUD]', () => { ... });
+describe('projectStore [REQ:DEMO-WORKFLOW-PERSIST-CRUD]', () => { ... });
 
 // Go
-t.Run("creates workflow [REQ:BAS-WORKFLOW-PERSIST-CRUD]", func(t *testing.T) { ... })
+t.Run("creates workflow [REQ:DEMO-WORKFLOW-PERSIST-CRUD]", func(t *testing.T) { ... })
 ```
 
 The testing system automatically extracts these tags and updates requirement tracking - no manual tracking needed.
@@ -123,16 +123,11 @@ test-genie execute my-scenario --preset comprehensive --fail-on-critical-gap
 
 ## Tools & Systems
 
-### BAS (Vrooli Ascension)
-Vrooli's canonical UI automation system. Write UI tests as **declarative JSON workflows**:
-- Author workflows visually in BAS UI
-- Export to JSON for version control
-- Execute via API (no manual clicking)
-- Integrates with requirement tracking via `automation` validation type
+### Browser workflows
 
-**Self-testing**: BAS tests itself using its own automation capabilities.
+Scenarios own typed JSON under `bas/`. Workflow Health validates the catalog, enforces isolation and collects evidence. Device Control executes the actions. Test Genie delegates through its [workflow phase](phases/workflow/README.md).
 
-**See**: [UI Testability Guide](guides/ui-testability.md)
+See [Run a browser workflow](reference/workflow-runner.md) and [UI testability](guides/ui-testability.md).
 
 ### vitest-requirement-reporter
 Custom Vitest reporter (`@vrooli/vitest-requirement-reporter`) that automatically extracts `[REQ:ID]` tags from test names and generates `coverage/vitest-requirements.json` for phase integration.
@@ -196,7 +191,7 @@ Registry includes metadata, requirement definitions, validation entries, and par
 - `vite.config.ts` - Vitest configuration with requirement reporter (UI scenarios)
 
 ### Test Structure
-- `bas/` - BAS workflow JSON files for E2E automation (cases/flows/actions/seeds + registry)
+- `bas/` - browser workflow JSON files for E2E automation (cases/flows/actions/seeds + registry)
 - `api/*_test.go` - Go unit and integration tests
 - `ui/src/**/*.test.ts` - Vitest unit tests for UI
 
@@ -271,7 +266,7 @@ test-genie execute my-scenario --preset comprehensive
 
 ### Implementation
 - [Test Authoring Guide](/docs/testing/UNIT-TEST-AUTHORING.md) - Behavior-first test design
-- [UI Testability](guides/ui-testability.md) - BAS workflow testing
+- [UI Testability](guides/ui-testability.md) - browser workflow testing
 
 ---
 

@@ -177,3 +177,20 @@ func TestPWALaunchScopeRequiresAppRootFromPublicManifest(t *testing.T) {
 		}
 	}
 }
+
+func TestPhoneLaunchRejectsBrowserControls(t *testing.T) {
+	for _, fields := range []string{`"display":"minimal-ui"`, `"display":"browser"`, `"display":"standalone","display_override":["minimal-ui","standalone"]`, `"display":"fullscreen","display_override":["browser"]`} {
+		root := t.TempDir()
+		writeTestFile(t, root, "ui/public/site.webmanifest", "{"+fields+"}")
+		result := checkPWAManifestInstallFields(uiinterop.CheckContext{ScenarioRoot: root})
+		found := false
+		for _, v := range result.Violations {
+			if v.Title == "Install display is not standalone" || v.Title == "Browser controls in display_override" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no browser controls finding for %s: %v", fields, result.Violations)
+		}
+	}
+}

@@ -22,6 +22,7 @@ import (
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	repocontract "github.com/vrooli/repo-contract-go"
@@ -149,13 +150,18 @@ func main() {
 	// installed test pool. Self-disables in production mode.
 	handler := apihttp.TestModeMiddleware(rootMux)
 
+	ownerSocket := ""
+	if localhttp.Supported {
+		ownerSocket = localhttp.ScenarioNamespace("performance-health")
+	}
 	if err := apiserver.Run(apiserver.Config{
-		Handler: handler,
+		Handler:          handler,
+		LocalOwnerSocket: ownerSocket,
 		// audit/sweep RPCs synchronously restart the target scenario in profile
-		// build mode (a full UI rebuild — minutes per CLAUDE.md) and drive a BAS
+		// build mode (a full UI rebuild — minutes per CLAUDE.md) and drive a Device Control
 		// browser capture before responding. The api-core default 30s WriteTimeout
 		// severs the connection mid-handler, so the CLI sees `unexpected EOF`. Mirror
-		// git-control-tower (same BAS-capture pattern) and give long synchronous
+		// git-control-tower (same browser capture pattern) and give long synchronous
 		// captures room. A packaged capture may contain ten multi-minute launches
 		// plus a discarded warmup; health/CRUD routes still respond in ms.
 		WriteTimeout: time.Hour,

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { SearchInput } from "./SearchInput";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
 
 const ARIA = "search-x";
 const CLEAR = "clear-x";
@@ -14,8 +14,8 @@ function Controlled({ initial = "", onClear }: { initial?: string; onClear?: () 
   return (
     <SearchInput
       value={v}
-      onChange={setV}
-      ariaLabel={ARIA}
+      onValueChange={setV}
+      aria-label={ARIA}
       clearLabel={CLEAR}
       onClear={onClear}
       data-testid="si"
@@ -24,7 +24,7 @@ function Controlled({ initial = "", onClear }: { initial?: string; onClear?: () 
 }
 
 describe("SearchInput", () => {
-  it("forwards typing through onChange", async () => {
+  it("forwards typing through onValueChange", async () => {
     renderWithProviders(<Controlled />);
     const input = screen.getByRole<HTMLInputElement>("searchbox", { name: ARIA });
     await userEvent.type(input, "abc");

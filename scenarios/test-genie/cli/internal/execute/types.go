@@ -17,7 +17,7 @@ type Request struct {
 	FailFast     bool     `json:"failFast"`
 
 	// DiagnosticsPreset ("none"|"light"|"full") overrides the playbooks
-	// diagnostics config for this run (richer BAS artifact capture).
+	// diagnostics config for this run (richer Device Control artifact capture).
 	DiagnosticsPreset string `json:"diagnosticsPreset,omitempty"`
 	// CaptureProfile controls capture depth. The baseline profile also disables
 	// phase-cache reuse so the run remains a valid measurement sample.

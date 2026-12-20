@@ -5,33 +5,32 @@ package componenttests
 // URL and interprets the story contract result embedded in the isolated route.
 
 import (
+	"github.com/vrooli/api-core/browsercapture"
+	pb "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/uxcapture"
+
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"react-component-library/internal/components"
+
 	"github.com/vrooli/api-core/discovery"
 	repocontract "github.com/vrooli/repo-contract-go"
-	"react-component-library/internal/components"
 )
 
 var (
 	basStoryResult      = regexp.MustCompile(`(?s)<pre[^>]*id="rcl-story-result"[^>]*>(.*?)</pre>`)
 	captureScenarioSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
-	captureBundleID     = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 )
 
 // BASCaptureExecutor delegates story execution to BAS's canonical UX capture bundle. It is
@@ -45,7 +44,6 @@ type BASCaptureExecutor struct {
 	HTTPClient         *http.Client
 	PageSourceRoot     string
 	PageUIBaseURL      string
-	discoverBAS        bool
 	resolveScenarioURL func(context.Context, string, string) (string, error)
 	// Queue bounds this executor's browser captures; nil uses the process's
 	// shared queue (SharedCaptureQueue), which is what production wants.
@@ -63,8 +61,7 @@ type BASCaptureExecutorOptions struct {
 }
 
 const (
-	uxScenarioCapturePath = "/api/v1/ux-capture/scenario"
-	uxArtifactPathPrefix  = "/api/v1/ux-capture/bundles/"
+	uxScenarioCapturePath = browsercapture.Path + "scenario"
 )
 
 // BASProviderInspection is the read-only observation of the BAS endpoint
@@ -94,15 +91,14 @@ func NewBASCaptureExecutorWithOptions(options BASCaptureExecutorOptions) BASCapt
 		resolver := discovery.NewResolver(discovery.ResolverConfig{})
 		resolve = resolver.ResolveScenarioURL
 	}
-	basBase := strings.TrimRight(strings.TrimSpace(lookupEnv("RCL_BAS_API_URL")), "/")
+	basBase := strings.TrimRight(strings.TrimSpace(lookupEnv("RCL_DEVICE_CONTROL_API_URL")), "/")
+	client := options.HTTPClient
 	if basBase == "" {
-		basBase = strings.TrimRight(strings.TrimSpace(lookupEnv("BAS_API_URL")), "/")
-	}
-	discoverBAS := basBase == ""
-	if basBase == "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		basBase, _ = resolve(ctx, "browser-automation-studio", "API_PORT")
+		owner := browsercapture.Owner(2 * time.Minute)
+		basBase = owner.BaseURL
+		if client == nil {
+			client = owner.HTTP
+		}
 	}
 	rclUIBase := strings.TrimRight(strings.TrimSpace(lookupEnv("RCL_UI_BASE_URL")), "/")
 	if rclUIBase == "" {
@@ -114,11 +110,10 @@ func NewBASCaptureExecutorWithOptions(options BASCaptureExecutorOptions) BASCapt
 		}
 	}
 	rclCaptureVariant := strings.TrimSpace(lookupEnv("RCL_CAPTURE_SCENARIO_VARIANT"))
-	client := options.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: 2 * time.Minute}
+		client = &http.Client{Timeout: 2 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
-	return BASCaptureExecutor{RCLUIBaseURL: rclUIBase, RCLCaptureVariant: rclCaptureVariant, BASBaseURL: basBase, HTTPClient: client, discoverBAS: discoverBAS, resolveScenarioURL: resolve}
+	return BASCaptureExecutor{RCLUIBaseURL: rclUIBase, RCLCaptureVariant: rclCaptureVariant, BASBaseURL: basBase, HTTPClient: client, resolveScenarioURL: resolve}
 }
 
 // localUIBaseFromPort is a last-resort route to this scenario's UI when shared
@@ -148,12 +143,8 @@ func (e BASCaptureExecutor) InspectProvider(ctx context.Context) (BASProviderIns
 		CapturePath:  uxScenarioCapturePath,
 		HealthStatus: "unavailable",
 	}
-	basBase, err := e.basBaseURL(ctx)
-	if err != nil {
-		inspection.FailureClass = "resolution_failed"
-		return inspection, ExecutorUnavailableError{Err: err}
-	}
-	if strings.TrimSpace(e.BASBaseURL) == "" && !e.discoverBAS {
+	basBase := e.BASBaseURL
+	if strings.TrimSpace(e.BASBaseURL) == "" {
 		inspection.FailureClass = "selection_missing"
 		return inspection, ExecutorUnavailableError{Err: fmt.Errorf("BAS UX capture base URL is required")}
 	}
@@ -228,65 +219,9 @@ func sanitizedBASBaseURL(raw string) (string, bool) {
 
 // Resolve each operation through the shared bounded cache so a recovered or
 // restarted dependency is not pinned to its constructor-time address.
-func (e BASCaptureExecutor) basBaseURL(ctx context.Context) (string, error) {
-	if !e.discoverBAS {
-		return e.BASBaseURL, nil
-	}
-	resolve := e.resolveScenarioURL
-	if resolve == nil {
-		resolver := discovery.NewResolver(discovery.ResolverConfig{})
-		resolve = resolver.ResolveScenarioURL
-	}
-	base, err := resolve(ctx, "browser-automation-studio", "API_PORT")
-	if err != nil {
-		return "", fmt.Errorf("BAS UX capture discovery: %w", err)
-	}
-	return base, nil
-}
-
-type uxScenarioCaptureRequest struct {
-	Scenario        string `json:"scenario"`
-	ScenarioVariant string `json:"scenario_variant,omitempty"`
-	Route           string `json:"route"`
-	WaitSelector    string `json:"wait_selector"`
-	Width           int    `json:"width"`
-	Height          int    `json:"height"`
-	EvidenceProfile string `json:"evidence_profile"`
-	RegionSelector  string `json:"region_selector"`
-}
-
 type basDimensions struct {
 	Width  int `json:"width"`
 	Height int `json:"height"`
-}
-
-type uxCaptureArtifact struct {
-	Kind      string `json:"kind"`
-	Path      string `json:"path"`
-	SizeBytes int64  `json:"size_bytes"`
-	SHA256    string `json:"sha256"`
-}
-
-type uxCaptureBundle struct {
-	SchemaVersion string `json:"schema_version"`
-	ID            string `json:"id"`
-	Source        struct {
-		Kind     string `json:"kind"`
-		Scenario string `json:"scenario"`
-		Route    string `json:"route"`
-	} `json:"source"`
-	Privacy struct {
-		RedactionStatus string `json:"redaction_status"`
-	} `json:"privacy"`
-	Lenses map[string]struct {
-		Status string `json:"status"`
-		Reason string `json:"reason,omitempty"`
-	} `json:"lenses"`
-	Artifacts []uxCaptureArtifact `json:"artifacts"`
-}
-
-type uxCaptureResponse struct {
-	Manifest uxCaptureBundle `json:"manifest"`
 }
 
 type componentAccessibility struct {
@@ -329,7 +264,7 @@ func (e BASCaptureExecutor) ExecuteStory(ctx context.Context, libraryID, version
 }
 
 func (e BASCaptureExecutor) ExecuteStoryWithGeometry(ctx context.Context, libraryID, version, storyID string, geometry *components.StoryGeometry) (StoryExecution, error) {
-	if strings.TrimSpace(e.BASBaseURL) == "" && !e.discoverBAS {
+	if strings.TrimSpace(e.BASBaseURL) == "" {
 		return StoryExecution{}, ExecutorUnavailableError{Err: fmt.Errorf("BAS UX capture base URL is required")}
 	}
 	storyURL, err := e.storyURL(ctx, libraryID, version, storyID)
@@ -355,7 +290,7 @@ func storyViewport(geometry *components.StoryGeometry) basDimensions {
 }
 
 func (e BASCaptureExecutor) ExecuteStorySheet(ctx context.Context, libraryID, version string, storyIDs []string) (StoryExecution, error) {
-	if strings.TrimSpace(e.BASBaseURL) == "" && !e.discoverBAS {
+	if strings.TrimSpace(e.BASBaseURL) == "" {
 		return StoryExecution{}, ExecutorUnavailableError{Err: fmt.Errorf("BAS UX capture base URL is required")}
 	}
 	if len(storyIDs) == 0 {
@@ -394,7 +329,7 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	if err != nil {
 		return StoryExecution{}, err
 	}
-	frozen, err := e.readBundleArtifact(ctx, capture, "frozen-page")
+	frozen, err := e.captures().Artifact(ctx, capture, "frozen-page", 5<<20)
 	if err != nil {
 		return StoryExecution{}, err
 	}
@@ -402,7 +337,7 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	if err != nil {
 		return StoryExecution{}, err
 	}
-	accessibilityBytes, err := e.readBundleArtifact(ctx, capture, "accessibility-snapshot")
+	accessibilityBytes, err := e.captures().Artifact(ctx, capture, "accessibility-snapshot", 5<<20)
 	if err != nil {
 		return StoryExecution{}, err
 	}
@@ -420,7 +355,7 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	accessibility.Axe = result.AxeResults
 	accessibilityJSON, _ := json.Marshal(accessibility)
 	result.AccessibilityJSON = string(accessibilityJSON)
-	consoleBytes, err := e.readBundleArtifact(ctx, capture, "console-summary")
+	consoleBytes, err := e.captures().Artifact(ctx, capture, "console-summary", 5<<20)
 	if err != nil {
 		return StoryExecution{}, err
 	}
@@ -435,10 +370,10 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	if console.ErrorCount > 0 {
 		result.Console.ConsoleErrors = []string{fmt.Sprintf("%d console error(s)", console.ErrorCount)}
 	}
-	if err := requireCompleteNetworkLens(capture.Manifest); err != nil {
+	if err := requireCompleteNetworkLens(capture); err != nil {
 		return StoryExecution{}, err
 	}
-	networkBytes, err := e.readBundleArtifact(ctx, capture, "redacted-network")
+	networkBytes, err := e.captures().Artifact(ctx, capture, "redacted-network", 5<<20)
 	if err != nil {
 		return StoryExecution{}, err
 	}
@@ -460,10 +395,10 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	// stylesheets, or other page resources failed or were blocked. Preserve that
 	// signal as failed-request evidence so the RCL console-clean gate cannot pass
 	// a visually plausible but incomplete story.
-	if l0, ok := capture.Manifest.Lenses["L0"]; ok && l0.Status == "partial" && failedResourceLensReason(l0.Reason) {
+	if l0, ok := capture.Lenses["L0"]; ok && l0.Status == "partial" && failedResourceLensReason(l0.Reason) {
 		result.Console.FailedRequests = append(result.Console.FailedRequests, "BAS reported failed or blocked page resources before capture")
 	}
-	performanceBytes, err := e.readBundleArtifact(ctx, capture, "performance-metrics")
+	performanceBytes, err := e.captures().Artifact(ctx, capture, "performance-metrics", 5<<20)
 	if err != nil {
 		return StoryExecution{}, err
 	}
@@ -473,18 +408,14 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	if err := json.Unmarshal(performanceBytes, &performance); err != nil || performance.Schema != "bas-performance-metrics/v1" {
 		return StoryExecution{}, fmt.Errorf("BAS bundle performance metrics are invalid")
 	}
-	styleBytes, err := e.readBundleArtifact(ctx, capture, "region-style-sample")
+	styleBytes, err := e.captures().Artifact(ctx, capture, "region-style-sample", 5<<20)
 	if err != nil {
 		return StoryExecution{}, err
 	}
 	if err := validateRegionStyleSample(styleBytes); err != nil {
 		return StoryExecution{}, err
 	}
-	region := findUXArtifact(capture.Manifest, "region-pixels")
-	if region == nil {
-		return StoryExecution{}, fmt.Errorf("BAS component capture did not produce its story region image")
-	}
-	result.Artifacts, err = e.componentArtifacts(ctx, capture.Manifest, libraryID, version, storyID)
+	result.Artifacts, err = componentArtifacts(capture, libraryID, version, storyID)
 	if err != nil {
 		return StoryExecution{}, err
 	}
@@ -492,7 +423,7 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	return result, nil
 }
 
-func requireCompleteNetworkLens(bundle uxCaptureBundle) error {
+func requireCompleteNetworkLens(bundle *pb.Bundle) error {
 	lens, ok := bundle.Lenses["L5"]
 	if !ok || lens.Status != "present" {
 		return fmt.Errorf("BAS redacted network lens is incomplete")
@@ -514,25 +445,25 @@ func (e BASCaptureExecutor) CaptureScenarioURL(ctx context.Context, scenario, ro
 		return URLCapture{}, fmt.Errorf("route must be an absolute local path")
 	}
 	dimensions := basDimensions{Width: 1280, Height: 800}
-	if e.BASBaseURL == "" && !e.discoverBAS {
+	if e.BASBaseURL == "" {
 		return URLCapture{}, fmt.Errorf("BAS UX capture base URL is required")
 	}
 	capture, err := e.captureScenario(ctx, scenario, route, readinessSelector, regionSelector, dimensions)
 	if err != nil {
 		return URLCapture{}, err
 	}
-	a11y, err := e.readBundleArtifact(ctx, capture, "accessibility-snapshot")
+	a11y, err := e.captures().Artifact(ctx, capture, "accessibility-snapshot", 5<<20)
 	if err != nil {
 		return URLCapture{}, err
 	}
-	style, err := e.readBundleArtifact(ctx, capture, "region-style-sample")
+	style, err := e.captures().Artifact(ctx, capture, "region-style-sample", 5<<20)
 	if err != nil {
 		return URLCapture{}, err
 	}
 	if err := validateRegionStyleSample(style); err != nil {
 		return URLCapture{}, err
 	}
-	if _, err := e.readBundleArtifact(ctx, capture, "region-pixels"); err != nil {
+	if _, err := e.captures().Artifact(ctx, capture, "region-pixels", 5<<20); err != nil {
 		return URLCapture{}, err
 	}
 	return URLCapture{Accessibility: string(a11y), RegionStyle: string(style), Artifacts: []Artifact{}}, nil
@@ -553,10 +484,10 @@ func validateRegionStyleSample(raw []byte) error {
 	return nil
 }
 
-func (e BASCaptureExecutor) captureScenarioPage(ctx context.Context, targetURL, readinessSelector, regionSelector string, dimensions basDimensions) (uxCaptureResponse, error) {
+func (e BASCaptureExecutor) captureScenarioPage(ctx context.Context, targetURL, readinessSelector, regionSelector string, dimensions basDimensions) (*pb.Bundle, error) {
 	parsed, err := url.Parse(targetURL)
 	if err != nil {
-		return uxCaptureResponse{}, fmt.Errorf("parse RCL story URL: %w", err)
+		return nil, fmt.Errorf("parse RCL story URL: %w", err)
 	}
 	return e.captureScenario(ctx, "react-component-library", parsed.RequestURI(), readinessSelector, regionSelector, dimensions)
 }
@@ -564,8 +495,8 @@ func (e BASCaptureExecutor) captureScenarioPage(ctx context.Context, targetURL, 
 // captureScenario is the one place the API starts a BAS browser capture, so it
 // is where the shared queue bounds them: inside a run the slot the run already
 // holds covers it; a lone capture takes a slot for itself.
-func (e BASCaptureExecutor) captureScenario(ctx context.Context, scenario, route, readinessSelector, regionSelector string, dimensions basDimensions) (uxCaptureResponse, error) {
-	var capture uxCaptureResponse
+func (e BASCaptureExecutor) captureScenario(ctx context.Context, scenario, route, readinessSelector, regionSelector string, dimensions basDimensions) (*pb.Bundle, error) {
+	var capture *pb.Bundle
 	err := e.captureQueue().Within(ctx, scenario+" "+redactedRouteLabel(route), func(ctx context.Context) error {
 		var captureErr error
 		capture, captureErr = e.postCapture(ctx, scenario, route, readinessSelector, regionSelector, dimensions)
@@ -590,55 +521,34 @@ func redactedRouteLabel(route string) string {
 	return route
 }
 
-func (e BASCaptureExecutor) postCapture(ctx context.Context, scenario, route, readinessSelector, regionSelector string, dimensions basDimensions) (uxCaptureResponse, error) {
-	basBase, err := e.basBaseURL(ctx)
-	if err != nil {
-		return uxCaptureResponse{}, ExecutorUnavailableError{Err: err}
-	}
+func (e BASCaptureExecutor) postCapture(ctx context.Context, scenario, route, readinessSelector, regionSelector string, dimensions basDimensions) (*pb.Bundle, error) {
 	if strings.TrimSpace(route) == "" {
-		return uxCaptureResponse{}, fmt.Errorf("BAS capture route is required")
+		return nil, fmt.Errorf("BAS capture route is required")
 	}
-	if strings.TrimSpace(e.BASBaseURL) == "" && !e.discoverBAS {
-		return uxCaptureResponse{}, fmt.Errorf("BAS UX capture base URL is required")
+	if strings.TrimSpace(e.BASBaseURL) == "" {
+		return nil, fmt.Errorf("BAS UX capture base URL is required")
 	}
-	payload := uxScenarioCaptureRequest{
+	payload := browsercapture.ScenarioRequest{
 		Scenario: scenario, ScenarioVariant: e.RCLCaptureVariant, Route: route, WaitSelector: readinessSelector,
 		Width: dimensions.Width, Height: dimensions.Height,
 		EvidenceProfile: "componenttests", RegionSelector: regionSelector,
 	}
-	body, err := json.Marshal(payload)
+	body, err := e.captures().Capture(ctx, "scenario", payload)
 	if err != nil {
-		return uxCaptureResponse{}, fmt.Errorf("encode BAS UX capture request: %w", err)
+		return nil, ExecutorUnavailableError{Err: err}
 	}
-	captureURL, err := appendURLPath(basBase, uxScenarioCapturePath)
+	manifest, err := browsercapture.Decode(body)
 	if err != nil {
-		return uxCaptureResponse{}, err
+		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, captureURL, strings.NewReader(string(body)))
-	if err != nil {
-		return uxCaptureResponse{}, fmt.Errorf("create BAS UX capture request: %w", err)
+	if manifest.GetSource().GetKind() != "scenario" || manifest.Source.Scenario != scenario {
+		return nil, errors.New("capture source mismatch")
 	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := e.client().Do(req)
-	if err != nil {
-		return uxCaptureResponse{}, ExecutorUnavailableError{Err: err}
-	}
-	defer resp.Body.Close()
-	responseBody, readErr := io.ReadAll(resp.Body)
-	if readErr != nil {
-		return uxCaptureResponse{}, fmt.Errorf("read BAS UX capture response: %w", readErr)
-	}
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return uxCaptureResponse{}, fmt.Errorf("BAS UX capture returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(responseBody)))
-	}
-	var capture uxCaptureResponse
-	if err := json.Unmarshal(responseBody, &capture); err != nil {
-		return uxCaptureResponse{}, fmt.Errorf("decode BAS UX capture response: %w", err)
-	}
-	if capture.Manifest.SchemaVersion != "ux-capture.v1" || capture.Manifest.ID == "" || capture.Manifest.Source.Kind != "scenario" || capture.Manifest.Source.Scenario != scenario || capture.Manifest.Privacy.RedactionStatus != "complete" {
-		return uxCaptureResponse{}, fmt.Errorf("BAS returned a mismatched or incompletely redacted UX capture bundle")
-	}
-	return capture, nil
+	return manifest, nil
+}
+
+func (e BASCaptureExecutor) captures() browsercapture.Client {
+	return browsercapture.Client{BaseURL: e.BASBaseURL, HTTP: e.client()}
 }
 
 func (e BASCaptureExecutor) client() *http.Client {
@@ -820,76 +730,9 @@ func validateStoryAxeResults(result *StoryAxeResults) error {
 	return nil
 }
 
-func findUXArtifact(bundle uxCaptureBundle, kind string) *uxCaptureArtifact {
-	var found *uxCaptureArtifact
-	for index := range bundle.Artifacts {
-		if bundle.Artifacts[index].Kind == kind {
-			if found != nil {
-				return nil
-			}
-			found = &bundle.Artifacts[index]
-		}
-	}
-	return found
-}
+const ReportArtifactPrefix = "/api/v1/component-tests/artifacts/"
 
-func safeBundleArtifactPath(value string) bool {
-	return value != "" && !strings.Contains(value, `\\`) && !strings.HasPrefix(value, "/") && path.Clean(value) == value && value != "." && value != ".." && !strings.HasPrefix(value, "../")
-}
-
-func (e BASCaptureExecutor) readBundleArtifact(ctx context.Context, capture uxCaptureResponse, kind string) ([]byte, error) {
-	artifact := findUXArtifact(capture.Manifest, kind)
-	if artifact == nil {
-		return nil, fmt.Errorf("BAS UX bundle is missing %s evidence", kind)
-	}
-	base, err := e.basBaseURL(ctx)
-	if err != nil {
-		return nil, ExecutorUnavailableError{Err: err}
-	}
-	if !captureBundleID.MatchString(capture.Manifest.ID) || !safeBundleArtifactPath(artifact.Path) {
-		return nil, fmt.Errorf("BAS UX bundle declared an unsafe artifact")
-	}
-	segments := strings.Split(artifact.Path, "/")
-	escaped := make([]string, len(segments))
-	for i, segment := range segments {
-		if segment == "" {
-			return nil, fmt.Errorf("BAS UX bundle declared an unsafe artifact")
-		}
-		escaped[i] = url.PathEscape(segment)
-	}
-	endpoint := uxArtifactPathPrefix + url.PathEscape(capture.Manifest.ID) + "/artifacts/" + strings.Join(escaped, "/")
-	artifactURL, err := appendURLPath(base, endpoint)
-	if err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, artifactURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("create BAS UX artifact request: %w", err)
-	}
-	resp, err := e.client().Do(req)
-	if err != nil {
-		return nil, ExecutorUnavailableError{Err: err}
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("BAS UX artifact returned HTTP %d", resp.StatusCode)
-	}
-	const maxArtifactBytes = 5 * 1024 * 1024
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxArtifactBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("read BAS UX artifact: %w", err)
-	}
-	if len(data) > maxArtifactBytes || int64(len(data)) != artifact.SizeBytes {
-		return nil, fmt.Errorf("BAS UX artifact size does not match its manifest")
-	}
-	digest := sha256.Sum256(data)
-	if !strings.EqualFold(hex.EncodeToString(digest[:]), artifact.SHA256) {
-		return nil, fmt.Errorf("BAS UX artifact digest does not match its manifest")
-	}
-	return data, nil
-}
-
-func (e BASCaptureExecutor) componentArtifacts(ctx context.Context, bundle uxCaptureBundle, libraryID, version, storyID string) ([]Artifact, error) {
+func componentArtifacts(bundle *pb.Bundle, libraryID, version, storyID string) ([]Artifact, error) {
 	wanted := []struct{ kind, label string }{
 		{"region-pixels", "story-region"},
 		{"accessibility-snapshot", "accessibility"},
@@ -900,50 +743,15 @@ func (e BASCaptureExecutor) componentArtifacts(ctx context.Context, bundle uxCap
 		{"frozen-page", "frozen-page"},
 	}
 	result := make([]Artifact, 0, len(wanted))
-	base, err := e.basBaseURL(ctx)
-	if err != nil {
-		return nil, ExecutorUnavailableError{Err: err}
-	}
 	for _, item := range wanted {
-		artifact := findUXArtifact(bundle, item.kind)
-		if artifact == nil {
-			return nil, fmt.Errorf("BAS UX bundle is missing %s evidence", item.kind)
-		}
-		if !captureBundleID.MatchString(bundle.ID) || !safeBundleArtifactPath(artifact.Path) {
-			return nil, fmt.Errorf("BAS UX bundle declared an unsafe artifact")
-		}
-		segments := strings.Split(artifact.Path, "/")
-		for index := range segments {
-			segments[index] = url.PathEscape(segments[index])
-		}
-		refPath := uxArtifactPathPrefix + url.PathEscape(bundle.ID) + "/artifacts/" + strings.Join(segments, "/")
-		abs, err := appendURLPath(base, refPath)
+		rel, _, err := browsercapture.ArtifactPath(bundle, item.kind, 20<<20)
 		if err != nil {
 			return nil, err
 		}
-		ref := browserVisibleBASArtifactPath(abs)
+		ref := ReportArtifactPrefix + rel
 		result = append(result, Artifact{Kind: "bas-" + item.label, Label: fmt.Sprintf("%s:%s", storyID, item.label), StoryID: storyID, AssetLibraryID: libraryID, Version: version, Reference: ref})
 	}
 	return result, nil
-}
-
-// browserVisibleBASArtifactPath deliberately returns an RCL-origin route.
-// BASBaseURL is server-to-server only; persisting it would make a public RCL
-// browser connect to loopback and trigger the browser's local-network prompt.
-func browserVisibleBASArtifactPath(viewURL string) string {
-	const embeddedBASPrefix = "/embedded/browser-automation-studio"
-	if strings.HasPrefix(viewURL, "/") {
-		return embeddedBASPrefix + viewURL
-	}
-	if parsed, err := url.Parse(viewURL); err == nil && parsed.Path != "" {
-		return embeddedBASPrefix + parsed.EscapedPath() + func() string {
-			if parsed.RawQuery == "" {
-				return ""
-			}
-			return "?" + parsed.RawQuery
-		}()
-	}
-	return viewURL
 }
 
 // mirrorExcerpt shows the mirror text around a decode failure. BAS redacts the

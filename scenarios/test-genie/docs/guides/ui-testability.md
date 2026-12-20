@@ -1,6 +1,6 @@
 # Writing Testable UIs for Browser Automation
 
-> **Essential reading for scenario developers building UIs that will be tested with BAS workflows**
+> **Essential reading for scenario developers building UIs that will be tested with browser workflows**
 
 ## Table of Contents
 - [Overview](#overview)
@@ -19,7 +19,7 @@
 
 ## Overview
 
-This guide outlines best practices for designing UIs that can be reliably tested using Vrooli Ascension (BAS) workflows. Following these guidelines ensures your scenarios are testable, maintainable, and production-ready.
+This guide outlines best practices for designing UIs that can be reliably tested using Device Control workflows. Following these guidelines ensures your scenarios are testable, maintainable, and production-ready.
 
 **Key Principle**: Design UIs for automation from the start, not as an afterthought.
 
@@ -31,7 +31,7 @@ Vrooli scenarios are $10K-50K revenue applications. Automated testing ensures:
 - **Documentation** - Tests serve as living documentation
 - **Requirement Validation** - Prove PRD requirements are met
 
-**Remember**: AI agents write BAS workflows directly in JSON. Your UI must be machine-readable, not just human-usable.
+**Remember**: AI agents write browser workflows directly in JSON. Your UI must be machine-readable, not just human-usable.
 
 ## Element Identification
 
@@ -119,7 +119,7 @@ Use proper HTML elements for accessibility and testability:
 
 ### Expose State via Attributes
 
-Make UI state visible in the DOM for BAS workflows to detect:
+Make UI state visible in the DOM for browser workflows to detect:
 
 ```tsx
 // ✅ GOOD: State is visible
@@ -469,7 +469,7 @@ useEffect(() => {
 - [ ] Initial page load doesn't have continuous polling
 - [ ] App readiness detectable (`data-ready` attribute)
 
-### Before Writing BAS Workflow
+### Before Writing Browser Workflow
 
 - [ ] Identify all selectors using `data-testid`
 - [ ] Verify state transitions are visible
@@ -517,7 +517,7 @@ document.querySelector('.container .sidebar ul li:nth-child(2)')
 ```tsx
 // ❌ BAD: State only in JavaScript
 const [isProcessing, setIsProcessing] = useState(false);
-// No way for BAS to detect this state
+// No way for Device Control to detect this state
 
 // ✅ GOOD: State in DOM
 <div data-processing={isProcessing}>

@@ -45,6 +45,12 @@ func (f *fakeVisualHealthService) CompareArtifacts(_ context.Context, req *conne
 			Page:            "/",
 			Status:          "changed",
 			ChangedFraction: 0.25,
+		}, {
+			Page:   "/phone",
+			Status: "pixels-unavailable",
+		}, {
+			Page:   "/desktop",
+			Status: "removed",
 		}},
 	}), nil
 }
@@ -95,8 +101,11 @@ func TestCompareArtifactsReadsRequestFileAndRendersDeltas(t *testing.T) {
 	require.NoError(t, h.compareArtifacts(ctx))
 	require.Len(t, svc.compareReqs, 1)
 	require.Equal(t, "base", svc.compareReqs[0].GetBaseRunId())
-	require.Contains(t, out.String(), "Compared 1 visual artifact(s).")
+	require.Contains(t, out.String(), "Compared pixels for 1 of 3 requested visual pair(s).")
 	require.Contains(t, out.String(), "/ changed changed=0.2500")
+	require.Contains(t, out.String(), "/phone pixels-unavailable (missing or unreadable screenshot)")
+	require.Contains(t, out.String(), "/desktop removed (no candidate capture)")
+	require.NotContains(t, out.String(), "changed=0.0000")
 }
 
 func TestRulesRendersRuleRegistry(t *testing.T) {

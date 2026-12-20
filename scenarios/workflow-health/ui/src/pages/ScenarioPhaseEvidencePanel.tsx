@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 
 import { searchScenarioPhaseEvidence, type ScenarioPhaseEvidenceResponse } from "../api/phaseEvidence";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 export function ScenarioPhaseEvidencePanel() {
   const [scenario, setScenario] = useState("workflow-health");
@@ -12,6 +14,7 @@ export function ScenarioPhaseEvidencePanel() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
+    setData(undefined);
     setError(undefined);
     try { setData(await searchScenarioPhaseEvidence(scenario, query)); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Phase evidence request failed."); }
@@ -22,9 +25,9 @@ export function ScenarioPhaseEvidencePanel() {
     <h3 id="phase-evidence-title" className="text-xl font-semibold">Latest durable validation evidence</h3>
     <p className="mt-1 text-sm text-app-muted-foreground">One scenario only. A cached test inventory or an older passing phase is not current test health; current status requires matching source identity evidence.</p>
     <form className="mt-4 grid gap-3 md:grid-cols-[220px_1fr_auto]" onSubmit={submit}>
-      <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">Scenario slug<input aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground" /></label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">Phase or finding query<input aria-label="Phase or finding query" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground" /></label>
-      <button type="submit" disabled={pending} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground md:self-end">{pending ? "Searching…" : "Search latest evidence"}</button>
+      <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">Scenario slug<RclInput aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground" /></label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">Phase or finding query<RclInput aria-label="Phase or finding query" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground" /></label>
+      <RclButton type="submit" disabled={pending} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground md:self-end">{pending ? "Searching…" : "Search latest evidence"}</RclButton>
     </form>
     {error && <p role="alert" className="mt-3 text-sm text-app-danger">{error}</p>}
     {data && <div className="mt-4 space-y-3" data-testid="scenario-phase-evidence-results">

@@ -60,10 +60,10 @@ func TestBuildDescriptorBackedProviderPhase(t *testing.T) {
 }
 
 func TestProducerOnlyDeclarationIsExcludedFromPhaseRegistry(t *testing.T) {
-	path := writeDescriptor(t, "browser-automation-studio", `{
+	path := writeDescriptor(t, "device-control", `{
   "$schema":"https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
   "schemaVersion":"1.0.0",
-  "scenario":"browser-automation-studio",
+  "scenario":"device-control",
   "evidenceProducers":{"evidence-completeness":{"argv":["node","qualification.mjs","{output_dir}"],"workingDirectory":".","timeout":"10m","maximumOutputBytes":16777216}}
 }`)
 	repoRoot, err := filepath.Abs("../../../../../../")

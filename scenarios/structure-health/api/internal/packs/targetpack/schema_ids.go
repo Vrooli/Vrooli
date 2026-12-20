@@ -25,8 +25,10 @@ var schemaScanExcludedDirs = map[string]struct{}{
 // snapshots, including source-before copies of schemas that are still owned by
 // their original paths.
 var schemaScanExcludedPaths = map[string]struct{}{
-	filepath.Join(".vrooli", "work"): {},
-	filepath.Join(".vrooli", "tmp"):  {},
+	filepath.Join(".vrooli", "deploy-candidate"): {},
+	filepath.Join(".vrooli", "deploy-worktrees"): {},
+	filepath.Join(".vrooli", "work"):             {},
+	filepath.Join(".vrooli", "tmp"):              {},
 }
 
 func projectSchemaIDRules(root string) []rules.Finding {
@@ -38,6 +40,9 @@ func projectSchemaIDRules(root string) []rules.Finding {
 		if entry.IsDir() {
 			if path != root {
 				if relative, err := filepath.Rel(root, path); err == nil {
+					if isBuildSnapshot(relative) {
+						return filepath.SkipDir
+					}
 					if _, excluded := schemaScanExcludedPaths[filepath.Clean(relative)]; excluded {
 						return filepath.SkipDir
 					}
@@ -98,4 +103,15 @@ func projectSchemaIDRules(root string) []rules.Finding {
 func isJSONSchemaPath(path string) bool {
 	slashed := filepath.ToSlash(path)
 	return strings.HasSuffix(slashed, ".schema.json") || strings.Contains(slashed, "/schemas/") && strings.HasSuffix(slashed, ".json")
+}
+
+// isBuildSnapshot follows the root candidate and scenario build copy patterns
+// in .gitignore. Keep matching anchored so similarly named source stays visible.
+func isBuildSnapshot(relative string) bool {
+	for _, pattern := range []string{".candidate-*", "scenarios/*/vrooli-build-*", "scenarios/.*-book-facts.*", "scenarios/.*-bounded-workplace.*"} {
+		if ok, _ := filepath.Match(filepath.FromSlash(pattern), relative); ok {
+			return true
+		}
+	}
+	return false
 }

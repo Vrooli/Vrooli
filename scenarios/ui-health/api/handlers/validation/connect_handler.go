@@ -41,7 +41,7 @@ type Deps struct {
 	// content-hash engine via the typed vrooli CLI). nil is safe — the handler
 	// falls back to a default client.
 	Freshness freshnessClient
-	// Runtime runs the BAS-driven runtime/render group when execution is
+	// Runtime runs the browser runtime/render group when execution is
 	// requested (include_execution=true) and the scenario has a UI. nil disables
 	// the runtime group (static checks only).
 	Runtime uiruntime.Checker
@@ -85,7 +85,7 @@ func (h *connectHandler) reportGroups(ctx context.Context, scenario, root string
 			run: func() []manifestvalidation.Finding {
 				// Static freshness group: the canonical content-hash engine flags
 				// a stale UI bundle as a gating ERROR (restart remediation). It
-				// runs during static-only validation because it needs no BAS.
+				// runs during static-only validation because it needs no Device Control.
 				return h.freshnessFindings(ctx, scenario, root)
 			},
 		},
@@ -117,10 +117,10 @@ func (h *connectHandler) ValidateScenario(ctx context.Context, req *connect.Requ
 	}
 	if endpoint := strings.TrimSpace(req.Header().Get("X-Vrooli-Experience-Test-BAS-Unavailable")); endpoint != "" {
 		if req.Msg.GetPhase() != "experience" || !req.Msg.GetIncludeExecution() {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("test-only BAS override is restricted to executed experience validation"))
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("test-only Device Control override is restricted to executed experience validation"))
 		}
 		var err error
-		ctx, err = uiruntime.WithTestBASUnavailableEndpoint(ctx, endpoint)
+		ctx, err = uiruntime.WithTestBrowserUnavailableEndpoint(ctx, endpoint)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
@@ -166,8 +166,7 @@ func (h *connectHandler) sharedStatus(findings []manifestvalidation.Finding) sce
 		if finding.Severity == manifestvalidation.SeverityError {
 			hasFailure = true
 		}
-		switch finding.Code {
-		case "runtime_evidence_incomplete", "runtime_not_evaluated_static_only", "runtime_not_evaluated_unconfigured", "runtime_skipped_ui_unavailable", "runtime_skipped_bas_unavailable":
+		if assessment.IncompleteExperienceEvidence(finding.Code) {
 			notEvaluated = true
 		}
 	}

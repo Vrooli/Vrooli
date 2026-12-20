@@ -17,6 +17,7 @@ vi.mock("../api/validation", async (importOriginal) => {
 });
 
 import { validationClient } from "../api/validation";
+import { ValidationTargetKind } from "../api/validation";
 import { ValidationPage } from "./ValidationPage";
 
 describe("ValidationPage", () => {
@@ -36,12 +37,15 @@ describe("ValidationPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<ValidationPage />);
 
+    const targetKind = screen.getByRole("combobox");
+    await user.selectOptions(targetKind, String(ValidationTargetKind.RESOURCE));
+    expect(targetKind).toHaveValue(String(ValidationTargetKind.RESOURCE));
     await user.type(screen.getByTestId(selectors.validation.id), "structure-health");
     await user.click(screen.getByTestId(selectors.validation.submit));
 
     await waitFor(() => expect(screen.getByTestId(selectors.validation.result)).toBeInTheDocument());
     expect(validationClient.validateTarget).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "structure-health" }),
+      expect.objectContaining({ id: "structure-health", kind: ValidationTargetKind.RESOURCE }),
     );
   });
 });

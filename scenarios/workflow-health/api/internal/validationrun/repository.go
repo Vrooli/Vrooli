@@ -25,6 +25,7 @@ type DB interface {
 type Record struct {
 	// nil is the compatible omitted/default selection; non-nil is explicit.
 	BrowserCasePaths []string
+	ObserverDigest   string
 	Run              core.Run
 	ETA              time.Duration
 	Preliminary      *scenariovalidationv1.ValidateScenarioResponse
@@ -33,6 +34,13 @@ type Record struct {
 	Error            string
 	Artifacts        []string
 	ExecutionBinding *scenariovalidationv1.DesktopValidationBinding
+}
+
+func (r Record) CaseSelector() *scenariovalidationv1.BrowserCaseSelector {
+	if r.BrowserCasePaths == nil {
+		return nil
+	}
+	return &scenariovalidationv1.BrowserCaseSelector{CasePaths: slices.Clone(r.BrowserCasePaths), ObserverDigest: r.ObserverDigest}
 }
 
 // ActiveRun is the bounded durable inventory item used by lifecycle drain.
@@ -53,7 +61,7 @@ type Repository struct{ DB DB }
 
 // ListInterrupted returns provider work that was durable but not terminal at
 // process shutdown. Startup policy turns these into explicit recovery failures;
-// it never blindly reruns BAS work and risks duplicate side effects.
+// it never blindly reruns Device Control work and risks duplicate side effects.
 func (r Repository) ListInterrupted(ctx context.Context) ([]Record, error) {
 	rows, err := r.DB.QueryContext(ctx, selectRun+" WHERE state IN (?, ?)", string(core.StateQueued), string(core.StateRunning))
 	if err != nil {
@@ -62,7 +70,7 @@ func (r Repository) ListInterrupted(ctx context.Context) ([]Record, error) {
 	defer rows.Close()
 	var out []Record
 	for rows.Next() {
-		record, err := r.scanRows(rows)
+		record, err := r.scan(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -137,13 +145,20 @@ func (r Repository) Create(ctx context.Context, record Record) error {
 	if err := record.Run.Validate(); err != nil {
 		return err
 	}
+	if record.ObserverDigest != "" && (record.BrowserCasePaths == nil || record.ExecutionBinding != nil) {
+		return fmt.Errorf("observer review requires only selected browser cases")
+	}
 	var selection []byte
 	if record.BrowserCasePaths != nil {
 		paths, err := execution.NormalizeCasePaths(record.BrowserCasePaths)
 		if err != nil {
 			return err
 		}
-		selection, err = json.Marshal(paths)
+		if record.ObserverDigest == "" {
+			selection, err = json.Marshal(paths)
+		} else {
+			selection, err = protojson.Marshal(&scenariovalidationv1.BrowserCaseSelector{CasePaths: paths, ObserverDigest: record.ObserverDigest})
+		}
 		if err != nil {
 			return err
 		}
@@ -165,7 +180,7 @@ func (r Repository) Update(ctx context.Context, record Record, expectedVersion i
 	if err != nil {
 		return err
 	}
-	if (current.BrowserCasePaths == nil) != (record.BrowserCasePaths == nil) || !slices.Equal(current.BrowserCasePaths, record.BrowserCasePaths) {
+	if current.ObserverDigest != record.ObserverDigest || (current.BrowserCasePaths == nil) != (record.BrowserCasePaths == nil) || !slices.Equal(current.BrowserCasePaths, record.BrowserCasePaths) {
 		return errors.New("validation-run selection is immutable")
 	}
 	terminal, err := marshal(record.Terminal)
@@ -192,7 +207,7 @@ func (r Repository) Update(ctx context.Context, record Record, expectedVersion i
 
 const selectRun = `SELECT id, scenario, target_path, idempotency_key, parent_run_id, state, created_at, started_at, completed_at, eta_seconds, preliminary_result, terminal_result, error_code, error_message, artifact_refs, execution_binding, browser_case_paths, cancellation_requested, version FROM validation_runs`
 
-func (r Repository) scan(row *sql.Row) (Record, error) {
+func (r Repository) scan(row interface{ Scan(...any) error }) (Record, error) {
 	var out Record
 	var state, created, started, completed string
 	var preliminary, terminal, artifacts []byte
@@ -223,46 +238,20 @@ func (r Repository) scan(row *sql.Row) (Record, error) {
 		return Record{}, err
 	}
 	if len(selection) > 0 {
-		if err := json.Unmarshal(selection, &out.BrowserCasePaths); err != nil {
-			return Record{}, fmt.Errorf("decode browser case selection: %w", err)
-		}
-		if _, err := execution.NormalizeCasePaths(out.BrowserCasePaths); err != nil {
-			return Record{}, err
-		}
-	}
-	return out, nil
-}
-
-func (r Repository) scanRows(rows *sql.Rows) (Record, error) {
-	var out Record
-	var state, created, started, completed string
-	var preliminary, terminal, artifacts []byte
-	var cancelled int
-	var binding, selection []byte
-	err := rows.Scan(&out.Run.ID, &out.Run.Target.Scenario, &out.Run.Target.Path, &out.Run.IdempotencyKey, &out.Run.ParentRunID, &state, &created, &started, &completed, &out.ETA, &preliminary, &terminal, &out.ErrorCode, &out.Error, &artifacts, &binding, &selection, &cancelled, &out.Run.Version)
-	if err != nil {
-		return Record{}, err
-	}
-	out.Run.State = core.State(state)
-	out.Run.CreatedAt = parseStamp(created)
-	out.Run.StartedAt = parseStamp(started)
-	out.Run.CompletedAt = parseStamp(completed)
-	out.Run.CancellationRequested = cancelled != 0
-	if err := unmarshal(preliminary, &out.Preliminary); err != nil {
-		return Record{}, err
-	}
-	if len(terminal) > 0 {
-		if err := unmarshal(terminal, &out.Terminal); err != nil {
-			return Record{}, err
-		}
-	}
-	_ = json.Unmarshal(artifacts, &out.Artifacts)
-	if err := unmarshalBinding(binding, &out.ExecutionBinding); err != nil {
-		return Record{}, err
-	}
-	if len(selection) > 0 {
-		if err := json.Unmarshal(selection, &out.BrowserCasePaths); err != nil {
-			return Record{}, fmt.Errorf("decode browser case selection: %w", err)
+		// Ordinary selections use the original array format. The reviewed
+		// selector is a typed object with a mandatory digest. Readers that
+		// do not understand it must never dispatch an ordinary selection.
+		if selection[0] == '[' {
+			if err := json.Unmarshal(selection, &out.BrowserCasePaths); err != nil {
+				return Record{}, fmt.Errorf("decode browser case selection: %w", err)
+			}
+		} else {
+			var reviewed scenariovalidationv1.BrowserCaseSelector
+			if err := protojson.Unmarshal(selection, &reviewed); err != nil || reviewed.ObserverDigest == "" || out.ExecutionBinding != nil {
+				return Record{}, fmt.Errorf("invalid persisted observer case selection")
+			}
+			out.BrowserCasePaths = reviewed.CasePaths
+			out.ObserverDigest = reviewed.ObserverDigest
 		}
 		if _, err := execution.NormalizeCasePaths(out.BrowserCasePaths); err != nil {
 			return Record{}, err

@@ -1,6 +1,6 @@
 import * as path from "node:path";
 
-import { Node, Project, SyntaxKind } from "ts-morph";
+import { Node, type SourceFile, SyntaxKind } from "ts-morph";
 
 /** Version of the stable boundary-facts wire shape. */
 export const BOUNDARY_FACTS_VERSION = 1 as const;
@@ -20,14 +20,20 @@ export interface BoundaryFact {
 }
 
 export interface BoundaryFactsInput {
-  /** Already-created parser project. No config discovery or subprocesses occur. */
-  project: Project;
-  /** Paths, absolute or relative to rootDir, whose facts are requested. */
-  files: readonly string[];
+  /** The producer owns each syntax tree until the iterator advances. */
+  sources: Iterable<SourceFile>;
   /** Root used to produce stable, portable source paths. */
   rootDir: string;
   /** Optional scenario identity override, primarily for focused tests. */
   scenarioName?: string;
+}
+
+const FETCH = "fetch";
+
+// A necessary condition only. Accepting a fact still requires the complete
+// lexical checks below, including shadowed globals and computed paths.
+export function mayContainBoundary(text: string): boolean {
+  return text.includes(FETCH);
 }
 
 const EMBEDDED_SCENARIO_PATH = /^\/embedded\/([a-z0-9][a-z0-9-]*)(?:\/|$)/i;
@@ -41,14 +47,8 @@ const EMBEDDED_SCENARIO_PATH = /^\/embedded\/([a-z0-9][a-z0-9-]*)(?:\/|$)/i;
  */
 export function extractBoundaryFacts(input: BoundaryFactsInput): BoundaryFact[] {
   const root = path.resolve(input.rootDir);
-  const wanted = new Set(input.files.map((file) => path.resolve(root, file)));
-  const sourceFiles = input.project
-    .getSourceFiles()
-    .filter((sourceFile) => wanted.has(path.resolve(sourceFile.getFilePath())))
-    .sort((a, b) => portablePath(a.getFilePath(), root).localeCompare(portablePath(b.getFilePath(), root)));
-
   const facts: BoundaryFact[] = [];
-  for (const sourceFile of sourceFiles) {
+  for (const sourceFile of input.sources) {
     const sourcePath = portablePath(sourceFile.getFilePath(), root);
     const sourceScenario = input.scenarioName ?? scenarioFromPath(sourcePath);
     for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
@@ -56,7 +56,7 @@ export function extractBoundaryFacts(input: BoundaryFactsInput): BoundaryFact[] 
       // Restrict this boundary to the global-style fetch call. A property
       // method named fetch may be an unrelated local API with different
       // semantics and is not evidence of a scenario HTTP request.
-      if (Node.isIdentifier(expression) && expression.getText() === "fetch") {
+      if (Node.isIdentifier(expression) && expression.getText() === FETCH) {
         const argument = call.getArguments()[0];
         if (!argument || !Node.isExpression(argument) || isLocallyBound(expression)) continue;
         const prefix = embeddedPathPrefix(argument);
@@ -256,7 +256,7 @@ function scenarioFromPath(sourcePath: string): string | undefined {
 }
 
 function makeFact(
-  sourceFile: ReturnType<Project["getSourceFileOrThrow"]>,
+  sourceFile: SourceFile,
   sourcePath: string,
   call: import("ts-morph").CallExpression,
   values: Pick<BoundaryFact, "boundaryKind" | "target" | "addressing"> & { syntax: string; evidenceText: string },

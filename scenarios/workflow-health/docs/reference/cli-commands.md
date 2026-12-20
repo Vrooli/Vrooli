@@ -2,7 +2,7 @@
 
 ## Selected browser cases on a named instance
 
-`workflow-health validate start-selected personal-planner@shadow --path <scenario-root> --case-paths <registered-case-paths> --idempotency-key <stable-key>` binds both the provider-owned routed lease and target scenario navigation to that exact instance. The registered source files and assertions remain unchanged. Navigation to the target's canonical name or `@scenario/self` is bound before BAS validation and execution; other scenario destinations remain explicit. A target name that disagrees with the catalog is refused before execution. Use a new request key when the target instance changes; reattach with `validate get` or `validate wait` after admission. A terminal provider operation can contain a failed validation result; inspect both states.
+`workflow-health validate start-selected personal-planner@shadow --path <scenario-root> --case-paths <registered-case-paths> --idempotency-key <stable-key>` binds both the provider-owned routed lease and target scenario navigation to that exact instance. The registered source files and assertions remain unchanged. Navigation to the target's canonical name or `@scenario/self` binds to that instance before Device Control validates and executes the graph. Other scenario destinations remain explicit. A target name that disagrees with the catalog is refused before execution. Use a new request key when the target instance changes; reattach with `validate get` or `validate wait` after admission. A terminal provider operation can contain a failed validation result; inspect both states.
 
 The scenario CLI is a thin Go wrapper over the API. Every command
 calls a single API endpoint and renders the result; there is no
@@ -98,7 +98,7 @@ workflow-health configure api_base
 
 ### `workflow-health validate scenario <scenario>`
 
-Validate a scenario's BAS workflow catalog through the shared
+Validate a scenario's browser workflow catalog through the shared
 ScenarioValidationService provider contract.
 
 ```bash
@@ -112,7 +112,7 @@ workflow-health validate scenario my-scenario --path /abs/path/to/scenario --jso
 
 ### `workflow-health validate start <scenario> --idempotency-key <key>`
 
-Persist and start durable BAS execution validation. The command returns the
+Persist and start a browser validation run through Device Control. The command returns the
 provider-owned run handle, preliminary static evidence, and ETA; it never
 waits for execution or owns retry/recovery state.
 
@@ -147,7 +147,7 @@ ID, including when the operation was cancelled.
 
 ### `workflow-health workflows search <query>`
 
-Search scenario-owned BAS workflow leaves for agent and validation intents.
+Search scenario-owned browser workflow leaves for agent and validation intents.
 
 ```bash
 workflow-health workflows search "create project" --scenario my-scenario

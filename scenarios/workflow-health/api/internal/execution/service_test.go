@@ -11,19 +11,22 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"workflow-health/internal/validation"
 
+	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/workflows"
+	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
 	basdomain "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/domain"
 	bastimeline "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/timeline"
+	basworkflows "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/workflows"
 	"google.golang.org/protobuf/proto"
 )
 
-func TestRunScenarioStaticOnlyDoesNotCallBAS(t *testing.T) {
+func TestRunScenarioStaticOnlyDoesNotCallBrowser(t *testing.T) {
 	root := makeExecutionFixture(t, false)
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	service := NewService(client)
 
 	report, err := service.RunScenario(context.Background(), "sample", root, Options{})
@@ -35,19 +38,19 @@ func TestRunScenarioStaticOnlyDoesNotCallBAS(t *testing.T) {
 	require.Empty(t, report.Runs)
 }
 
-func TestBASUnavailableIsNotAnEvaluatedRun(t *testing.T) {
-	err := connect.NewError(connect.CodeUnavailable, fmt.Errorf("BAS unavailable"))
-	if !basUnavailable(err) {
+func TestBrowserUnavailableIsNotAnEvaluatedRun(t *testing.T) {
+	err := connect.NewError(connect.CodeUnavailable, fmt.Errorf("Device Control unavailable"))
+	if !browserUnavailable(err) {
 		t.Fatal("Connect UNAVAILABLE must be classified as not evaluated")
 	}
-	if basUnavailable(connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid workflow"))) {
+	if browserUnavailable(connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid workflow"))) {
 		t.Fatal("invalid workflow must not be classified as unavailable")
 	}
 }
 
-func TestRunScenarioPreservesUnavailableBASAsNotEvaluated(t *testing.T) {
+func TestRunScenarioPreservesUnavailableBrowserAsNotEvaluated(t *testing.T) {
 	root := makeExecutionFixture(t, false)
-	client := &fakeBASClient{validateErr: connect.NewError(connect.CodeUnavailable, errors.New("BAS offline"))}
+	client := &fakeBrowserClient{validateErr: connect.NewError(connect.CodeUnavailable, errors.New("Device Control offline"))}
 	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true})
 	require.NoError(t, err)
 	require.Equal(t, 1, report.Summary.NotEvaluated)
@@ -59,10 +62,11 @@ func TestRunScenarioPreservesUnavailableBASAsNotEvaluated(t *testing.T) {
 func TestRunScenarioExecutesObserverCaseAndWritesArtifacts(t *testing.T) {
 	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
 	root := makeExecutionFixture(t, false)
-	client := &fakeBASClient{
+	client := &fakeBrowserClient{
 		result: &ExecuteResult{ExecutionID: "exec-1", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED},
 		timeline: &bastimeline.ExecutionTimeline{
 			ExecutionId: "exec-1",
+			Entries:     []*bastimeline.TimelineEntry{completedEntry("exec-1", "open-dashboard", basactions.ActionType_ACTION_TYPE_NAVIGATE)},
 			Status:      basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED,
 			Logs:        []*bastimeline.TimelineLog{{Level: basbase.LogLevel_LOG_LEVEL_INFO, Message: "done"}},
 		},
@@ -104,12 +108,14 @@ func TestRunScenarioEnablesBrowserObservationFromCaseLabels(t *testing.T) {
 				"capture_network": "true",
 			},
 		},
-		"nodes": []map[string]any{},
+		"nodes": fixtureNodes(),
 	})
-	client := &fakeBASClient{
+	client := &fakeBrowserClient{
 		result: &ExecuteResult{ExecutionID: "observed-case", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED},
-		timeline: &bastimeline.ExecutionTimeline{Entries: []*bastimeline.TimelineEntry{{
-			NodeId: proto.String("open-dashboard"),
+		timeline: &bastimeline.ExecutionTimeline{ExecutionId: "observed-case", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED, Entries: []*bastimeline.TimelineEntry{{
+			NodeId:  proto.String("open-dashboard"),
+			Action:  &basactions.ActionDefinition{Type: basactions.ActionType_ACTION_TYPE_NAVIGATE},
+			Context: &basbase.EventContext{Origin: &basbase.EventContext_ExecutionId{ExecutionId: "observed-case"}, Success: proto.Bool(true)},
 			Telemetry: &basdomain.ActionTelemetry{
 				ConsoleLogArtifact: &basdomain.TelemetryArtifact{
 					ArtifactId: "quiet-console", ContentType: "application/json", SizeBytes: proto.Int64(2),
@@ -141,7 +147,7 @@ func TestRunScenarioRefusesObserverWithStaticSafetyErrorAndRunsSafeSibling(t *te
 			"id": "click-write", "action": map[string]any{"type": "ACTION_TYPE_CLICK"},
 		}},
 	})
-	client := &fakeBASClient{result: &ExecuteResult{ExecutionID: "safe-sibling", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
+	client := &fakeBrowserClient{result: &ExecuteResult{ExecutionID: "safe-sibling", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
 
 	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{
 		IncludeExecution: true,
@@ -151,7 +157,7 @@ func TestRunScenarioRefusesObserverWithStaticSafetyErrorAndRunsSafeSibling(t *te
 	require.Equal(t, 2, report.Summary.Selected)
 	require.Equal(t, 1, report.Summary.Refused)
 	require.Equal(t, 1, report.Summary.Passed)
-	require.Equal(t, 1, client.validateCalls, "only the safe sibling may reach BAS validation")
+	require.Equal(t, 1, client.validateCalls, "only the safe sibling may reach browser validation")
 	require.Equal(t, 1, client.executeCalls, "only the safe sibling may execute")
 	var unsafeRun *WorkflowRun
 	for i := range report.Runs {
@@ -168,7 +174,7 @@ func TestRunScenarioRefusesObserverWithStaticSafetyErrorAndRunsSafeSibling(t *te
 
 func TestRunScenarioDoesNotInstallIsolationForObserverCase(t *testing.T) {
 	root := makeExecutionFixture(t, false)
-	client := &fakeBASClient{result: &ExecuteResult{ExecutionID: "exec-observer", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
+	client := &fakeBrowserClient{result: &ExecuteResult{ExecutionID: "exec-observer", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
 	isolation := &fakeIsolation{}
 
 	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{
@@ -181,13 +187,13 @@ func TestRunScenarioDoesNotInstallIsolationForObserverCase(t *testing.T) {
 	require.Equal(t, 1, client.executeCalls)
 	require.False(t, isolation.acquired, "observer workflows must execute against the current target")
 	require.False(t, isolation.closed)
-	require.NotContains(t, client.lastRequest.Parameters.ExtraHeaders, "X-Vrooli-Test-Mode")
+	require.Empty(t, client.lastRequest.Parameters.RoutingLeaseID)
 }
 
-func TestRunScenarioRefusesRoutedObserverWhenIsolationInstallFailsBeforeBAS(t *testing.T) {
+func TestRunScenarioRefusesRoutedObserverWhenIsolationInstallFailsBeforeBrowser(t *testing.T) {
 	root := makeExecutionFixture(t, false)
 	writeRoutedObserverCase(t, root)
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	isolation := &fakeIsolation{acquireErr: os.ErrPermission}
 
 	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{
@@ -206,10 +212,10 @@ func TestRunScenarioRefusesRoutedObserverWhenIsolationInstallFailsBeforeBAS(t *t
 func TestRunScenarioExecutesRoutedObserverWithLeaseIdentity(t *testing.T) {
 	root := makeExecutionFixture(t, false)
 	writeRoutedObserverCase(t, root)
-	client := &fakeBASClient{result: &ExecuteResult{ExecutionID: "routed-observer", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
+	client := &fakeBrowserClient{result: &ExecuteResult{ExecutionID: "routed-observer", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
 	isolation := &fakeIsolation{evidence: IsolationEvidence{Installed: true, LeaseID: "fixture-lease"}}
 
-	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{
+	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IsolationLeaseID: "fixture-lease",
 		IncludeExecution: true,
 		Isolation:        isolation,
 	})
@@ -221,19 +227,20 @@ func TestRunScenarioExecutesRoutedObserverWithLeaseIdentity(t *testing.T) {
 	require.True(t, isolation.closed)
 	require.True(t, report.Isolation.Installed)
 	require.Equal(t, "fixture-lease", report.Isolation.LeaseID)
-	require.Equal(t, "1", client.lastRequest.Parameters.ExtraHeaders["X-Vrooli-Test-Mode"])
-	require.Equal(t, "fixture-lease", client.lastRequest.Parameters.ExtraHeaders["X-Vrooli-Test-Lease-ID"])
+	require.Equal(t, "fixture-lease", client.lastRequest.Parameters.RoutingLeaseID)
 }
 
 func TestRunScenarioRefusesRoutedObserverWithoutCompleteLeaseProof(t *testing.T) {
 	for name, evidence := range map[string]IsolationEvidence{
 		"not installed":    {LeaseID: "fixture-lease"},
 		"missing identity": {Installed: true},
+		"different lease":  {Installed: true, LeaseID: "another-owner"},
+		"padded identity":  {Installed: true, LeaseID: " fixture-lease "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := makeExecutionFixture(t, false)
 			writeRoutedObserverCase(t, root)
-			client := &fakeBASClient{}
+			client := &fakeBrowserClient{}
 			isolation := &fakeIsolation{evidence: evidence}
 
 			report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{
@@ -252,6 +259,20 @@ func TestRunScenarioRefusesRoutedObserverWithoutCompleteLeaseProof(t *testing.T)
 	}
 }
 
+func TestMutationRequiresExactRequestedLease(t *testing.T) {
+	root := makeExecutionFixture(t, true)
+	browser := &fakeBrowserClient{}
+	wrong := &fakeIsolation{evidence: IsolationEvidence{Installed: true, LeaseID: "alien-lease"}}
+	report, err := NewService(browser).RunScenario(t.Context(), "sample", root, Options{IncludeExecution: true, RunID: "requested", Isolation: wrong})
+	require.NoError(t, err)
+	require.Zero(t, browser.validateCalls)
+	require.Zero(t, browser.executeCalls)
+	require.True(t, wrong.closed)
+	require.False(t, report.Isolation.Installed)
+	require.Contains(t, report.Isolation.InstallError, "different lease")
+	require.Equal(t, 1, report.Summary.Refused)
+}
+
 func writeRoutedObserverCase(t *testing.T, root string) {
 	t.Helper()
 	path := filepath.Join(root, "bas", "cases", "dashboard.json")
@@ -261,57 +282,37 @@ func writeRoutedObserverCase(t *testing.T, root string) {
 	require.NoError(t, json.Unmarshal(data, &doc))
 	metadata := doc["metadata"].(map[string]any)
 	labels := metadata["labels"].(map[string]any)
-	labels["routed_isolation"] = true
+	labels["routed_isolation"] = "true"
 	writeFixtureJSON(t, path, doc)
 }
 
-func TestRunScenarioBindsConfiguredTargetLocalSessionOnlyToBrowserProfile(t *testing.T) {
-	t.Setenv(TargetLocalSessionTokenFileEnv, filepath.Join(t.TempDir(), "session.token"))
-	tokenPath := os.Getenv(TargetLocalSessionTokenFileEnv)
-	require.NoError(t, os.WriteFile(tokenPath, []byte("observer-session"), 0o600))
+func TestRunScenarioNeverLoadsOrRelaysAmbientTargetCredentials(t *testing.T) {
 	root := makeExecutionFixture(t, false)
-	client := &fakeBASClient{result: &ExecuteResult{ExecutionID: "exec-auth", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
-
-	_, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true, RunID: "run-auth"})
-	require.NoError(t, err)
-	require.Equal(t, "LocalSession observer-session", client.lastRequest.Parameters.ExtraHeaders["Authorization"])
-}
-
-func TestRunScenarioFailsClosedForConfiguredTargetLocalSessionFile(t *testing.T) {
-	root := makeExecutionFixture(t, false)
-	client := &fakeBASClient{}
-	service := NewService(client)
-
-	t.Run("missing", func(t *testing.T) {
-		t.Setenv(TargetLocalSessionTokenFileEnv, filepath.Join(t.TempDir(), "missing.token"))
-		_, err := service.RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true})
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "read target local session token file")
-		require.Zero(t, client.executeCalls)
-	})
-	t.Run("empty", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "empty.token")
-		t.Setenv(TargetLocalSessionTokenFileEnv, path)
-		require.NoError(t, os.WriteFile(path, []byte("\n"), 0o600))
-		_, err := service.RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true})
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "is empty")
-		require.Zero(t, client.executeCalls)
-	})
+	path := filepath.Join(t.TempDir(), "local-session")
+	t.Setenv("WORKFLOW_HEALTH_TARGET_LOCAL_SESSION_TOKEN_FILE", path)
+	for _, exists := range []bool{false, true} {
+		if exists {
+			require.NoError(t, os.WriteFile(path, []byte("synthetic-test-value"), 0600))
+		}
+		client := &fakeBrowserClient{}
+		report, err := NewService(client).RunScenario(t.Context(), "sample", root, Options{IncludeExecution: true})
+		require.NoError(t, err)
+		require.Equal(t, 1, report.Summary.Passed)
+		require.Nil(t, parametersToProto(client.lastRequest.Parameters).GetBrowserProfile())
+	}
 }
 
 func TestRunScenarioInstallsIsolationForEveryCaseAndClosesLease(t *testing.T) {
 	root := makeExecutionFixture(t, true)
-	client := &fakeBASClient{result: &ExecuteResult{ExecutionID: "exec-1", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
+	client := &fakeBrowserClient{result: &ExecuteResult{ExecutionID: "exec-1", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
 	isolation := &fakeIsolation{evidence: IsolationEvidence{Installed: true, LeaseID: "lease-1", TestPoolRequests: 1, TestRootWrites: 1}}
 	service := NewService(client)
 
-	report, err := service.RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true, RunID: "run-1", Isolation: isolation})
+	report, err := service.RunScenario(context.Background(), "sample", root, Options{IsolationLeaseID: "lease-1", IncludeExecution: true, RunID: "run-1", Isolation: isolation})
 	require.NoError(t, err)
 	require.True(t, isolation.acquired)
 	require.True(t, isolation.closed)
-	require.Equal(t, "1", client.lastRequest.Parameters.ExtraHeaders["X-Vrooli-Test-Mode"])
-	require.Equal(t, "lease-1", client.lastRequest.Parameters.ExtraHeaders["X-Vrooli-Test-Lease-ID"])
+	require.Equal(t, "lease-1", client.lastRequest.Parameters.RoutingLeaseID)
 	require.Equal(t, 1, report.Summary.Passed)
 	require.True(t, report.Isolation.Installed)
 	require.Equal(t, int64(1), report.Isolation.TestRootWrites)
@@ -334,16 +335,15 @@ func TestRunScenarioBindsBrowserRoutesToTheLeasedInstance(t *testing.T) {
 	writeFixtureJSON(t, file, doc)
 	before, err := os.ReadFile(file)
 	require.NoError(t, err)
-	client := &fakeBASClient{result: &ExecuteResult{ExecutionID: "instance-execution", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
+	client := &fakeBrowserClient{result: &ExecuteResult{ExecutionID: "instance-execution", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}
 	isolation := &fakeIsolation{evidence: IsolationEvidence{Installed: true, LeaseID: "instance-lease"}}
-	report, err := NewService(client).RunScenario(context.Background(), "sample@shadow", root, Options{IncludeExecution: true, Isolation: isolation})
+	report, err := NewService(client).RunScenario(context.Background(), "sample@shadow", root, Options{IsolationLeaseID: "instance-lease", IncludeExecution: true, Isolation: isolation})
 	require.NoError(t, err)
 	require.Equal(t, 1, report.Summary.Passed)
 	require.Equal(t, "sample@shadow", isolation.scenario)
-	nodes := client.lastRequest.Definition["nodes"].([]any)
+	nodes := client.lastRequest.Definition.GetNodes()
 	for i, want := range []string{"sample@shadow", "sample@shadow", "other", "sample"} {
-		navigate := nodes[i].(map[string]any)["action"].(map[string]any)["navigate"].(map[string]any)
-		require.Equal(t, want, navigate["scenario"])
+		require.Equal(t, want, nodes[i].GetAction().GetNavigate().GetScenario())
 	}
 	require.Equal(t, client.validated, client.lastRequest.Definition, "validation and execution must use the same bound definition")
 	after, err := os.ReadFile(file)
@@ -354,7 +354,7 @@ func TestRunScenarioBindsBrowserRoutesToTheLeasedInstance(t *testing.T) {
 
 func TestRunScenarioRefusesAnInstanceFromAnotherCatalogBeforeEffects(t *testing.T) {
 	root := makeExecutionFixture(t, true)
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	isolation := &fakeIsolation{}
 	_, err := NewService(client).RunScenario(context.Background(), "other@shadow", root, Options{IncludeExecution: true, Isolation: isolation})
 	require.ErrorContains(t, err, "does not match catalog")
@@ -373,7 +373,7 @@ func TestRunScenarioRetainsPathOnlyStaticValidation(t *testing.T) {
 
 func TestRunScenarioRefusesMutatingCaseWhenIsolationInstallFails(t *testing.T) {
 	root := makeExecutionFixture(t, true)
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	service := NewService(client)
 
 	report, err := service.RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true, Isolation: &fakeIsolation{acquireErr: os.ErrPermission}})
@@ -392,7 +392,7 @@ func TestRunScenarioAbsolutizesRelativeTargetProjectRoot(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, filepath.IsAbs(relTarget), "relTarget should be relative for this test to be meaningful")
 
-	client := &fakeBASClient{
+	client := &fakeBrowserClient{
 		result: &ExecuteResult{ExecutionID: "exec-1", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED},
 	}
 	service := NewService(client)
@@ -408,14 +408,14 @@ func TestRunScenarioAbsolutizesRelativeTargetProjectRoot(t *testing.T) {
 	require.Equal(t, filepath.Join(root, "bas"), got)
 }
 
-func TestRunScenarioRefusesMutatingCaseBeforeBASWithoutProviderOwnedIsolation(t *testing.T) {
+func TestRunScenarioRefusesMutatingCaseBeforeBrowserWithoutProviderOwnedIsolation(t *testing.T) {
 	root := makeExecutionFixture(t, true)
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	service := NewService(client)
 
 	report, err := service.RunScenario(context.Background(), "sample", root, Options{
 		IncludeExecution: true,
-		ExtraHeaders:     map[string]string{"X-Vrooli-Test-Mode": "1"},
+		IsolationLeaseID: "unproven-lease",
 	})
 	require.NoError(t, err)
 
@@ -430,7 +430,7 @@ func TestRunScenarioRefusesMutatingCaseBeforeBASWithoutProviderOwnedIsolation(t 
 	require.Contains(t, finding.Description, "routed test isolation")
 }
 
-func TestRunScenarioRefusesMutatingCaseMissingSafetyMetadataBeforeBAS(t *testing.T) {
+func TestRunScenarioRefusesMutatingCaseMissingSafetyMetadataBeforeBrowser(t *testing.T) {
 	root := makeExecutionFixture(t, true)
 	writeFixtureJSON(t, filepath.Join(root, "bas", "cases", "dashboard.json"), map[string]any{
 		"metadata": map[string]any{
@@ -441,7 +441,7 @@ func TestRunScenarioRefusesMutatingCaseMissingSafetyMetadataBeforeBAS(t *testing
 		},
 		"nodes": []map[string]any{},
 	})
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	service := NewService(client)
 
 	report, err := service.RunScenario(context.Background(), "sample", root, Options{
@@ -456,7 +456,7 @@ func TestRunScenarioRefusesMutatingCaseMissingSafetyMetadataBeforeBAS(t *testing
 	require.Contains(t, report.Runs[0].Error, "requires_confirmation")
 }
 
-func TestRunScenarioRefusesDestructiveCaseMissingSafetyMetadataBeforeBAS(t *testing.T) {
+func TestRunScenarioRefusesDestructiveCaseMissingSafetyMetadataBeforeBrowser(t *testing.T) {
 	root := makeExecutionFixture(t, false)
 	writeFixtureJSON(t, filepath.Join(root, "bas", "cases", "dashboard.json"), map[string]any{
 		"metadata": map[string]any{
@@ -467,7 +467,7 @@ func TestRunScenarioRefusesDestructiveCaseMissingSafetyMetadataBeforeBAS(t *test
 		},
 		"nodes": []map[string]any{},
 	})
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	service := NewService(client)
 
 	report, err := service.RunScenario(context.Background(), "sample", root, Options{
@@ -485,7 +485,7 @@ func TestRunScenarioRefusesDestructiveCaseMissingSafetyMetadataBeforeBAS(t *test
 func TestRunScenarioFailedExecutionAddsFinding(t *testing.T) {
 	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
 	root := makeExecutionFixture(t, false)
-	client := &fakeBASClient{
+	client := &fakeBrowserClient{
 		result: &ExecuteResult{
 			ExecutionID: "exec-failed",
 			Status:      basbase.ExecutionStatus_EXECUTION_STATUS_FAILED,
@@ -513,7 +513,7 @@ func TestRunScenarioFailedExecutionAddsFinding(t *testing.T) {
 
 func TestRunScenarioRefusesElectronTargetWithoutProvenIsolation(t *testing.T) {
 	root := makeExecutionFixture(t, false)
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{
 		IncludeExecution:  true,
 		ElectronTarget:    &ElectronTarget{TargetID: "target-1", CDPEndpoint: "http://127.0.0.1:9222", RendererID: "renderer-1"},
@@ -527,8 +527,8 @@ func TestRunScenarioRefusesElectronTargetWithoutProvenIsolation(t *testing.T) {
 
 func TestRunScenarioBindsElectronValidationToSelectedAsset(t *testing.T) {
 	root := makeExecutionFixture(t, false)
-	client := &fakeBASClient{}
-	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{
+	client := &fakeBrowserClient{}
+	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IsolationLeaseID: "lease-1",
 		IncludeExecution: true,
 		Isolation:        &fakeIsolation{evidence: IsolationEvidence{Installed: true, LeaseID: "lease-1"}},
 		ElectronTarget: &ElectronTarget{
@@ -546,7 +546,7 @@ func TestRunScenarioBindsElectronValidationToSelectedAsset(t *testing.T) {
 
 func TestRunScenarioStopsWhenIsolationHeartbeatFails(t *testing.T) {
 	root := makeExecutionFixture(t, true)
-	client := &fakeBASClient{waitForContext: true, started: make(chan struct{})}
+	client := &fakeBrowserClient{waitForContext: true, started: make(chan struct{})}
 	isolation := &fakeIsolation{
 		evidence:   IsolationEvidence{Installed: true, LeaseID: "lease-1"},
 		healthDone: make(chan struct{}),
@@ -554,7 +554,7 @@ func TestRunScenarioStopsWhenIsolationHeartbeatFails(t *testing.T) {
 	}
 	close(isolation.healthDone)
 
-	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{
+	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IsolationLeaseID: "lease-1",
 		IncludeExecution: true,
 		Isolation:        isolation,
 	})
@@ -572,10 +572,10 @@ func TestRunScenarioStopsWhenIsolationHeartbeatFails(t *testing.T) {
 	})
 }
 
-func TestRunScenarioCancelsBASWhenIsolationHeartbeatFailsDuringExecution(t *testing.T) {
+func TestRunScenarioCancelsBrowserWhenIsolationHeartbeatFailsDuringExecution(t *testing.T) {
 	root := makeExecutionFixture(t, true)
 	isolation := &fakeIsolation{evidence: IsolationEvidence{Installed: true, LeaseID: "lease-1"}, healthDone: make(chan struct{})}
-	client := &fakeBASClient{
+	client := &fakeBrowserClient{
 		waitForContext: true,
 		cancelled:      make(chan struct{}),
 		onExecute: func() {
@@ -583,7 +583,7 @@ func TestRunScenarioCancelsBASWhenIsolationHeartbeatFailsDuringExecution(t *test
 		},
 	}
 
-	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{
+	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IsolationLeaseID: "lease-1",
 		IncludeExecution: true,
 		Isolation:        isolation,
 	})
@@ -593,12 +593,19 @@ func TestRunScenarioCancelsBASWhenIsolationHeartbeatFailsDuringExecution(t *test
 	select {
 	case <-client.cancelled:
 	case <-time.After(200 * time.Millisecond):
-		t.Fatal("BAS execution was not canceled after the isolation heartbeat failed")
+		t.Fatal("browser execution was not canceled after the isolation heartbeat failed")
 	}
+}
+
+func fixtureNodes() []map[string]any {
+	return []map[string]any{{"id": "open-dashboard", "action": map[string]any{"type": "ACTION_TYPE_NAVIGATE", "navigate": map[string]any{"scenario": "@scenario/self"}}}}
 }
 
 func makeExecutionFixture(t *testing.T, mutating bool) string {
 	t.Helper()
+	if os.Getenv("VROOLI_STORAGE_ROOT") == "" {
+		t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
+	}
 	root := filepath.Join(t.TempDir(), "sample")
 	metadata := map[string]any{
 		"name":           "Open dashboard",
@@ -609,14 +616,14 @@ func makeExecutionFixture(t *testing.T, mutating bool) string {
 	if mutating {
 		metadata["execution_mode"] = "mutating"
 		metadata["labels"] = map[string]any{
-			"reset":                 "full",
+			"reset":                 "none",
 			"requires_confirmation": "true",
 			"routed_isolation":      "true",
 		}
 	}
 	writeFixtureJSON(t, filepath.Join(root, "bas", "cases", "dashboard.json"), map[string]any{
 		"metadata": metadata,
-		"nodes":    []map[string]any{},
+		"nodes":    fixtureNodes(),
 	})
 	writeFixtureJSON(t, filepath.Join(root, "requirements", "index.json"), map[string]any{
 		"imports": []string{"module.json"},
@@ -640,8 +647,8 @@ func writeFixtureJSON(t *testing.T, path string, value any) {
 	require.NoError(t, os.WriteFile(path, data, 0o644))
 }
 
-type fakeBASClient struct {
-	validated      map[string]any
+type fakeBrowserClient struct {
+	validated      *basworkflows.WorkflowDefinitionV2
 	validateErr    error
 	executeErr     error
 	validateCalls  int
@@ -700,7 +707,7 @@ func (f *fakeIsolation) failHealth(err error) {
 	f.healthOnce.Do(func() { close(f.healthDone) })
 }
 
-func (f *fakeBASClient) ValidateResolved(_ context.Context, definition map[string]any) (*ValidationResult, error) {
+func (f *fakeBrowserClient) ValidateResolved(_ context.Context, definition *basworkflows.WorkflowDefinitionV2) (*ValidationResult, error) {
 	f.validated = definition
 	f.validateCalls++
 	if f.validateErr != nil {
@@ -712,7 +719,7 @@ func (f *fakeBASClient) ValidateResolved(_ context.Context, definition map[strin
 	return &ValidationResult{Valid: true}, nil
 }
 
-func (f *fakeBASClient) ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*ExecuteResult, error) {
+func (f *fakeBrowserClient) ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*ExecuteResult, error) {
 	f.executeCalls++
 	f.lastRequest = req
 	if f.onExecute != nil {
@@ -741,9 +748,23 @@ func (f *fakeBASClient) ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*
 	return &ExecuteResult{ExecutionID: "exec", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}, nil
 }
 
-func (f *fakeBASClient) Timeline(context.Context, string, map[string]string) (*bastimeline.ExecutionTimeline, error) {
+func completedEntry(id, node string, kind basactions.ActionType) *bastimeline.TimelineEntry {
+	return &bastimeline.TimelineEntry{
+		NodeId: proto.String(node), Action: &basactions.ActionDefinition{Type: kind},
+		Context: &basbase.EventContext{Origin: &basbase.EventContext_ExecutionId{ExecutionId: id}, Success: proto.Bool(true)},
+	}
+}
+
+func (f *fakeBrowserClient) Timeline(_ context.Context, id string) (*bastimeline.ExecutionTimeline, error) {
 	f.timelineCalls++
-	return f.timeline, nil
+	if f.timeline != nil {
+		return f.timeline, nil
+	}
+	result := &bastimeline.ExecutionTimeline{ExecutionId: id, Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}
+	for _, node := range f.lastRequest.Definition.GetNodes() {
+		result.Entries = append(result.Entries, completedEntry(id, node.GetId(), node.GetAction().GetType()))
+	}
+	return result, nil
 }
 
 func fixedClock(t time.Time) func() time.Time {
@@ -767,7 +788,7 @@ func TestBrowserSelectionRefusesWholeRequestBeforeEffects(t *testing.T) {
 			storage := t.TempDir()
 			t.Setenv("VROOLI_STORAGE_ROOT", storage)
 			root := makeExecutionFixture(t, true)
-			client := &fakeBASClient{}
+			client := &fakeBrowserClient{}
 			isolation := &fakeIsolation{}
 			_, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true, Isolation: isolation, Selector: AssetSelector{CasesProvided: true, CasePaths: paths}})
 			require.Error(t, err)
@@ -795,10 +816,10 @@ func TestBrowserSelectionExecutesExactCalendarCasesWithOneOwnedLease(t *testing.
 		require.NoError(t, os.WriteFile(filepath.Join(root, p), raw, 0o644))
 		paths = append(paths, p)
 	}
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	isolation := &fakeIsolation{evidence: IsolationEvidence{Installed: true, LeaseID: "provider-lease", TestPoolRequests: 3}}
 	selected := append([]string{" ./" + paths[2] + " "}, paths...)
-	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true, Isolation: isolation, Selector: AssetSelector{CasesProvided: true, CasePaths: selected}})
+	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IsolationLeaseID: "provider-lease", IncludeExecution: true, Isolation: isolation, Selector: AssetSelector{CasesProvided: true, CasePaths: selected}})
 	require.NoError(t, err)
 	require.Equal(t, 3, report.Summary.Selected)
 	require.Equal(t, 3, client.executeCalls)
@@ -814,7 +835,7 @@ func TestBrowserSelectionExecutesExactCalendarCasesWithOneOwnedLease(t *testing.
 
 func TestBrowserSelectionStillRefusesMutatingCasesWithoutLease(t *testing.T) {
 	root := makeExecutionFixture(t, true)
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true, Selector: AssetSelector{CasesProvided: true, CasePaths: []string{"bas/cases/dashboard.json"}}})
 	require.NoError(t, err)
 	require.Equal(t, 1, report.Summary.Refused)
@@ -823,6 +844,236 @@ func TestBrowserSelectionStillRefusesMutatingCasesWithoutLease(t *testing.T) {
 
 func TestBrowserSelectionPresentEmptySliceDoesNotDefault(t *testing.T) {
 	root := makeExecutionFixture(t, false)
-	_, err := NewService(&fakeBASClient{}).RunScenario(context.Background(), "sample", root, Options{Selector: AssetSelector{CasePaths: []string{}}})
+	_, err := NewService(&fakeBrowserClient{}).RunScenario(context.Background(), "sample", root, Options{Selector: AssetSelector{CasePaths: []string{}}})
 	require.Error(t, err)
+}
+
+func TestExecutionRejectsEditedWorkflowAfterValidation(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "bas", "flows", "check.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0755))
+	require.NoError(t, os.WriteFile(path, []byte(`{"metadata":{"execution_mode":"observer"},"nodes":[{"id":"wait","action":{"type":"ACTION_TYPE_WAIT","wait":{}}}]}`), 0600))
+	report, err := (&validation.Engine{}).ValidateScenario(t.Context(), "", root)
+	require.NoError(t, err)
+	require.Len(t, report.Catalog.Assets, 1)
+	asset := report.Catalog.Assets[0]
+	_, err = readWorkflowDefinition(root, asset)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, []byte(`{"metadata":{"execution_mode":"mutating"},"nodes":[]}`), 0600))
+	_, err = readWorkflowDefinition(root, asset)
+	require.ErrorContains(t, err, "changed after validation")
+	asset.ExecutionMode = ""
+	require.Contains(t, refusalReason(asset, false, nil), "known execution mode")
+}
+
+func TestRunScenarioRequiresEvidenceForEveryAuthoredAction(t *testing.T) {
+	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
+	root := makeExecutionFixture(t, false)
+	nodes := append(fixtureNodes(),
+		map[string]any{"id": "wait", "action": map[string]any{"type": "ACTION_TYPE_WAIT", "wait": map[string]any{"duration_ms": 50}}},
+		map[string]any{"id": "verify", "action": map[string]any{"type": "ACTION_TYPE_ASSERT", "assert": map[string]any{"selector": "#title", "mode": "ASSERTION_MODE_VISIBLE"}}},
+	)
+	writeFixtureJSON(t, filepath.Join(root, "bas", "cases", "dashboard.json"), map[string]any{
+		"metadata": map[string]any{"name": "Open dashboard", "execution_mode": "observer", "labels": map[string]any{"reset": "none"}},
+		"nodes":    nodes,
+	})
+	for _, test := range []struct {
+		name  string
+		alter func(*bastimeline.ExecutionTimeline)
+	}{
+		{"complete", nil},
+		{"premature completion", func(t *bastimeline.ExecutionTimeline) { t.Entries = t.Entries[:1] }},
+		{"skipped wait", func(t *bastimeline.ExecutionTimeline) { t.Entries = append(t.Entries[:1], t.Entries[2]) }},
+		{"no assertion evidence", func(t *bastimeline.ExecutionTimeline) { t.Entries[2].Context.Assertion = nil }},
+		{"failed assertion", func(t *bastimeline.ExecutionTimeline) { t.Entries[2].Context.Assertion.Success = false }},
+		{"foreign timeline", func(t *bastimeline.ExecutionTimeline) { t.ExecutionId = "another" }},
+		{"foreign step", func(t *bastimeline.ExecutionTimeline) {
+			t.Entries[1].Context.Origin = &basbase.EventContext_ExecutionId{ExecutionId: "another"}
+		}},
+		{"wrong action", func(t *bastimeline.ExecutionTimeline) {
+			t.Entries[1].Action.Type = basactions.ActionType_ACTION_TYPE_CLICK
+		}},
+		{"wrong status", func(t *bastimeline.ExecutionTimeline) { t.Status = basbase.ExecutionStatus_EXECUTION_STATUS_RUNNING }},
+		{"unexpected suffix", func(t *bastimeline.ExecutionTimeline) { t.Entries = append(t.Entries, t.Entries[0]) }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			timeline := &bastimeline.ExecutionTimeline{ExecutionId: "exec", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED, Entries: []*bastimeline.TimelineEntry{
+				completedEntry("exec", "open-dashboard", basactions.ActionType_ACTION_TYPE_NAVIGATE),
+				completedEntry("exec", "wait", basactions.ActionType_ACTION_TYPE_WAIT),
+				completedEntry("exec", "verify", basactions.ActionType_ACTION_TYPE_ASSERT),
+			}}
+			timeline.Entries[2].Context.Assertion = &basbase.AssertionResult{Success: true}
+			if test.alter != nil {
+				test.alter(timeline)
+			}
+			client := &fakeBrowserClient{timeline: timeline}
+			report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true, RunID: "proof"})
+			require.NoError(t, err)
+			require.Len(t, report.Runs, 1)
+			run := report.Runs[0]
+			require.Equal(t, test.alter == nil, run.Success, run.Error)
+			if test.alter != nil {
+				require.Equal(t, 1, report.Summary.Failed)
+				require.Contains(t, run.Error, "completion evidence is incomplete")
+				require.FileExists(t, run.Artifact.Latest)
+				require.FileExists(t, run.Artifact.Timeline)
+			}
+		})
+	}
+}
+
+func TestMissingResetSeedRefusesBeforeLeaseOrBrowser(t *testing.T) {
+	root := makeExecutionFixture(t, true)
+	writeFixtureJSON(t, filepath.Join(root, "bas", "cases", "dashboard.json"), map[string]any{
+		"metadata": map[string]any{"name": "Unseeded action", "execution_mode": "mutating", "labels": map[string]any{"reset": "full", "requires_confirmation": "true", "routed_isolation": "true"}},
+		"nodes":    fixtureNodes(),
+	})
+	lease := &fakeIsolation{evidence: IsolationEvidence{Installed: true, LeaseID: "should-not-be-installed"}}
+	client := &fakeBrowserClient{}
+	report, err := NewService(client).RunScenario(t.Context(), "sample", root, Options{IncludeExecution: true, Isolation: lease})
+	require.NoError(t, err)
+	require.Equal(t, 1, report.Summary.Refused)
+	require.Contains(t, report.Runs[0].Error, "seed or fixture")
+	require.False(t, lease.acquired)
+	require.Zero(t, client.validateCalls)
+	require.Zero(t, client.executeCalls)
+}
+
+func TestReviewedObserverRefusesCaseChangedDuringSiblingExecution(t *testing.T) {
+	root := makeExecutionFixture(t, false)
+	paths := []string{"bas/cases/dashboard.json", "bas/cases/next.json"}
+	second := filepath.Join(root, paths[1])
+	src, err := os.ReadFile(filepath.Join(root, paths[0]))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(second, src, 0600))
+	catalog, err := workflows.ScanScenario(root)
+	require.NoError(t, err)
+	digest, err := workflows.ObserverSelectionDigest(catalog, paths)
+	require.NoError(t, err)
+	client := &fakeBrowserClient{onExecute: func() {
+		require.NoError(t, os.WriteFile(second, append(src, ' '), 0600))
+	}}
+	report, err := NewService(client).RunScenario(t.Context(), "sample", root, Options{
+		IncludeExecution: true,
+		Selector:         AssetSelector{CasesProvided: true, CasePaths: paths, ObserverDigest: digest},
+	})
+	require.NoError(t, err)
+	require.Equal(t, 2, report.Summary.Selected)
+	require.Equal(t, 1, report.Summary.Passed)
+	require.Equal(t, 1, report.Summary.Refused)
+	require.Zero(t, report.Summary.Skipped)
+	require.Equal(t, 1, client.executeCalls)
+	require.Len(t, report.Runs, 2)
+	require.Contains(t, report.Runs[1].Error, workflows.ErrSourceChanged.Error())
+	require.Empty(t, report.Runs[1].ExecutionID)
+}
+
+func TestReviewedObserverDispatchRechecksSourcesAndCannotUseTargetCredentials(t *testing.T) {
+	root := makeExecutionFixture(t, false)
+	catalog, err := workflows.ScanScenario(root)
+	require.NoError(t, err)
+	paths := []string{"bas/cases/dashboard.json"}
+	digest, err := workflows.ObserverSelectionDigest(catalog, paths)
+	require.NoError(t, err)
+	client := &fakeBrowserClient{}
+	lease := &fakeIsolation{}
+	opts := Options{IncludeExecution: true, Selector: AssetSelector{CasesProvided: true, CasePaths: paths, ObserverDigest: digest}, Isolation: lease}
+	report, err := NewService(client).RunScenario(t.Context(), "sample", root, opts)
+	require.NoError(t, err)
+	require.Equal(t, 1, report.Summary.Passed)
+	require.Nil(t, parametersToProto(client.lastRequest.Parameters).GetBrowserProfile())
+	require.False(t, lease.acquired)
+	opts.Env = map[string]any{"CUSTOM": "forbidden"}
+	_, err = NewService(client).RunScenario(t.Context(), "sample", root, opts)
+	require.ErrorContains(t, err, "no additional inputs")
+	opts.Env = nil
+	p := filepath.Join(root, paths[0])
+	src, err := os.ReadFile(p)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(p, append(src, ' '), 0600))
+	_, err = NewService(client).RunScenario(t.Context(), "sample", root, opts)
+	require.ErrorContains(t, err, "changed since review")
+	require.NoError(t, os.WriteFile(p, []byte(`{"metadata":{"execution_mode":"mutating","labels":{"routed_isolation":"true","requires_confirmation":"true"}},"nodes":[{"id":"submit","action":{"type":"ACTION_TYPE_CLICK","click":{"selector":"#save"}}}]}`), 0600))
+	_, err = NewService(client).RunScenario(t.Context(), "sample", root, opts)
+	require.ErrorContains(t, err, "not a standalone observer")
+	require.False(t, lease.acquired)
+	require.Equal(t, 1, client.executeCalls)
+}
+
+func TestMissingArtifactStorageCannotProveSuccess(t *testing.T) {
+	plainFile := filepath.Join(t.TempDir(), "unavailable")
+	require.NoError(t, os.WriteFile(plainFile, nil, 0600))
+	t.Setenv("VROOLI_STORAGE_ROOT", plainFile)
+	report, err := NewService(&fakeBrowserClient{}).RunScenario(t.Context(), "sample", makeExecutionFixture(t, false), Options{IncludeExecution: true})
+	require.NoError(t, err)
+	require.Equal(t, 1, report.Summary.Failed)
+	require.Zero(t, report.Summary.Passed)
+	require.Equal(t, "failed", report.Runs[0].Status)
+	require.Contains(t, report.Runs[0].Error, "artifact storage")
+	require.NotContains(t, report.Runs[0].Error, plainFile)
+}
+
+func TestExplicitFlowDoesNotAlsoSelectEveryCase(t *testing.T) {
+	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
+	root := makeExecutionFixture(t, true)
+	flow := "bas/flows/view.json"
+	writeFixtureJSON(t, filepath.Join(root, flow), map[string]any{
+		"metadata": map[string]any{"name": "Reviewed flow", "execution_mode": "observer"},
+		"nodes":    fixtureNodes(),
+	})
+	lease := &fakeIsolation{}
+	report, err := NewService(&fakeBrowserClient{}).RunScenario(t.Context(), "sample", root, Options{IncludeExecution: true, Isolation: lease, Selector: AssetSelector{FlowPaths: []string{flow}}})
+	require.NoError(t, err)
+	require.Len(t, report.Runs, 1)
+	require.Equal(t, flow, report.Runs[0].Asset.Path)
+	require.False(t, lease.acquired)
+}
+
+type seededValidation struct {
+	fakeIsolation
+	output map[string]any
+}
+
+func (f *seededValidation) AcquireSeed(_ context.Context, _, _, id string) (SeedLease, error) {
+	f.evidence = IsolationEvidence{Installed: true, LeaseID: id}
+	return f, nil
+}
+func (f *seededValidation) InitialParams() map[string]any { return f.output }
+
+func TestSeedOwnedValuesRequiredBeforeBrowserDispatch(t *testing.T) {
+	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
+	root := makeExecutionFixture(t, true)
+	writeFixtureJSON(t, filepath.Join(root, "bas", "cases", "dashboard.json"), map[string]any{
+		"metadata": map[string]any{"name": "Seeded dashboard", "execution_mode": "mutating", "labels": map[string]any{"reset": "full", "requires_confirmation": "true", "routed_isolation": "true", "seed": "bas/seeds/seed.go", "seed_keys": "message"}},
+		"nodes":    fixtureNodes(),
+	})
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "bas", "seeds"), 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "bas", "seeds", "seed.go"), []byte("package main\n"), 0600))
+	for _, tc := range []struct {
+		name        string
+		seed, input map[string]any
+		failure     string
+	}{
+		{"missing", nil, map[string]any{"message": "forged"}, "did not provide required parameter"},
+		{"blank", map[string]any{"message": ""}, nil, "did not provide required parameter"},
+		{"conflict", map[string]any{"message": "expected"}, map[string]any{"message": "forged"}, "conflicts with seed-owned parameter"},
+		{"present", map[string]any{"message": "expected"}, nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			owner := &seededValidation{output: tc.seed}
+			client := &fakeBrowserClient{}
+			service := NewService(client)
+			service.Seeds = owner
+			report, err := service.RunScenario(t.Context(), "sample", root, Options{IncludeExecution: true, RunID: "seed-run", InitialParams: tc.input, Isolation: &fakeIsolation{}})
+			require.True(t, owner.closed)
+			if tc.failure != "" {
+				require.ErrorContains(t, err, tc.failure)
+				require.Zero(t, client.executeCalls)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, 1, report.Summary.Passed)
+			require.Equal(t, "expected", client.lastRequest.Parameters.InitialParams["message"])
+		})
+	}
 }

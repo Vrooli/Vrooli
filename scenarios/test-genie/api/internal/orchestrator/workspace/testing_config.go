@@ -38,9 +38,9 @@ type UnitAdmission struct {
 }
 
 type PhaseSettings struct {
-	Enabled                *bool
-	Timeout                time.Duration
-	BASUnavailableEndpoint string
+	Enabled                    *bool
+	Timeout                    time.Duration
+	BrowserUnavailableEndpoint string
 }
 
 // SyncRequirementSettings captures the requirements synchronization policy
@@ -67,9 +67,9 @@ type rawUnitAdmission struct {
 }
 
 type rawPhaseSettings struct {
-	Enabled                *bool  `json:"enabled"`
-	Timeout                string `json:"timeout"`
-	BASUnavailableEndpoint string `json:"bas_unavailable_endpoint"`
+	Enabled                    *bool  `json:"enabled"`
+	Timeout                    string `json:"timeout"`
+	BrowserUnavailableEndpoint string `json:"bas_unavailable_endpoint"`
 }
 
 type rawSyncRequirementSettings struct {
@@ -113,12 +113,12 @@ func LoadTestingConfig(scenarioDir string) (*Config, error) {
 		if normalized == "" {
 			continue
 		}
-		basUnavailableEndpoint := strings.TrimSpace(phase.BASUnavailableEndpoint)
-		if basUnavailableEndpoint != "" {
+		browserUnavailableEndpoint := strings.TrimSpace(phase.BrowserUnavailableEndpoint)
+		if browserUnavailableEndpoint != "" {
 			if normalized != "experience" {
 				return nil, fmt.Errorf("bas_unavailable_endpoint is only supported for the experience phase")
 			}
-			if basUnavailableEndpoint != "http://127.0.0.1:1" {
+			if browserUnavailableEndpoint != "http://127.0.0.1:1" {
 				return nil, fmt.Errorf("experience.bas_unavailable_endpoint must be exactly http://127.0.0.1:1")
 			}
 		}
@@ -127,9 +127,9 @@ func LoadTestingConfig(scenarioDir string) (*Config, error) {
 			return nil, fmt.Errorf("invalid timeout for phase '%s': %w", name, err)
 		}
 		cfg.Phases[normalized] = PhaseSettings{
-			Enabled:                phase.Enabled,
-			Timeout:                timeout,
-			BASUnavailableEndpoint: basUnavailableEndpoint,
+			Enabled:                    phase.Enabled,
+			Timeout:                    timeout,
+			BrowserUnavailableEndpoint: browserUnavailableEndpoint,
 		}
 	}
 

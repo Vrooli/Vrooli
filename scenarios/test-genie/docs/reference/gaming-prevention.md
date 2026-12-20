@@ -327,7 +327,7 @@ Manual validations are acceptable as temporary measures, but problematic when:
 vrooli scenario completeness deployment-manager
 
 # Test on proper example
-vrooli scenario completeness browser-automation-studio
+vrooli scenario completeness device-control
 ```
 
 ---

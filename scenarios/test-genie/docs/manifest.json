@@ -175,7 +175,7 @@
         {
           "path": "phases/structure/ui-smoke.md",
           "title": "UI Smoke Testing",
-          "description": "Fast UI validation on Browser Automation Studio",
+          "description": "Fast UI validation on Device Control",
           "docType": "ui-smoke",
           "maturity": "active",
           "requiredBy": [
@@ -241,7 +241,7 @@
         {
           "path": "phases/workflow/README.md",
           "title": "Workflow Phase",
-          "description": "Delegated BAS workflow validation via workflow-health",
+          "description": "Delegated browser workflow validation via workflow-health",
           "docType": "phases-workflow-readme",
           "maturity": "active",
           "requiredBy": [
@@ -816,7 +816,7 @@
         {
           "path": "reference/workflow-runner.md",
           "title": "Workflow Runner",
-          "description": "Generic BAS workflow execution infrastructure",
+          "description": "Select a browser case, run it through Workflow Health and verify the timeline",
           "docType": "workflow-runner",
           "maturity": "active",
           "requiredBy": [

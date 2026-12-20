@@ -2,18 +2,16 @@
 package pageinspect
 
 import (
+	"github.com/vrooli/api-core/browsercapture"
+
 	"bytes"
 	"context"
-	"crypto/sha256"
 	_ "embed"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -28,50 +26,12 @@ import (
 //go:embed resolve.mjs
 var resolverScript string
 
-var (
-	scenarioName    = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
-	captureBundleID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-)
-
-func redactRouteQuery(route string) string {
-	parsed, err := url.ParseRequestURI(route)
-	if err != nil || parsed.RawQuery == "" {
-		return route
-	}
-	query := parsed.Query()
-	for key := range query {
-		query.Set(key, "[REDACTED]")
-	}
-	parsed.RawQuery = query.Encode()
-	return parsed.String()
-}
+var scenarioName = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 type Service struct {
 	RepoRoot   string
 	ResolveURL func(context.Context, string, string) (string, error)
 	HTTPClient *http.Client
-}
-
-type captureResponse struct {
-	Manifest struct {
-		SchemaVersion string `json:"schema_version"`
-		ID            string `json:"id"`
-		Source        struct {
-			Kind     string `json:"kind"`
-			Scenario string `json:"scenario"`
-			Route    string `json:"route"`
-		} `json:"source"`
-		Lenses map[string]struct {
-			Status string `json:"status"`
-			Reason string `json:"reason"`
-		} `json:"lenses"`
-		Artifacts []struct {
-			Kind      string `json:"kind"`
-			Path      string `json:"path"`
-			SizeBytes int64  `json:"size_bytes"`
-			SHA256    string `json:"sha256"`
-		} `json:"artifacts"`
-	} `json:"manifest"`
 }
 
 type outline struct {
@@ -127,89 +87,35 @@ func (s Service) Inspect(ctx context.Context, req *pagev1.InspectRequest) (*page
 	if err != nil {
 		return nil, fmt.Errorf("resolve running UI: %w", err)
 	}
-	bas, err := resolve(ctx, "browser-automation-studio", "API_PORT")
-	if err != nil {
-		return nil, fmt.Errorf("resolve BAS: %w", err)
+	owner := browsercapture.Owner(55 * time.Second)
+	bas, client := owner.BaseURL, owner.HTTP
+	if s.ResolveURL != nil {
+		bas, err = resolve(ctx, "device-control", "API_PORT")
+		if err != nil {
+			return nil, fmt.Errorf("resolve Device Control: %w", err)
+		}
+		client = &http.Client{Timeout: 55 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
-	client := s.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: 55 * time.Second}
+	if s.HTTPClient != nil {
+		client = s.HTTPClient
 	}
-	body, err := json.Marshal(map[string]any{"scenario": req.Scenario, "route": req.Route, "wait_selector": req.WaitSelector, "theme": "light", "width": 1280, "height": 800})
+	archive := browsercapture.Client{BaseURL: bas, HTTP: client}
+	raw, err := archive.Capture(ctx, "scenario", browsercapture.ScenarioRequest{Scenario: req.Scenario, Route: req.Route, WaitSelector: req.WaitSelector, Theme: "light", Width: 1280, Height: 800})
 	if err != nil {
 		return nil, err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(bas, "/")+"/api/v1/ux-capture/scenario", bytes.NewReader(body))
+	manifest, err := browsercapture.Decode(raw)
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("Content-Type", "application/json")
-	response, err := client.Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("capture page through BAS UX capture: %w", err)
+	if manifest.GetSource().GetKind() != "scenario" || manifest.Source.Scenario != req.Scenario || manifest.Source.Route != browsercapture.RedactedRoute(req.Route) {
+		return nil, fmt.Errorf("capture source does not match the requested page")
 	}
-	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		message, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-		return nil, fmt.Errorf("BAS UX capture failed (HTTP %d): %s", response.StatusCode, strings.TrimSpace(string(message)))
+	present := map[string]bool{}
+	for _, artifact := range manifest.Artifacts {
+		present[artifact.GetKind()] = true
 	}
-	var captured captureResponse
-	if err := json.NewDecoder(io.LimitReader(response.Body, 2<<20)).Decode(&captured); err != nil {
-		return nil, fmt.Errorf("decode BAS UX capture response: %w", err)
-	}
-	if captured.Manifest.SchemaVersion != "ux-capture.v1" || !captureBundleID.MatchString(captured.Manifest.ID) || captured.Manifest.Source.Kind != "scenario" || captured.Manifest.Source.Scenario != req.Scenario || captured.Manifest.Source.Route != redactRouteQuery(req.Route) {
-		return nil, fmt.Errorf("BAS returned a mismatched or invalid ux-capture.v1 bundle")
-	}
-	artifacts := map[string]struct {
-		Path      string
-		SizeBytes int64
-		SHA256    string
-	}{}
-	for _, artifact := range captured.Manifest.Artifacts {
-		artifacts[artifact.Kind] = struct {
-			Path      string
-			SizeBytes int64
-			SHA256    string
-		}{artifact.Path, artifact.SizeBytes, artifact.SHA256}
-	}
-	readArtifact := func(kind string) ([]byte, error) {
-		artifact := artifacts[kind]
-		rel := filepath.Clean(filepath.FromSlash(artifact.Path))
-		if artifact.Path == "" || strings.ContainsAny(artifact.Path, "\\\x00") || filepath.IsAbs(rel) || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.ToSlash(rel) != artifact.Path || artifact.SizeBytes < 0 {
-			return nil, fmt.Errorf("BAS bundle has no safe %s artifact", kind)
-		}
-		if artifact.SizeBytes > 5<<20 {
-			return nil, fmt.Errorf("BAS %s artifact exceeds the 5 MiB limit", kind)
-		}
-		endpoint, err := captureArtifactURL(bas, captured.Manifest.ID, artifact.Path)
-		if err != nil {
-			return nil, err
-		}
-		artifactRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-		if err != nil {
-			return nil, err
-		}
-		artifactResponse, err := client.Do(artifactRequest)
-		if err != nil {
-			return nil, fmt.Errorf("fetch BAS %s artifact: %w", kind, err)
-		}
-		defer artifactResponse.Body.Close()
-		if artifactResponse.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("BAS %s artifact returned HTTP %d", kind, artifactResponse.StatusCode)
-		}
-		data, err := io.ReadAll(io.LimitReader(artifactResponse.Body, (5<<20)+1))
-		if err != nil {
-			return nil, fmt.Errorf("read BAS %s artifact: %w", kind, err)
-		}
-		if len(data) > 5<<20 || int64(len(data)) != artifact.SizeBytes {
-			return nil, fmt.Errorf("BAS %s artifact size does not match its manifest", kind)
-		}
-		digest := sha256.Sum256(data)
-		if !strings.EqualFold(hex.EncodeToString(digest[:]), artifact.SHA256) {
-			return nil, fmt.Errorf("BAS %s artifact digest does not match its manifest", kind)
-		}
-		return data, nil
-	}
+	readArtifact := func(kind string) ([]byte, error) { return archive.Artifact(ctx, manifest, kind, 5<<20) }
 	outlineBytes, err := readArtifact("outline")
 	if err != nil {
 		return nil, err
@@ -219,7 +125,7 @@ func (s Service) Inspect(ctx context.Context, req *pagev1.InspectRequest) (*page
 		return nil, fmt.Errorf("BAS outline artifact is invalid")
 	}
 	var identities identityArtifact
-	if identityPath := artifacts["component-identity"]; identityPath.Path != "" {
+	if present["component-identity"] {
 		identityBytes, err := readArtifact("component-identity")
 		if err != nil {
 			return nil, err
@@ -227,7 +133,7 @@ func (s Service) Inspect(ctx context.Context, req *pagev1.InspectRequest) (*page
 		if err := json.Unmarshal(identityBytes, &identities); err != nil || identities.Schema != "bas-component-identity/v1" {
 			return nil, fmt.Errorf("BAS component identity artifact is invalid")
 		}
-	} else if captured.Manifest.Lenses["L4"].Status == "present" {
+	} else if manifest.Lenses["L4"].GetStatus() == "present" {
 		return nil, fmt.Errorf("BAS marked L4 present but omitted its component identity artifact")
 	}
 	requests := map[string]map[string]string{}
@@ -240,13 +146,14 @@ func (s Service) Inspect(ctx context.Context, req *pagev1.InspectRequest) (*page
 	if err != nil {
 		return nil, err
 	}
-	safeTarget := strings.TrimRight(ui, "/") + redactRouteQuery(req.Route)
-	result := &pagev1.InspectResponse{Scenario: req.Scenario, Route: redactRouteQuery(req.Route), Url: safeTarget, ExecutionId: captured.Manifest.ID}
-	if artifact := artifacts["pixels"]; artifact.Path != "" {
-		result.ScreenshotUrl, err = captureArtifactURL(bas, captured.Manifest.ID, artifact.Path)
+	safeTarget := strings.TrimRight(ui, "/") + browsercapture.RedactedRoute(req.Route)
+	result := &pagev1.InspectResponse{Scenario: req.Scenario, Route: browsercapture.RedactedRoute(req.Route), Url: safeTarget, ExecutionId: manifest.Id}
+	if present["pixels"] {
+		path, _, err := browsercapture.ArtifactPath(manifest, "pixels", 20<<20)
 		if err != nil {
 			return nil, err
 		}
+		result.ScreenshotUrl = strings.TrimRight(bas, "/") + browsercapture.Path + "bundles/" + path
 	}
 	identityBySelector := map[string]componentIdentity{}
 	for _, identity := range identities.Components {
@@ -282,7 +189,7 @@ func (s Service) Inspect(ctx context.Context, req *pagev1.InspectRequest) (*page
 	if result.StampedCount > result.ResolvedCount {
 		result.Warnings = append(result.Warnings, "Some stamped nodes could not resolve; inspect their source reasons.")
 	}
-	for lens, value := range captured.Manifest.Lenses {
+	for lens, value := range manifest.Lenses {
 		if value.Status != "present" {
 			result.Warnings = append(result.Warnings, fmt.Sprintf("BAS %s lens %s: %s", lens, value.Status, value.Reason))
 		}
@@ -291,21 +198,6 @@ func (s Service) Inspect(ctx context.Context, req *pagev1.InspectRequest) (*page
 		result.Warnings = append(result.Warnings, fmt.Sprintf("BAS outline reports %d unsupported page surface(s).", len(pageOutline.Unsupported)))
 	}
 	return result, nil
-}
-
-func captureArtifactURL(base, bundleID, artifactPath string) (string, error) {
-	if !captureBundleID.MatchString(bundleID) {
-		return "", fmt.Errorf("BAS returned an invalid UX bundle identity")
-	}
-	rel := filepath.Clean(filepath.FromSlash(artifactPath))
-	if artifactPath == "" || strings.ContainsAny(artifactPath, "\\\x00") || filepath.IsAbs(rel) || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.ToSlash(rel) != artifactPath {
-		return "", fmt.Errorf("BAS returned an unsafe UX artifact path")
-	}
-	segments := strings.Split(filepath.ToSlash(rel), "/")
-	for i := range segments {
-		segments[i] = url.PathEscape(segments[i])
-	}
-	return strings.TrimRight(base, "/") + "/api/v1/ux-capture/bundles/" + url.PathEscape(bundleID) + "/artifacts/" + strings.Join(segments, "/"), nil
 }
 
 func (s Service) resolveSources(ctx context.Context, requests map[string]map[string]string) (map[string]*pagev1.AssetSource, error) {

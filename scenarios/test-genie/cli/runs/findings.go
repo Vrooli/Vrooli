@@ -60,7 +60,7 @@ func getRunFindingsReport(_ cliapp.OperationContext, msg *runspb.GetRunFindingsR
 			for _, capture := range p.GetRuntimeCaptures() {
 				id := capture.GetExecutionId()
 				if id != "" && len(capture.GetFindingCodes()) > 0 {
-					hints = append(hints, fmt.Sprintf("browser-automation-studio executions timeline %q", id))
+					hints = append(hints, fmt.Sprintf("device-control browser executions timeline %q", id))
 					break
 				}
 			}
@@ -99,9 +99,9 @@ func runtimeCaptureLines(phase *runspb.RunFindingsPhase) []string {
 			line += ", observed viewport unavailable"
 		}
 		if capture.GetExecutionId() != "" {
-			line += ", BAS execution " + capture.GetExecutionId()
+			line += ", browser execution " + capture.GetExecutionId()
 		} else {
-			line += ", BAS execution unavailable"
+			line += ", browser execution unavailable"
 		}
 		if capture.GetScreenshotSha256() != "" {
 			line += ", screenshot sha256:" + capture.GetScreenshotSha256()

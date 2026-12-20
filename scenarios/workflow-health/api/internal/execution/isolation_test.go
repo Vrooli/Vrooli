@@ -6,15 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/stretchr/testify/require"
-	"github.com/vrooli/api-core/apihttp"
-	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/devrouting"
-	"github.com/vrooli/api-core/filerouting"
-	"github.com/vrooli/api-core/projectmeta"
-	"github.com/vrooli/api-core/storage"
-	"github.com/vrooli/vrooli/packages/proto/gen/go/dev-routing/v1/routing/routing_v1connect"
-	_ "modernc.org/sqlite"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -23,10 +14,19 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/projectmeta"
+	"github.com/vrooli/api-core/storage"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/dev-routing/v1/routing"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/dev-routing/v1/routing/routing_v1connect"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
+	_ "modernc.org/sqlite"
 )
 
 type heartbeatRoutingClient struct {
@@ -437,7 +437,7 @@ func TestRoutingLeaseHeartbeatFailureSignalsHealthAndEvidence(t *testing.T) {
 }
 
 // In-process integration: real provider-owned SQL/file lease and HTTP target;
-// BAS browser transport is substituted, so this does not accept Planner D6.
+// Device Control browser transport is substituted, so this does not accept Planner D6.
 func TestSelectedExecutionOwnsRealHTTPLeaseHeartbeatAndZeroPrimaryWrites(t *testing.T) {
 	ctx := context.Background()
 	modeRoot := t.TempDir()
@@ -494,13 +494,13 @@ func TestSelectedExecutionOwnsRealHTTPLeaseHeartbeatAndZeroPrimaryWrites(t *test
 	isolation.TTL = 600 * time.Millisecond
 	scenarioPath := t.TempDir()
 	for _, name := range []string{"selected", "unselected"} {
-		writeFixtureJSON(t, filepath.Join(scenarioPath, "bas", "cases", name+".json"), map[string]any{"metadata": map[string]any{"name": name, "execution_mode": "observer", "labels": map[string]any{"reset": "none", "routed_isolation": "true"}}, "nodes": []any{}})
+		writeFixtureJSON(t, filepath.Join(scenarioPath, "bas", "cases", name+".json"), map[string]any{"metadata": map[string]any{"name": name, "execution_mode": "observer", "labels": map[string]any{"reset": "none", "routed_isolation": "true"}}, "nodes": fixtureNodes()})
 	}
-	client := &fakeBASClient{}
+	client := &fakeBrowserClient{}
 	client.onExecute = func() {
 		req, err := http.NewRequest(http.MethodPost, target.URL+"/probe", nil)
 		require.NoError(t, err)
-		for k, v := range client.lastRequest.Parameters.ExtraHeaders {
+		for k, v := range parametersToProto(client.lastRequest.Parameters).GetBrowserProfile().GetExtraHeaders() {
 			req.Header.Set(k, v)
 		}
 		resp, err := target.Client().Do(req)

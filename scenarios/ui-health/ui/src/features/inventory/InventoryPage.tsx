@@ -2,10 +2,10 @@ import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Boxes, Loader2, ScanLine, SearchX } from "lucide-react";
 
-import { Badge } from "../../components/ui/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
-import { EmptyState } from "../../components/ui/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { Table, type ColumnDef } from "../../components/ui/Table";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -237,29 +237,32 @@ export function InventoryPage() {
       ) : null}
 
       {activeScenario.length === 0 ? (
-        <EmptyState
-          icon={ScanLine}
-          title={t(strings.pages.inventory.empty.title)}
-          description={t(strings.pages.inventory.empty.description)}
-          data-testid={selectors.inventory.empty}
-        />
+        <div data-testid={selectors.inventory.empty}>
+          <EmptyState
+            icon={<ScanLine aria-hidden className="h-6 w-6" />}
+            title={t(strings.pages.inventory.empty.title)}
+            description={t(strings.pages.inventory.empty.description)}
+          />
+        </div>
       ) : null}
 
       {noSurfaces ? (
-        <EmptyState
-          icon={Boxes}
-          title={t(strings.pages.inventory.noSurfaces.title, { scenario: activeScenario })}
-          description={t(strings.pages.inventory.noSurfaces.description)}
-          data-testid={selectors.inventory.noSurfaces}
-        />
+        <div data-testid={selectors.inventory.noSurfaces}>
+          <EmptyState
+            icon={<Boxes aria-hidden className="h-6 w-6" />}
+            title={t(strings.pages.inventory.noSurfaces.title, { scenario: activeScenario })}
+            description={t(strings.pages.inventory.noSurfaces.description)}
+          />
+        </div>
       ) : null}
 
       {noFilterMatches ? (
-        <EmptyState
-          icon={SearchX}
-          title={t(strings.pages.inventory.noResultsForFilter)}
-          data-testid={selectors.inventory.noResultsForFilter}
-        />
+        <div data-testid={selectors.inventory.noResultsForFilter}>
+          <EmptyState
+            icon={<SearchX aria-hidden className="h-6 w-6" />}
+            title={t(strings.pages.inventory.noResultsForFilter)}
+          />
+        </div>
       ) : null}
 
       {hasData && !noSurfaces && filteredSurfaces.length > 0 ? (

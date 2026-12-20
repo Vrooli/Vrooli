@@ -321,7 +321,7 @@ namespace with parent-death coupling is an available host capability; do not
 silently fall back to direct-child-only termination. Unsupported containment must
 refuse before effects. No private host-remediation implementation belongs here.
 Platform limitations must be explicit; this development runner must not remove
-or change BAS's existing desktop/mobile execution support.
+or change Device Control's existing desktop/mobile execution support.
 
 Use existing run artifact storage and retention. Cap command output while reading,
 not after buffering it; truncation is explicit. Pin bounded output metadata to the
@@ -360,7 +360,7 @@ This is a small execution detail, not a new shell-command API or generic protoco
 
 ### Required proof before adoption
 
-Use harmless temporary fixture commands, not live BAS cohorts, for implementation
+Use harmless temporary fixture commands, not live Device Control cohorts, for implementation
 checks. Cover normal validation never dispatching a producer, unknown/tampered
 declarations and candidate mismatch refusing before effects, unchanged-key replay,
 changed-intent refusal, launch-gap/lost-response/restart handling, bounded logs,
@@ -368,12 +368,12 @@ safe output paths, unsupported containment, and real parent/descendant cleanup.
 An injected executor proves routing, not process containment. Keep those claims
 separate. Normal provider validation and suite admission behavior must remain intact.
 Include a representative offline owner fixture, not only `printf`: the existing
-BAS evidence-completeness producer invokes Node and Go, checks the managed API,
+Device Control evidence-completeness producer invokes Node and Go, checks the managed API,
 and needs temporary/build-cache writes. Supply the necessary bounded, disposable
 scratch and trusted runtime environment through the existing execution owner;
 do not expose caller-controlled environment or broaden persistent write roots.
 Refusing every real owner command is not successful containment integration.
-Then wire one BAS-owned producer and the pinned qualification program; do not
+Then wire one Device Control-owned producer and the pinned qualification program; do not
 enable unattended campaigns on contract or unit checks alone.
 
 Cancellation must cover the durable PENDING-child/pre-launch gap, not just an
@@ -399,8 +399,8 @@ Resolve bytes using existing run-artifact catalog/stream APIs and verify their
 identity; missing, foreign-run, legacy-discovered or changed evidence fails closed.
 Normal validation still never starts producers. Reuse existing expiring run pin
 leases for referenced evidence through qualification and recovery, with bounded
-owner renewal/release, not a new retention store. BAS's first adopter and exact
-setpoint handoff are specified in its [qualification target](../../../browser-automation-studio/docs/internal/TESTING.md#owner-bound-evidence-completeness-qualification).
+owner renewal/release, not a new retention store. Device Control's first adopter and exact
+setpoint handoff are specified in its [qualification target](../../../device-control/docs/internal/TESTING.md#owner-bound-evidence-completeness-qualification).
 
 Implement this as one shared `RetainedEvidenceSet` in the existing
 `scenario-validation` protocol, carried by the TG intent and both provider
@@ -427,7 +427,7 @@ that fabricate already-complete reference sets. The declared destructive
 `validation/produce-evidence` binding remains run-eligible only behind explicit
 grants and confirmation; a CLI-local confirmation flag alone is insufficient.
 
-The first complete integration slice includes that typed handoff, the BAS
+The first complete integration slice includes that typed handoff, the Device Control
 evidence-completeness producer/consumer, and their regressions. The producer
 writes its receipt and both raw logs only to the declared output directory.
 Replace this row's source-tree glob/latest lookup with the selected retained

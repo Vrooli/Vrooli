@@ -180,7 +180,7 @@ scenario/
 │   ├── service.json      # Scenario runtime and component declaration
 │   └── testing.json      # Test-genie configuration (optional)
 ├── test/                  # Test artifacts directory
-│   └── playbooks/        # BAS workflow tests (optional)
+│   └── bas/cases/        # browser validation cases (optional)
 ├── api/
 │   └── *_test.go         # Go unit tests
 └── ui/
@@ -303,7 +303,7 @@ Before considering a scenario test-ready:
 - [Unit Phase](../phases/unit/README.md) - Test runners and coverage
 - [API Phase](../phases/api/README.md) - API readiness and route contracts
 - [CLI Manifest Contract](../phases/structure/cli-approaches.md) - Scenario CLI declaration and adapter validation
-- [Workflow Phase](../phases/workflow/README.md) - BAS browser automation
+- [Workflow Phase](../phases/workflow/README.md) - Device Control browser automation
 - [Business Phase](../phases/business/README.md) - Requirements validation
 - [Performance Phase](../phases/performance/README.md) - Build benchmarks and Lighthouse
 

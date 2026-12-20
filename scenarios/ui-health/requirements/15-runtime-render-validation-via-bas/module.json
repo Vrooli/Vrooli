@@ -1,19 +1,19 @@
 {
-  "description": "When BAS is reachable and the scenario UI is up, ui-health drives a real browser over Connect-RPC to validate the handshake, storage-shim, console errors, asset/proxy load, theme application, axe/WCAG, shortcut relay, and spatial focus. This runtime/render validation replaces the test-genie native `smoke` phase.",
+  "description": "When Device Control is reachable and the scenario UI is up, ui-health drives a real browser over Connect-RPC to validate the handshake, storage-shim, console errors, asset/proxy load, theme application, axe/WCAG, shortcut relay, and spatial focus. This runtime/render validation replaces the test-genie native `smoke` phase.",
   "module_id": "MOD-P0-015",
   "prd_ref": "OT-P0-009",
   "priority": "P0",
   "requirements": [
     {
       "category": "core",
-      "description": "When BAS is reachable and the scenario UI is running, ui-health must drive a real browser via BAS over Connect-RPC, resolved through discovery, to validate the handshake, storage-shim, console errors, asset/proxy load, theme application, axe/WCAG, shortcut relay, and spatial focus, emitting Findings under the runtime/render check group.",
+      "description": "When Device Control is reachable and the scenario UI is running, ui-health must drive a real browser via Device Control over Connect-RPC, resolved through discovery, to validate the handshake, storage-shim, console errors, asset/proxy load, theme application, axe/WCAG, shortcut relay, and spatial focus, emitting Findings under the runtime/render check group.",
       "id": "REQ-P0-015",
       "prd_ref": "OT-P0-009",
       "status": "draft",
-      "title": "Runtime checks run via BAS over discovery",
+      "title": "Runtime checks run via Device Control over discovery",
       "validation": [
         {
-          "notes": "ui-health resolves BAS via discovery and drives a real browser over Connect-RPC when BAS and UI are up",
+          "notes": "ui-health resolves Device Control via discovery and drives a real browser over Connect-RPC when Device Control and UI are up",
           "phase": "unit",
           "ref": "",
           "status": "pending",
@@ -27,7 +27,7 @@
           "type": "test"
         },
         {
-          "notes": "Run ui-health against a running scenario UI with BAS up and confirm runtime/render Findings are produced for the browser-driven checks",
+          "notes": "Run ui-health against a running scenario UI with Device Control up and confirm runtime/render Findings are produced for the browser-driven checks",
           "phase": "integration",
           "ref": "",
           "status": "pending",
@@ -41,7 +41,7 @@
           "type": "test"
         },
         {
-          "notes": "ui-health is the runtime/render validator for scenario UIs via BAS",
+          "notes": "ui-health is the runtime/render validator for scenario UIs via Device Control",
           "phase": "business",
           "ref": "",
           "status": "pending",
@@ -91,5 +91,5 @@
       ]
     }
   ],
-  "title": "Runtime/render validation via BAS"
+  "title": "Runtime/render validation via Device Control"
 }

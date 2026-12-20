@@ -1,11 +1,14 @@
 package search
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
-	"workflow-health/internal/workflows"
+	"github.com/vrooli/api-core/workflows"
 )
 
 func TestSearchCatalogPrefersObserverFlowsForRunIntent(t *testing.T) {
@@ -16,7 +19,7 @@ func TestSearchCatalogPrefersObserverFlowsForRunIntent(t *testing.T) {
 	require.NotEmpty(t, results)
 	require.Equal(t, LeafTypeFlow, results[0].LeafType)
 	require.Equal(t, "sample:bas/flows/create-project.json", results[0].ID)
-	require.True(t, results[0].Runnable)
+	require.False(t, results[0].Runnable, "a label alone cannot establish observer safety")
 }
 
 func TestSearchCatalogPrefersRequirementCasesForValidateIntent(t *testing.T) {
@@ -38,6 +41,8 @@ func TestSearchCatalogHidesFragmentsUnlessRequested(t *testing.T) {
 		require.NotEqual(t, LeafTypeFragment, result.LeafType)
 	}
 
+	mixed := SearchCatalog(catalog, Options{Query: "open project action", IncludeFragments: true})
+	require.Len(t, mixed, len(defaultResults)+1)
 	fragmentResults := SearchCatalog(catalog, Options{Query: "open project action", Types: []string{LeafTypeFragment}})
 	require.NotEmpty(t, fragmentResults)
 	require.Equal(t, LeafTypeFragment, fragmentResults[0].LeafType)
@@ -112,5 +117,48 @@ func fixtureCatalog() *workflows.ScenarioWorkflowCatalog {
 				Safety:        workflows.SafetyProfile{ExecutionMode: "observer"},
 			},
 		},
+	}
+}
+
+func TestIntentAndCatalogDirectoryAreNotEvidence(t *testing.T) {
+	for _, q := range []string{"xylophone nebula", "bas remediation evidence journey", "quasar"} {
+		require.Empty(t, SearchCatalog(fixtureCatalog(), Options{Query: q}), q)
+	}
+	require.NotEmpty(t, SearchCatalog(fixtureCatalog(), Options{}), "empty query still lists assets")
+}
+
+func TestObserverConstraintRequiresScannedEvidence(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "bas", "flows")
+	require.NoError(t, os.MkdirAll(dir, 0755))
+	const valid = `{"metadata":{"name":"Profile scroll","execution_mode":"observer"},"nodes":[{"id":"pause","action":{"type":"ACTION_TYPE_WAIT","wait":{}}}]}`
+	for name, body := range map[string]string{
+		"valid":        valid,
+		"unknown":      strings.Replace(valid, `,"execution_mode":"observer"`, "", 1),
+		"write":        strings.Replace(valid, "observer", "mutating", 1),
+		"mislabeled":   strings.Replace(valid, "ACTION_TYPE_WAIT", "ACTION_TYPE_CLICK", 1),
+		"seeded":       strings.Replace(valid, `"metadata":{`, `"metadata":{"labels":{"seed":"example"},`, 1),
+		"confirmation": strings.Replace(valid, `"metadata":{`, `"metadata":{"labels":{"requires_confirmation":"true"},`, 1),
+		"invalid":      strings.Replace(valid, `"wait":{}`, `"wait":{"invalid":1}`, 1),
+		"empty":        `{"metadata":{"name":"Profile scroll","execution_mode":"observer"},"nodes":[]}`,
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name+".json"), []byte(body), 0600))
+	}
+	catalog, err := workflows.ScanScenario(root)
+	require.NoError(t, err)
+	for _, query := range []string{"safe observer flow for scroll", "observer-only scroll", "non-mutating scroll", "read only scroll", "scroll without changing data"} {
+		rows := SearchCatalog(catalog, Options{Query: query})
+		require.Len(t, rows, 1, query)
+		require.Equal(t, "bas/flows/valid.json", rows[0].Asset.Path)
+		require.True(t, rows[0].Runnable)
+	}
+	rows := SearchCatalog(catalog, Options{Query: "compare observer and mutating flows for scroll"})
+	require.Len(t, rows, 8)
+	for _, row := range rows {
+		if row.Asset.Path == "bas/flows/valid.json" {
+			continue
+		}
+		require.False(t, row.Runnable, row.ID)
+		require.True(t, strings.HasPrefix(row.Snippet, row.SafetySummary))
 	}
 }

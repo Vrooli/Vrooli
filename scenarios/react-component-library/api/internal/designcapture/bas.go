@@ -1,6 +1,8 @@
 package designcapture
 
 import (
+	"github.com/vrooli/api-core/browsercapture"
+
 	"bytes"
 	"context"
 	"encoding/json"
@@ -22,6 +24,11 @@ type BASDispatcher struct {
 	BASBaseURL       string
 	RCLTargetBaseURL string
 	Client           apihttp.Doer
+}
+
+func NewDispatcher(target string) BASDispatcher {
+	owner := browsercapture.Owner(2 * time.Minute)
+	return BASDispatcher{BASBaseURL: owner.BaseURL, Client: owner.HTTP, RCLTargetBaseURL: target}
 }
 
 func (d BASDispatcher) Start(ctx context.Context, op Operation) (string, error) {

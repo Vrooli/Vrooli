@@ -133,7 +133,7 @@
             {
               "name": "static-only",
               "bool": true,
-              "description": "Run static checks only (manifest, interop, standards, freshness); skip the BAS-driven runtime/render group and any auto-start",
+              "description": "Run static checks only (manifest, interop, standards, freshness); skip the browser runtime/render group and any auto-start",
               "local_only": true
             }
           ],

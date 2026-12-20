@@ -8,9 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"time"
 
-	platform "github.com/vrooli/platform-go"
+	"performance-health/internal/toolrun"
 )
 
 func runCommand(ctx context.Context, dir string, args []string, output string) error {
@@ -37,23 +36,7 @@ func runCommand(ctx context.Context, dir string, args []string, output string) e
 	}
 	cmd.Stdout = &boundedWriter{out: stdout, remaining: 1 << 20, cancel: cancel}
 	cmd.Stderr = &boundedWriter{out: stderr, remaining: 1 << 20, cancel: cancel}
-	cmd.WaitDelay = 3 * time.Second
-	if err := platform.ConfigureCommand(cmd, platform.ProcessOptions{Detached: true}); err != nil {
-		return err
-	}
-	cmd.Cancel = func() error { return platform.GracefulStopProcess(cmd.Process) }
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	// Kill only this command's owned tree, using the existing platform owner.
-	defer func() { _ = platform.SignalProcessGroup(cmd.Process.Pid, true) }()
-	release, err := platform.AssignProcessContainment(cmd.Process)
-	if err != nil {
-		_ = platform.SignalProcessGroup(cmd.Process.Pid, true)
-		return errors.Join(err, cmd.Wait())
-	}
-	defer release()
-	return cmd.Wait()
+	return toolrun.Run(cmd)
 }
 
 type boundedWriter struct {

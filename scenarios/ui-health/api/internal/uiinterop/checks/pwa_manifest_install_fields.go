@@ -99,9 +99,19 @@ func checkPWAManifestInstallFields(ctx uiinterop.CheckContext) uiinterop.RuleRes
 	if id := stringField(mf.data, "id"); manifestIDCollapsesToOrigin(id) {
 		violations = append(violations, pwaViolation(ruleID, mf.rel, "Manifest id collapses install identity", fmt.Sprintf("web app manifest id %q resolves to the bare origin, so every app behind one path-prefix proxy shares an install identity", id), "Remove id so install identity defaults to the resolved start_url, or make it app-specific."))
 	}
-	if display := stringField(mf.data, "display"); display != "" && display != "standalone" && display != "fullscreen" && display != "minimal-ui" {
-		violations = append(violations, pwaViolation(ruleID, mf.rel, "Install display is not standalone", `web app manifest display should be "standalone", "fullscreen", or "minimal-ui" for install readiness`, `Set "display":"standalone" unless the product needs another install display mode.`))
+	if display := stringField(mf.data, "display"); display != "" && display != "standalone" && display != "fullscreen" {
+		violations = append(violations, pwaViolation(ruleID, mf.rel, "Install display is not standalone", `web app manifest display should be "standalone" or "fullscreen" for install readiness`, `Set "display":"standalone" unless the product needs another install display mode.`))
 	}
+	// Browsers can choose an override before consulting the fallback display.
+	if modes, ok := mf.data["display_override"].([]any); ok {
+		for _, mode := range modes {
+			if mode == "browser" || mode == "minimal-ui" {
+				violations = append(violations, pwaViolation(ruleID, mf.rel, "Browser controls in display_override", "The installed app can show a browser toolbar even with standalone display.", "Remove browser and minimal-ui from display_override."))
+				break
+			}
+		}
+	}
+
 	icons, ok := mf.data["icons"].([]any)
 	if !ok || len(icons) == 0 {
 		violations = append(violations, pwaViolation(ruleID, mf.rel, "Missing manifest icons", "web app manifest declares no icons", "Add at least one icon with src, sizes, type, and purpose."))

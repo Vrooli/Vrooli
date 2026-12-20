@@ -2,6 +2,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { cn } from "../../lib/utils";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export interface GraphFilterBarProps {
   /** All package paths available to filter, sorted. */
@@ -39,7 +40,7 @@ export function GraphFilterBar({ packages, selected, onChange }: GraphFilterBarP
       aria-label={t(strings.explorer.filterBar.label)}
       className="flex flex-wrap items-center gap-2"
     >
-      <button
+      <RclButton
         type="button"
         data-testid={selectors.features.explorer.filterBar.allChip}
         onClick={() => onChange(new Set())}
@@ -52,11 +53,11 @@ export function GraphFilterBar({ packages, selected, onChange }: GraphFilterBarP
         )}
       >
         {t(strings.explorer.filterBar.all)}
-      </button>
+      </RclButton>
       {packages.map((pkg) => {
         const isOn = selected.has(pkg);
         return (
-          <button
+          <RclButton
             type="button"
             key={pkg}
             data-testid={selectors.features.explorer.filterBar.chip({ key: pkg })}
@@ -70,7 +71,7 @@ export function GraphFilterBar({ packages, selected, onChange }: GraphFilterBarP
             )}
           >
             {pkg.split("/").pop() ?? pkg}
-          </button>
+          </RclButton>
         );
       })}
     </div>

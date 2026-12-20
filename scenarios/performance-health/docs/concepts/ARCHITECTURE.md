@@ -164,6 +164,13 @@ honors the request's `include_execution` flag:
   captures are intentionally **not** run here (see *Intentional Deviations*);
   flow budgets check the latest persisted sweep/audit sample.
 
+The benchmark sends Go and UI builds to private temporary output directories
+and removes them after measurement. UI builds must honor the lifecycle
+`pnpm_vite` argument `--outDir`, including when a wrapper invokes the bundler.
+An empty output directory fails the benchmark. This keeps the serving bundle
+available to browser validation and excludes previously built files from the
+new sample.
+
 **What FAILS the phase** (`VALIDATION_STATUS_FAILED` → suite-run exit 1; the
 Performance phase is not surfaced by `git-control-tower baseline diff`),
 all mapped to ERROR-severity findings folded into the assessment:
@@ -299,7 +306,7 @@ Every durable scenario document should be registered in
 - [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md) — known issues / tech debt
 - [`../internal/PROGRESS.md`](../internal/PROGRESS.md) — lifecycle log
 
-### Declared workload evidence (BAS capture qualification target090)
+### Declared workload evidence
 
 Extend the existing out-of-band SweepService to invoke a scenario-declared,
 bounded performance producer and retain its complete receipt. A request selects
@@ -315,6 +322,6 @@ The existing validation handler checks retained workload evidence without runnin
 a browser or restarting the target. The latest attempt must match the deployed
 candidate, current producer/configuration and contract and its declared freshness
 window. It must not fall back to an older passing receipt after a newer failure.
-Test Genie owns the performance-phase admission and evidence as before. BAS's
-governed setpoint read consumes this owner verdict; it cannot certify a local file
-or accept a caller pass flag. Other performance axes retain their current owners.
+Test Genie owns performance-phase admission and evidence. Device Control’s
+governed setpoint read consumes the owner verdict. A local file or caller
+pass flag cannot certify a run. Other performance axes retain their current owners.

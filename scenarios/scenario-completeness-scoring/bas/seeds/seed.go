@@ -1,8 +1,8 @@
 // Go seed for the routed-e2e path in scenario-completeness-scoring.
 //
-// test-genie's playbooks phase invokes this with SQLITE_PATH pointing at the
+// Workflow Health invokes this with PLAYBOOKS_SQLITE_PATH pointing at the
 // per-run test database. The seed applies the score_snapshots schema and
-// inserts one deterministic row. The routed-database BAS case then navigates to
+// inserts one deterministic row. The routed-database browser case then navigates to
 // the fleet view and asserts that the seeded scenario is visible, which only
 // passes when the UI -> API request reads from the routed test pool.
 
@@ -54,9 +54,16 @@ CREATE INDEX IF NOT EXISTS idx_score_snapshots_list_created_at
 `
 
 func main() {
+	outDir := os.Getenv("PLAYBOOKS_SEED_STATE_DIR")
+	lease := os.Getenv("TEST_GENIE_ROUTING_LEASE_ID")
+	if !filepath.IsAbs(outDir) || outDir != os.Getenv("VROOLI_STORAGE_ROOT") ||
+		lease == "" || filepath.Base(outDir) != "test-genie-playbooks-"+lease ||
+		os.Getenv("PLAYBOOKS_SQLITE_PATH") != filepath.Join(outDir, "target.db") {
+		log.Fatal("seed requires private storage for the active Workflow Health lease")
+	}
 	dsn := resolveDSN()
 	if dsn == "" {
-		log.Fatalf("seed: no SQLITE_PATH / SQLITE_DB in env")
+		log.Fatalf("seed: missing isolated SQLite path")
 	}
 
 	db, err := sql.Open("sqlite", dsn)
@@ -97,13 +104,6 @@ ON CONFLICT(scenario, digest) DO NOTHING
 	seedState := map[string]any{
 		"routed_smoke_scenario": fixtureScenario,
 		"routed_smoke_digest":   fixtureDigest,
-	}
-	outDir := os.Getenv("PLAYBOOKS_SEED_STATE_DIR")
-	if outDir == "" {
-		outDir = "coverage/runtime"
-	}
-	if err := os.MkdirAll(outDir, 0o750); err != nil {
-		log.Fatalf("seed: mkdir seed-state dir: %v", err)
 	}
 	outPath := filepath.Join(outDir, "seed-state.json")
 	body, err := json.MarshalIndent(seedState, "", "  ")

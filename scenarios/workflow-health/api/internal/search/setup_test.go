@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"workflow-health/internal/workflows"
+	"github.com/vrooli/api-core/workflows"
 )
 
 func TestSearchTestSetupKeepsFixtureProvenanceAndHealthUnknown(t *testing.T) {

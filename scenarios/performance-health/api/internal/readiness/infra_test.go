@@ -46,10 +46,39 @@ func TestViteProfileModeRequiresKeepNamesAndModeGate(t *testing.T) {
 func TestViteProfileModeAcceptsCanonicalScenarioConfig(t *testing.T) {
 	root := t.TempDir()
 	mustMkdir(t, root+"/ui")
+	mustWrite(t, root+"/ui/package.json", `{"devDependencies":{"vite":"^7.3.7"}}`)
 	mustWrite(t, root+"/ui/vite.config.ts", `import { scenarioViteConfig } from "@vrooli/react-component-library/tooling/scenario-vite-config";
 export default scenarioViteConfig([], { envPrefix: ["VITE_"] });`)
 	if !viteProfileModePresent(uiRoot(root)) {
 		t.Fatal("canonical scenarioViteConfig should provide the profile alias and keepNames defaults")
+	}
+}
+
+func TestVite8RequiresRolldownNamePreservationWithSharedConfig(t *testing.T) {
+	root := t.TempDir()
+	mustMkdir(t, root+"/ui")
+	mustWrite(t, root+"/ui/package.json", `{"devDependencies":{"vite":"^8.4.1"}}`)
+	config := `import { scenarioViteConfig } from "@vrooli/react-component-library/tooling/scenario-vite-config";
+export default scenarioViteConfig([], ({ mode }) => ({ profileKeepNames: false, build: mode === "profile" ? { rolldownOptions: { output: { keepNames: true } } } : undefined }));`
+	mustWrite(t, root+"/ui/vite.config.ts", config)
+	if !viteProfileModePresent(uiRoot(root)) {
+		t.Fatal("Vite 8 Rolldown output keepNames should satisfy profile readiness")
+	}
+	mustWrite(t, root+"/ui/vite.config.ts", `import { scenarioViteConfig } from "@vrooli/react-component-library/tooling/scenario-vite-config";
+export default scenarioViteConfig([], ({ mode }) => ({ profileKeepNames: false, build: mode === "profile" ? { rolldownOptions: { output: { keepNames: false } } } : undefined }));`)
+	if viteProfileModePresent(uiRoot(root)) {
+		t.Fatal("Vite 8 with name preservation disabled should remain incomplete")
+	}
+}
+
+func TestVite8DoesNotTrustLegacySharedEsbuildDefault(t *testing.T) {
+	root := t.TempDir()
+	mustMkdir(t, root+"/ui")
+	mustWrite(t, root+"/ui/package.json", `{"devDependencies":{"vite":"^8.4.1"}}`)
+	mustWrite(t, root+"/ui/vite.config.ts", `import { scenarioViteConfig } from "@vrooli/react-component-library/tooling/scenario-vite-config";
+export default scenarioViteConfig([], ({ mode }) => ({ mode }));`)
+	if viteProfileModePresent(uiRoot(root)) {
+		t.Fatal("Vite 8 must not trust the legacy esbuild keepNames setting")
 	}
 }
 

@@ -3,7 +3,7 @@
 **Status**: Active (debugging reference)
 **Last Updated**: 2026-06-23
 
-> **Moved:** The native `smoke` test-genie phase and the standalone `vrooli scenario ui-smoke` command were **retired**. BAS-driven UI render + iframe-bridge handshake validation now runs inside the **[ui-health phase](../ui-health/README.md)** (execution mode) — see `ui-health validate scenario <name>`. Workflow validation now delegates to workflow-health. This guide is retained as the iframe-bridge handshake / render-failure **debugging reference** that those phases' remediation messages point at; the legacy `.vrooli/testing.json` `structure.ui_smoke` config knob below is preserved where still honored.
+> **Moved:** The native `smoke` test-genie phase and the standalone `vrooli scenario ui-smoke` command were **retired**. Device Control UI render + iframe-bridge handshake validation now runs inside the **[experience phase](../experience/README.md)** (execution mode) — see `test-genie execute <scenario> experience`. Workflow validation now delegates to workflow-health. This guide is retained as the iframe-bridge handshake / render-failure **debugging reference** that those phases' remediation messages point at; the legacy `.vrooli/testing.json` `structure.ui_smoke` config knob below is preserved where still honored.
 
 ---
 
@@ -11,7 +11,7 @@
 
 UI render validation checks that a scenario's UI is accessible, renders correctly, integrates with the iframe-bridge, and has no critical JavaScript errors.
 
-It is driven through the **Browser Automation Studio (BAS)** workflow engine: the ui-health phase embeds the scenario's UI in a host iframe shell, validates the iframe-bridge handshake, and captures artifacts. Workflow validation is delegated to workflow-health.
+It is driven through the **Device Control** workflow engine: the experience phase embeds the scenario's UI in a host iframe shell, validates the iframe-bridge handshake, and captures artifacts. Workflow validation is delegated to workflow-health.
 
 ## Quick Start
 
@@ -35,8 +35,8 @@ UI smoke testing is **enabled by default** for scenarios with a `ui/` directory.
 ### Run Smoke Tests
 
 ```bash
-# Run the ui-health phase (static UI checks + BAS render/handshake in execution mode)
-test-genie execute my-scenario ui-health
+# Run the experience phase (static UI checks + Device Control render/handshake in execution mode)
+test-genie execute my-scenario experience
 
 # Or invoke ui-health directly
 ui-health validate scenario my-scenario
@@ -109,18 +109,20 @@ Signal patterns supported:
 
 ## Prerequisites
 
-### 1. Browser Automation Studio (BAS)
+### 1. Device Control
 
-The UI smoke test drives its capture on the BAS workflow engine, so the
-`browser-automation-studio` scenario must be running:
+The UI smoke test drives its capture on the browser workflow engine, so the
+`device-control` scenario must be running:
 
 ```bash
 # Start if needed (idempotent)
-vrooli scenario start browser-automation-studio
+vrooli scenario start device-control
+vrooli scenario wait device-control
 ```
 
-When BAS is unreachable, the runnability gate **skips or degrades**
-BAS-dependent validation (resource unavailable) rather than failing it hard.
+UI Health checks Device Control when it captures runtime evidence. If the
+browser is unreachable, the `experience` phase reports `NOT_EVALUATED` unless
+a real defect takes precedence. The suite cannot pass without runtime proof.
 
 ### 2. iframe-bridge Dependency
 
@@ -142,7 +144,7 @@ The `@vrooli/iframe-bridge` package provides communication utilities between Vro
 - **Message passing**: Enables secure cross-origin communication between host and iframe
 - **Storage shimming**: Patches localStorage/sessionStorage for iframe compatibility
 
-When a UI smoke test runs, the BAS workflow engine embeds your UI in a host iframe shell inside a headless browser and waits for the iframe-bridge to signal that the app is ready (via the bridge's READY/HELLO postMessage or a window-property readiness signal). If the bridge never signals ready, the test fails.
+When a UI smoke test runs, the browser workflow engine embeds your UI in a host iframe shell inside a headless browser and waits for the iframe-bridge to signal that the app is ready (via the bridge's READY/HELLO postMessage or a window-property readiness signal). If the bridge never signals ready, the test fails.
 
 For detailed implementation guidance, see the [iframe-bridge README](/packages/iframe-bridge/README.md).
 
@@ -169,12 +171,12 @@ The UI smoke test follows this sequence:
 2. **Check bundle freshness** - Block if source files are newer than dist
 3. **Discover UI port** - Find the running UI server port (or skip when no UI port is defined; auto-start when requested)
 4. **Check iframe-bridge dependency** - Fail if missing
-5. **Capture via BAS** - Run the inline smoke workflow (navigate host shell → inject iframe + arm handshake listener → assert the readiness marker → screenshot the frame)
+5. **Capture via Device Control** - Run the inline smoke workflow (navigate host shell → inject iframe + arm handshake listener → assert the readiness marker → screenshot the frame)
 6. **Analyze evidence** - The shared `internal/evidence` analyzer decides the verdict (handshake hard-fail, then network failures, then page errors; console errors counted, console warnings surfaced)
 7. **Write artifacts** - Save screenshot, console logs, network failures, raw evidence
 8. **Build result** - Determine pass/fail status
 
-> BAS reachability is decided up front by the runnability gate, not inside this flow: when BAS is down the phase is skipped before step 1.
+> Device Control reachability is decided up front by the runnability gate, not inside this flow: when Device Control is down the phase is skipped before step 1.
 
 ## Test Results
 
@@ -228,14 +230,15 @@ All artifacts are stored in `coverage/ui-smoke/`:
 
 ## Troubleshooting
 
-### BAS Unavailable
+### Device Control Unavailable
 
-**Symptom**: Smoke phase **skipped** with a "requires unavailable resource(s):
-browser-automation-studio" reason.
+The `experience` report contains the `runtime_skipped_bas_unavailable` finding.
+This stable finding ID records a Device Control browser outage.
 
-**Solution**:
+Restart a stopped Device Control instance and run the phase again.
 ```bash
-vrooli scenario start browser-automation-studio
+vrooli scenario start device-control
+vrooli scenario wait device-control
 ```
 
 ### Bundle Stale
@@ -245,6 +248,7 @@ vrooli scenario start browser-automation-studio
 **Solution**:
 ```bash
 vrooli scenario restart my-scenario
+vrooli scenario wait my-scenario
 ```
 
 ### Handshake Timeout
@@ -394,5 +398,5 @@ Unhandled JavaScript errors will cause the test to fail. Ensure your app has pro
 ## See Also
 
 - [Structure Phase](README.md) - Structure phase overview
-- [Workflow Phase](../workflow/README.md) - BAS workflow validation
+- [Workflow Phase](../workflow/README.md) - browser workflow validation
 - [Phases Overview](../README.md) - Phase architecture

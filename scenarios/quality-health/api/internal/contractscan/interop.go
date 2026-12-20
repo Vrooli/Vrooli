@@ -15,6 +15,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/vrooli/api-core/retention"
 )
 
 // BoundaryGraph is a reproducible source index of extracted production
@@ -186,7 +188,7 @@ func BuildBoundaryGraph(root string) (BoundaryGraph, error) {
 			return walkErr
 		}
 		if d.IsDir() {
-			if skipBoundaryDir(d.Name()) || skipBoundaryPath(path) {
+			if skipBoundaryDir(path) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -693,7 +695,7 @@ func graphInputSnapshot(root string) ([32]byte, map[string][32]byte, error) {
 			return walkErr
 		}
 		if d.IsDir() {
-			if skipBoundaryDir(d.Name()) || skipBoundaryPath(path) {
+			if skipBoundaryDir(path) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -735,7 +737,7 @@ func graphInputSnapshot(root string) ([32]byte, map[string][32]byte, error) {
 				return walkErr
 			}
 			if d.IsDir() {
-				if skipBoundaryDir(d.Name()) {
+				if skipBoundaryDir(path) {
 					return filepath.SkipDir
 				}
 				return nil
@@ -890,20 +892,33 @@ func boundaryConfigPath(rel string) bool {
 	return strings.HasPrefix(filepath.Base(rel), ".env")
 }
 
-func skipBoundaryDir(name string) bool {
+// The edge extractors and input digest must walk the same authored tree.
+// Exclude the packaged Electron renderer and the browser closure (including
+// the temporary staging sibling). Both duplicate application and vendor code.
+func skipBoundaryDir(path string) bool {
+	name := filepath.Base(path)
 	switch name {
 	case ".git", "node_modules", ".venv", "venv", "vendor", "dist", "build", "generated", "gen", "test", "tests", "__tests__", "verification", "testdata", "fixtures", "examples", "docs", "coverage", ".cache", "tmp", "snapshots":
 		return true
 	}
-	return strings.HasPrefix(name, ".vrooli-artifact-stage-")
-}
-
-// skipBoundaryPath excludes checked-in packaged Electron renderer bundles.
-// They are generated from the renderer source and can duplicate every remote
-// callsite (and third-party library strings) with unusable minified positions.
-func skipBoundaryPath(path string) bool {
-	slash := filepath.ToSlash(path)
-	return strings.Contains(slash, "/platforms/electron/renderer/assets")
+	if retention.IsBuildSnapshotTemporaryName(name) {
+		// The scenario root reserves the compiler's temporary names. Other
+		// components can stage at a deeper level and carry an explicit marker.
+		if filepath.Base(filepath.Dir(filepath.Dir(path))) == "scenarios" {
+			return true
+		}
+		info, err := os.Lstat(filepath.Join(path, retention.BuildSnapshotTemporaryMarker))
+		return err == nil && info.Mode().IsRegular()
+	}
+	if strings.HasPrefix(name, ".vrooli-artifact-stage-") {
+		return true
+	}
+	slash := "/" + filepath.ToSlash(path)
+	if name == "assets" {
+		return strings.HasSuffix(slash, "/platforms/electron/renderer/assets")
+	}
+	return (name == "managed-browser" || strings.HasPrefix(name, ".build-driver-")) &&
+		filepath.Base(filepath.Dir(path)) == "resources"
 }
 
 func boundaryID(rel string, line, column int) string {
@@ -1094,7 +1109,7 @@ func hardcodedScenarioAddressFindings(root string) ([]Finding, error) {
 			return err
 		}
 		if entry.IsDir() {
-			if skipBoundaryDir(entry.Name()) || skipBoundaryPath(path) {
+			if skipBoundaryDir(path) {
 				return filepath.SkipDir
 			}
 			return nil

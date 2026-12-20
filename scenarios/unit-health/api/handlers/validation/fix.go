@@ -53,7 +53,7 @@ func (h *SharedHandler) fix(ctx context.Context, req *connect.Request[scenariova
 		}
 	}
 	if len(candidates) == 0 {
-		messages = append(messages, "no deterministic Unit Health fixes available")
+		messages = append(messages, "no deterministic Unit Health fixes found for the current files and requested rules")
 	}
 	return connect.NewResponse(&scenariovalidationv1.FixResponse{
 		Scenario:   scenario,
@@ -103,9 +103,6 @@ func collectFixCandidates(root string, ruleIDs []string) ([]*scenariovalidationv
 		}
 		return candidates[i].RuleId < candidates[j].RuleId
 	})
-	if len(ruleIDs) > 0 && len(candidates) == 0 {
-		messages = append(messages, "requested rule id(s) have no deterministic Unit Health fix")
-	}
 	return candidates, messages
 }
 

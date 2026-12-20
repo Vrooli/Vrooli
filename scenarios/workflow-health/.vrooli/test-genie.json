@@ -4,7 +4,7 @@
   "scenario": "workflow-health",
   "phase": "workflow",
   "displayName": "Workflow",
-  "description": "Validates BAS workflow assets and safe execution through workflow-health.",
+  "description": "Validates browser workflow assets and safe execution through workflow-health.",
   "source": "validation-provider",
   "orderHint": 12,
   "timeout": "900s",
@@ -23,7 +23,7 @@
     "notApplicableKinds": [
       {
         "kind": "control-plane",
-        "reason": "This provider requires BAS browser workflow assets and safe execution metadata; the control plane has no browser workflow surface."
+        "reason": "This provider requires browser workflow assets and safe execution metadata; the control plane has no browser workflow surface."
       }
     ]
   },
@@ -45,7 +45,7 @@
     "lifecycleDecisionDeferred": true,
     "dbIsolation": "routed",
     "requiredResources": [
-      "browser-automation-studio"
+      "device-control"
     ]
   },
   "docs": {
@@ -58,13 +58,13 @@
         "id": "L0",
         "name": "No workflow surface",
         "status_label": "Unavailable",
-        "description": "No scenario-owned BAS workflow surface can be scanned.",
+        "description": "No scenario-owned browser workflow surface can be scanned.",
         "entry_criteria": [],
         "exit_criteria": [
-          "At least one BAS case, flow, action, seed, or registry entry is discoverable."
+          "At least one browser case, flow, action, seed, or registry entry is discoverable."
         ],
         "capability_summary": "Workflow Health cannot find a usable workflow surface.",
-        "next_unlock": "A discoverable BAS workflow catalog."
+        "next_unlock": "A discoverable browser workflow catalog."
       },
       {
         "id": "L1",
@@ -104,7 +104,7 @@
           "Mutating workflows declare fail-closed safety metadata."
         ],
         "exit_criteria": [
-          "Validation cases are executable through BAS with artifact evidence."
+          "Validation cases are executable through Device Control with artifact evidence."
         ],
         "capability_summary": "Workflow safety posture is explicit.",
         "next_unlock": "Executable workflow evidence."
@@ -113,9 +113,9 @@
         "id": "L4",
         "name": "Executable workflows",
         "status_label": "Executable",
-        "description": "Validation cases can run through BAS and return artifact evidence.",
+        "description": "Validation cases can run through Device Control and return artifact evidence.",
         "entry_criteria": [
-          "BAS-backed execution can run selected cases safely."
+          "Device Control can run selected cases safely."
         ],
         "exit_criteria": [
           "Runs publish rich operational evidence and search leaves."
@@ -143,7 +143,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
         "reason": "Creating useful workflow assets requires product judgment."
@@ -155,7 +155,7 @@
         "severity_default": "SEVERITY_WARNING",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "auto",
         "fixer_status": "implemented"
@@ -167,7 +167,7 @@
         "severity_default": "SEVERITY_WARNING",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "auto",
         "fixer_status": "implemented"
@@ -179,7 +179,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
         "reason": "Malformed workflow JSON needs source-level repair."
@@ -191,10 +191,10 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
-        "reason": "Workflow JSON that does not decode as BAS WorkflowDefinitionV2 cannot execute."
+        "reason": "Workflow JSON that does not decode as WorkflowDefinitionV2 cannot execute."
       },
       "workflow.envelope_field_unknown": {
         "local_level_impact": "L1",
@@ -203,10 +203,10 @@
         "severity_default": "SEVERITY_WARNING",
         "clean_requirement": "advisory",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
-        "reason": "Unknown BAS persistence-envelope fields are preserved for forward compatibility; review them only when Workflow Health needs to enforce their meaning."
+        "reason": "Unknown Device Control persistence-envelope fields are preserved for forward compatibility; review them only when Workflow Health needs to enforce their meaning."
       },
       "workflow.metadata_incomplete": {
         "local_level_impact": "L2",
@@ -215,7 +215,7 @@
         "severity_default": "SEVERITY_WARNING",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "auto",
         "fixer_status": "implemented"
@@ -239,7 +239,7 @@
         "severity_default": "SEVERITY_WARNING",
         "clean_requirement": "advisory",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
         "reason": "Selector registry choices depend on the UI component contract."
@@ -275,7 +275,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio",
+          "device-control",
           "experience-spec-authoring"
         ],
         "fix_class": "manual",
@@ -288,7 +288,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio",
+          "device-control",
           "experience-spec-authoring"
         ],
         "fix_class": "manual",
@@ -301,7 +301,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
         "reason": "Resolving a broken subflow may require renaming or rewriting workflow behavior."
@@ -313,7 +313,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "auto",
         "fixer_status": "implemented"
@@ -325,7 +325,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "auto",
         "fixer_status": "implemented"
@@ -337,7 +337,7 @@
         "severity_default": "SEVERITY_WARNING",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "auto",
         "fixer_status": "implemented"
@@ -349,7 +349,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
         "reason": "Mutating workflow safety declarations require operator confirmation."
@@ -361,7 +361,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
         "reason": "State reset and seed design must match scenario data semantics."
@@ -373,7 +373,7 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
         "reason": "Execution refusal is a fail-closed runtime safety outcome that needs operator proof or request changes."
@@ -385,10 +385,10 @@
         "severity_default": "SEVERITY_ERROR",
         "clean_requirement": "required",
         "recommended_skill_ids": [
-          "browser-automation-studio"
+          "device-control"
         ],
         "fix_class": "manual",
-        "reason": "Execution failures require inspecting BAS validation, runtime output, and scenario-specific workflow behavior."
+        "reason": "Execution failures require inspecting Device Control validation, runtime output, and scenario-specific workflow behavior."
       }
     },
     "fallback": {
@@ -408,7 +408,7 @@
   },
   "determinism": {
     "default": "observational",
-    "reason": "Workflow validation drives Browser Automation Studio flows against a running scenario and a live browser. The verdict depends on what that session actually rendered and responded, which no file digest represents."
+    "reason": "Workflow validation drives Device Control flows against a running scenario and a live browser. The verdict depends on what that session actually rendered and responded, which no file digest represents."
   },
   "dimensions": [
     "visual"

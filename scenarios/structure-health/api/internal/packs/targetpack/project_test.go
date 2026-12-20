@@ -90,6 +90,8 @@ func projectFixtureJSON(t *testing.T) string {
 		{"evidence", "evidence", "dir", false, false, postureProtected},
 		{"plan_artifacts", "plan-artifacts", "dir", false, false, postureProtected},
 		{"research", "research", "dir", false, false, postureProtected},
+		{"portfolio", "portfolio", "dir", false, false, postureProtected},
+		{"go_work", "tmp/go-work", "dir", true, false, postureManaged},
 	} {
 		entry := map[string]any{
 			"path": item.path, "kind": item.kind,
@@ -210,6 +212,9 @@ func TestProjectPackIgnoresSchemaSnapshotsInEvidence(t *testing.T) {
 	root := validProjectFixture(t)
 	schema := `{"$schema":"http://json-schema.org/draft-07/schema#","$id":"https://example.test/shared"}`
 	write(t, root, "schemas/first.schema.json", schema)
+	for _, snapshot := range []string{".candidate-test", ".vrooli/deploy-worktrees/demo", ".vrooli/deploy-candidate", "scenarios/demo/vrooli-build-1", "scenarios/.demo-book-facts.1", "scenarios/.demo-bounded-workplace.1"} {
+		write(t, root, snapshot+"/first.schema.json", schema)
+	}
 	write(t, root, "scenarios/demo/docs/goal/evidence/E1/preimage/first.schema.json", schema)
 	write(t, root, ".vrooli/work/delivery/task/source-before/schemas/first.schema.json", schema)
 	write(t, root, ".vrooli/tmp/disposable-proof/scenarios/demo/schemas/testing.schema.json", schema)

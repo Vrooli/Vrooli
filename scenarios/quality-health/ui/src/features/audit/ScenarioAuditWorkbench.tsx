@@ -24,6 +24,8 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const DEFAULT_SCENARIO = "quality-health";
 const ALL_FILTER = "all";
@@ -356,7 +358,7 @@ export function ScenarioAuditWorkbench() {
                     </p>
                   ) : (
                     findings.map((finding) => (
-                      <button
+                      <RclButton
                         key={finding.id}
                         type="button"
                         data-testid={selectors.qualityWorkbench.findingRow({ id: finding.id })}
@@ -377,7 +379,7 @@ export function ScenarioAuditWorkbench() {
                         </div>
                         <p className="mt-2 text-sm font-medium">{finding.message}</p>
                         <p className="mt-1 line-clamp-2 text-xs text-app-muted-foreground">{finding.evidence}</p>
-                      </button>
+                      </RclButton>
                     ))
                   )}
                 </div>
@@ -526,17 +528,11 @@ function SelectFilter({
   return (
     <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
       {label}
-      <select
+      <RclSelect options={[...options.map(([optionValue, optionLabel]) => ({ value: String(optionValue), label: String(optionLabel) }))]}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={(selectedValue) => onChange(selectedValue)}
         className="rounded-control border border-app-border bg-app-surface px-2 py-2 text-sm text-app-foreground"
-      >
-        {options.map(([optionValue, optionLabel]) => (
-          <option key={optionValue} value={optionValue}>
-            {optionLabel}
-          </option>
-        ))}
-      </select>
+      ></RclSelect>
     </label>
   );
 }

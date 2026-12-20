@@ -214,3 +214,24 @@ func uiDirectoryHasSource(uiRoot string) bool {
 	info, err := os.Stat(filepath.Join(uiRoot, "src"))
 	return err == nil && info.IsDir()
 }
+
+func TestFocusPolicyRequiresRealImports(t *testing.T) {
+	root := t.TempDir()
+	writeSpatialPolicyFixture(t, root, "ui/package.json", `{"dependencies":{"@vrooli/iframe-bridge":"workspace:*"}}`)
+	fake := `const guide = "import { initSpatialNav } from '@vrooli/iframe-bridge/spatial'"; initSpatialNav();`
+	if active, _ := spatialNavCall(root, fake); active {
+		t.Fatal("documentation text authorized an unrelated local call")
+	}
+	for _, tc := range []struct {
+		source string
+		want   bool
+	}{
+		{`const guide = "import { BaseStyles } from '@vrooli/react-component-library/BaseStyles/1'"; render(<BaseStyles/>);`, false},
+		{`import { BaseStyles } from '@vrooli/react-component-library/BaseStyles/1'; const example = "<BaseStyles/>";`, false},
+		{`const url = "https://例.com"; /* example */ import { BaseStyles as Global } from '@vrooli/react-component-library/BaseStyles/1'; render(<Global/>);`, true},
+	} {
+		if got := scenarioMountsRCLBaseStyles([]uiinterop.SourceFile{{RelPath: "ui/src/main.tsx", Content: tc.source}}); got != tc.want {
+			t.Errorf("mount = %v, want %v for %s", got, tc.want, tc.source)
+		}
+	}
+}

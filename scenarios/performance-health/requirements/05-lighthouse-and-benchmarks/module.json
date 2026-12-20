@@ -15,7 +15,7 @@
       "prd_ref": "OT-P1-001",
       "category": "api",
       "criticality": "P1",
-      "description": "lighthouse wraps the Lighthouse CLI (its own Chrome, not via BAS) with per-page error/warn thresholds from .vrooli/lighthouse.json (Tier 0, any URL), migrating the config shape from test-genie.",
+      "description": "lighthouse wraps the Lighthouse CLI (its own Chrome, not via Device Control) with per-page error/warn thresholds from .vrooli/lighthouse.json (Tier 0, any URL), migrating the config shape from test-genie.",
       "tags": [
         "lighthouse",
         "tier-0",

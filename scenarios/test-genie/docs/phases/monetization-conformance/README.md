@@ -51,5 +51,5 @@ must fail closed while LPBS is unavailable and cannot replace outbox reporting.
 
 ```bash
 test-genie phases inspect "monetization-conformance" --json
-test-genie execute browser-automation-studio --phases monetization-conformance
+test-genie execute device-control --phases monetization-conformance
 ```

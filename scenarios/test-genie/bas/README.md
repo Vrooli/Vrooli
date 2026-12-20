@@ -1,15 +1,6 @@
-# Scenario Playbooks
+# Browser workflows
 
-Store BAS workflows here. Keep it short.
-
-## Separation Of Concerns (Important)
-
-- **`bas/cases/**`**: the Playbooks phase test cases that test-genie executes.
-- **Everything else under `bas/`** (`actions/`, `flows/`, etc.): reusable workflows/subflows that cases can reference, and that you can run outside test-genie for automations.
-
-test-genie does **not** rewrite workflows. BAS resolves scenario navigation, tokens, and subflow paths at runtime. test-genie’s job is orchestration: provision isolated DB/Redis, run seeds once, restart the scenario against those resources, then execute the `bas/cases/**` workflows.
-
-If `bas/registry.json` declares `"metadata": { "execution_mode": "observer" }`, test-genie skips playbooks-managed isolation and scenario restarts and runs the workflows against the currently running environment instead. Use observer mode for self-tests and read-only checks that would otherwise restart the scenario under test.
+Put validation cases in `bas/cases/` and reusable workflows in `bas/flows/` or `bas/actions/`. Test Genie delegates the workflow phase to Workflow Health. Workflow Health checks each case and its dependencies, owns isolation and selects cases for Device Control. Declare the execution mode on each case. Mutating cases require confirmation and routed isolation.
 
 ## Workflow Contract
 
@@ -21,6 +12,7 @@ Workflows must use **V2 proto-JSON format**. Legacy V1 format (with `node.type` 
 {
   "metadata": {
     "name": "workflow-name",
+    "execution_mode": "observer",
     "description": "What the workflow validates",
     "labels": {
       "reset": "none",
@@ -45,10 +37,14 @@ Workflows must use **V2 proto-JSON format**. Legacy V1 format (with `node.type` 
         },
         "metadata": { "label": "Navigate to home" }
       }
+    },
+    {
+      "id": "step-2",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": { "selector": "[data-testid=app-title]", "mode": "ASSERTION_MODE_VISIBLE" }
+      }
     }
-  ],
-  "edges": [
-    { "id": "e1", "source": "step-1", "target": "step-2", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" }
   ]
 }
 ```
@@ -76,10 +72,7 @@ Workflows must use **V2 proto-JSON format**. Legacy V1 format (with `node.type` 
 
 ### Runtime Context
 
-The Playbooks phase provides BAS:
-
-- `project_root`: absolute path to the scenario's `bas/` directory (for resolving `workflowPath` relative to `bas/`)
-- `initial_params`: the contents of `coverage/runtime/seed-state.json` (seeded data)
+Workflow Health supplies the scenario's `bas/` directory as the project root and passes the proven seed inputs when the selected case requires them. A simple ordered list can omit edges. For branches or loops, declare all transitions explicitly. See [Run a browser workflow](../docs/reference/workflow-runner.md).
 
 After adding or moving a case under `bas/cases/`, regenerate the registry from the scenario directory:
 
@@ -91,7 +84,7 @@ This regenerates `bas/registry.json` (tracked), which test-genie uses to determi
 
 When every playbook declares the same `metadata.execution_mode`, the registry builder carries that mode into `bas/registry.json` automatically.
 
-The registry builder prefers requirement refs declared in `requirements/**/*.json`, then falls back to `metadata.labels.requirements_json` for legacy BAS packs that have not yet linked those refs in the requirement registry.
+The registry builder prefers requirement refs declared in `requirements/**/*.json`, then falls back to `metadata.labels.requirements_json` for legacy workflow packs that have not yet linked those refs in the requirement registry.
 
 If a scenario does not need custom seed setup, do not keep an empty `bas/seeds/` directory around. Omit the directory entirely until `seed.go` or `seed.sh` exists.
 
@@ -99,5 +92,5 @@ If a scenario does not need custom seed setup, do not keep an empty `bas/seeds/`
 
 Workflow Health owns workflow execution, seed setup, and restart recovery. Test
 Genie consumes the delegated workflow phase and its artifacts; it does not
-provision isolated databases or run seed scripts. See [Directory Structure](../docs/phases/playbooks/directory-structure.md)
-for playbook layout, fixtures, and naming conventions.
+provision isolated databases or run seed scripts. See the [Workflow phase](../docs/phases/workflow/README.md)
+for workflow-health ownership and the current validation contract.

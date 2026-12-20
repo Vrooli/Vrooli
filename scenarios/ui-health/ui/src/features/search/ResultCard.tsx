@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Component, FileText, Layers, Layout, Puzzle, Settings2, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { Badge } from "../../components/ui/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -21,11 +21,11 @@ const KIND_ICON: Record<SurfaceKind, LucideIcon> = {
 
 const PROVENANCE_TONE: Record<
   ProvenanceTag,
-  "neutral" | "info" | "success" | "warn" | "error"
+  "neutral" | "info" | "success" | "warning" | "danger"
 > = {
   custom: "info",
   "adopted-unmodified": "success",
-  "adopted-modified": "warn",
+  "adopted-modified": "warning",
   unknown: "neutral",
   unspecified: "neutral",
 };

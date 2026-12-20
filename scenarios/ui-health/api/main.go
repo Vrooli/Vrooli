@@ -16,6 +16,8 @@ import (
 	aisearchpkg "github.com/vrooli/ai-go/search"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	repocontract "github.com/vrooli/repo-contract-go"
@@ -123,10 +125,17 @@ func main() {
 		reindexH.Module(logger, reindexH.ServiceAdapter{Service: aiService}),
 	)
 
+	handler := devrouting.WithIsolatedRoutes(srv.Handler(), nil, previewRoutes(logger, repoRoot))
+	ownerSocket := ""
+	if localhttp.Supported {
+		ownerSocket = localhttp.ScenarioNamespace("ui-health")
+		handler = visualhealthH.WithOwnerComparison(handler)
+	}
 	if err := apiserver.Run(apiserver.Config{
-		Handler:        srv.Handler(),
-		Authentication: &authConfig,
-		// Execution-enabled validation collects BAS runtime evidence and can take
+		Handler:          handler,
+		LocalOwnerSocket: ownerSocket,
+		Authentication:   &authConfig,
+		// Execution-enabled validation collects Device Control runtime evidence and can take
 		// longer than the platform's 30-second default. The HTTP write deadline
 		// spans handler execution, so keep the response channel alive for the
 		// bounded provider phase instead of returning a misleading EOF to clients.

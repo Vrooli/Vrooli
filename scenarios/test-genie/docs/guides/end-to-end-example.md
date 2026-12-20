@@ -279,99 +279,100 @@ describe('CreateProjectDialog [REQ:APP-PROJECT-CREATE]', () => {
 
 ## Stage 5: E2E Automation
 
-### BAS Workflow
+### Project creation workflow
 
-**File**: `bas/cases/01-foundation/projects/create-project.json`
+Store this example at `bas/cases/01-foundation/projects/create-project.json`. Register the selectors with the target UI. This case changes data and requires a confirmed, isolated test target. It creates its own project and needs no seed data. A full reset requires a registered seed or fixture dependency. Omitted edges mean that these actions run in list order.
 
 ```json
 {
   "metadata": {
-    "description": "Test complete project creation flow",
-    "version": 1,
-    "reset": "none"
-  },
-  "settings": {
-    "executionViewport": { "width": 1440, "height": 900, "preset": "desktop" }
+    "name": "Create a project",
+    "description": "Submit a project and check its visible name.",
+    "version": "1",
+    "execution_mode": "mutating",
+    "labels": {
+      "reset": "none",
+      "requires_confirmation": "true",
+      "routed_isolation": "true"
+    }
   },
   "nodes": [
     {
       "id": "navigate",
-      "type": "navigate",
-      "data": {
-        "label": "Navigate to dashboard",
-        "destinationType": "scenario",
-        "scenario": "my-app",
-        "scenarioPath": "/",
-        "waitUntil": "networkidle0",
-        "waitForMs": 1500
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/"
+        }
       }
     },
     {
       "id": "click-create",
-      "type": "click",
-      "data": {
-        "label": "Click create project button",
-        "selector": "@selector/dashboard.createProjectButton",
-        "waitForSelector": "@selector/dashboard.createProjectButton",
-        "waitForMs": 500
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/dashboard.createProjectButton"
+        }
       }
     },
     {
       "id": "assert-dialog",
-      "type": "assert",
-      "data": {
-        "label": "Verify dialog opened",
-        "selector": "@selector/projects.createDialog",
-        "assertMode": "exists",
-        "timeoutMs": 5000
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/projects.createDialog",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 5000
+        }
       }
     },
     {
       "id": "fill-name",
-      "type": "type",
-      "data": {
-        "label": "Enter project name",
-        "selector": "@selector/projects.nameInput",
-        "text": "E2E Test Project",
-        "clearExisting": true
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/projects.nameInput",
+          "value": "E2E Test Project",
+          "clear_first": true
+        }
       }
     },
     {
       "id": "fill-description",
-      "type": "type",
-      "data": {
-        "label": "Enter description",
-        "selector": "@selector/projects.descriptionInput",
-        "text": "Created by E2E test"
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/projects.descriptionInput",
+          "value": "Created by E2E test",
+          "clear_first": true
+        }
       }
     },
     {
       "id": "submit",
-      "type": "click",
-      "data": {
-        "label": "Submit form",
-        "selector": "@selector/projects.submitButton",
-        "waitForMs": 2000
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/projects.submitButton"
+        }
       }
     },
     {
       "id": "assert-success",
-      "type": "assert",
-      "data": {
-        "label": "Verify project in list",
-        "selector": "@selector/projects.cardByName(name=E2E Test Project)",
-        "assertMode": "exists",
-        "timeoutMs": 10000
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/projects.cardName",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "E2E Test Project"
+          },
+          "timeout_ms": 10000
+        }
       }
     }
-  ],
-  "edges": [
-    { "id": "e1", "source": "navigate", "target": "click-create" },
-    { "id": "e2", "source": "click-create", "target": "assert-dialog" },
-    { "id": "e3", "source": "assert-dialog", "target": "fill-name" },
-    { "id": "e4", "source": "fill-name", "target": "fill-description" },
-    { "id": "e5", "source": "fill-description", "target": "submit" },
-    { "id": "e6", "source": "submit", "target": "assert-success" }
   ]
 }
 ```
@@ -412,7 +413,7 @@ describe('CreateProjectDialog [REQ:APP-PROJECT-CREATE]', () => {
           "ref": "bas/cases/01-foundation/projects/create-project.json",
           "phase": "integration",
           "status": "implemented",
-          "notes": "BAS workflow for full creation flow"
+          "notes": "browser workflow for full creation flow"
         }
       ]
     },
@@ -479,7 +480,7 @@ Phase: integration (120s)
   ✓ UI accessible
 
 Phase: business (180s)
-  ✓ BAS workflow: create-project.json passed
+  ✓ browser workflow: create-project.json passed
   Requirements synced:
     - APP-PROJECT-CREATE: passed (automation)
     - APP-PROJECT-LIST: passed (automation)
@@ -580,7 +581,7 @@ The entire flow is automated:
 
 ### 4. Declarative E2E
 
-BAS workflows are:
+browser workflows are:
 - JSON data structures
 - Version controlled
 - AI-friendly

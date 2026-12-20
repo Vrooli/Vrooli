@@ -71,44 +71,48 @@ func (c chromeIntent) empty() bool {
 }
 
 type layoutElement struct {
-	Selector          string
-	NodeKey           string
-	NodeIdentity      string
-	ParentSelector    string
-	NodeType          string
-	TestID            string
-	SurfaceRoot       bool
-	Tag               string
-	Role              string
-	Text              string
-	Type              string
-	X                 float64
-	Y                 float64
-	Width             float64
-	Height            float64
-	ClientWidth       float64
-	ClientHeight      float64
-	ScrollWidth       float64
-	ScrollHeight      float64
-	FontSize          float64
-	Color             string
-	BackgroundColor   string
-	FontFamily        string
-	Position          string
-	OverflowX         string
-	OverflowY         string
-	PointerEvents     string
-	Visibility        string
-	Display           string
-	TextOverflow      string
-	WhiteSpace        string
-	InlineIntent      bool
-	Opacity           float64
-	AriaModal         bool
-	Interactive       bool
-	Disabled          bool
-	ContentEditable   bool
-	InScrollContainer bool
+	Selector              string
+	NodeKey               string
+	NodeIdentity          string
+	ParentSelector        string
+	NodeType              string
+	TestID                string
+	SurfaceRoot           bool
+	Tag                   string
+	Role                  string
+	Text                  string
+	Type                  string
+	X                     float64
+	Y                     float64
+	Width                 float64
+	Height                float64
+	ClientWidth           float64
+	ClientHeight          float64
+	ScrollWidth           float64
+	ScrollHeight          float64
+	FontSize              float64
+	Color                 string
+	BackgroundColor       string
+	FontFamily            string
+	Position              string
+	OverflowX             string
+	OverflowY             string
+	PointerEvents         string
+	Visibility            string
+	Display               string
+	TextOverflow          string
+	WhiteSpace            string
+	InlineIntent          bool
+	Opacity               float64
+	AriaModal             bool
+	Interactive           bool
+	DialogFrameHeight     float64
+	InspectorFrameHeight  float64
+	PlaceholderOverflowPx float64
+	InterceptedBy         string
+	Disabled              bool
+	ContentEditable       bool
+	InScrollContainer     bool
 }
 
 func analyzeLayout(step *visualpb.VisualStepArtifact) ([]*visualpb.VisualFinding, []*visualpb.VisualMetric) {
@@ -127,7 +131,7 @@ func analyzeLayout(step *visualpb.VisualStepArtifact) ([]*visualpb.VisualFinding
 			Message:     "layout snapshot could not be decoded for visual health analysis",
 			Location:    locationFor(step),
 			Evidence:    err.Error(),
-			Remediation: "Verify the layout_json artifact is a JSON object captured by browser-automation-studio.",
+			Remediation: "Verify the layout_json artifact is a JSON object captured by device-control.",
 			StepId:      step.GetStepId(),
 		}}, nil
 	}
@@ -135,6 +139,10 @@ func analyzeLayout(step *visualpb.VisualStepArtifact) ([]*visualpb.VisualFinding
 	var findings []*visualpb.VisualFinding
 	var metrics []*visualpb.VisualMetric
 	findings = append(findings, geometryFindings(step, snap)...)
+	var rendered map[string]any
+	if json.Unmarshal([]byte(step.GetLayoutJson()), &rendered) == nil {
+		findings = append(findings, renderedInvariants(step, rendered, snap)...)
+	}
 	if snap.mobileLike() && !snap.Chrome.empty() && (snap.CaptureKind != "physical_screen" || len(step.GetScreenshotPng()) == 0 && step.GetScreenshotRef() == nil) {
 		severity := visualpb.VisualSeverity_VISUAL_SEVERITY_INFO
 		if snap.Chrome.RequireNativeScreen {
@@ -167,18 +175,6 @@ func analyzeLayout(step *visualpb.VisualStepArtifact) ([]*visualpb.VisualFinding
 	for _, el := range snap.Elements {
 		if !el.visible() {
 			continue
-		}
-		if el.hasClippedText() {
-			findings = append(findings, &visualpb.VisualFinding{
-				Code:        "visual_text_clipped",
-				Severity:    severityWarning,
-				Category:    categoryLayout,
-				Message:     "text element appears clipped by its box",
-				Location:    firstNonEmpty(el.Selector, locationFor(step)),
-				Evidence:    el.describeOverflow(),
-				Remediation: "Allow text containers to grow, wrap, or scroll instead of clipping meaningful text.",
-				StepId:      step.GetStepId(),
-			})
 		}
 		if snap.hasViewport() && el.blocksViewport(snap) {
 			findings = append(findings, &visualpb.VisualFinding{
@@ -419,44 +415,48 @@ func parseLayoutElement(m map[string]any) layoutElement {
 		return value
 	}
 	return layoutElement{
-		Selector:          firstString(m, "selector", "id", "path"),
-		NodeKey:           firstString(m, "nodeKey", "node_key"),
-		NodeIdentity:      firstString(m, "nodeIdentity", "node_identity"),
-		ParentSelector:    firstString(m, "parentSelector", "parent_selector", "parent"),
-		NodeType:          strings.ToLower(firstString(m, "nodeType", "node_type")),
-		TestID:            firstString(m, "testId", "testid", "dataTestId", "data-testid"),
-		SurfaceRoot:       boolValue(m, "surfaceRoot", "surface_root"),
-		Tag:               strings.ToLower(firstString(m, "tag", "tagName", "nodeName")),
-		Role:              strings.ToLower(firstString(m, "role")),
-		Text:              strings.TrimSpace(firstString(m, "text", "innerText", "label")),
-		Type:              strings.ToLower(firstString(m, "type")),
-		X:                 firstNumber(rect, "x", "left"),
-		Y:                 firstNumber(rect, "y", "top"),
-		Width:             firstNumber(rect, "width", "clientWidth"),
-		Height:            firstNumber(rect, "height", "clientHeight"),
-		ClientWidth:       firstNumber(m, "clientWidth"),
-		ClientHeight:      firstNumber(m, "clientHeight"),
-		ScrollWidth:       firstNumber(m, "scrollWidth"),
-		ScrollHeight:      firstNumber(m, "scrollHeight"),
-		FontSize:          firstNumber(m, "fontSize", "fontSizePx"),
-		Color:             firstString(m, "color", "foregroundColor", "textColor"),
-		BackgroundColor:   firstString(m, "backgroundColor", "background_color"),
-		FontFamily:        firstString(m, "fontFamily", "font_family"),
-		Position:          strings.ToLower(styleString("position")),
-		OverflowX:         strings.ToLower(styleString("overflowX", "overflow_x", "overflow")),
-		OverflowY:         strings.ToLower(styleString("overflowY", "overflow_y", "overflow")),
-		PointerEvents:     strings.ToLower(styleString("pointerEvents", "pointer_events")),
-		Visibility:        strings.ToLower(styleString("visibility")),
-		Display:           strings.ToLower(styleString("display")),
-		TextOverflow:      strings.ToLower(styleString("textOverflow", "text_overflow")),
-		WhiteSpace:        strings.ToLower(styleString("whiteSpace", "white_space")),
-		InlineIntent:      boolValue(m, "inlineIntent", "inline_intent"),
-		Opacity:           numberDefault(m, 1, "opacity"),
-		AriaModal:         boolValue(m, "ariaModal", "aria-modal"),
-		Interactive:       boolValue(m, "interactive", "focusable"),
-		Disabled:          boolValue(m, "disabled"),
-		ContentEditable:   boolValue(m, "contentEditable", "isContentEditable"),
-		InScrollContainer: boolValue(m, "inScrollContainer", "insideScrollContainer"),
+		Selector:              firstString(m, "selector", "id", "path"),
+		NodeKey:               firstString(m, "nodeKey", "node_key"),
+		NodeIdentity:          firstString(m, "nodeIdentity", "node_identity"),
+		ParentSelector:        firstString(m, "parentSelector", "parent_selector", "parent"),
+		NodeType:              strings.ToLower(firstString(m, "nodeType", "node_type")),
+		TestID:                firstString(m, "testId", "testid", "dataTestId", "data-testid"),
+		SurfaceRoot:           boolValue(m, "surfaceRoot", "surface_root"),
+		Tag:                   strings.ToLower(firstString(m, "tag", "tagName", "nodeName")),
+		Role:                  strings.ToLower(firstString(m, "role")),
+		Text:                  strings.TrimSpace(firstString(m, "text", "innerText", "label")),
+		Type:                  strings.ToLower(firstString(m, "type")),
+		X:                     firstNumber(rect, "x", "left"),
+		Y:                     firstNumber(rect, "y", "top"),
+		Width:                 firstNumber(rect, "width", "clientWidth"),
+		Height:                firstNumber(rect, "height", "clientHeight"),
+		ClientWidth:           firstNumber(m, "clientWidth"),
+		ClientHeight:          firstNumber(m, "clientHeight"),
+		ScrollWidth:           firstNumber(m, "scrollWidth"),
+		ScrollHeight:          firstNumber(m, "scrollHeight"),
+		FontSize:              firstNumber(m, "fontSize", "fontSizePx"),
+		Color:                 firstString(m, "color", "foregroundColor", "textColor"),
+		BackgroundColor:       firstString(m, "backgroundColor", "background_color"),
+		FontFamily:            firstString(m, "fontFamily", "font_family"),
+		Position:              strings.ToLower(styleString("position")),
+		OverflowX:             strings.ToLower(styleString("overflowX", "overflow_x", "overflow")),
+		OverflowY:             strings.ToLower(styleString("overflowY", "overflow_y", "overflow")),
+		PointerEvents:         strings.ToLower(styleString("pointerEvents", "pointer_events")),
+		Visibility:            strings.ToLower(styleString("visibility")),
+		Display:               strings.ToLower(styleString("display")),
+		TextOverflow:          strings.ToLower(styleString("textOverflow", "text_overflow")),
+		WhiteSpace:            strings.ToLower(styleString("whiteSpace", "white_space")),
+		InlineIntent:          boolValue(m, "inlineIntent", "inline_intent"),
+		Opacity:               numberDefault(m, 1, "opacity"),
+		AriaModal:             boolValue(m, "ariaModal", "aria-modal"),
+		Interactive:           boolValue(m, "interactive", "focusable"),
+		DialogFrameHeight:     firstNumber(m, "dialogFrameHeight"),
+		PlaceholderOverflowPx: firstNumber(m, "placeholderOverflowPx"),
+		InspectorFrameHeight:  firstNumber(m, "inspectorFrameHeight"),
+		InterceptedBy:         firstString(m, "centerInterceptedBy"),
+		Disabled:              boolValue(m, "disabled"),
+		ContentEditable:       boolValue(m, "contentEditable", "isContentEditable"),
+		InScrollContainer:     boolValue(m, "inScrollContainer", "insideScrollContainer"),
 	}
 }
 
@@ -497,10 +497,6 @@ func (e layoutElement) isTextEntry() bool {
 	default:
 		return false
 	}
-}
-
-func (e layoutElement) offscreen(s layoutSnapshot) bool {
-	return e.X+e.Width < 0 || e.Y+e.Height < 0 || e.X > s.ViewportWidth || e.Y > s.ViewportHeight
 }
 
 func (e layoutElement) hasClippedText() bool {

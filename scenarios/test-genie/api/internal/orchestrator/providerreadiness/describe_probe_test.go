@@ -73,7 +73,7 @@ func input() Input {
 	return Input{
 		Phase:            "security",
 		ProviderScenario: "security-health",
-		TargetScenario:   "browser-automation-studio",
+		TargetScenario:   "device-control",
 		Policy:           phasepolicy.RequiredProviderPolicy(),
 	}
 }
@@ -325,7 +325,7 @@ func TestClassifyLiveContractIgnoresSpecVersion(t *testing.T) {
 func newAssessment(t *testing.T, provider, phase, version string) *commonv1.MaturityAssessment {
 	t.Helper()
 	return &commonv1.MaturityAssessment{
-		Scenario: "browser-automation-studio",
+		Scenario: "device-control",
 		Provider: provider,
 		Phase:    phase,
 		Version:  version,

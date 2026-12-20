@@ -379,16 +379,19 @@ func stableID(f Finding) string {
 }
 
 func filterSurfaces(in []surfaces.Surface, ids []string) []surfaces.Surface {
-	if len(ids) == 0 {
-		return in
-	}
 	want := map[string]bool{}
 	for _, id := range ids {
 		want[strings.TrimSpace(id)] = true
 	}
 	var out []surfaces.Surface
 	for _, s := range in {
-		if want[s.ID] || want[s.Kind] {
+		// Missing surfaces are inventory facts, not code that can receive a
+		// static-quality contract. Owners of required component presence validate
+		// that obligation separately.
+		if strings.EqualFold(strings.TrimSpace(s.Status), "missing") {
+			continue
+		}
+		if len(want) == 0 || want[s.ID] || want[s.Kind] {
 			out = append(out, s)
 		}
 	}

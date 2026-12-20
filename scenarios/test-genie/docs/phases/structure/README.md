@@ -120,8 +120,8 @@ failure) — the same contract every other delegated phase relies on.
 - [CLI Manifest Contract](cli-approaches.md) - manifest-driven scenario CLI
   adapters (the CLI surface itself is validated by the `contracts` phase via
   cli-health)
-- [UI Smoke Tests](ui-smoke.md) - BAS-based UI validation (the `smoke` phase)
-- [Playbooks Directory Structure](../playbooks/directory-structure.md)
+- [UI Smoke Tests](ui-smoke.md) - Device Control-based UI validation (the `smoke` phase)
+- [Workflow Phase](../workflow/README.md) - workflow-health ownership and validation
 
 ## See Also
 

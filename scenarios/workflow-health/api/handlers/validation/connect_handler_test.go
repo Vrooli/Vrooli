@@ -3,7 +3,6 @@ package validation
 import (
 	"context"
 	"errors"
-	"github.com/gorilla/mux"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,21 +12,22 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	"workflow-health/internal/execution"
 	internalvalidation "workflow-health/internal/validation"
 	workflowrun "workflow-health/internal/validationrun"
 
-	db "github.com/vrooli/api-core/databasetest"
-	"github.com/vrooli/api-core/metrics"
-
+	"connectrpc.com/connect"
+	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
 	apidb "github.com/vrooli/api-core/database"
+	db "github.com/vrooli/api-core/databasetest"
+	"github.com/vrooli/api-core/metrics"
 	core "github.com/vrooli/api-core/validationrun"
 	"github.com/vrooli/maturity-go/assessment"
+	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
 	bastimeline "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/timeline"
+	basworkflows "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/workflows"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	validationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1/scenariovalidationv1connect"
@@ -35,11 +35,23 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 )
 
-func TestWorkflowStatusIsNotEvaluatedWhenBASRefusesAllRuns(t *testing.T) {
+func TestWorkflowStatusIsNotEvaluatedWhenBrowserRefusesAllRuns(t *testing.T) {
 	options := validationStatusOptions(providerReport{Summary: execution.Summary{Selected: 1, Refused: 1}})
 	response, err := assessment.BuildValidationResponse("demo", &commonv1.MaturityAssessment{Scenario: "demo", Provider: "workflow-health", Phase: "workflow", Version: "1", Local: &commonv1.LocalMaturityAssessment{CurrentLevel: "L0"}}, nil, nil, options...)
 	require.NoError(t, err)
 	require.Equal(t, scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED, response.GetStatus())
+}
+
+func TestWorkflowStatusRequiresProofForEverySelectedCase(t *testing.T) {
+	for _, summary := range []execution.Summary{
+		{Selected: 2, Passed: 1, Refused: 1},
+		{Selected: 2, Passed: 1},
+	} {
+		options := validationStatusOptions(providerReport{Summary: summary})
+		response, err := assessment.BuildValidationResponse("demo", &commonv1.MaturityAssessment{Scenario: "demo", Provider: "workflow-health", Phase: "workflow", Version: "1", Local: &commonv1.LocalMaturityAssessment{CurrentLevel: "L0"}}, nil, nil, options...)
+		require.NoError(t, err)
+		require.Equal(t, scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED, response.GetStatus())
+	}
 }
 
 func TestWorkflowObservedFailureOutranksUnevaluatedRuns(t *testing.T) {
@@ -49,26 +61,26 @@ func TestWorkflowObservedFailureOutranksUnevaluatedRuns(t *testing.T) {
 	require.Equal(t, scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED, response.GetStatus(), "a refused run must not hide an observed workflow defect")
 }
 
-type recordingBASURLResolver struct {
+type recordingBrowserURLResolver struct {
 	address string
 	base    string
 	err     error
 }
 
-func (r *recordingBASURLResolver) ResolveScenarioURLDefault(_ context.Context, address string) (string, error) {
+func (r *recordingBrowserURLResolver) ResolveScenarioURLDefault(_ context.Context, address string) (string, error) {
 	r.address = address
 	return r.base, r.err
 }
 
-func TestBASClientRoutesExplicitVariantThroughScenarioResolver(t *testing.T) {
-	t.Setenv("BROWSER_AUTOMATION_STUDIO_API_BASE", "http://127.0.0.1:19999")
-	resolver := &recordingBASURLResolver{base: "http://127.0.0.1:15555"}
-	handler := NewConnectHandler(Deps{BASURLResolver: resolver})
-	client, err := handler.basClient(context.Background(), " Preview-2 ")
+func TestBrowserClientRoutesExplicitVariantThroughScenarioResolver(t *testing.T) {
+	t.Setenv("DEVICE_CONTROL_API_BASE_URL", "http://127.0.0.1:19999")
+	resolver := &recordingBrowserURLResolver{base: "http://127.0.0.1:15555"}
+	handler := NewConnectHandler(Deps{BrowserURLResolver: resolver})
+	client, err := handler.browserClient(context.Background(), " Preview-2 ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if client == nil || resolver.address != "browser-automation-studio@preview-2" {
+	if client == nil || resolver.address != "device-control@preview-2" {
 		t.Fatalf("client=%v resolved address=%q, want explicit canonical preview-2 instance", client, resolver.address)
 	}
 }
@@ -90,19 +102,19 @@ func TestValidationRunIdempotencyIncludesFullDesktopBinding(t *testing.T) {
 	}
 }
 
-func TestBASClientPreservesDefaultInjectionAndRejectsMalformedExplicitVariant(t *testing.T) {
-	injected := &validationFakeBASClient{}
-	handler := NewConnectHandler(Deps{BASClient: injected})
-	client, err := handler.basClient(context.Background(), "")
+func TestBrowserClientPreservesDefaultInjectionAndRejectsMalformedExplicitVariant(t *testing.T) {
+	injected := &validationFakeBrowserClient{}
+	handler := NewConnectHandler(Deps{BrowserClient: injected})
+	client, err := handler.browserClient(context.Background(), "")
 	if err != nil || client != injected {
 		t.Fatalf("empty variant client=%v err=%v, want injected default client", client, err)
 	}
-	if _, err := handler.basClient(context.Background(), "preview/other"); err == nil {
+	if _, err := handler.browserClient(context.Background(), "preview/other"); err == nil {
 		t.Fatal("malformed explicit variant was accepted")
 	}
-	resolver := &recordingBASURLResolver{err: errors.New("missing registered instance")}
-	handler = NewConnectHandler(Deps{BASURLResolver: resolver, BASClient: injected})
-	if _, err := handler.basClient(context.Background(), "preview-2"); err == nil || resolver.address != "browser-automation-studio@preview-2" {
+	resolver := &recordingBrowserURLResolver{err: errors.New("missing registered instance")}
+	handler = NewConnectHandler(Deps{BrowserURLResolver: resolver, BrowserClient: injected})
+	if _, err := handler.browserClient(context.Background(), "preview-2"); err == nil || resolver.address != "device-control@preview-2" {
 		t.Fatalf("explicit resolver address=%q err=%v, want resolver failure for selected instance", resolver.address, err)
 	}
 }
@@ -135,7 +147,7 @@ func TestValidateScenarioExecutionFailureReturnsSharedFinding(t *testing.T) {
     "execution_mode": "observer",
     "labels": { "reset": "none" }
   },
-  "nodes": []
+  "nodes":[{"id":"read","action":{"type":"ACTION_TYPE_WAIT","wait":{"duration_ms":50}}}]
 }`)
 	writeWorkflowJSON(t, filepath.Join(target, "requirements", "index.json"), `{
   "imports": ["module.json"]
@@ -148,7 +160,7 @@ func TestValidateScenarioExecutionFailureReturnsSharedFinding(t *testing.T) {
     }
   ]
 }`)
-	handler := testHandlerWithBAS(t, &validationFakeBASClient{
+	handler := testHandlerWithBrowser(t, &validationFakeBrowserClient{
 		result: &execution.ExecuteResult{
 			ExecutionID: "exec-failed",
 			Status:      basbase.ExecutionStatus_EXECUTION_STATUS_FAILED,
@@ -177,7 +189,7 @@ func TestValidateScenarioExecutionFailureReturnsSharedFinding(t *testing.T) {
 func TestDurableValidationRunStartsPromptlyAndWaitsForTerminalResult(t *testing.T) {
 	database := db.NewSQLite(t)
 	require.NoError(t, apidb.EnsureSchemas(context.Background(), database, apidb.SchemaProviderFunc(workflowrun.Schema)))
-	handler := testHandlerWithBAS(t, &validationFakeBASClient{})
+	handler := testHandlerWithBrowser(t, &validationFakeBrowserClient{})
 	handler.deps.Ledger = workflowrun.Repository{DB: database}
 	target := filepath.Join(t.TempDir(), "empty-workflows")
 	require.NoError(t, mkdir(target))
@@ -205,7 +217,7 @@ func TestPreviewFixReturnsWorkflowCandidates(t *testing.T) {
     "execution_mode": "weird",
     "labels": { "reset": "database" }
   },
-  "nodes": []
+  "nodes":[{"id":"read","action":{"type":"ACTION_TYPE_WAIT","wait":{"duration_ms":50}}}]
 }`)
 
 	resp, err := handler.PreviewFix(context.Background(), connect.NewRequest(&scenariovalidationv1.FixRequest{
@@ -224,17 +236,17 @@ func TestPreviewFixReturnsWorkflowCandidates(t *testing.T) {
 
 func testHandler(t *testing.T) *connectHandler {
 	t.Helper()
-	return testHandlerWithBAS(t, nil)
+	return testHandlerWithBrowser(t, nil)
 }
 
-func testHandlerWithBAS(t *testing.T, basClient execution.BASClient) *connectHandler {
+func testHandlerWithBrowser(t *testing.T, browserClient execution.BrowserClient) *connectHandler {
 	t.Helper()
 	spec, err := assessment.LoadSpecFromScenario(filepath.Join(repoRootFromTest(t), "scenarios", "workflow-health"))
 	require.NoError(t, err)
 	return NewConnectHandler(Deps{
-		Engine:       internalvalidation.NewEngine(),
-		MaturitySpec: spec,
-		BASClient:    basClient,
+		Engine:        internalvalidation.NewEngine(),
+		MaturitySpec:  spec,
+		BrowserClient: browserClient,
 	})
 }
 
@@ -268,23 +280,28 @@ func writeFile(path, body string) error {
 	return os.WriteFile(path, []byte(body), 0o644)
 }
 
-type validationFakeBASClient struct {
+type validationFakeBrowserClient struct {
 	result *execution.ExecuteResult
 }
 
-func (f *validationFakeBASClient) ValidateResolved(context.Context, map[string]any) (*execution.ValidationResult, error) {
+func (f *validationFakeBrowserClient) ValidateResolved(context.Context, *basworkflows.WorkflowDefinitionV2) (*execution.ValidationResult, error) {
 	return &execution.ValidationResult{Valid: true}, nil
 }
 
-func (f *validationFakeBASClient) ExecuteAdhoc(context.Context, execution.ExecuteRequest) (*execution.ExecuteResult, error) {
+func (f *validationFakeBrowserClient) ExecuteAdhoc(context.Context, execution.ExecuteRequest) (*execution.ExecuteResult, error) {
 	if f.result != nil {
 		return f.result, nil
 	}
 	return &execution.ExecuteResult{ExecutionID: "exec", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED}, nil
 }
 
-func (f *validationFakeBASClient) Timeline(context.Context, string, map[string]string) (*bastimeline.ExecutionTimeline, error) {
-	return nil, nil
+func (f *validationFakeBrowserClient) Timeline(_ context.Context, id string) (*bastimeline.ExecutionTimeline, error) {
+	return completedReadTimeline(id), nil
+}
+
+func completedReadTimeline(id string) *bastimeline.ExecutionTimeline {
+	return &bastimeline.ExecutionTimeline{ExecutionId: id, Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED,
+		Entries: []*bastimeline.TimelineEntry{{NodeId: proto.String("read"), Action: &basactions.ActionDefinition{Type: basactions.ActionType_ACTION_TYPE_WAIT}, Context: &basbase.EventContext{Origin: &basbase.EventContext_ExecutionId{ExecutionId: id}, Success: proto.Bool(true)}}}}
 }
 
 func requireAssessmentFindingCode(t *testing.T, findings []*commonv1.AssessmentFinding, code string) *commonv1.AssessmentFinding {
@@ -311,11 +328,11 @@ func selectedFixture(t *testing.T) (*connectHandler, string) {
 	t.Helper()
 	database := db.NewSQLite(t)
 	require.NoError(t, apidb.EnsureSchemas(context.Background(), database, apidb.SchemaProviderFunc(workflowrun.Schema)))
-	h := testHandlerWithBAS(t, &validationFakeBASClient{})
+	h := testHandlerWithBrowser(t, &validationFakeBrowserClient{})
 	h.deps.Ledger = workflowrun.Repository{DB: database}
 	target := filepath.Join(t.TempDir(), "selected")
 	for _, name := range []string{"a", "b"} {
-		writeWorkflowJSON(t, filepath.Join(target, "bas", "cases", name+".json"), `{"metadata":{"name":"`+name+`","execution_mode":"observer","labels":{"reset":"none"}},"nodes":[]}`)
+		writeWorkflowJSON(t, filepath.Join(target, "bas", "cases", name+".json"), `{"metadata":{"name":"`+name+`","execution_mode":"observer","labels":{"reset":"none"}},"nodes":[{"id":"read","action":{"type":"ACTION_TYPE_WAIT","wait":{"duration_ms":50}}}]}`)
 	}
 	return h, target
 }
@@ -382,7 +399,7 @@ func TestSelectedDurableRefusesInvalidAndConflictingBindingsBeforeEffects(t *tes
 
 func TestSelectedDurableConcurrentStartsReplayOneRun(t *testing.T) {
 	h, target := selectedFixture(t)
-	second := testHandlerWithBAS(t, &validationFakeBASClient{})
+	second := testHandlerWithBrowser(t, &validationFakeBrowserClient{})
 	second.deps.Ledger = h.deps.Ledger
 	var wg sync.WaitGroup
 	ids := make(chan string, 8)
@@ -454,8 +471,8 @@ func TestValidationModuleMountsSelectedServiceAndRecoveryPreservesSelection(t *t
 
 func TestSelectedDurableExecutesOnlySavedCases(t *testing.T) {
 	h, target := selectedFixture(t)
-	recorder := &selectedRecordingBAS{}
-	h.deps.BASClient = recorder
+	recorder := &selectedRecordingBrowser{}
+	h.deps.BrowserClient = recorder
 	resp, err := h.StartSelectedValidationRun(context.Background(), connect.NewRequest(&scenariovalidationv1.StartValidationRunRequest{Scenario: "selected", Path: target, IdempotencyKey: "context-only", BrowserCaseSelector: &scenariovalidationv1.BrowserCaseSelector{CasePaths: []string{"bas/cases/a.json"}}}))
 	require.NoError(t, err)
 	finished, err := h.WaitValidationRun(context.Background(), connect.NewRequest(&scenariovalidationv1.WaitValidationRunRequest{RunId: resp.Msg.Run.RunId, Timeout: durationpb.New(5 * time.Second)}))
@@ -479,17 +496,17 @@ func TestLaunchRefusesSavedSelectionWithWorkflowBindingBeforeExecution(t *testin
 	require.Empty(t, finished.Msg.Run.ArtifactReferences)
 }
 
-type selectedRecordingBAS struct {
-	validationFakeBASClient
+type selectedRecordingBrowser struct {
+	validationFakeBrowserClient
 	mu    sync.Mutex
 	names []string
 }
 
-func (f *selectedRecordingBAS) ExecuteAdhoc(ctx context.Context, req execution.ExecuteRequest) (*execution.ExecuteResult, error) {
+func (f *selectedRecordingBrowser) ExecuteAdhoc(ctx context.Context, req execution.ExecuteRequest) (*execution.ExecuteResult, error) {
 	f.mu.Lock()
 	f.names = append(f.names, req.Name)
 	f.mu.Unlock()
-	return f.validationFakeBASClient.ExecuteAdhoc(ctx, req)
+	return f.validationFakeBrowserClient.ExecuteAdhoc(ctx, req)
 }
 
 func TestCompleteSelectedTargetContextBindingPreservesExecutionSelector(t *testing.T) {
@@ -505,7 +522,7 @@ func TestCompleteSelectedTargetContextBindingPreservesExecutionSelector(t *testi
 	require.Equal(t, "renderer", opts.ElectronTarget.RendererID)
 	require.Equal(t, "context", opts.ValidationContext.ContextID)
 	require.Equal(t, "provider-run", opts.ValidationContext.IsolationLeaseID)
-	require.Equal(t, "preview-2", opts.BASVariant)
+	require.Equal(t, "preview-2", opts.BrowserVariant)
 	h, _ := selectedFixture(t)
 	_, err = h.StartSelectedValidationRun(context.Background(), connect.NewRequest(&scenariovalidationv1.StartValidationRunRequest{BrowserCaseSelector: &scenariovalidationv1.BrowserCaseSelector{CasePaths: record.BrowserCasePaths}, DesktopBinding: &scenariovalidationv1.DesktopValidationBinding{TargetId: "target", ContextId: "context"}}))
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))

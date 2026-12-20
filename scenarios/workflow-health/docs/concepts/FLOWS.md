@@ -28,10 +28,10 @@ the highest-risk execution and fix flows to formal `flow.json` models.
 |---|---|---|---|---|---|
 | Catalog scan | catalog | Operator, provider validation, search refresh, or UI scenario selection. | Deterministic catalog snapshot with asset facts and dependency edges. | Stateless read with snapshot versioning and stale registry findings. | Level 1 now; scanner golden tests planned. |
 | Scenario validation | validation | Test Genie or workflow-health CLI/API calls `ValidateScenario`. | Shared validation response with findings, metrics, maturity, native detail, and optional execution results. | Request-scoped run with optional execution branch and fix recommendations. | Level 2 target before provider migration. |
-| Workflow execution | execution | Validation includes execution or operator explicitly runs a selected case/flow. | BAS run evidence and artifact references. | Safety preflight, BAS call, artifact ingestion, terminal status. Lease/claim and stale completion guards remain migration follow-up work. | Level 2 implemented; Level 4 target before Test Genie migration. |
+| Workflow execution | execution | Validation includes execution or operator explicitly runs a selected case/flow. | Device Control run evidence and artifact references. | Safety preflight, Device Control call, artifact ingestion, terminal status. Lease/claim and stale completion guards remain migration follow-up work. | Level 2 implemented; Level 4 target before Test Genie migration. |
 | Search indexing | search | Catalog scan, Search Hub provider query, or operator request. | Typed workflow leaves for workflow-health and Search Hub. | Rebuildable projection with ranking and safety metadata. | Implemented for local search and workflow-health self-registration. |
 | Fix preview/apply | remediation | CLI/API/UI requests deterministic remediation. | Diff-like plan or applied mechanical repair. | Preview version, confirmation/apply, idempotence, stale preview refusal. | Level 4 target before broad autofix use. |
-| Operator UI review | UI | Operator opens workflow-health or switches the selected scenario. | Dense overview, inventory, search, runs, findings, fixes, and settings surfaces for the current workflow posture. | Client-side route and filter state backed by deterministic catalog/search/validation shapes. | Level 1 implemented; runtime API-backed UI flows and BAS captures remain hardening follow-up. |
+| Operator UI review | UI | Operator opens workflow-health or switches the selected scenario. | Dense overview, inventory, search, runs, findings, fixes, and settings surfaces for the current workflow posture. | Client-side route and filter state backed by deterministic catalog/search/validation shapes. | Level 1 implemented; runtime API-backed UI flows and Device Control captures remain hardening follow-up. |
 | Test Genie migration | validation | Provider contract passes and catalog is updated. | `workflow` phase delegates to workflow-health; `playbooks` aliases workflow. | Migration state from native runner to delegated provider with deprecation path. | Level 2 target with catalog guard tests. |
 
 ## Flow Details
@@ -50,17 +50,17 @@ the highest-risk execution and fix flows to formal `flow.json` models.
 - Owner domain: validation.
 - Inputs: shared validation request, target scenario, static/execution options, selected assets, fix mode.
 - Steps: scan catalog, evaluate rules, compute severity-gated status, build maturity assessment, optionally call execution, pack native detail, return shared response.
-- Failure modes: scan errors, safety blockers, provider timeout, BAS unavailable, serialization errors.
+- Failure modes: scan errors, safety blockers, provider timeout, Device Control unavailable, serialization errors.
 - Retry/cancel behavior: Test Genie owns run cancellation; workflow-health must make each validation request idempotent and timeout-aware.
 - Requirements: `REQ-P0-003`, `REQ-P2-001`.
 
 ### Workflow execution
 
 - Owner domain: execution.
-- Inputs: selected case/flow assets, safety profile, seed/reset config, execution mode, routed isolation proof, BAS options.
-- Steps: run safety preflight, decode workflow JSON, validate resolved workflow through BAS, execute selected asset through BAS, fetch timeline, write deterministic run summary and artifact references.
-- Failure modes: unsafe mutation, missing route isolation, BAS unavailable, navigation failure, selector failure, timeout, stale completion after cancellation.
-- Retry/cancel behavior: current service is request-scoped and preserves artifact evidence for completed BAS attempts; claim/lease and stale completion protections are still required before Test Genie migration.
+- Inputs: selected case/flow assets, safety profile, seed/reset config, execution mode, routed isolation proof, browser options.
+- Steps: run safety preflight, decode workflow JSON, validate resolved workflow through Device Control, execute selected asset through Device Control, fetch timeline, write deterministic run summary and artifact references.
+- Failure modes: unsafe mutation, missing route isolation, Device Control unavailable, navigation failure, selector failure, timeout, stale completion after cancellation.
+- Retry/cancel behavior: current service is request-scoped and preserves artifact evidence for completed Device Control attempts; claim/lease and stale completion protections are still required before Test Genie migration.
 - Requirements: `REQ-P0-005`, `REQ-P0-006`.
 
 ### Search indexing
@@ -97,7 +97,7 @@ enforced. Plain CRUD with no ordering constraints does not appear here.
 
 | Domain/Flow | States | Illegal Transitions | Enforcement |
 |---|---|---|---|
-| execution / workflow run | static_only, preflight, refused, dry_run, running, writing_artifacts, passed, failed | BAS call before safety pass, artifact write before a BAS execution attempt, mutating run without confirmation and routed isolation proof | current execution service tests; planned `flow.json`, lease tests, fake BAS stale-completion tests |
+| execution / workflow run | static_only, preflight, refused, dry_run, running, writing_artifacts, passed, failed | Device Control call before safety pass, artifact write before a Device Control execution attempt, mutating run without confirmation and routed isolation proof | current execution service tests; planned `flow.json`, lease tests, fake Device Control stale-completion tests |
 | remediation / fix preview | draft, previewed, applied, stale, rejected | apply before preview, apply after catalog version changed, silent behavioral edit | planned `flow.json`, temp-fixture idempotence tests |
 
 ## Maturity Ladder

@@ -1,8 +1,10 @@
 package readiness
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -12,9 +14,8 @@ import (
 // the IDs here means a finding's Code lines up exactly with the Fixer.RuleID a
 // caller passes to `readiness fix --rule <code>`.
 const (
-	// RuleViteProfileMode covers the vite profile-mode branch: the
-	// react-dom/profiling alias AND esbuild.keepNames, both gated on a
-	// profile build mode. Detected in ui/vite.config.ts.
+	// RuleViteProfileMode covers the profile-mode React alias and preserved
+	// function/class names, gated on a profile build mode.
 	RuleViteProfileMode = "perf_build_vite_profile_mode"
 	// RuleBuildProfileScript covers the package.json build:profile script
 	// (and the mode-aware build script). Detected in ui/package.json.
@@ -46,7 +47,7 @@ func perfBuildInfra() []infraPiece {
 		{
 			RuleID:   RuleViteProfileMode,
 			Title:    "Vite profile-mode perf build",
-			Missing:  "vite.config.ts lacks a profile build mode aliasing react-dom/client → react-dom/profiling with esbuild.keepNames:true.",
+			Missing:  "vite.config.ts lacks a profile-mode React profiling alias and function/class name preservation.",
 			FilePath: func(ui string) string { return filepath.Join(ui, "vite.config.ts") },
 			Present:  viteProfileModePresent,
 		},
@@ -101,20 +102,55 @@ func viteProfileModePresent(ui string) bool {
 	if content == "" {
 		return false
 	}
-	// The shared Vrooli config supplies the profile-only React aliases and
-	// keepNames by default. Recognize that canonical contract instead of
-	// requiring every scenario to duplicate its implementation inline.
-	if strings.Contains(content, "scenarioViteConfig(") {
-		return !strings.Contains(content, "profileAliases: false") &&
-			!strings.Contains(content, "profileKeepNames: false")
+	usesSharedConfig := strings.Contains(content, "scenarioViteConfig(")
+	hasAlias := strings.Contains(content, "react-dom/profiling") ||
+		(usesSharedConfig && !strings.Contains(content, "profileAliases: false"))
+	hasNamePreservation := hasTrueSetting(content, "keepNames") ||
+		hasTrueSetting(content, "keep_fnames") && hasTrueSetting(content, "keep_classnames")
+	// scenarioViteConfig provides esbuild.keepNames for Vite 4–7. Vite 8 uses
+	// Oxc/Rolldown instead, so require explicit output.keepNames there.
+	major := DeclaredViteMajor(ui)
+	if usesSharedConfig && major > 0 && major < 8 && !strings.Contains(content, "profileKeepNames: false") {
+		hasNamePreservation = true
 	}
-	hasAlias := strings.Contains(content, "react-dom/profiling")
-	hasKeepNames := strings.Contains(content, "keepNames")
-	// The alias + keepNames must be conditional on a profile mode/env so the
-	// default prod bundle stays lean — a bare unconditional alias is not the
-	// perf-build infra the skill prescribes.
-	hasModeGate := strings.Contains(content, "profile")
-	return hasAlias && hasKeepNames && hasModeGate
+	return hasAlias && hasNamePreservation && (usesSharedConfig || strings.Contains(content, "profile"))
+}
+
+func hasTrueSetting(content, name string) bool {
+	return strings.Contains(content, name+": true") || strings.Contains(content, name+":true")
+}
+
+// DeclaredViteMajor returns the package.json Vite major, or zero when it is
+// absent or not expressed as a concrete semver range.
+func DeclaredViteMajor(ui string) int {
+	var manifest struct {
+		Dependencies    map[string]string `json:"dependencies"`
+		DevDependencies map[string]string `json:"devDependencies"`
+	}
+	if json.Unmarshal([]byte(readFile(filepath.Join(ui, "package.json"))), &manifest) != nil {
+		return 0
+	}
+	spec := manifest.DevDependencies["vite"]
+	if spec == "" {
+		spec = manifest.Dependencies["vite"]
+	}
+	for start := 0; start < len(spec); start++ {
+		if spec[start] < '0' || spec[start] > '9' {
+			continue
+		}
+		end := start
+		for end < len(spec) && spec[end] >= '0' && spec[end] <= '9' {
+			end++
+		}
+		if end < len(spec) && spec[end] == '.' {
+			major, err := strconv.Atoi(spec[start:end])
+			if err == nil {
+				return major
+			}
+		}
+		start = end
+	}
+	return 0
 }
 
 func buildProfileScriptPresent(ui string) bool {

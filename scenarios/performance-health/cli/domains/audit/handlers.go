@@ -17,7 +17,7 @@ type handlers struct {
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	// RunAudit synchronously restarts the target in profile build mode (a UI
-	// rebuild — minutes) and drives a BAS capture before responding, far beyond
+	// rebuild — minutes) and drives a browser capture before responding, far beyond
 	// the default client timeout. A zero timeout means no client-side deadline;
 	// the server bounds the work.
 	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(core, 0)
@@ -47,18 +47,18 @@ func (h *handlers) run(ctx cliapp.RunContext) error {
 	result := []string{fmt.Sprintf("%s: %s.", msg.GetScenario(), outcomeLabel(msg.GetOutcome()))}
 	switch msg.GetOutcome() {
 	case auditv1.AuditOutcome_AUDIT_OUTCOME_UNAVAILABLE:
-		// Loud banner: the capture mechanism was genuinely absent (BAS
+		// Loud banner: the capture mechanism was genuinely absent (Device Control
 		// unreachable or no browser). A degraded environment, not a pass. The
 		// specific cause is in Reason below.
 		result = append(result,
-			"⚠ CAPTURE UNAVAILABLE — the capture mechanism was absent (browser-automation-studio unreachable, or no browser).",
-			"  This is NOT a pass: no trace was produced. See Reason; run where a browser/BAS is available.")
+			"⚠ CAPTURE UNAVAILABLE — the capture mechanism was absent (device-control unreachable, or no browser).",
+			"  This is NOT a pass: no trace was produced. See Reason; run where a Device Control browser is available.")
 	case auditv1.AuditOutcome_AUDIT_OUTCOME_FAILED:
-		// A reachable BAS that produced no trace is a (often transient) capture
+		// A reachable Device Control that produced no trace is a (often transient) capture
 		// failure — NOT an environmental impossibility. Say so honestly so a
-		// busy-BAS hiccup is not misread as "no browser".
+		// temporary browser failure is not misread as "no browser".
 		result = append(result,
-			"⚠ CAPTURE FAILED — BAS was reached but did not return a usable trace (often transient under capture load).",
+			"⚠ CAPTURE FAILED — Device Control was reached but did not return a usable trace (often transient under capture load).",
 			"  This is NOT a pass. See Reason; re-run the audit to retry.")
 	}
 	if r := strings.TrimSpace(msg.GetReason()); r != "" {
@@ -115,7 +115,7 @@ func outcomeLabel(o auditv1.AuditOutcome) string {
 	case auditv1.AuditOutcome_AUDIT_OUTCOME_FAILED:
 		return "failed"
 	case auditv1.AuditOutcome_AUDIT_OUTCOME_UNAVAILABLE:
-		return "unavailable (no browser / BAS unreachable)"
+		return "unavailable (no browser / Device Control unreachable)"
 	default:
 		return "unspecified"
 	}

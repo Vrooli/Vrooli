@@ -2,20 +2,30 @@ package search
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
 
-	"workflow-health/internal/workflows"
+	"github.com/vrooli/api-core/workflows"
 )
 
 const defaultLimit = 10
+
+// Match explicit constraints before tokenization loses word order and negation.
+var observerConstraint = regexp.MustCompile(`(?i)\b(safe observer|observer[ -]+(only|flows?|workflows?|tests?|cases?)|read[ -]?only|non[ -]?mutating|without (changing data|writes|mutations))\b`)
 
 func SearchCatalog(catalog *workflows.ScenarioWorkflowCatalog, opts Options) []Result {
 	if catalog == nil {
 		return nil
 	}
 	allowed := typeFilter(opts.Types)
+	if opts.IncludeFragments && len(opts.Types) == 0 {
+		allowed[LeafTypeFragment] = true
+	}
+	assessments := catalog.ObserverAssessments()
+	observerOnly := observerConstraint.MatchString(opts.Query)
 	queryTokens := tokenize(opts.Query)
 	intent := classifyIntent(queryTokens)
 
@@ -25,18 +35,17 @@ func SearchCatalog(catalog *workflows.ScenarioWorkflowCatalog, opts Options) []R
 		if !ok {
 			continue
 		}
-		if !allowed[leafType] {
-			if leafType != LeafTypeFragment || !opts.IncludeFragments || len(allowed) != 0 {
-				continue
-			}
-		}
-		if leafType == LeafTypeFragment && !opts.IncludeFragments && len(opts.Types) == 0 {
+		eligible := assessments[asset.Path].Eligible
+		if !allowed[leafType] || (observerOnly && !eligible) {
 			continue
 		}
-		result := buildResult(asset, leafType)
+		result := buildResult(asset, leafType, eligible)
 		result.Score = scoreResult(result, queryTokens, intent)
 		if len(queryTokens) > 0 && result.Score <= 0 {
 			continue
+		}
+		if !eligible {
+			result.Snippet = strings.TrimSuffix(result.SafetySummary+" | "+result.Snippet, " | ")
 		}
 		results = append(results, result)
 	}
@@ -89,7 +98,7 @@ func typeFilter(types []string) map[string]bool {
 	return allowed
 }
 
-func buildResult(asset workflows.WorkflowAsset, leafType string) Result {
+func buildResult(asset workflows.WorkflowAsset, leafType string, eligible bool) Result {
 	title := strings.TrimSpace(asset.Name)
 	if title == "" {
 		title = strings.TrimSuffix(strings.TrimPrefix(asset.Path, "bas/"), ".json")
@@ -100,11 +109,11 @@ func buildResult(asset workflows.WorkflowAsset, leafType string) Result {
 		Asset:                asset,
 		Title:                title,
 		Snippet:              snippet(asset),
-		Runnable:             leafType == LeafTypeFlow && !asset.Safety.Mutating,
+		Runnable:             leafType == LeafTypeFlow && eligible,
 		Mutating:             asset.Safety.Mutating,
 		RequiresConfirmation: asset.Safety.RequiresConfirmation,
 		RequiresIsolation:    asset.Safety.RequiresIsolation,
-		SafetySummary:        safetySummary(asset),
+		SafetySummary:        safetySummary(asset, eligible),
 		RequirementIDs:       requirementIDs(asset.Requirements),
 		SelectorRefs:         selectorRefs(asset.Selectors),
 		RouteRefs:            routeRefs(asset.Routes),
@@ -147,14 +156,17 @@ func snippet(asset workflows.WorkflowAsset) string {
 	return strings.Join(parts, " | ")
 }
 
-func safetySummary(asset workflows.WorkflowAsset) string {
+func safetySummary(asset workflows.WorkflowAsset, eligible bool) string {
 	if asset.Safety.Mutating {
 		if asset.Safety.RequiresConfirmation && asset.Safety.RequiresIsolation {
 			return "mutating; confirmation and routed isolation required"
 		}
 		return "mutating; missing complete safety metadata"
 	}
-	return "observer; safe to inspect"
+	if eligible {
+		return "observer actions checked, live readiness unverified"
+	}
+	return "observer safety unverified, do not auto-run"
 }
 
 type queryIntent string
@@ -205,20 +217,33 @@ func scoreResult(result Result, tokens []string, intent queryIntent) float64 {
 	haystack := strings.Join([]string{
 		result.Title,
 		result.Snippet,
-		result.Asset.Path,
+		strings.TrimPrefix(result.Asset.Path, "bas/"),
 		strings.Join(result.LabelPairs, " "),
 		strings.Join(result.RequirementIDs, " "),
 		strings.Join(result.SelectorRefs, " "),
 		strings.Join(result.RouteRefs, " "),
 	}, " ")
-	haystack = strings.ToLower(haystack)
+	// Intent and safety adjust order only after a lexical match. The
+	// common Device Control root and substrings such as "bas" in "database" cannot
+	// establish that this asset answers the question.
+	if len(tokens) == 0 {
+		return score
+	}
+	words := tokenize(haystack)
+	title := tokenize(result.Title)
+	matched := false
 	for _, token := range tokens {
-		if strings.Contains(haystack, token) {
-			score += 1
+		if _, ok := slices.BinarySearch(words, token); !ok {
+			continue
 		}
-		if strings.Contains(strings.ToLower(result.Title), token) {
+		matched = true
+		score++
+		if _, ok := slices.BinarySearch(title, token); ok {
 			score += 0.5
 		}
+	}
+	if !matched {
+		return 0
 	}
 	return score
 }

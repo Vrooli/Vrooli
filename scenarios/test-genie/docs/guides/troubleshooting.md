@@ -693,106 +693,27 @@ export default defineConfig({
 
 ---
 
-## BAS Automation Troubleshooting
+## Browser workflow troubleshooting
 
-### Workflow Not Found
+### A case does not appear
 
-**Symptoms:**
-```
-workflow "login-flow" not found in playbooks
-no matching playbook for phase
-```
+Run `workflow-health validate scenario <scenario> --json`. Check that the file is under `bas/cases/`, has a unique path and is linked from its requirement. Rebuild the registry with `test-genie registry build` in the target scenario directory. Reusable flows and actions are indexed separately.
 
-**Diagnosis:**
+### A selector or assertion fails
+
+Check the first failed step and its screenshot. Compare the selector with the target's selector registry and the rendered page. Use a typed wait for the required state before asserting it. Avoid fixed sleeps. The [Workflow Health observer](../../../workflow-health/bas/cases/routed-database/proves-test-pool-routing.json) shows a wait and a text assertion.
+
+### Evidence is incomplete
+
+Retrieve the same run with `workflow-health validate get <run-id> --json`. Compare the reported execution ID with the timeline and its step contexts. Inspect the validation verdict even if the operation completed. A missing assertion cannot establish a pass.
+
+### The browser is unavailable
+
+Check `vrooli scenario status device-control` and `vrooli scenario status workflow-health`. If an owner is stopped, start it and wait once. Keep both owners on the same host. See [Run a browser workflow](../reference/workflow-runner.md) for the selected-case path.
+
 ```bash
-# List available playbooks
-ls bas/cases/*.json
-
-# Check playbook naming
-cat bas/registry.json
-```
-
-**Solutions:**
-```bash
-# Ensure playbook exists
-# Naming convention: bas/cases/<name>.json
-
-# Register in registry.json
-{
-  "playbooks": {
-    "login-flow": {
-      "path": "login-flow.yaml",
-      "phase": "e2e"
-    }
-  }
-}
-```
-
-### Selector Not Found
-
-**Symptoms:**
-```
-Element not found: [data-testid="login-button"]
-Timeout waiting for selector
-```
-
-**Diagnosis:**
-```bash
-# Check if UI is running
-curl -I http://localhost:${UI_PORT}
-
-# Verify selector exists in UI code
-grep -r "data-testid=\"login-button\"" ui/src/
-```
-
-**Solutions:**
-1. Verify selector exists in the component
-2. Wait for element to be visible:
-   ```yaml
-   - action: wait_for_selector
-     selector: "[data-testid='login-button']"
-     timeout: 10000
-   ```
-3. Check for dynamic loading:
-   ```yaml
-   - action: wait_for_network_idle
-   ```
-
-### Screenshot/Evidence Issues
-
-**Symptoms:**
-```
-Failed to capture screenshot
-Evidence directory not writable
-```
-
-**Solutions:**
-```bash
-# Create evidence directory
-mkdir -p coverage/ui-smoke
-
-# Check permissions
-chmod 755 coverage
-
-# Verify Browser Automation Studio is running
-vrooli scenario status browser-automation-studio
-```
-
-### Browser Connection Failures
-
-**Symptoms:**
-```
-Failed to connect to browser
-BAS workflow engine unreachable
-```
-
-**Solutions:**
-```bash
-# Check Browser Automation Studio
-vrooli scenario status browser-automation-studio
-
-# Start it if needed (idempotent)
-vrooli scenario start browser-automation-studio
+vrooli scenario start device-control
+vrooli scenario wait device-control
 ```
 
 ---
@@ -895,7 +816,7 @@ def db_session():
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| "browser-automation-studio unavailable" | BAS down | `vrooli scenario start browser-automation-studio` |
+| "device-control unavailable" | Device Control down | `vrooli scenario start device-control` |
 | "element not found" | UI changed | Update selectors |
 | "timeout exceeded" | Slow UI | Increase wait times |
 

@@ -90,6 +90,10 @@ lint:
 
 check-local:
 	@pnpm lint && pnpm type-check
+
+# A scenario can add quality gates to the shared check target.
+check: fmt lint test validate-requirement-test-refs
+	@make validate-requirement-test-refs
 `
 	writeRequiredLayoutFixture(t, root, makefile)
 
@@ -99,6 +103,44 @@ check-local:
 	}
 	if len(violations) != 0 {
 		t.Fatalf("expected no violations, got %d: %+v", len(violations), violations)
+	}
+}
+
+func TestRequiredLayoutAcceptsExtendedHelpOutput(t *testing.T) {
+	root := t.TempDir()
+	makefile := strings.Replace(
+		canonicalScenarioMakefile(),
+		"\t@printf \"  make test                       Run scenario tests\\n\"",
+		"\t@printf \"  make test                       Run scenario tests\\n\"\n\t@printf \"  make custom                     Run scenario-specific workflow\\n\"",
+		1,
+	)
+	writeRequiredLayoutFixture(t, root, makefile)
+
+	violations, err := Check(requiredLayoutPayload(t), root, "demo")
+	if err != nil {
+		t.Fatalf("Check returned error: %v", err)
+	}
+	if len(violations) != 0 {
+		t.Fatalf("expected no violations, got %d: %+v", len(violations), violations)
+	}
+}
+
+func TestRequiredLayoutRejectsMissingCanonicalHelpEntrypoint(t *testing.T) {
+	root := t.TempDir()
+	makefile := strings.Replace(
+		canonicalScenarioMakefile(),
+		"\t@printf \"  make open                       Open the scenario in a browser\\n\"\n",
+		"",
+		1,
+	)
+	writeRequiredLayoutFixture(t, root, makefile)
+
+	violations, err := Check(requiredLayoutPayload(t), root, "demo")
+	if err != nil {
+		t.Fatalf("Check returned error: %v", err)
+	}
+	if len(violations) != 1 {
+		t.Fatalf("expected one lifecycle wrapper violation, got %d: %+v", len(violations), violations)
 	}
 }
 

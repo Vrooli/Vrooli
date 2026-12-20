@@ -54,6 +54,88 @@ func TestBuildExecutionPlanUsesTypedCommandsAndNeverInstallsDependencies(t *test
 	}
 }
 
+func TestBuildExecutionPlanReturnsNestedPythonMypyAsTypecheck(t *testing.T) {
+	root := t.TempDir()
+	pythonRoot := filepath.Join(root, "api", "internal", "sidecar", "py")
+	if err := writeFileForTypedPlan(filepath.Join(root, "api", "pyproject.toml"), "[project]\nname = \"sidecar\"\n\n[tool.mypy]\ncheck_untyped_defs = true\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(pythonRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	previousResolver := externalRunnerBinaryResolver
+	externalRunnerBinaryResolver = func(candidates []string) (string, bool) {
+		if len(candidates) == 1 && candidates[0] == "uv" {
+			return filepath.Join(root, "uv"), true
+		}
+		return "", false
+	}
+	t.Cleanup(func() { externalRunnerBinaryResolver = previousResolver })
+
+	inv := discovery.Inventory{Scenario: "image-tools", TargetKind: "scenario", RootPath: root, Surfaces: []discovery.Surface{{
+		ID: "sidecar-py", Kind: "sidecar", Language: "python", RootPath: pythonRoot, Status: "known",
+	}}}
+	_, workspaces, plan, _ := buildPlan("image-tools", inv, inv, "fixed-time")
+	if len(workspaces) != 1 || len(plan.Commands) != 1 {
+		t.Fatalf("workspaces=%+v plan=%+v", workspaces, plan)
+	}
+	workspace, command := workspaces[0], plan.Commands[0]
+	if workspace.TypecheckCommand != filepath.Join(root, "uv")+" run mypy ." || workspace.TestCommand != "" {
+		t.Fatalf("workspace=%+v", workspace)
+	}
+	if command.TestKind != "typecheck" || command.Executable != filepath.Join(root, "uv") || strings.Join(command.Args, " ") != "run mypy ." || command.WorkingDirectory != pythonRoot {
+		t.Fatalf("typecheck command=%+v", command)
+	}
+}
+
+func TestBuildExecutionPlanKeepsGoAndAddsConfiguredPythonTypecheck(t *testing.T) {
+	root := t.TempDir()
+	apiRoot := filepath.Join(root, "api")
+	if err := writeFileForTypedPlan(filepath.Join(apiRoot, "go.mod"), "module example.test\n\ngo 1.25\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFileForTypedPlan(filepath.Join(apiRoot, "pyproject.toml"), "[project]\nname = \"image-tools\"\n\n[tool.mypy]\ncheck_untyped_defs = true\n"); err != nil {
+		t.Fatal(err)
+	}
+	previousResolver := externalRunnerBinaryResolver
+	externalRunnerBinaryResolver = func(candidates []string) (string, bool) {
+		if len(candidates) == 1 {
+			switch candidates[0] {
+			case "go":
+				return filepath.Join(root, "go"), true
+			case "uv":
+				return filepath.Join(root, "uv"), true
+			}
+		}
+		return "", false
+	}
+	t.Cleanup(func() { externalRunnerBinaryResolver = previousResolver })
+
+	inv := discovery.Inventory{Scenario: "image-tools", TargetKind: "scenario", RootPath: root, Surfaces: []discovery.Surface{{
+		ID: "api", Kind: "api", Language: "go", RootPath: apiRoot, Status: "known",
+	}}}
+	_, workspaces, plan, _ := buildPlan("image-tools", inv, inv, "fixed-time")
+	if len(workspaces) != 1 || len(plan.Commands) != 2 {
+		t.Fatalf("workspaces=%+v plan=%+v", workspaces, plan)
+	}
+	workspace := workspaces[0]
+	if workspace.TestKind != "unit" || workspace.TestCommand == "" || workspace.TypecheckCommand != filepath.Join(root, "uv")+" run mypy ." {
+		t.Fatalf("workspace=%+v", workspace)
+	}
+	var unit, typecheck bool
+	for _, command := range plan.Commands {
+		switch command.TestKind {
+		case "unit":
+			unit = command.WorkspaceID == "api" && command.WorkingDirectory == apiRoot
+		case "typecheck":
+			typecheck = command.WorkspaceID == "api" && command.Executable == filepath.Join(root, "uv") && strings.Join(command.Args, " ") == "run mypy ." && command.WorkingDirectory == apiRoot
+		}
+	}
+	if !unit || !typecheck {
+		t.Fatalf("unit plan preserved=%v typecheck plan present=%v commands=%+v", unit, typecheck, plan.Commands)
+	}
+}
+
 // [REQ:UH-EXEC-002]
 func TestBuildExecutionPlanProjectsDeclaredRunnerProfile(t *testing.T) {
 	root := t.TempDir()

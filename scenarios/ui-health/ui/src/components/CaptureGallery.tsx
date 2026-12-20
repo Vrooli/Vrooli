@@ -4,11 +4,11 @@ import { useMemo, useState } from "react";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
-import { Badge } from "./ui/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
-import { EmptyState } from "./ui/EmptyState";
-import { Select } from "./ui/Select";
-import { StatusPill } from "./ui/StatusPill";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 
 type CaptureTone = "error" | "warn" | "ok";
 
@@ -92,9 +92,9 @@ const CAPTURES: CaptureRecord[] = [
   },
 ];
 
-const TONE_TO_BADGE: Record<CaptureTone, "error" | "warn" | "success"> = {
-  error: "error",
-  warn: "warn",
+const TONE_TO_BADGE: Record<CaptureTone, "danger" | "warning" | "success"> = {
+  error: "danger",
+  warn: "warning",
   ok: "success",
 };
 
@@ -118,20 +118,21 @@ export function CaptureGallery() {
         </label>
         <Select
           id="captures-scenario"
-          ariaLabel={t(strings.pages.captures.filters.scenario)}
+          aria-label={t(strings.pages.captures.filters.scenario)}
           value={scenario}
-          onChange={setScenario}
+          onValueChange={setScenario}
           options={scenarioOptions}
           data-testid={selectors.captures.scenarioSelect}
         />
       </div>
 
       {captures.length === 0 ? (
-        <EmptyState
-          icon={Camera}
-          title={t(strings.pages.captures.empty)}
-          data-testid={selectors.captures.empty}
-        />
+        <div data-testid={selectors.captures.empty}>
+          <EmptyState
+            icon={<Camera aria-hidden className="h-6 w-6" />}
+            title={t(strings.pages.captures.empty)}
+          />
+        </div>
       ) : (
         <div data-testid={selectors.captures.gallery} className="grid gap-4 xl:grid-cols-2">
           {captures.map((capture) => (
@@ -155,15 +156,16 @@ function CaptureCard({ capture }: { capture: CaptureRecord }) {
             {capture.page} · {capture.viewport}
           </CardDescription>
         </div>
-        <StatusPill
-          status={status}
-          label={
-            status === "ok"
-              ? t(strings.pages.captures.status.clean)
-              : t(strings.pages.captures.status.findings, { count: capture.violations.length })
-          }
-          icon={status === "ok" ? CheckCircle2 : AlertTriangle}
-        />
+        <StatusBadge tone={status === "ok" ? "success" : "danger"}>
+          {status === "ok" ? (
+            <CheckCircle2 aria-hidden className="h-3.5 w-3.5" />
+          ) : (
+            <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
+          )}
+          {status === "ok"
+            ? t(strings.pages.captures.status.clean)
+            : t(strings.pages.captures.status.findings, { count: capture.violations.length })}
+        </StatusBadge>
       </CardHeader>
       <CardContent>
         <div className="grid gap-4 lg:grid-cols-[minmax(15rem,22rem)_1fr]">
@@ -226,12 +228,7 @@ function ViolationOverlay({ violation, index }: { violation: CaptureViolation; i
     <div
       data-testid={selectors.captures.overlay({ index })}
       className={`absolute rounded-control border-2 ${toneClass}`}
-      style={{
-        left: `${violation.box.left}%`,
-        top: `${violation.box.top}%`,
-        width: `${violation.box.width}%`,
-        height: `${violation.box.height}%`,
-      }}
+      style={{ left: `${violation.box.left}%`, top: `${violation.box.top}%`, width: `${violation.box.width}%`, height: `${violation.box.height}%` }}
       aria-hidden
     />
   );
@@ -305,7 +302,7 @@ function ViolationList({ violations }: { violations: CaptureViolation[] }) {
   if (violations.length === 0) {
     return (
       <EmptyState
-        icon={CheckCircle2}
+        icon={<CheckCircle2 aria-hidden className="h-6 w-6" />}
         title={t(strings.pages.captures.violations.empty)}
         className="p-6"
       />

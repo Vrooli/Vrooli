@@ -119,3 +119,27 @@ CREATE TABLE IF NOT EXISTS suite_execution_stages (
 
 CREATE INDEX IF NOT EXISTS idx_suite_execution_stages_name_duration
     ON suite_execution_stages (stage_name, duration_milliseconds);
+
+-- Deleted-run lifecycle pointers are owned by the execution repository. They
+-- replace filesystem-wide enumeration for history reads while remaining the
+-- same journal that retention uses to recover interrupted deletions.
+CREATE TABLE IF NOT EXISTS deleted_run_history (
+    artifact_scope TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    PRIMARY KEY (artifact_scope, run_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_deleted_run_history_status_run
+    ON deleted_run_history (artifact_scope, status, run_id);
+
+CREATE INDEX IF NOT EXISTS idx_deleted_run_history_incomplete
+    ON deleted_run_history (artifact_scope) WHERE completed_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS deleted_run_history_generations (
+    artifact_scope TEXT PRIMARY KEY,
+    generation INTEGER NOT NULL DEFAULT 0 CHECK (generation >= 0)
+);

@@ -5,6 +5,9 @@
     "requirement": "REQ-P2-001",
     "version": "1",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.go",
       "reset": "none",
       "purpose": "routed-test-db-proof",
       "seed_required": "true",

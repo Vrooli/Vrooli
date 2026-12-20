@@ -45,6 +45,14 @@ func EnsureMigrations(ctx context.Context, db migrationDB) error {
 	if err := ensureColumn(ctx, db, "component_test_reports", "accessibility_gz", "BLOB NOT NULL DEFAULT x''"); err != nil {
 		return err
 	}
+	// Existing archive paths are rewritten once. Only manifest references on
+	// saved reports become addressable, through the report owner's route.
+	const old = `"Reference":"/embedded/browser-automation-studio/api/v1/ux-capture/bundles/`
+	if _, err := db.ExecContext(ctx, `UPDATE component_test_reports
+ SET results_json=replace(results_json, ?, '"Reference":"/api/v1/component-tests/artifacts/' || id || '/')
+ WHERE instr(results_json,?)>0`, old, old); err != nil {
+		return fmt.Errorf("migrate report artifact links: %w", err)
+	}
 	if _, err := db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_component_versions_component_presence ON component_versions(component_id, presence)`); err != nil {
 		return fmt.Errorf("index component_versions presence: %w", err)
 	}

@@ -36,7 +36,7 @@ func ExtractPythonBoundaryEdges(root string) ([]Edge, error) {
 			return walkErr
 		}
 		if d.IsDir() {
-			if skipBoundaryDir(d.Name()) || d.Name() == ".venv" || d.Name() == "venv" {
+			if skipBoundaryDir(path) {
 				return filepath.SkipDir
 			}
 			return nil

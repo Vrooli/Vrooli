@@ -76,7 +76,7 @@ func (h *handlers) validateFleet(ctx cliapp.RunContext) error {
 		lines = append(lines, fmt.Sprintf("%s — %s — %s", result.Scenario, result.State, result.Detail))
 	}
 	if err := ctx.RenderList(cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Static UI fleet gate: %d scenarios, %d failed; no runtime, browser, BAS, service start, or device traversal was requested.", len(results), failed)},
+		Summary:        []string{fmt.Sprintf("Static UI fleet gate: %d scenarios, %d failed; no runtime, browser, service start, or device traversal was requested.", len(results), failed)},
 		ResultsHeading: "Scenario coverage",
 		Results:        lines,
 	}); err != nil {

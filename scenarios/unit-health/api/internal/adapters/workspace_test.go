@@ -25,9 +25,23 @@ func TestResolveWorkspaceUsesMypyWhenConfigured(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "pyproject.toml"), []byte("[tool.mypy]\ncheck_untyped_defs = true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	resolution, _ := ResolveWorkspace(WorkspaceInput{Language: "python", Surface: discovery.Surface{ID: "api", RootPath: root}})
+	sourceRoot := filepath.Join(root, "internal", "sidecar", "py")
+	if err := os.MkdirAll(sourceRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var candidates []string
+	resolution, _ := ResolveWorkspace(WorkspaceInput{
+		Language: "python", Surface: discovery.Surface{ID: "sidecar-py", RootPath: sourceRoot},
+		ResolveExecutable: func(found []string) (string, bool) {
+			candidates = append([]string(nil), found...)
+			return filepath.Join(root, "uv"), true
+		},
+	})
 	if resolution.Framework != "mypy" || resolution.CanonicalFramework != "mypy" {
 		t.Fatalf("python typecheck resolution=%+v", resolution)
+	}
+	if resolution.TestExecutable != filepath.Join(root, "uv") || len(candidates) != 1 || candidates[0] != "uv" {
+		t.Fatalf("mypy launcher resolution=%+v candidates=%v", resolution, candidates)
 	}
 }
 

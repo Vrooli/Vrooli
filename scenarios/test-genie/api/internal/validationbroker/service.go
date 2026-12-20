@@ -401,15 +401,18 @@ func cloneS2DCandidateArtifactBinding(value *validationv1.S2DCandidateArtifactBi
 }
 
 func (s *Service) reportTerminalQualification(ctx context.Context, receipt *validationv1.ValidationReceipt) error {
-	if receipt == nil || !terminal(receipt.GetState()) || receipt.GetReleaseQualification().GetScenario() != "landing-page-business-suite" || receipt.GetCloudTargetVerification() != nil {
+	if receipt == nil || !terminal(receipt.GetState()) || receipt.GetReleaseQualification() == nil || receipt.GetCloudTargetVerification() != nil {
 		return nil
-	}
-	if s.qualificationReadiness == nil {
-		return errors.New("LPBS terminal qualification readiness reporter is unavailable")
 	}
 	intent, err := s.repo.GetIntent(ctx, receipt.GetReceiptId())
 	if err != nil {
-		return fmt.Errorf("load LPBS terminal qualification intent: %w", err)
+		return fmt.Errorf("load terminal qualification intent: %w", err)
+	}
+	if intent == nil || intent.GetS2DCandidateArtifact() == nil || intent.GetPinnedEvidenceProducer().GetProducer() != "journey-qualification" {
+		return nil
+	}
+	if s.qualificationReadiness == nil {
+		return errors.New("terminal journey qualification readiness reporter is unavailable")
 	}
 	if err := s.qualificationReadiness.ReportEvidenceProduction(ctx, receipt, intent); err != nil {
 		return err

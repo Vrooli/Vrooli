@@ -208,6 +208,10 @@ func (s *Server) handleAgentGetScenarios(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	writeScenarioList(w, allScenarios, issueCounts)
+}
+
+func writeScenarioList(w http.ResponseWriter, allScenarios []string, issueCounts map[string]IssueCounts) {
 	// Combine all scenarios with their issue counts (0 if no issues)
 	scenarios := []map[string]interface{}{}
 	for _, scenarioName := range allScenarios {
@@ -450,7 +454,7 @@ func (s *Server) handleAgentGetScenarioDetail(w http.ResponseWriter, r *http.Req
 	}
 	defer rows.Close()
 
-	files := []map[string]interface{}{}
+	files := []inventoryFile{}
 	for rows.Next() {
 		var filePath sql.NullString
 		var lineCount, issueCount sql.NullInt64
@@ -458,23 +462,23 @@ func (s *Server) handleAgentGetScenarioDetail(w http.ResponseWriter, r *http.Req
 			continue
 		}
 
-		file := map[string]interface{}{
-			"path":        assignNullString(filePath),
-			"lines":       0,
-			"totalIssues": 0,
-			"visitCount":  0,
-		}
-
-		if lineCount.Valid {
-			file["lines"] = int(lineCount.Int64)
-		}
-		if issueCount.Valid {
-			file["totalIssues"] = int(issueCount.Int64)
-		}
-
-		files = append(files, file)
+		files = append(files, inventoryFile{Path: assignNullString(filePath), Lines: int(lineCount.Int64), TotalIssues: int(issueCount.Int64)})
 	}
+	if err := rows.Err(); err != nil {
+		respondError(w, http.StatusInternalServerError, "failed to read files")
+		return
+	}
+	writeScenarioDetail(w, scenarioName, lightIssues, aiIssues, longFiles, files)
+}
 
+type inventoryFile struct {
+	Path        string `json:"path"`
+	Lines       int    `json:"lines"`
+	TotalIssues int    `json:"totalIssues"`
+	VisitCount  int    `json:"visitCount"`
+}
+
+func writeScenarioDetail(w http.ResponseWriter, scenarioName string, lightIssues, aiIssues, longFiles int, files []inventoryFile) {
 	respondJSON(w, http.StatusOK, map[string]interface{}{
 		"scenario":    scenarioName,
 		"lightIssues": lightIssues,

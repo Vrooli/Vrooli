@@ -368,12 +368,11 @@ func designKitToProto(kit templatecontracts.DesignKitInfo) *lifecyclev1.DesignKi
 	}
 	sort.Strings(adapters)
 	return &lifecyclev1.DesignKit{
-		Id:          kit.ID,
-		Name:        kit.Manifest.Name,
-		Version:     kit.Manifest.Version,
-		Default:     kit.Manifest.Default,
-		Description: kit.Manifest.Description,
-		Tags:        kit.Manifest.Tags,
-		Adapters:    adapters,
+		Id:       kit.ID,
+		Name:     kit.Manifest.Name,
+		Version:  kit.Manifest.Version,
+		Default:  kit.Manifest.Default,
+		Tags:     kit.Manifest.Feel,
+		Adapters: adapters,
 	}
 }

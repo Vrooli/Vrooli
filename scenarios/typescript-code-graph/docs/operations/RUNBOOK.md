@@ -29,10 +29,12 @@ For agent and CLI use:
 
 ```bash
 vrooli scenario start typescript-code-graph
+vrooli scenario wait typescript-code-graph   # run once after each start or restart
 vrooli scenario status typescript-code-graph
 vrooli scenario port typescript-code-graph API_PORT
 vrooli scenario logs typescript-code-graph
 vrooli scenario restart typescript-code-graph   # preferred over stop+start
+# After a restart, run `vrooli scenario wait typescript-code-graph` once.
 ```
 
 ## Common Incidents

@@ -2,10 +2,10 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { History, Loader2 } from "lucide-react";
 
-import { Badge } from "../../components/ui/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
-import { EmptyState } from "../../components/ui/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { Table, type ColumnDef } from "../../components/ui/Table";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -28,7 +28,7 @@ function RunStatusBadge({ run, t }: { run: RecentRun; t: ReturnType<typeof useTr
   return run.passed ? (
     <Badge tone="success">{t(strings.pages.validation.status.passed)}</Badge>
   ) : (
-    <Badge tone="error">{t(strings.pages.validation.status.failed)}</Badge>
+    <Badge tone="danger">{t(strings.pages.validation.status.failed)}</Badge>
   );
 }
 
@@ -86,14 +86,14 @@ export function ValidationListPage() {
       key: "errors",
       header: t(strings.pages.validation.recent.columns.errors),
       cell: (row) =>
-        row.errors > 0 ? <Badge tone="error">{row.errors}</Badge> : <span aria-hidden>0</span>,
+        row.errors > 0 ? <Badge tone="danger">{row.errors}</Badge> : <span aria-hidden>0</span>,
       align: "right",
     },
     {
       key: "warnings",
       header: t(strings.pages.validation.recent.columns.warnings),
       cell: (row) =>
-        row.warnings > 0 ? <Badge tone="warn">{row.warnings}</Badge> : <span aria-hidden>0</span>,
+        row.warnings > 0 ? <Badge tone="warning">{row.warnings}</Badge> : <span aria-hidden>0</span>,
       align: "right",
     },
     {
@@ -192,11 +192,12 @@ export function ValidationListPage() {
         </CardHeader>
         <CardContent>
           {runs.length === 0 ? (
-            <EmptyState
-              icon={History}
-              title={t(strings.pages.validation.recent.empty)}
-              data-testid={selectors.validation.emptyRecent}
-            />
+            <div data-testid={selectors.validation.emptyRecent}>
+              <EmptyState
+                icon={<History aria-hidden className="h-6 w-6" />}
+                title={t(strings.pages.validation.recent.empty)}
+              />
+            </div>
           ) : (
             <Table<RecentRun>
               data-testid={selectors.validation.recentList}

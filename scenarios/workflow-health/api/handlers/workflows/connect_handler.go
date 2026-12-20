@@ -41,18 +41,18 @@ func (h *connectHandler) SearchWorkflows(ctx context.Context, req *connect.Reque
 	if strings.TrimSpace(msg.GetScenario()) == "" && strings.TrimSpace(msg.GetPath()) == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("scenario or path is required"))
 	}
-	report, err := h.deps.Engine.ValidateScenario(ctx, msg.GetScenario(), msg.GetPath())
+	catalog, err := h.deps.Engine.ScanSearchCatalog(ctx, msg.GetScenario(), msg.GetPath())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	results := internalsearch.SearchCatalog(report.Catalog, internalsearch.Options{
+	results := internalsearch.SearchCatalog(catalog, internalsearch.Options{
 		Query:            msg.GetQuery(),
 		Types:            msg.GetTypes(),
 		IncludeFragments: msg.GetIncludeFragments(),
 		Limit:            int(msg.GetLimit()),
 	})
 	resp := &workflowsv1.SearchWorkflowsResponse{
-		Scenario: report.Scenario,
+		Scenario: catalog.Scenario,
 		Query:    msg.GetQuery(),
 		Total:    int32(len(results)),
 		Results:  make([]*workflowsv1.WorkflowSearchResult, 0, len(results)),
@@ -69,9 +69,9 @@ func (h *connectHandler) SearchTestSetup(ctx context.Context, req *connect.Reque
 	if !setupSlugPattern.MatchString(scenario) || query == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("one scenario slug and non-empty query are required"))
 	}
-	catalog, err := h.deps.Engine.ScanTestSetupCatalog(ctx, scenario)
+	catalog, err := h.deps.Engine.ScanSearchCatalog(ctx, scenario, "")
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("bounded static BAS catalog unavailable"))
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("bounded static browser catalog unavailable"))
 	}
 	response := internalsearch.SearchTestSetup(catalog, query, int(msg.GetLimit()))
 	wire := &workflowsv1.SearchTestSetupResponse{Scenario: response.Scenario, Query: response.Query, Scope: response.Scope}

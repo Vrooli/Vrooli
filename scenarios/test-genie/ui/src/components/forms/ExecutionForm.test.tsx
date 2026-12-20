@@ -41,6 +41,7 @@ describe("ExecutionForm", () => {
 
     const form = screen.getByRole("form", { name: "Run Test Genie execution" });
     expect(within(form).getByRole("status")).toHaveTextContent(/^Ready to run$/);
+    expect(within(form).getByRole("button", { name: "Run tests" }).closest("[data-rcl-form-footer]")).toContainElement(within(form).getByRole("status"));
   });
 
   it("shows required overflow up front and keeps phase evidence one disclosure away", async () => {
@@ -63,8 +64,8 @@ describe("ExecutionForm", () => {
               policy: { resultGating: "gating" }
             },
             {
-              name: "playbooks",
-              description: "Runs BAS playbooks",
+              name: "workflow",
+              description: "Validates browser workflows via Workflow Health",
               optional: true,
               estimatedDurationSeconds: 900,
               timeoutSeconds: 900,

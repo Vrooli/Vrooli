@@ -297,9 +297,9 @@ func TestEvidenceProductionAcceptsDirectTypedFields(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		args := []string{
 			"--idempotency-key", "evidence-key",
-			"--provider", "browser-automation-studio",
+			"--provider", "device-control",
 			"--producer", "evidence-completeness",
-			"--candidate-scenario", "browser-automation-studio",
+			"--candidate-scenario", "device-control",
 			"--expected-candidate-identity", `{"schemaVersion":1,"identity":"ci:v1:source"}`,
 			"--caller-scenario", "qualification",
 			"--caller-execution-id", "execution-1",
@@ -314,7 +314,7 @@ func TestEvidenceProductionAcceptsDirectTypedFields(t *testing.T) {
 			t.Fatalf("run direct producer request: %v", err)
 		}
 		request := fake.productionRequest
-		if request == nil || request.GetIdempotencyKey() != "evidence-key" || request.GetProvider() != "browser-automation-studio" || request.GetProducer() != "evidence-completeness" || request.GetCandidateScenario() != "browser-automation-studio" || request.GetCallerScenario() != "qualification" || request.GetCallerExecutionId() != "execution-1" || request.GetPlanId() != "plan-1" {
+		if request == nil || request.GetIdempotencyKey() != "evidence-key" || request.GetProvider() != "device-control" || request.GetProducer() != "evidence-completeness" || request.GetCandidateScenario() != "device-control" || request.GetCallerScenario() != "qualification" || request.GetCallerExecutionId() != "execution-1" || request.GetPlanId() != "plan-1" {
 			t.Fatalf("direct fields did not reach typed request: %+v", request)
 		}
 		if got := request.GetExpectedCandidateIdentity(); got == nil || got.GetSchemaVersion() != 1 || got.GetIdentity() != "ci:v1:source" {

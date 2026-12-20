@@ -4,7 +4,7 @@
  * in the per-page tests; this file only verifies the shell composes correctly.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../test-utils";
@@ -40,9 +40,17 @@ describe("AppShell structure (cimode)", () => {
 
   it("renders the canonical nav links in desktop and mobile navigation", async () => {
     renderShell();
-    for (const key of ["overview", "inventory", "search", "runs", "findings", "fixes", "settings"] as const) {
+    const routes = ["overview", "inventory", "search", "runs", "findings", "fixes", "settings"] as const;
+    for (const key of routes) {
       expect(await screen.findByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
+    }
+    for (const key of ["overview", "inventory", "search", "runs"] as const) {
       expect(screen.getByTestId(`${selectors.layout.navLink({ key })}-tab`)).toBeInTheDocument();
+    }
+    await userEvent.setup().click(screen.getByTestId(`${selectors.layout.shell}-menu`));
+    const menu = within(await screen.findByTestId(`${selectors.layout.shell}-menu-panel`));
+    for (const key of routes) {
+      expect(menu.getByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
     }
   });
 });

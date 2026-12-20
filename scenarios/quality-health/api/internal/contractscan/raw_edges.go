@@ -40,7 +40,7 @@ func rawEdgeExtractor(root string) ([]Edge, error) {
 			return walkErr
 		}
 		if d.IsDir() {
-			if skipBoundaryDir(d.Name()) {
+			if skipBoundaryDir(path) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -71,14 +71,7 @@ func rawEdgeExtractor(root string) ([]Edge, error) {
 			if !ok {
 				return true
 			}
-			callStrings := make(map[string]string, len(staticStrings))
-			for name, value := range staticStrings {
-				callStrings[name] = value
-			}
-			for name, value := range goFunctionStringConstants(file, call.Pos()) {
-				callStrings[name] = value
-			}
-			target, kind := rawCallTarget(call, ports, callStrings)
+			target, kind := rawCallTarget(call, ports, file, staticStrings)
 			if target == "" || target == caller {
 				return true
 			}
@@ -127,7 +120,7 @@ func declaredAPIPorts(root string) (map[int]string, error) {
 			return walkErr
 		}
 		if d.IsDir() {
-			if skipBoundaryDir(d.Name()) {
+			if skipBoundaryDir(path) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -165,7 +158,7 @@ func declaredAPIPorts(root string) (map[int]string, error) {
 
 // rawCallAddress recognizes only common direct URL-taking transports. Keeping
 // this list narrow avoids attributing arbitrary external clients to scenarios.
-func rawCallAddress(call *ast.CallExpr, staticStrings map[string]string) (transport, address string) {
+func rawCallAddress(call *ast.CallExpr, resolve func(ast.Expr) (string, bool)) (transport, address string) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || len(call.Args) == 0 {
 		return "", ""
@@ -183,12 +176,7 @@ func rawCallAddress(call *ast.CallExpr, staticStrings map[string]string) (transp
 		if len(call.Args) <= arg {
 			return "", ""
 		}
-		value, ok := stringLiteral(call.Args[arg])
-		if !ok {
-			if ident, isIdent := call.Args[arg].(*ast.Ident); isIdent {
-				value, ok = staticStrings[ident.Name]
-			}
-		}
+		value, ok := resolve(call.Args[arg])
 		if ok && value != "" {
 			transport = "http"
 			if name == "Dial" || name == "DialContext" || name == "DialURL" {
@@ -204,8 +192,25 @@ func rawCallAddress(call *ast.CallExpr, staticStrings map[string]string) (transp
 // signals: scenario ports in literal URLs, scenario execution commands, named
 // scenario runner methods, and publish calls carrying TargetScenario metadata.
 // Generic subprocesses and generic event publishing are intentionally omitted.
-func rawCallTarget(call *ast.CallExpr, ports map[int]string, staticStrings map[string]string) (target, transport string) {
-	if kind, addr := rawCallAddress(call, staticStrings); kind != "" {
+func rawCallTarget(call *ast.CallExpr, ports map[int]string, file *ast.File, globals map[string]string) (target, transport string) {
+	// Most calls have no destination. Only inspect lexical scope when a
+	// supported transport actually takes an identifier as an address.
+	var locals map[string]string
+	resolve := func(expr ast.Expr) (string, bool) {
+		id, ok := expr.(*ast.Ident)
+		if !ok {
+			return stringLiteral(expr)
+		}
+		if locals == nil {
+			locals = goFunctionStringConstants(file, call.Pos())
+		}
+		if value, local := locals[id.Name]; local {
+			return value, true
+		}
+		value, ok := globals[id.Name]
+		return value, ok
+	}
+	if kind, addr := rawCallAddress(call, resolve); kind != "" {
 		parsed, err := url.Parse(addr)
 		if err == nil {
 			if port, err := strconv.Atoi(parsed.Port()); err == nil {
@@ -225,15 +230,18 @@ func rawCallTarget(call *ast.CallExpr, ports map[int]string, staticStrings map[s
 		if name == "CommandContext" {
 			start = 1
 		}
+		if len(call.Args) <= start {
+			return "", ""
+		}
+		// A directly addressed URL is stronger evidence than an embedded CLI invocation.
+		var commandTarget string
 		for _, arg := range call.Args[start:] {
-			addr, ok := stringLiteral(arg)
+			text, ok := resolve(arg)
 			if !ok {
-				if ident, isIdent := arg.(*ast.Ident); isIdent {
-					addr, ok = staticStrings[ident.Name]
-				}
+				continue
 			}
-			if ok && strings.Contains(addr, "://") {
-				if parsed, err := url.Parse(addr); err == nil {
+			if strings.Contains(text, "://") {
+				if parsed, err := url.Parse(text); err == nil {
 					if port, err := strconv.Atoi(parsed.Port()); err == nil {
 						if scenario := ports[port]; scenario != "" {
 							return scenario, "subprocess"
@@ -241,28 +249,22 @@ func rawCallTarget(call *ast.CallExpr, ports map[int]string, staticStrings map[s
 					}
 				}
 			}
-		}
-		for _, arg := range call.Args[start:] {
-			command, ok := stringLiteral(arg)
-			if !ok {
-				if ident, isIdent := arg.(*ast.Ident); isIdent {
-					command, ok = staticStrings[ident.Name]
+			if commandTarget == "" {
+				if match := scenarioCLICommand.FindStringSubmatch(text); len(match) == 2 {
+					commandTarget = match[1]
 				}
 			}
-			if !ok {
-				continue
-			}
-			if match := scenarioCLICommand.FindStringSubmatch(command); len(match) == 2 {
-				return match[1], "subprocess"
-			}
 		}
-		if len(call.Args) < start+3 {
+		if commandTarget != "" {
+			return commandTarget, "subprocess"
+		}
+		if len(call.Args) < start+4 {
 			return "", ""
 		}
 		bin, okBin := stringLiteral(call.Args[start])
 		op, okOp := stringLiteral(call.Args[start+1])
 		action, okAction := stringLiteral(call.Args[start+2])
-		if okBin && (bin == "vrooli" || bin == "vrooli.exe") && okOp && op == "scenario" && okAction && oneOf(action, "run", "start", "invoke", "call", "port") && len(call.Args) > start+2 {
+		if okBin && (bin == "vrooli" || bin == "vrooli.exe") && okOp && op == "scenario" && okAction && oneOf(action, "run", "start", "invoke", "call", "port") {
 			if slug, ok := stringLiteral(call.Args[start+3]); ok && validScenarioSlug(slug) {
 				return slug, "subprocess"
 			}
@@ -359,6 +361,10 @@ func goFunctionStringConstants(file *ast.File, callPos token.Pos) map[string]str
 		}
 	}
 	ast.Inspect(file, func(node ast.Node) bool {
+		// Only enclosing declarations, functions and ranges can shadow the call.
+		if node == nil || node.Pos() > callPos || node.End() < callPos {
+			return false
+		}
 		switch function := node.(type) {
 		case *ast.FuncDecl:
 			if function.Body == body {

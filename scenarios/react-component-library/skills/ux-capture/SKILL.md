@@ -10,7 +10,7 @@ metadata:
   modes: ["tools"]
   tags: ["ux", "capture", "redesign", "decisions", "fidelity"]
   requires:
-    scenarios: ["react-component-library", "browser-automation-studio"]
+    scenarios: ["react-component-library", "device-control"]
     commands: ["react-component-library page capture", "react-component-library page render"]
   origin:
     kind: "authored"

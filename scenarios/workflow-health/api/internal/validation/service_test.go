@@ -107,13 +107,13 @@ func TestFixRegistryPreviewsAndAppliesMechanicalWorkflowFixes(t *testing.T) {
 
 func TestFixRegistryRebuildsRegistryFromCatalogedCases(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "sample-scenario")
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "registry.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "registry.json"), map[string]any{
 		"scenario":     "sample-scenario",
 		"generated_at": "2026-07-02T12:00:00Z",
 		"metadata":     map[string]any{"execution_mode": "observer"},
 		"playbooks":    []map[string]any{},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "smoke.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "cases", "smoke.json"), map[string]any{
 		"metadata": map[string]any{
 			"name":           "Smoke",
 			"description":    "Smoke case.",
@@ -122,10 +122,10 @@ func TestFixRegistryRebuildsRegistryFromCatalogedCases(t *testing.T) {
 		},
 		"nodes": []map[string]any{},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "requirements", "index.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "requirements", "index.json"), map[string]any{
 		"imports": []string{"module.json"},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "requirements", "module.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "requirements", "module.json"), map[string]any{
 		"requirements": []map[string]any{
 			{
 				"id":         "REQ-SMOKE",
@@ -172,13 +172,13 @@ func TestEngineReportsSurfaceAbsentForEmptyScenario(t *testing.T) {
 
 func TestEngineReportsPresentRegistryThatOmitsCatalogedCase(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "sample-scenario")
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "registry.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "registry.json"), map[string]any{
 		"scenario":     "sample-scenario",
 		"generated_at": "2026-07-02T12:00:00Z",
 		"metadata":     map[string]any{"execution_mode": "observer"},
 		"playbooks":    []map[string]any{},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "smoke.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "cases", "smoke.json"), map[string]any{
 		"metadata": map[string]any{
 			"name":           "Smoke",
 			"description":    "Smoke case.",
@@ -187,10 +187,10 @@ func TestEngineReportsPresentRegistryThatOmitsCatalogedCase(t *testing.T) {
 		},
 		"nodes": []map[string]any{},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "requirements", "index.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "requirements", "index.json"), map[string]any{
 		"imports": []string{"module.json"},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "requirements", "module.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "requirements", "module.json"), map[string]any{
 		"requirements": []map[string]any{
 			{
 				"id":         "REQ-SMOKE",
@@ -204,12 +204,12 @@ func TestEngineReportsPresentRegistryThatOmitsCatalogedCase(t *testing.T) {
 	requireFinding(t, report.Findings, CodeRegistryStale, "bas/cases/smoke.json")
 }
 
-func TestEngineReportsBASSchemaViolationBeforeExecution(t *testing.T) {
+func TestEngineReportsBrowserSchemaViolationBeforeExecution(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "sample-scenario")
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "schema-invalid.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "cases", "schema-invalid.json"), map[string]any{
 		"metadata": map[string]any{
 			"name":           "Schema invalid",
-			"description":    "Has a non-BAS metadata field.",
+			"description":    "Has a non-Device Control metadata field.",
 			"execution_mode": "observer",
 			"requirements":   []string{"REQ-SCHEMA"},
 		},
@@ -225,13 +225,13 @@ func TestEngineReportsBASSchemaViolationBeforeExecution(t *testing.T) {
 
 func TestEngineRejectsObserverWorkflowWithMutatingActionIncludingSubflow(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "sample-scenario")
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "observer.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "cases", "observer.json"), map[string]any{
 		"metadata": map[string]any{"name": "Observer", "description": "Observer case.", "execution_mode": "observer"},
 		"nodes": []map[string]any{{
 			"id": "call-write", "action": map[string]any{"type": "ACTION_TYPE_SUBFLOW", "subflow": map[string]any{"workflow_path": "actions/write.json"}},
 		}},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "actions", "write.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "actions", "write.json"), map[string]any{
 		"metadata": map[string]any{"name": "Write", "description": "Writes state.", "execution_mode": "observer"},
 		"nodes":    []map[string]any{{"id": "write-button", "action": map[string]any{"type": "ACTION_TYPE_CLICK"}}},
 	})
@@ -252,12 +252,12 @@ func TestEngineRejectsObserverWorkflowWithMutatingActionIncludingSubflow(t *test
 
 func TestEngineAllowsReadOnlyObserverActions(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "sample-scenario")
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "observer.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "cases", "observer.json"), map[string]any{
 		"metadata": map[string]any{"name": "Observer", "description": "Observer case.", "execution_mode": "observer"},
 		"nodes": []map[string]any{
-			{"id": "navigate", "action": map[string]any{"type": "ACTION_TYPE_NAVIGATE"}},
-			{"id": "assert", "action": map[string]any{"type": "ACTION_TYPE_ASSERT"}},
-			{"id": "wait", "action": map[string]any{"type": "ACTION_TYPE_WAIT"}},
+			{"id": "navigate", "action": map[string]any{"type": "ACTION_TYPE_NAVIGATE", "navigate": map[string]any{}}},
+			{"id": "assert", "action": map[string]any{"type": "ACTION_TYPE_ASSERT", "assert": map[string]any{}}},
+			{"id": "wait", "action": map[string]any{"type": "ACTION_TYPE_WAIT", "wait": map[string]any{}}},
 		},
 	})
 
@@ -270,7 +270,7 @@ func makeValidationFixture(t *testing.T) string {
 	t.Helper()
 
 	root := filepath.Join(t.TempDir(), "sample-scenario")
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "registry.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "registry.json"), map[string]any{
 		"scenario":     "sample-scenario",
 		"generated_at": "2026-07-02T12:00:00Z",
 		"metadata":     map[string]any{"execution_mode": "observer"},
@@ -293,10 +293,10 @@ func makeValidationFixture(t *testing.T) string {
 			},
 		},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "requirements", "index.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "requirements", "index.json"), map[string]any{
 		"imports": []string{"module.json"},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "requirements", "module.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "requirements", "module.json"), map[string]any{
 		"requirements": []map[string]any{
 			{
 				"id": "REQ-CREATE",
@@ -306,7 +306,7 @@ func makeValidationFixture(t *testing.T) string {
 			},
 		},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "01-foundation", "create-project.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "cases", "01-foundation", "create-project.json"), map[string]any{
 		"metadata": map[string]any{
 			"name":           "Create project",
 			"description":    "Creates a project through the UI.",
@@ -322,7 +322,7 @@ func makeValidationFixture(t *testing.T) string {
 			},
 		},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "02-admin", "delete-project.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "cases", "02-admin", "delete-project.json"), map[string]any{
 		"metadata": map[string]any{
 			"name":           "Delete project",
 			"execution_mode": "mutating",
@@ -337,14 +337,14 @@ func makeValidationFixture(t *testing.T) string {
 			},
 		},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "flows", "01-user", "broken-mode.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "flows", "01-user", "broken-mode.json"), map[string]any{
 		"metadata": map[string]any{
 			"execution_mode": "danger",
 			"labels":         map[string]any{"intent": "broken mode"},
 		},
 		"nodes": []map[string]any{},
 	})
-	testutil.WriteJSON(t, filepath.Join(root, "bas", "actions", "open-demo-project.json"), map[string]any{
+	testutil.WriteJSONFixture(t, filepath.Join(root, "bas", "actions", "open-demo-project.json"), map[string]any{
 		"metadata": map[string]any{"name": "Open demo project", "description": "Open demo project.", "execution_mode": "observer"},
 		"nodes":    []map[string]any{},
 	})

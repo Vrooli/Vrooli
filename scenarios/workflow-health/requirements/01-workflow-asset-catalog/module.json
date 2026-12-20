@@ -1,12 +1,12 @@
 {
-  "description": "Workflow Health scans scenario-owned BAS assets into a stable catalog that separates validation cases, agent-runnable flows, and reusable action fragments.",
+  "description": "Workflow Health scans scenario-owned workflow assets into a stable catalog that separates validation cases, agent-runnable flows, and reusable action fragments.",
   "module_id": "MOD-P0-001",
   "prd_ref": "OT-P0-001",
   "priority": "P0",
   "requirements": [
     {
       "id": "REQ-P0-001",
-      "title": "Catalog BAS Cases, Flows, Actions, Seeds, and Registry Metadata",
+      "title": "Catalog Browser Cases, Flows, Actions, Seeds, and Registry Metadata",
       "status": "planned",
       "prd_ref": "OT-P0-001",
       "category": "catalog",
@@ -18,7 +18,7 @@
           "phase": "unit",
           "status": "pending",
           "ref": "",
-          "notes": "Scanner golden tests cover cases, flows, actions, seeds, stale registry entries, missing registry entries, selector references, route references, subflows, and legacy/current BAS node shapes."
+          "notes": "Scanner golden tests cover cases, flows, actions, seeds, stale registry entries, missing registry entries, selector references, route references, subflows, and legacy/current workflow node shapes."
         }
       ]
     },
@@ -29,7 +29,7 @@
       "prd_ref": "OT-P0-001",
       "category": "catalog",
       "criticality": "P0",
-      "description": "Workflow Health must classify every BAS asset as a validation case, agent flow, dependency fragment, seed, or registry-only/stale entry so downstream validation, search, execution, and UI surfaces cannot confuse tests with runnable actions.",
+      "description": "Workflow Health must classify every workflow asset as a validation case, agent flow, dependency fragment, seed, or registry-only/stale entry so downstream validation, search, execution, and UI surfaces cannot confuse tests with runnable actions.",
       "validation": [
         {
           "type": "test",

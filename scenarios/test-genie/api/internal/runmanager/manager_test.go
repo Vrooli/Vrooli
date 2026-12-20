@@ -2000,14 +2000,14 @@ func TestExclusiveBASResourceQueuesAcrossScenarios(t *testing.T) {
 	secondInput.Request.AdmissionResources = []string{"workflow-engine"}
 	secondID := startRun(t, m, StartOptions{Input: secondInput})
 	if status, _ := m.Status("bas-contender", secondID); status.Status != sharedruns.StatusQueued {
-		t.Fatalf("contending BAS run status = %q, want queued", status.Status)
+		t.Fatalf("contending Device Control run status = %q, want queued", status.Status)
 	}
 	if got := exec.driveCount(); got != 1 {
-		t.Fatalf("driven suites = %d, want only the first while BAS is occupied", got)
+		t.Fatalf("driven suites = %d, want only the first while Device Control is occupied", got)
 	}
 
 	if _, err := m.Abort(context.Background(), "bas-owner", firstID); err != nil {
-		t.Fatalf("abort first BAS run: %v", err)
+		t.Fatalf("abort first Device Control run: %v", err)
 	}
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
@@ -2016,7 +2016,7 @@ func TestExclusiveBASResourceQueuesAcrossScenarios(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("contending BAS run never promoted after first run released")
+	t.Fatalf("contending Device Control run never promoted after first run released")
 }
 
 func TestPreviewAdmissionIsNonBlockingAndBounded(t *testing.T) {

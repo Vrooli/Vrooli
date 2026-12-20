@@ -55,7 +55,7 @@ and mirrors `api-core/health.Response` field-for-field.
 ## Visual Health
 
 The visual-health domain is the canonical generic browser/UI artifact
-judgment surface. BAS owns execution and capture; ui-health analyzes
+judgment surface. Device Control executes and captures each step. UI Health analyzes
 captured screenshots, DOM, layout, viewport, console/network, and page
 error evidence into normalized findings and metrics.
 

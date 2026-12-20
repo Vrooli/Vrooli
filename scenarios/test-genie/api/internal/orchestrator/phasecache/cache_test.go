@@ -2,6 +2,7 @@ package phasecache
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"test-genie/internal/orchestrator/phasepolicy"
 	"test-genie/internal/orchestrator/phases"
 
 	architecturev1 "github.com/vrooli/vrooli/packages/proto/gen/go/architecture/v1"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
 func writePruneEntry(t *testing.T, store *Store, name string, size int, modTime time.Time) string {
@@ -308,7 +311,7 @@ func TestStoreServesBothDeterminedVerdicts(t *testing.T) {
 // the phase did not happen, which is not a result to reuse.
 func TestStoreRejectsNonVerdictStatuses(t *testing.T) {
 	store := New(t.TempDir())
-	for _, status := range []string{"skipped", "missing", "not_executable", "not_run", "provider_unavailable", "not_evaluated", ""} {
+	for _, status := range []string{"skipped", "missing", "not_executable", "not_run", "provider_unavailable", "not_evaluated", "future_status", ""} {
 		key := "pc:" + status
 		if err := store.Save(key, "run-x", phases.ExecutionResult{Name: "structure", Status: status}); err != nil {
 			t.Fatalf("save %q: %v", status, err)
@@ -531,5 +534,80 @@ func TestPhaseCachePreservesGateEvidenceAndAuditsChanges(t *testing.T) {
 	fresh.ProviderGateApplied = &notApplied
 	if Equivalent(legacy, fresh) || !strings.Contains(Diff(legacy, fresh), "provider gate unrecorded -> not applied") {
 		t.Fatal("legacy cache entry was treated as proof the gate did not apply")
+	}
+}
+
+func TestIncompleteExperienceCannotBeReused(t *testing.T) {
+	for _, status := range []string{"passed", "failed"} {
+		for _, code := range []string{"experience.capture_unavailable", "experience.claim_unverifiable", "runtime_skipped_bas_unavailable", "runtime_skipped_ui_unavailable", "runtime_evidence_incomplete", "runtime_not_evaluated_unconfigured", "runtime_not_evaluated_static_only"} {
+			phase := phases.ExecutionResult{Name: "experience", Status: status, Findings: []*architecturev1.ArchitectureFinding{{Code: code}}}
+			if Reusable(phase) {
+				t.Errorf("%s with %s reused", status, code)
+			}
+		}
+	}
+}
+
+func TestLoadRejectsLegacyPassWithIncompleteAssessment(t *testing.T) {
+	store := New(t.TempDir())
+	key := "pc:experience"
+	record := Entry{Key: key, Phase: phases.ExecutionResult{Name: "experience", Status: "passed",
+		Assessment: &commonv1.MaturityAssessment{Findings: []*commonv1.AssessmentFinding{{Code: "runtime_skipped_bas_unavailable"}}}}}
+	if err := os.MkdirAll(store.root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	// Write the pre-fix representation directly. Save now rejects these entries.
+	data, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(store.root, safeName(key)+".json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := store.Load(key); err != nil || ok {
+		t.Fatalf("stale capture served: ok=%v err=%v", ok, err)
+	}
+	record.Phase.Assessment.Findings = nil
+	if err := store.Save(key, "recovered", record.Phase); err != nil {
+		t.Fatal(err)
+	}
+	if result, ok, err := store.Load(key); err != nil || !ok || result.RunID != "recovered" {
+		t.Fatalf("recovered result not reusable: ok=%v err=%v", ok, err)
+	}
+}
+
+// Mixed runs reuse whole phases. Exercise the on-disk verdict and the same
+// suite policy as the orchestrator, in both execution orders.
+func TestCachedPhaseAndFreshExperienceVerdict(t *testing.T) {
+	store := New(t.TempDir())
+	for _, cached := range []string{"passed", "failed"} {
+		key := "pc:structure-" + cached
+		if err := store.Save(key, "previous", phases.ExecutionResult{Name: "structure", Status: cached}); err != nil {
+			t.Fatal(err)
+		}
+		entry, ok, err := store.Load(key)
+		if err != nil || !ok {
+			t.Fatalf("load %s: hit=%v err=%v", cached, ok, err)
+		}
+		for _, tc := range []struct{ status, want string }{
+			{"passed", phasepolicy.SuiteVerdictPass},
+			{"not_evaluated", phasepolicy.SuiteVerdictNotEvaluated},
+			{"failed", phasepolicy.SuiteVerdictFail},
+			{"provider_unavailable", phasepolicy.SuiteVerdictFail},
+			{"future_status", phasepolicy.SuiteVerdictFail},
+			{"", phasepolicy.SuiteVerdictFail},
+		} {
+			want := tc.want
+			if cached == "failed" {
+				want = phasepolicy.SuiteVerdictFail
+			}
+			a := phasepolicy.ExecutionInput{Phase: "structure", Status: entry.Phase.Status}
+			b := phasepolicy.ExecutionInput{Phase: "experience", Status: tc.status}
+			for _, inputs := range [][]phasepolicy.ExecutionInput{{a, b}, {b, a}} {
+				if got := phasepolicy.SuiteVerdictForExecution(inputs); got != want {
+					t.Errorf("cached %s with fresh %q: %s, want %s", cached, tc.status, got, want)
+				}
+			}
+		}
 	}
 }

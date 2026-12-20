@@ -41,13 +41,13 @@ function normalizeRouterBasename(raw: string): string {
 async function bootstrap() {
   const [
     { default: App },
-    { ErrorBoundary },
+    { AppErrorBoundary: ErrorBoundary },
     { onProfilerRender },
     { BrowserRouter },
     { ThemeProvider },
   ] = await Promise.all([
     import("./App"),
-    import("./components/ErrorBoundary"),
+    import("./components/AppErrorBoundary"),
     import("./lib/profiler"),
     import("react-router-dom"),
     import("./theme/ThemeProvider"),

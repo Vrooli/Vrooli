@@ -146,7 +146,7 @@ func TestLoadTestingConfigMissingFile(t *testing.T) {
 	})
 }
 
-func TestLoadTestingConfigExperienceBASOverrideIsStrictlyLoopback(t *testing.T) {
+func TestLoadTestingConfigExperienceBrowserOverrideIsStrictlyLoopback(t *testing.T) {
 	writeConfig := func(t *testing.T, payload string) string {
 		t.Helper()
 		root := t.TempDir()
@@ -165,8 +165,8 @@ func TestLoadTestingConfigExperienceBASOverrideIsStrictlyLoopback(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := cfg.Phases["experience"].BASUnavailableEndpoint; got != "http://127.0.0.1:1" {
-			t.Fatalf("BAS unavailable endpoint = %q", got)
+		if got := cfg.Phases["experience"].BrowserUnavailableEndpoint; got != "http://127.0.0.1:1" {
+			t.Fatalf("Device Control unavailable endpoint = %q", got)
 		}
 	})
 	for name, payload := range map[string]string{
@@ -175,7 +175,7 @@ func TestLoadTestingConfigExperienceBASOverrideIsStrictlyLoopback(t *testing.T) 
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := LoadTestingConfig(writeConfig(t, payload)); err == nil {
-				t.Fatal("unsafe or non-experience BAS override must be rejected")
+				t.Fatal("unsafe or non-experience Device Control override must be rejected")
 			}
 		})
 	}

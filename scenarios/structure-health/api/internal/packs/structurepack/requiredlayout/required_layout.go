@@ -260,7 +260,7 @@ func matchesScenarioLifecycleTargets(content string, template string) bool {
 	}
 
 	candidateTargets, candidatePhony := parseScenarioMakefileTargets(content)
-	templateTargets, templatePhony := parseScenarioMakefileTargets(template)
+	templateTargets, _ := parseScenarioMakefileTargets(template)
 	if len(templateTargets) == 0 {
 		return false
 	}
@@ -269,19 +269,33 @@ func matchesScenarioLifecycleTargets(content string, template string) bool {
 	for _, target := range candidatePhony {
 		candidatePhonySet[target] = struct{}{}
 	}
-	for _, target := range templatePhony {
+	for _, target := range []string{"help", "setup", "start", "stop", "restart", "status", "logs", "test", "open", "run", "dev"} {
 		if _, ok := candidatePhonySet[target]; !ok {
 			return false
 		}
 	}
 
-	for name, expected := range templateTargets {
+	// Scenario Makefiles may extend or replace quality/build targets such as
+	// check, lint, and clean. The shared contract is the lifecycle wrapper;
+	// validating every template target here incorrectly rejects valid local
+	// workflow additions.
+	for _, name := range []string{"help", "setup", "start", "stop", "restart", "status", "logs", "test", "open", "run", "dev"} {
+		expected, exists := templateTargets[name]
+		if !exists {
+			return false
+		}
 		actual, ok := candidateTargets[name]
 		if !ok {
 			return false
 		}
 		if normalizeFileContent(actual.Header) != normalizeFileContent(expected.Header) {
 			return false
+		}
+		if name == "help" {
+			if !matchesScenarioLifecycleHelpRecipes(actual.Recipes, expected.Recipes) {
+				return false
+			}
+			continue
 		}
 		if len(actual.Recipes) != len(expected.Recipes) {
 			return false
@@ -293,6 +307,25 @@ func matchesScenarioLifecycleTargets(content string, template string) bool {
 		}
 	}
 
+	return true
+}
+
+func matchesScenarioLifecycleHelpRecipes(actual, expected []string) bool {
+	actualIndex := 0
+	for _, expectedRecipe := range expected {
+		matched := false
+		for actualIndex < len(actual) {
+			if normalizeFileContent(actual[actualIndex]) == normalizeFileContent(expectedRecipe) {
+				matched = true
+				actualIndex++
+				break
+			}
+			actualIndex++
+		}
+		if !matched {
+			return false
+		}
+	}
 	return true
 }
 

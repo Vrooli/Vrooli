@@ -148,7 +148,7 @@ cat > /tmp/requirements_context_ui-health.md <<'EOF'
 Validation approach:
 - Unit:
 - Integration:
-- Business / BAS:
+- Browser workflows
 - Performance:
 
 Technical constraints:

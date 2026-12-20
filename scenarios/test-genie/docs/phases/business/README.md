@@ -162,7 +162,7 @@ The phase collects evidence from multiple sources:
 | Type | Description | Auto-sync |
 |------|-------------|-----------|
 | `test` | Unit/integration test | Yes |
-| `automation` | BAS workflow | Yes |
+| `automation` | browser workflow | Yes |
 | `manual` | Manual verification | No |
 | `review` | Code review | No |
 

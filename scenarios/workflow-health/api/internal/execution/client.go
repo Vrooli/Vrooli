@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"workflow-health/internal/workflows"
-
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/browserworkflow"
+	"github.com/vrooli/api-core/discovery"
 	basapi "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api/apiconnect"
 	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
@@ -25,6 +25,7 @@ import (
 )
 
 type ConnectClient struct {
+	resolveUI  func(context.Context, string) (string, error)
 	workflows  apiconnect.WorkflowsServiceClient
 	executions apiconnect.ExecutionsServiceClient
 	timeout    time.Duration
@@ -38,40 +39,35 @@ func NewConnectClient(baseURL string, httpClient *http.Client) (*ConnectClient, 
 	if err != nil {
 		return nil, err
 	}
+	// Only the selected local owner may receive validation credentials or definitions.
+	client := *httpClient
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return &ConnectClient{
-		workflows:  apiconnect.NewWorkflowsServiceClient(httpClient, base),
-		executions: apiconnect.NewExecutionsServiceClient(httpClient, base),
+		resolveUI: func(ctx context.Context, scenario string) (string, error) {
+			return discovery.ResolveScenarioURL(ctx, scenario, discovery.UIPortKey)
+		},
+		workflows:  apiconnect.NewWorkflowsServiceClient(&client, base),
+		executions: apiconnect.NewExecutionsServiceClient(&client, base),
 		timeout:    5 * time.Minute,
 	}, nil
 }
 
 func normalizeConnectBaseURL(raw string) (string, error) {
-	raw = strings.TrimSpace(raw)
-	u, err := url.Parse(raw)
-	if err != nil || !u.IsAbs() || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
-		return "", fmt.Errorf("BAS API base must be an absolute HTTP(S) URL without user information, query, or fragment")
+	origin, err := discovery.ParseHTTPOrigin(raw)
+	if err != nil {
+		return "", fmt.Errorf("Device Control API origin: %w", err)
 	}
-	path := strings.TrimRight(u.Path, "/")
-	if strings.HasSuffix(path, "/api/v1") {
-		path = strings.TrimSuffix(path, "/api/v1")
-	}
-	u.Path = strings.TrimRight(path, "/")
-	u.RawPath = ""
-	return strings.TrimRight(u.String(), "/"), nil
+	return origin.String(), nil
 }
 
-func (c *ConnectClient) ValidateResolved(ctx context.Context, definition map[string]any) (*ValidationResult, error) {
-	def, err := definitionToProto(definition)
-	if err != nil {
-		return nil, err
-	}
+func (c *ConnectClient) ValidateResolved(ctx context.Context, def *basworkflows.WorkflowDefinitionV2) (*ValidationResult, error) {
 	resp, err := c.workflows.ValidateResolvedWorkflow(ctx, connect.NewRequest(&basapi.ValidateWorkflowRequest{Workflow: def}))
 	if err != nil {
 		return nil, err
 	}
 	result := resp.Msg.GetResult()
 	if result == nil {
-		return &ValidationResult{Valid: true}, nil
+		return nil, fmt.Errorf("Device Control returned no validation verdict")
 	}
 	out := &ValidationResult{Valid: result.GetValid()}
 	for _, issue := range result.GetErrors() {
@@ -83,14 +79,69 @@ func (c *ConnectClient) ValidateResolved(ctx context.Context, definition map[str
 	return out, nil
 }
 
-func (c *ConnectClient) ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*ExecuteResult, error) {
-	def, err := definitionToProto(req.Definition)
+func leasedOrigin(raw string) (*url.URL, error) {
+	u, err := discovery.ParseHTTPOrigin(raw)
 	if err != nil {
+		return nil, fmt.Errorf("routed browser requires a valid application origin")
+	}
+	switch u.Hostname() {
+	case "localhost", "127.0.0.1", "::1":
+		return u, nil
+	default:
+		return nil, fmt.Errorf("routed browser requires a loopback application origin")
+	}
+}
+
+// Browser headers belong to the target that installed the lease and the UI of
+// that same instance. Device Control and third-party sites are separate hops.
+func (c *ConnectClient) routingOrigins(ctx context.Context, req ExecuteRequest) ([]string, error) {
+	origins := make([]string, 0, 2)
+	add := func(raw string) error {
+		u, err := leasedOrigin(raw)
+		if err != nil {
+			return err
+		}
+		for _, origin := range origins {
+			if origin == u.String() {
+				return nil
+			}
+		}
+		origins = append(origins, u.String())
+		return nil
+	}
+	if err := add(req.Parameters.RoutingAPIOrigin); err != nil {
 		return nil, err
 	}
-	basReq := &basexecution.ExecuteAdhocRequest{
-		FlowDefinition: def,
-		// BAS's synchronous endpoint is intentionally protected by its regular
+	if target := req.Options.ElectronTarget; target != nil {
+		renderer, err := url.Parse(target.RendererURL)
+		if err != nil || renderer.User != nil {
+			return nil, fmt.Errorf("invalid isolated renderer")
+		}
+		if renderer.Scheme == "file" && renderer.Host == "" {
+			return origins, nil
+		}
+		if err := add(renderer.Scheme + "://" + renderer.Host); err != nil {
+			return nil, err
+		}
+		return origins, nil
+	}
+	if c.resolveUI == nil || req.Parameters.RoutingScenario == "" {
+		return nil, fmt.Errorf("routed browser requires a bound UI")
+	}
+	ui, err := c.resolveUI(ctx, req.Parameters.RoutingScenario)
+	if err != nil {
+		return nil, fmt.Errorf("resolve leased application UI: %w", err)
+	}
+	if err := add(ui); err != nil {
+		return nil, err
+	}
+	return origins, nil
+}
+
+func (c *ConnectClient) ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*ExecuteResult, error) {
+	browserReq := &basexecution.ExecuteAdhocRequest{
+		FlowDefinition: req.Definition,
+		// Device Control's synchronous endpoint is intentionally protected by its regular
 		// request timeout. A workflow suite can legitimately run longer than
 		// that, so start asynchronously and make the durable provider own the
 		// completion wait through the execution-status contract instead.
@@ -106,21 +157,28 @@ func (c *ConnectClient) ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*
 			RequiresHar:   req.Options.RequiresHAR,
 		},
 	}
-	basReq.Parameters.ArtifactConfig = artifactConfigFor(req.Options)
+	browserReq.Parameters.ArtifactConfig = artifactConfigFor(req.Options)
+	if profile := browserReq.Parameters.GetBrowserProfile(); profile != nil {
+		origins, err := c.routingOrigins(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		profile.HeaderOrigins = origins
+	}
 	if req.Options.ElectronTarget != nil {
 		target := req.Options.ElectronTarget
 		if rendererURL := strings.TrimSpace(target.RendererURL); rendererURL != "" {
 			// The Electron renderer is the trusted start URL for this bound
-			// execution. This lets BAS navigate the attached renderer without
+			// execution. This lets Device Control navigate the attached renderer without
 			// asking the desktop provider to rediscover a Tier 1 scenario port.
-			basReq.Parameters.StartUrl = proto.String(rendererURL)
+			browserReq.Parameters.StartUrl = proto.String(rendererURL)
 		}
-		// The public BAS contract generalized the legacy electron_target field
+		// The public Device Control contract generalized the legacy electron_target field
 		// to app_target so Android WebView and future target adapters can share
 		// the same validation seam. Keep workflow-health's internal name for
 		// compatibility with its desktop validation API, but emit the current
 		// typed contract at the provider boundary.
-		basReq.Options.AppTarget = &basexecution.AppTarget{
+		browserReq.Options.AppTarget = &basexecution.AppTarget{
 			TargetKind: "electron",
 			TargetId:   target.TargetID, CdpEndpoint: target.CDPEndpoint,
 			RendererId: target.RendererID, RendererUrl: target.RendererURL,
@@ -133,29 +191,23 @@ func (c *ConnectClient) ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*
 	}
 	if req.Options.ValidationContext != nil {
 		context := req.Options.ValidationContext
-		basReq.Options.ValidationContext = &basexecution.ValidationContext{
+		browserReq.Options.ValidationContext = &basexecution.ValidationContext{
 			ContextId: context.ContextID, ScenarioName: context.ScenarioName,
 			ArtifactDigest: context.ArtifactDigest, TargetId: context.TargetID,
 			WorkflowId: context.WorkflowID, ProfileId: context.ProfileID,
 			IsolationLeaseId: context.IsolationLeaseID,
 		}
 	}
-	request := connect.NewRequest(basReq)
-	// ExtraHeaders are primarily browser-profile headers for the target app.
-	// Do not send the target's routed-test marker to BAS itself: BAS is the
-	// durable execution provider, and its status RPCs must remain in the
-	// provider's control-plane database while the browser carries the marker
-	// to the isolated target scenario.
-	applyRequestHeaders(request.Header(), controlPlaneHeaders(req.Parameters.ExtraHeaders))
+	request := connect.NewRequest(browserReq)
 	resp, err := c.workflows.ExecuteAdhocWorkflow(ctx, request)
 	if err != nil {
 		return nil, err
 	}
 	executionID := strings.TrimSpace(resp.Msg.GetExecutionId())
 	if executionID == "" {
-		return nil, fmt.Errorf("BAS started an adhoc workflow without an execution id")
+		return nil, fmt.Errorf("Device Control started an adhoc workflow without an execution id")
 	}
-	return c.waitForExecution(ctx, executionID, controlPlaneHeaders(req.Parameters.ExtraHeaders), workflowTimeout(req.Definition, c.timeout))
+	return c.waitForExecution(ctx, executionID, workflowTimeout(req.Definition, c.timeout))
 }
 
 func artifactConfigFor(options ExecuteOptions) *basexecution.ArtifactCollectionConfig {
@@ -178,102 +230,69 @@ func artifactConfigFor(options ExecuteOptions) *basexecution.ArtifactCollectionC
 	}
 }
 
-func (c *ConnectClient) waitForExecution(ctx context.Context, executionID string, headers map[string]string, timeout time.Duration) (*ExecuteResult, error) {
-	ticker := time.NewTicker(250 * time.Millisecond)
-	defer ticker.Stop()
+func (c *ConnectClient) waitForExecution(ctx context.Context, id string, timeout time.Duration) (*ExecuteResult, error) {
+	result := c.joinExecution(ctx, id, timeout)
+	if ctx.Err() != nil {
+		return c.settleCancelledExecution(ctx, id, timeout)
+	}
+	return result, nil
+}
+
+// joinExecution waits on the runner's completion signal. A transport deadline
+// only detaches this wait. The next wait retains the same execution and fixture.
+func (c *ConnectClient) joinExecution(ctx context.Context, id string, timeout time.Duration) *ExecuteResult {
+	retry := 250 * time.Millisecond
 	warned := false
-	for {
-		if ctx.Err() != nil {
-			return c.settleCancelledExecution(ctx, executionID, headers, timeout)
+	for ctx.Err() == nil {
+		receipt, err := browserworkflow.WaitForTerminal(ctx, c.executions, id, timeout, "")
+		if err == nil {
+			return &ExecuteResult{ExecutionID: id, Status: receipt.GetStatus(), Error: strings.TrimSpace(receipt.GetError()), Execution: receipt}
 		}
-		// The timeout bounds one observation, not the durable browser operation.
-		// Renewing an attachment must never start the next case over a live child.
-		observeCtx, cancel := context.WithTimeout(ctx, timeout)
-		request := connect.NewRequest(&basapi.GetExecutionRequest{ExecutionId: executionID})
-		applyRequestHeaders(request.Header(), headers)
-		resp, err := c.executions.GetExecution(observeCtx, request)
-		cancel()
-		if ctx.Err() != nil {
-			return c.settleCancelledExecution(ctx, executionID, headers, timeout)
-		}
-		if err == nil && resp != nil && resp.Msg != nil && resp.Msg.GetExecution() != nil {
-			execution := resp.Msg.GetExecution()
-			if execution.GetCompletedAt() != nil {
-				return executionResult(executionID, execution), nil
-			}
-		} else if !warned {
-			slog.Warn("BAS observation unavailable; retaining the same durable execution", "execution_id", executionID, "error", err)
+		if !warned && ctx.Err() == nil && connect.CodeOf(err) != connect.CodeDeadlineExceeded {
+			slog.Warn("Device Control wait unavailable, retaining the same execution", "execution_id", id, "error", err)
 			warned = true
 		}
 		select {
 		case <-ctx.Done():
-		case <-ticker.C:
+		case <-time.After(retry):
 		}
+		retry = min(2*retry, 5*time.Second)
 	}
+	return nil
 }
 
-func executionResult(id string, execution *basexecution.Execution) *ExecuteResult {
-	return &ExecuteResult{ExecutionID: id, Status: execution.GetStatus(), Error: strings.TrimSpace(execution.GetError()), Execution: execution}
-}
-
-// An actual owner abort joins the BAS cancellation owner before the caller may
-// release its fixture. A lost acknowledgement is not proof that cleanup ended.
-func (c *ConnectClient) settleCancelledExecution(parent context.Context, id string, headers map[string]string, timeout time.Duration) (*ExecuteResult, error) {
+// An explicit abort must join cleanup before releasing a routed fixture. A
+// failed Stop transport may have reached the owner, so retry that same ID.
+func (c *ConnectClient) settleCancelledExecution(parent context.Context, id string, timeout time.Duration) (*ExecuteResult, error) {
 	cleanup := context.WithoutCancel(parent)
-	ticker := time.NewTicker(250 * time.Millisecond)
-	defer ticker.Stop()
-	stopNeeded, stopAcknowledged := true, false
+	retry := 250 * time.Millisecond
 	for {
-		if stopNeeded {
-			stopCtx, cancel := context.WithTimeout(cleanup, timeout)
-			req := connect.NewRequest(&basapi.StopExecutionRequest{ExecutionId: id})
-			applyRequestHeaders(req.Header(), headers)
-			_, err := c.executions.StopExecution(stopCtx, req)
-			cancel()
-			if err == nil {
-				stopNeeded, stopAcknowledged = false, true
-			} else {
-				slog.Warn("BAS cancellation not yet settled; retaining fixture ownership", "execution_id", id, "error", err)
-				// Do not repeat an authority denial. The owner must reconcile it; reads
-				// cannot prove cleanup completion; ownership stays held for reconciliation.
-				if code := connect.CodeOf(err); code == connect.CodePermissionDenied || code == connect.CodeUnauthenticated {
-					stopNeeded = false
-				}
-			}
-		}
-		observeCtx, cancel := context.WithTimeout(cleanup, timeout)
-		req := connect.NewRequest(&basapi.GetExecutionRequest{ExecutionId: id})
-		applyRequestHeaders(req.Header(), headers)
-		resp, err := c.executions.GetExecution(observeCtx, req)
+		stopCtx, cancel := context.WithTimeout(cleanup, timeout)
+		req := connect.NewRequest(&basapi.StopExecutionRequest{ExecutionId: id})
+		resp, err := c.executions.StopExecution(stopCtx, req)
 		cancel()
-		if stopAcknowledged && err == nil && resp != nil && resp.Msg.GetExecution() != nil && resp.Msg.GetExecution().GetCompletedAt() != nil {
-			return executionResult(id, resp.Msg.GetExecution()), fmt.Errorf("BAS execution %s settled after owner cancellation: %w", id, parent.Err())
+		if err == nil && resp != nil && resp.Msg.GetStatus() == "stopped" {
+			break
 		}
-		<-ticker.C
+		slog.Warn("Device Control cancellation not yet settled, retaining fixture ownership", "execution_id", id, "error", err)
+		if code := connect.CodeOf(err); code == connect.CodePermissionDenied || code == connect.CodeUnauthenticated {
+			// Never repeat an authority denial. Wait for the actual owner to
+			// finish naturally before releasing its fixture.
+			result := c.joinExecution(cleanup, id, timeout)
+			return result, fmt.Errorf("browser execution %s finished after cancellation was denied (%v): %w", id, err, parent.Err())
+		}
+		<-time.After(retry)
+		retry = min(2*retry, 5*time.Second)
 	}
+	result := c.joinExecution(cleanup, id, timeout)
+	return result, fmt.Errorf("browser execution %s settled after owner cancellation: %w", id, parent.Err())
 }
 
-// workflowTimeout bounds an individual status/cleanup attachment. The BAS
+// workflowTimeout bounds an individual status/cleanup attachment. The Device Control
 // execution owner enforces authored workflow deadlines; an observation timeout
 // does not end its operation or permit another case to start.
-func workflowTimeout(definition map[string]any, fallback time.Duration) time.Duration {
-	settings, ok := definition["settings"].(map[string]any)
-	if !ok {
-		return fallback
-	}
-	raw, ok := settings["timeout_ms"]
-	if !ok {
-		return fallback
-	}
-	var millis int64
-	switch value := raw.(type) {
-	case float64:
-		millis = int64(value)
-	case int:
-		millis = int64(value)
-	case int64:
-		millis = value
-	}
+func workflowTimeout(definition *basworkflows.WorkflowDefinitionV2, fallback time.Duration) time.Duration {
+	millis := definition.GetSettings().GetTimeoutMs()
 	if millis <= 0 {
 		return fallback
 	}
@@ -287,46 +306,19 @@ func workflowTimeout(definition map[string]any, fallback time.Duration) time.Dur
 	return fallback
 }
 
-func applyRequestHeaders(dst http.Header, headers map[string]string) {
-	for key, value := range headers {
-		if strings.TrimSpace(key) != "" && strings.TrimSpace(value) != "" {
-			dst.Set(key, value)
-		}
-	}
-}
-
-func controlPlaneHeaders(headers map[string]string) map[string]string {
-	if len(headers) == 0 {
-		return nil
-	}
-	out := make(map[string]string, len(headers))
-	for key, value := range headers {
-		// These headers belong to the browser target, not BAS's control plane.
-		// In particular, never let a target's LocalSession overwrite or leak
-		// into the BAS client's own authentication transport.
-		if strings.EqualFold(strings.TrimSpace(key), "X-Vrooli-Test-Mode") || strings.EqualFold(strings.TrimSpace(key), "X-Vrooli-Test-Lease-ID") || strings.EqualFold(strings.TrimSpace(key), "Authorization") {
-			continue
-		}
-		out[key] = value
-	}
-	return out
-}
-
-func (c *ConnectClient) Timeline(ctx context.Context, executionID string, headers map[string]string) (*bastimeline.ExecutionTimeline, error) {
+func (c *ConnectClient) Timeline(ctx context.Context, executionID string) (*bastimeline.ExecutionTimeline, error) {
 	request := connect.NewRequest(&basapi.GetExecutionTimelineRequest{ExecutionId: executionID})
-	applyRequestHeaders(request.Header(), controlPlaneHeaders(headers))
 	resp, err := c.executions.GetExecutionTimeline(ctx, request)
 	if err != nil {
 		return nil, err
 	}
+	if executionID == "" || resp == nil || resp.Msg.GetExecutionId() != executionID {
+		return nil, fmt.Errorf("Device Control returned an unrelated execution timeline")
+	}
 	return resp.Msg, nil
 }
 
-func definitionToProto(definition map[string]any) (*basworkflows.WorkflowDefinitionV2, error) {
-	return workflows.DecodeBASDefinition(definition)
-}
-
-// validationArtifactProfile asks BAS to collect what proves a case passed or
+// validationArtifactProfile asks Device Control to collect what proves a case passed or
 // failed and skip the rest. A validation run needs assertions, extracted data,
 // and a frame at the point of failure; it does not need a full-viewport PNG of
 // every variable assignment, which is where most of a suite's wall-clock goes.
@@ -355,8 +347,13 @@ func parametersToProto(params Parameters) *basexecution.ExecutionParameters {
 	if len(params.Env) > 0 {
 		out.Env = anyMapToJSONValueMap(params.Env)
 	}
-	if len(params.ExtraHeaders) > 0 {
-		out.BrowserProfile = &basbase.BrowserProfile{ExtraHeaders: params.ExtraHeaders}
+	// Only the verified lease produces routing markers. Arbitrary headers
+	// (especially credentials) must never be installed on a browser context.
+	if id := strings.TrimSpace(params.RoutingLeaseID); id != "" {
+		out.BrowserProfile = &basbase.BrowserProfile{ExtraHeaders: map[string]string{
+			"X-Vrooli-Test-Mode":     "1",
+			"X-Vrooli-Test-Lease-ID": id,
+		}}
 	}
 	return out
 }

@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/vrooli/api-core/workflows"
 	"workflow-health/internal/execution"
-	"workflow-health/internal/workflows"
 )
 
 type catalogResponse struct {
@@ -28,7 +28,7 @@ type catalogJourney struct {
 }
 
 // CatalogHTTP exposes workflow-health's normalized provider catalog without
-// exposing BAS internals or asking downstream consumers to parse workflow
+// exposing Device Control internals or asking downstream consumers to parse workflow
 // files. It is read-only; execution remains on the durable provider contract.
 func (h *connectHandler) CatalogHTTP(w http.ResponseWriter, r *http.Request) {
 	scenario := strings.TrimSpace(r.URL.Query().Get("scenario"))

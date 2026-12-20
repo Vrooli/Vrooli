@@ -13,11 +13,11 @@ import (
 //
 // A skipped collector is never a runtime success. Static-only and unconfigured
 // execution paths therefore return an explicit not-evaluated observation. This
-// preserves the zero-BAS property of static validation while preventing maturity
+// preserves the offline behavior of static validation while preventing maturity
 // from treating an absent runtime group as a clean render.
 //
 // Code Facts is consulted only on the execution path, so a `--static-only`
-// validation makes zero calls to Code Facts or BAS.
+// validation makes zero calls to Code Facts or Device Control.
 func (h *connectHandler) runtimeFindings(ctx context.Context, scenario, scenarioDir string, staticOnly bool) []manifestvalidation.Finding {
 	if staticOnly {
 		return []manifestvalidation.Finding{{
@@ -34,7 +34,7 @@ func (h *connectHandler) runtimeFindings(ctx context.Context, scenario, scenario
 			Code:       "runtime_not_evaluated_unconfigured",
 			Location:   scenarioDir,
 			Message:    "runtime render was not evaluated because no runtime evidence collector is configured",
-			Suggestion: "Configure Browser Automation Studio runtime collection before treating runtime render maturity as complete.",
+			Suggestion: "Configure Device Control runtime collection before treating runtime render maturity as complete.",
 		}}
 	}
 	facts := h.describeFacts(ctx, scenario, scenarioDir)

@@ -50,6 +50,8 @@ type RoutingIsolation struct {
 	ResolveTarget     func(context.Context, string) (string, error)
 	NewClient         func(string) routingClient
 	NewDSN            func(string) (string, func(), error)
+	BeforeInstall     func(string, string, string) error
+	InstallRefused    func() error
 	RequiresFileRoots func(context.Context, string) (bool, error)
 	TTL               time.Duration
 	PrepareRestart    bool
@@ -77,12 +79,26 @@ type restartHandoffIdentity struct {
 	Artifact  string
 }
 
+// A target redirect cannot choose another tenant or receive the private DSN.
+func newLeaseClient(base string) routingClient {
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return routing_v1connect.NewRoutingServiceClient(client, base)
+}
+
 func NewRoutingIsolation() *RoutingIsolation {
 	return &RoutingIsolation{
-		ResolveTarget: discovery.ResolveScenarioURLDefault,
-		NewClient: func(base string) routingClient {
-			return routing_v1connect.NewRoutingServiceClient(http.DefaultClient, base)
+		ResolveTarget: func(ctx context.Context, scenario string) (string, error) {
+			base, err := discovery.ResolveScenarioURLDefault(ctx, scenario)
+			if err != nil {
+				return "", err
+			}
+			u, err := leasedOrigin(base)
+			if err != nil {
+				return "", err
+			}
+			return u.String(), nil
 		},
+		NewClient:         newLeaseClient,
 		NewDSN:            disposableSQLiteDSN,
 		RequiresFileRoots: storageHealthRequiresFileRoots,
 		TTL:               isolationLeaseTTL,
@@ -183,7 +199,7 @@ func (r *RoutingIsolation) Acquire(ctx context.Context, scenario, leaseID string
 		}
 		leaseCtx, cancel := context.WithCancel(context.Background())
 		lease := &routingLease{client: client, leaseID: leaseID, cleanup: func() { removeDisposableSQLiteDSNAt(r.TargetDBRoot, leaseID) }, cancel: cancel, healthDone: make(chan struct{}), restartTicket: checkpoint.Ticket, handoffPath: r.HandoffPath}
-		lease.evidence = IsolationEvidence{Installed: true, LeaseID: leaseID, RestartResumed: true}
+		lease.evidence = IsolationEvidence{targetOrigin: base, Installed: true, LeaseID: leaseID, RestartResumed: true}
 		go lease.heartbeat(leaseCtx, ttl)
 		return lease, nil
 	}
@@ -208,9 +224,21 @@ func (r *RoutingIsolation) Acquire(ctx context.Context, scenario, leaseID string
 			cleanup()
 			return nil, fmt.Errorf("waiting for target test pool: %w", err)
 		}
+		if r.BeforeInstall != nil {
+			if err := r.BeforeInstall(base, leaseID, dsn); err != nil {
+				cleanup()
+				return nil, fmt.Errorf("persist target lease recovery identity: %w", err)
+			}
+		}
 		installed, err = client.InstallTestPool(ctx, connect.NewRequest(&routingv1.InstallTestPoolRequest{Dsn: dsn, LeaseId: leaseID, LeaseTtlMs: ttl.Milliseconds()}))
 		if connect.CodeOf(err) != connect.CodeAlreadyExists {
 			break
+		}
+		if r.InstallRefused != nil {
+			if refusedErr := r.InstallRefused(); refusedErr != nil {
+				cleanup()
+				return nil, fmt.Errorf("persist target lease refusal: %w", refusedErr)
+			}
 		}
 		// This typed refusal proves our install was not applied. Never clear
 		// the active owner's lease, nor classify ordinary contention as failure.
@@ -240,10 +268,11 @@ func (r *RoutingIsolation) Acquire(ctx context.Context, scenario, leaseID string
 	lease := &routingLease{
 		client:          client,
 		leaseID:         leaseID,
+		dsn:             dsn,
 		cleanup:         cleanup,
 		cancel:          cancel,
 		healthDone:      make(chan struct{}),
-		evidence:        IsolationEvidence{Installed: true, LeaseID: leaseID, LeaseWaits: waits},
+		evidence:        IsolationEvidence{targetOrigin: base, Installed: true, LeaseID: leaseID, LeaseWaits: waits},
 		prepareRestart:  r.PrepareRestart,
 		handoffPath:     r.HandoffPath,
 		handoffIdentity: r.HandoffIdentity,
@@ -312,6 +341,7 @@ func filePersistenceClassification(resp *scenariovalidationv1.ValidateScenarioRe
 type routingLease struct {
 	client          routingClient
 	leaseID         string
+	dsn             string
 	cleanup         func()
 	cancel          context.CancelFunc
 	healthDone      chan struct{}

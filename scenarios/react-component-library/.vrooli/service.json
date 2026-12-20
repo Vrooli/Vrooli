@@ -232,7 +232,7 @@
         "degraded_behavior": "The library remains available with its built-in neutral brand; assigned brand metadata and brand-specific token previews are unavailable.",
         "startup_policy": "try_start"
       },
-      "browser-automation-studio": {
+      "device-control": {
         "type": "scenario",
         "enabled": true,
         "required": false,

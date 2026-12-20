@@ -32,7 +32,7 @@ func extractEventSubscriptionEdges(root string) ([]Edge, error) {
 			return walkErr
 		}
 		if d.IsDir() {
-			if skipBoundaryDir(d.Name()) || skipBoundaryPath(path) {
+			if skipBoundaryDir(path) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -450,7 +450,7 @@ func extractEventBroadcastEdges(root string) ([]Edge, error) {
 			return walkErr
 		}
 		if d.IsDir() {
-			if skipBoundaryDir(d.Name()) || skipBoundaryPath(path) {
+			if skipBoundaryDir(path) {
 				return filepath.SkipDir
 			}
 			return nil

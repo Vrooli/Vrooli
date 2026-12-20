@@ -403,7 +403,8 @@ func evalLazyChunkRecovery(ctx EvalContext) []Finding {
 			}
 			return nil
 		}
-		if ext := filepath.Ext(path); ext != ".ts" && ext != ".tsx" && ext != ".js" && ext != ".jsx" {
+		ext := filepath.Ext(path)
+		if ext != ".ts" && ext != ".tsx" && ext != ".js" && ext != ".jsx" {
 			return nil
 		}
 		raw, err := os.ReadFile(path)
@@ -450,7 +451,8 @@ func evalDangerousPatterns(ctx EvalContext) []Finding {
 			}
 			return nil
 		}
-		if ext := filepath.Ext(path); ext != ".ts" && ext != ".tsx" && ext != ".js" && ext != ".jsx" {
+		ext := filepath.Ext(path)
+		if ext != ".ts" && ext != ".tsx" && ext != ".js" && ext != ".jsx" {
 			return nil
 		}
 		raw, err := os.ReadFile(path)
@@ -459,11 +461,13 @@ func evalDangerousPatterns(ctx EvalContext) []Finding {
 		}
 		text := string(raw)
 		tokens, comments := scanTypeScript(text)
-		c := counts{
-			asAny:   countAnyAssertions(tokens),
-			asType:  countTypeAssertions(tokens),
-			ignore:  countBareTSSuppressions(comments),
-			nonNull: countNonNullAssertions(tokens),
+		c := counts{ignore: countBareTSSuppressions(comments)}
+		// JavaScript and JSX do not support TypeScript's `as` and postfix `!`
+		// assertion syntax. Treating JSX prose as code creates false positives.
+		if ext == ".ts" || ext == ".tsx" {
+			c.asAny = countAnyAssertions(tokens)
+			c.asType = countTypeAssertions(tokens)
+			c.nonNull = countNonNullAssertions(tokens)
 		}
 		c.total = c.asAny + c.asType + c.ignore + c.nonNull
 		if c.total > 0 {
@@ -1317,22 +1321,24 @@ func HasTSConfigProtectiveComments(content string) bool {
 
 func StripJSONCComments(input string) string {
 	var result strings.Builder
-	inString := false
+	var quote byte
 	for i := 0; i < len(input); {
 		ch := input[i]
-		if inString {
+		if quote != 0 {
 			result.WriteByte(ch)
 			if ch == '\\' && i+1 < len(input) {
 				i++
 				result.WriteByte(input[i])
-			} else if ch == '"' {
-				inString = false
+			} else if ch == quote {
+				quote = 0
 			}
 			i++
 			continue
 		}
-		if ch == '"' {
-			inString = true
+		// Flat ESLint configs are JavaScript, where single-quoted glob patterns
+		// commonly contain comment-like sequences such as "src/**/*".
+		if ch == '"' || ch == '\'' {
+			quote = ch
 			result.WriteByte(ch)
 			i++
 			continue

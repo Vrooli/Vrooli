@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"performance-health/internal/readiness"
@@ -140,6 +141,37 @@ func TestApplyPreservesSurroundingFormatting(t *testing.T) {
 	}
 	if !contains(after, "react-dom/profiling") || !contains(after, "keepNames") {
 		t.Fatal("profile-mode block was not injected")
+	}
+}
+
+func TestVite8ProfileFixUsesRolldownNamePreservation(t *testing.T) {
+	root := writeBareReactVite(t)
+	packagePath := filepath.Join(root, "ui", "package.json")
+	write(t, packagePath, strings.Replace(readFile(t, packagePath), `"^6.0.0"`, `"^8.4.1"`, 1))
+
+	svc := NewService()
+	changed, err := svc.Apply(root, []string{readiness.RuleViteProfileMode})
+	if err != nil {
+		t.Fatalf("Apply Vite profile mode: %v", err)
+	}
+	if len(changed) != 1 {
+		t.Fatalf("expected one Vite profile fix, got %d", len(changed))
+	}
+	config := readFile(t, filepath.Join(root, "ui", "vite.config.ts"))
+	if !contains(config, "rolldownOptions: { output: { keepNames: true } }") {
+		t.Fatalf("Vite 8 profile block must preserve names through Rolldown output: %s", config)
+	}
+	if contains(config, "esbuild: { keepNames: true }") {
+		t.Fatal("Vite 8 profile block must not set the ignored esbuild keepNames option")
+	}
+	result, err := readiness.NewService(stubFacts{root}).Validate(testCtx(), "vite8", "")
+	if err != nil {
+		t.Fatalf("Validate Vite 8 profile block: %v", err)
+	}
+	for _, finding := range result.Findings {
+		if finding.Code == readiness.RuleViteProfileMode {
+			t.Fatalf("Vite 8 profile block should satisfy readiness: %+v", finding)
+		}
 	}
 }
 

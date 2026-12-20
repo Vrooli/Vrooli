@@ -1,4 +1,4 @@
-import { Skeleton } from "./Skeleton";
+import { Skeleton } from "@vrooli/react-component-library/Skeleton/1";
 
 export function RouteSkeleton({ label }: { label?: string }) {
   return (

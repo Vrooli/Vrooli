@@ -38,7 +38,7 @@ func ExtractJavaBoundaryEdges(root string) ([]Edge, error) {
 			return walkErr
 		}
 		if entry.IsDir() {
-			if skipBoundaryDir(entry.Name()) || skipBoundaryPath(path) {
+			if skipBoundaryDir(path) {
 				return filepath.SkipDir
 			}
 			return nil

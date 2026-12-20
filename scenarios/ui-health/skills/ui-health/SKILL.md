@@ -50,7 +50,7 @@ Do not hand-audit UI conformance. Take a **photograph** with the provider; its f
 ui-health validate scenario {{TARGET}} --static-only --json
 
 # Full report INCLUDING the live runtime/render group (drives the UI through
-# browser-automation-studio over Connect). Auto-starts the target when needed.
+# device-control over Connect). Auto-starts the target when needed.
 # When BAS or the UI is unavailable the runtime checks report skipped, never failed.
 ui-health validate scenario {{TARGET}} --json
 

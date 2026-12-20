@@ -12,9 +12,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { Badge } from "../components/ui/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
-import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
@@ -213,7 +213,7 @@ export function DashboardPage() {
                   {health.data.readiness ? (
                     <Badge tone="success">{t(strings.pages.dashboard.apiStatus.ready)}</Badge>
                   ) : (
-                    <Badge tone="error">{t(strings.pages.dashboard.apiStatus.notReady)}</Badge>
+                    <Badge tone="danger">{t(strings.pages.dashboard.apiStatus.notReady)}</Badge>
                   )}
                 </DefRow>
                 <DefRow label={t(strings.pages.dashboard.apiStatus.indexedSurfaces)}>
@@ -270,11 +270,12 @@ export function DashboardPage() {
           {t(strings.pages.dashboard.activity.heading)}
         </h3>
         {activity.length === 0 ? (
-          <EmptyState
-            icon={Activity}
-            title={t(strings.pages.dashboard.activity.empty)}
-            data-testid={selectors.dashboard.activity.empty}
-          />
+          <div data-testid={selectors.dashboard.activity.empty}>
+            <EmptyState
+              icon={<Activity aria-hidden className="h-6 w-6" />}
+              title={t(strings.pages.dashboard.activity.empty)}
+            />
+          </div>
         ) : (
           <ol
             className="flex flex-col gap-2"
@@ -318,15 +319,15 @@ function ActivityRow({ item, index }: { item: ActivityItem; index: number }) {
           {r.passed ? (
             <Badge tone="success">{t(strings.pages.dashboard.activity.validationPassed)}</Badge>
           ) : (
-            <Badge tone="error">{t(strings.pages.dashboard.activity.validationFailed)}</Badge>
+            <Badge tone="danger">{t(strings.pages.dashboard.activity.validationFailed)}</Badge>
           )}
           {r.errors > 0 ? (
-            <Badge tone="error">
+            <Badge tone="danger">
               {t(strings.pages.dashboard.activity.errorsLabel, { count: r.errors })}
             </Badge>
           ) : null}
           {r.warnings > 0 ? (
-            <Badge tone="warn">
+            <Badge tone="warning">
               {t(strings.pages.dashboard.activity.warningsLabel, { count: r.warnings })}
             </Badge>
           ) : null}

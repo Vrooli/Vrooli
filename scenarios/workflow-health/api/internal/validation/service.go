@@ -2,7 +2,6 @@ package validation
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"workflow-health/internal/workflows"
+	"github.com/vrooli/api-core/workflows"
 )
 
 type Engine struct {
@@ -20,28 +19,38 @@ type Engine struct {
 
 var setupScenarioSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
-// ScanTestSetupCatalog resolves one scenario and scans only its authored BAS
+// ScanSearchCatalog resolves one scenario and scans only its authored Device Control
 // and requirements roots. It skips readiness and execution evaluation.
-func (e *Engine) ScanTestSetupCatalog(_ context.Context, scenario string) (*workflows.ScenarioWorkflowCatalog, error) {
-	scenario = strings.TrimSpace(scenario)
-	if !setupScenarioSlug.MatchString(scenario) {
+func (e *Engine) ScanSearchCatalog(ctx context.Context, scenario, path string) (*workflows.ScenarioWorkflowCatalog, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	scenario, path = strings.TrimSpace(scenario), strings.TrimSpace(path)
+	if path == "" && !setupScenarioSlug.MatchString(scenario) {
 		return nil, fmt.Errorf("scenario must be one valid scenario slug")
 	}
-	target, err := resolveTarget(scenario, "")
+	target, err := resolveTarget(scenario, path)
 	if err != nil {
 		return nil, err
 	}
-	realTarget, err := filepath.EvalSymlinks(target)
-	if err != nil {
+	if path == "" {
+		// A named scenario must stay under the resolved repository root.
+		root, err := filepath.EvalSymlinks(filepath.Dir(target))
+		if err != nil {
+			return nil, err
+		}
+		target, err = filepath.EvalSymlinks(target)
+		if err != nil {
+			return nil, err
+		}
+		if target != filepath.Join(root, scenario) {
+			return nil, fmt.Errorf("scenario resolves outside the repository scenarios directory")
+		}
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if filepath.Base(realTarget) != scenario || filepath.Base(filepath.Dir(realTarget)) != "scenarios" {
-		return nil, fmt.Errorf("scenario resolves outside the repository scenarios directory")
-	}
-	if err := workflows.CheckTestSetupBudget(realTarget); err != nil {
-		return nil, err
-	}
-	return workflows.ScanScenario(realTarget)
+	return workflows.ScanScenario(target)
 }
 
 func NewEngine() *Engine {
@@ -54,7 +63,7 @@ func (e *Engine) ValidateScenario(ctx context.Context, scenario, path string) (R
 	if err != nil {
 		return Report{}, err
 	}
-	catalog, err := workflows.ScanScenario(target)
+	catalog, checks, err := workflows.ScanForValidation(target)
 	if err != nil {
 		return Report{}, err
 	}
@@ -63,7 +72,7 @@ func (e *Engine) ValidateScenario(ctx context.Context, scenario, path string) (R
 		TargetPath: target,
 		Catalog:    catalog,
 	}
-	report.Findings = e.evaluate(ctx, target, catalog)
+	report.Findings = e.evaluate(ctx, target, catalog, checks)
 	sortFindings(report.Findings)
 	return report, nil
 }
@@ -104,15 +113,15 @@ func resolveTarget(scenario, path string) (string, error) {
 	return "", fmt.Errorf("scenario %q not found", scenario)
 }
 
-func (e *Engine) evaluate(ctx context.Context, target string, catalog *workflows.ScenarioWorkflowCatalog) []Finding {
+func (e *Engine) evaluate(ctx context.Context, target string, catalog *workflows.ScenarioWorkflowCatalog, checks map[string]workflows.AuthoredChecks) []Finding {
 	var findings []Finding
 	if len(catalog.Assets) == 0 {
-		findings = append(findings, finding(CodeSurfaceAbsent, "", "", "No BAS workflow assets were discovered.", false))
+		findings = append(findings, finding(CodeSurfaceAbsent, "", "", "No browser workflow assets were discovered.", false))
 		return findings
 	}
 
 	if !catalog.Registry.Exists && len(catalog.Cases) > 0 {
-		findings = append(findings, finding(CodeRegistryMissing, "bas/registry.json", "", "BAS case registry is missing.", true))
+		findings = append(findings, finding(CodeRegistryMissing, "bas/registry.json", "", "browser case registry is missing.", true))
 	}
 	registryPaths := make(map[string]struct{}, len(catalog.Registry.Entries))
 	for _, entry := range catalog.Registry.Entries {
@@ -147,8 +156,9 @@ func (e *Engine) evaluate(ctx context.Context, target string, catalog *workflows
 		if asset.Type == workflows.AssetTypeSeed || asset.Type == workflows.AssetTypeRegistryOnly {
 			continue
 		}
-		findings = append(findings, e.evaluateAsset(target, asset, assetPaths, profile)...)
+		findings = append(findings, e.evaluateAsset(checks[asset.Path], asset, assetPaths, profile)...)
 	}
+	assessments := catalog.ObserverAssessments()
 	// An observer label is a safety classification, not an assertion of intent.
 	// Resolve referenced flows/actions as well so an observer case cannot hide a
 	// write behind a subflow boundary.
@@ -156,7 +166,7 @@ func (e *Engine) evaluate(ctx context.Context, target string, catalog *workflows
 		if asset.Type == workflows.AssetTypeSeed || asset.Type == workflows.AssetTypeRegistryOnly || asset.ExecutionMode != "observer" || asset.ParseError != "" {
 			continue
 		}
-		if nodes := observerUnsafeNodes(target, asset, catalog); len(nodes) > 0 {
+		if nodes := assessments[asset.Path].UnsafeNodes; len(nodes) > 0 {
 			findings = append(findings, finding(CodeObserverContentUnsafe, asset.Path, asset.ID, fmt.Sprintf("Observer workflow contains non-read-only action node(s): %s.", strings.Join(nodes, ", ")), true))
 		}
 	}
@@ -173,104 +183,23 @@ func (e *Engine) evaluate(ctx context.Context, target string, catalog *workflows
 	return findings
 }
 
-var observerActionAllowlist = map[string]struct{}{
-	"ACTION_TYPE_NAVIGATE":   {},
-	"ACTION_TYPE_SCREENSHOT": {},
-	"ACTION_TYPE_ASSERT":     {},
-	"ACTION_TYPE_EXTRACT":    {},
-	"ACTION_TYPE_WAIT":       {},
-}
-
-// observerUnsafeNodes returns node IDs whose BAS actions can alter state. It
-// follows cataloged dependencies, which is necessary because a case may invoke
-// a mutating action indirectly through one or more flows.
-func observerUnsafeNodes(root string, asset workflows.WorkflowAsset, catalog *workflows.ScenarioWorkflowCatalog) []string {
-	byPath := make(map[string]workflows.WorkflowAsset, len(catalog.Assets))
-	for _, candidate := range catalog.Assets {
-		byPath[candidate.Path] = candidate
-	}
-	seen := make(map[string]bool)
-	var unsafe []string
-	var visit func(workflows.WorkflowAsset)
-	visit = func(current workflows.WorkflowAsset) {
-		if seen[current.Path] {
-			return
-		}
-		seen[current.Path] = true
-		unsafe = append(unsafe, observerUnsafeNodesInFile(root, current)...)
-		for _, dependency := range current.Dependencies {
-			path := "bas/" + strings.TrimPrefix(filepath.ToSlash(dependency.ToPath), "bas/")
-			if child, ok := byPath[path]; ok {
-				visit(child)
-			}
-		}
-	}
-	visit(asset)
-	sort.Strings(unsafe)
-	return unsafe
-}
-
-func observerUnsafeNodesInFile(root string, asset workflows.WorkflowAsset) []string {
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(asset.Path)))
-	if err != nil {
-		return nil
-	}
-	var authored map[string]any
-	if json.Unmarshal(data, &authored) != nil {
-		return nil
-	}
-	document, err := workflows.ResolveBASDocument(authored)
-	if err != nil {
-		return nil
-	}
-	definition, err := json.Marshal(document.Definition)
-	if err != nil {
-		return nil
-	}
-	var doc struct {
-		Nodes []struct {
-			ID     string `json:"id"`
-			Action struct {
-				Type string `json:"type"`
-			} `json:"action"`
-		} `json:"nodes"`
-	}
-	if json.Unmarshal(definition, &doc) != nil {
-		return nil
-	}
-	unsafe := make([]string, 0)
-	for _, node := range doc.Nodes {
-		if _, ok := observerActionAllowlist[node.Action.Type]; !ok {
-			unsafe = append(unsafe, fmt.Sprintf("%s (%s)", firstNonEmptyNodeID(node.ID), node.Action.Type))
-		}
-	}
-	return unsafe
-}
-
-func firstNonEmptyNodeID(id string) string {
-	if strings.TrimSpace(id) == "" {
-		return "<unnamed>"
-	}
-	return id
-}
-
 func hasExperienceDirectory(target string) bool {
 	info, err := os.Stat(filepath.Join(target, "experience"))
 	return err == nil && info.IsDir()
 }
 
-func (e *Engine) evaluateAsset(target string, asset workflows.WorkflowAsset, assetPaths map[string]struct{}, profile *readinessProfile) []Finding {
+func (e *Engine) evaluateAsset(check workflows.AuthoredChecks, asset workflows.WorkflowAsset, assetPaths map[string]struct{}, profile *readinessProfile) []Finding {
 	var findings []Finding
 	if asset.ParseError != "" {
 		findings = append(findings, finding(CodeParseError, asset.Path, asset.ID, asset.ParseError, false))
 		return findings
 	}
-	if err := validateBASSchema(target, asset); err != nil {
-		findings = append(findings, finding(CodeSchemaInvalid, asset.Path, asset.ID, err.Error(), false))
+	if err := check.SchemaError; err != nil {
+		findings = append(findings, finding(CodeSchemaInvalid, asset.Path, asset.ID, "Device Control WorkflowDefinitionV2 schema is invalid: "+err.Error(), false))
 		return findings
 	}
 	if len(asset.EnvelopeUnknownFields) > 0 {
-		findings = append(findings, finding(CodeEnvelopeUnknownField, asset.Path, asset.ID, fmt.Sprintf("BAS persistence envelope contains fields Workflow Health does not interpret: %s. They are retained for BAS compatibility and do not affect validation of flow_definition.", strings.Join(asset.EnvelopeUnknownFields, ", ")), false))
+		findings = append(findings, finding(CodeEnvelopeUnknownField, asset.Path, asset.ID, fmt.Sprintf("Device Control persistence envelope contains fields Workflow Health does not interpret: %s. They are retained for Device Control compatibility and do not affect validation of flow_definition.", strings.Join(asset.EnvelopeUnknownFields, ", ")), false))
 	}
 	if asset.Name == "" || asset.Description == "" {
 		findings = append(findings, finding(CodeMetadataIncomplete, asset.Path, asset.ID, "Workflow metadata must include name and description.", true))
@@ -292,30 +221,19 @@ func (e *Engine) evaluateAsset(target string, asset workflows.WorkflowAsset, ass
 	if !validExecutionMode(asset.ExecutionMode) {
 		findings = append(findings, finding(CodeExecutionModeInvalid, asset.Path, asset.ID, "Workflow execution_mode must be observer, mutating, or destructive.", true))
 	}
-	if hasLegacyReset(target, asset.Path) {
+	if check.LegacyReset {
 		findings = append(findings, finding(CodeResetLegacy, asset.Path, asset.ID, "Legacy reset value database must be normalized to full.", true))
 	}
-	if asset.Safety.Mutating && !hasExplicitConfirmation(target, asset.Path) {
+	if asset.Safety.Mutating && !check.ExplicitConfirmation {
 		findings = append(findings, finding(CodeMutatingSafety, asset.Path, asset.ID, "Mutating workflows must declare requires_confirmation=true.", false))
 	}
-	if asset.Safety.Mutating && !hasRoutedIsolation(target, asset.Path) {
+	if asset.Safety.Mutating && !check.RoutedIsolation {
 		findings = append(findings, finding(CodeMutatingSafety, asset.Path, asset.ID, "Mutating workflows must declare routed_isolation=true before execution.", false))
 	}
 	if asset.Safety.Mutating && asset.Reset == "full" && !hasSeedDependency(asset) {
 		findings = append(findings, finding(CodeSeedMissing, asset.Path, asset.ID, "Full-reset mutating workflows must declare a seed or fixture dependency.", false))
 	}
 	return findings
-}
-
-func validateBASSchema(target string, asset workflows.WorkflowAsset) error {
-	data, err := os.ReadFile(filepath.Join(target, filepath.FromSlash(asset.Path)))
-	if err != nil {
-		return fmt.Errorf("read authored workflow for BAS schema validation: %w", err)
-	}
-	if _, err := workflows.DecodeBASDefinitionJSON(data); err != nil {
-		return fmt.Errorf("BAS WorkflowDefinitionV2 schema is invalid: %w", err)
-	}
-	return nil
 }
 
 // isAuthoredExperienceBinding permits the exact runtime binding declared by an
@@ -382,9 +300,9 @@ func titleForCode(code string) string {
 	case CodeParseError:
 		return "Workflow JSON parse error"
 	case CodeSchemaInvalid:
-		return "Workflow does not match the BAS schema"
+		return "Workflow does not match the browser schema"
 	case CodeEnvelopeUnknownField:
-		return "BAS envelope field not interpreted"
+		return "browser envelope field not interpreted"
 	case CodeMetadataIncomplete:
 		return "Workflow metadata incomplete"
 	case CodeRequirementUnlinked:
@@ -425,9 +343,9 @@ func remediationForCode(code string) string {
 	case CodeRegistryMissing, CodeRegistryStale:
 		return "Regenerate bas/registry.json from cataloged validation cases."
 	case CodeSchemaInvalid:
-		return "For a persisted BAS workflow, keep catalog metadata in the outer envelope and make flow_definition a valid WorkflowDefinitionV2. For a bare workflow, make the document itself a valid WorkflowDefinitionV2."
+		return "For a persisted browser workflow, keep catalog metadata in the outer envelope and make flow_definition a valid WorkflowDefinitionV2. For a bare workflow, make the document itself a valid WorkflowDefinitionV2."
 	case CodeEnvelopeUnknownField:
-		return "No change is required unless Workflow Health needs to enforce one of these envelope fields; the nested flow_definition remains the executable BAS workflow."
+		return "No change is required unless Workflow Health needs to enforce one of these envelope fields; the nested flow_definition remains the executable browser workflow."
 	case CodeMetadataIncomplete:
 		return "Add workflow metadata name and description."
 	case CodeExecutionModeInvalid:
@@ -445,7 +363,7 @@ func remediationForCode(code string) string {
 	case CodeExecutionRefused:
 		return "Confirm mutating execution only after routed isolation proof is present."
 	case CodeExecutionFailed:
-		return "Inspect BAS validation, execution output, and workflow artifacts."
+		return "Inspect browser validation, execution output, and workflow artifacts."
 	case CodeExperienceUnavailable:
 		return "Start Experience Manager or repair the adopted experience contract before enforcing workflow coverage."
 	case CodeExperienceRouteMissing:

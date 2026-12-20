@@ -8,6 +8,7 @@ import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
 import { fleetClient } from "../../api/fleet";
 import { severityChipClass } from "./severity";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const FLEET_QUERY_KEY = ["fleet-scan"] as const;
 
@@ -222,7 +223,7 @@ function RuleConformanceCard({
         </p>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
+          <Table mode="semantic" className="w-full border-collapse text-sm">
             <thead>
               <tr className="text-xs uppercase tracking-wide text-app-muted-foreground">
                 <th scope="col" className="px-2 py-1 text-start font-medium">
@@ -268,7 +269,7 @@ function RuleConformanceCard({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </section>
@@ -320,7 +321,7 @@ function ScenarioOffendersTable({
         {t(strings.fleet.scenarios.title)}
       </h4>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
+        <Table mode="semantic" className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-xs uppercase tracking-wide text-app-muted-foreground">
               <th scope="col" className="px-2 py-1 text-start font-medium">
@@ -416,7 +417,7 @@ function ScenarioOffendersTable({
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
     </section>
   );

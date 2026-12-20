@@ -50,11 +50,28 @@ func (h *handlers) compareArtifacts(ctx cliapp.RunContext) error {
 		return cliapp.WrapAPIError("visual compare-artifacts", err, nil)
 	}
 	lines := make([]string, 0, len(resp.Msg.GetDeltas()))
+	compared := 0
 	for _, d := range resp.Msg.GetDeltas() {
-		lines = append(lines, fmt.Sprintf("%s %s changed=%.4f", d.GetPage(), d.GetStatus(), d.GetChangedFraction()))
+		line := fmt.Sprintf("%s %s", d.GetPage(), d.GetStatus())
+		switch d.GetStatus() {
+		case "changed", "identical":
+			compared++
+			line += fmt.Sprintf(" changed=%.4f", d.GetChangedFraction())
+		case "added":
+			line += " (no baseline capture)"
+		case "removed":
+			line += " (no candidate capture)"
+		case "pixels-unavailable":
+			line += " (missing or unreadable screenshot)"
+		}
+		lines = append(lines, line)
+	}
+	summary := fmt.Sprintf("Compared pixels for %d of %d requested visual pair(s).", compared, len(lines))
+	if compared == 0 {
+		summary = "No pixel comparisons completed. Supply matching views with readable screenshots."
 	}
 	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Compared %d visual artifact(s).", len(resp.Msg.GetDeltas()))},
+		Summary:        []string{summary, "Pixel deltas describe visual change. Review the served task and contract evidence separately."},
 		ResultsHeading: "Deltas",
 		Results:        lines,
 	})

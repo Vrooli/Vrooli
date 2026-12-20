@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/vrooli/api-core/workflows"
 )
 
 func TestBuilderBuild(t *testing.T) {
@@ -471,7 +473,8 @@ func TestBuilderCollectRequirementValidations(t *testing.T) {
 			{
 				"id": "REQ-001",
 				"validation": [
-					{"ref": "bas/cases/a.json"},
+					"a separate validation note",
+                    {"ref": "bas/cases/a.json"},
 					{"ref": "test/unit/test.go"}
 				]
 			},
@@ -488,10 +491,9 @@ func TestBuilderCollectRequirementValidations(t *testing.T) {
 		t.Fatalf("failed to write module: %v", err)
 	}
 
-	builder := NewBuilder(tempDir)
-	result, err := builder.collectRequirementValidations(requirementsDir)
+	result, err := workflows.RequirementReferences(tempDir)
 	if err != nil {
-		t.Fatalf("collectRequirementValidations failed: %v", err)
+		t.Fatalf("RequirementReferences failed: %v", err)
 	}
 
 	// Check a.json has both requirements

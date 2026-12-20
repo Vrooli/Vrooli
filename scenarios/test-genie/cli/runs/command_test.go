@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliutil"
 
 	runspb "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/runs"
@@ -19,6 +20,7 @@ import (
 type fakeClient struct {
 	runs_v1connect.RunsServiceClient
 	list      *runspb.ListRunsResponse
+	listReq   *runspb.ListRunsRequest
 	compare   *runspb.CompareRunsResponse
 	freshness *runspb.CheckFreshnessResponse
 	// freshnessFn, when set, overrides the canned freshness response with a
@@ -26,7 +28,8 @@ type fakeClient struct {
 	freshnessFn func(scenario string) (*runspb.CheckFreshnessResponse, error)
 }
 
-func (f *fakeClient) ListRuns(context.Context, *connect.Request[runspb.ListRunsRequest]) (*connect.Response[runspb.ListRunsResponse], error) {
+func (f *fakeClient) ListRuns(_ context.Context, req *connect.Request[runspb.ListRunsRequest]) (*connect.Response[runspb.ListRunsResponse], error) {
+	f.listReq = req.Msg
 	return connect.NewResponse(f.list), nil
 }
 
@@ -90,6 +93,57 @@ func TestRunsListHumanOutput(t *testing.T) {
 	}
 	if !strings.Contains(out, "[pinned]") {
 		t.Errorf("expected pinned marker: %q", out)
+	}
+}
+
+func TestRunsListContinuesBoundedSnapshotPages(t *testing.T) {
+	fc := &fakeClient{list: &runspb.ListRunsResponse{
+		Runs:       []*runspb.RunInfo{{RunId: "r2", Status: "failed"}},
+		NextCursor: "r2", SnapshotFingerprint: "snapshot-1",
+	}}
+	withFakeClient(t, fc)
+	var buf bytes.Buffer
+	if err := runList(nil, []string{
+		"--scenario", "demo", "--status", "failed", "--page-size", "100",
+		"--cursor", "r1", "--snapshot-fingerprint", "snapshot-1",
+	}, &buf); err != nil {
+		t.Fatalf("runList: %v", err)
+	}
+	if fc.listReq.GetPageSize() != 100 || fc.listReq.GetCursor() != "r1" || fc.listReq.GetSnapshotFingerprint() != "snapshot-1" {
+		t.Fatalf("request pagination = %+v", fc.listReq)
+	}
+	if !strings.Contains(buf.String(), "Next page: test-genie runs list --scenario demo --status failed --page-size 100 --cursor r2 --snapshot-fingerprint snapshot-1") {
+		t.Fatalf("human output omitted the resumable page command: %q", buf.String())
+	}
+}
+
+func TestManifestRunsListBindsSnapshotPagination(t *testing.T) {
+	fc := &fakeClient{list: &runspb.ListRunsResponse{
+		Runs:       []*runspb.RunInfo{{RunId: "r2", Status: "failed"}},
+		NextCursor: "r2", SnapshotFingerprint: "snapshot-1",
+	}}
+	withFakeClient(t, fc)
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{
+		{Name: "scenario"}, {Name: "status"}, {Name: "limit"}, {Name: "page-size"},
+		{Name: "cursor"}, {Name: "snapshot-fingerprint"},
+	}}
+	ctx, err := cliapp.NewTestRunContextFromArgs(schema, []string{
+		"--scenario", "demo", "--status", "failed", "--page-size", "100",
+		"--cursor", "r1", "--snapshot-fingerprint", "snapshot-1",
+	}, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("parse manifest run context: %v", err)
+	}
+	response, err := listRunsCall(nil)(ctx)
+	if err != nil {
+		t.Fatalf("listRunsCall: %v", err)
+	}
+	if fc.listReq.GetPageSize() != 100 || fc.listReq.GetCursor() != "r1" || fc.listReq.GetSnapshotFingerprint() != "snapshot-1" {
+		t.Fatalf("manifest request pagination = %+v", fc.listReq)
+	}
+	report := listRunsReport(ctx, response)
+	if len(report.Summary) < 2 || !strings.Contains(report.Summary[1], "--cursor r2 --snapshot-fingerprint snapshot-1") {
+		t.Fatalf("manifest report omitted continuation metadata: %v", report.Summary)
 	}
 }
 

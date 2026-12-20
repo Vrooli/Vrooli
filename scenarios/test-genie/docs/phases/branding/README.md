@@ -40,8 +40,8 @@ Each finding caps its capability at the named rung; only ERROR severities fail t
 | `no-template-residue` / `referenced-assets-exist` / `svg-asset-safety` | brand_assets | L2 | WARNING | No |
 | `wcag-aa-contrast` | accessibility_application | L1 | WARNING | No |
 | `dark-mode-contrast` / `color-scheme-declared` / `reduced-motion-support` | accessibility_application | L2 | WARNING / INFO | No |
-| `theme-color-present` / `standalone-capable` | install_surface | L1 | WARNING / INFO | No |
-| `manifest-completeness` / `ios-statusbar-safe-area` | install_surface | L2 | WARNING | No |
+| `theme-color-present` / `standalone-capable` | install_surface | L1 | WARNING / ERROR for linked apps | On launch errors |
+| `manifest-completeness` / `ios-statusbar-safe-area` | install_surface | L2 | ERROR for invalid display or translucent header, otherwise WARNING | On launch errors |
 | `open-graph` / `twitter-card` | share_and_product_surfaces | L1 | WARNING / INFO | No |
 
 The full rule inventory (all 29 codes with per-surface applicability and auto-fix status) is the table in [Rules](#rules) below.
@@ -52,7 +52,7 @@ The full rule inventory (all 29 codes with per-surface applicability and auto-fi
 - **Visual system (`has-color-system`, `has-typography`, `custom-font-loaded`)** → declare the canonical color tokens in `ui/src/design-tokens.css` (a baseline set is auto-created when none exists), then add heading/body font tokens. Font selection and self-hosting are design choices left manual.
 - **Brand assets (`has-logo`, `has-favicon`, `no-template-residue`, `asset-validity`, `referenced-assets-exist`, `svg-asset-safety`, `apple-touch-icon`, `public-asset-convention`)** → ship a real logo and favicon, remove Vite scaffold residue (auto), repair dangling references, and relocate public assets under `/public/` (auto). Image transforms and SVG sanitizing stay manual.
 - **Accessibility (`wcag-aa-contrast`, `dark-mode-contrast`, `color-scheme-declared`, `reduced-motion-support`, `brand-markers-applied`)** → re-balance palettes to pass AA in both schemes (manual design judgment); declare `color-scheme` and a `prefers-reduced-motion` block (auto); apply the brand via the apply domain.
-- **Install surface (`theme-color-*`, `standalone-capable`, `ios-statusbar-safe-area`, `manifest-completeness`)** → inject theme-color, standalone metas, safe-area handling, and fill scalar manifest fields (all auto); icons need a logo and stay guidance-only.
+- **Install surface (`theme-color-*`, `standalone-capable`, `ios-statusbar-safe-area`, `manifest-completeness`)** → inject theme-color, standalone metas, default iOS status bar, and fill scalar manifest fields (all auto); icons need a logo and stay guidance-only.
 - **Share / product (`open-graph`, `twitter-card`, `social-preview-image`, `cli-branding`, `api-branding`)** → derive OG/Twitter metadata from identity (auto); author a branded 1200×630 preview image and user-facing CLI/API copy (manual).
 
 ## How to verify
@@ -108,9 +108,9 @@ positives. The branding maturity ladder (L0–L6) evaluates, per scenario:
 | `no-template-residue` | ui | no Vite scaffold favicon/title or lorem-ipsum copy | warning | yes (Vite favicon/title; lorem is manual) |
 | `asset-validity` | ui | referenced icons non-empty, apple-touch-icon opaque, maskable icon declared | warning | no (image transform) |
 | `theme-color-present` | ui | a `<meta theme-color>` exists (+ dark media variant when dark ships) | warning | yes (inject; dark variant guidance-only) |
-| `standalone-capable` | ui | both `mobile-web-app-capable` + `apple-mobile-web-app-capable` are set | info | yes (inject metas) |
-| `ios-statusbar-safe-area` | ui | translucent status bar pairs with `viewport-fit=cover` + `env(safe-area-inset-*)` | warning | yes (inject cover + safe-area token) |
-| `manifest-completeness` | ui | manifest declares name/icons(192/512+maskable)/colors/display/start_url/id | warning | yes (scalars; icons need a logo) |
+| `standalone-capable` | ui | both `mobile-web-app-capable` + `apple-mobile-web-app-capable` equal yes | error for manifest-linked apps, otherwise info | yes (set metas) |
+| `ios-statusbar-safe-area` | ui | reject translucent status bars even with safe-area CSS | error | yes (set default) |
+| `manifest-completeness` | ui | manifest declares name/icons(192/512+maskable)/colors/display/start_url | error for missing or invalid display in an existing manifest, otherwise warning | yes (scalars; icons need a logo) |
 | `open-graph` | ui | `og:type/title/description/site_name` present | warning | yes (derive from identity) |
 | `twitter-card` | ui | `twitter:card/title/description` present | info | yes (derive from identity) |
 | `cli-branding` | cli | the CLI manifest surfaces the display name | info | no (human-facing copy) |
@@ -152,3 +152,7 @@ its PNG/ICO/ICNS targets requires rasterizing the composed SVG through
 image-tools, and validation fixers are filesystem-deterministic by contract, so
 the honest one-command remediation is `brand-manager apply run --brand-id <brand>
 --scenario <scenario> --elements icons` (the addressing carried in the finding).
+
+### Verify an iPhone Home Screen launch
+
+Check the served manifest and launch page. Use Safari’s Add to Home Screen with **Open as Web App** enabled. Launch from that icon and confirm standalone mode (`navigator.standalone` or `matchMedia("(display-mode: standalone)").matches`), no Safari toolbar, a sharp header and usable controls with a sheet open. A Safari tab with a sharp header fails this check. Test a fresh icon alongside an older installation because launch settings can persist. Preserve existing app data. A page cannot force the installation toggle or remove Safari controls.

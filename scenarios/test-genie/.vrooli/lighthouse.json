@@ -28,7 +28,7 @@
         "formFactor": "desktop"
       }
     },
-    "chrome_flags": ["--headless", "--no-sandbox"],
+    "chrome_flags": ["--headless"],
     "timeout_ms": 90000
   }
 }

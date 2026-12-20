@@ -26,7 +26,7 @@ This document tracks the intentional seams that let Test Genie evolve without fo
 
 - Package: `cli/internal/playbookregistry`
 - Surface: `Builder.Build()` and `Loader.Load()`
-- Why it exists: BAS workflow files are authoring inputs; `bas/registry.json` is the execution contract. Registry normalization is where legacy labels, execution-mode hints, ordering, fixtures, and requirements become one stable manifest.
+- Why it exists: browser workflow files are authoring inputs; `bas/registry.json` is the execution contract. Registry normalization is where legacy labels, execution-mode hints, ordering, fixtures, and requirements become one stable manifest.
 
 ### Legacy workflow execution mode
 

@@ -5,10 +5,10 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Badge } from "../../components/ui/badge";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
 import { SeverityBadge } from "../../components/SeverityBadge";
 import { useListFixtures, useValidateFixture } from "./controllers/useFixtures";
 
@@ -51,7 +51,7 @@ export function FixturesTab() {
         </div>
       ) : list.data.fixtures.length === 0 ? (
         <div data-testid={selectors.features.fixtures.empty}>
-          <EmptyState title={t(strings.fixtures.empty)} />
+          <EmptyState title={t(strings.fixtures.empty)} density="compact" />
         </div>
       ) : (
         <ul data-testid={selectors.features.fixtures.list} className="flex flex-col gap-2">
@@ -66,7 +66,7 @@ export function FixturesTab() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-sm text-app-foreground">{fixture.name}</span>
                   <span className="font-mono text-xs text-app-muted-foreground">{fixture.path}</span>
-                  <Badge variant={fixture.hasExpected ? "success" : "warning"}>
+                  <Badge tone={fixture.hasExpected ? "success" : "warning"}>
                     {fixture.hasExpected
                       ? t(strings.fixtures.hasExpected)
                       : t(strings.fixtures.noExpected)}

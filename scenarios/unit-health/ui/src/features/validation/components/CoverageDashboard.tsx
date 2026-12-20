@@ -5,6 +5,7 @@ import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { Panel, Pill } from "./shared";
 import { shortPath, statusToneClass } from "./tone";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /**
  * CoverageDashboard groups coverage targets by surface, showing a per-surface
@@ -49,7 +50,7 @@ export function CoverageDashboard({ coverage }: { coverage: CoverageTarget[] }) 
                   </span>
                 </div>
                 <div className="mt-2 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                  <Table mode="semantic" className="w-full text-left text-sm">
                     <thead className="text-xs uppercase text-app-muted-foreground">
                       <tr>
                         <th className="py-1 pr-3">{t(strings.validation.colFile)}</th>
@@ -78,7 +79,7 @@ export function CoverageDashboard({ coverage }: { coverage: CoverageTarget[] }) 
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
               </div>
             );

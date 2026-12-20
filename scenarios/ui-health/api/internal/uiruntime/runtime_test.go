@@ -59,8 +59,8 @@ func TestRankUXFindingsRemovesLocalRankWhenConfidenceIsMissing(t *testing.T) {
 	}
 }
 
-// fakeBAS is a basRunner double returning a canned result or an unavailability error.
-type fakeBAS struct {
+// fakeBrowser is a browserRunner double returning a canned result or an unavailability error.
+type fakeBrowser struct {
 	mu        sync.Mutex
 	res       *runResult
 	err       error
@@ -70,7 +70,7 @@ type fakeBAS struct {
 	maxActive int
 }
 
-func (f *fakeBAS) Run(ctx context.Context, def map[string]any) (*runResult, error) {
+func (f *fakeBrowser) Run(ctx context.Context, def map[string]any) (*runResult, error) {
 	f.mu.Lock()
 	f.defs = append(f.defs, def)
 	f.active++
@@ -90,15 +90,15 @@ func (f *fakeBAS) Run(ctx context.Context, def map[string]any) (*runResult, erro
 	return f.res, f.err
 }
 
-func newRunner(uiURL string, uiErr error, bas basRunner) *Runner {
+func newRunner(uiURL string, uiErr error, browser browserRunner) *Runner {
 	return &Runner{
-		bas:       bas,
+		browser:   browser,
 		resolveUI: func(context.Context, string) (string, error) { return uiURL, uiErr },
 	}
 }
 
-func newRunnerWithTimeout(uiURL string, uiErr error, bas basRunner, timeout time.Duration) *Runner {
-	r := newRunner(uiURL, uiErr, bas)
+func newRunnerWithTimeout(uiURL string, uiErr error, browser browserRunner, timeout time.Duration) *Runner {
+	r := newRunner(uiURL, uiErr, browser)
 	r.runtimeTimeout = timeout
 	return r
 }
@@ -121,7 +121,7 @@ func findingForCode(finds []manifestvalidation.Finding, code string) (manifestva
 }
 
 func TestCheckSkipsWhenUIUnavailable(t *testing.T) {
-	r := newRunner("", errors.New("port not allocated"), &fakeBAS{})
+	r := newRunner("", errors.New("port not allocated"), &fakeBrowser{})
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	if len(finds) != 1 || finds[0].Code != "runtime_skipped_ui_unavailable" {
 		t.Fatalf("want single runtime_skipped_ui_unavailable, got %v", codes(finds))
@@ -131,59 +131,59 @@ func TestCheckSkipsWhenUIUnavailable(t *testing.T) {
 	}
 }
 
-func TestCheckSkipsWhenBASUnavailable(t *testing.T) {
-	r := newRunner("http://localhost:5173", nil, &fakeBAS{err: errBASUnavailable})
+func TestCheckSkipsWhenBrowserUnavailable(t *testing.T) {
+	r := newRunner("http://localhost:5173", nil, &fakeBrowser{err: errBrowserUnavailable})
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	if len(finds) != 1 || finds[0].Code != "runtime_skipped_bas_unavailable" {
 		t.Fatalf("want single runtime_skipped_bas_unavailable, got %v", codes(finds))
 	}
 	if finds[0].Severity != manifestvalidation.SeverityInfo {
-		t.Fatalf("BAS-down finding should report missing runtime evidence, got %s", finds[0].Severity)
+		t.Fatalf("Browser outage finding should report missing runtime evidence, got %s", finds[0].Severity)
 	}
 }
 
-func TestBASDiscoveryFailureStartsProviderAndSurfacesLifecycleFailure(t *testing.T) {
+func TestBrowserDiscoveryFailureStartsProviderAndSurfacesLifecycleFailure(t *testing.T) {
 	starts := 0
-	bas := &connectRunner{
-		resolveBAS: func(context.Context) (string, error) {
-			return "", errors.New("BAS not discovered")
+	browser := &connectRunner{
+		resolveBrowser: func(context.Context) (string, error) {
+			return "", errors.New("Device Control not discovered")
 		},
-		startBAS: func(context.Context) error {
+		startBrowser: func(context.Context) error {
 			starts++
 			return errors.New("scenario start failed")
 		},
 	}
-	_, err := bas.Run(context.Background(), map[string]any{})
+	_, err := browser.Run(context.Background(), map[string]any{})
 	var unavailable *runtimeUnavailableError
 	if !errors.As(err, &unavailable) || unavailable.stage != runtimeUnavailableStart {
-		t.Fatalf("runtime error = %v, want BAS start stage", err)
+		t.Fatalf("runtime error = %v, want Device Control start stage", err)
 	}
 	if starts != 1 {
-		t.Fatalf("BAS start attempts = %d, want one", starts)
+		t.Fatalf("Device Control start attempts = %d, want one", starts)
 	}
 
 	findings := appendRuntimeSkip(nil, "http://target", err)
 	if len(findings) != 1 || findings[0].Code != "runtime_bas_start_failed" || findings[0].Severity != manifestvalidation.SeverityError {
-		t.Fatalf("BAS lifecycle failure findings = %+v", findings)
+		t.Fatalf("Device Control lifecycle failure findings = %+v", findings)
 	}
 }
 
-func TestBASStartSuccessIsRediscoveredOnceForCapture(t *testing.T) {
+func TestBrowserStartSuccessIsRediscoveredOnceForCapture(t *testing.T) {
 	var mu sync.Mutex
 	ready := false
 	resolveCalls := 0
 	startCalls := 0
-	bas := &connectRunner{
-		resolveBAS: func(context.Context) (string, error) {
+	browser := &connectRunner{
+		resolveBrowser: func(context.Context) (string, error) {
 			mu.Lock()
 			defer mu.Unlock()
 			resolveCalls++
 			if !ready {
-				return "", errors.New("BAS not discovered")
+				return "", errors.New("Device Control not discovered")
 			}
 			return "http://bas.test", nil
 		},
-		startBAS: func(context.Context) error {
+		startBrowser: func(context.Context) error {
 			mu.Lock()
 			defer mu.Unlock()
 			startCalls++
@@ -191,9 +191,9 @@ func TestBASStartSuccessIsRediscoveredOnceForCapture(t *testing.T) {
 			return nil
 		},
 	}
-	baseURL, err := bas.resolveBASForCapture(withBASStartAttempt(context.Background()), "attempt")
+	baseURL, err := browser.resolveBrowserForCapture(withBrowserStartAttempt(context.Background()), "attempt")
 	if err != nil || baseURL != "http://bas.test" {
-		t.Fatalf("post-start BAS discovery = %q, %v", baseURL, err)
+		t.Fatalf("post-start Device Control discovery = %q, %v", baseURL, err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -202,25 +202,25 @@ func TestBASStartSuccessIsRediscoveredOnceForCapture(t *testing.T) {
 	}
 }
 
-func TestConcurrentBASDiscoveryFailureStartsProviderOnlyOnce(t *testing.T) {
+func TestConcurrentBrowserDiscoveryFailureStartsProviderOnlyOnce(t *testing.T) {
 	var mu sync.Mutex
 	startCalls := 0
-	bas := &connectRunner{
-		resolveBAS: func(context.Context) (string, error) {
-			return "", errors.New("BAS not discovered")
+	browser := &connectRunner{
+		resolveBrowser: func(context.Context) (string, error) {
+			return "", errors.New("Device Control not discovered")
 		},
-		startBAS: func(context.Context) error {
+		startBrowser: func(context.Context) error {
 			mu.Lock()
 			defer mu.Unlock()
 			startCalls++
 			return errors.New("scenario start failed")
 		},
 	}
-	ctx := withBASStartAttempt(context.Background())
+	ctx := withBrowserStartAttempt(context.Background())
 	results := make(chan error, 2)
 	for range 2 {
 		go func() {
-			_, err := bas.resolveBASForCapture(ctx, "attempt")
+			_, err := browser.resolveBrowserForCapture(ctx, "attempt")
 			results <- err
 		}()
 	}
@@ -228,20 +228,20 @@ func TestConcurrentBASDiscoveryFailureStartsProviderOnlyOnce(t *testing.T) {
 		err := <-results
 		var unavailable *runtimeUnavailableError
 		if !errors.As(err, &unavailable) || unavailable.stage != runtimeUnavailableStart {
-			t.Fatalf("concurrent start error = %v, want BAS start stage", err)
+			t.Fatalf("concurrent start error = %v, want Device Control start stage", err)
 		}
 	}
 	mu.Lock()
 	defer mu.Unlock()
 	if startCalls != 1 {
-		t.Fatalf("concurrent BAS start attempts = %d, want 1", startCalls)
+		t.Fatalf("concurrent Device Control start attempts = %d, want 1", startCalls)
 	}
 }
 
-func TestCheckPublishesTypedSanitizedBASFailureEvidence(t *testing.T) {
+func TestCheckPublishesTypedSanitizedBrowserFailureEvidence(t *testing.T) {
 	cause := connect.NewError(connect.CodePermissionDenied, errors.New("https://private.example/path?token=do-not-export"))
 	failure := newRuntimeUnavailable(runtimeUnavailableExecute, testExecutionID, "", cause)
-	r := newRunner("http://localhost:5173", nil, &fakeBAS{err: failure})
+	r := newRunner("http://localhost:5173", nil, &fakeBrowser{err: failure})
 	findings := r.Check(context.Background(), Input{Scenario: "demo"})
 	if len(findings) != 1 || findings[0].Code != "runtime_skipped_bas_unavailable" {
 		t.Fatalf("findings = %+v", findings)
@@ -269,27 +269,27 @@ func TestCheckPublishesTypedSanitizedBASFailureEvidence(t *testing.T) {
 	}
 }
 
-func TestCheckReportsNotEvaluatedForRealUnreachableBAS(t *testing.T) {
-	bas := &connectRunner{
-		resolveBAS: func(context.Context) (string, error) { return "http://127.0.0.1:1", nil },
-		httpClient: &http.Client{Timeout: 100 * time.Millisecond},
+func TestCheckReportsNotEvaluatedForRealUnreachableBrowser(t *testing.T) {
+	browser := &connectRunner{
+		resolveBrowser: func(context.Context) (string, error) { return "http://127.0.0.1:1", nil },
+		httpClient:     &http.Client{Timeout: 100 * time.Millisecond},
 	}
-	r := newRunner("http://localhost:5173", nil, bas)
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	if len(finds) != 1 || finds[0].Code != "runtime_skipped_bas_unavailable" {
-		t.Fatalf("real unreachable BAS must produce one not-evaluated runtime finding, got %v", codes(finds))
+		t.Fatalf("real unreachable Device Control must produce one not-evaluated runtime finding, got %v", codes(finds))
 	}
 	if finds[0].Severity != manifestvalidation.SeverityInfo {
-		t.Fatalf("BAS availability must not fabricate a product defect, got %s", finds[0].Severity)
+		t.Fatalf("Device Control availability must not fabricate a product defect, got %s", finds[0].Severity)
 	}
 }
 
 func TestCheckHandshakePasses(t *testing.T) {
-	bas := &fakeBAS{run: func(_ context.Context, def map[string]any) (*runResult, error) {
+	browser := &fakeBrowser{run: func(_ context.Context, def map[string]any) (*runResult, error) {
 		width, height := viewportFromDef(def)
 		return completeRuntimeResult(t, width, height), nil
 	}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	if len(finds) != 2 || finds[0].Code != "runtime_render_ok" || finds[1].Code != "runtime_render_ok" {
 		t.Fatalf("want runtime_render_ok, got %v", codes(finds))
@@ -297,20 +297,20 @@ func TestCheckHandshakePasses(t *testing.T) {
 	if finds[0].Severity != manifestvalidation.SeverityInfo {
 		t.Fatalf("pass must be informational, got %s", finds[0].Severity)
 	}
-	if len(bas.defs) != 2 {
-		t.Fatalf("expected desktop and mobile workflow runs, got %d", len(bas.defs))
+	if len(browser.defs) != 2 {
+		t.Fatalf("expected desktop and mobile workflow runs, got %d", len(browser.defs))
 	}
-	if !hasViewportDef(bas.defs, 390, 844) {
-		t.Fatalf("mobile viewport definition not found in %#v", bas.defs)
+	if !hasViewportDef(browser.defs, 360, 800) {
+		t.Fatalf("mobile viewport definition not found in %#v", browser.defs)
 	}
 }
 
 func TestCheckCollectsEveryDeclaredReadinessRoute(t *testing.T) {
-	bas := &fakeBAS{run: func(_ context.Context, def map[string]any) (*runResult, error) {
+	browser := &fakeBrowser{run: func(_ context.Context, def map[string]any) (*runResult, error) {
 		width, height := viewportFromDef(def)
 		return completeRuntimeResult(t, width, height), nil
 	}}
-	r := newRunner("http://localhost:5173/base", nil, bas)
+	r := newRunner("http://localhost:5173/base", nil, browser)
 	var profile readinessProfile
 	if err := json.Unmarshal([]byte(`{"pages":[{"routes":["/dashboard","/settings"],"regions":[]}]}`), &profile); err != nil {
 		t.Fatal(err)
@@ -320,20 +320,20 @@ func TestCheckCollectsEveryDeclaredReadinessRoute(t *testing.T) {
 	if len(finds) != 4 {
 		t.Fatalf("expected two viewport results for each declared route, got %v", codes(finds))
 	}
-	if len(bas.defs) != 4 || !hasNavigationURL(bas.defs, "http://localhost:5173/dashboard") || !hasNavigationURL(bas.defs, "http://localhost:5173/settings") {
-		t.Fatalf("route workflows = %#v", bas.defs)
+	if len(browser.defs) != 4 || !hasNavigationURL(browser.defs, "http://localhost:5173/dashboard") || !hasNavigationURL(browser.defs, "http://localhost:5173/settings") {
+		t.Fatalf("route workflows = %#v", browser.defs)
 	}
 }
 
 func TestCheckRetainsScreenshotEvidenceForPagesWithoutPatternAlerts(t *testing.T) {
-	bas := &fakeBAS{run: func(_ context.Context, def map[string]any) (*runResult, error) {
+	browser := &fakeBrowser{run: func(_ context.Context, def map[string]any) (*runResult, error) {
 		width, height := viewportFromDef(def)
 		res := completeRuntimeResult(t, width, height)
 		res.screenshotRef = "http://bas.local/screenshots/page.png"
 		res.layoutJSON = `{"patternCensus":{"button:36|4|12|400|gray|black":1}}`
 		return res, nil
 	}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	r := newRunner("http://localhost:5173", nil, browser)
 	var profile readinessProfile
 	if err := json.Unmarshal([]byte(`{"pages":[{"routes":["/dashboard","/settings"],"regions":[]}]}`), &profile); err != nil {
 		t.Fatal(err)
@@ -365,13 +365,13 @@ func TestCheckRetainsScreenshotEvidenceForPagesWithoutPatternAlerts(t *testing.T
 
 func TestCheckKeepsUnverifiedTokenMismatchAsInformationalCandidate(t *testing.T) {
 	const layout = `{"patternCensus":{"button:44px|4px|13.3333px|400|rgba(0, 0, 0, 0)|rgb(0, 93, 140)":1},"censusTokens":["44px","4px","400","#005d8c"],"patternPropertySelectors":{"button:44px|4px|13.3333px|400|rgba(0, 0, 0, 0)|rgb(0, 93, 140)":{"font-size":["button"]}}}`
-	bas := &fakeBAS{run: func(_ context.Context, def map[string]any) (*runResult, error) {
+	browser := &fakeBrowser{run: func(_ context.Context, def map[string]any) (*runResult, error) {
 		width, height := viewportFromDef(def)
 		res := completeRuntimeResult(t, width, height)
 		res.layoutJSON = layout
 		return res, nil
 	}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	r := newRunner("http://localhost:5173", nil, browser)
 	var profile readinessProfile
 	if err := json.Unmarshal([]byte(`{"pages":[{"routes":["/a","/b"],"regions":[]}]}`), &profile); err != nil {
 		t.Fatal(err)
@@ -404,7 +404,7 @@ func TestRuntimeURLForRouteDoesNotDoubleEscapeEncodedPathSegments(t *testing.T) 
 }
 
 func TestCheckRunsViewportProfilesConcurrently(t *testing.T) {
-	bas := &fakeBAS{run: func(ctx context.Context, def map[string]any) (*runResult, error) {
+	browser := &fakeBrowser{run: func(ctx context.Context, def map[string]any) (*runResult, error) {
 		select {
 		case <-time.After(50 * time.Millisecond):
 			width, height := viewportFromDef(def)
@@ -413,19 +413,19 @@ func TestCheckRunsViewportProfilesConcurrently(t *testing.T) {
 			return nil, ctx.Err()
 		}
 	}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	if got := codes(finds); len(got) != 2 || got[0] != "runtime_render_ok" || got[1] != "runtime_render_ok" {
 		t.Fatalf("want stable desktop/mobile ok findings, got %v", got)
 	}
-	if bas.maxActive != 2 {
-		t.Fatalf("viewport profiles did not overlap, max active runs = %d", bas.maxActive)
+	if browser.maxActive != 2 {
+		t.Fatalf("viewport profiles did not overlap, max active runs = %d", browser.maxActive)
 	}
 }
 
 func TestCheckDoesNotClaimRuntimeRenderOKWithoutArtifactEvidence(t *testing.T) {
-	bas := &fakeBAS{res: &runResult{loaded: true, handshakeSignaled: true, screenshotRef: "captured"}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	browser := &fakeBrowser{res: &runResult{loaded: true, handshakeSignaled: true, screenshotRef: "captured"}}
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	got := codes(finds)
 	if len(got) < 2 || got[0] != "runtime_evidence_incomplete" || got[1] != "runtime_render_ok" {
@@ -438,7 +438,7 @@ func TestCheckDoesNotClaimRuntimeRenderOKWithoutArtifactEvidence(t *testing.T) {
 
 func TestCheckRuntimeDeadlineSkipsAndKeepsPartialResults(t *testing.T) {
 	var once sync.Once
-	bas := &fakeBAS{run: func(ctx context.Context, def map[string]any) (*runResult, error) {
+	browser := &fakeBrowser{run: func(ctx context.Context, def map[string]any) (*runResult, error) {
 		var fast bool
 		once.Do(func() { fast = true })
 		if fast {
@@ -448,7 +448,7 @@ func TestCheckRuntimeDeadlineSkipsAndKeepsPartialResults(t *testing.T) {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}}
-	r := newRunnerWithTimeout("http://localhost:5173", nil, bas, 20*time.Millisecond)
+	r := newRunnerWithTimeout("http://localhost:5173", nil, browser, 20*time.Millisecond)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	got := codes(finds)
 	if len(got) != 2 || got[0] != "runtime_render_ok" || got[1] != "runtime_skipped_bas_unavailable" {
@@ -461,7 +461,7 @@ func TestCheckRuntimeDeadlineSkipsAndKeepsPartialResults(t *testing.T) {
 
 func TestCheckUsesVisualHealthForBlankScreenshot(t *testing.T) {
 	pixels := solidPNG(t, 80, 60, color.RGBA{R: 255, G: 255, B: 255, A: 255})
-	bas := &fakeBAS{res: &runResult{
+	browser := &fakeBrowser{res: &runResult{
 		executionID:       "78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1",
 		viewportWidth:     80,
 		viewportHeight:    60,
@@ -470,7 +470,7 @@ func TestCheckUsesVisualHealthForBlankScreenshot(t *testing.T) {
 		screenshotRef:     "/api/v1/storage/runtime.png?private-token",
 		screenshotPNG:     pixels,
 	}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	broken, found := findingForCode(finds, "runtime_render_broken")
 	if !found {
@@ -502,12 +502,12 @@ func TestCheckUsesVisualHealthForBlankScreenshot(t *testing.T) {
 }
 
 func TestCheckSurfacesVisualHealthDOMFindings(t *testing.T) {
-	bas := &fakeBAS{res: &runResult{
+	browser := &fakeBrowser{res: &runResult{
 		loaded:            true,
 		handshakeSignaled: true,
 		domHTML:           "<main><script>boot()</script><style>.x{}</style><div> </div></main>",
 	}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	got := codes(finds)
 	if _, found := findingForCode(finds, "runtime_render_broken"); !found {
@@ -523,14 +523,14 @@ func TestCheckSurfacesVisualHealthDOMFindings(t *testing.T) {
 }
 
 func TestCheckSurfacesVisualHealthLayoutFindings(t *testing.T) {
-	bas := &fakeBAS{res: &runResult{
+	browser := &fakeBrowser{res: &runResult{
 		loaded:            true,
 		handshakeSignaled: true,
 		viewportWidth:     360,
 		viewportHeight:    640,
 		layoutJSON:        `{"document":{"scrollWidth":460,"scrollHeight":640},"elements":[]}`,
 	}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	got := codes(finds)
 	if _, found := findingForCode(finds, "runtime_render_broken"); found {
@@ -738,7 +738,7 @@ func TestRuntimeArtifactConfigBoundsTimelineCollection(t *testing.T) {
 		t.Fatalf("runtime diagnostics needed by findings must remain enabled: %+v", cfg)
 	}
 	if cfg.GetCollectTelemetry() {
-		t.Fatal("runtime group must not request BAS telemetry")
+		t.Fatal("runtime group must not request Device Control telemetry")
 	}
 	if cfg.GetMaxConsoleEntryBytes() != maxRuntimeConsoleEntryBytes {
 		t.Fatalf("console entry byte cap = %d, want %d", cfg.GetMaxConsoleEntryBytes(), maxRuntimeConsoleEntryBytes)
@@ -781,8 +781,8 @@ func TestBoundNetworkEntriesKeepsMostRecentEntries(t *testing.T) {
 }
 
 func TestCheckHandshakeFails(t *testing.T) {
-	bas := &fakeBAS{res: &runResult{loaded: true, handshakeSignaled: false, handshakeError: "timeout"}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	browser := &fakeBrowser{res: &runResult{loaded: true, handshakeSignaled: false, handshakeError: "timeout"}}
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	handshake, found := findingForCode(finds, "runtime_handshake_failed")
 	if !found {
@@ -796,28 +796,28 @@ func TestCheckHandshakeFails(t *testing.T) {
 	}
 }
 
-func TestCheckIdentifiesFailedBASExecutionWithoutPrivateDetail(t *testing.T) {
+func TestCheckIdentifiesFailedBrowserExecutionWithoutPrivateDetail(t *testing.T) {
 	const execution = "78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1"
-	bas := &fakeBAS{res: &runResult{loaded: true, executionID: execution, executionError: "navigation required: private-token", handshakeSignaled: false}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	browser := &fakeBrowser{res: &runResult{loaded: true, executionID: execution, executionError: "navigation required: private-token", handshakeSignaled: false}}
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	finding, found := findingForCode(finds, "runtime_bas_execution_failed")
 	if !found || strings.Contains(finding.Message, "private-token") {
-		t.Fatalf("BAS failure should omit private executor output, got %#v", finds)
+		t.Fatalf("Device Control failure should omit private executor output, got %#v", finds)
 	}
 	if len(finding.Evidence) != 1 || finding.Evidence[0].GetLocator() != "bas-execution:"+execution {
-		t.Fatalf("BAS failure lacks its execution locator: %+v", finding.Evidence)
+		t.Fatalf("Device Control failure lacks its execution locator: %+v", finding.Evidence)
 	}
 }
 
 func TestCheckConsoleErrorsSurfaceAsWarningAlongsidePass(t *testing.T) {
-	bas := &fakeBAS{run: func(_ context.Context, definition map[string]any) (*runResult, error) {
+	browser := &fakeBrowser{run: func(_ context.Context, definition map[string]any) (*runResult, error) {
 		width, height := viewportFromDef(definition)
 		res := completeRuntimeResult(t, width, height)
 		res.console = []evidence.ConsoleEntry{{Level: "error", Message: "boom"}}
 		return res, nil
 	}}
-	r := newRunner("http://localhost:5173", nil, bas)
+	r := newRunner("http://localhost:5173", nil, browser)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	got := codes(finds)
 	if _, found := findingForCode(finds, "runtime_evidence_incomplete"); found {

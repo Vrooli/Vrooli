@@ -8,12 +8,12 @@ import (
 	"performance-health/internal/readiness"
 )
 
-type fakeBAS struct {
+type fakeBrowser struct {
 	artifacts Artifacts
 	err       error
 }
 
-func (f fakeBAS) CapturePerf(context.Context, string, string) (Artifacts, error) {
+func (f fakeBrowser) CapturePerf(context.Context, string, string) (Artifacts, error) {
 	return f.artifacts, f.err
 }
 
@@ -63,7 +63,7 @@ func (f *fakeBuild) ResolveURL(context.Context, string) (string, error) {
 // Tier 1; the trace artifact is returned.
 func TestOrchestrateCapturesTier1(t *testing.T) {
 	svc := NewService(
-		fakeBAS{artifacts: Artifacts{TraceArtifact: "perf.json", WebVitalsArtifact: "wv.json", HasComponentMarks: true}},
+		fakeBrowser{artifacts: Artifacts{TraceArtifact: "perf.json", WebVitalsArtifact: "wv.json", HasComponentMarks: true}},
 		&fakeBuild{uiURL: "http://localhost:3000"},
 	)
 	res, err := svc.Orchestrate(context.Background(), "demo", "", readiness.Tier1)
@@ -79,7 +79,7 @@ func TestOrchestrateCapturesTier1(t *testing.T) {
 // falls back to a Tier-0 capture (not an error).
 func TestOrchestrateTier1FallsBackToTier0(t *testing.T) {
 	svc := NewService(
-		fakeBAS{artifacts: Artifacts{TraceArtifact: "perf.json", HasComponentMarks: false}},
+		fakeBrowser{artifacts: Artifacts{TraceArtifact: "perf.json", HasComponentMarks: false}},
 		&fakeBuild{uiURL: "http://localhost:3000"},
 	)
 	res, err := svc.Orchestrate(context.Background(), "demo", "", readiness.Tier1)
@@ -96,7 +96,7 @@ func TestOrchestrateTier1FallsBackToTier0(t *testing.T) {
 func TestOrchestrateTier0SkipsProfileBuild(t *testing.T) {
 	build := &fakeBuild{resolveURL: "http://localhost:3000"}
 	svc := NewService(
-		fakeBAS{artifacts: Artifacts{TraceArtifact: "perf.json"}},
+		fakeBrowser{artifacts: Artifacts{TraceArtifact: "perf.json"}},
 		build,
 	)
 	res, err := svc.Orchestrate(context.Background(), "demo", "", readiness.Tier0)
@@ -118,7 +118,7 @@ func TestOrchestrateTier0SkipsProfileBuild(t *testing.T) {
 // instrumented) returns FAILED, not a panic — and is not mislabeled as captured.
 func TestOrchestrateTier1RestartFailure(t *testing.T) {
 	svc := NewService(
-		fakeBAS{artifacts: Artifacts{TraceArtifact: "perf.json", HasComponentMarks: true}},
+		fakeBrowser{artifacts: Artifacts{TraceArtifact: "perf.json", HasComponentMarks: true}},
 		&fakeBuild{err: errBundleNotInstrumented},
 	)
 	res, _ := svc.Orchestrate(context.Background(), "demo", "", readiness.Tier1)
@@ -133,7 +133,7 @@ func TestFailedProfileCaptureRestoresDefault(t *testing.T) {
 	build := &fakeBuild{err: errBundleNotInstrumented}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	res, _ := NewService(fakeBAS{}, build).Orchestrate(ctx, "demo", "", readiness.Tier1)
+	res, _ := NewService(fakeBrowser{}, build).Orchestrate(ctx, "demo", "", readiness.Tier1)
 	if build.restoreCalls != 1 || res.Outcome != OutcomeFailed {
 		t.Fatalf("failed capture must restore once: calls=%d result=%#v", build.restoreCalls, res)
 	}
@@ -141,7 +141,7 @@ func TestFailedProfileCaptureRestoresDefault(t *testing.T) {
 
 func TestRestoreFailureIsReported(t *testing.T) {
 	build := &fakeBuild{uiURL: "http://ui", restoreErr: errStub("restore failed")}
-	res, _ := NewService(fakeBAS{artifacts: Artifacts{TraceArtifact: "trace", HasComponentMarks: true}}, build).Orchestrate(context.Background(), "demo", "", readiness.Tier1)
+	res, _ := NewService(fakeBrowser{artifacts: Artifacts{TraceArtifact: "trace", HasComponentMarks: true}}, build).Orchestrate(context.Background(), "demo", "", readiness.Tier1)
 	if build.restoreCalls != 1 || res.Outcome != OutcomeFailed || !strings.Contains(res.Reason, "restore failed") {
 		t.Fatalf("restore error must be visible: %#v", res)
 	}
@@ -153,14 +153,16 @@ func (e errStub) Error() string { return string(e) }
 
 // --- Phase 2: --workflow slug resolution + close the CapturePerf no-op -------
 
-// recordingBAS records the interactionFlowJSON it was handed so a test can
+// recordingBrowser records the interactionFlowJSON it was handed so a test can
 // assert the orchestrator resolved the slug to the flow file's bytes.
-type recordingBAS struct {
+type recordingBrowser struct {
+	lastTarget   string
 	artifacts    Artifacts
 	lastFlowJSON string
 }
 
-func (r *recordingBAS) CapturePerf(_ context.Context, _ string, interactionFlowJSON string) (Artifacts, error) {
+func (r *recordingBrowser) CapturePerf(_ context.Context, target string, interactionFlowJSON string) (Artifacts, error) {
+	r.lastTarget = target
 	r.lastFlowJSON = interactionFlowJSON
 	return r.artifacts, nil
 }
@@ -183,11 +185,11 @@ func (f fakeFlows) Resolve(scenario, slug string) ([]byte, error) {
 }
 
 // [REQ:PH-CAPTURE-005] A --workflow slug is resolved to its bas/flows bytes and
-// handed to BAS on the capture request (the silent no-op is gone).
+// handed to Device Control on the capture request (the silent no-op is gone).
 func TestOrchestrateResolvesWorkflowSlugToFlowBytes(t *testing.T) {
-	bas := &recordingBAS{artifacts: Artifacts{TraceArtifact: "perf.json"}}
+	browser := &recordingBrowser{artifacts: Artifacts{TraceArtifact: "perf.json"}}
 	flowJSON := []byte(`{"metadata":{"name":"scroll-list"},"nodes":[{"id":"s","action":{"type":"ACTION_TYPE_SCROLL","scroll":{"selector":"[data-testid='list']","delta_y":2000}}}]}`)
-	svc := NewService(bas, &fakeBuild{uiURL: "http://localhost:3000"}).
+	svc := NewService(browser, &fakeBuild{uiURL: "http://localhost:3000"}).
 		WithFlowResolver(fakeFlows{bySlug: map[string][]byte{"demo/scroll-list": flowJSON}})
 
 	res, err := svc.Orchestrate(context.Background(), "demo", "scroll-list", readiness.Tier1)
@@ -197,16 +199,19 @@ func TestOrchestrateResolvesWorkflowSlugToFlowBytes(t *testing.T) {
 	if res.Outcome != OutcomeCaptured {
 		t.Fatalf("expected CAPTURED, got %#v", res)
 	}
-	if bas.lastFlowJSON != string(flowJSON) {
-		t.Fatalf("BAS did not receive the resolved flow bytes:\n got: %s", bas.lastFlowJSON)
+	if browser.lastTarget != "scenario=demo" {
+		t.Fatalf("expected scenario-bound capture, got %q", browser.lastTarget)
+	}
+	if browser.lastFlowJSON != string(flowJSON) {
+		t.Fatalf("Device Control did not receive the resolved flow bytes:\n got: %s", browser.lastFlowJSON)
 	}
 }
 
 func TestOrchestrateRoutesAndRecordsExplicitLayoutCacheArm(t *testing.T) {
-	bas := &recordingBAS{artifacts: Artifacts{TraceArtifact: "perf.json", HasComponentMarks: true}}
+	browser := &recordingBrowser{artifacts: Artifacts{TraceArtifact: "perf.json", HasComponentMarks: true}}
 	build := &cacheArmFakeBuild{fakeBuild: fakeBuild{uiURL: "http://localhost:3000"}}
-	svc := NewService(bas, build).WithFlowResolver(fakeFlows{
-		bySlug: map[string][]byte{"swarm-manager/graph-large-topology": []byte(`{"metadata":{"name":"graph-large-topology"}}`)},
+	svc := NewService(browser, build).WithFlowResolver(fakeFlows{
+		bySlug: map[string][]byte{"swarm-manager/graph-large-topology": []byte(`{"metadata":{"name":"graph-large-topology"},"nodes":[{"id":"scroll","action":{"type":"ACTION_TYPE_SCROLL","scroll":{"delta_y":100}}}]}`)},
 	})
 	res, err := svc.OrchestrateWithLayoutCacheArm(context.Background(), "swarm-manager", "graph-large-topology", readiness.Tier1, LayoutCacheArmDisabled)
 	if err != nil {
@@ -218,16 +223,16 @@ func TestOrchestrateRoutesAndRecordsExplicitLayoutCacheArm(t *testing.T) {
 	if build.armCalls != 1 || build.arm != LayoutCacheArmDisabled {
 		t.Fatalf("build controller did not receive disabled arm: calls=%d arm=%q", build.armCalls, build.arm)
 	}
-	if bas.lastFlowJSON != `{"metadata":{"name":"graph-large-topology"}}` {
-		t.Fatalf("frozen workflow changed: %q", bas.lastFlowJSON)
+	if browser.lastFlowJSON != `{"metadata":{"name":"graph-large-topology"},"nodes":[{"id":"scroll","action":{"type":"ACTION_TYPE_SCROLL","scroll":{"delta_y":100}}}]}` {
+		t.Fatalf("frozen workflow changed: %q", browser.lastFlowJSON)
 	}
 }
 
 func TestOrchestrateDefaultsFrozenTaskToEnabledArm(t *testing.T) {
-	bas := &recordingBAS{artifacts: Artifacts{TraceArtifact: "perf.json", HasComponentMarks: true}}
+	browser := &recordingBrowser{artifacts: Artifacts{TraceArtifact: "perf.json", HasComponentMarks: true}}
 	build := &cacheArmFakeBuild{fakeBuild: fakeBuild{uiURL: "http://localhost:3000"}}
-	svc := NewService(bas, build).WithFlowResolver(fakeFlows{
-		bySlug: map[string][]byte{"swarm-manager/graph-large-topology": []byte(`{"metadata":{"name":"graph-large-topology"}}`)},
+	svc := NewService(browser, build).WithFlowResolver(fakeFlows{
+		bySlug: map[string][]byte{"swarm-manager/graph-large-topology": []byte(`{"metadata":{"name":"graph-large-topology"},"nodes":[{"id":"scroll","action":{"type":"ACTION_TYPE_SCROLL","scroll":{"delta_y":100}}}]}`)},
 	})
 	res, err := svc.OrchestrateWithLayoutCacheArm(context.Background(), "swarm-manager", "graph-large-topology", readiness.Tier1, LayoutCacheArmUnspecified)
 	if err != nil || res.Outcome != OutcomeCaptured {
@@ -239,24 +244,24 @@ func TestOrchestrateDefaultsFrozenTaskToEnabledArm(t *testing.T) {
 }
 
 // [REQ:PH-CAPTURE-005] An empty --workflow keeps the default navigate+settle
-// capture: BAS receives no interaction JSON.
+// capture: Device Control receives no interaction JSON.
 func TestOrchestrateEmptyWorkflowSendsNoInteraction(t *testing.T) {
-	bas := &recordingBAS{artifacts: Artifacts{TraceArtifact: "perf.json"}}
-	svc := NewService(bas, &fakeBuild{uiURL: "http://localhost:3000"}).
+	browser := &recordingBrowser{artifacts: Artifacts{TraceArtifact: "perf.json"}}
+	svc := NewService(browser, &fakeBuild{uiURL: "http://localhost:3000"}).
 		WithFlowResolver(fakeFlows{})
 	if _, err := svc.Orchestrate(context.Background(), "demo", "", readiness.Tier0); err != nil {
 		t.Fatalf("Orchestrate: %v", err)
 	}
-	if bas.lastFlowJSON != "" {
-		t.Fatalf("empty slug must send no interaction, got %q", bas.lastFlowJSON)
+	if browser.lastFlowJSON != "" {
+		t.Fatalf("empty slug must send no interaction, got %q", browser.lastFlowJSON)
 	}
 }
 
 // [REQ:PH-CAPTURE-005] An unresolvable --workflow slug is a FAILED audit with a
 // reason — never a silent skip and never a capture.
 func TestOrchestrateBadWorkflowSlugFails(t *testing.T) {
-	bas := &recordingBAS{artifacts: Artifacts{TraceArtifact: "perf.json"}}
-	svc := NewService(bas, &fakeBuild{uiURL: "http://localhost:3000"}).
+	browser := &recordingBrowser{artifacts: Artifacts{TraceArtifact: "perf.json"}}
+	svc := NewService(browser, &fakeBuild{uiURL: "http://localhost:3000"}).
 		WithFlowResolver(fakeFlows{err: errStub("read perf flow: no such file")})
 	res, _ := svc.Orchestrate(context.Background(), "demo", "missing", readiness.Tier1)
 	if res.Outcome != OutcomeFailed {
@@ -265,14 +270,14 @@ func TestOrchestrateBadWorkflowSlugFails(t *testing.T) {
 	if res.Reason == "" {
 		t.Fatalf("FAILED must carry a reason")
 	}
-	if bas.lastFlowJSON != "" {
-		t.Fatalf("BAS must not be called when slug resolution fails")
+	if browser.lastFlowJSON != "" {
+		t.Fatalf("Device Control must not be called when slug resolution fails")
 	}
 }
 
 // A --workflow with no resolver wired is a FAILED audit, not a panic.
 func TestOrchestrateWorkflowWithoutResolverFails(t *testing.T) {
-	svc := NewService(&recordingBAS{}, &fakeBuild{uiURL: "http://localhost:3000"})
+	svc := NewService(&recordingBrowser{}, &fakeBuild{uiURL: "http://localhost:3000"})
 	res, _ := svc.Orchestrate(context.Background(), "demo", "scroll-list", readiness.Tier1)
 	if res.Outcome != OutcomeFailed {
 		t.Fatalf("expected FAILED without a resolver, got %#v", res)

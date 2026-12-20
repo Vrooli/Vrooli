@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	"performance-health/internal/module"
+
 	"connectrpc.com/connect"
 	packagedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/packaged"
 	packagedv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/packaged/packaged_v1connect"
@@ -22,6 +24,28 @@ type reportQuery struct {
 }
 
 var _ packagedv1connect.PackagedServiceHandler = (*RPCHandler)(nil)
+
+// Endpoints describes the generated Connect procedures mounted by NewRPCHandler.
+var Endpoints = []module.EndpointDescriptor{
+	{
+		ID: "packaged_validate_experiment", Path: packagedv1connect.PackagedServiceValidateExperimentProcedure, Method: http.MethodPost,
+		Summary: "Validate a packaged experiment manifest", Category: "packaged",
+		Request:  &module.Schema{Type: "object", Properties: map[string]string{"manifest_json": "string"}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"valid": "bool", "error": "string"}},
+	},
+	{
+		ID: "packaged_capture", Path: packagedv1connect.PackagedServiceCaptureProcedure, Method: http.MethodPost,
+		Summary: "Capture a packaged experiment cell", Category: "packaged",
+		Request:  &module.Schema{Type: "object", Properties: map[string]string{"request_json": "string"}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"result_json": "string"}},
+	},
+	{
+		ID: "packaged_report", Path: packagedv1connect.PackagedServiceReportProcedure, Method: http.MethodPost,
+		Summary: "Read a packaged experiment report", Category: "packaged",
+		Request:  &module.Schema{Type: "object", Properties: map[string]string{"query_json": "string"}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"report_json": "string", "markdown": "string"}},
+	},
+}
 
 func NewRPCHandler(service *Service) (string, http.Handler) {
 	return packagedv1connect.NewPackagedServiceHandler(&RPCHandler{service: service})

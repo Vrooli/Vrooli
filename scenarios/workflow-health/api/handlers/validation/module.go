@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"workflow-health/internal/execution"
 	"workflow-health/internal/module"
 	internalvalidation "workflow-health/internal/validation"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/lifecycle"
+	coremodule "github.com/vrooli/api-core/module"
 	corevalidationrun "github.com/vrooli/api-core/validationrun"
 	"github.com/vrooli/maturity-go/assessment"
 
@@ -25,10 +27,14 @@ import (
 
 var ProtoFile = scenariovalidationv1.File_scenario_validation_v1_validation_proto
 
-func Module(logger *log.Logger, repoRoot string, db *database.RoutedDB) module.Module {
+func Module(logger *log.Logger, repoRoot string, db *database.RoutedDB, seedCoordinators ...execution.SeedCoordinator) module.Module {
 	spec, err := internalvalidation.LoadSpec(filepath.Join(repoRoot, "scenarios", "workflow-health"))
 	if err != nil && logger != nil {
 		logger.Printf("validation: maturity assessment disabled: %v", err)
+	}
+	var seedCoordinator execution.SeedCoordinator
+	if len(seedCoordinators) > 0 {
+		seedCoordinator = seedCoordinators[0]
 	}
 	handler := NewConnectHandler(Deps{
 		Logger:       logger,
@@ -36,6 +42,7 @@ func Module(logger *log.Logger, repoRoot string, db *database.RoutedDB) module.M
 		MaturitySpec: spec,
 		RepoRoot:     repoRoot,
 		Ledger:       workflowrun.Repository{DB: db},
+		Seeds:        seedCoordinator,
 	})
 	// DescribeProvider answers readiness from this provider's own descriptor, so a
 	// readiness probe no longer costs a full target analysis. A load failure yields
@@ -60,7 +67,7 @@ func Module(logger *log.Logger, repoRoot string, db *database.RoutedDB) module.M
 func Schema() string { return "" }
 
 // RecoverInterrupted marks unfinished provider work explicitly terminal after a
-// server restart. BAS execution is never replayed implicitly; operators can
+// server restart. browser execution is never replayed implicitly; operators can
 // inspect the durable record and deliberately start a new idempotent request.
 func RecoverInterrupted(ctx context.Context, db *database.RoutedDB) error {
 	ledger := workflowrun.Repository{DB: db}
@@ -91,11 +98,11 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        scenariovalidationconnect.ScenarioValidationServiceValidateScenarioProcedure,
 		Method:      "POST",
 		Summary:     "Validate scenario workflow health",
-		Description: "Scans scenario-owned BAS cases, flows, actions, seeds, and registry metadata, optionally executes validation cases through BAS, and returns the shared scenario-validation response.",
+		Description: "Scans scenario-owned browser cases, flows, actions, seeds, and registry metadata, optionally executes validation cases through Device Control, and returns the shared scenario-validation response.",
 		Category:    "validation",
 		Request:     &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "path": "string"}},
 		Response:    &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "status": "scenario_validation.v1.ValidationStatus", "assessment": "common.v1.MaturityAssessment", "native_detail": "google.protobuf.Any<google.protobuf.Struct>", "metrics": "common.v1.ExecutionMetrics"}},
-		Errors:      []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "Scenario/path is missing, cannot be resolved, or workflow execution cannot reach BAS"}},
+		Errors:      []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "Scenario/path is missing, cannot be resolved, or workflow execution cannot reach Device Control"}},
 		Examples: []module.Example{
 			{Name: "Validate workflow assets", Curl: "curl http://localhost:${API_PORT}/vrooli.scenario_validation.v1.ScenarioValidationService/ValidateScenario -H 'Content-Type: application/json' -d '{\"scenario\":\"workflow-health\"}'"},
 		},
@@ -182,11 +189,12 @@ var Endpoints = []module.EndpointDescriptor{
 	},
 	{
 		ID: "search_scenario_phase_evidence", Path: "/api/v1/search/scenario-phase-evidence", Method: "POST",
-		Summary:     "Search one scenario's latest durable validation phase and findings",
-		Description: "Reads only the latest durable Workflow Health validation run for an exact scenario. Returns historical phase/findings, captured/current Test Genie source identity scopes, and freshness. Identity mismatch is STALE; missing or unqualified evidence is UNKNOWN. Current test health is always UNKNOWN because this response is not an independent current test result; an active latest run never falls back to an older run.",
-		Category:    "search",
-		Request:     &module.Schema{Type: "object", Properties: map[string]string{"scenario": "exact scenario slug (required)", "query": "string (required)", "limit": "integer (default 5, max 10)"}},
-		Response:    &module.Schema{Type: "object", Properties: map[string]string{"currentTestHealth": "string (always UNKNOWN)", "results": "array<latest durable phase and finding evidence with per-scope captured/current identities>", "degradations": "array<{code,reason}>"}},
-		Errors:      []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "Scenario scope, query, limit, or request body is invalid"}},
+		RESTException: coremodule.OpsJSONRESTException("Operator phase-evidence reports take a JSON scenario query and return Search Hub results with the latest validation run and freshness."),
+		Summary:       "Search one scenario's latest durable validation phase and findings",
+		Description:   "Reads only the latest durable Workflow Health validation run for an exact scenario. Returns historical phase/findings, captured/current Test Genie source identity scopes, and freshness. Identity mismatch is STALE; missing or unqualified evidence is UNKNOWN. Current test health is always UNKNOWN because this response is not an independent current test result; an active latest run never falls back to an older run.",
+		Category:      "search",
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"scenario": "exact scenario slug (required)", "query": "string (required)", "limit": "integer (default 5, max 10)"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"currentTestHealth": "string (always UNKNOWN)", "results": "array<latest durable phase and finding evidence with per-scope captured/current identities>", "degradations": "array<{code,reason}>"}},
+		Errors:        []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "Scenario scope, query, limit, or request body is invalid"}},
 	},
 }

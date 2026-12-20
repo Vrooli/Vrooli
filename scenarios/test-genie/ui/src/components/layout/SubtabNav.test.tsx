@@ -16,7 +16,7 @@ describe("SubtabNav", () => {
     const onSubtabChange = vi.fn();
     render(<SubtabNav activeSubtab="scenarios" onSubtabChange={onSubtabChange} />);
 
-    const scenariosTab = screen.getByText("Scenarios");
+    const scenariosTab = screen.getByRole("button", { name: "Scenarios" });
     expect(scenariosTab).toHaveClass("bg-white/10");
     expect(scenariosTab).toHaveClass("text-white");
   });
@@ -25,7 +25,7 @@ describe("SubtabNav", () => {
     const onSubtabChange = vi.fn();
     render(<SubtabNav activeSubtab="scenarios" onSubtabChange={onSubtabChange} />);
 
-    const historyTab = screen.getByText("History");
+    const historyTab = screen.getByRole("button", { name: "History" });
     expect(historyTab).toHaveClass("text-slate-400");
     expect(historyTab).not.toHaveClass("bg-white/10");
   });
@@ -50,12 +50,12 @@ describe("SubtabNav", () => {
     const onSubtabChange = vi.fn();
     const { rerender } = render(<SubtabNav activeSubtab="scenarios" onSubtabChange={onSubtabChange} />);
 
-    expect(screen.getByText("Scenarios")).toHaveClass("bg-white/10");
-    expect(screen.getByText("History")).not.toHaveClass("bg-white/10");
+    expect(screen.getByRole("button", { name: "Scenarios" })).toHaveClass("bg-white/10");
+    expect(screen.getByRole("button", { name: "History" })).not.toHaveClass("bg-white/10");
 
     rerender(<SubtabNav activeSubtab="history" onSubtabChange={onSubtabChange} />);
 
-    expect(screen.getByText("Scenarios")).not.toHaveClass("bg-white/10");
-    expect(screen.getByText("History")).toHaveClass("bg-white/10");
+    expect(screen.getByRole("button", { name: "Scenarios" })).not.toHaveClass("bg-white/10");
+    expect(screen.getByRole("button", { name: "History" })).toHaveClass("bg-white/10");
   });
 });

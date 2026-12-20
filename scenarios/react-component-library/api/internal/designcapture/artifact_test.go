@@ -15,7 +15,7 @@ import (
 func TestScreenshotResolutionChecksExactOwnerArtifactAndTarget(t *testing.T) {
 	for _, name := range []string{"valid", "high density", "wrong producer", "missing artifact", "duplicate artifact", "wrong node", "wrong viewport", "unsafe content", "external URL", "other run URL", "traversal", "encoded traversal", "query"} {
 		t.Run(name, func(t *testing.T) {
-			shot := map[string]any{"artifactId": "shot", "url": "/api/v1/screenshots/producer/target.png", "width": 390, "height": 844, "contentType": "image/png", "path": "/private/owner/location"}
+			shot := map[string]any{"artifactId": "shot", "url": "/api/v1/browser/screenshots/producer/target.png", "width": 390, "height": 844, "contentType": "image/png", "path": "/private/owner/location"}
 			entry := map[string]any{"nodeId": "target", "screenshot": shot}
 			entries := []any{entry}
 			producer := "producer"
@@ -37,13 +37,13 @@ func TestScreenshotResolutionChecksExactOwnerArtifactAndTarget(t *testing.T) {
 			case "external URL":
 				shot["url"] = "https://example.com/image.png"
 			case "other run URL":
-				shot["url"] = "/api/v1/screenshots/other/target.png"
+				shot["url"] = "/api/v1/browser/screenshots/other/target.png"
 			case "traversal":
-				shot["url"] = "/api/v1/screenshots/producer/../other/target.png"
+				shot["url"] = "/api/v1/browser/screenshots/producer/../other/target.png"
 			case "encoded traversal":
-				shot["url"] = "/api/v1/screenshots/producer/%2e%2e/other/target.png"
+				shot["url"] = "/api/v1/browser/screenshots/producer/%2e%2e/other/target.png"
 			case "query":
-				shot["url"] = "/api/v1/screenshots/producer/target.png?redirect=other"
+				shot["url"] = "/api/v1/browser/screenshots/producer/target.png?redirect=other"
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				require.Equal(t, "/browser_automation_studio.v1.ExecutionsService/GetExecutionScreenshots", r.URL.Path)
@@ -60,7 +60,7 @@ func TestScreenshotResolutionChecksExactOwnerArtifactAndTarget(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			require.Equal(t, server.URL+"/api/v1/screenshots/producer/target.png", result.URL)
+			require.Equal(t, server.URL+"/api/v1/browser/screenshots/producer/target.png", result.URL)
 			raw, err := json.Marshal(result)
 			require.NoError(t, err)
 			require.NotContains(t, string(raw), "private")

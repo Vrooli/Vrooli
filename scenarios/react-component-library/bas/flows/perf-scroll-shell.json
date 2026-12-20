@@ -1,7 +1,7 @@
 {
   "metadata": {
     "name": "perf-scroll-shell",
-    "description": "Perf-capture flow (intent:performance). Assertion-free: waits for the app shell to mount, then scrolls the main content region so performance-health can trace the scroll interaction inside the perf-trace window. Never bind as a requirement automation case — it must stay out of the functional Playbooks suite. Capture: performance-health audit run react-component-library --workflow perf-scroll-shell.",
+    "description": "Wait for the shell and scroll its main panel. This supervised performance journey requires confirmation and an isolated instance. It makes no functional assertions.",
     "labels": {
       "intent": "performance",
       "reset": "none",

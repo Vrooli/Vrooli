@@ -6,6 +6,8 @@ package runs
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -89,8 +91,8 @@ func (s *Service) VerifyDemandLeaseReceipt(receiptID, target string) (targetrunt
 
 const maxPhaseArtifactResponseBytes = 256 * 1024
 
-// SetRetentionStore attaches compact execution history to the same lifecycle
-// authority used by the explicit DeleteRun RPC.
+// SetRetentionStore attaches the execution repository used for compact-history
+// deletion and the durable deleted-run journal.
 func (s *Service) SetRetentionStore(store sharedruns.DetailStore) {
 	if s != nil {
 		s.retentionStore = store
@@ -372,22 +374,128 @@ func (s *Service) ListRuns(ctx context.Context, req *connect.Request[runspb.List
 
 	statusFilter := strings.TrimSpace(req.Msg.GetStatus())
 	limit := int(req.Msg.GetLimit())
-	out := make([]*runspb.RunInfo, 0, len(records))
-	leases := sharedruns.NewPinLeaseStore(dir)
-	for _, r := range records {
-		if statusFilter != "" && r.Status != statusFilter {
-			continue
+	pageSize := int(req.Msg.GetPageSize())
+	cursor := strings.TrimSpace(req.Msg.GetCursor())
+	expectedSnapshot := strings.TrimSpace(req.Msg.GetSnapshotFingerprint())
+	snapshot := ""
+	selected := make([]sharedruns.RunRecord, 0, len(records))
+	var nextCursor string
+	if limit < 0 || pageSize < 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("limit and page_size must be non-negative"))
+	}
+	if pageSize > 0 {
+		if limit != 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page_size cannot be combined with limit"))
 		}
+		if pageSize > 1000 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page_size must not exceed 1000"))
+		}
+	} else if cursor != "" || expectedSnapshot != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cursor and snapshot_fingerprint require page_size"))
+	}
+
+	filtered := make([]sharedruns.RunRecord, 0, len(records))
+	for _, r := range records {
+		if statusFilter == "" || r.Status == statusFilter {
+			filtered = append(filtered, r)
+		}
+	}
+	if pageSize > 0 {
+		encoded, err := json.Marshal(filtered)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("fingerprint run list: %w", err))
+		}
+		digest := sha256.Sum256(encoded)
+		snapshot = hex.EncodeToString(digest[:])
+		if expectedSnapshot != "" && expectedSnapshot != snapshot {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("run index changed during paginated read; restart from the first page"))
+		}
+	}
+	start := 0
+	if cursor != "" {
+		if expectedSnapshot == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("snapshot_fingerprint is required with cursor"))
+		}
+		found := false
+		for index, r := range filtered {
+			if r.RunID == cursor {
+				start, found = index+1, true
+				break
+			}
+		}
+		if !found {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("cursor is not present in the filtered run snapshot; restart from the first page"))
+		}
+	}
+	if pageSize > 0 {
+		end := min(start+pageSize, len(filtered))
+		selected = filtered[start:end]
+		if end < len(filtered) && len(selected) > 0 {
+			nextCursor = selected[len(selected)-1].RunID
+		}
+	} else {
+		selected = filtered
+		if limit > 0 && len(selected) > limit {
+			selected = selected[:limit]
+		}
+	}
+	out := make([]*runspb.RunInfo, 0, len(selected))
+	leases := sharedruns.NewPinLeaseStore(dir)
+	for _, r := range selected {
 		active, err := leases.ActiveForRun(r.RunID, time.Now())
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("read run leases: %w", err))
 		}
 		out = append(out, withLeasePins(toRunInfo(r), active))
-		if limit > 0 && len(out) >= limit {
-			break
-		}
 	}
-	return connect.NewResponse(&runspb.ListRunsResponse{Runs: out}), nil
+	return connect.NewResponse(&runspb.ListRunsResponse{
+		Runs: out, NextCursor: nextCursor, SnapshotFingerprint: snapshot,
+	}), nil
+}
+
+// ListDeletedRuns reads the durable identity pointers owned by the retention
+// lifecycle. It is deliberately separate from ListRuns, which remains the
+// active retained-evidence view.
+func (s *Service) ListDeletedRuns(ctx context.Context, req *connect.Request[runspb.ListDeletedRunsRequest]) (*connect.Response[runspb.ListDeletedRunsResponse], error) {
+	_, dir, err := s.targetDirs(req.Msg.GetTarget())
+	if err != nil {
+		return nil, err
+	}
+	pageSize := int(req.Msg.GetPageSize())
+	cursor := strings.TrimSpace(req.Msg.GetCursor())
+	expectedSnapshot := strings.TrimSpace(req.Msg.GetSnapshotFingerprint())
+	if pageSize < 1 || pageSize > 1000 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page_size must be between 1 and 1000"))
+	}
+	if cursor != "" && expectedSnapshot == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("snapshot_fingerprint is required with cursor"))
+	}
+	statuses := make([]string, 0, len(req.Msg.GetStatuses()))
+	validStatuses := map[string]struct{}{
+		"unknown": {}, sharedruns.StatusQueued: {}, sharedruns.StatusInProgress: {},
+		sharedruns.StatusPassed: {}, sharedruns.StatusFailed: {}, sharedruns.StatusAborted: {},
+	}
+	for _, raw := range req.Msg.GetStatuses() {
+		status := strings.TrimSpace(raw)
+		if _, ok := validStatuses[status]; !ok {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unsupported deleted-run status %q", raw))
+		}
+		statuses = append(statuses, status)
+	}
+	sort.Strings(statuses)
+	retention := sharedruns.NewRetentionService(dir, sharedruns.DefaultRetentionPolicy()).WithDetailStore(s.retentionStore)
+	page, err := retention.ListDeletedPage(ctx, statuses, cursor, expectedSnapshot, pageSize)
+	if err != nil {
+		if errors.Is(err, execution.ErrDeletedRunHistoryChanged) || errors.Is(err, execution.ErrDeletedRunCursorNotFound) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("deletion history changed during pagination; restart from the first page"))
+		}
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	out := make([]*runspb.DeletedRunInfo, 0, len(page.Runs))
+	for _, run := range page.Runs {
+		out = append(out, &runspb.DeletedRunInfo{RunId: run.RunID, Reason: run.Reason, DeletedAt: run.DeletedAt.UTC().Format(time.RFC3339Nano), Status: run.Status})
+	}
+	return connect.NewResponse(&runspb.ListDeletedRunsResponse{DeletedRuns: out, NextCursor: page.NextCursor, SnapshotFingerprint: page.SnapshotFingerprint}), nil
 }
 
 // GetRun returns a single run record.
@@ -432,16 +540,13 @@ func (s *Service) PinRun(ctx context.Context, req *connect.Request[runspb.PinRun
 	if pinnedBy == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("pinned_by is required"))
 	}
-	idx := sharedruns.NewIndex(dir)
 	runID := strings.TrimSpace(req.Msg.GetRunId())
-	if _, err := idx.Find(runID); err != nil {
-		return nil, mapRunError(err)
-	}
-	lease, err := sharedruns.NewPinLeaseStore(dir).Grant(runID, pinnedBy, strings.TrimSpace(req.Msg.GetReason()), sharedruns.DefaultPinLeaseTTL, time.Now())
+	retention := sharedruns.NewRetentionService(dir, sharedruns.DefaultRetentionPolicy())
+	lease, err := retention.Pin(ctx, runID, pinnedBy, strings.TrimSpace(req.Msg.GetReason()), sharedruns.DefaultPinLeaseTTL, time.Now())
 	if err != nil {
 		return nil, mapRunError(err)
 	}
-	rec, err := idx.Find(runID)
+	rec, err := sharedruns.NewIndex(dir).Find(runID)
 	if err != nil {
 		return nil, mapRunError(err)
 	}
@@ -454,12 +559,12 @@ func (s *Service) UnpinRun(ctx context.Context, req *connect.Request[runspb.Unpi
 	if err != nil {
 		return nil, err
 	}
-	idx := sharedruns.NewIndex(dir)
 	runID := strings.TrimSpace(req.Msg.GetRunId())
-	if err := sharedruns.NewPinLeaseStore(dir).Revoke(runID, strings.TrimSpace(req.Msg.GetPinnedBy())); err != nil {
+	retention := sharedruns.NewRetentionService(dir, sharedruns.DefaultRetentionPolicy())
+	if err := retention.Unpin(runID, strings.TrimSpace(req.Msg.GetPinnedBy())); err != nil {
 		return nil, mapRunError(err)
 	}
-	rec, err := idx.Find(runID)
+	rec, err := sharedruns.NewIndex(dir).Find(runID)
 	if err != nil {
 		return nil, mapRunError(err)
 	}

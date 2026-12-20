@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge/child";
+import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
 import { Toast } from "@vrooli/react-component-library/Toast/1";
 import App from "./App";
@@ -53,6 +54,7 @@ if (!rootElement) {
   throw new Error("Root element #root was not found");
 }
 
+initSpatialNav();
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>

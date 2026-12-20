@@ -204,7 +204,7 @@
         },
         "ui_smoke": {
           "type": "object",
-          "description": "BAS (Browser Automation Studio)-backed UI smoke harness configuration",
+          "description": "Device Control browser smoke configuration",
           "properties": {
             "enabled": {
               "type": "boolean",
@@ -215,7 +215,7 @@
               "type": "integer",
               "minimum": 1000,
               "default": 90000,
-              "description": "Navigation timeout passed to the BAS workflow engine (milliseconds)"
+              "description": "Navigation timeout passed to the Device Control browser engine (milliseconds)"
             },
             "handshake_timeout_ms": {
               "type": "integer",
@@ -238,7 +238,7 @@
         },
         "playbooks": {
           "type": "object",
-          "description": "Legacy workflow asset structure validation configuration. Validates BAS assets follow the canonical layout.",
+          "description": "Legacy workflow asset structure validation configuration. Validates browser workflows follow the canonical layout.",
           "properties": {
             "enabled": {
               "type": "boolean",
@@ -256,35 +256,12 @@
     },
     "playbooks": {
       "type": "object",
-      "description": "Deprecated alias for workflow phase configuration. Prefer phases.workflow for phase controls; this block remains for BAS diagnostics and seed compatibility.",
+      "description": "Deprecated alias for workflow phase configuration. Prefer phases.workflow for phase controls; this block remains for browser diagnostics and seed compatibility.",
       "properties": {
         "enabled": {
           "type": "boolean",
           "default": true,
           "description": "Enable or disable the workflow phase through the legacy playbooks alias"
-        },
-        "bas": {
-          "type": "object",
-          "description": "Vrooli Ascension connection settings",
-          "properties": {
-            "endpoint": {
-              "type": "string",
-              "default": "http://localhost:8080/api/v1",
-              "description": "BAS API endpoint URL"
-            },
-            "timeout_ms": {
-              "type": "integer",
-              "minimum": 1000,
-              "default": 30000,
-              "description": "Connection timeout in milliseconds"
-            },
-            "launch_timeout_ms": {
-              "type": "integer",
-              "minimum": 5000,
-              "default": 60000,
-              "description": "Browser launch timeout in milliseconds"
-            }
-          }
         },
         "seeds": {
           "type": "object",
@@ -336,7 +313,7 @@
         },
         "diagnostics": {
           "type": "object",
-          "description": "Rich diagnostic artifacts captured by BAS during workflow execution. Defaults are cheap (console only); enable richer capture for baselines/regression diagnosis.",
+          "description": "Rich diagnostic artifacts captured by Device Control during workflow execution. Defaults are cheap (console only); enable richer capture for baselines/regression diagnosis.",
           "properties": {
             "video": {
               "type": "boolean",
@@ -1079,7 +1056,7 @@
         "bas_unavailable_endpoint": {
           "type": "string",
           "const": "http://127.0.0.1:1",
-          "description": "Experience-phase test only: direct BAS discovery to an isolated loopback port that cannot reach the live BAS. Test Genie rejects this setting on every other phase."
+          "description": "Experience-phase test marker for an unavailable browser. UI Health reports the failure without contacting Device Control. Test Genie rejects it on every other phase."
         },
         "external_inputs": {
           "type": "array",

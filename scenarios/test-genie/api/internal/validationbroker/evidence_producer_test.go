@@ -311,20 +311,20 @@ func TestProducerReceiptSetPassesUnchangedIntoValidationIntent(t *testing.T) {
 	identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:owner-handoff"}
 	providerIdentity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:bas-provider"}
 	repoRoot := repoRootForEvidenceProducerTest(t)
-	pinned, err := (DescriptorEvidenceResolver{RepoRoot: repoRoot}).ResolveEvidenceProducer(ctx, "browser-automation-studio", "evidence-completeness", "browser-automation-studio")
+	pinned, err := (DescriptorEvidenceResolver{RepoRoot: repoRoot}).ResolveEvidenceProducer(ctx, "device-control", "evidence-completeness", "device-control")
 	if err != nil {
 		t.Fatal(err)
 	}
 	pinned.SourceIdentity = providerIdentity.GetIdentity()
 	intent := evidenceIntentForTest("owner-handoff", identity)
-	intent.Targets[0].Id = "browser-automation-studio"
+	intent.Targets[0].Id = "device-control"
 	intent.PinnedEvidenceProducer = pinned
 	repo := NewRepository(testsqllite(t))
 	admission, err := repo.Admit(ctx, intent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runID := validationSuiteRunID(admission.Receipt.GetReceiptId(), "browser-automation-studio", 1)
+	runID := validationSuiteRunID(admission.Receipt.GetReceiptId(), "device-control", 1)
 	root := t.TempDir()
 	outputDir := filepath.Join(sharedartifacts.RunDir(root, runID), "evidence-producer", "output")
 	if err := os.MkdirAll(outputDir, 0o755); err != nil {
@@ -561,18 +561,22 @@ func TestEvidenceProducerDeadlineExpiryDuringWaitDrainsLateSuccess(t *testing.T)
 	}
 }
 
-func TestCheckedInBASEvidenceProducerDeclarationResolvesBoundedOutput(t *testing.T) {
+func TestCheckedInDeviceControlEvidenceProducerDeclarationResolvesBoundedOutput(t *testing.T) {
 	repoRoot := repoRootForEvidenceProducerTest(t)
-	pinned, err := (DescriptorEvidenceResolver{RepoRoot: repoRoot}).ResolveEvidenceProducer(context.Background(), "browser-automation-studio", "evidence-completeness", "browser-automation-studio")
+	pinned, err := (DescriptorEvidenceResolver{RepoRoot: repoRoot}).ResolveEvidenceProducer(context.Background(), "device-control", "evidence-completeness", "device-control")
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantWorkdir := filepath.Join(repoRoot, "scenarios", "browser-automation-studio")
+	wantWorkdir := filepath.Join(repoRoot, "scenarios", "device-control")
 	if pinned.GetWorkingDirectory() != wantWorkdir || pinned.GetOutputRoot() != "/dev/shm/tg-output" || pinned.GetTimeoutMilliseconds() != 10*60*1000 || pinned.GetMaximumOutputBytes() != 16<<20 {
 		t.Fatalf("resolved producer bounds/workdir = %+v", pinned)
 	}
-	if got := pinned.GetArgv(); len(got) != 3 || got[0] != "node" || got[1] != "api/cmd/evidence-completeness-cohort/qualification.mjs" || got[2] != "{output_dir}" {
+	if got := pinned.GetArgv(); len(got) != 3 || got[0] != "node" || got[1] != "browser/cmd/evidence-completeness-cohort/qualification.mjs" || got[2] != "{output_dir}" {
 		t.Fatalf("resolved producer argv=%v", got)
+	}
+	script, err := os.Stat(filepath.Join(wantWorkdir, pinned.GetArgv()[1]))
+	if err != nil || !script.Mode().IsRegular() || script.Size() == 0 {
+		t.Fatalf("browser qualification script is missing or invalid: %v", err)
 	}
 }
 
@@ -836,8 +840,9 @@ func TestLPBSJourneyProducerReceivesFrozenS2DArtifactBinding(t *testing.T) {
 		t.Fatalf("producer artifact binding = %+v", got)
 	}
 	intent.S2DCandidateArtifact = nil
-	if _, err := evidenceProducerStartOptions(current, intent); err == nil {
-		t.Fatal("LPBS qualification accepted without its admitted artifact")
+	options, err = evidenceProducerStartOptions(current, intent)
+	if err != nil || options.Input.EvidenceProducer.S2DArtifact != nil {
+		t.Fatalf("provider producer without an artifact binding = %+v err=%v", options.Input.EvidenceProducer, err)
 	}
 }
 
@@ -851,6 +856,9 @@ func TestLPBSTerminalReceiptReadRetriesReadinessReportAndFailsClosed(t *testing.
 	intent.ReleaseQualification = testReleaseQualificationBinding()
 	intent.ReleaseQualification.Scenario = "landing-page-business-suite"
 	intent.ReleaseQualification.CandidateCommit = identity.GetCommit()
+	intent.S2DCandidateArtifact = testS2DCandidateArtifactBinding()
+	intent.S2DCandidateArtifact.Qualification.Scenario = "landing-page-business-suite"
+	intent.PinnedEvidenceProducer.Producer = "journey-qualification"
 	admission, err := repo.Admit(ctx, intent)
 	if err != nil {
 		t.Fatalf("Admit() error = %v", err)

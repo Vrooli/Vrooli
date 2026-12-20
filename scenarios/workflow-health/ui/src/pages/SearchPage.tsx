@@ -5,6 +5,9 @@ import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { searchResults, uiText } from "./workflowData";
 import { ScenarioTestEvidencePanel } from "./ScenarioTestEvidencePanel";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 export function SearchPage() {
   const { t } = useTranslation();
@@ -28,7 +31,7 @@ export function SearchPage() {
         <div className="grid gap-3 lg:grid-cols-[1fr_220px_auto]">
           <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">
             {uiText.search.query}
-            <input
+            <RclInput
               data-testid={selectors.workflow.searchInput}
               className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground"
               defaultValue="validate workflow assets"
@@ -36,24 +39,19 @@ export function SearchPage() {
           </label>
           <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">
             {uiText.search.type}
-            <select
+            <RclSelect options={[{ value: "all", label: String(uiText.search.allLeaves) }, { value: "workflow.flow", label: String(uiText.search.flows) }, { value: "workflow.test", label: String(uiText.search.tests) }, { value: "workflow.fragment", label: String(uiText.search.fragments) }]}
               data-testid={selectors.workflow.searchTypeFilter}
               className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground"
               defaultValue="all"
-            >
-              <option value="all">{uiText.search.allLeaves}</option>
-              <option value="workflow.flow">{uiText.search.flows}</option>
-              <option value="workflow.test">{uiText.search.tests}</option>
-              <option value="workflow.fragment">{uiText.search.fragments}</option>
-            </select>
+            ></RclSelect>
           </label>
-          <button
+          <RclButton
             type="button"
             className="inline-flex items-center justify-center gap-2 rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground lg:self-end"
           >
             <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
             {uiText.search.rank}
-          </button>
+          </RclButton>
         </div>
       </section>
 

@@ -129,6 +129,14 @@ func fromReport(report *factsv1.CodeFactsReport, scenarioDir string) Facts {
 	return filesystemFacts(scenarioDir, "Code Facts returned no surfaces")
 }
 
+// LocalOnly describes a UI from the supplied directory without consulting
+// other services. This keeps isolated validation within the leased app.
+type LocalOnly struct{}
+
+func (LocalOnly) Describe(_ context.Context, _ string, scenarioDir string) Facts {
+	return filesystemFacts(scenarioDir, "limited to the local UI manifest")
+}
+
 // filesystemFacts is the degraded fallback: a scenario "has UI" if it ships a
 // ui/package.json (the react-vite template guarantees this).
 func filesystemFacts(scenarioDir, reason string) Facts {

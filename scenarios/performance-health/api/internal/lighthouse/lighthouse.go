@@ -1,13 +1,6 @@
-// Package lighthouse wraps the Lighthouse CLI (its own Chrome — NOT via BAS) to
-// score a scenario's UI using per-page thresholds from .vrooli/lighthouse.json.
-// Lighthouse accessibility remains visible evidence but is not gated here; the
-// unified experience phase owns accessibility verdicts. This is Tier 0 (works
-// on any URL) and silently SKIPS when Lighthouse or a UI URL is unavailable.
-//
-// The production Runner is CLIRunner (runner.go): it loads .vrooli/lighthouse.json,
-// resolves the served UI URL, shells the Lighthouse CLI per configured page, and
-// records a violation for any non-accessibility category below its threshold.
-// Tests drive a fake.
+// Package lighthouse measures a scenario's UI with sandboxed Chrome and
+// the per-page thresholds in .vrooli/lighthouse.json. The experience phase
+// owns accessibility verdicts.
 package lighthouse
 
 import (
@@ -35,6 +28,7 @@ type PageScore struct {
 	Accessibility float64
 	BestPractices float64
 	SEO           float64
+	LCPMs         *int64
 	// Violations holds every threshold breach (error- and warn-level) as a
 	// human string, for display and the proto response.
 	Violations []string
@@ -46,10 +40,12 @@ type PageScore struct {
 
 // Result is the outcome of a Lighthouse run.
 type Result struct {
-	Scenario string
-	Outcome  Outcome
-	Pages    []PageScore
-	Reason   string
+	Scenario  string
+	RoutePath string
+	ColdLoads uint32
+	Outcome   Outcome
+	Pages     []PageScore
+	Reason    string
 }
 
 // Runner is the seam that invokes the Lighthouse CLI for a scenario's pages.
@@ -57,6 +53,21 @@ type Result struct {
 // with a reason signals a clean skip (CLI absent / no UI URL).
 type Runner interface {
 	Run(ctx context.Context, scenario, path string) (Result, error)
+}
+
+// RouteRunner measures only the selected route. A configured-page runner
+// cannot substitute for this narrower operation.
+type RouteRunner interface {
+	RunRoute(ctx context.Context, scenario string, selection Selection) (Result, error)
+}
+
+func (s *Service) ScoreRoute(ctx context.Context, scenario string, selection Selection) (Result, error) {
+	if s != nil {
+		if r, ok := s.runner.(RouteRunner); ok {
+			return r.RunRoute(ctx, scenario, selection)
+		}
+	}
+	return Result{}, errors.New("reviewed Lighthouse loads are unavailable")
 }
 
 // Service is the Lighthouse engine.

@@ -115,7 +115,7 @@ func TestUnavailableRuntimeCannotBecomeAPass(t *testing.T) {
 	rt := &spyRuntime{findings: []manifestvalidation.Finding{{
 		Severity: manifestvalidation.SeverityInfo,
 		Code:     "runtime_skipped_bas_unavailable",
-		Message:  "BAS is unavailable; runtime evidence was not collected",
+		Message:  "Device Control is unavailable; runtime evidence was not collected",
 	}}}
 	h, _ := newGatingHandler(codefacts.Facts{HasUI: true, Framework: "react-vite"}, rt)
 
@@ -127,10 +127,10 @@ func TestUnavailableRuntimeCannotBecomeAPass(t *testing.T) {
 		t.Fatalf("ValidateScenario: %v", err)
 	}
 	if !hasAssessmentFinding(resp.Msg, "runtime_skipped_bas_unavailable") {
-		t.Fatal("BAS-unavailable evidence must remain visible in the shared assessment")
+		t.Fatal("Browser outage evidence must remain visible in the shared assessment")
 	}
 	if got := resp.Msg.GetStatus(); got != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED {
-		t.Fatalf("BAS-unavailable status = %s, want NOT_EVALUATED", got)
+		t.Fatalf("Browser outage status = %s, want NOT_EVALUATED", got)
 	}
 }
 

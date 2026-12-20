@@ -122,6 +122,69 @@ const safe = importedSource;
 	})
 }
 
+func TestDangerousPatternsIgnoresTypeScriptSyntaxInJavaScriptJSX(t *testing.T) {
+	rule, ok := rules.ByID(rules.RuleTSDangerousPatterns)
+	require.True(t, ok)
+	root := t.TempDir()
+	write(t, filepath.Join(root, "src", "sample.jsx"), `export function Help() {
+  return <p>Save one JSON object as <strong>arguments.json</strong>. Treat responses as untrusted.</p>;
+}`)
+	findings := rule.Evaluate(rules.EvalContext{Surface: surfaces.Surface{
+		ID: "ui", Kind: "ui", Language: "javascript", RootPath: root,
+	}})
+	require.Empty(t, findings)
+
+	write(t, filepath.Join(root, "src", "sample.jsx"), `// @ts-ignore
+export function Help() { return <p>Safe text</p>; }`)
+	findings = rule.Evaluate(rules.EvalContext{Surface: surfaces.Surface{
+		ID: "ui", Kind: "ui", Language: "javascript", RootPath: root,
+	}})
+	require.Len(t, findings, 1)
+	require.Contains(t, findings[0].Evidence, "bare TS suppressions=1")
+}
+
+func TestFlatESLintConfigCommentStrippingPreservesJavaScriptStrings(t *testing.T) {
+	config := `// SAFETY-CRITICAL RULES - DO NOT REMOVE, DISABLE, OR WEAKEN
+import tseslint from 'typescript-eslint';
+export default [{
+  files: ['src/**/*.{ts,tsx,js,jsx}'],
+  extends: [tseslint.configs.strictTypeChecked],
+  languageOptions: { parserOptions: { projectService: true } },
+  settings: { "import/resolver": { typescript: true } },
+  rules: {
+    // CRITICAL: hooks must remain safe.
+    "react-hooks/rules-of-hooks": "error",
+    // CRITICAL: unsafe imports destabilize modules.
+    "import/no-cycle": "error",
+    // CRITICAL: assertions conceal runtime failures.
+    "@typescript-eslint/no-non-null-assertion": "error",
+    "@typescript-eslint/no-explicit-any": "error",
+    // CRITICAL: unsafe value flow must remain visible.
+    "@typescript-eslint/no-unsafe-member-access": "warn",
+    "@typescript-eslint/no-unsafe-call": "warn",
+    "@typescript-eslint/no-unsafe-argument": "warn",
+    "@typescript-eslint/no-unsafe-assignment": "warn",
+    "@typescript-eslint/no-unsafe-return": "warn"
+  }
+}];`
+
+	stripped := rules.StripJSONCComments(config)
+	require.Contains(t, stripped, "src/**/*.{ts,tsx,js,jsx}")
+	require.Contains(t, stripped, "strictTypeChecked")
+	require.Contains(t, stripped, "parserOptions")
+	require.Contains(t, stripped, "projectService")
+	require.Contains(t, stripped, `"import/no-cycle"`)
+
+	root := t.TempDir()
+	write(t, filepath.Join(root, "eslint.config.js"), config)
+	surface := surfaces.Surface{ID: "ui", Kind: "ui", Language: "typescript", RootPath: root}
+	for _, id := range []string{rules.RuleESLintSafetyRules, rules.RuleESLintTypedConfig} {
+		contract, ok := rules.ByID(id)
+		require.True(t, ok)
+		require.Empty(t, contract.Evaluate(rules.EvalContext{Surface: surface}), id)
+	}
+}
+
 func ids(ruleList []rules.Rule) []string {
 	out := make([]string, 0, len(ruleList))
 	for _, rule := range ruleList {

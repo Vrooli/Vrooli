@@ -85,50 +85,11 @@ func TestNewAppBuildsStandardScenarioCLI(t *testing.T) {
 
 ---
 
-## Vrooli Ascension - UI Testing Excellence
+## Browser workflows in Device Control
 
-**Location**: `/scenarios/browser-automation-studio/`
+[Device Control's Library case](../../../device-control/bas/cases/experience-spec/library.json) opens the Library and waits for its container. [Workflow Health's overview case](../../../workflow-health/bas/cases/routed-database/proves-test-pool-routing.json) also asserts a visible title. Both can run as observers.
 
-### Why It's Notable
-- **Puppeteer integration** for browser testing
-- **Visual regression testing** capabilities
-- **Workflow-based testing** with JSON configs
-- **Screenshot comparison** for UI validation
-
-### Key Patterns
-
-#### UI Workflow Testing
-
-```json
-{
-  "name": "user-login-flow",
-  "steps": [
-    {
-      "action": "navigate",
-      "url": "http://localhost:3000/login"
-    },
-    {
-      "action": "type",
-      "selector": "#username",
-      "text": "testuser"
-    },
-    {
-      "action": "click",
-      "selector": "#submit"
-    },
-    {
-      "action": "waitFor",
-      "selector": ".dashboard"
-    },
-    {
-      "action": "screenshot",
-      "name": "dashboard-loaded"
-    }
-  ]
-}
-```
-
----
+Start with [a selected case](workflow-runner.md). Keep the browser execution ID and inspect the matching timeline. For cases that change state, use [declared isolation and confirmation](../guides/end-to-end-example.md).
 
 ## Resource Testing Examples
 
@@ -290,7 +251,7 @@ go test ./... -cover
 
 ### Complete Test Suites
 - [Visited Tracker Tests](/scenarios/visited-tracker/test/)
-- [Vrooli Ascension](/scenarios/browser-automation-studio/bas/)
+- [Device Control](/scenarios/device-control/bas/)
 
 ### Specific Test Types
 - [Go Handler Tests](/scenarios/visited-tracker/api/main_test.go)

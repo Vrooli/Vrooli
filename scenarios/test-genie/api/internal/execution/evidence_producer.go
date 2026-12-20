@@ -54,7 +54,7 @@ type CandidateSourceBundleReader interface {
 }
 
 type CandidateSourceDependencyInstaller interface {
-	Install(context.Context, string) error
+	Install(context.Context, string, string) error
 }
 
 type CandidateArtifactReader interface {
@@ -159,13 +159,14 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 		if s.artifactReader == nil {
 			return nil, errors.New("S2D candidate artifact reader is unavailable")
 		}
-		if command.Provider != "landing-page-business-suite" || command.Name != "journey-qualification" {
-			return nil, errors.New("S2D candidate artifact is only admitted for LPBS journey qualification")
+		scenario := command.S2DArtifact.Qualification.Scenario
+		if !validScenarioName(scenario) {
+			return nil, errors.New("S2D candidate artifact has an invalid scenario identity")
 		}
 		if strings.TrimSpace(command.S2DArtifact.SourceReleaseDigest) == "" || s.sourceBundleReader == nil {
-			return nil, errors.New("LPBS journey qualification requires the admitted S2C source release and verified source bundle reader")
+			return nil, errors.New("candidate artifact production requires the admitted S2C source release and verified source bundle reader")
 		}
-		sourceTree, err := os.MkdirTemp("", "test-genie-lpbs-source-*")
+		sourceTree, err := os.MkdirTemp("", "test-genie-source-*")
 		if err != nil {
 			return nil, fmt.Errorf("create private LPBS source tree: %w", err)
 		}
@@ -174,15 +175,15 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 			return nil, fmt.Errorf("materialize admitted S2C source release: %w", sourceErr)
 		}
 		if identity.ReleaseDigest != command.S2DArtifact.SourceReleaseDigest || identity.Commit != command.S2DArtifact.Qualification.CandidateCommit || identity.Dirty || identity.Snapshot == "" || !validHexDigest(identity.ContentManifestSHA256) {
-			return nil, errors.New("materialized S2C source identity differs from the admitted LPBS qualification")
+			return nil, errors.New("materialized S2C source identity differs from the admitted qualification")
 		}
 		if s.sourceDependencyInstaller == nil {
-			return nil, errors.New("LPBS candidate dependency installer is unavailable")
+			return nil, errors.New("candidate source dependency installer is unavailable")
 		}
-		if err := s.sourceDependencyInstaller.Install(ctx, sourceTree); err != nil {
-			return nil, fmt.Errorf("install locked LPBS UI dependencies from the offline cache: %w", err)
+		if err := s.sourceDependencyInstaller.Install(ctx, sourceTree, scenario); err != nil {
+			return nil, fmt.Errorf("install locked candidate UI dependencies from the offline cache: %w", err)
 		}
-		producerWorkingDirectory = filepath.Join(sourceTree, "scenarios", "landing-page-business-suite")
+		producerWorkingDirectory = filepath.Join(sourceTree, "scenarios", scenario)
 		f, err := os.CreateTemp("", "test-genie-s2d-artifact-*")
 		if err != nil {
 			return nil, fmt.Errorf("create candidate artifact staging file: %w", err)
@@ -222,7 +223,11 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 	}
 	containerWorking := working
 	if sourceTree != "" {
-		containerWorking = "/dev/shm/tg-source/scenarios/landing-page-business-suite"
+		relativeWorking, err := filepath.Rel(sourceTree, working)
+		if err != nil || relativeWorking == ".." || strings.HasPrefix(relativeWorking, ".."+string(filepath.Separator)) {
+			return nil, errors.Join(errors.New("provider working directory escaped the verified source tree"), logFile.Close())
+		}
+		containerWorking = filepath.ToSlash(filepath.Join("/dev/shm/tg-source", relativeWorking))
 	}
 	cmd, ready, release, finishGate, closePipes, stdoutDone, gateErr := containedProducerCommandWithEnv(ctx, containerWorking, command.MaximumOutputBytes, command.Argv, bounded, command.CloudTargetVerification, artifactPath, sourceTree)
 	if gateErr != nil {

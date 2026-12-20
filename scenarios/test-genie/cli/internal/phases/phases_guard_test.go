@@ -85,8 +85,8 @@ func TestOwnedExecutableConsumersDoNotSelectRetiredUIHealthPhase(t *testing.T) {
 		"scenarios/experience-manager/api",
 		"scenarios/workflow-health/api",
 		"scenarios/performance-health/api",
-		"scenarios/browser-automation-studio/api/services/readiness",
-		"scenarios/browser-automation-studio/api/services/uxmetrics",
+		"scenarios/device-control/api/browser/services/readiness",
+		"scenarios/device-control/api/browser/services/uxmetrics",
 		"packages/maturity-go",
 	}
 	for _, relative := range sourceRoots {

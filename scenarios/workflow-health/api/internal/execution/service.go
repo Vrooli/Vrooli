@@ -2,9 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"os"
 	"path"
 	"path/filepath"
 	"sort"
@@ -13,71 +11,27 @@ import (
 
 	"workflow-health/internal/artifacts"
 	"workflow-health/internal/validation"
-	"workflow-health/internal/workflows"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/workflows"
 	"github.com/vrooli/cli-core/cliutil"
 	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
+	basworkflows "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/workflows"
 )
 
 type Service struct {
 	Validator *validation.Engine
-	Client    BASClient
+	Client    BrowserClient
 	Seeds     SeedCoordinator
 	Now       func() time.Time
 }
 
-func NewService(client BASClient) *Service {
+func NewService(client BrowserClient) *Service {
 	return &Service{
 		Validator: validation.NewEngine(),
 		Client:    client,
-		Seeds:     NewSeedIsolation(),
 		Now:       func() time.Time { return time.Now().UTC() },
 	}
-}
-
-// TargetLocalSessionTokenFileEnv names the explicit validation-only binding
-// used when an observer workflow targets a personal_local API. The file is
-// owned by the runtime that launched the target and is never sent to BAS as a
-// control-plane credential.
-const TargetLocalSessionTokenFileEnv = "WORKFLOW_HEALTH_TARGET_LOCAL_SESSION_TOKEN_FILE"
-
-func targetLocalSessionHeader(getenv func(string) string, readFile func(string) ([]byte, error)) (string, error) {
-	if getenv == nil {
-		getenv = os.Getenv
-	}
-	if readFile == nil {
-		readFile = os.ReadFile
-	}
-	path := strings.TrimSpace(getenv(TargetLocalSessionTokenFileEnv))
-	if path == "" {
-		return "", nil
-	}
-	token, err := readFile(path)
-	if err != nil {
-		return "", fmt.Errorf("read target local session token file %q: %w", path, err)
-	}
-	value := strings.TrimSpace(string(token))
-	if value == "" {
-		return "", fmt.Errorf("target local session token file %q is empty", path)
-	}
-	return "LocalSession " + value, nil
-}
-
-func addTargetAuthHeader(headers map[string]string, authorization string) (map[string]string, error) {
-	if strings.TrimSpace(authorization) == "" {
-		return headers, nil
-	}
-	if headers == nil {
-		headers = make(map[string]string)
-	}
-	for key, value := range headers {
-		if strings.EqualFold(strings.TrimSpace(key), "Authorization") && strings.TrimSpace(value) != "" {
-			return nil, fmt.Errorf("target Authorization header is already supplied; use %s as the sole target credential source", TargetLocalSessionTokenFileEnv)
-		}
-	}
-	headers["Authorization"] = authorization
-	return headers, nil
 }
 
 func (s *Service) RunScenario(ctx context.Context, scenario, path string, opts Options) (report Report, err error) {
@@ -106,8 +60,12 @@ func (s *Service) RunScenario(ctx context.Context, scenario, path string, opts O
 			return report, fmt.Errorf("runtime instance %q does not match catalog scenario %q", scenario, static.Scenario)
 		}
 	}
-	if opts.Selector.CasesProvided || (opts.Selector.CasePaths != nil && opts.Selector.FlowPaths == nil) {
-		paths, err := ValidateCaseSelection(static.Catalog, opts.Selector.CasePaths)
+	pinned := opts.Selector.ObserverDigest != ""
+	if pinned && (opts.ElectronTarget != nil || opts.AllowFlowExecution || len(opts.InitialStore)+len(opts.InitialParams)+len(opts.Env) > 0) {
+		return report, fmt.Errorf("reviewed browser cases require an isolated observer with no additional inputs")
+	}
+	if pinned || opts.Selector.CasesProvided || (opts.Selector.CasePaths != nil && opts.Selector.FlowPaths == nil) {
+		paths, err := opts.Selector.Validate(static.Catalog)
 		if err != nil {
 			return report, err
 		}
@@ -126,35 +84,30 @@ func (s *Service) RunScenario(ctx context.Context, scenario, path string, opts O
 	// execution mode declared by the workflow registry. Mutating, explicitly
 	// routed, and Electron-bound executions still require provider-owned
 	// isolation below.
-	if !assetsRequireIsolation(selected, opts.ElectronTarget != nil) {
+	// Exclude statically refused assets from effect planning as well as
+	// dispatch. They must never create a seed or divert a safe sibling.
+	runnable, routed, seeded := false, false, false
+	for _, asset := range selected {
+		if staticRefusal(asset, static.Findings) != "" {
+			continue
+		}
+		runnable = true
+		routed = routed || opts.ElectronTarget != nil || asset.Safety.Mutating || asset.Safety.RequiresIsolation
+		seeded = seeded || strings.TrimSpace(asset.Labels["seed"]) != ""
+	}
+	if !routed {
 		opts.Isolation = nil
 	}
-	if s.Client == nil && !opts.DryRun {
-		return report, fmt.Errorf("BAS client is required when execution is enabled")
-	}
-	if opts.IncludeExecution && !opts.DryRun {
-		authorization, err := targetLocalSessionHeader(nil, nil)
-		if err != nil {
-			return report, fmt.Errorf("target authentication configuration: %w", err)
-		}
-		opts.ExtraHeaders, err = addTargetAuthHeader(opts.ExtraHeaders, authorization)
-		if err != nil {
-			return report, err
-		}
-	}
-	seeded := false
-	for _, asset := range selected {
-		if strings.TrimSpace(asset.Labels["seed"]) != "" {
-			seeded = true
-		}
+	if runnable && s.Client == nil && !opts.DryRun {
+		return report, fmt.Errorf("browser client is required when execution is enabled")
 	}
 	if seeded && opts.ElectronTarget != nil {
 		return report, fmt.Errorf("seeded execution is not bound to a live local target")
 	}
 	if seeded && !opts.DryRun && s.Seeds == nil {
-		return report, fmt.Errorf("Test Genie seed coordinator is required for declared seeds")
+		return report, fmt.Errorf("workflow-health native seed owner is required for declared seeds")
 	}
-	isolationInstalled := false
+	var installedLeaseID string
 	executionCtx := ctx
 	var isolationLease IsolationLease
 	if (opts.Isolation != nil || seeded) && !opts.DryRun {
@@ -178,14 +131,14 @@ func (s *Service) RunScenario(ctx context.Context, scenario, path string, opts O
 			// An acquired coordinator object is not itself proof of routed
 			// isolation. Require both its installed state and a stable lease
 			// identity before allowing any asset that requires isolation to reach
-			// BAS, including explicitly routed observer workflows.
-			proofErr := isolationProofError(report.Isolation)
+			// Device Control, including explicitly routed observer workflows.
+			proofErr := isolationProofError(report.Isolation, leaseID)
 			if proofErr != "" {
 				report.Isolation.Installed = false
 				report.Isolation.InstallError = proofErr
 				report.Findings = append(report.Findings, isolationFinding(report.Isolation.InstallError))
 			} else {
-				isolationInstalled = true
+				installedLeaseID = report.Isolation.LeaseID
 			}
 			runCtx, cancel := context.WithCancel(ctx)
 			defer cancel()
@@ -198,12 +151,7 @@ func (s *Service) RunScenario(ctx context.Context, scenario, path string, opts O
 					}
 				}()
 			}
-			if isolationInstalled {
-				if opts.ExtraHeaders == nil {
-					opts.ExtraHeaders = map[string]string{}
-				}
-				opts.ExtraHeaders["X-Vrooli-Test-Mode"] = "1"
-				opts.ExtraHeaders["X-Vrooli-Test-Lease-ID"] = report.Isolation.LeaseID
+			if installedLeaseID != "" {
 				executionCtx = runCtx
 			}
 			defer func() {
@@ -225,7 +173,7 @@ func (s *Service) RunScenario(ctx context.Context, scenario, path string, opts O
 				}
 				validation.SortFindings(report.Findings)
 			}()
-			if seeded && isolationInstalled {
+			if seeded && installedLeaseID != "" {
 				seededLease, ok := lease.(SeedLease)
 				if !ok {
 					return report, fmt.Errorf("seed coordinator returned no seed values contract")
@@ -240,13 +188,27 @@ func (s *Service) RunScenario(ctx context.Context, scenario, path string, opts O
 					}
 					params[key] = value
 				}
+				for _, asset := range selected {
+					if staticRefusal(asset, static.Findings) != "" || strings.TrimSpace(asset.Labels["seed"]) == "" {
+						continue
+					}
+					for _, key := range strings.Split(asset.Labels["seed_keys"], ",") {
+						key = strings.TrimSpace(key)
+						if key == "" {
+							continue
+						}
+						if value, ok := seededLease.InitialParams()[key]; !ok || value == nil || value == "" {
+							return report, fmt.Errorf("seed did not provide required parameter %q", key)
+						}
+					}
+				}
 				opts.InitialParams = params
 			}
 
 		}
 	}
 	// Resolve the target to an absolute path before it feeds workflow reads or
-	// the BAS ProjectRoot; BAS resolves ProjectRoot against its own CWD, so a
+	// the Device Control ProjectRoot; Device Control resolves ProjectRoot against its own CWD, so a
 	// relative value there loads the wrong selector manifest.
 	targetDir, err := filepath.Abs(static.TargetPath)
 	if err != nil {
@@ -257,7 +219,7 @@ func (s *Service) RunScenario(ctx context.Context, scenario, path string, opts O
 		if executionCtx.Err() != nil {
 			break
 		}
-		run := s.runAsset(executionCtx, writer, asset, targetDir, opts, isolationInstalled, isolationLease, scenario, static.Findings)
+		run := s.runAsset(executionCtx, writer, asset, targetDir, opts, installedLeaseID, isolationLease, scenario, static.Findings)
 		report.Runs = append(report.Runs, run)
 		switch {
 		case run.Refused:
@@ -278,18 +240,6 @@ func (s *Service) RunScenario(ctx context.Context, scenario, path string, opts O
 	}
 	validation.SortFindings(report.Findings)
 	return report, nil
-}
-
-func assetsRequireIsolation(assets []workflows.WorkflowAsset, electronBound bool) bool {
-	if electronBound {
-		return true
-	}
-	for _, asset := range assets {
-		if asset.Safety.Mutating || asset.Safety.RequiresIsolation {
-			return true
-		}
-	}
-	return false
 }
 
 func isolationFinding(description string) validation.Finding {
@@ -314,24 +264,27 @@ func isolationHealthError(lease IsolationLease) error {
 	return nil
 }
 
-func isolationProofError(evidence IsolationEvidence) string {
+func isolationProofError(evidence IsolationEvidence, expected string) string {
 	if !evidence.Installed {
 		return "isolation coordinator did not report an installed routed test lease"
 	}
 	if strings.TrimSpace(evidence.LeaseID) == "" {
 		return "isolation coordinator did not provide a lease identity"
 	}
+	if evidence.LeaseID != expected || strings.TrimSpace(expected) != expected {
+		return "isolation coordinator returned a different lease than the requested execution"
+	}
 	return ""
 }
 
-func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset workflows.WorkflowAsset, targetDir string, opts Options, isolationInstalled bool, lease IsolationLease, runtimeScenario string, staticFindings []validation.Finding) (run WorkflowRun) {
+func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset workflows.WorkflowAsset, targetDir string, opts Options, installedLeaseID string, lease IsolationLease, runtimeScenario string, staticFindings []validation.Finding) (run WorkflowRun) {
 	started := s.now()
 	run = WorkflowRun{Asset: asset, StartedAt: started}
 	defer func() {
 		if run.CompletedAt.IsZero() {
 			run.CompletedAt = s.now()
 		}
-		// Persist a per-workflow diagnostic even when BAS rejects a request or
+		// Persist a per-workflow diagnostic even when Device Control rejects a request or
 		// its execution-status lookup fails. Previously those early returns
 		// discarded the only actionable error and left the durable provider with
 		// a generic aggregate finding.
@@ -353,6 +306,14 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 		}
 		if artifact, err := writer.WriteWorkflow(asset.ID, asset.Path, run.Timeline, latest); err == nil {
 			run.Artifact = artifact
+		} else {
+			// A completed browser execution alone cannot substantiate a pass.
+			// Preserve the original refusal or failure when both operations fail.
+			run.Error = appendRunError(run.Error, "Workflow Health could not save workflow evidence. Check the owner's artifact storage.")
+			if run.Success {
+				run.Status = "failed"
+				run.Success = false
+			}
 		}
 	}()
 	if heartbeatErr := isolationHealthError(lease); heartbeatErr != nil {
@@ -361,6 +322,7 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 		run.Error = "isolation lease health failed: " + heartbeatErr.Error()
 		return run
 	}
+	isolationInstalled := installedLeaseID != ""
 	electronTarget, validationContext, electronErr := bindElectronValidation(asset, opts, isolationInstalled)
 	if electronErr != "" {
 		run.Refused = true
@@ -374,14 +336,22 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 		run.Error = reason
 		return run
 	}
-	definition, err := readWorkflowDefinition(filepath.Join(targetDir, asset.Path))
+	definition, err := readWorkflowDefinition(targetDir, asset)
 	if err != nil {
-		run.Skipped = true
-		run.Status = "skipped"
+		// A selected source must still match the validated catalog immediately
+		// before dispatch, even when a sibling has already passed.
+		run.Refused = true
+		run.Status = "refused"
 		run.Error = err.Error()
 		return run
 	}
-	bindInstanceNavigation(definition, runtimeScenario)
+	if len(definition.GetNodes()) == 0 {
+		run.Refused = true
+		run.Status = "refused"
+		run.Error = "empty workflow has no verifiable actions"
+		return run
+	}
+	workflows.BindInstanceNavigation(definition, runtimeScenario)
 	if opts.DryRun {
 		run.DryRun = true
 		run.Success = true
@@ -390,27 +360,48 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 	}
 	if validation, err := s.Client.ValidateResolved(ctx, definition); err != nil {
 		run.Status = "failed"
-		run.Error = fmt.Sprintf("BAS validation request failed: %v", err)
-		if basUnavailable(err) {
+		run.Error = fmt.Sprintf("browser validation request failed: %v", err)
+		if browserUnavailable(err) {
 			run.Status = "not_evaluated"
 			run.NotEvaluated = true
 		}
 		return run
-	} else if validation != nil && !validation.Valid {
+	} else if validation == nil {
+		run.Status = "failed"
+		run.Error = "Device Control returned no validation verdict"
+		return run
+	} else if !validation.Valid {
 		run.Status = "failed"
 		run.Error = summarizeValidationIssues(validation.Errors)
 		return run
+	}
+	var routingAPI string
+	if installedLeaseID != "" {
+		// Validation can outlive an active lease. Never authorize a mutation
+		// from the earlier acquisition alone.
+		proof := lease.Evidence()
+		routingAPI = proof.targetOrigin
+		if reason := isolationProofError(proof, installedLeaseID); reason != "" {
+			run.Refused, run.Status, run.Error = true, "refused", reason
+			return run
+		}
+		if heartbeatErr := isolationHealthError(lease); heartbeatErr != nil {
+			run.Refused, run.Status, run.Error = true, "refused", "isolation lease health failed: "+heartbeatErr.Error()
+			return run
+		}
 	}
 	result, err := s.Client.ExecuteAdhoc(ctx, ExecuteRequest{
 		Definition:  definition,
 		Name:        asset.Name,
 		Description: asset.Description,
 		Parameters: Parameters{
-			ProjectRoot:   filepath.Join(targetDir, "bas"),
-			InitialParams: opts.InitialParams,
-			InitialStore:  opts.InitialStore,
-			Env:           opts.Env,
-			ExtraHeaders:  opts.ExtraHeaders,
+			ProjectRoot:      filepath.Join(targetDir, "bas"),
+			InitialParams:    opts.InitialParams,
+			InitialStore:     opts.InitialStore,
+			Env:              opts.Env,
+			RoutingLeaseID:   installedLeaseID,
+			RoutingAPIOrigin: routingAPI,
+			RoutingScenario:  runtimeScenario,
 		},
 		Options: ExecuteOptions{
 			CollectConsole:    opts.CollectConsole || workflowLabelEnabled(definition, "capture_console"),
@@ -433,7 +424,7 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 		} else {
 			run.Error = err.Error()
 		}
-		if basUnavailable(err) {
+		if browserUnavailable(err) {
 			run.Status = "not_evaluated"
 			run.NotEvaluated = true
 		}
@@ -444,7 +435,11 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 		run.Error = "isolation lease health failed: " + heartbeatErr.Error()
 		return run
 	}
-	run.ExecutionID = result.ExecutionID
+	if result == nil {
+		run.Status = "failed"
+		run.Error = "Device Control returned no execution receipt"
+		return run
+	}
 	run.Status = strings.ToLower(strings.TrimPrefix(result.Status.String(), "EXECUTION_STATUS_"))
 	run.Success = result.Status == basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED && strings.TrimSpace(result.Error) == ""
 	run.Error = strings.TrimSpace(result.Error)
@@ -458,7 +453,7 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 	if result.ExecutionID != "" {
 		collectConsole := opts.CollectConsole || workflowLabelEnabled(definition, "capture_console")
 		collectNetwork := opts.CollectNetwork || workflowLabelEnabled(definition, "capture_network")
-		if timeline, err := s.Client.Timeline(ctx, result.ExecutionID, opts.ExtraHeaders); err == nil {
+		if timeline, err := s.Client.Timeline(ctx, result.ExecutionID); err == nil {
 			run.Timeline = timeline
 			if collectConsole {
 				if finding := consoleCaptureFinding(timeline); finding != "" {
@@ -478,38 +473,36 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 			if collectConsole {
 				run.Success = false
 				run.Status = "failed"
-				run.Error = appendRunError(run.Error, "console observation could not be evaluated because the BAS timeline was unavailable")
+				run.Error = appendRunError(run.Error, "console observation could not be evaluated because the Device Control timeline was unavailable")
 			}
 			if collectNetwork {
 				run.Success = false
 				run.Status = "failed"
-				run.Error = appendRunError(run.Error, "network observation could not be evaluated because the BAS timeline was unavailable")
+				run.Error = appendRunError(run.Error, "network observation could not be evaluated because the Device Control timeline was unavailable")
 			}
+		}
+	}
+	if run.Success {
+		if err := workflows.CheckCompletion(definition, run.ExecutionID, run.Timeline); err != nil {
+			run.Success = false
+			run.Status = "failed"
+			run.Error = "Device Control completion evidence is incomplete: " + err.Error()
 		}
 	}
 	return run
 }
 
-func workflowLabelEnabled(definition map[string]any, label string) bool {
-	metadata, ok := definition["metadata"].(map[string]any)
-	if !ok {
-		return false
-	}
-	labels, ok := metadata["labels"].(map[string]any)
-	if !ok {
-		return false
-	}
-	value, ok := labels[label].(string)
-	return ok && strings.EqualFold(strings.TrimSpace(value), "true")
+func workflowLabelEnabled(definition *basworkflows.WorkflowDefinitionV2, label string) bool {
+	return strings.EqualFold(strings.TrimSpace(definition.GetMetadata().GetLabels()[label]), "true")
 }
 
-func basUnavailable(err error) bool {
+func browserUnavailable(err error) bool {
 	code := connect.CodeOf(err)
 	return code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded
 }
 
 // bindElectronValidation makes the validation-cell identity concrete for one
-// catalog asset. A suite may select several existing BAS cases, but each BAS
+// catalog asset. A suite may select several existing browser cases, but each Device Control
 // execution must be independently attributable to its workflow and lease.
 func bindElectronValidation(asset workflows.WorkflowAsset, opts Options, isolationInstalled bool) (*ElectronTarget, *ValidationContext, string) {
 	if opts.ElectronTarget == nil {
@@ -580,7 +573,26 @@ func NormalizeCasePaths(values []string) ([]string, error) {
 	return out, nil
 }
 
-// ValidateCaseSelection checks the entire request before BAS, artifact or lease
+// Validate is shared by initial acceptance and worker dispatch. A review
+// binds to the exact inspected sources. ReadSource subsequently checks that
+// no individual definition changed between this scan and execution.
+func (s AssetSelector) Validate(catalog *workflows.ScenarioWorkflowCatalog) ([]string, error) {
+	if s.ObserverDigest != "" {
+		if !s.CasesProvided || s.FlowPaths != nil {
+			return nil, fmt.Errorf("observer review requires an explicit case selection")
+		}
+		digest, err := workflows.ObserverSelectionDigest(catalog, s.CasePaths)
+		if err != nil {
+			return nil, err
+		}
+		if digest != s.ObserverDigest {
+			return nil, fmt.Errorf("observer selection changed since review")
+		}
+	}
+	return ValidateCaseSelection(catalog, s.CasePaths)
+}
+
+// ValidateCaseSelection checks the entire request before Device Control, artifact or lease
 // effects. A mixed known/unknown request never partially executes.
 func ValidateCaseSelection(catalog *workflows.ScenarioWorkflowCatalog, values []string) ([]string, error) {
 	paths, err := NormalizeCasePaths(values)
@@ -609,6 +621,9 @@ func selectAssets(catalog *workflows.ScenarioWorkflowCatalog, opts Options) []wo
 	flowSet := stringSet(opts.Selector.FlowPaths)
 	var out []workflows.WorkflowAsset
 	for _, c := range catalog.Cases {
+		if opts.Selector.FlowPaths != nil && len(caseSet) == 0 {
+			continue
+		}
 		if len(caseSet) > 0 {
 			if _, ok := caseSet[c.Path]; !ok {
 				continue
@@ -632,21 +647,37 @@ func selectAssets(catalog *workflows.ScenarioWorkflowCatalog, opts Options) []wo
 	return out
 }
 
-func refusalReason(asset workflows.WorkflowAsset, isolationInstalled bool, staticFindings []validation.Finding) string {
-	// A seed declaration is an execution dependency even for a read-only
-	// observer. Failure to acquire it must never fall through to primary reads.
-	if strings.TrimSpace(asset.Labels["seed"]) != "" && !isolationInstalled {
-		return "seeded workflow execution requires a proven seed lease"
-	}
+func staticRefusal(asset workflows.WorkflowAsset, staticFindings []validation.Finding) string {
 	for _, finding := range staticFindings {
-		if finding.Code == validation.CodeObserverContentUnsafe && finding.Severity == validation.SeverityError && finding.FilePath == asset.Path && (finding.AssetID == "" || finding.AssetID == asset.ID) {
+		if finding.Severity != validation.SeverityError || finding.FilePath != asset.Path || (finding.AssetID != "" && finding.AssetID != asset.ID) {
+			continue
+		}
+		switch finding.Code {
+		case validation.CodeObserverContentUnsafe:
 			return "observer workflow has a static safety error and cannot execute"
+		case validation.CodeSchemaInvalid, validation.CodeExecutionModeInvalid, validation.CodeSubflowUnresolved, validation.CodeMutatingSafety, validation.CodeSeedMissing:
+			return finding.Description
 		}
 	}
 	if asset.ParseError != "" {
 		return "workflow JSON did not parse; static validation must pass before execution"
 	}
+	return ""
+}
+
+func refusalReason(asset workflows.WorkflowAsset, isolationInstalled bool, staticFindings []validation.Finding) string {
+	if reason := staticRefusal(asset, staticFindings); reason != "" {
+		return reason
+	}
+	// A seed declaration is an execution dependency even for a read-only
+	// observer. Failure to acquire it must never fall through to primary reads.
+	if strings.TrimSpace(asset.Labels["seed"]) != "" && !isolationInstalled {
+		return "seeded workflow execution requires a proven seed lease"
+	}
 	if !asset.Safety.Mutating {
+		if asset.ExecutionMode != "observer" {
+			return "workflow requires a known execution mode"
+		}
 		if asset.Safety.RequiresIsolation && !isolationInstalled {
 			return "workflow execution requires proven routed test isolation"
 		}
@@ -664,52 +695,27 @@ func refusalReason(asset workflows.WorkflowAsset, isolationInstalled bool, stati
 	return ""
 }
 
-func readWorkflowDefinition(path string) (map[string]any, error) {
-	data, err := os.ReadFile(path)
+func readWorkflowDefinition(scenarioDir string, asset workflows.WorkflowAsset) (*basworkflows.WorkflowDefinitionV2, error) {
+	data, err := asset.ReadSource(scenarioDir, 0)
 	if err != nil {
-		return nil, fmt.Errorf("read workflow %s: %w", filepath.ToSlash(path), err)
+		return nil, fmt.Errorf("read workflow %s: %w", asset.Path, err)
 	}
-	var doc map[string]any
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("parse workflow %s: %w", filepath.ToSlash(path), err)
-	}
-	resolved, err := workflows.ResolveBASDocument(doc)
+	resolved, err := workflows.DecodeDefinitionJSON(data)
 	if err != nil {
-		return nil, fmt.Errorf("resolve BAS workflow %s: %w", filepath.ToSlash(path), err)
+		return nil, fmt.Errorf("resolve workflow %s: %w", asset.Path, err)
 	}
-	return resolved.Definition, nil
-}
-
-// Bind only routes authored for this catalog to the same explicit instance
-// that owns the routed lease. The loaded definition is request-local; no case
-// source, assertion, cross-scenario route or explicit URL is rewritten.
-func bindInstanceNavigation(definition map[string]any, runtimeScenario string) {
-	_, scenario, variant, err := cliutil.SplitAddress(runtimeScenario)
-	if err != nil || variant == "" {
-		return
-	}
-	nodes, _ := definition["nodes"].([]any)
-	for _, value := range nodes {
-		node, _ := value.(map[string]any)
-		action, _ := node["action"].(map[string]any)
-		navigate, _ := action["navigate"].(map[string]any)
-		name, _ := navigate["scenario"].(string)
-		url, _ := navigate["url"].(string)
-		if strings.TrimSpace(url) == "" && (name == scenario || name == "@scenario/self") {
-			navigate["scenario"] = strings.TrimSpace(runtimeScenario)
-		}
-	}
+	return resolved, nil
 }
 
 func summarizeValidationIssues(issues []ValidationIssue) string {
 	if len(issues) == 0 {
-		return "BAS validation failed"
+		return "browser validation failed"
 	}
 	parts := make([]string, 0, len(issues))
 	for _, issue := range issues {
 		parts = append(parts, strings.TrimSpace(firstNonEmpty(issue.Code, issue.Message)))
 	}
-	return "BAS validation failed: " + strings.Join(parts, "; ")
+	return "browser validation failed: " + strings.Join(parts, "; ")
 }
 
 func stringSet(values []string) map[string]struct{} {
@@ -757,7 +763,7 @@ func executionRemediation(code string) string {
 	case validation.CodeExecutionRefused:
 		return "Confirm mutating execution only after routed isolation proof is present."
 	case validation.CodeExecutionFailed:
-		return "Inspect BAS validation, execution output, and workflow artifacts."
+		return "Inspect browser validation, execution output, and workflow artifacts."
 	default:
 		return "Inspect and repair the workflow asset."
 	}

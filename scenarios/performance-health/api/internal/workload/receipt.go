@@ -114,7 +114,7 @@ func percentile95(values []float64) float64 {
 }
 
 // retainArtifacts copies verified content into this owner's receipt directory,
-// deduplicated by hash. BAS retention can then remove its copy without erasing
+// deduplicated by hash. Device Control retention can then remove its copy without erasing
 // qualification evidence. Reads check these retained bytes, not mutable originals.
 func retainArtifacts(raw []byte, output string) error {
 	var receipt producerReceipt

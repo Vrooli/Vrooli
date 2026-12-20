@@ -21,6 +21,7 @@ import (
 	"github.com/vrooli/api-core/metrics"
 	"github.com/vrooli/envkit-go"
 	"github.com/vrooli/platform-go"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"unit-health/internal/envx"
 )
 
@@ -601,7 +602,10 @@ func createGoWorkDir(prefix string, readers ...EnvReader) (string, error) {
 	base := strings.TrimSpace(env.Getenv("VROOLI_HOME"))
 	if base == "" {
 		if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
-			base = filepath.Join(home, ".vrooli")
+			base, err = repocontract.VrooliUserRoot(home)
+			if err != nil {
+				return "", fmt.Errorf("resolve Go workspace root: %w", err)
+			}
 		} else {
 			base = os.TempDir()
 		}

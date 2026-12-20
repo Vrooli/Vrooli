@@ -4,10 +4,12 @@
     "description": "Observer journey into the findings-first remediation surface for Test Genie's latest completed execution. The destructive launch and rerun actions remain intentionally outside observer-mode automation.",
     "requirement": "TESTGENIE-ORCH-P0",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
       "reset": "none",
       "purpose": "remediation-operator-journey"
     },
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,

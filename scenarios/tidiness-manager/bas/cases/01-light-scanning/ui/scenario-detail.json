@@ -1,16 +1,17 @@
 {
   "metadata": {
     "description": "[REQ:TM-UI-003,TM-UI-004] Verify scenario detail view shows sortable file table",
-    "requirements": [
-      "TM-UI-003",
-      "TM-UI-004"
-    ],
-    "phase": "business",
-    "surface": "ui",
-    "capability": "01-light-scanning",
-    "reset": "none",
+    "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
+      "phase": "business",
+      "surface": "ui",
+      "capability": "01-light-scanning",
+      "reset": "none",
+      "requirements_json": "[\"TM-UI-003\", \"TM-UI-004\"]"
+    },
     "version": "1",
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,
@@ -109,13 +110,17 @@
       "action": {
         "type": "ACTION_TYPE_ASSERT",
         "assert": {
-          "selector": "@selector/fileTable",
-          "mode": "ASSERTION_MODE_EXISTS",
+          "selector": "@selector/fileTableHeader.lines",
+          "mode": "ASSERTION_MODE_ATTRIBUTE_EQUALS",
           "timeout_ms": 5000,
-          "failure_message": "File table should remain visible after sorting, even when the current dataset is empty"
+          "failure_message": "The file table must be sorted by descending line count.",
+          "attribute_name": "aria-label",
+          "expected": {
+            "string_value": "Sort by line count, currently descending"
+          }
         },
         "metadata": {
-          "label": "Verify table remains visible after sort"
+          "label": "Verify the new file table sort direction"
         }
       }
     },
@@ -133,12 +138,47 @@
     }
   ],
   "edges": [
-    { "id": "e1", "source": "navigate-detail", "target": "wait-for-table", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
-    { "id": "e2", "source": "wait-for-table", "target": "assert-path-header", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
-    { "id": "e3", "source": "assert-path-header", "target": "assert-lines-header", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
-    { "id": "e4", "source": "assert-lines-header", "target": "assert-issues-header", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
-    { "id": "e5", "source": "assert-issues-header", "target": "click-sort-lines", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
-    { "id": "e6", "source": "click-sort-lines", "target": "assert-table-after-sort", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
-    { "id": "e7", "source": "assert-table-after-sort", "target": "capture-detail", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" }
+    {
+      "id": "e1",
+      "source": "navigate-detail",
+      "target": "wait-for-table",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e2",
+      "source": "wait-for-table",
+      "target": "assert-path-header",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e3",
+      "source": "assert-path-header",
+      "target": "assert-lines-header",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e4",
+      "source": "assert-lines-header",
+      "target": "assert-issues-header",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e5",
+      "source": "assert-issues-header",
+      "target": "click-sort-lines",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e6",
+      "source": "click-sort-lines",
+      "target": "assert-table-after-sort",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e7",
+      "source": "assert-table-after-sort",
+      "target": "capture-detail",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
   ]
 }

@@ -25,7 +25,7 @@
         "class": "state",
         "subpath": "run-artifacts",
         "regenerable": false,
-        "rationale": "Workflow execution summaries (latest.json, the checksummed evidence reference) and full BAS timelines keyed by target scenario and validation run. Owner retention removes only timeline.json of finished runs that are older than 3 days, not among the newest 2 per workflow, not active, not pinned with .retain, and not cited by run ID under docs/ or .vrooli/work/; summaries are never removed.",
+        "rationale": "Workflow execution summaries (latest.json, the checksummed evidence reference) and full browser timelines keyed by target scenario and validation run. Owner retention removes only timeline.json of finished runs that are older than 3 days, not among the newest 2 per workflow, not active, not pinned with .retain, and not cited by run ID under docs/ or .vrooli/work/; summaries are never removed.",
         "budget": {
           "max_bytes": "6GiB",
           "rationale": "Timelines are dominated by per-step DOM snapshots (2-20 MB per case). The owner trims oldest-first down to 6 GiB but never removes a timeline younger than 24h or a protected one, so heavy delivery days can still alarm."
@@ -159,12 +159,21 @@
   "dependencies": {
     "resources": {},
     "scenarios": {
+      "device-control": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "Workflow Health calls the Device Control browser workflow and execution services over Connect.",
+        "degraded_behavior": "Static validation remains available. Browser execution requires a reachable Device Control owner.",
+        "versionRange": ">=0.0.1",
+        "description": "Browser workflow validation, execution and timeline evidence."
+      },
       "test-genie": {
         "required": false,
         "startup_policy": "try_start",
-        "degraded_behavior": "Static and unseeded validation remain available; seeded cases refuse before BAS when Test Genie seed authority is unavailable.",
+        "degraded_behavior": "Validation and isolated seed setup remain available. Evidence cannot be reused without its source identity.",
         "versionRange": ">=0.0.1",
-        "description": "Seed lifecycle and source-identity owner for validation evidence."
+        "description": "Resolves the source identity of validation evidence for reuse."
       }
     }
   },

@@ -162,6 +162,18 @@ type Request struct {
 	ReviewedCohortID         string
 	ReviewedSourceIdentity   string
 	ReviewedObservationCount uint32
+	RepositoryRoot           string
+	ExternalInputs           []ExternalInputRoot
+}
+
+// ExternalInputRoot carries target-declared repository-local inputs outside
+// the target scenario. Unit Health resolves and hashes these files into its
+// canonical evidence identity.
+type ExternalInputRoot struct {
+	Name   string
+	Path   string
+	Inputs []string
+	Files  []string
 }
 
 // Response is the engine's normalized result. It maps one-to-one onto
@@ -531,7 +543,11 @@ func (s *Service) Validate(ctx context.Context, req Request) (Response, error) {
 		}
 	}()
 	if req.IncludeExecution && req.UseCache && !readinessBlocks && s.EvidenceStore != nil && len(plan.Commands) > 0 {
-		if key, keyErr := s.evidenceKeyForMode(inv.RootPath, targetKind, workspaces, req.FastTestOnly); keyErr == nil {
+		if key, keyErr := s.evidenceKeyWithExternalInputs(inv.RootPath, targetKind, workspaces, req.FastTestOnly, ExternalInputSet{
+			RepositoryRoot: req.RepositoryRoot,
+			TargetRoot:     inv.RootPath,
+			Roots:          req.ExternalInputs,
+		}); keyErr == nil {
 			cacheKey = key
 			for {
 				if cached, getErr := s.EvidenceStore.Get(key, now); getErr == nil {
@@ -613,7 +629,11 @@ func (s *Service) Validate(ctx context.Context, req Request) (Response, error) {
 	// Reuse the existing evidence key even when cache reads are disabled.
 	historyKey := cacheKey
 	if req.IncludeExecution && !readinessBlocks && s.History != nil && historyKey.Digest == "" {
-		historyKey, _ = s.evidenceKeyForMode(inv.RootPath, targetKind, workspaces, req.FastTestOnly)
+		historyKey, _ = s.evidenceKeyWithExternalInputs(inv.RootPath, targetKind, workspaces, req.FastTestOnly, ExternalInputSet{
+			RepositoryRoot: req.RepositoryRoot,
+			TargetRoot:     inv.RootPath,
+			Roots:          req.ExternalInputs,
+		})
 	}
 	historyIdentities := commandComparisonIdentities(historyKey, plan)
 	if s.ToolchainIdentity == "" {

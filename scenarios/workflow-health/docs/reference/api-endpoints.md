@@ -56,7 +56,7 @@ and mirrors `api-core/health.Response` field-for-field.
 
 ### `POST /scenario-validation/v1.ScenarioValidationService/ValidateScenario`
 
-Validate a scenario's BAS workflow catalog without executing Browser Automation
+Validate a scenario's browser workflow catalog without executing Browser Automation
 Studio work. Execution uses the durable lifecycle service below.
 
 | | |
@@ -86,7 +86,7 @@ Callers do not poll: a timeout or disconnect leaves provider work running, and
 the caller can later use Get or a single Wait to reattach.
 
 If the Workflow Health process restarts while a run is queued or running, its
-startup recovery policy records `RECOVERY_FAILED` rather than replaying BAS
+startup recovery policy records `RECOVERY_FAILED` rather than replaying Device Control
 work. This preserves evidence and prevents duplicate side effects; start a new
 run with a new idempotency key only after inspecting the failed record.
 
@@ -118,14 +118,23 @@ Apply deterministic workflow metadata and registry fixes.
 
 ### `POST /vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchWorkflows`
 
-Search typed workflow leaves in a scenario-owned `bas/` catalog.
+Search typed workflow leaves in one bounded scenario-owned `bas/` catalog.
+Search reads declarations without fetching readiness or executing assets.
+An empty query lists eligible assets. For keyword queries, intent and safety
+affect ranking only when a word matches. A result identifies a declaration
+and carries its guardrails. Check authorization and readiness separately.
+
+The Search Hub workflow, test and fragment leaves accept `--scope scenario:<id>`.
+They default to Workflow Health's own catalog. The static test-setup leaf
+defaults to web-console. For example, `search-hub query "bas remediation evidence journey" --type workflow.test --scope scenario:test-genie`
+targets Test Genie's browser cases when the scoped descriptors are registered.
 
 | | |
 |---|---|
 | **Auth** | None |
 | **Request** | `SearchWorkflowsRequest { scenario: string, path: string, query: string, types: string[], include_fragments: bool, limit: int32 }` |
 | **Response** | `SearchWorkflowsResponse` with ranked `workflow.flow`, `workflow.test`, and optionally `workflow.fragment` leaves |
-| **Errors** | `invalid_argument` for missing query or unresolvable target |
+| **Errors** | `invalid_argument` for missing, invalid or unresolvable target |
 | **CLI** | `workflow-health workflows search <query> [--scenario <id>] [--path <dir>] [--type <types>] [--include-fragments] [--limit <n>]` |
 
 ---

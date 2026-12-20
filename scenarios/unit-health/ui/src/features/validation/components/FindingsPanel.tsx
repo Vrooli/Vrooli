@@ -6,6 +6,7 @@ import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { Panel, Pill } from "./shared";
 import { severityToneClass, shortPath } from "./tone";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 /**
  * FindingsPanel groups architecture/quality findings by category, then renders
@@ -102,7 +103,7 @@ export function FindingsPanel({ findings, suppressed = false }: { findings: Vali
           ))}
         </div>
       )}
-      {visible < findings.length && <button type="button" className="mt-2 underline" onClick={() => setVisible((n) => n + 50)}>{t(strings.validation.qualityMore)}</button>}
+      {visible < findings.length && <RclButton type="button" className="mt-2 underline" onClick={() => setVisible((n) => n + 50)}>{t(strings.validation.qualityMore)}</RclButton>}
     </Panel>
   );
 }

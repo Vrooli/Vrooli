@@ -3,6 +3,7 @@
     "name": "dashboard-load",
     "description": "Visits the dashboard and verifies the three stat cards, the API-status card, and the quick-action affordances render.",
     "labels": {
+      "requirements_json": "[\"REQ-P1-005\"]",
       "reset": "none",
       "navigation_spec": "ui-health.app.ui"
     },
@@ -25,7 +26,9 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
-        "metadata": { "label": "Navigate to dashboard" }
+        "metadata": {
+          "label": "Navigate to dashboard"
+        }
       }
     },
     {
@@ -33,11 +36,13 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "[data-testid='page-dashboard']",
+          "selector": "@selector/pages.dashboard",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 10000
         },
-        "metadata": { "label": "Dashboard page visible" }
+        "metadata": {
+          "label": "Dashboard page visible"
+        }
       }
     },
     {
@@ -45,11 +50,13 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "[data-testid='dashboard-stat-scenarios-validated']",
+          "selector": "@selector/dashboard.stats.scenariosValidated",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 5000
         },
-        "metadata": { "label": "scenariosValidated stat card" }
+        "metadata": {
+          "label": "scenariosValidated stat card"
+        }
       }
     },
     {
@@ -57,11 +64,13 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "[data-testid='dashboard-stat-surfaces-indexed']",
+          "selector": "@selector/dashboard.stats.surfacesIndexed",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 5000
         },
-        "metadata": { "label": "surfacesIndexed stat card" }
+        "metadata": {
+          "label": "surfacesIndexed stat card"
+        }
       }
     },
     {
@@ -69,11 +78,13 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "[data-testid='dashboard-stat-open-issues']",
+          "selector": "@selector/dashboard.stats.openIssues",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 5000
         },
-        "metadata": { "label": "openIssues stat card" }
+        "metadata": {
+          "label": "openIssues stat card"
+        }
       }
     },
     {
@@ -81,19 +92,25 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "[data-testid='dashboard-api-status']",
+          "selector": "@selector/dashboard.apiStatus.card",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": { "label": "API status card hydrated" }
+        "metadata": {
+          "label": "API status card hydrated"
+        }
       }
     },
     {
       "id": "capture-final",
       "action": {
         "type": "ACTION_TYPE_SCREENSHOT",
-        "screenshot": { "full_page": true },
-        "metadata": { "label": "Capture loaded dashboard" }
+        "screenshot": {
+          "full_page": true
+        },
+        "metadata": {
+          "label": "Capture loaded dashboard"
+        }
       }
     }
   ]

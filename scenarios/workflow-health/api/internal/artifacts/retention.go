@@ -18,7 +18,7 @@ import (
 
 // Run artifacts are laid out as <root>/<target>/runs/<run-id>/<asset>/ with a
 // small redacted latest.json (the checksummed evidence reference consumers
-// link) and a timeline.json that carries full BAS step telemetry, dominated by
+// link) and a timeline.json that carries full Device Control step telemetry, dominated by
 // per-step DOM snapshots (often 2-20 MB each). Retention removes only
 // timeline.json from finished runs that nobody cites; latest.json, the run
 // directory, and every cited or pinned run are always kept.

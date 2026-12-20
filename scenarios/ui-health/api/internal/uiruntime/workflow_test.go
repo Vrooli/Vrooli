@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/api-core/workflows"
 	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 )
 
@@ -109,12 +110,12 @@ func TestHandshakeWorkflowCapturesExactKeyboardFocusAfterInitialLayout(t *testin
 		action := node["action"].(map[string]any)
 		if node["id"] == nodeFocusFrame {
 			if action["type"] != "ACTION_TYPE_FRAME_SWITCH" {
-				t.Fatalf("keyboard focus must switch BAS execution into the embedded UI frame; action=%#v", action)
+				t.Fatalf("keyboard focus must switch Device Control execution into the embedded UI frame; action=%#v", action)
 			}
 			frameSwitch = action["frameSwitch"].(map[string]any)
 		}
 		if node["id"] == nodeKeyboardTab && action["type"] != "ACTION_TYPE_KEYBOARD" {
-			t.Fatalf("keyboard traversal must remain a real BAS keyboard action; action=%#v", action)
+			t.Fatalf("keyboard traversal must remain a real Device Control keyboard action; action=%#v", action)
 		}
 		if node["id"] == nodeFocusCapture {
 			focusExpression = action["evaluate"].(map[string]any)["expression"].(string)
@@ -123,9 +124,9 @@ func TestHandshakeWorkflowCapturesExactKeyboardFocusAfterInitialLayout(t *testin
 	if frameSwitch["action"] != "FRAME_SWITCH_ACTION_ENTER" || frameSwitch["selector"] != hostFrameSelector {
 		t.Fatalf("keyboard focus must enter the exact embedded UI frame: %#v", frameSwitch)
 	}
-	compiled, err := definitionToProto(def)
+	compiled, err := workflows.DecodeDefinition(def)
 	if err != nil {
-		t.Fatalf("workflow frame-switch action must satisfy BAS's typed contract: %v", err)
+		t.Fatalf("workflow frame-switch action must satisfy Device Control's typed contract: %v", err)
 	}
 	var enteredFrame, sentTab bool
 	for _, node := range compiled.GetNodes() {
@@ -133,7 +134,7 @@ func TestHandshakeWorkflowCapturesExactKeyboardFocusAfterInitialLayout(t *testin
 		case nodeFocusFrame:
 			params := node.GetAction().GetFrameSwitch()
 			if params == nil || params.GetAction() != basactions.FrameSwitchAction_FRAME_SWITCH_ACTION_ENTER || params.GetSelector() != hostFrameSelector {
-				t.Fatalf("typed BAS workflow does not enter the target iframe: %+v", node.GetAction())
+				t.Fatalf("typed Device Control workflow does not enter the target iframe: %+v", node.GetAction())
 			}
 			enteredFrame = true
 		case nodeKeyboardTab:
@@ -141,7 +142,7 @@ func TestHandshakeWorkflowCapturesExactKeyboardFocusAfterInitialLayout(t *testin
 		}
 	}
 	if !enteredFrame || !sentTab {
-		t.Fatalf("typed BAS workflow must enter the target frame before a real Tab; entered=%v tab=%v", enteredFrame, sentTab)
+		t.Fatalf("typed Device Control workflow must enter the target frame before a real Tab; entered=%v tab=%v", enteredFrame, sentTab)
 	}
 	for _, fragment := range []string{"activeElement", "matches(':focus-visible')", "nodeKey", "nodeIdentity", "getBoundingClientRect", "parent.getBoundingClientRect", "rect.right <= right"} {
 		if !strings.Contains(focusExpression, fragment) {

@@ -68,7 +68,7 @@ Declares child requirement files to import.
 
 ```json
 {
-  "id": "BAS-WORKFLOW-PERSIST-CRUD",
+  "id": "DEMO-WORKFLOW-PERSIST-CRUD",
   "title": "Workflows persist nodes, edges, and metadata",
   "status": "complete",
   "prd_ref": "OT-P0-001"
@@ -113,14 +113,14 @@ schema does not enforce it, and existing registries need no bulk rewrite.
 #### ID Pattern Examples
 
 **Valid:**
-- `BAS-WORKFLOW-PERSIST-CRUD`
+- `DEMO-WORKFLOW-PERSIST-CRUD`
 - `APP-FUNC-001`
 - `MY-SCENARIO-FEATURE-NAME`
 
 **Invalid:**
 - `bas-workflow-crud` (lowercase)
 - `WORKFLOW_CRUD` (no prefix)
-- `1BAS-WORKFLOW` (starts with digit)
+- `1DEMO-WORKFLOW` (starts with digit)
 
 #### Status Values
 
@@ -150,7 +150,7 @@ schema does not enforce it, and existing registries need no bulk rewrite.
 
 ```json
 {
-  "id": "BAS-WORKFLOW-PERSIST-CRUD",
+  "id": "DEMO-WORKFLOW-PERSIST-CRUD",
   "title": "Workflows persist nodes, edges, and metadata",
   "status": "complete",
   "prd_ref": "OT-P0-001",
@@ -158,8 +158,8 @@ schema does not enforce it, and existing registries need no bulk rewrite.
   "category": "workflow.builder",
   "description": "Validates compiler, database, and API layers",
   "tags": ["storage", "persistence", "crud"],
-  "children": ["BAS-PROJECT-CREATE", "BAS-WORKFLOW-SAVE"],
-  "depends_on": ["BAS-DATABASE-SETUP"],
+  "children": ["DEMO-PROJECT-CREATE", "DEMO-WORKFLOW-SAVE"],
+  "depends_on": ["DEMO-DATABASE-SETUP"],
   "validation": [...]
 }
 ```
@@ -204,7 +204,7 @@ Each requirement can have multiple validation entries.
   "phase": "unit",
   "status": "implemented",
   "notes": "Auto-added from vitest evidence",
-  "scenario": "browser-automation-studio"
+  "scenario": "device-control"
 }
 ```
 
@@ -252,7 +252,7 @@ Each requirement can have multiple validation entries.
   "ref": "bas/cases/01-foundation/01-projects/create-project.json",
   "phase": "integration",
   "status": "implemented",
-  "scenario": "browser-automation-studio"
+  "scenario": "device-control"
 }
 ```
 
@@ -346,7 +346,7 @@ Each requirement can have multiple validation entries.
 
 ```json
 {
-  "id": "BAS-WORKFLOW-PERSIST-CRUD",
+  "id": "DEMO-WORKFLOW-PERSIST-CRUD",
   "category": "workflow.builder",
   "prd_ref": "OT-P0-001",
   "title": "Workflows persist nodes, edges, and metadata",
@@ -391,13 +391,13 @@ Each requirement can have multiple validation entries.
   ],
   "requirements": [
     {
-      "id": "BAS-FUNC-001",
+      "id": "DEMO-FUNC-001",
       "title": "Visual workflow builder",
       "status": "in_progress",
       "prd_ref": "OT-P0-001",
       "children": [
-        "BAS-PROJECT-DIALOG-OPEN",
-        "BAS-WORKFLOW-PERSIST-CRUD"
+        "DEMO-PROJECT-DIALOG-OPEN",
+        "DEMO-WORKFLOW-PERSIST-CRUD"
       ]
     }
   ]

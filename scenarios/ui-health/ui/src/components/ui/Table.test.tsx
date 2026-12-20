@@ -39,7 +39,7 @@ describe("Table", () => {
     const { container } = renderWithProviders(
       <Table data-testid="t" columns={COLS} rows={[]} rowKey={(r) => r.id} loading />,
     );
-    expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('[data-rcl-skeleton="true"]').length).toBeGreaterThan(0);
   });
 
   it("renders error alert with the supplied message", () => {
@@ -51,7 +51,7 @@ describe("Table", () => {
   it("renders empty state when no rows", () => {
     const emptyTitle = "empty-x";
     renderWithProviders(<Table data-testid="t" columns={COLS} rows={[]} rowKey={(r) => r.id} emptyTitle={emptyTitle} />);
-    expect(screen.getByTestId("t").textContent).toContain(emptyTitle);
+    expect(screen.getByRole("region", { name: emptyTitle })).toBeInTheDocument();
   });
 
   it("fires onRowClick for clickable rows", async () => {

@@ -25,12 +25,8 @@ fetch(\`/embedded/\${encodeURIComponent('agent-manager')}/api/v1/runs/\${runId}\
 fetch(\`/embedded/\${encodeURIComponent(targetName)}/api\`);
 `);
     const actual = extractBoundaryFacts({
-      project,
       rootDir: "/repo",
-      files: [
-        "scenarios/prompt-manager/ui/src/board.tsx",
-        "scenarios/deployment-manager/ui/src/analyze.tsx",
-      ],
+      sources: project.getSourceFiles(),
     });
 
     expect(actual).toEqual([
@@ -117,7 +113,7 @@ function test() {
   unrelated.resolveScenarioUrl('not-a-real-boundary');
 }
 `);
-    expect(extractBoundaryFacts({ project, rootDir: "/p", files: ["src/negative.ts"] })).toEqual([]);
+    expect(extractBoundaryFacts({ rootDir: "/p", sources: project.getSourceFiles() })).toEqual([]);
   });
 
   it("does not treat a lexically shadowed fetch as the HTTP global", () => {
@@ -126,7 +122,7 @@ function test() {
 fetch('/embedded/real-peer/api');
 function fetch(url: string) { return url; }
 `);
-    expect(extractBoundaryFacts({ project, rootDir: "/p", files: ["src/shadowed.ts"] })).toEqual([]);
+    expect(extractBoundaryFacts({ rootDir: "/p", sources: project.getSourceFiles() })).toEqual([]);
   });
 
   it("does not classify loop, case, or function-scoped fetch bindings as the global HTTP fetch", () => {
@@ -168,13 +164,8 @@ if (condition) { { var fetch = fakeFetch; } }
 fetch('/embedded/not-a-peer/api');
 `);
     expect(extractBoundaryFacts({
-      project,
       rootDir: "/repo",
-      files: [
-        "scenarios/example/ui/src/loop-shadow.ts",
-        "scenarios/example/ui/src/function-var-shadow.ts",
-        "scenarios/example/ui/src/module-var-shadow.ts",
-      ],
+      sources: project.getSourceFiles(),
     })).toEqual([]);
   });
 });

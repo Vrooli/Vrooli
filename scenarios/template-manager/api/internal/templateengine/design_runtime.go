@@ -36,12 +36,19 @@ func runDesignValidate[C any](deps HandlerDeps[C], ctx C, req templatecontracts.
 		}
 	}
 	report := templatecontracts.DesignValidationReport{Count: len(kits)}
+	vocabularies, vocabularyIssues := loadDesignVocabularies(deps.Root(ctx))
+	report.Issues = append(report.Issues, vocabularyIssues...)
+	aesthetics, aestheticIssues := loadDesignAesthetics(deps.Root(ctx))
+	report.Issues = append(report.Issues, aestheticIssues...)
+	report.Issues = append(report.Issues, validateDesignTargets(deps.Root(ctx), vocabularies)...)
 	defaults := 0
 	for _, kit := range kits {
 		if kit.Manifest.Default {
 			defaults++
 		}
 		kitIssues := validateDesignKit(kit)
+		kitIssues = append(kitIssues, validateDesignKitVocabularies(kit, vocabularies)...)
+		kitIssues = append(kitIssues, validateVocabularyValues(kit.ID, "kit.json", "aesthetics", kit.Manifest.Aesthetics, aesthetics)...)
 		report.Issues = append(report.Issues, kitIssues...)
 		report.Results = append(report.Results, templatecontracts.DesignKitValidationResult{
 			Kit:    kit.ID,
@@ -63,7 +70,7 @@ func loadDesignKits(root string) ([]templatecontracts.DesignKitInfo, error) {
 	}
 	kits := make([]templatecontracts.DesignKitInfo, 0, len(entries))
 	for _, entry := range entries {
-		if !entry.IsDir() || strings.HasPrefix(entry.Name(), "_") {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), "_") || entry.Name() == "aesthetics" {
 			continue
 		}
 		info, err := loadDesignKit(root, entry.Name())
@@ -96,7 +103,7 @@ func loadDesignKit(root, id string) (templatecontracts.DesignKitInfo, error) {
 	if !stat.IsDir() {
 		return templatecontracts.DesignKitInfo{}, fmt.Errorf("design kit path is not a directory: %s", kitDir)
 	}
-	data, err := os.ReadFile(filepath.Join(kitDir, "metadata.json"))
+	data, err := os.ReadFile(filepath.Join(kitDir, "kit.json"))
 	if err != nil {
 		return templatecontracts.DesignKitInfo{}, err
 	}
@@ -115,20 +122,20 @@ func loadDesignKit(root, id string) (templatecontracts.DesignKitInfo, error) {
 
 func validateDesignKit(info templatecontracts.DesignKitInfo) []templatecontracts.DesignValidationIssue {
 	if info.Missing {
-		return []templatecontracts.DesignValidationIssue{{Kit: info.ID, Message: "metadata.json is missing"}}
+		return []templatecontracts.DesignValidationIssue{{Kit: info.ID, Message: "kit.json is missing"}}
 	}
-	var issues []templatecontracts.DesignValidationIssue
+	issues := validateDesignKitSchema(info)
 	if info.Manifest.ID != info.ID {
-		issues = append(issues, templatecontracts.DesignValidationIssue{Kit: info.ID, Path: "metadata.json", Message: fmt.Sprintf("metadata id %q must match folder name", info.Manifest.ID)})
+		issues = append(issues, templatecontracts.DesignValidationIssue{Kit: info.ID, Path: "kit.json", Message: fmt.Sprintf("kit id %q must match folder name", info.Manifest.ID)})
 	}
 	if inherited := strings.TrimSpace(info.Manifest.Inherits); inherited != "" {
 		if inherited != "_base" {
-			issues = append(issues, templatecontracts.DesignValidationIssue{Kit: info.ID, Path: "metadata.json", Message: `inherits must name the reserved "_base" token vocabulary`})
+			issues = append(issues, templatecontracts.DesignValidationIssue{Kit: info.ID, Path: "kit.json", Message: `extends must name the reserved "_base" token vocabulary`})
 		} else if stat, err := os.Stat(filepath.Join(filepath.Dir(info.Path), inherited, "tokens.css")); err != nil || stat.IsDir() {
-			issues = append(issues, templatecontracts.DesignValidationIssue{Kit: info.ID, Path: "metadata.json", Message: `inherited _base/tokens.css is missing or not a file`})
+			issues = append(issues, templatecontracts.DesignValidationIssue{Kit: info.ID, Path: "kit.json", Message: `extended _base/tokens.css is missing or not a file`})
 		}
 	}
-	for _, required := range []string{"metadata.json", "DESIGN.md"} {
+	for _, required := range []string{"kit.json", "DESIGN.md"} {
 		if stat, err := os.Stat(filepath.Join(info.Path, required)); err != nil || stat.IsDir() {
 			msg := "required file is missing"
 			if err == nil && stat.IsDir() {
@@ -155,7 +162,7 @@ func validateDesignKit(info templatecontracts.DesignKitInfo) []templatecontracts
 			continue
 		}
 		if manifest.ID != "" && manifest.ID != id {
-			issues = append(issues, templatecontracts.DesignValidationIssue{Kit: info.ID, Adapter: id, Path: filepath.ToSlash(filepath.Join(cleanPath, "adapter.json")), Message: fmt.Sprintf("adapter id %q must match metadata adapter key", manifest.ID)})
+			issues = append(issues, templatecontracts.DesignValidationIssue{Kit: info.ID, Adapter: id, Path: filepath.ToSlash(filepath.Join(cleanPath, "adapter.json")), Message: fmt.Sprintf("adapter id %q must match kit adapter key", manifest.ID)})
 		}
 		for index, rule := range manifest.Copy {
 			if _, ok := cleanRelativePath(rule.From); !ok {

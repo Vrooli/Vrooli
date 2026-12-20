@@ -12,6 +12,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
+
+	"github.com/vrooli/api-core/browsercapture"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -83,6 +86,7 @@ func ModuleWithExecutorAndFixture(db sqlExecutor, assets components.Service, sou
 	}
 	sharedPath, shared := scenariovalidationconnect.NewScenarioValidationServiceHandler(&sharedHandler{service: svc, assets: assets, sourceRoot: sourceRoot, logger: logger, evidence: catalogcoverage.NewEvidenceStore(db), fixture: fixture, probe: probe, inspect: inspect})
 	return module.Module{Name: "component-tests", Mount: func(r *mux.Router) {
+		mountReportArtifacts(r, db, browsercapture.Owner(30*time.Second))
 		connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler})
 		connectx.RegisterServices(r, connectx.ServiceMount{Path: sharedPath, Handler: shared})
 	}, Endpoints: Endpoints}

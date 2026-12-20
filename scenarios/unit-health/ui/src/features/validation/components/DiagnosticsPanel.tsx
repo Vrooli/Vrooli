@@ -7,6 +7,7 @@ import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { Panel, Pill } from "./shared";
 import { severityToneClass } from "./tone";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 /**
  * DiagnosticsPanel lists workspace-level diagnostics (e.g. flake detection)
@@ -76,7 +77,7 @@ export function DiagnosticsPanel({ diagnostics, nativeResults = [] }: { diagnost
         </div>
       )}
       {(diagnostics.length > 0 || observations.length > 0) && <p className="mt-2 text-xs">{t(strings.validation.qualityShowing, { shown: Math.min(visible, diagnostics.length) + Math.min(visible, observations.length), total: String(diagnostics.length + observations.length) })}</p>}
-      {(visible < diagnostics.length || visible < observations.length) && <button type="button" className="mt-2 underline" onClick={() => setVisible((n) => n + 50)}>{t(strings.validation.qualityMore)}</button>}
+      {(visible < diagnostics.length || visible < observations.length) && <RclButton type="button" className="mt-2 underline" onClick={() => setVisible((n) => n + 50)}>{t(strings.validation.qualityMore)}</RclButton>}
     </Panel>
   );
 }

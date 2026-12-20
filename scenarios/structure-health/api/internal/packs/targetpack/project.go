@@ -108,10 +108,14 @@ func evaluateProject(root string) []rules.Finding {
 		return []rules.Finding{finding("PROJECT_CONTRACT_INVALID", "error", "repository contract is invalid JSON", ".vrooli/repo-contract.json", "Fix the repository contract JSON syntax.")}
 	}
 	var out []rules.Finding
+	// Structural presence and credential checks both inspect direct owner
+	// entries under scenarios/ and resources/. Reuse these snapshots so one
+	// project evaluation does not list each owner root twice.
+	ownerDirs := readProjectOwnerDirectories(root, contract)
 	appendProjectCheck(&out, projectPhase1Semantics(contract), "PROJECT_PHASE1_SEMANTICS", ".vrooli/repo-contract.json", "Restore the phase-1 repository contract semantics.")
 	appendProjectCheck(&out, projectCanonicalMarkers(contract), "PROJECT_CANONICAL_LAYOUT", ".vrooli/repo-contract.json", "Restore the canonical repository markers and paths.")
 	appendProjectCheck(&out, projectRuntimeHome(contract), "PROJECT_RUNTIME_HOME", ".vrooli/repo-contract.json", "Restore the runtime-home structural authority.")
-	appendProjectCheck(&out, projectLiveStructure(root, contract), "PROJECT_LIVE_STRUCTURE", ".", "Restore the required repository directories, files, and manifests.")
+	appendProjectCheck(&out, projectLiveStructureWithOwners(root, contract, ownerDirs), "PROJECT_LIVE_STRUCTURE", ".", "Restore the required repository directories, files, and manifests.")
 	out = append(out, projectConfigSurface(root, contract)...)
 	out = append(out, projectWorkspaceSmells(root)...)
 	out = append(out, projectClaimResolution(root)...)
@@ -119,7 +123,7 @@ func evaluateProject(root string) []rules.Finding {
 	appendProjectCheck(&out, projectProfileRoots(contract), "PROJECT_PROFILE_ROOTS", ".vrooli/repo-contract.json", "Keep profile includes inside canonical repository roots.")
 	appendProjectCheck(&out, projectBundleProfile(contract), "PROJECT_BUNDLE_PROFILE", ".vrooli/repo-contract.json", "Restore the mini_vrooli_bundle include, exclude, and parameter policy.")
 	appendProjectCheck(&out, projectResourceArtifacts(root), "PROJECT_RESOURCE_ARTIFACTS", ".vrooli/schemas/resource-definitions.json", "Regenerate resource schema artifacts and repair missing resource references.")
-	out = append(out, projectCredentialDescriptorRules(root, contract)...)
+	out = append(out, projectCredentialDescriptorRulesWithOwners(root, contract, ownerDirs)...)
 	out = append(out, projectSchemaIDRules(root)...)
 	out = append(out, projectCLIManifestSchemaRules(root)...)
 	out = append(out, projectScopeVocabularyRules(root)...)
@@ -257,6 +261,8 @@ func projectRuntimeHome(c projectContract) error {
 		"evidence":       {"evidence", "dir", false, false, postureProtected},
 		"plan_artifacts": {"plan-artifacts", "dir", false, false, postureProtected},
 		"research":       {"research", "dir", false, false, postureProtected},
+		"portfolio":      {"portfolio", "dir", false, false, postureProtected},
+		"go_work":        {"tmp/go-work", "dir", true, false, postureManaged},
 	}
 	if len(c.RuntimeHome.Entries) != len(want) {
 		return fmt.Errorf("runtime_home entry count is invalid")
@@ -286,6 +292,10 @@ func projectRuntimeHome(c projectContract) error {
 }
 
 func projectLiveStructure(root string, c projectContract) error {
+	return projectLiveStructureWithOwners(root, c, readProjectOwnerDirectories(root, c))
+}
+
+func projectLiveStructureWithOwners(root string, c projectContract, owners projectOwnerDirectories) error {
 	for _, rel := range c.Root.Markers.RequiredDirs {
 		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil || !info.IsDir() {
@@ -298,7 +308,7 @@ func projectLiveStructure(root string, c projectContract) error {
 			return fmt.Errorf("required file %q is missing", rel)
 		}
 	}
-	if countOwnerManifests(filepath.Join(root, c.Layout.ScenarioDir), ".vrooli/service.json") == 0 || countOwnerManifests(filepath.Join(root, c.Layout.ResourceDir), c.Resource.Manifest) == 0 {
+	if countOwnerManifestsIn(owners.scenarios, filepath.Join(root, c.Layout.ScenarioDir), ".vrooli/service.json") == 0 || countOwnerManifestsIn(owners.resources, filepath.Join(root, c.Layout.ResourceDir), c.Resource.Manifest) == 0 {
 		return fmt.Errorf("required scenario and resource manifests are missing")
 	}
 	return nil
@@ -518,7 +528,7 @@ func projectResourceArtifacts(root string) error {
 // its manifest: the same logical credential may intentionally be declared by
 // different consumers, but one manifest cannot declare the same store key
 // twice.
-func projectCredentialDescriptorRules(root string, c projectContract) []rules.Finding {
+func projectCredentialDescriptorRulesWithOwners(root string, c projectContract, owners projectOwnerDirectories) []rules.Finding {
 	var out []rules.Finding
 	check := func(path string) {
 		raw, err := os.ReadFile(path)
@@ -546,28 +556,31 @@ func projectCredentialDescriptorRules(root string, c projectContract) []rules.Fi
 			))
 		}
 	}
-	scanTargets := func(base, manifestRel string) {
-		entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(base)))
-		if err != nil {
-			return
-		}
+	scanTargets := func(base, manifestRel string, entries []os.DirEntry) {
 		for _, entry := range entries {
 			if entry.IsDir() {
 				check(filepath.Join(root, filepath.FromSlash(base), entry.Name(), filepath.FromSlash(manifestRel)))
 			}
 		}
 	}
-	scanTargets(c.Layout.ScenarioDir, c.Scenario.WellKnownPaths["service"])
-	scanTargets(c.Layout.ResourceDir, c.Resource.Manifest)
+	scanTargets(c.Layout.ScenarioDir, c.Scenario.WellKnownPaths["service"], owners.scenarios)
+	scanTargets(c.Layout.ResourceDir, c.Resource.Manifest, owners.resources)
 	return out
 }
 
-func countOwnerManifests(root, manifest string) int {
+type projectOwnerDirectories struct {
+	scenarios []os.DirEntry
+	resources []os.DirEntry
+}
+
+func readProjectOwnerDirectories(root string, c projectContract) projectOwnerDirectories {
+	scenarios, _ := os.ReadDir(filepath.Join(root, c.Layout.ScenarioDir))
+	resources, _ := os.ReadDir(filepath.Join(root, c.Layout.ResourceDir))
+	return projectOwnerDirectories{scenarios: scenarios, resources: resources}
+}
+
+func countOwnerManifestsIn(owners []os.DirEntry, root, manifest string) int {
 	count := 0
-	owners, err := os.ReadDir(root)
-	if err != nil {
-		return 0
-	}
 	for _, owner := range owners {
 		if !owner.IsDir() {
 			continue

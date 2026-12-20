@@ -3,6 +3,8 @@ import type { SearchTestSetupResponse } from "@vrooli/proto-types/workflow-healt
 
 import { searchTestSetup } from "../api/testSetup";
 import { searchScenarioPhaseEvidence, type ScenarioPhaseEvidenceResponse } from "../api/phaseEvidence";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 type RequestState<T> = { value: T; error?: never } | { value?: never; error: string };
 
@@ -19,6 +21,8 @@ export function ScenarioTestEvidencePanel() {
     const selectedScenario = scenario.trim();
     const selectedQuery = query.trim();
     setPending(true);
+    setSetup(undefined);
+    setPhases(undefined);
     const [setupResult, phaseResult] = await Promise.allSettled([
       searchTestSetup(selectedScenario, selectedQuery, 10),
       searchScenarioPhaseEvidence(selectedScenario, selectedQuery, 5),
@@ -36,9 +40,9 @@ export function ScenarioTestEvidencePanel() {
     <h3 id="scenario-test-evidence-title" className="text-xl font-semibold">Scenario test evidence</h3>
     <p className="mt-1 text-sm text-app-muted-foreground">One query and scenario are sent to two owners: static test setup declarations and the latest durable validation phase. Their evidence bases remain separate; neither alone proves current test health.</p>
     <form className="mt-4 grid gap-3 md:grid-cols-[220px_1fr_auto]" onSubmit={submit}>
-      <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">Scenario slug<input aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground" /></label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">Test setup, phase, or finding query<input aria-label="Test evidence query" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground" /></label>
-      <button type="submit" disabled={pending} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground md:self-end">{pending ? "Searching…" : "Search test evidence"}</button>
+      <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">Scenario slug<RclInput aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground" /></label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-app-muted-foreground">Test setup, phase, or finding query<RclInput aria-label="Test evidence query" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-app-foreground" /></label>
+      <RclButton type="submit" disabled={pending} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground md:self-end">{pending ? "Searching…" : "Search test evidence"}</RclButton>
     </form>
     {(setup || phases) && <div className="mt-4 grid gap-4 xl:grid-cols-2" data-testid="scenario-test-evidence-results">
       <section className="rounded-md border border-app-border p-3" aria-label="Static test setup evidence">
