@@ -70,6 +70,7 @@ type ProjectionResult struct {
 	DesiredFingerprint string
 	LiveFingerprint    string
 	Drift              bool
+	StateDrift         bool
 	Changes            []string
 	NativePaths        []string
 	Enforcement        EnforcementPosture
@@ -206,7 +207,15 @@ type resourcePermissionResponse struct {
 	Drift              bool     `json:"drift"`
 	Changes            []string `json:"changes"`
 	NativePaths        []string `json:"native_paths"`
-	Enforcement        struct {
+	// Optional audit fields the shared resource adapter
+	// (packages/agentharness PermissionPlanResult) may emit. They are declared
+	// so the strict decoder accepts them instead of treating a richer evidence
+	// payload as an invalid response.
+	StateDrift     bool            `json:"state_drift,omitempty"`
+	RecoveryBackup string          `json:"recovery_backup,omitempty"`
+	PreviewDigest  string          `json:"preview_digest,omitempty"`
+	Execution      json.RawMessage `json:"execution,omitempty"`
+	Enforcement    struct {
 		Permissions string   `json:"permissions"`
 		Caveats     []string `json:"caveats"`
 	} `json:"enforcement"`
@@ -254,7 +263,7 @@ func (r resourcePermissionResponse) validate() error {
 		return errors.New("desired_digest must be a SHA-256 hex digest")
 	}
 	switch r.Enforcement.Permissions {
-	case "native", "hook_backed", "intent_only":
+	case "native", "hook_backed", "hook_verified", "hook_unverified", "intent_only":
 	default:
 		return fmt.Errorf("enforcement.permissions %q is unsupported", r.Enforcement.Permissions)
 	}
@@ -284,6 +293,7 @@ func (r resourcePermissionResponse) toProjectionResult() ProjectionResult {
 		DesiredFingerprint: r.DesiredFingerprint,
 		LiveFingerprint:    r.LiveFingerprint,
 		Drift:              r.Drift,
+		StateDrift:         r.StateDrift,
 		Changes:            append([]string(nil), r.Changes...),
 		NativePaths:        nativePaths,
 		Enforcement:        EnforcementPosture{Permissions: r.Enforcement.Permissions, Caveats: append([]string(nil), r.Enforcement.Caveats...)},

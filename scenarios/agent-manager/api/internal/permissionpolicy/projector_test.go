@@ -113,6 +113,45 @@ func TestResourcePermissionProjectorRejectsUnknownResponseFields(t *testing.T) {
 	}
 }
 
+// The shared resource adapter (packages/agentharness PermissionPlanResult) may
+// emit state_drift and the hook_verified/hook_unverified enforcement values.
+// The projector must accept that richer evidence instead of rejecting it as an
+// invalid response, which previously blocked every reconcile.
+func TestResourcePermissionProjectorAcceptsRicherSharedEvidence(t *testing.T) {
+	request := projectionRequest(t, domain.RunnerTypeOpenCode)
+	executor := &fakeCommandExecutor{run: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		data, err := os.ReadFile(args[3])
+		if err != nil {
+			t.Fatal(err)
+		}
+		response := map[string]any{
+			"schema_version":      "v1",
+			"runner":              "opencode",
+			"scope":               "user",
+			"desired_digest":      digest(data),
+			"desired_fingerprint": "desired-fingerprint",
+			"live_fingerprint":    "live-fingerprint",
+			"drift":               true,
+			"state_drift":         true,
+			"changes":             []string{"replace deny rules"},
+			"native_paths":        []string{"/native/opencode"},
+			"enforcement":         map[string]any{"permissions": "hook_verified"},
+		}
+		encoded, err := json.Marshal(response)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return encoded, nil
+	}}
+	result, err := NewResourcePermissionProjector(executor).Plan(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	if result.Enforcement.Permissions != "hook_verified" || !result.StateDrift {
+		t.Fatalf("result = %#v", result)
+	}
+}
+
 func projectionRequest(t *testing.T, runner domain.RunnerType) ProjectionRequest {
 	t.Helper()
 	revision, err := Parse([]byte(validCatalogJSON))

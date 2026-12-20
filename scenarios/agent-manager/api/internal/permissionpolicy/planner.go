@@ -51,6 +51,7 @@ type ResourcePlan struct {
 	DesiredFingerprint  string             `json:"desiredFingerprint,omitempty"`
 	LiveFingerprint     string             `json:"liveFingerprint,omitempty"`
 	Drift               bool               `json:"drift"`
+	StateDrift          bool               `json:"stateDrift,omitempty"`
 	Changes             []string           `json:"changes"`
 	NativePaths         []string           `json:"nativePaths"`
 	Enforcement         EnforcementPosture `json:"enforcement,omitempty"`
@@ -98,10 +99,11 @@ func (p *AggregatePlanner) Plan(ctx context.Context, revision *Revision) (Aggreg
 			entry.DesiredFingerprint = projection.DesiredFingerprint
 			entry.LiveFingerprint = projection.LiveFingerprint
 			entry.Drift = projection.Drift
+			entry.StateDrift = projection.StateDrift
 			entry.Changes = append([]string(nil), projection.Changes...)
 			entry.NativePaths = append([]string(nil), projection.NativePaths...)
 			entry.Enforcement = projection.Enforcement
-			if projection.Enforcement.Permissions == "native" || projection.Enforcement.Permissions == "hook_backed" {
+			if projection.Enforcement.Permissions == "native" || projection.Enforcement.Permissions == "hook_backed" || projection.Enforcement.Permissions == "hook_verified" {
 				enforcingScopes[scope] = true
 			}
 			result.Resources = append(result.Resources, entry)

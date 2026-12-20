@@ -110,8 +110,30 @@ func TestRepositoryCatalogIsStrict(t *testing.T) {
 		t.Fatalf("Load repository permission catalog: %v", err)
 	}
 	catalog := revision.Catalog()
-	if catalog.Metadata.CatalogID != "agent-manager-coding-permission-policy" || len(catalog.Rules) != 4 {
-		t.Fatalf("catalog = %#v", catalog)
+	if catalog.Metadata.CatalogID != "agent-manager-coding-permission-policy" {
+		t.Fatalf("catalog id = %q", catalog.Metadata.CatalogID)
+	}
+	// The shared catalog must declare the destructive-git policy, not only the
+	// filesystem rules: an agent must not stash, reset, rebase or force-push.
+	byID := map[string]Rule{}
+	for _, rule := range catalog.Rules {
+		byID[rule.ID] = rule
+	}
+	for id, want := range map[string]string{
+		"deny-destructive-git-stash":            "deny",
+		"deny-destructive-git-reset-hard":       "deny",
+		"deny-destructive-git-clean-force":      "deny",
+		"deny-destructive-git-checkout-discard": "deny",
+		"deny-destructive-git-rebase":           "deny",
+		"deny-destructive-git-push-force":       "deny",
+		"ask-git-add":                           "ask",
+		"ask-git-commit":                        "ask",
+		"ask-git-push":                          "ask",
+	} {
+		rule, ok := byID[id]
+		if !ok || rule.Action != want {
+			t.Fatalf("catalog rule %q = %#v, want action %q", id, rule, want)
+		}
 	}
 }
 
