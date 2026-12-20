@@ -227,6 +227,12 @@ Web requests are messages only when they send data (`-d`, `-X POST`,
 `requests.post`) to a host in `messages.message_hosts`. A POST to a local
 service or an ordinary API is not a message.
 
+A shell harness may deliver the command line in the tool's own argument instead
+of a `shell` field (OpenCode does). The guard reads the command from either
+place, reduces it the same way, and never scans the raw argument copy it came
+from — so a search pattern or a printed string that names a publishing command
+is data, while a real invocation still stops.
+
 **What a blocked agent sees.** The refusal names the guard and the signal, says
 why, lists what to use instead, and gives the exact approval request:
 

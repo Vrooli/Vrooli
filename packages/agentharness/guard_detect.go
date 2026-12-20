@@ -57,7 +57,18 @@ func detectHardStop(event ToolEvent) hardStopMatch {
 	}
 	acting := event
 	if hasHookToken(hookEventTokens(ToolEvent{Tool: event.Tool}), hardStops.Shell.Tools...) {
-		acting.Shell, _ = visibleShell(event.Shell)
+		// A shell harness may deliver the command line as the tool's argument
+		// instead of in "shell" (OpenCode does), so read it from either place.
+		// Then reduce it to its acting text: command words, flags, paths and
+		// inline code. The raw copy that carried the command line is data for
+		// that reduction (a search pattern, a commit message), so it must not
+		// remain on the event and be scanned as an action.
+		command := event.Shell
+		if strings.TrimSpace(command) == "" {
+			command = strings.Join(event.Arguments, " ")
+		}
+		acting.Shell, _ = visibleShell(command)
+		acting.Arguments = nil
 	}
 	tokens := hookEventTokens(acting)
 	toolTokens := hookEventTokens(ToolEvent{Tool: event.Tool})
