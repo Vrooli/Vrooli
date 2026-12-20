@@ -377,6 +377,17 @@ Reviewed policies (`authn.InteractivePolicy`):
 |---|---|---|
 | `swarm-bookkeeping` | `swarm.bookkeeping` | `swarm-manager:*` |
 | `run-creation` | `run.create` (bounded unattended/service run creation) | `agent-manager:*` |
+| `ledger-corpus-reading` | `ledger.read` | `source-ledger:corpus/<scope>` |
+| `ledger-corpus-appending` | `ledger.append` | `source-ledger:corpus/<scope>` |
+| `ledger-publication-reading` | `ledger.read_publication` | `source-ledger:publication/<id>` |
+| `mail-reading` | `mail.message.read` | `vrooli-mail:account/<id>` |
+| `integration-connections-reading` | `integration.connection.read` (owner metadata only; credential references and mutation actions are removed) | `integration-hub:connections/self` |
+| `mail-drafting` | `mail.draft.write` | `vrooli-mail:account/<id>` |
+| `mail-organizing` | `mail.message.organize` | `vrooli-mail:account/<id>` |
+| `mail-approved-sending` | `mail.send.approved` | `vrooli-mail:account/<id>` |
+| `run-inference` | `inference.remote` (run-bound source, role, privacy and spend scope still apply) | `agent-manager:run/<uuid>` |
+| `browser-workflow-reading` | `browser.workflow.read` | `device-control:project/<uuid>/run/<uuid>` |
+| `browser-workflow-writing` | `browser.workflow.write` | `device-control:project/<uuid>/run/<uuid>` |
 | `agent-investigation` | `agent.investigate` | `agent-manager:*` |
 | `agent-management` | `agent.investigate`, `agent.manage` (stop, stop-by-tag, continue, wake, recover a named run, cancel or update a named task; `stop-all` only when the target covers every run) | `agent-manager:run/<id>`, `agent-manager:task/<id>`; `agent-manager:run/*` for `stop-all` |
 | `run-deletion` | `run.delete` (permanently delete a named run; never run review) | `agent-manager:run/<id>` or `agent-manager:run/*` |
@@ -385,12 +396,19 @@ Reviewed policies (`authn.InteractivePolicy`):
 | `prompt-agent-creation` | `agent.create` (create one catalog entity only) | `prompt-manager:agent/<id>` |
 | `effort-metadata` | `effort.reconcile` (owner-facing effort metadata only, such as the goal home) | `agent-manager:effort/<name>` |
 | `delivery-management` | `effort.delivery` (start, pause, resume or stop the commission of an existing effort) | `agent-manager:effort/<name>` |
-| `notification-sending` | `notification.send` (to an explicitly approved recipient only) | `notification-hub:recipient/<subject>` |
-| `notification-decision-asking` | `notification.ask` (create a decision for an approved recipient only) | `notification-hub:recipient/<subject>` |
+| `math-research-workflow-reconciliation` | `declarations.reconcile_math_workflow` (reviewed workflow digest pair only) | `agent-manager:declaration/math-research/prove/<active-sha256>/<reviewed-sha256>` |
+| `agent-session-reaping` | `agent-session.reap` (current process-incarnation proof required) | `agent-session:reap/<scope>/proof/<sha256>` |
+| `research-management` | `research.launch`, `research.control` | `research-desk:commission/<id>` |
+| `research-commissioning` | `research.commission` (commissioning as a whole; honored only while the Desk's data-driven commissioning policy enables it, off for now) | `research-desk:commission/*` |
+| `research-wind-down` | `research.wind_down` | `research-desk:commission/<id>` |
+| `research-closeout` | `research.closeout` | `research-desk:commission/<id>` |
+| `research-decisions` | `research.answer` (delegated answer only; secrets and verdicts remain operator-only) | `research-desk:decision/<owner>/<item>` |
 | `deployment-operations` | `deployment.manage` | `deployment-manager:*`, `scenario-to-cloud:*` |
 | `nutrition-management` | `nutrition.manage` | `nutrition-planner:*` |
 | `treasury-spending` | `treasury.spend` (the signed mandate, amount, recipient and kill switch still apply) | an explicit `treasury:` target naming the exact authorized spend |
 | `treasury-wallet-reading` | `treasury.read` (the derived wallet) | an explicit `treasury:` target |
+| `root-state-transition` | `root-state.transition` (recoverable root-control transition only) | exact `root-state:` transition target |
+| `agent-guard-override` | `agent-guard.override` (one blocked guard check only) | `agent-guard:<check-id>` |
 
 The catalogue behind this table is `authn.InteractivePolicy` (`packages/api-core/authn`).
 A test fails when this table and the catalogue disagree. The same catalogue maps a

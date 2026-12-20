@@ -3,6 +3,20 @@
 Each standing choice: what was chosen, the alternatives, why, and the cost to switch.
 Evidence: the real research home, 2026-11-11 and 2026-11-12.
 
+**Commissioning as a whole is a separate, data-driven authority, off for now.** The launch
+admit honours an exact `research-management` grant on one named commission, or a
+`research-commissioning` grant (`research.commission` on `research-desk:commission/*`) that
+covers preparing and launching any commission. The whole-commission authority is data,
+embedded from `api/internal/authority/commissioning_authority.json` and consulted at the
+admit, so it is switched off (review after 2027-01-03) by editing one file, not by code. The
+exact policy cannot be widened to cover it: `research-management` rejects a wildcard target,
+so a whole grant must arrive through `research-commissioning`. A whole grant the policy has
+not enabled is refused with the distinct `commissioning_disabled` cause naming the review
+date, never as a missing grant, so the caller sees the authority exists and is deliberately
+paused. The retained launch authority still records operation `research.launch` and the
+exact commission, so managed landing receipts are unchanged. Switch: low; set
+`wholeCommissioning.enabled` true after the review.
+
 **Activity projection reads bounded Agent Manager runtime evidence.** The original PRD
 excluded Agent Manager and limited activity to research-home and harness-session files.
 The operator's approved research-supervision mission (2026-12-07) supersedes that scope:

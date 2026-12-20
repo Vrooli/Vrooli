@@ -14,6 +14,7 @@ const (
 	GrantRequired         FailureCause = "grant_required"
 	OutsideScope          FailureCause = "outside_scope"
 	AuthorityUnavailable  FailureCause = "authority_unavailable"
+	CommissioningDisabled FailureCause = "commissioning_disabled"
 	InfrastructureFailure FailureCause = "infrastructure_failure"
 )
 

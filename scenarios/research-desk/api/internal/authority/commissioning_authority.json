@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "reviewed": "2026-12-20",
+  "reviewAfter": "2027-01-03",
+  "wholeCommissioning": {
+    "enabled": false,
+    "reason": "Off for a two-week review window by the operator"
+  }
+}

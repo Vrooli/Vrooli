@@ -11,6 +11,7 @@ import (
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
 
+	"research-desk/internal/authority"
 	"research-desk/internal/home"
 )
 
@@ -28,10 +29,18 @@ var ErrNotSteward = errors.New("a steward finding requires a verified agent run"
 // VerifiedAgent reports whether the request carries a trusted agent run.
 func VerifiedAgent(ctx context.Context) bool { return provenance.FromContext(ctx).IsVerifiedAgent() }
 
+// wholeCommissioningEnabled is a seam over the Desk's data-driven commissioning
+// policy, so tests can exercise both states without editing the embedded file.
+var wholeCommissioningEnabled = authority.WholeCommissioningEnabled
+
 // ResearchOperation preserves local operator access while routing delegated
 // launch/control through the shared, live operation-grant evaluator. Agent
 // attribution must never fall back to an ambient human availability principal.
 func ResearchOperation(ctx context.Context, operation, id string) error {
+	if operation == "research.launch" {
+		_, _, err := admitCommissionOperation(ctx, id)
+		return err
+	}
 	_, _, err := admitResearchOperation(ctx, operation, "research-desk:commission/"+id)
 	return err
 }
@@ -40,11 +49,59 @@ func ResearchOperation(ctx context.Context, operation, id string) error {
 // and returns only the fields safe to retain with its effect.
 func AdmitResearchEffect(ctx context.Context, operation, id string, now func() time.Time) (*home.EffectAuthority, error) {
 	target := "research-desk:commission/" + id
-	p, grant, err := admitResearchOperation(ctx, operation, target)
+	var (
+		p     identity.Principal
+		grant *identity.OperationGrant
+		err   error
+	)
+	if operation == "research.launch" {
+		// A whole-commission grant admits the launch, but the retained effect
+		// still names the exact operation and target, so a landing receipt is
+		// unchanged whether the caller held an exact or a whole grant.
+		p, grant, err = admitCommissionOperation(ctx, id)
+	} else {
+		p, grant, err = admitResearchOperation(ctx, operation, target)
+	}
 	if err != nil {
 		return nil, err
 	}
 	return researchEffect(ctx, p, grant, operation, target, now().UTC()), nil
+}
+
+// admitCommissionOperation admits an exact research.launch grant on one
+// commission, or, when the operator's data-driven policy enables it, the
+// whole-commission research.commission authority (research-desk:commission/*).
+// When a whole grant covers the launch but the policy is off, it refuses with a
+// distinct cause so the caller can see the authority exists and is deliberately
+// paused, not missing.
+func admitCommissionOperation(ctx context.Context, id string) (identity.Principal, *identity.OperationGrant, error) {
+	exact := "research-desk:commission/" + id
+	p, grant, err := admitResearchOperation(ctx, "research.launch", exact)
+	if err == nil {
+		return p, grant, nil
+	}
+	wholeP, wholeGrant, wholeErr := admitResearchOperation(ctx, "research.commission", "research-desk:commission/*")
+	if wholeErr != nil {
+		// No exact grant and no whole grant: keep the exact refusal, whose
+		// request command names the one commission the caller asked for.
+		return identity.Principal{}, nil, err
+	}
+	if !wholeCommissioningEnabled() {
+		return identity.Principal{}, nil, operationFailure(CommissioningDisabled, "research.commission", "research-desk:commission/*", wholeCommissioningPaused())
+	}
+	return wholeP, wholeGrant, nil
+}
+
+// wholeCommissioningPaused explains a whole-commission grant the Desk will not
+// honour yet. It names the operator's reason and review date when the policy
+// provides them.
+func wholeCommissioningPaused() error {
+	message := "commissioning as a whole is off by the operator's policy"
+	if after := authority.WholeCommissioningReviewAfter(); after != "" {
+		message += " (review after " + after + ")"
+	}
+	message += "; approve the exact commission instead, or wait for the policy review"
+	return errors.New(message)
 }
 
 func researchEffect(ctx context.Context, p identity.Principal, grant *identity.OperationGrant, operation, target string, checked time.Time) *home.EffectAuthority {
@@ -69,7 +126,7 @@ func researchEffect(ctx context.Context, p identity.Principal, grant *identity.O
 func AdmitManagedResearchLaunch(ctx context.Context, id string, now func() time.Time) (*home.EffectAuthority, string, time.Time, error) {
 	const operation = "research.launch"
 	target := "research-desk:commission/" + id
-	p, grant, err := admitResearchOperation(ctx, operation, target)
+	p, grant, err := admitCommissionOperation(ctx, id)
 	if err != nil {
 		return nil, "", time.Time{}, err
 	}

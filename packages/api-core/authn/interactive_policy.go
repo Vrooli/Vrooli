@@ -78,6 +78,14 @@ var interactivePolicies = []struct {
 	// Research commission effects stay bounded to named commission targets;
 	// this never authorizes answers, verdicts or grant issuance.
 	{"research-management", Policy{[]string{"research-desk:read", "research-desk:write"}, []string{"research.launch", "research.control"}, []string{"research-desk"}}},
+	// research-commissioning is the whole-commission authority: research.commission
+	// on research-desk:commission/* lets the Desk prepare and launch any
+	// commission without a per-commission grant. It is a separate, data-driven
+	// authority so the operator can delegate commissioning as a whole distinctly
+	// from one exact commission, and the Desk honours it only while its
+	// commissioning-authority policy enables it (off by default). It never
+	// authorizes answers, verdicts or grant issuance.
+	{"research-commissioning", Policy{[]string{"research-desk:read", "research-desk:write"}, []string{"research.commission"}, []string{"research-desk"}}},
 	// research-wind-down authorizes only the fixed wind-down entry on one exact
 	// commission. It cannot authorize launch, control, freeform directions or
 	// decisions.
@@ -163,6 +171,19 @@ func ValidateInteractiveTarget(policyName, target string) error {
 		parts := strings.Split(object, "/")
 		if len(parts) != 4 || parts[0] != "project" || parts[2] != "run" || !validCanonicalUUID(parts[1]) || !validCanonicalUUID(parts[3]) {
 			return errors.New("requires one exact device-control:project/<uuid>/run/<uuid> target")
+		}
+		return nil
+	case "research-management":
+		// Commission authority is exact by default: one named commission. The
+		// whole form belongs to research-commissioning, so a request here can
+		// never quietly widen to every commission.
+		if !validExactResearchCommissionTarget(object) {
+			return errors.New("research-management requires one exact research-desk:commission/<id> target; ask for research-commissioning to cover commissioning as a whole")
+		}
+		return nil
+	case "research-commissioning":
+		if object != "commission/*" {
+			return errors.New("research-commissioning requires the whole-commission research-desk:commission/* target")
 		}
 		return nil
 	}
