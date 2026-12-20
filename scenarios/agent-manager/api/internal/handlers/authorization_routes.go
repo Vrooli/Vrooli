@@ -9,6 +9,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -642,6 +643,21 @@ func unmarshalConnectProtoRequest(contentType string, data []byte, request proto
 	return proto.Unmarshal(data, request)
 }
 
+// AgentPermissionPolicyAgentApplyEnv delegates the operator-only permission-policy
+// reload/reconcile to agents when set to a truthy value. It is OFF by default:
+// applying the shared coding-agent permission policy is an operator decision,
+// and an agent that can rewrite its own permission files is disarming itself.
+// Enable it only on a host where the operator has chosen to delegate.
+const AgentPermissionPolicyAgentApplyEnv = "AGENT_MANAGER_ALLOW_AGENT_PERMISSION_POLICY"
+
+func agentPermissionPolicyAgentApplyAllowed() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(AgentPermissionPolicyAgentApplyEnv))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
 func agentOperationRoute(r *http.Request, interactive bool) bool {
 	if r.URL.Path == apiconnect.AgentManagerServiceContinueRunProcedure {
 		// ContinueRun has a generated unary route as well as the legacy REST route.
@@ -675,6 +691,8 @@ func agentOperationRoute(r *http.Request, interactive bool) bool {
 		// target grant inside their handlers. Tab-consent issue and
 		// verification use a separate Device Control service role below.
 		return true
+	case apiconnect.AgentManagerServiceReloadPermissionPolicyCatalogProcedure, apiconnect.AgentManagerServiceReconcilePermissionPolicyProcedure:
+		return agentPermissionPolicyAgentApplyAllowed()
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/annotations/") {
 		// Annotations are derived evidence, not run state or an operator

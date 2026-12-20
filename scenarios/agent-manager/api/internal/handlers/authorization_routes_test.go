@@ -276,6 +276,36 @@ func TestDeclarationRoutesRequireVerifiedAgentAtIngress(t *testing.T) {
 	}
 }
 
+// Applying the shared permission policy is operator-only by default; the host
+// switch delegates it to agents without changing the default.
+func TestAgentPermissionPolicyApplyIsOperatorOnlyByDefault(t *testing.T) {
+	principal := identity.Principal{Kind: identity.ActorAgent, Subject: "run-apply", Verified: true}
+	for _, tc := range []struct {
+		name       string
+		delegate   string
+		wantStatus int
+	}{
+		{"default stays operator-only", "", http.StatusForbidden},
+		{"delegated admits the agent", "true", http.StatusNoContent},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(AgentPermissionPolicyAgentApplyEnv, tc.delegate)
+			reached := false
+			h := AgentOperationMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				reached = true
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			req := httptest.NewRequest(http.MethodPost, apiconnect.AgentManagerServiceReconcilePermissionPolicyProcedure, strings.NewReader(`{}`))
+			req = req.WithContext(identity.WithPrincipal(req.Context(), principal))
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+			if w.Code != tc.wantStatus || reached != (tc.wantStatus == http.StatusNoContent) {
+				t.Fatalf("status=%d reached=%v want status=%d", w.Code, reached, tc.wantStatus)
+			}
+		})
+	}
+}
+
 func TestPolicyValidationAndPreviewReadsDoNotOpenMutationRoutes(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
