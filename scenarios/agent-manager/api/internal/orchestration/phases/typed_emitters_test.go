@@ -179,3 +179,27 @@ func TestEmitSandboxOperation_LandsTypedPayload(t *testing.T) {
 		t.Errorf("payload mismatch: %+v", payload)
 	}
 }
+
+func TestEmitGoalLoopVerdict_LandsTypedPayload(t *testing.T) {
+	deps, store := makeDeps()
+	runID := uuid.New()
+
+	EmitGoalLoopVerdict(context.Background(), deps, runID, eventlog.GoalLoopVerdictPayload{
+		Verdict:  "continue",
+		Reason:   "still indexing",
+		Turn:     2,
+		Terminal: false,
+	})
+
+	events := store.TypedEvents(runID, domain.EventTypeGoalLoopVerdict)
+	if len(events) != 1 {
+		t.Fatalf("got %d events, want 1", len(events))
+	}
+	payload, ok := decodeTypedPayload(t, events[0]).(*eventlog.GoalLoopVerdictPayload)
+	if !ok {
+		t.Fatalf("unexpected payload type %T", decodeTypedPayload(t, events[0]))
+	}
+	if payload.Verdict != "continue" || payload.Turn != 2 || payload.Terminal {
+		t.Errorf("payload mismatch: %+v", payload)
+	}
+}

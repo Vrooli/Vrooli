@@ -184,6 +184,11 @@ func EmitCheckpointFailure(ctx context.Context, deps Deps, runID uuid.UUID, p ev
 	emitTyped(ctx, deps, runID, p)
 }
 
+// EmitGoalLoopVerdict records one engine goal-loop decision at a turn boundary.
+func EmitGoalLoopVerdict(ctx context.Context, deps Deps, runID uuid.UUID, p eventlog.GoalLoopVerdictPayload) {
+	emitTyped(ctx, deps, runID, p)
+}
+
 // errorCode extracts a stable string error code from err if any error in
 // its chain implements `Code() string`. Returns "" otherwise.
 func errorCode(err error) string {
@@ -200,4 +205,9 @@ func errorCode(err error) string {
 		}
 	}
 	return ""
+}
+
+// EmitEngineGoalStop ends engine ownership without claiming acceptance of the research.
+func EmitEngineGoalStop(ctx context.Context, deps Deps, runID uuid.UUID, kernel string, turns int, reason string) {
+	publishEvent(ctx, deps, runID, domain.NewGoalStatusChangedEvent(runID, kernel, "stopped", turns, reason))
 }

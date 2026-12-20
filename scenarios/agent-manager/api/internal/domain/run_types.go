@@ -774,6 +774,8 @@ type WorkflowRunIdentity struct {
 }
 
 type RunAdmission struct {
+	// Original Desk allowance end, retained across queued and resumed engine turns.
+	ResearchDeadline *time.Time           `json:"researchDeadline,omitempty"`
 	WorkflowIdentity *WorkflowRunIdentity `json:"workflowIdentity,omitempty"`
 	// CreateRequestDigest binds an idempotency key to the exact caller request
 	// that created this run. Empty on historical rows predating exact replay.

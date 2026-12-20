@@ -117,6 +117,7 @@ func ExecuteAgent(ctx context.Context, in ExecuteAgentInput) ExecuteAgentOutput 
 	out.RunState = runState
 
 	req := runner.ExecuteRequest{
+		EngineGoalLoop: IsEngineGoalTurn(ctx),
 		PrepareLaunch:  in.PrepareLaunch,
 		RunID:          in.Run.ID,
 		Tag:            in.Run.GetTag(),
@@ -705,6 +706,10 @@ func PrepareTranscriptConfig(ctx context.Context, in PrepareTranscriptInput) (*r
 			if err := state.PersistSessionID(sessionID); err != nil {
 				return err
 			}
+			// Persist engine activation only after the codec has observed its own session.
+			if config := in.Run.ResolvedConfig; config.RunnerType == domain.RunnerTypeOpenCode && config.Until != "" && config.Admission != nil && config.Admission.CreateCaller != nil && config.Admission.CreateCaller.Kind == "research-desk-commission" {
+				publishEvent(ctx, in.Deps, in.Run.ID, domain.NewGoalStatusChangedEvent(in.Run.ID, config.Until, "active", 0, "engine session "+sessionID))
+			}
 			persistedSessionID = sessionID
 			return nil
 		},
@@ -719,3 +724,12 @@ func lockedMutate(mu *sync.Mutex, fn func()) {
 	}
 	fn()
 }
+
+type engineGoalTurnKey struct{}
+
+// WithEngineGoalTurn scopes recovery to this invocation. Manual continuations
+// on the same run retain normal runner classification.
+func WithEngineGoalTurn(ctx context.Context) context.Context {
+	return context.WithValue(ctx, engineGoalTurnKey{}, true)
+}
+func IsEngineGoalTurn(ctx context.Context) bool { return ctx.Value(engineGoalTurnKey{}) == true }

@@ -412,6 +412,16 @@ func (f *createRunFlow) resolveConfiguration(ctx context.Context) error {
 			return err
 		}
 	}
+	// Contract-bound role-only workers have an authenticated parent snapshot
+	// before resolution. Never let the implicit localhost default widen a
+	// network-denied parent. Explicit and profile policies still face admission.
+	if recovery == nil && req.AgentProfileID == nil && req.ProfileRef == nil && f.parent != nil && f.parent.ResolvedConfig != nil {
+		parent := f.parent.ResolvedConfig
+		if req.NetworkAccess == nil && parent.NetworkAccess == domain.NetworkAccessNone {
+			access := domain.NetworkAccessNone
+			req.NetworkAccess = &access
+		}
+	}
 	req.usageModeEligible = recovery == nil
 	resolvedConfig, profile, err := o.resolveRunConfig(ctx, *req)
 	if err != nil {
@@ -462,6 +472,22 @@ func (f *createRunFlow) resolveConfiguration(ctx context.Context) error {
 	sandboxConfig, err := o.resolveSandboxConfig(*req, profile)
 	if err != nil {
 		return err
+	}
+	if recovery == nil && profile == nil && req.SandboxConfig == nil && f.parent != nil && f.parent.ResolvedConfig != nil {
+		// A sparse inline override cannot turn off NoLock. Narrow the
+		// resolved defaults instead, keeping protected execution intact.
+		if parent := f.parent.ResolvedConfig.SandboxConfig; parent != nil {
+			sandboxConfig.NoLock = sandboxConfig.NoLock && parent.NoLock
+			sandboxConfig.ManualReview = sandboxConfig.ManualReview || parent.ManualReview
+			if parent.NetworkMode == domain.NetworkAccessNone {
+				sandboxConfig.NetworkMode = domain.NetworkAccessNone
+			}
+			auto, failure := sandboxConfig.GetAutoApply() && parent.GetAutoApply(), sandboxConfig.GetApplyOnFailure() && parent.GetApplyOnFailure()
+			sandboxConfig.AutoApply, sandboxConfig.ApplyOnFailure = &auto, &failure
+			if err := validateSandboxConfig(sandboxConfig); err != nil {
+				return err
+			}
+		}
 	}
 	if recovery != nil && resolvedConfig.SandboxConfig != nil {
 		sandboxConfig = resolvedConfig.SandboxConfig
@@ -557,7 +583,11 @@ func (f *createRunFlow) applySpawnPolicy() error {
 // validateAdmission checks the resolved sandbox, containment, input and scope
 // path against the policy-required minimum.
 func (f *createRunFlow) validateAdmission() error {
-	if f.req.researchDispatchStart != nil {
+	if f.req.researchDispatchStart != nil && f.req.PreferredRunner == string(domain.RunnerTypeOpenCode) {
+		if f.req.ExecutionMode != domain.ExecutionModeCodecPipe || f.resolvedConfig.RunnerType != domain.RunnerTypeOpenCode || f.resolvedConfig.Until != f.req.Until || !GoalLoopEnabled(f.o.runLevers()) {
+			return domain.NewValidationError("execution_mode", "research dispatch requires the exact OpenCode engine goal")
+		}
+	} else if f.req.researchDispatchStart != nil {
 		actual := &domain.Run{ExecutionMode: f.req.ExecutionMode, ResolvedConfig: f.resolvedConfig, SandboxConfig: f.sandboxConfig, RunMode: f.runMode}
 		selected, err := f.o.runners.Get(domain.RunnerTypeCodex)
 		if err != nil || selected == nil || f.req.ExecutionMode != domain.ExecutionModeInteractive ||
@@ -664,6 +694,15 @@ func (f *createRunFlow) resolveExistingSandbox(ctx context.Context) error {
 // and admission receipt that the run persists immutably.
 func (f *createRunFlow) freezeRunContract(ctx context.Context) error {
 	o, req, task, resolvedConfig := f.o, f.req, f.task, f.resolvedConfig
+	// Use the same durable parent snapshot as delegation admission. A child
+	// or recovered worker can shorten its window but cannot restart the clock.
+	if end := researchDeadline(f.parent); end != nil && (req.researchDeadline == nil || end.Before(*req.researchDeadline)) {
+		inherited := *end
+		req.researchDeadline = &inherited
+	}
+	if req.researchDeadline != nil && !o.now().Before(*req.researchDeadline) {
+		return errAllowanceExpired
+	}
 	workload := domain.WorkloadRef{Kind: req.WorkloadKind, Key: strings.TrimSpace(req.WorkloadKey), Instance: strings.TrimSpace(req.WorkloadInstance)}
 	if workload.Kind == "" {
 		workload.Kind = domain.WorkloadKindAdhoc
@@ -1126,7 +1165,15 @@ func (f *createRunFlow) dispatch(ctx context.Context, imageAttachments []runner.
 			executionRunCopy := executionRun
 			executionCtx := admission.Context()
 			if req.researchDispatchStart != nil {
-				executionCtx = context.WithValue(executionCtx, researchDispatchStartKey{}, req.researchDispatchStart)
+				if req.PreferredRunner == string(domain.RunnerTypeOpenCode) {
+					if !GoalLoopEnabled(o.runLevers()) || req.researchDispatchStart(executionCtx) != nil {
+						started()
+						phases.FailWithError(executionCtx, phases.FailWithErrorInput{Deps: phases.Deps{Runs: o.runs, Events: o.events, Broadcaster: o.broadcaster}, Run: &executionRunCopy, Err: errors.New("Research Desk approval or goal loop unavailable before codec launch")})
+						return
+					}
+				} else {
+					executionCtx = context.WithValue(executionCtx, researchDispatchStartKey{}, req.researchDispatchStart)
+				}
 			}
 			o.executeRun(executionCtx, &executionRunCopy, task, profile, f.userMessage, f.systemPrompt, f.existingSandboxWorkDir, imageAttachments, req.Environment, started)
 		},

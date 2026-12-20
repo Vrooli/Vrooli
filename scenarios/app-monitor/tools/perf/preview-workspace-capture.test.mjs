@@ -89,5 +89,5 @@ test('the production capture script contains no private browser launch or raw CD
   ]) {
     assert.equal(source.includes(removedPath), false, `superseded private path remains: ${removedPath}`);
   }
-  assert.equal(source.includes('BAS_BROWSER_API_URL'), false, 'transport credentials belong only to the client module');
+  assert.equal(source.includes('DEVICE_CONTROL_API_BASE_URL'), false, 'transport credentials belong only to the client module');
 });

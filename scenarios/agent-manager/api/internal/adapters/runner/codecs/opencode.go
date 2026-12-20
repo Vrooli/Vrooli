@@ -31,6 +31,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"agent-manager/internal/adapters/runner"
@@ -65,8 +66,10 @@ const opencodeTagEnvKey = "OPENCODE_AGENT_TAG"
 // OpenCode is the [Codec] implementation for the opencode CLI.
 type OpenCode struct {
 	baseCodec
-	ollama *ollamaLister
-	caps   opencodeversion.Capabilities
+	ollama  *ollamaLister
+	caps    opencodeversion.Capabilities
+	probeMu sync.Mutex
+	probed  os.FileInfo
 }
 
 // OpenCode exposes no per-launch native tool allowlist.
@@ -88,29 +91,13 @@ func opencodeBase() baseCodec {
 	}
 }
 
-// NewOpenCode resolves the `opencode` binary on PATH and returns a codec
-// ready to be wrapped in [core.NewRunner]. Returns a codec with
-// Available=false (rather than an error) when the binary is missing so the
-// runner registry can register a stub instead. A deep health-check is
-// intentionally avoided — mirrors NewCodex (LookPath only); the
-// authoritative "binary is broken" signal comes from runtime
-// classification on the first real invocation.
+// NewOpenCode binds the command lazily, like the other production codecs.
 func NewOpenCode() (*OpenCode, error) {
 	base := resolveBinary(opencodeBase(), OpenCodeCLICommand)
 	c := &OpenCode{
 		baseCodec: base,
 		ollama:    newOllamaLister(),
 		caps:      opencodeversion.FromMajor(1),
-	}
-	if base.available && base.binaryPath != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if caps, err := opencodeversion.Detect(ctx, base.binaryPath); err == nil {
-			c.caps = caps
-		}
-		// A version probe failure is not a reason to refuse the runner: the
-		// V1 command contract is the compatibility baseline, and the first real
-		// invocation still classifies a broken binary.
 	}
 	c.newParser = c.NewTranscriptParser
 	return c, nil
@@ -143,13 +130,31 @@ func NewOpenCodeForTestWithCapabilities(caps opencodeversion.Capabilities) *Open
 	return c
 }
 
-// capabilities returns the detected profile, defaulting to the V1 contract for
-// zero-value codecs constructed directly in tests.
+// Probe the resolved executable, not the fixed-path fields reserved for tests.
+// Recheck when a resource install replaces the executable under a live manager.
 func (c *OpenCode) capabilities() opencodeversion.Capabilities {
-	if c.caps.Major == 0 {
+	if c.binaryCommand == "" {
+		if c.caps.Major != 0 {
+			return c.caps
+		}
 		return opencodeversion.FromMajor(1)
 	}
-	return c.caps
+	c.probeMu.Lock()
+	defer c.probeMu.Unlock()
+	path := c.BinaryPath()
+	info, err := os.Stat(path)
+	if err == nil {
+		if c.probed != nil && os.SameFile(c.probed, info) && c.probed.ModTime() == info.ModTime() && c.probed.Size() == info.Size() {
+			return c.caps
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if caps, err := opencodeversion.Detect(ctx, path); err == nil {
+			c.caps, c.probed = caps, info
+			return caps
+		}
+	}
+	return opencodeversion.FromMajor(1)
 }
 
 // HasChargeSource reports that OpenCode's native step_finish payload is the
@@ -437,6 +442,7 @@ func (c *OpenCode) BuildArgs(state State, req runner.ExecuteRequest) []string {
 	}
 	cfg := req.GetConfig()
 	if s, ok := state.(*opencodeState); ok {
+		s.engineGoalLoop = req.EngineGoalLoop
 		s.logDir = openCodeLogDirForEnv(req.Environment)
 		s.model = strings.TrimSpace(cfg.Model)
 		if s.model == "" {
@@ -481,6 +487,7 @@ func (c *OpenCode) BuildContinueArgs(state State, req runner.ContinueRequest) []
 	}
 	controlArgs, _ := c.ControlArgs(req.GetConfig())
 	if s, ok := state.(*opencodeState); ok {
+		s.engineGoalLoop = req.EngineGoalLoop
 		s.logDir = openCodeLogDirForEnv(req.Environment)
 		s.model = strings.TrimSpace(req.GetConfig().Model)
 	}
@@ -498,11 +505,13 @@ func (c *OpenCode) BuildContinueArgs(state State, req runner.ContinueRequest) []
 
 // opencodeState carries per-run mutable state.
 type opencodeState struct {
-	sessionID   string
-	stepTermina bool // set by step_finish parsing when reason is terminal
-	turn        int
-	model       string
-	logDir      string // effective per-run data root, shared by fresh and resumed launches
+	lastText       *domain.RunEvent
+	engineGoalLoop bool
+	sessionID      string
+	stepTermina    bool // set by step_finish parsing when reason is terminal
+	turn           int
+	model          string
+	logDir         string // effective per-run data root, shared by fresh and resumed launches
 	// workingDir is the run's pinned --dir (absolute). Stashed by
 	// BuildArgs/BuildContinueArgs so the stream decoder can reject tool
 	// results whose target path resolves outside it (defense-in-depth
@@ -745,6 +754,11 @@ func (c *OpenCode) PostClassify(state State, result *runner.ExecuteResult) {
 		// Reclassify so the run reports as failed rather than as a silent
 		// false success.
 		if result.Metrics.SuccessfulToolResults == 0 {
+			// A clean tool-free response can request another turn or report a blocker.
+			// Only the bounded driver can interpret it. Failed actions still fail.
+			if s, ok := state.(*opencodeState); ok && s.engineGoalLoop && (s.sessionID != "" || result.SessionID != "") && result.ExitCode == 0 && result.TerminalError == nil && result.ErrorMessage == "" && result.Metrics.ToolCallCount == 0 {
+				return
+			}
 			result.Success = false
 			result.ExitCode = openCodeNoOpExitCode
 			if result.Metrics.ToolCallCount == 0 {
@@ -929,12 +943,14 @@ func (c *OpenCode) parseOpenCodeStreamEvent(state *opencodeState, runID uuid.UUI
 
 	switch streamEvent.Type {
 	case "step_start":
+		state.lastText = nil
 		state.turn++
 		return []*domain.RunEvent{domain.NewLogEvent(runID, "info", "OpenCode step started")}, nil
 
 	case "text":
 		if streamEvent.Part != nil && streamEvent.Part.Text != "" {
-			return []*domain.RunEvent{newOpenCodeMessageEvent(runID, streamEvent, "assistant", runner.StripANSI(streamEvent.Part.Text), false)}, nil
+			state.lastText = newOpenCodeMessageEvent(runID, streamEvent, "assistant", runner.StripANSI(streamEvent.Part.Text), false)
+			return []*domain.RunEvent{state.lastText}, nil
 		}
 
 	case "tool_call", "tool_use", "tool-call":
@@ -994,7 +1010,8 @@ func (c *OpenCode) parseOpenCodeStreamEvent(state *opencodeState, runID uuid.UUI
 		switch streamEvent.Part.Type {
 		case "text", "assistant":
 			if streamEvent.Part.Text != "" {
-				return []*domain.RunEvent{newOpenCodeMessageEvent(runID, streamEvent, "assistant", runner.StripANSI(streamEvent.Part.Text), false)}, nil
+				state.lastText = newOpenCodeMessageEvent(runID, streamEvent, "assistant", runner.StripANSI(streamEvent.Part.Text), false)
+				return []*domain.RunEvent{state.lastText}, nil
 			}
 		case "tool", "tool-call", "tool_call", "tool_use":
 			return parseOpenCodeToolUse(runID, streamEvent.Part, state.workingDir), nil
@@ -1154,7 +1171,14 @@ func (c *OpenCode) handleStepFinish(state *opencodeState, runID uuid.UUID, part 
 	terminal := isTerminalStepFinish(part)
 	if msgEvent := extractOpenCodeAssistantMessage(runID, part, terminal); msgEvent != nil {
 		events = append(events, msgEvent)
+	} else if part.Reason == "stop" && state.lastText != nil && part.MessageID != "" && part.SessionID != "" {
+		// OpenCode 2 emits text separately. A snapshot hash is not a message.
+		// Only the matching successful finish can attest the preceding text.
+		if m, ok := state.lastText.Data.(*domain.MessageEventData); ok && m.MessageID == part.MessageID && m.ConversationID == part.SessionID {
+			events = append(events, newProviderTerminalEvidence(runID, state.lastText, part.Reason, "step_finish", "opencode:step_finish"))
+		}
 	}
+	state.lastText = nil
 
 	if terminal {
 		state.stepTermina = true

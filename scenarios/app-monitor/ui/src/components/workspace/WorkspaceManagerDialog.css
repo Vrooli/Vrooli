@@ -2,7 +2,6 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  overflow-y: auto;
   min-height: 0;
   overscroll-behavior: contain;
 }
@@ -285,6 +284,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
+  background: var(--preset-color);
 }
 
 .workspace-manager__preset-name {
@@ -362,6 +362,7 @@
   border-radius: 50%;
   cursor: pointer;
   padding: 0;
+  background: var(--preset-color);
 }
 
 .workspace-manager__preset-color-btn--selected {

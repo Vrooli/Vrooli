@@ -305,6 +305,7 @@ var (
 		domain.EventTypeRetryAttempt,
 		domain.EventTypeBrowserSession,
 		domain.EventTypeBrowserAction,
+		domain.EventTypeGoalLoopVerdict,
 	}
 	cachedTypedInClause string
 )

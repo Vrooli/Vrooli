@@ -16,6 +16,7 @@ import (
 	"agent-manager/internal/domain"
 	"agent-manager/internal/identity"
 	"agent-manager/internal/modules"
+	"agent-manager/internal/orchestration/testutil/mocks"
 	"agent-manager/internal/supervision"
 
 	"github.com/google/uuid"
@@ -229,6 +230,7 @@ func TestNestedChildRunsRecordDepthAndRefuseBeyondTheCap(t *testing.T) {
 
 func TestChildAdmissionContractRequiresExactAuthenticatedParentAndStableBinding(t *testing.T) {
 	f := newNestedRunFixture(t, 3)
+	WithSandbox(mocks.NewFakeSandboxProvider())(f.o)
 	contractIDWithoutParent := "research:topic:stream"
 	if _, err := f.o.CreateRun(f.owner, CreateRunRequest{TaskID: f.task("binding without parent").ID, ParentContractID: &contractIDWithoutParent}); err == nil || !strings.Contains(err.Error(), "requires parentRunId") {
 		t.Fatalf("binding without a parent was admitted: %v", err)
@@ -250,6 +252,24 @@ func TestChildAdmissionContractRequiresExactAuthenticatedParentAndStableBinding(
 			RunIdentityToken: token, RequestedScopes: []string{"agent-manager:read"}, IdempotencyKey: key, ParentContractID: &contractID}
 	}
 	selected := "research:topic:stream"
+	role := f.profile.RoleRef
+	roleOnly := makeRequest("contract-worker", selected, parent.ID, parentLaunch.Environment["VROOLI_AGENT_IDENTITY_TOKEN"])
+	roleOnly.AgentProfileID, roleOnly.RoleRef = nil, &role
+	explicit := roleOnly
+	explicit.IdempotencyKey = "explicit-network"
+	localhost := domain.NetworkAccessLocalhost
+	explicit.NetworkAccess = &localhost
+	if _, err := f.o.CreateRun(f.ctx, explicit); err == nil || !strings.Contains(err.Error(), "networkAccess") {
+		t.Fatalf("explicit network widening should fail: %v", err)
+	}
+	worker, err := f.o.CreateRun(f.ctx, roleOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.launched()
+	if worker.ResolvedConfig.NetworkAccess != domain.NetworkAccessNone || worker.AdmissionContractBinding == nil || worker.ResolvedConfig.SandboxConfig.NoLock || worker.ResolvedConfig.SandboxConfig.Mode != domain.SandboxModeProtected {
+		t.Fatal("role-only worker lost network restriction or parent contract")
+	}
 	childReq := makeRequest("contract-child", selected, parent.ID, parentLaunch.Environment["VROOLI_AGENT_IDENTITY_TOKEN"])
 	child, err := f.o.CreateRun(f.ctx, childReq)
 	if err != nil {
@@ -535,5 +555,40 @@ func TestChildAuthorityExpiryForParentsWithAndWithoutAnOwnerWindow(t *testing.T)
 	// four hours its parent's current token has left.
 	if got := childAuthorityExpiry(&domain.Run{}, parentToken, now); !got.Equal(now.Add(identity.DefaultTTL)) {
 		t.Fatalf("a parent without a window gives one identity lifetime from creation, got %v", got)
+	}
+}
+
+func TestResearchWindowFollowsDelegationTree(t *testing.T) {
+	f := newNestedRunFixture(t, 2)
+	end := time.Now().UTC().Add(time.Hour)
+	root, err := f.o.CreateRun(f.owner, CreateRunRequest{
+		TaskID: f.task("window owner").ID, AgentProfileID: &f.profile.ID, PreferredRunner: "claude-code",
+		OwnerToken: "disposable-nested-owner", IdempotencyKey: "timed-owner", researchDeadline: &end,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := f.createChild(root, f.launched(), "timed-child", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grandchild, err := f.createChild(child, f.launched(), "timed-grandchild", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.launched()
+	for _, launched := range []*domain.Run{root, child, grandchild} {
+		saved, err := f.o.runs.Get(f.ctx, launched.ID)
+		if err != nil || researchDeadline(saved) == nil || !researchDeadline(saved).Equal(end) {
+			t.Fatalf("run %s lost original deadline: %v %v", launched.ID, researchDeadline(saved), err)
+		}
+	}
+}
+
+func TestExpiredParentCannotAdmitNewResearchWorker(t *testing.T) {
+	now := time.Now().UTC()
+	f := &createRunFlow{o: &Orchestrator{clock: func() time.Time { return now }}, parent: &domain.Run{ResolvedConfig: &domain.RunConfig{Admission: &domain.RunAdmission{ResearchDeadline: &now}}}}
+	if err := f.freezeRunContract(t.Context()); !errors.Is(err, errAllowanceExpired) {
+		t.Fatalf("expired parent: %v", err)
 	}
 }

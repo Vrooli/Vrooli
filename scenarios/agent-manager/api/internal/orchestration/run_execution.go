@@ -52,6 +52,11 @@ func (o *Orchestrator) executeRun(ctx context.Context, run *domain.Run, task *do
 	// Codec-pipe runners have no native objective channel, so the engine-owned
 	// completion contract is delivered as exactly one prompt suffix. Interactive
 	// runs decide inside executeInteractiveRun between /goal and this suffix.
+	originalPrompt := prompt
+	if goalLoopApplies(run, GoalLoopEnabled(o.runLevers())) {
+		ctx = phases.WithEngineGoalTurn(ctx)
+		prompt = strings.TrimSpace(prompt) + "\n\n" + GoalMarkerInstruction
+	}
 	prompt = initialPromptWithUntil(run, prompt)
 
 	runStateRoot, err := o.resolveRunStateRoot(ctx)
@@ -84,11 +89,14 @@ func (o *Orchestrator) executeRun(ctx context.Context, run *domain.Run, task *do
 		executor.WithCustomEnvironment(customEnv)
 	}
 	executor.Execute(ctx)
+	// A parked run keeps its attempt open — the wake leg owns the lifecycle.
+	if executor.parked {
+		return
+	}
+	o.driveGoalLoop(ctx, run, originalPrompt)
 	// Completion-driven advance: a workflow run just reached terminal (a parked
 	// run keeps its attempt open — the wake leg nudges when it later completes).
-	if !executor.parked {
-		o.nudgeWorkflowForRun(ctx, run.ID)
-	}
+	o.nudgeWorkflowForRun(ctx, run.ID)
 }
 
 // newRunExecutor owns the configuration shared by fresh and resumed turns.
@@ -164,7 +172,8 @@ func initialPromptWithUntil(run *domain.Run, prompt string) string {
 		return prompt
 	}
 	until := strings.TrimSpace(run.ResolvedConfig.Until)
-	return strings.TrimSpace(prompt) + "\n\nCompletion contract (engine-owned): stop only when this test is satisfied:\n" + until
+	return strings.TrimSpace(prompt) +
+		"\n\nCompletion contract (engine-owned): stop only when this test is satisfied:\n" + until
 }
 
 // nativeObjectiveFor is the native goal objective for an interactive run whose
@@ -381,7 +390,11 @@ func (o *Orchestrator) executeInteractiveRun(ctx context.Context, run *domain.Ru
 	// as the timeout interruption Phase 3 types.
 	if run.ResolvedConfig.Timeout > 0 {
 		var cancel context.CancelFunc
-		runCtx, cancel = context.WithTimeout(runCtx, run.ResolvedConfig.Timeout)
+		runCtx, cancel = turnContext(runCtx, run, run.ResolvedConfig.Timeout)
+		defer cancel()
+	} else if end := researchDeadline(run); end != nil {
+		var cancel context.CancelFunc
+		runCtx, cancel = context.WithDeadline(runCtx, *end)
 		defer cancel()
 	}
 
@@ -552,6 +565,7 @@ func (o *Orchestrator) runLevers() agentconfig.Levers {
 	if s.HealthDetection.StaleThresholdSeconds > 0 {
 		levers.Heartbeat.StaleThreshold = time.Duration(s.HealthDetection.StaleThresholdSeconds) * time.Second
 	}
+	levers.GoalLoop = s.GoalLoop
 	return levers
 }
 
@@ -666,6 +680,9 @@ func (o *Orchestrator) ResumeRun(ctx context.Context, id uuid.UUID) (*domain.Run
 		return nil, domain.NewStateError("Task", "not_current", "resume run", "task cancellation or a newer attempt won before runner dispatch")
 	}
 
+	// As in initial dispatch, the caller owns the admitted snapshot. The
+	// executor can already be writing subsequent phases before Enqueue returns.
+	executionRun := *run
 	// Resume goes through the same dispatcher as initial spawn —
 	// per contract decision 2 in SEAMS.md, no goroutine spawn outside
 	// spawn.Dispatcher.Enqueue.
@@ -679,7 +696,7 @@ func (o *Orchestrator) ResumeRun(ctx context.Context, id uuid.UUID) (*domain.Run
 			defer obs.RecoverToFailure("run resumption dispatch", func(failure obs.PanicFailure) {
 				o.recoverPanickedRun(ctx, run, failure)
 			})
-			o.resumeRun(admission.Context(), run, task, profile, checkpoint, currentExclusions, started)
+			o.resumeRun(admission.Context(), &executionRun, task, profile, checkpoint, currentExclusions, started)
 		},
 		OnPanic: func(failure obs.PanicFailure) {
 			o.recoverPanickedRun(ctx, run, failure)

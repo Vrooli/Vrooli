@@ -102,6 +102,7 @@ func TestAllPhase1EventTypesAreRegistered(t *testing.T) {
 		domain.EventTypeRetryAttempt,
 		domain.EventTypeBrowserSession,
 		domain.EventTypeBrowserAction,
+		domain.EventTypeGoalLoopVerdict,
 	}
 	for _, et := range expected {
 		if v := LatestSchemaVersion(et); v == 0 {
@@ -167,6 +168,7 @@ func TestRoundTrip_PerEventType(t *testing.T) {
 		{"retry.attempt", RetryAttemptPayload{Operation: "execute", AttemptNo: 1, MaxAttempts: 3, Reason: "network_transient"}},
 		{"browser.session", BrowserSessionPayload{SessionID: "session-1", Mode: "managed", PermissionProfile: "observe", State: "closed", Runtime: &browserclosure.Evidence{BundleVersion: "br1-chrome-159.0.8154.107-playwright-core-1.65.0", BrowserVersion: "159.0.8154.107", ClosureSHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Driver: "playwright-core", DriverVersion: "1.65.0", DriverSHA256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Source: "verified-release", Channel: "desktop"}, ReportedBy: "device-control"}},
 		{"browser.action", BrowserActionPayload{SessionID: "session-1", Mode: "managed", PermissionProfile: "observe", Action: "observe", Outcome: "completed", ReportedBy: "device-control"}},
+		{"goal.loop.verdict", GoalLoopVerdictPayload{Verdict: "continue", Reason: "still indexing", Turn: 3, Terminal: false}},
 	}
 
 	for i, tc := range cases {
@@ -256,6 +258,7 @@ func TestEmitterWritesEveryTypedConveniencePayload(t *testing.T) {
 	emitter.EmitRetryAttempt(RetryAttemptPayload{})
 	emitter.EmitBrowserSession(BrowserSessionPayload{})
 	emitter.EmitBrowserAction(BrowserActionPayload{})
+	emitter.EmitGoalLoopVerdict(GoalLoopVerdictPayload{})
 	if len(sink.events) != len(typedEventTypes) {
 		t.Fatalf("emitted events = %d, want %d", len(sink.events), len(typedEventTypes))
 	}

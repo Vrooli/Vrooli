@@ -1,10 +1,14 @@
 {
   "metadata": {
     "name": "basic-chat-flow",
-    "description": "End-to-end journey: Create chat, send message, archive chat",
+    "description": "Create a chat, persist a message and its local delivery receipt, then reopen it from Archive.",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
       "reset": "full",
-      "requirements_json": "[\"INBOX-LIST-001\", \"BUBBLE-001\", \"BUBBLE-002\", \"PERSIST-001\", \"PERSIST-002\"]"
+      "requirements_json": "[\"INBOX-LIST-001\", \"BUBBLE-001\", \"BUBBLE-002\", \"PERSIST-001\", \"PERSIST-002\"]",
+      "seed": "bas/seeds/seed.go",
+      "seed_keys": "inbox_fixture,inbox_message"
     },
     "execution_mode": "mutating"
   },
@@ -44,6 +48,24 @@
       }
     },
     {
+      "id": "verify-inbox-fixture",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/chatListPanel.list",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "${@params/inbox_fixture}"
+          },
+          "timeout_ms": 12000,
+          "failure_message": "The inbox must contain this run's seeded conversation"
+        },
+        "metadata": {
+          "label": "The inbox must contain this run's seeded conversation"
+        }
+      }
+    },
+    {
       "id": "click-new-chat",
       "action": {
         "type": "ACTION_TYPE_CLICK",
@@ -75,7 +97,7 @@
         "type": "ACTION_TYPE_INPUT",
         "input": {
           "selector": "@selector/messageInput.input",
-          "value": "Hello, this is a test message!"
+          "value": "${@params/inbox_message}"
         },
         "metadata": {
           "label": "Type a test message"
@@ -95,42 +117,32 @@
       }
     },
     {
-      "id": "wait-message-sent",
+      "id": "verify-delivery",
       "action": {
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "wait_for": {
-            "duration_ms": 1000
-          }
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/chatView.messageList",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Delivered to the isolated inbox."
+          },
+          "timeout_ms": 12000,
+          "failure_message": "Wait for a persisted local delivery receipt"
         },
         "metadata": {
-          "label": "Wait for message to be sent"
+          "label": "Wait for a persisted local delivery receipt"
         }
       }
     },
     {
-      "id": "click-nav-inbox",
+      "id": "open-chat-actions",
       "action": {
         "type": "ACTION_TYPE_CLICK",
         "click": {
-          "selector": "@selector/nav.inbox"
+          "selector": "@selector/chatHeader.moreActionsButton"
         },
         "metadata": {
-          "label": "Navigate back to inbox"
-        }
-      }
-    },
-    {
-      "id": "wait-chat-list",
-      "action": {
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "@selector/chatListPanel.list",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 3000
-        },
-        "metadata": {
-          "label": "Wait for chat list"
+          "label": "Open conversation actions"
         }
       }
     },
@@ -159,86 +171,155 @@
       }
     },
     {
-      "id": "assert-archived-chat",
+      "id": "verify-archive",
       "action": {
         "type": "ACTION_TYPE_ASSERT",
         "assert": {
           "selector": "@selector/chatListPanel.list",
-          "mode": "ASSERTION_MODE_EXISTS",
-          "timeout_ms": 5000,
-          "failure_message": "Archived chat should appear in archived view"
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "New Chat"
+          },
+          "timeout_ms": 12000,
+          "failure_message": "Archive must contain the new conversation"
         },
         "metadata": {
-          "label": "Verify archived chat appears"
+          "label": "Archive must contain the new conversation"
+        }
+      }
+    },
+    {
+      "id": "reopen-chat",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/chatListPanel.name"
+        },
+        "metadata": {
+          "label": "Reopen the archived conversation"
+        }
+      }
+    },
+    {
+      "id": "verify-sent-message",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/chatView.messageList",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "${@params/inbox_message}"
+          },
+          "timeout_ms": 12000,
+          "failure_message": "The archived message must match this run"
+        },
+        "metadata": {
+          "label": "The archived message must match this run"
+        }
+      }
+    },
+    {
+      "id": "verify-saved-receipt",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/chatView.messageList",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Delivered to the isolated inbox."
+          },
+          "timeout_ms": 12000,
+          "failure_message": "Delivery receipt must survive reopening the chat"
+        },
+        "metadata": {
+          "label": "Delivery receipt must survive reopening the chat"
         }
       }
     }
   ],
   "edges": [
     {
-      "id": "e1",
+      "id": "edge-wait-inbox-container",
       "source": "navigate-home",
       "target": "wait-inbox-container",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e2",
+      "id": "edge-verify-inbox-fixture",
       "source": "wait-inbox-container",
+      "target": "verify-inbox-fixture",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-click-new-chat",
+      "source": "verify-inbox-fixture",
       "target": "click-new-chat",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e3",
+      "id": "edge-wait-message-input",
       "source": "click-new-chat",
       "target": "wait-message-input",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e4",
+      "id": "edge-type-message",
       "source": "wait-message-input",
       "target": "type-message",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e5",
+      "id": "edge-click-send",
       "source": "type-message",
       "target": "click-send",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e6",
+      "id": "edge-verify-delivery",
       "source": "click-send",
-      "target": "wait-message-sent",
+      "target": "verify-delivery",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e7",
-      "source": "wait-message-sent",
-      "target": "click-nav-inbox",
+      "id": "edge-open-chat-actions",
+      "source": "verify-delivery",
+      "target": "open-chat-actions",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e8",
-      "source": "click-nav-inbox",
-      "target": "wait-chat-list",
-      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
-    },
-    {
-      "id": "e9",
-      "source": "wait-chat-list",
+      "id": "edge-click-archive",
+      "source": "open-chat-actions",
       "target": "click-archive",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e10",
+      "id": "edge-click-nav-archived",
       "source": "click-archive",
       "target": "click-nav-archived",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e11",
+      "id": "edge-verify-archive",
       "source": "click-nav-archived",
-      "target": "assert-archived-chat",
+      "target": "verify-archive",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-reopen-chat",
+      "source": "verify-archive",
+      "target": "reopen-chat",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-verify-sent-message",
+      "source": "reopen-chat",
+      "target": "verify-sent-message",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-verify-saved-receipt",
+      "source": "verify-sent-message",
+      "target": "verify-saved-receipt",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]

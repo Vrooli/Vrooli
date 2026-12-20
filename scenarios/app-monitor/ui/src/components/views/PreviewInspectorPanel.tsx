@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import type { CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, BoxSelect, ChevronDown, Download, Image, Inspect, Loader2, PlusCircle, X } from 'lucide-react';
 import type { BridgeInspectState } from '@/hooks/useIframeBridge';
 import type { PreviewInspectorState } from './usePreviewInspector';
@@ -8,6 +9,11 @@ export type PreviewInspectorPanelProps = {
   previewUrl: string | null;
   inspector: PreviewInspectorState;
 };
+
+const inspectorPositionStyle = (position: { x: number; y: number }): CSSProperties => ({
+  '--inspector-x': `${Math.round(position.x)}px`,
+  '--inspector-y': `${Math.round(position.y)}px`,
+} as CSSProperties);
 
 const PreviewInspectorPanel = ({
   inspectState,
@@ -116,7 +122,7 @@ const PreviewInspectorPanel = ({
         'preview-inspector-dialog',
         isInspectorDragging && 'preview-inspector-dialog--dragging',
       )}
-      style={{ transform: `translate3d(${Math.round(inspectorDialogPosition.x)}px, ${Math.round(inspectorDialogPosition.y)}px, 0)` }}
+      style={inspectorPositionStyle(inspectorDialogPosition)}
       role="dialog"
       aria-modal="false"
       aria-labelledby={inspectorDialogTitleId}

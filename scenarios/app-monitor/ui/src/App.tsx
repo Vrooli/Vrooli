@@ -1,4 +1,4 @@
-import ErrorBoundary from '@/components/ErrorBoundary';
+import ErrorBoundary from '@/components/AppErrorBoundary';
 import Shell from '@/components/Shell';
 import {
   WORKSPACE_INTENT_APP_ID_KEY,

@@ -11,17 +11,18 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"log"
 
 	"agent-inbox/config"
 	"agent-inbox/handlers"
 	"agent-inbox/integrations"
-	schema "agent-inbox/internal/core"
 	"agent-inbox/persistence"
 	"agent-inbox/services"
 
 	gorillahandlers "github.com/gorilla/handlers"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 	_ "modernc.org/sqlite"
@@ -37,7 +38,7 @@ func main() {
 
 	// The database is resolved from this scenario's own identity, so no
 	// inherited environment can point it at a sibling's file.
-	db, err := database.Connect(context.Background(), database.Config{
+	pools, err := database.Open(context.Background(), database.Config{
 		Driver:       database.DriverSQLite,
 		Scenario:     "agent-inbox",
 		MaxOpenConns: 1,
@@ -47,7 +48,10 @@ func main() {
 		log.Fatalf("database connection failed: %v", err)
 	}
 
-	repo := persistence.NewRepository(db)
+	pools.SetTestPoolInitializer(func(ctx context.Context, db *sql.DB) error {
+		return persistence.NewRepository(db).InitSchema(ctx)
+	})
+	repo := persistence.NewRepository(pools.Primary())
 	if err := repo.InitSchema(context.Background()); err != nil {
 		log.Fatalf("failed to initialize schema: %v", err)
 	}
@@ -121,13 +125,8 @@ func main() {
 
 	router := registerRoutes(h, uploadHandlers)
 
-	// Start server with graceful shutdown
-
-	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(schema.Schema)); err != nil {
-		log.Fatalf("database schema initialization failed: %v", err)
-	}
 	if err := server.Run(server.Config{
-		Handler: gorillahandlers.RecoveryHandler()(router),
+		Handler: gorillahandlers.RecoveryHandler()(devrouting.WithIsolatedRoutes(router, pools, handlers.IsolatedInbox)),
 		Cleanup: func(ctx context.Context) error {
 			// Stop prompt sync background goroutine
 			skillsSvc.Stop()
@@ -136,7 +135,7 @@ func main() {
 				log.Printf("warning: async tracker shutdown error: %v", err)
 			}
 			// Close database connection
-			return db.Close()
+			return pools.Close()
 		},
 	}); err != nil {
 		log.Fatalf("server error: %v", err)

@@ -288,8 +288,8 @@ func resourceStatusToMap(rs *cliv1.ResourceStatus) map[string]interface{} {
 	}
 }
 
-// deriveResourceStatus collapses the runtime/registration/health flags into the
-// UI status token. Health failures win over plain running/stopped state.
+// deriveResourceStatus collapses typed lifecycle state into the UI status
+// token. Health failures win over plain running/stopped state.
 func deriveResourceStatus(rs *cliv1.ResourceStatus) string {
 	res := rs.GetResource()
 	switch {

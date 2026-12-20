@@ -264,6 +264,25 @@ type BrowserActionPayload struct {
 	ReportedBy        string `json:"reported_by"`
 }
 
+// GoalLoopVerdictPayload records one engine goal-loop decision at a turn
+// boundary: what the run's own final output reported (Verdict) and why, which
+// turn it was, and whether the loop stopped. Terminal is true on the stopping
+// verdict, so a reader can query the run's engineered goal progress without
+// parsing free text.
+type GoalLoopVerdictPayload struct {
+	// StopReason is the engine decision. Reason is the worker's explanation.
+	StopReason    string `json:"stopReason,omitempty"`
+	Tokens        int64  `json:"tokens,omitempty"`
+	ContextTokens int64  `json:"contextTokens,omitempty"`
+	WindowTokens  int64  `json:"windowTokens,omitempty"`
+	ToolSuccess   bool   `json:"toolSuccess,omitempty"`
+
+	Verdict  string `json:"verdict"`
+	Reason   string `json:"reason,omitempty"`
+	Turn     int    `json:"turn"`
+	Terminal bool   `json:"terminal"`
+}
+
 // =============================================================================
 // PAYLOAD INTERFACE
 // =============================================================================
@@ -291,6 +310,7 @@ func (CheckpointFailurePayload) payloadMarker()       {}
 func (RetryAttemptPayload) payloadMarker()            {}
 func (BrowserSessionPayload) payloadMarker()          {}
 func (BrowserActionPayload) payloadMarker()           {}
+func (GoalLoopVerdictPayload) payloadMarker()         {}
 
 // EventTypeOf returns the RunEventType the given payload corresponds to.
 // Used by builders to look up the on-wire event_type from a typed value
@@ -323,6 +343,8 @@ func EventTypeOf(p Payload) domain.RunEventType {
 		return domain.EventTypeBrowserSession
 	case BrowserActionPayload, *BrowserActionPayload:
 		return domain.EventTypeBrowserAction
+	case GoalLoopVerdictPayload, *GoalLoopVerdictPayload:
+		return domain.EventTypeGoalLoopVerdict
 	}
 	return ""
 }

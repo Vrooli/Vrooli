@@ -155,3 +155,18 @@ func TestResearchDispatchBuilderRejectsInvalidCurrentOwnerResponse(t *testing.T)
 		})
 	}
 }
+
+func TestResearchDispatchRequiresPacketWindowForOpenCode(t *testing.T) {
+	cfg, request, principal, approver, now := researchDispatchFixture(t)
+	cfg.Runner = "opencode"
+	cfg.ProfileKey += "-opencode"
+	request.Runner = cfg.Runner
+	approver.response.ResearchDispatchRequest = request
+	for _, hours := range []int{-1, 0, 1, 72, 73} {
+		approver.response.AllowanceHours = hours
+		_, err := cfg.Prepare(identity.WithPrincipal(t.Context(), principal), request, approver, now)
+		if (err == nil) != (hours >= 1 && hours <= 72) {
+			t.Fatalf("hours %d: %v", hours, err)
+		}
+	}
+}

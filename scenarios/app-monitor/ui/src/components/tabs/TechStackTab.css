@@ -14,20 +14,20 @@
   gap: 1rem;
   padding: 4rem 2rem;
   text-align: center;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.95rem;
 }
 
 .tech-stack-tab__error {
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 .tech-stack-tab__retry {
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--app-accent);
-  background: var(--app-accent);
-  color: var(--app-text-primary);
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-foreground);
   font-weight: 500;
   cursor: pointer;
   transition: opacity 0.2s ease;
@@ -39,7 +39,7 @@
 
 .tech-stack-tab__loading-icon {
   animation: spin 2s linear infinite;
-  color: var(--app-accent);
+  color: var(--color-primary);
 }
 
 /* Section */
@@ -58,7 +58,7 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--app-text-label);
+  color: var(--color-info-foreground);
 }
 
 /* Grid Layout */
@@ -74,7 +74,7 @@
   gap: 0.4rem;
   padding: 1rem 1.2rem;
   background: rgba(11, 16, 34, 0.44);
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   transition: all 0.2s ease;
 }
@@ -88,14 +88,14 @@
   font-size: 0.75rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .tech-stack-card__value {
   font-size: 1.1rem;
   font-weight: 600;
-  font-family: var(--app-font-mono);
-  color: var(--app-success);
+  font-family: var(--font-mono);
+  color: var(--color-success);
 }
 
 /* Resources */
@@ -108,13 +108,13 @@
 .tech-stack-resource {
   padding: 1rem 1.2rem;
   background: rgba(11, 16, 34, 0.42);
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   transition: all 0.2s ease;
 }
 
 .tech-stack-resource--enabled {
-  border-left: 3px solid var(--app-success);
+  border-left: 3px solid var(--color-success);
 }
 
 .tech-stack-resource--disabled {
@@ -138,10 +138,10 @@
 .tech-stack-resource__type {
   font-size: 0.95rem;
   font-weight: 600;
-  font-family: var(--app-font-mono);
+  font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .tech-stack-resource__badges {
@@ -161,7 +161,7 @@
 }
 
 .tech-stack-badge--enabled {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(51, 226, 154, 0.16);
   border: 1px solid rgba(51, 226, 154, 0.40);
 }
@@ -173,7 +173,7 @@
 }
 
 .tech-stack-badge--required {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(255, 209, 102, 0.16);
   border: 1px solid rgba(255, 209, 102, 0.40);
 }
@@ -185,19 +185,19 @@
 }
 
 .tech-stack-badge--success {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(51, 226, 154, 0.16);
   border: 1px solid rgba(51, 226, 154, 0.40);
 }
 
 .tech-stack-badge--healthy {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(51, 226, 154, 0.16);
   border: 1px solid rgba(51, 226, 154, 0.40);
 }
 
 .tech-stack-badge--unhealthy {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(255, 111, 145, 0.16);
   border: 1px solid rgba(255, 111, 145, 0.40);
 }
@@ -212,7 +212,7 @@
   margin: 0;
   font-size: 0.85rem;
   line-height: 1.5;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .tech-stack-resource__note {
@@ -230,7 +230,7 @@
 .tech-stack-resource__subtype {
   font-size: 0.8rem;
   font-weight: normal;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   text-transform: none;
 }
 
@@ -247,7 +247,7 @@
   justify-content: space-between;
   padding: 0.8rem 1rem;
   background: rgba(11, 16, 34, 0.44);
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   transition: all 0.2s ease;
 }
@@ -261,14 +261,14 @@
   font-size: 0.8rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .tech-stack-port__value {
   font-size: 0.95rem;
   font-weight: 600;
-  font-family: var(--app-font-mono);
-  color: var(--app-text-primary);
+  font-family: var(--font-mono);
+  color: var(--color-foreground);
 }
 
 /* Tags */
@@ -283,9 +283,9 @@
   font-size: 0.8rem;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(122, 160, 255, 0.12);
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 16px;
   transition: all 0.2s ease;
 }

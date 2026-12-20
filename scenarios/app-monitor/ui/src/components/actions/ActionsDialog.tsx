@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { Loader2, Power, RefreshCw } from 'lucide-react';
 import { useSystemStatus } from '@/state/systemStatusStore';
 import { useScenarioActions } from '@/hooks/useScenarioActions';
+import { AlertDialog } from '@vrooli/react-component-library/AlertDialog/2';
 import { useOverlayRouter } from '@/hooks/useOverlayRouter';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import './ActionsDialog.css';
@@ -30,7 +31,7 @@ const formatDuration = (seconds: number): string => {
 export default function ActionsDialog({ isConnected }: ActionsDialogProps) {
   const { closeOverlay } = useOverlayRouter();
   const { status, uptimeSeconds, appCount, resourceCount, loading, lastChecked, refresh } = useSystemStatus();
-  const { restartAll, stopAll } = useScenarioActions();
+  const { restartAll, stopAll, pendingAction, confirmAction, cancelAction } = useScenarioActions();
 
   const isSystemOnline = status ? !OFFLINE_STATES.has(status) : isConnected;
   const uptimeText = uptimeSeconds != null ? formatDuration(uptimeSeconds) : '—';
@@ -58,6 +59,17 @@ export default function ActionsDialog({ isConnected }: ActionsDialogProps) {
 
   return (
     <div className="actions-dialog">
+      <AlertDialog
+        open={pendingAction !== null}
+        title={pendingAction === 'restart' ? 'Restart all applications?' : 'Stop all applications?'}
+        description={pendingAction === 'restart'
+          ? 'Restart every managed application.'
+          : 'Stop every managed application.'}
+        destructive={pendingAction === 'stop'}
+        confirmLabel={pendingAction === 'restart' ? 'Restart all' : 'Stop all'}
+        onCancel={cancelAction}
+        onConfirm={confirmAction}
+      />
       <header className="actions-dialog__header">
         <div>
           <h2>Command Center</h2>

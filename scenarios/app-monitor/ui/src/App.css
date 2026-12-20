@@ -1,22 +1,21 @@
 :root {
   color-scheme: dark;
-  --app-bg-base: #030612;
-  --app-bg-alt: #0b1022;
-  --app-bg-overlay: rgba(12, 16, 28, 0.72);
-  --app-surface: rgba(16, 19, 32, 0.9);
-  --app-surface-elevated: rgba(18, 26, 52, 0.64);
-  --app-surface-sunken: rgba(6, 10, 22, 0.72);
-  --app-border: rgba(122, 160, 255, 0.28);
-  --app-text-primary: #f5f6ff;
-  --app-text-muted: rgba(245, 246, 255, 0.72);
-  --app-text-label: rgba(215, 228, 255, 0.72);
-  --app-accent: #7aa0ff;
-  --app-success: #33e29a;
-  --app-warning: #ffd166;
-  --app-danger: #ff6f91;
-  --app-font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-  --app-btn-accent-text: #eafff4;
-  --app-btn-danger-text: #ffe9ef;
+  --color-background: #030612;
+  --color-surface-muted: #0b1022;
+  --color-surface: rgba(16, 19, 32, 0.9);
+  --color-surface-raised: rgba(18, 26, 52, 0.64);
+  --color-surface-sunken: rgba(6, 10, 22, 0.72);
+  --color-border: rgba(122, 160, 255, 0.28);
+  --color-foreground: #f5f6ff;
+  --color-muted-foreground: rgba(245, 246, 255, 0.72);
+  --color-info-foreground: rgba(215, 228, 255, 0.72);
+  --color-primary: #7aa0ff;
+  --color-primary-foreground: #eafff4;
+  --color-success: #33e29a;
+  --color-warning: #ffd166;
+  --color-danger: #ff6f91;
+  --color-danger-foreground: #ffe9ef;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
 }
 
 * {
@@ -31,7 +30,7 @@ body {
     radial-gradient(120% 120% at 20% 20%, rgba(122, 160, 255, 0.18) 0%, rgba(3, 6, 18, 0.95) 52%),
     radial-gradient(100% 140% at 80% 0%, rgba(174, 105, 255, 0.16) 0%, rgba(3, 5, 15, 0.92) 46%),
     #030612;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-attachment: fixed;
@@ -57,7 +56,7 @@ textarea {
 
 ::selection {
   background: rgba(122, 160, 255, 0.4);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 @media (max-width: 480px) {

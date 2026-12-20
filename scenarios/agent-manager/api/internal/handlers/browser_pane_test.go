@@ -24,6 +24,7 @@ type paneReceiptIssuerFake struct {
 	listed    bool
 	grant     string
 	profile   string
+	owner     string
 	session   string
 	role      string
 	err       error
@@ -400,9 +401,9 @@ func TestBrowserPanePrefersActiveSelectedTab(t *testing.T) {
 	}
 }
 
-func (f *paneReceiptIssuerFake) PairBrowserPane(_ context.Context, _ uuid.UUID, grant, profile, token string, dedicated bool) (panePairing, error) {
+func (f *paneReceiptIssuerFake) PairBrowserPane(_ context.Context, _ uuid.UUID, grant, profile, token string, dedicated bool, owner string) (panePairing, error) {
 	f.dedicated = dedicated
-	f.grant, f.profile = grant, profile
+	f.grant, f.profile, f.owner = grant, profile, owner
 	return panePairing{SessionID: "tab", Code: "new-code", Origin: "http://127.0.0.1:5000", ExpiresAt: time.Now().Add(time.Minute)}, nil
 }
 
@@ -432,7 +433,7 @@ func TestBrowserPanePairRequiresOwnerAndSelectedTab(t *testing.T) {
 	}
 	expected = run.ID.String()
 	res := call("owner")
-	if issuer.dedicated || res.Code != 200 || !strings.Contains(res.Body.String(), `"session_id":"tab"`) || issuer.grant != "secret-grant" || issuer.profile != browsercapability.SelectedTabProfileID || res.Header().Get("Cache-Control") != "no-store" || strings.Contains(res.Body.String(), "secret-grant") || !strings.Contains(res.Body.String(), "new-code") {
+	if issuer.dedicated || issuer.owner != "owner" || res.Code != 200 || !strings.Contains(res.Body.String(), `"session_id":"tab"`) || issuer.grant != "secret-grant" || issuer.profile != browsercapability.SelectedTabProfileID || res.Header().Get("Cache-Control") != "no-store" || strings.Contains(res.Body.String(), "secret-grant") || !strings.Contains(res.Body.String(), "new-code") {
 		t.Fatal("wrong pairing response", res.Code)
 	}
 	for _, tc := range []struct {

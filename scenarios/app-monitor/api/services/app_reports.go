@@ -1178,20 +1178,8 @@ func buildIssueDescription(
 	var builder strings.Builder
 
 	scenarioPath := filepath.Join(repoRoot, "scenarios", scenarioName)
-	safeScenarioName := sanitizeScenarioIdentifier(scenarioName)
 	previewPath := extractPreviewPath(previewURL)
-	screenshotCommand := fmt.Sprintf(
-		"browser-automation-studio capture --url %q --capture screenshot --out /tmp/%s-validation",
-		fmt.Sprintf("scenario=%s", scenarioName),
-		safeScenarioName,
-	)
-	if previewPath != "" {
-		screenshotCommand = fmt.Sprintf(
-			"browser-automation-studio capture --url %q --capture screenshot --out /tmp/%s-validation",
-			fmt.Sprintf("scenario=%s,path=%s", scenarioName, previewPath),
-			safeScenarioName,
-		)
-	}
+	screenshotCommand := screenshotPreviewCommand(scenarioName, previewPath)
 
 	builder.WriteString("\nWhile reviewing this scenario in the app-monitor, an issue or missing capability was observed. Investigate the details below and implement the necessary change(s) in the scenario.\n")
 
@@ -1261,17 +1249,17 @@ func buildIssueDescription(
 	builder.WriteString("- Coordinate changes through the scenario's lifecycle commands; avoid editing shared resources unless explicitly required.\n")
 
 	builder.WriteString("\n## Testing & Validation\n\n")
-	builder.WriteString(fmt.Sprintf("- Run scenario tests:\n  ```bash\n  cd %s && make test\n  ```\n", scenarioPath))
-	builder.WriteString(fmt.Sprintf("- Restart the scenario so App Monitor picks up the update:\n  ```bash\n  vrooli scenario restart %s\n  ```\n", scenarioName))
+	builder.WriteString("- Run the focused checks for the affected feature. Use Test Genie for scenario suites.\n")
+	fmt.Fprintf(&builder, "- Refresh the running scenario when needed.\n  ```bash\n  vrooli scenario restart %[1]s && vrooli scenario wait %[1]s\n  ```\n", scenarioName)
 	builder.WriteString("- Reproduce the original preview flow in App Monitor to confirm the issue is resolved.\n")
 
 	builder.WriteString("\n## Visual Validation\n\n")
-	builder.WriteString("- Capture before/after screenshots when visual confirmation is needed. Browser Automation Studio can capture a full-page screenshot of the running scenario directly:\n")
+	builder.WriteString("- For visual changes, capture the same viewport before and after the fix. Each run uses a fresh isolated browser and a private output folder.\n")
 	builder.WriteString("  ```bash\n")
 	builder.WriteString(fmt.Sprintf("  %s\n", screenshotCommand))
 	builder.WriteString("  ```\n")
 	if previewPath == "" {
-		builder.WriteString(fmt.Sprintf("  Add `,path=/route` to the `--url` value if you need a specific page within `%s`.\n", scenarioName))
+		builder.WriteString(fmt.Sprintf("  Include `--path /route` to open a specific page in `%s`.\n", scenarioName))
 	}
 	builder.WriteString("- Attach relevant screenshots to this issue so future reviewers can validate the UI changes quickly.\n")
 	builder.WriteString("- If App Monitor still shows cached content, rerun the scenario lifecycle commands above before taking the screenshot.\n")
@@ -1570,87 +1558,53 @@ func normalizePreviewURL(raw string) string {
 	}
 
 	scheme := strings.ToLower(parsed.Scheme)
-	if scheme != "http" && scheme != "https" {
+	if (scheme != "http" && scheme != "https") || parsed.Hostname() == "" || parsed.User != nil {
 		return ""
 	}
 
 	return parsed.String()
 }
 
-func extractPreviewPath(previewURL string) string {
-	trimmed := strings.TrimSpace(previewURL)
-	if trimmed == "" {
-		return ""
+// screenshotPreviewCommand targets the running scenario. The reporter supplies
+// a route only. Keep query and fragment bytes literal in the shell command.
+func screenshotPreviewCommand(scenario, route string) string {
+	command := "capture_dir=$(mktemp -d) && vrooli browser screenshot --scenario " + scenario
+	if route != "" {
+		command += " --path '" + strings.ReplaceAll(route, "'", `'\''`) + "'"
 	}
+	return command + ` --out "$capture_dir/preview.png"`
+}
 
-	parsed, err := url.Parse(trimmed)
+func extractPreviewPath(previewURL string) string {
+	u, err := url.Parse(strings.TrimSpace(previewURL))
 	if err != nil {
 		return ""
 	}
-
-	path := strings.TrimSpace(parsed.Path)
+	path := u.EscapedPath()
+	if app, ok := strings.CutPrefix(path, "/apps/"); ok {
+		_, rest, found := strings.Cut(app, "/")
+		if found && (rest == "proxy" || strings.HasPrefix(rest, "proxy/")) {
+			path = strings.TrimPrefix(rest, "proxy")
+		}
+	}
 	if path == "" || path == "/" {
-		path = ""
+		if u.RawQuery == "" && u.Fragment == "" {
+			return ""
+		}
+		path = "/"
 	} else if !strings.HasPrefix(path, "/") {
 		path = "/" + path
 	}
-
-	if strings.HasPrefix(path, "/apps/") {
-		if idx := strings.Index(path, "/proxy"); idx >= 0 {
-			path = path[idx+len("/proxy"):]
-			if path != "" && !strings.HasPrefix(path, "/") {
-				path = "/" + path
-			}
-		}
+	if strings.HasPrefix(path, "//") {
+		return ""
 	}
-
-	if path == "" || path == "/" {
-		path = ""
+	if u.RawQuery != "" {
+		path += "?" + u.RawQuery
 	}
-
-	if path != "" && parsed.RawQuery != "" {
-		path = fmt.Sprintf("%s?%s", path, parsed.RawQuery)
+	if u.Fragment != "" {
+		path += "#" + u.EscapedFragment()
 	}
-	if path != "" && parsed.Fragment != "" {
-		path = fmt.Sprintf("%s#%s", path, parsed.Fragment)
-	}
-
 	return path
-}
-
-func sanitizeScenarioIdentifier(value string) string {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return "scenario"
-	}
-
-	trimmed = strings.ToLower(trimmed)
-	var builder strings.Builder
-	for _, r := range trimmed {
-		switch {
-		case r >= 'a' && r <= 'z':
-			builder.WriteRune(r)
-		case r >= '0' && r <= '9':
-			builder.WriteRune(r)
-		case r == '-' || r == '_':
-			builder.WriteRune(r)
-		case r == ' ' || r == '/' || r == '\\':
-			builder.WriteRune('-')
-		default:
-			builder.WriteRune('-')
-		}
-	}
-
-	result := builder.String()
-	for strings.Contains(result, "--") {
-		result = strings.ReplaceAll(result, "--", "-")
-	}
-	result = strings.Trim(result, "-")
-	if result == "" {
-		return "scenario"
-	}
-
-	return result
 }
 
 func truncateTitle(value string, limit int) string {

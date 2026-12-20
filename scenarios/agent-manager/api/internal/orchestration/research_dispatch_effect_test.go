@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -15,8 +16,10 @@ import (
 	"agent-manager/internal/adapters/runner/codecs"
 	"agent-manager/internal/adapters/runner/core"
 	"agent-manager/internal/adapters/webconsole"
+	agentconfig "agent-manager/internal/config"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/orchestration/testutil"
+	"agent-manager/internal/rolepolicy"
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/identity"
@@ -196,4 +199,113 @@ func callsNamed(calls []string, name string) int {
 		}
 	}
 	return count
+}
+
+func TestManagedResearchDispatchOpenCodeSession(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	repos, events, cleanup := testutil.SetupTestRepos(t)
+	t.Cleanup(cleanup)
+	cfg, request, principal, stub, _ := researchDispatchFixture(t)
+	cfg.Runner = "opencode"
+	request.Runner = cfg.Runner
+	stub.response.ResearchDispatchRequest = request
+	stub.response.AllowanceHours = 12
+	principal.ExpiresAt = time.Now().Add(time.Hour)
+	ctx = identity.WithPrincipal(ctx, principal)
+	policy, err := rolepolicy.NewState("../../../config/role-policy-catalog.json", rolepolicy.Requirement{Required: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("../../../../research-desk/.vrooli/agent-manager/commission-manager-opencode.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var declared struct{ RoleRef, ProfileKey string }
+	if err := json.Unmarshal(data, &declared); err != nil {
+		t.Fatal(err)
+	}
+	cfg.ProfileKey += "-opencode"
+	profile := &domain.AgentProfile{ID: uuid.New(), ProfileKey: declared.ProfileKey, Name: "engine manager", RoleRef: declared.RoleRef, OwnerScenario: "research-desk", DeclaredScopes: []string{researchDispatchScope}, NetworkAccess: domain.NetworkAccessNone, SandboxConfig: &domain.SandboxConfig{Mode: domain.SandboxModeOff}}
+	if err := repos.Profiles.Create(ctx, profile); err != nil {
+		t.Fatal(err)
+	}
+	charter := filepath.Join(cfg.ResearchHome, "cohorts", request.CommissionID, "README.md")
+	if err := os.MkdirAll(filepath.Dir(charter), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(charter, []byte("test charter"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	approve := researchDispatchApproverFunc(func(_ context.Context, asked ResearchDispatchRequest) (ResearchDispatchApproval, error) {
+		approval := stub.response
+		approval.CheckedAt = time.Now().UTC()
+		approval.ExpiresAt = approval.CheckedAt.Add(time.Minute)
+		return approval, nil
+	})
+	store, err := agentconfig.NewOrchestrationSettingsStore(filepath.Join(t.TempDir(), "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry := runner.NewRegistry()
+	mock := runner.NewMockRunner(domain.RunnerTypeOpenCode)
+	mock.SetAvailable(true, "test")
+	release := make(chan struct{})
+	var calls atomic.Int32
+	mock.ExecuteFunc = func(ctx context.Context, req runner.ExecuteRequest) (*runner.ExecuteResult, error) {
+		calls.Add(1)
+		if !strings.Contains(req.Prompt, stub.response.Kernel) || req.Transcript == nil || req.Transcript.OnSessionID == nil {
+			t.Error("missing engine goal or transcript")
+			return nil, errors.New("missing goal")
+		}
+		if err := req.Transcript.OnSessionID("ses_engine"); err != nil {
+			t.Error(err)
+			return nil, err
+		}
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return &runner.ExecuteResult{Success: true, SessionID: "ses_engine"}, nil
+	}
+	if err := registry.Register(mock); err != nil {
+		t.Fatal(err)
+	}
+	svc := New(repos.Profiles, repos.Tasks, repos.Runs, WithEvents(events), WithRunners(registry), WithRunStateRoot(t.TempDir()), WithIdempotency(repos.Idempotency), WithCheckpoints(repos.Checkpoints), WithOrchestrationSettings(store), WithIdentitySecret([]byte("isolated-engine-fixture")), WithRolePolicyState(policy, currentModelPolicyFixtureResolver{}))
+	defer func() {
+		close(release)
+		if run, _ := repos.Runs.GetByIdempotencyKey(ctx, "research-desk/commission/"+request.CommissionID); run != nil {
+			_, _ = svc.WaitRun(ctx, run.ID, 3*time.Second)
+		}
+	}()
+	if err := svc.ResearchDispatchEffectReady(ctx, cfg); err == nil {
+		t.Fatal("disabled loop admitted")
+	}
+	settings := store.Get()
+	settings.GoalLoop.Enabled = true
+	settings.GoalLoop.MaxTurns = 1
+	if err := store.Update(settings); err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := svc.DispatchResearchCommission(ctx, cfg, request, approve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if receipt.GoalDelivery != "prompt_carried" || receipt.ThreadID != "" || receipt.SessionID != "ses_engine" || receipt.Runner != "opencode" {
+		t.Fatalf("unexpected receipt %+v", receipt)
+	}
+	run, err := repos.Runs.GetByIdempotencyKey(ctx, "research-desk/commission/"+request.CommissionID)
+	if err != nil || researchDeadline(run) == nil || !researchDeadline(run).Equal(receipt.AcceptedAt.Add(12*time.Hour)) {
+		t.Fatalf("original allowance not persisted: %v %v", researchDeadline(run), err)
+	}
+	retry, err := svc.DispatchResearchCommission(ctx, cfg, request, approve)
+	if err != nil || retry != receipt || calls.Load() != 1 {
+		t.Fatalf("retry %+v initial %+v calls %d err %v", retry, receipt, calls.Load(), err)
+	}
+	stub.response.AllowanceHours++
+	if _, err := svc.DispatchResearchCommission(ctx, cfg, request, approve); err == nil || calls.Load() != 1 {
+		t.Fatal("retry changed the reserved allowance")
+	}
+
 }

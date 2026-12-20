@@ -52,5 +52,22 @@ func (d managedResearchDispatcher) Ready(ctx context.Context) error {
 }
 
 func (d managedResearchDispatcher) Dispatch(ctx context.Context, request orchestration.ResearchDispatchRequest, callbackID uuid.UUID) (handlers.ManagedResearchDispatchReceipt, error) {
-	return d.owner.DispatchResearchCommission(ctx, d.config, request, d.callback.Approver(callbackID))
+	if err := d.callback.Ready(ctx); err != nil {
+		return handlers.ManagedResearchDispatchReceipt{}, err
+	}
+	return d.owner.DispatchResearchCommission(ctx, d.route(request.Runner), request, d.callback.Approver(callbackID))
+}
+
+func (d managedResearchDispatcher) route(runner string) orchestration.ResearchDispatchConfig {
+	cfg := d.config
+	cfg.Runner = runner
+	if runner == "opencode" {
+		cfg.ProfileKey += "-opencode"
+	}
+	return cfg
+}
+
+func (d managedResearchDispatcher) ReadyRunner(ctx context.Context, runner string) error {
+	d.config = d.route(runner)
+	return d.Ready(ctx)
 }

@@ -85,9 +85,20 @@ which is the value the executor enforces and the run read APIs report.
 | `healthDetection.staleThresholdSeconds` | seconds without an executor heartbeat | 1000 | Marks an executor stale before destructive recovery. |
 | `healthDetection.maxRecoveryAgeSeconds` | seconds without an executor heartbeat | 1100 | Emits a recovery-owner diagnostic for a live detached child. It never kills a positively identified runner; explicit cancellation/destructive maintenance owns termination. This is not an agent work timeout. |
 | `healthDetection.reconcilerIntervalSeconds` | seconds | 30 | How frequently stale executor state is examined. |
+| `goalLoop.enabled` | bool | false | For codec-pipe runs with `until` and no structured result contract, read the final `GOAL-STATUS:` line after each successful invocation. Interactive runs keep their native goal. An achievement claim without observed tool success gets one verification turn if budget remains. Claims end in `pending_verification` and require independent topic checks before closure. |
+| `goalLoop.maxTurns` | turns | 40 | Cap on continuations after the initial turn. Zero selects the default. Range 0–200. |
+| `goalLoop.maxConsecutiveUnknown` | turns | 2 | Stop after consecutive missing or invalid status lines. Zero disables this check. Range 0–10. |
+| `goalLoop.modelWindows` | map | empty | Fallback capacities in tokens by exact model ID. OpenCode first consults a fresh provider-qualified limit in its models cache when available. A smaller configured context limit takes precedence. Missing capacity disables percentage triggers. |
+| `goalLoop.lowUsagePercent` | percent | 20 | Below this share of the window in total invocation usage, request a more ambitious continuation if no tool succeeded. Zero selects the default. |
+| `goalLoop.compactPercent` | percent | 60 | At this share of capacity in the latest provider request, await supported compaction and re-anchor from the original prompt, explicit operator steering, and latest handoff. If compaction is unavailable request a checkpoint in the same session. Zero selects the default. |
 
 `heartbeatIntervalSeconds < staleThresholdSeconds < maxRecoveryAgeSeconds` is
 required. Settings updates that violate this ordering are rejected.
+
+The engine goal loop is documented in
+[the goal-loop design](.vrooli/work/engine-goal-loop/README.md); it is off by
+default until the program has a live proof.
+
 
 The existing `safetyIsolation.requireApproval` field is retained in the saved
 settings but is not applied during run resolution or sandbox finalization. The

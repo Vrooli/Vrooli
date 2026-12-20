@@ -25,6 +25,7 @@ import (
 // Handlers provides HTTP handlers with access to all dependencies.
 // This struct enables dependency injection for testing.
 type Handlers struct {
+	localModel          string
 	Repo                *persistence.Repository
 	OllamaClient        *integrations.OllamaClient
 	ModelRegistry       *services.ModelRegistry
@@ -62,14 +63,11 @@ func (h *Handlers) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/health", healthHandler).Methods("GET", "OPTIONS")
 
 	// Chats
-	r.HandleFunc("/api/v1/chats", h.ListChats).Methods("GET", "OPTIONS")
-	r.HandleFunc("/api/v1/chats", h.CreateChat).Methods("POST", "OPTIONS")
+	h.registerInboxRoutes(r)
 	r.HandleFunc("/api/v1/chats/bulk", h.BulkOperation).Methods("POST", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/archived", h.DeleteArchivedChats).Methods("DELETE", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/mark-all-read", h.MarkAllAsRead).Methods("POST", "OPTIONS")
 	r.HandleFunc("/api/v1/search", h.SearchChats).Methods("GET", "OPTIONS")
-	r.HandleFunc("/api/v1/chats/{id}", h.GetChat).Methods("GET", "OPTIONS")
-	r.HandleFunc("/api/v1/chats/{id}", h.UpdateChat).Methods("PATCH", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/{id}", h.DeleteChat).Methods("DELETE", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/{id}/export", h.ExportChat).Methods("GET", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/{id}/fork", h.ForkChat).Methods("POST", "OPTIONS")
@@ -88,17 +86,12 @@ func (h *Handlers) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/chats/{id}/agent-mode/clear", h.ClearAgentMode).Methods("POST", "OPTIONS")
 
 	// Messages and chat state
-	r.HandleFunc("/api/v1/chats/{id}/messages", h.AddMessage).Methods("POST", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/{id}/messages/{msgId}/regenerate", h.RegenerateMessage).Methods("POST", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/{id}/messages/{msgId}/edit", h.EditMessage).Methods("POST", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/{id}/messages/{msgId}/select", h.SelectBranch).Methods("POST", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/{id}/messages/{msgId}/siblings", h.GetMessageSiblings).Methods("GET", "OPTIONS")
-	r.HandleFunc("/api/v1/chats/{id}/read", h.ToggleRead).Methods("POST", "OPTIONS")
-	r.HandleFunc("/api/v1/chats/{id}/archive", h.ToggleArchive).Methods("POST", "OPTIONS")
-	r.HandleFunc("/api/v1/chats/{id}/star", h.ToggleStar).Methods("POST", "OPTIONS")
 
 	// Labels
-	r.HandleFunc("/api/v1/labels", h.ListLabels).Methods("GET", "OPTIONS")
 	r.HandleFunc("/api/v1/labels", h.CreateLabel).Methods("POST", "OPTIONS")
 	r.HandleFunc("/api/v1/labels/{id}", h.UpdateLabel).Methods("PATCH", "OPTIONS")
 	r.HandleFunc("/api/v1/labels/{id}", h.DeleteLabel).Methods("DELETE", "OPTIONS")
@@ -108,7 +101,6 @@ func (h *Handlers) RegisterRoutes(r *mux.Router) {
 	// AI / OpenRouter
 	r.HandleFunc("/api/v1/models", h.ListModels).Methods("GET", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/{id}/complete", h.ChatComplete).Methods("POST", "OPTIONS")
-	r.HandleFunc("/api/v1/chats/{id}/tool-calls", h.ListChatToolCalls).Methods("GET", "OPTIONS")
 	r.HandleFunc("/api/v1/chats/{id}/auto-name", h.AutoName).Methods("POST", "OPTIONS")
 
 	// Runtime tool-call approvals
@@ -205,4 +197,18 @@ func (h *Handlers) ParseUUID(w http.ResponseWriter, r *http.Request, key string)
 		return ""
 	}
 	return id
+}
+
+// registerInboxRoutes mounts the conversation operations that depend solely on the repository.
+func (h *Handlers) registerInboxRoutes(r *mux.Router) {
+	r.HandleFunc("/api/v1/chats", h.ListChats).Methods("GET", "OPTIONS")
+	r.HandleFunc("/api/v1/chats", h.CreateChat).Methods("POST", "OPTIONS")
+	r.HandleFunc("/api/v1/chats/{id}", h.GetChat).Methods("GET", "OPTIONS")
+	r.HandleFunc("/api/v1/chats/{id}", h.UpdateChat).Methods("PATCH", "OPTIONS")
+	r.HandleFunc("/api/v1/chats/{id}/messages", h.AddMessage).Methods("POST", "OPTIONS")
+	r.HandleFunc("/api/v1/chats/{id}/read", h.ToggleRead).Methods("POST", "OPTIONS")
+	r.HandleFunc("/api/v1/chats/{id}/archive", h.ToggleArchive).Methods("POST", "OPTIONS")
+	r.HandleFunc("/api/v1/chats/{id}/star", h.ToggleStar).Methods("POST", "OPTIONS")
+	r.HandleFunc("/api/v1/labels", h.ListLabels).Methods("GET", "OPTIONS")
+	r.HandleFunc("/api/v1/chats/{id}/tool-calls", h.ListChatToolCalls).Methods("GET", "OPTIONS")
 }

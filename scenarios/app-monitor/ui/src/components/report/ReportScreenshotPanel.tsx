@@ -6,6 +6,7 @@ import {
   useState,
   useRef,
   type ChangeEvent,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 
@@ -13,6 +14,7 @@ import ReportLogsSection, { type ReportLogsSectionProps } from './ReportLogsSect
 import type { ReportElementCapture } from './reportTypes';
 import type { ReportScreenshotState } from './useReportIssueState';
 import { formatOptionalTimestamp } from './reportFormatters';
+import { Tabs } from '@vrooli/react-component-library/Tabs/1';
 
 const PRIMARY_TAB_ID = 'page';
 const LOGS_TAB_ID = 'logs';
@@ -32,6 +34,13 @@ type CaptureTab =
   | { id: string; label: string; type: 'page' }
   | { id: string; label: string; type: 'logs' }
   | { id: string; label: string; type: 'element'; capture: ReportElementCapture; index: number };
+
+const selectionStyle = (rect: NonNullable<ReportScreenshotState['reportSelectionRect']>): CSSProperties => ({
+  '--selection-left': `${rect.x}px`,
+  '--selection-top': `${rect.y}px`,
+  '--selection-width': `${rect.width}px`,
+  '--selection-height': `${rect.height}px`,
+} as CSSProperties);
 
 const ReportScreenshotPanel = ({
   screenshot,
@@ -178,12 +187,7 @@ const ReportScreenshotPanel = ({
                 {reportSelectionRect && (
                   <div
                     className="report-dialog__selection"
-                    style={{
-                      left: `${reportSelectionRect.x}px`,
-                      top: `${reportSelectionRect.y}px`,
-                      width: `${reportSelectionRect.width}px`,
-                      height: `${reportSelectionRect.height}px`,
-                    }}
+                    style={selectionStyle(reportSelectionRect)}
                   >
                     {selectionDimensionLabel && (
                       <span className="report-dialog__selection-label">{selectionDimensionLabel}</span>
@@ -361,57 +365,30 @@ const ReportScreenshotPanel = ({
     );
   };
 
+  const panels: Record<string, ReactNode> = Object.fromEntries(
+    tabs.map((tab) => [
+      tab.id,
+      tab.type === 'page'
+        ? renderPrimaryPanel()
+        : tab.type === 'logs'
+          ? (logsPanel ? <ReportLogsSection {...logsPanel} /> : null)
+          : renderElementPanel(tab.capture, tab.index),
+    ]),
+  );
+
   return (
     <div className="report-dialog__lane report-dialog__lane--secondary">
       <div className="report-dialog__captures">
-        <div className="report-dialog__captures-tabs" role="tablist" aria-orientation="horizontal">
-          {tabs.map(tab => {
-            const tabId = `${tab.id}-tab`;
-            const panelId = `report-capture-panel-${tab.id}`;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                id={tabId}
-                role="tab"
-                aria-selected={isActive}
-                aria-controls={panelId}
-                className={clsx(
-                  'report-dialog__capture-tab',
-                  isActive && 'report-dialog__capture-tab--active',
-                )}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {tabs.map(tab => {
-          const panelId = `report-capture-panel-${tab.id}`;
-          const isActive = activeTab === tab.id;
-          return (
-            <div
-              key={tab.id}
-              id={panelId}
-              role="tabpanel"
-              aria-labelledby={`${tab.id}-tab`}
-              className={clsx(
-                'report-dialog__capture-panel',
-                isActive && 'report-dialog__capture-panel--active',
-              )}
-              hidden={!isActive}
-            >
-              {tab.type === 'page'
-                ? renderPrimaryPanel()
-                : tab.type === 'logs'
-                  ? (logsPanel ? <ReportLogsSection {...logsPanel} /> : null)
-                  : renderElementPanel(tab.capture, tab.index)}
-            </div>
-          );
-        })}
+        <Tabs
+          items={tabs.map(({ id, label }) => ({ id, label }))}
+          active={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Report captures"
+          testId="report-dialog-captures-tabs"
+          className="report-dialog__captures-tabs"
+          density="compact"
+          panels={panels}
+        />
 
         {tabs.length === 1 && !reportIncludeScreenshot && elementCaptures.length === 0 && canCaptureScreenshot && (
           <p className="report-dialog__preview-hint report-dialog__preview-hint--inactive">

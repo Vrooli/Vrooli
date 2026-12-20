@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -22,8 +23,9 @@ type temporaryOperationBypassRequest struct {
 }
 
 // SetTemporaryOperationApprovalBypass lets a verified human operator suspend
-// one additional verified-agent approval requirement for at most 24 hours.
-// Base identity, scope, ownership, budget and human-only decisions stay active.
+// one additional verified-agent approval requirement for a bounded window (up
+// to the configured maxBypassMinutes, 30 days by default). Base identity,
+// scope, ownership, budget and human-only decisions stay active.
 func (h *Handler) SetTemporaryOperationApprovalBypass(w http.ResponseWriter, r *http.Request) {
 	principal, ok := identity.PrincipalFromContext(r.Context())
 	if !ok || principal.Kind != identity.ActorHuman || !principal.IsVerified() {
@@ -46,8 +48,14 @@ func (h *Handler) SetTemporaryOperationApprovalBypass(w http.ResponseWriter, r *
 		writeSimpleError(w, r, "body", "request must contain exactly one JSON object")
 		return
 	}
-	if request.DurationMinutes < 0 || request.DurationMinutes > int(config.MaxTemporaryOperationApprovalBypass/time.Minute) {
-		writeSimpleError(w, r, "durationMinutes", "duration must be 0 to 1440 minutes; 0 clears the temporary bypass")
+	current, err := h.svc.GetOrchestrationSettings(r.Context())
+	if err != nil || current == nil {
+		http.Error(w, "orchestration settings are unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	maxMinutes := int(current.OperationApprovals.MaxBypassDuration() / time.Minute)
+	if request.DurationMinutes < 0 || request.DurationMinutes > maxMinutes {
+		writeSimpleError(w, r, "durationMinutes", fmt.Sprintf("duration must be 0 to %d minutes; 0 clears the temporary bypass", maxMinutes))
 		return
 	}
 	if !(config.OperationApprovalSettings{}).SupportsOperation(request.Operation) {

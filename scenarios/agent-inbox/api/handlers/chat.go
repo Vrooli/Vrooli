@@ -51,7 +51,9 @@ func (h *Handlers) CreateChat(w http.ResponseWriter, r *http.Request) {
 	if req.Name == "" {
 		req.Name = "New Chat"
 	}
-	if req.Model == "" {
+	if h.localModel != "" {
+		req.Model = h.localModel
+	} else if req.Model == "" {
 		// No per-request model: resolve the operator default via policy role.
 		// There is no concrete code default; if the OpenRouter resource is
 		// unavailable and no explicit override is configured, fail clearly.

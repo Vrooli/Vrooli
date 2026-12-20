@@ -362,7 +362,7 @@ func (e *RunExecutor) Execute(ctx context.Context) {
 	if e.run != nil && e.run.ResolvedConfig != nil && e.run.ResolvedConfig.Timeout > 0 {
 		timeout = e.run.ResolvedConfig.Timeout
 	}
-	execCtx, cancel := context.WithTimeout(ctx, timeout)
+	execCtx, cancel := turnContext(ctx, e.run, timeout)
 	defer cancel()
 
 	go phases.RunHeartbeatLoop(ctx, e.heartbeatLoopInput())
@@ -911,3 +911,22 @@ func (e *RunExecutor) SandboxID() *uuid.UUID { return e.sandboxID }
 
 // WorkDir returns the working directory used for execution.
 func (e *RunExecutor) WorkDir() string { return e.workDir }
+
+var errAllowanceExpired = fmt.Errorf("research commission allowance expired")
+
+func researchDeadline(run *domain.Run) *time.Time {
+	if run == nil || run.ResolvedConfig == nil || run.ResolvedConfig.Admission == nil {
+		return nil
+	}
+	return run.ResolvedConfig.Admission.ResearchDeadline
+}
+
+// turnContext keeps the per-turn timeout inside the original commission window.
+// Finalization and heartbeats use the parent context so expiry can be recorded.
+func turnContext(ctx context.Context, run *domain.Run, timeout time.Duration) (context.Context, context.CancelFunc) {
+	end := time.Now().Add(timeout)
+	if deadline := researchDeadline(run); deadline != nil && deadline.Before(end) {
+		end = *deadline
+	}
+	return context.WithDeadline(ctx, end)
+}

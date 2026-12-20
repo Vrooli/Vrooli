@@ -50,6 +50,8 @@ func TestResumeFromFailedRunPreservesTaskPinsEnvironmentAndReplay(t *testing.T) 
 	prior.OwnerSubject = "original-owner"
 	expires := time.Now().Add(time.Hour)
 	prior.OwnerExpiresAt = &expires
+	deadline := time.Now().UTC().Add(25 * time.Minute)
+	prior.ResolvedConfig.Admission = &domain.RunAdmission{ResearchDeadline: &deadline}
 	prior.OwnerScopes = []string{"agent-manager:run:read"}
 	if err := repos.Runs.Update(t.Context(), prior); err != nil {
 		t.Fatal(err)
@@ -58,6 +60,9 @@ func TestResumeFromFailedRunPreservesTaskPinsEnvironmentAndReplay(t *testing.T) 
 	got, err := svc.ResumeFromFailedRun(t.Context(), request)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if a := got.ResolvedConfig.Admission; a == nil || a.ResearchDeadline == nil || !a.ResearchDeadline.Equal(deadline) {
+		t.Fatal("fresh recovery lost original research deadline")
 	}
 	if got.TaskID != task.ID || got.ConversationID != prior.ConversationID || got.OwnerSubject != prior.OwnerSubject || !reflect.DeepEqual(got.OwnerScopes, prior.OwnerScopes) || !reflect.DeepEqual(got.CustomEnv, prior.CustomEnv) {
 		t.Errorf("fresh recovery lost task/lineage/owner/environment: task=%s conversation=%s owner=%s env=%v", got.TaskID, got.ConversationID, got.OwnerSubject, got.CustomEnv)

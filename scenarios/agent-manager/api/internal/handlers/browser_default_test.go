@@ -97,14 +97,15 @@ func checkOrdinaryBrowserGrant(t *testing.T, owner string) {
 		return
 	}
 	var grant struct {
-		Receipt    string                       `json:"grant_receipt"`
-		Capability browsercapability.Capability `json:"capability"`
+		Receipt           string                       `json:"grant_receipt"`
+		IdentityExpiresAt time.Time                    `json:"identity_expires_at"`
+		Capability        browsercapability.Capability `json:"capability"`
 	}
 	if err := json.Unmarshal(post("resolve-context", "", "", 200), &grant); err != nil {
 		t.Fatal(err)
 	}
-	if grant.Capability.SelectedTabBrowser {
-		t.Fatal("ordinary managed context must not advertise personal content")
+	if grant.Capability.SelectedTabBrowser || grant.IdentityExpiresAt.IsZero() {
+		t.Fatal("ordinary managed context must not advertise personal content and must include the credential expiry")
 	}
 	if owner != "web-console-session" {
 		post("resolve-context?profile_mode=user_attached", "", "", 403)

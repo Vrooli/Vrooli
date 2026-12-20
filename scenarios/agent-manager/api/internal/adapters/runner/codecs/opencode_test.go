@@ -1008,3 +1008,77 @@ func TestOpenCode_ClassifyAgreesWithTerminalErrorOnSessionLoss(t *testing.T) {
 		}
 	}
 }
+
+// Production codecs resolve lazily. A fixed-path fixture missed v2 launches
+// being given the removed --dir flag even after a successful install.
+func TestOpenCodeDetectsInstalledAndReplacedCLI(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	c, err := NewOpenCode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, major := range []string{"2", "1"} {
+		tmp := filepath.Join(dir, "new")
+		if err := os.WriteFile(tmp, []byte("#!/bin/sh\necho 'opencode v"+major+".3.2'\n"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(tmp, filepath.Join(dir, "opencode")); err != nil {
+			t.Fatal(err)
+		}
+		args := " " + strings.Join(c.BuildArgs(nil, runner.ExecuteRequest{WorkingDir: dir}), " ") + " "
+		if strings.Contains(args, " --dir ") != (major == "1") || strings.Contains(args, " --standalone ") != (major == "2") {
+			t.Fatalf("version %s: %s", major, args)
+		}
+	}
+}
+
+func TestOpenCodePostClassifyEngineGoalTurn(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		managed bool
+		session string
+		calls   int
+		exit    int
+		want    bool
+	}{
+		{"managed clean", true, "session", 0, 0, true},
+		{"manual", false, "session", 0, 0, false},
+		{"no resumable session", true, "", 0, 0, false},
+		{"failed tools", true, "session", 1, 0, false},
+		{"failed process", true, "session", 0, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := &runner.ExecuteResult{Success: tc.exit == 0, ExitCode: tc.exit}
+			if tc.exit != 0 {
+				result.ErrorMessage = "process failed"
+			}
+			result.Metrics.ToolCallCount = tc.calls
+			(&OpenCode{}).PostClassify(&opencodeState{engineGoalLoop: tc.managed, sessionID: tc.session}, result)
+			if result.Success != tc.want {
+				t.Fatalf("result=%+v", result)
+			}
+		})
+	}
+}
+
+func TestOpenCodeSplitFinishRequiresMatchingText(t *testing.T) {
+	for _, tc := range []struct{ session, message, reason, want string }{
+		{"s", "m", "stop", "answer"}, {"other", "m", "stop", ""}, {"s", "other", "stop", ""}, {"s", "m", "length", ""}, {"s", "m", "tool-calls", ""},
+	} {
+		c := NewOpenCodeForTest()
+		state := c.NewState()
+		id := uuid.New()
+		events, err := c.DecodeStreamLine(state, id, `{"type":"text","part":{"sessionID":"s","messageID":"m","id":"p","text":"answer"}}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		finish, err := c.DecodeStreamLine(state, id, `{"type":"step_finish","part":{"sessionID":"`+tc.session+`","messageID":"`+tc.message+`","reason":"`+tc.reason+`"}}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := domain.ResolveRunResult(append(events, finish...), true, 0, "completed").FinalOutput; got != tc.want {
+			t.Errorf("%+v: got %q", tc, got)
+		}
+	}
+}

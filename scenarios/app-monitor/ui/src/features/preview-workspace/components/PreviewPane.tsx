@@ -1,9 +1,10 @@
 import { Profiler, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import type { BridgeShortcutIntent } from '@vrooli/iframe-bridge';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import clsx from 'clsx';
 import { GripVertical, Trash2 } from 'lucide-react';
-import ErrorBoundary, { SectionErrorFallback } from '@/components/ErrorBoundary';
+import ErrorBoundary, { SectionErrorFallback } from '@/components/AppErrorBoundary';
 import AppModal from '@/components/AppModal';
 import AppPreviewToolbar from '@/components/AppPreviewToolbar';
 import DeviceEmulationToolbar from '@/components/device-emulation/DeviceEmulationToolbar';
@@ -62,6 +63,7 @@ export interface PreviewPaneProps {
   onFocus: (paneId: string) => void;
   onRemove: (paneId: string) => void;
   onArrangeDragStart: (paneId: string, event: ReactPointerEvent<HTMLButtonElement>) => void;
+  onShortcut?: (paneId: string, intent: BridgeShortcutIntent) => void;
 }
 
 function PreviewPaneImpl({
@@ -75,6 +77,7 @@ function PreviewPaneImpl({
   onFocus,
   onRemove,
   onArrangeDragStart,
+  onShortcut,
 }: PreviewPaneProps) {
   const { openOverlay } = useOverlayRouter();
   const apps = useAppsStore((state) => state.apps ?? EMPTY_APPS);
@@ -182,6 +185,7 @@ function PreviewPaneImpl({
   const navigationSession = usePreviewNavigationSession({
     iframeRef,
     setStatusMessage,
+    onShortcut: useCallback(({ intent }: { intent: BridgeShortcutIntent }) => onShortcut?.(paneId, intent), [onShortcut, paneId]),
     initialState: initialPaneViewState,
     onStateChange: useCallback((nextState: PreviewNavigationSessionSnapshot) => {
       setPaneViewState(paneId, nextState);

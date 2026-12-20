@@ -3,6 +3,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { installChunkReloadGuard } from '@vrooli/api-base'
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child'
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial'
 import App from './App.tsx'
 import { SnackStackProvider } from '@/notifications/SnackStackProvider'
 import { onProfilerRender } from '@/lib/profiler'
@@ -120,6 +121,7 @@ if (currentDepth > APP_MONITOR_MAX_DEPTH) {
       + '<p>App Monitor cannot render inside itself.</p></div>'
   }
 } else if (rootEl) {
+  initSpatialNav()
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
       <SnackStackProvider>

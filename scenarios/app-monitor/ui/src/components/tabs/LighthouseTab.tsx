@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { OverlayActionBar } from '@vrooli/react-component-library/OverlayActionBar/1';
 import { Zap, TrendingUp, AlertCircle, Loader, ExternalLink, Play, CheckSquare, Square } from 'lucide-react';
 import type { App } from '@/types';
 import ResponsiveDialog from '@/components/dialog/ResponsiveDialog';
@@ -52,6 +54,8 @@ interface LighthouseHistory {
     seo: TrendPoint[];
   };
 }
+
+const scoreBarStyle = (score: number): CSSProperties => ({ '--score-height': `${score * 100}%` } as CSSProperties);
 
 export default function LighthouseTab({ app, history, loading, error, onRefetch }: LighthouseTabProps) {
   const [running, setRunning] = useState(false);
@@ -211,7 +215,7 @@ export default function LighthouseTab({ app, history, loading, error, onRefetch 
           <Zap size={32} />
           <p>No Lighthouse reports available</p>
           {runError && (
-            <div className="lighthouse-tab__error-banner" style={{ marginTop: '1rem', marginBottom: '1rem' }}>
+            <div className="lighthouse-tab__error-banner lighthouse-tab__error-banner--spaced">
               <AlertCircle size={16} />
               <span>{runError}</span>
             </div>
@@ -639,21 +643,19 @@ function BulkMissingConfigDialog({ isOpen, onClose, snackPublisher }: BulkDialog
         </div>
       )}
 
-      <footer className="lighthouse-bulk-dialog__footer">
-        <button className="lighthouse-tab__error-button lighthouse-tab__error-button--secondary" onClick={onClose} disabled={submitting}>
-          Cancel
-        </button>
-        <button className="lighthouse-tab__error-button" onClick={handleSubmit} disabled={submitting || loading || scenarios.length === 0}>
-          {submitting ? (
-            <>
-              <Loader size={16} className="lighthouse-tab__run-button-icon--spinning" />
-              Filing issue...
-            </>
-          ) : (
-            'Create issue'
-          )}
-        </button>
-      </footer>
+      <OverlayActionBar
+        actions={[
+          { id: 'cancel', label: 'Cancel', onSelect: onClose, disabled: submitting },
+          {
+            id: 'create-issue',
+            label: submitting ? 'Filing issue…' : 'Create issue',
+            onSelect: handleSubmit,
+            disabled: submitting || loading || scenarios.length === 0,
+            primary: true,
+            testId: 'lighthouse-create-issue',
+          },
+        ]}
+      />
     </ResponsiveDialog>
   );
 }
@@ -712,16 +714,8 @@ function TrendMiniChart({ data }: { data: TrendPoint[] }) {
               {scores.map((score, idx) => (
                 <div
                   key={idx}
-                  className="lighthouse-mini-chart__bar"
-                  style={{
-                    height: `${score * 100}%`,
-                    backgroundColor:
-                      score >= 0.9
-                        ? 'var(--color-success, #33e29a)'
-                        : score >= 0.5
-                          ? 'var(--color-warning, #ffd166)'
-                          : 'var(--color-danger, #ff6f91)',
-                  }}
+                  className={`lighthouse-mini-chart__bar ${score >= 0.9 ? 'lighthouse-mini-chart__bar--good' : score >= 0.5 ? 'lighthouse-mini-chart__bar--okay' : 'lighthouse-mini-chart__bar--poor'}`}
+                  style={scoreBarStyle(score)}
                   title={`${Math.round(score * 100)}%`}
                 />
               ))}

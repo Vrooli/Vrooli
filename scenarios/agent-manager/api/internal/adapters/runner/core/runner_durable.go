@@ -502,6 +502,16 @@ func (d *durableRun) buildResult(ctx context.Context, waitErr, drainErr error) *
 // summary, and closes the event sink.
 func (d *durableRun) finish(ctx context.Context, result *runner.ExecuteResult) {
 	r, in := d.r, d.in
+	// The durable parser owns session discovery. A codec deciding whether a
+	// tool-free turn is resumable needs the observed identity before classification.
+	if sid := in.state.SessionID(); sid != "" {
+		result.SessionID = sid
+	} else {
+		d.sessionMu.Lock()
+		result.SessionID = d.transcriptSessionID
+		d.sessionMu.Unlock()
+	}
+
 	r.codec.PostClassify(in.state, result)
 	terminalReason := "completed"
 	if ctx.Err() == context.Canceled {
@@ -520,14 +530,6 @@ func (d *durableRun) finish(ctx context.Context, result *runner.ExecuteResult) {
 
 	if result.Success {
 		runner.EmitStderrAsWarnOnSuccess(in.runID, in.sink, d.errorOutput.String())
-	}
-
-	if sid := in.state.SessionID(); sid != "" {
-		result.SessionID = sid
-	} else {
-		d.sessionMu.Lock()
-		result.SessionID = d.transcriptSessionID
-		d.sessionMu.Unlock()
 	}
 
 	r.logRunnerExited(in.runID, in.sink, result, time.Since(in.startTime))

@@ -172,6 +172,7 @@ func buildRunAdmission(req CreateRunRequest, cfg *domain.RunConfig) *domain.RunA
 		return nil
 	}
 	admission := &domain.RunAdmission{
+		ResearchDeadline:    req.researchDeadline,
 		CreateRequestDigest: req.requestDigest,
 		RequestedRunner:     strings.TrimSpace(req.PreferredRunner),
 		RequestedMCPServers: append([]string(nil), req.MCPServers...),

@@ -263,7 +263,7 @@ func (h *Handler) browserPaneDiscovery(w http.ResponseWriter, r *http.Request, p
 			return
 		}
 		issuer, ok := h.browserPaneReceipts.(interface {
-			PairBrowserPane(context.Context, uuid.UUID, string, string, string, bool) (panePairing, error)
+			PairBrowserPane(context.Context, uuid.UUID, string, string, string, bool, string) (panePairing, error)
 		})
 		if !ok {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "browser_pairing_unavailable"})
@@ -275,7 +275,7 @@ func (h *Handler) browserPaneDiscovery(w http.ResponseWriter, r *http.Request, p
 		}
 		// Selected-tab approvals and opted-in hosts both pin the active run.
 		dedicated := body.Purpose == "agent-tab"
-		result, err := issuer.PairBrowserPane(r.Context(), selected.ID, tab.GrantReceipt, tab.Permissions.ProfileID, token, dedicated)
+		result, err := issuer.PairBrowserPane(r.Context(), selected.ID, tab.GrantReceipt, tab.Permissions.ProfileID, token, dedicated, owner)
 		if err == errNoPendingPairing {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "no_pending_browser_pairing"})
 			return

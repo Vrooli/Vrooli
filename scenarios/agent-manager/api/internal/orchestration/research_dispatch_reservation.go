@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"agent-manager/internal/domain"
 	"agent-manager/internal/repository"
@@ -58,6 +59,10 @@ func (o *Orchestrator) ReserveResearchDispatch(ctx context.Context, cfg Research
 	plan.Task.ID = *record.EntityID
 	plan.Run.TaskID = plan.Task.ID
 	plan.AcceptedAt = record.CreatedAt
+	if request.Runner == "opencode" {
+		deadline := plan.AcceptedAt.Add(time.Duration(approval.AllowanceHours) * time.Hour)
+		plan.Run.researchDeadline = &deadline
+	}
 	return plan, nil
 }
 
@@ -65,10 +70,11 @@ func (o *Orchestrator) ReserveResearchDispatch(ctx context.Context, cfg Research
 // on retry. The packet, owner, launch inputs and reviewed profile may not.
 func researchDispatchBinding(plan ResearchDispatchPlan, profile *domain.AgentProfile) ([]byte, error) {
 	input, err := json.Marshal(struct {
-		Task    domain.Task
-		Run     CreateRunRequest
-		Profile *domain.AgentProfile
-	}{plan.Task, plan.Run, profile})
+		Task           domain.Task
+		Run            CreateRunRequest
+		Profile        *domain.AgentProfile
+		AllowanceHours int `json:",omitempty"`
+	}{plan.Task, plan.Run, profile, plan.Approval.AllowanceHours})
 	if err != nil {
 		return nil, fmt.Errorf("encode managed research dispatch inputs: %w", err)
 	}

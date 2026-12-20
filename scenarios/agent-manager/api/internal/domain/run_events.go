@@ -72,6 +72,12 @@ const (
 	EventTypeRetryAttempt            RunEventType = "retry.attempt"
 	EventTypeBrowserSession          RunEventType = "browser.session"
 	EventTypeBrowserAction           RunEventType = "browser.action"
+
+	// EventTypeGoalLoopVerdict carries the engine goal loop's decision at a turn
+	// boundary (GoalLoopVerdictPayload): what the run's own final output reported
+	// and whether the loop continued or stopped. It is the queryable signal for a
+	// goal-less harness pursuing a completion contract.
+	EventTypeGoalLoopVerdict RunEventType = "goal.loop.verdict"
 )
 
 // IsTypedOperationalEvent reports whether t is one of the typed-operational

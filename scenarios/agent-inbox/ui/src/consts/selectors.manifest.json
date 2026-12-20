@@ -89,6 +89,10 @@
       "testId": "chat-list",
       "selector": "[data-testid=\"chat-list\"]"
     },
+    "chatListPanel.name": {
+      "testId": "chat-name",
+      "selector": "[data-testid=\"chat-name\"]"
+    },
     "chatView.container": {
       "testId": "chat-view",
       "selector": "[data-testid=\"chat-view\"]"
@@ -302,6 +306,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "0571ac90591ca09c9b2d3a9667131072a223b1807fe1e67defe8ef1e3f07d8da"
+    "ui/src/consts/selectors.ts": "7249703900917e30020b433d6dcec2096e66f3ef77eb088d05178bfacf93bd02"
   }
 }

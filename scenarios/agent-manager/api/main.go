@@ -39,6 +39,7 @@ import (
 	"agent-manager/internal/pricing"
 	"agent-manager/internal/repository"
 	"agent-manager/internal/rolepolicy"
+	"agent-manager/internal/runactivity"
 	"agent-manager/internal/runannotations"
 	"agent-manager/internal/runtimeactivity"
 	"agent-manager/internal/storage"
@@ -56,6 +57,7 @@ import (
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
 	apilifecycle "github.com/vrooli/api-core/lifecycle"
+	"github.com/vrooli/api-core/machineactivity"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 	corestorage "github.com/vrooli/api-core/storage"
@@ -94,17 +96,20 @@ func (h *searchControlTokens) get(providerID string) string {
 
 // Server owns lifecycle sequencing around the wiring-owned service graph.
 type Server struct {
-	eventsCtx                context.Context
-	cancelEvents             context.CancelFunc
-	configurationRoot        string
-	terminalEvents           *wiring.TerminalEvents
-	recovery                 *maintenance.Recovery
-	maintenance              *maintenance.Handler
-	lifecycleService         *maintenance.LifecycleService
-	hostLifecycleService     *maintenance.LifecycleService
-	stopHostLifecycle        func()
-	runtimeActivity          *runtimeactivity.Reader
-	utilizationSampler       *utilizationhistory.Sampler
+	eventsCtx            context.Context
+	cancelEvents         context.CancelFunc
+	configurationRoot    string
+	terminalEvents       *wiring.TerminalEvents
+	recovery             *maintenance.Recovery
+	maintenance          *maintenance.Handler
+	lifecycleService     *maintenance.LifecycleService
+	hostLifecycleService *maintenance.LifecycleService
+	stopHostLifecycle    func()
+	runtimeActivity      *runtimeactivity.Reader
+	utilizationSampler   *utilizationhistory.Sampler
+	// runActivity reports scheduled agent batches to Planner as machine
+	// activity (FYI; best effort, never part of the run lifecycle).
+	runActivity              *runactivity.Reporter
 	utilizationHistory       *utilizationhistory.Repository
 	capabilityRegistry       *capabilities.Registry
 	db                       *database.DB
@@ -385,6 +390,7 @@ func NewServerWithTerminalEvents(terminal *wiring.TerminalEventsConfig) (*Server
 	srv.runtimeActivity = runtimeactivity.New(inventory)
 	srv.utilizationHistory = utilizationhistory.NewRepository(db)
 	srv.utilizationSampler = utilizationhistory.NewSampler(srv.runtimeActivity, db, srv.utilizationHistory, time.Minute)
+	srv.runActivity = runactivity.NewReporter(db, machineactivity.NewPublisher(context.Background(), runactivity.Source))
 	observeLifecycle := func(ctx context.Context) (maintenance.Inventory, error) {
 		state, observeErr := inventory.Observe(ctx)
 		if recovery := srv.recovery.Snapshot(); !recovery.Readiness {
@@ -555,6 +561,9 @@ func (s *Server) recoverySteps() []maintenance.RecoveryStep {
 		}
 		if s.utilizationSampler != nil {
 			go s.utilizationSampler.Start(ctx)
+		}
+		if s.runActivity != nil {
+			go s.runActivity.Start(ctx)
 		}
 		if s.conversationIndexer != nil {
 			s.conversationIndexer.Start(ctx)

@@ -168,12 +168,15 @@ type panePairing struct {
 
 var errNoPendingPairing = errors.New("no pending selected-tab pairing")
 
-func (c *DiscoveredBrowserPaneReceiptIssuer) PairBrowserPane(ctx context.Context, runID uuid.UUID, grant, profile, token string, dedicated bool) (panePairing, error) {
+func (c *DiscoveredBrowserPaneReceiptIssuer) PairBrowserPane(ctx context.Context, runID uuid.UUID, grant, profile, token string, dedicated bool, owner string) (panePairing, error) {
 	unavailable := errors.New("Device Control pane pairing unavailable")
 	if c == nil || c.Tokens == nil || c.Client == nil || c.ResolveURL == nil {
 		return panePairing{}, unavailable
 	}
-	body, err := json.Marshal(map[string]any{"run_id": runID.String(), "grant_receipt": grant, "profile_id": profile, "identity_token": token, "dedicated_agent_tab": dedicated})
+	if strings.TrimSpace(owner) == "" {
+		return panePairing{}, errors.New("Device Control pane pairing requires a verified owner")
+	}
+	body, err := json.Marshal(map[string]any{"run_id": runID.String(), "grant_receipt": grant, "profile_id": profile, "identity_token": token, "dedicated_agent_tab": dedicated, "owner_subject": owner})
 	if err != nil {
 		return panePairing{}, unavailable
 	}

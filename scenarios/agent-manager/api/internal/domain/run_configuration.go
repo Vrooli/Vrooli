@@ -22,7 +22,8 @@ func (t RunEventType) IsTypedOperationalEvent() bool {
 		EventTypeCheckpointFailure,
 		EventTypeRetryAttempt,
 		EventTypeBrowserSession,
-		EventTypeBrowserAction:
+		EventTypeBrowserAction,
+		EventTypeGoalLoopVerdict:
 		return true
 	}
 	return false

@@ -133,11 +133,7 @@
 }
 
 .tab-switcher__segment {
-  display: flex;
-  gap: 8px;
-  background: rgba(24, 27, 40, 0.6);
-  border-radius: 14px;
-  padding: 6px;
+  inline-size: 100%;
 }
 
 .tab-switcher__open-mode {
@@ -218,36 +214,6 @@
   background: rgba(122, 160, 255, 0.3);
   color: #f5f6ff;
   border-color: rgba(122, 160, 255, 0.75);
-}
-
-.tab-switcher__segment-btn {
-  flex: 1 1 0;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: rgba(231, 235, 255, 0.66);
-  font-weight: 600;
-  font-size: 0.9rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px 12px;
-  cursor: pointer;
-}
-
-.tab-switcher__segment-label {
-  font-weight: 600;
-}
-
-.tab-switcher__segment-btn.active {
-  background: rgba(122, 160, 255, 0.24);
-  color: #f5f6ff;
-}
-
-.tab-switcher__segment-btn:focus-visible {
-  outline: 2px solid rgba(122, 160, 255, 0.7);
-  outline-offset: 2px;
 }
 
 .tab-switcher__sort {
@@ -859,18 +825,8 @@
     gap: 10px;
   }
 
-  .tab-switcher__segment {
-    flex-wrap: wrap;
-  }
-
   .tab-switcher__grid {
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .tab-switcher__segment-label {
-    display: none;
   }
 }
 
@@ -886,16 +842,6 @@
 
   .tab-switcher__search {
     padding: 9px 12px;
-  }
-
-  .tab-switcher__segment {
-    gap: 6px;
-    padding: 6px;
-  }
-
-  .tab-switcher__segment-btn {
-    font-size: 0.85rem;
-    padding: 8px 10px;
   }
 
   .tab-switcher__grid {

@@ -106,6 +106,43 @@ type Levers struct {
 	// harness transcript on the host: how often it ticks and which extra
 	// directories it reads beyond the built-in roots.
 	TranscriptImport TranscriptImportLevers `json:"transcriptImport"`
+
+	// GoalLoop controls the engine-side completion-contract loop: the
+	// non-interactive mimic of a harness `/goal`. When enabled, a codec-pipe run
+	// with a completion contract is continued with an ambition-preserving
+	// restatement until its own output reports the goal achieved or blocked (or a
+	// cap is reached), so goal pursuit needs no interactive session and no
+	// provider goal. Design: .vrooli/work/engine-goal-loop/README.md.
+	GoalLoop GoalLoopLevers `json:"goalLoop"`
+}
+
+// GoalLoopLevers bound the engine-side completion-contract loop. The loop reads a
+// data-driven verdict from the run's own final message (a `GOAL-STATUS:` marker;
+// see orchestration/goal_loop.go) and re-invokes with a restatement on
+// `continue`. Disabled by default until a live proof; the caps make "never loops
+// forever" structural.
+type GoalLoopLevers struct {
+	// Enabled turns the engine goal loop on for codec-pipe runs that carry a
+	// completion contract (`--until`). Interactive runs keep their native goal.
+	// Default: false.
+	Enabled bool `json:"enabled"`
+
+	// MaxTurns caps engine-issued continuation turns after the initial turn.
+	// Reached -> the run ends with terminal reason "budget".
+	// Range: 0 (default) to 200. Default: 40.
+	MaxTurns int `json:"maxTurns"`
+
+	// MaxConsecutiveUnknown stops a run whose final message never carries the
+	// marker, so a non-conforming agent cannot spin. The design's "treat an
+	// unknown verdict as one more turn, then stop" means 2: one grace turn (the
+	// restatement re-asks for the marker), then stop as "no_verdict". 1 stops on
+	// the first unknown; 0 disables the check.
+	// Range: 0 to 10. Default: 2.
+	MaxConsecutiveUnknown int `json:"maxConsecutiveUnknown"`
+	// ModelWindows supplies exact model IDs when the harness reports no window.
+	ModelWindows    map[string]int64 `json:"modelWindows,omitempty"`
+	LowUsagePercent int              `json:"lowUsagePercent,omitempty"`
+	CompactPercent  int              `json:"compactPercent,omitempty"`
 }
 
 // TranscriptImportLevers control the Transcript Indexer. It already reads the
@@ -754,6 +791,11 @@ func DefaultLevers() Levers {
 			Interval:  time.Minute,
 			ScanRoots: nil,
 		},
+		GoalLoop: GoalLoopLevers{
+			Enabled:               false,
+			MaxTurns:              40,
+			MaxConsecutiveUnknown: 2,
+		},
 	}
 }
 
@@ -814,6 +856,29 @@ func (l *Levers) Validate() error {
 	}
 	if err := l.TranscriptImport.Validate(); err != nil {
 		return wrapConfigSection("transcriptImport", err)
+	}
+	if err := l.GoalLoop.Validate(); err != nil {
+		return wrapConfigSection("goalLoop", err)
+	}
+	return nil
+}
+
+// Validate bounds the engine goal loop. Enabled is a bool; the caps must be sane
+// so the loop is always bounded.
+func (g *GoalLoopLevers) Validate() error {
+	for model, window := range g.ModelWindows {
+		if model == "" || window <= 0 {
+			return NewInvalid("modelWindows", "expected a model ID and positive window", nil)
+		}
+	}
+	if g.LowUsagePercent < 0 || g.LowUsagePercent > 100 || g.CompactPercent < 0 || g.CompactPercent > 100 {
+		return NewInvalid("goalLoop", "percentages must be in [0,100]", nil)
+	}
+	if g.MaxTurns < 0 || g.MaxTurns > 200 {
+		return NewInvalid("maxTurns", fmt.Sprintf("must be between 0 (default) and 200, got %d", g.MaxTurns), nil)
+	}
+	if g.MaxConsecutiveUnknown < 0 || g.MaxConsecutiveUnknown > 10 {
+		return NewInvalid("maxConsecutiveUnknown", fmt.Sprintf("must be between 0 and 10, got %d", g.MaxConsecutiveUnknown), nil)
 	}
 	return nil
 }

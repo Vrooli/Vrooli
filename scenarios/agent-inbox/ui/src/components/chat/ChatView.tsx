@@ -286,24 +286,26 @@ export function ChatView({
         </ErrorBoundary>
       ) : (
         <ErrorBoundary name="MessageList">
-          <MessageList
-            messages={messageItems}
-            renderMessage={renderMessage}
-            empty={(
-              <div className="flex-1 flex items-center justify-center p-8" data-testid="empty-messages">
-                <div className="text-center max-w-sm">
-                  <div className="w-16 h-16 rounded-2xl bg-indigo-500/20 flex items-center justify-center mx-auto mb-4">
-                    <Bot className="h-8 w-8 text-indigo-400" />
+          <div data-testid="message-list" className="flex flex-1 min-h-0 flex-col">
+            <MessageList
+              messages={messageItems}
+              renderMessage={renderMessage}
+              empty={(
+                <div className="flex-1 flex items-center justify-center p-8" data-testid="empty-messages">
+                  <div className="text-center max-w-sm">
+                    <div className="w-16 h-16 rounded-2xl bg-indigo-500/20 flex items-center justify-center mx-auto mb-4">
+                      <Bot className="h-8 w-8 text-indigo-400" />
+                    </div>
+                    <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">Start a conversation</h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">Type a message below to begin chatting with the AI assistant. Ask questions, request help with tasks, or just have a conversation.</p>
                   </div>
-                  <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">Start a conversation</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Type a message below to begin chatting with the AI assistant. Ask questions, request help with tasks, or just have a conversation.</p>
                 </div>
-              </div>
-            )}
-            footer={messageFooter}
-            scrollToMessageId={scrollToMessageId} onScrollComplete={onScrollComplete}
-            height="100%" className="flex-1 min-h-0"
-          />
+              )}
+              footer={messageFooter}
+              scrollToMessageId={scrollToMessageId} onScrollComplete={onScrollComplete}
+              height="100%" className="flex-1 min-h-0"
+            />
+          </div>
         </ErrorBoundary>
       )}
 

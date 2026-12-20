@@ -158,6 +158,12 @@ func (h *Handler) ResolveBrowserContext(w http.ResponseWriter, r *http.Request) 
 		"caller_id": "run:" + runID.String(), "run_id": runID.String(), "grant_receipt": capability.GrantReceipt,
 		"harness": string(run.ResolvedConfig.RunnerType), "capability": capability,
 	}
+	if run.OwnerSubject != "" {
+		result["owner_subject"] = run.OwnerSubject
+	}
+	if verified.Claims.ExpiresAt > 0 {
+		result["identity_expires_at"] = time.Unix(verified.Claims.ExpiresAt, 0).UTC()
+	}
 	if r.URL.Query().Get("profile_mode") == string(browsercapability.SessionProfileUserAttached) && run.Status == domain.RunStatusRunning && run.WebConsoleSessionID != "" {
 		result["web_console_session_id"] = run.WebConsoleSessionID
 	}

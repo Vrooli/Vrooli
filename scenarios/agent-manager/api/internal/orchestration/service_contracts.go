@@ -101,6 +101,7 @@ type CreateRunRequest struct {
 	// dispatch. It must be rechecked at the native effect boundary.
 	researchDispatchStart func(context.Context) error
 	researchDispatchTask  *domain.Task
+	researchDeadline      *time.Time
 	// requestDigest is computed from the caller's original create intent before
 	// admission enriches the request (for example, by inheriting parent refs).
 	// It is carried only to the persisted admission snapshot and is never wire data.

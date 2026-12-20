@@ -181,3 +181,8 @@ func (e *Emitter) EmitBrowserSession(p BrowserSessionPayload) {
 func (e *Emitter) EmitBrowserAction(p BrowserActionPayload) {
 	e.Emit(p)
 }
+
+// EmitGoalLoopVerdict records one engine goal-loop turn-boundary decision.
+func (e *Emitter) EmitGoalLoopVerdict(p GoalLoopVerdictPayload) {
+	e.Emit(p)
+}

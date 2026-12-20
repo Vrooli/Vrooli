@@ -29,14 +29,18 @@ const (
 
 var researchCommissionID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
-// ResearchDispatchRequest identifies an existing Desk admission. Neither the
-// initiating caller nor the callback request chooses execution settings.
+// ResearchDispatchRequest identifies an existing Desk admission. The runner
+// must match the frozen packet on every reverse owner check.
 type ResearchDispatchRequest struct {
+	Runner       string `json:"manager_runner,omitempty"`
 	CommissionID string `json:"commission_id"`
 	Revision     string `json:"packet_revision"`
 }
 
 func (r ResearchDispatchRequest) Validate() error {
+	if r.Runner != "" && r.Runner != "opencode" {
+		return errors.New("unsupported managed runner")
+	}
 	decoded, err := hex.DecodeString(r.Revision)
 	if !researchCommissionID.MatchString(r.CommissionID) || err != nil || len(decoded) != 32 || strings.ToLower(r.Revision) != r.Revision {
 		return errors.New("managed research dispatch requires a commission ID and canonical packet revision")
@@ -65,6 +69,7 @@ func AuthorizeResearchDispatchCaller(ctx context.Context, now time.Time) error {
 // admissible inbound request body or a replay of a saved launch receipt.
 type ResearchDispatchApproval struct {
 	ResearchDispatchRequest
+	AllowanceHours     int                                `json:"allowance_hours,omitempty"`
 	ManagerRuntime     string                             `json:"manager_runtime"`
 	Operation          string                             `json:"operation"`
 	Target             string                             `json:"target"`
@@ -118,6 +123,7 @@ type ResearchDispatchConfig struct {
 	ResearchHome string
 	ProjectRoot  string
 	ProfileKey   string
+	Runner       string
 }
 
 // ResearchDispatchPlan covers only task and run construction. Consuming it
@@ -184,7 +190,7 @@ func (cfg ResearchDispatchConfig) Prepare(ctx context.Context, request ResearchD
 	if stance == "" || len(stance) > 4<<20 || kernel == "" || strings.ContainsAny(kernel, "\r\n") ||
 		utf8.RuneCountInString(kernel) > runner.NativeGoalVerbatimLimit(domain.RunnerTypeCodex) ||
 		!strings.Contains(kernel, charter+":") {
-		return empty, errors.New("approved research launch inputs must retain the exact charter in a one-line Codex goal")
+		return empty, errors.New("approved research launch inputs must retain the exact charter in a one-line goal")
 	}
 	contracts, err := approval.admissionContractSnapshots()
 	if err != nil {
@@ -196,6 +202,15 @@ func (cfg ResearchDispatchConfig) Prepare(ctx context.Context, request ResearchD
 	if err := validateAdmissionContracts(contracts); err != nil {
 		return empty, fmt.Errorf("approved admission contracts are invalid: %w", err)
 	}
+	mode, preferred := domain.ExecutionModeInteractive, domain.RunnerTypeCodex
+	prompt := stance + "\n\nBegin the manager unit defined by the charter and installed completion goal."
+	if request.Runner == "opencode" {
+		if approval.AllowanceHours < 1 || approval.AllowanceHours > 72 {
+			return empty, errors.New("OpenCode dispatch needs a Desk allowance of 1 to 72 hours")
+		}
+		mode, preferred = domain.ExecutionModeCodecPipe, domain.RunnerTypeOpenCode
+		prompt = stance + "\n\nThe engine has supplied the completion contract below. Begin now without waiting for another message or a native /goal. Use the retained review schedule and continue across turns."
+	}
 	return ResearchDispatchPlan{
 		Approval: approval,
 		Task: domain.Task{
@@ -203,11 +218,11 @@ func (cfg ResearchDispatchConfig) Prepare(ctx context.Context, request ResearchD
 			ProjectRoot: cfg.ProjectRoot,
 		},
 		Run: CreateRunRequest{
-			PreferredRunner:    string(domain.RunnerTypeCodex),
-			ExecutionMode:      domain.ExecutionModeInteractive,
+			PreferredRunner:    string(preferred),
+			ExecutionMode:      mode,
 			CharterPath:        charter,
 			Until:              kernel,
-			Prompt:             stance + "\n\nBegin the manager unit defined by the charter and installed completion goal.",
+			Prompt:             prompt,
 			IdempotencyKey:     "research-desk/commission/" + request.CommissionID,
 			AdmissionContracts: contracts,
 		},

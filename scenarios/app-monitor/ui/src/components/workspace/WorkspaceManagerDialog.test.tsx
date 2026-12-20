@@ -72,8 +72,9 @@ describe('WorkspaceManagerDialog', () => {
       const selectSpy = vi.spyOn(previewUrlInput, 'select');
       paneElement.appendChild(previewUrlInput);
       document.body.appendChild(paneElement);
-      animationFrames.shift()?.(0);
-      animationFrames.shift()?.(0);
+      for (let frame = 0; frame < 10 && animationFrames.length && !scrollIntoViewSpy.mock.calls.length; frame += 1) {
+        animationFrames.shift()?.(0);
+      }
       expect(scrollIntoViewSpy).toHaveBeenCalledWith({
         behavior: 'smooth',
         block: 'nearest',
@@ -109,15 +110,14 @@ describe('WorkspaceManagerDialog', () => {
   it('clears all panes after confirmation', () => {
     const onClose = vi.fn();
     usePreviewWorkspaceStore.getState().addPane('scenario-a');
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<WorkspaceManagerDialog onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: /clear all panes/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear panes' }));
 
     expect(usePreviewWorkspaceStore.getState().panes).toHaveLength(1);
     expect(usePreviewWorkspaceStore.getState().panes[0]?.appId).toBeNull();
     expect(onClose).toHaveBeenCalledTimes(1);
-    confirmSpy.mockRestore();
   });
 
   it('updates workspace zoom without closing the dialog', () => {
@@ -391,8 +391,6 @@ describe('WorkspaceManagerDialog', () => {
       };
       vi.mocked(presetService.listPresets).mockResolvedValueOnce([mockPreset]);
       vi.mocked(presetService.deletePreset).mockResolvedValueOnce(true);
-      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
-
       render(<WorkspaceManagerDialog onClose={vi.fn()} />);
 
       await waitFor(() => {
@@ -400,6 +398,7 @@ describe('WorkspaceManagerDialog', () => {
       });
 
       fireEvent.click(screen.getByRole('button', { name: /delete preset to delete/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete preset' }));
 
       await waitFor(() => {
         expect(presetService.deletePreset).toHaveBeenCalledWith('preset-del');
@@ -409,7 +408,6 @@ describe('WorkspaceManagerDialog', () => {
         expect(screen.queryByText('To Delete')).not.toBeInTheDocument();
       });
 
-      confirmSpy.mockRestore();
     });
   });
 });

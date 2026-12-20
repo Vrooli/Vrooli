@@ -154,4 +154,7 @@ func init() {
 	Register(domain.EventTypeBrowserAction, 1, func() Payload {
 		return &BrowserActionPayload{}
 	})
+	Register(domain.EventTypeGoalLoopVerdict, 1, func() Payload {
+		return &GoalLoopVerdictPayload{}
+	})
 }

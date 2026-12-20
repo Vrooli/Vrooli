@@ -13,7 +13,7 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: 18px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   background:
     radial-gradient(130% 120% at 12% -12%, rgba(122, 160, 255, 0.2) 0%, rgba(16, 19, 32, 0.96) 46%),
     linear-gradient(170deg, rgba(16, 19, 32, 0.96) 0%, rgba(11, 16, 34, 0.96) 100%);
@@ -53,7 +53,7 @@
   line-height: 1.25;
   font-weight: 650;
   letter-spacing: 0.01em;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .modal-header__meta {
@@ -84,7 +84,7 @@
   gap: 0.45rem;
   font-size: 0.72rem;
   letter-spacing: 0.04em;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   padding: 0.28rem 0.55rem;
   border-radius: 6px;
   background: rgba(122, 160, 255, 0.04);
@@ -97,15 +97,15 @@
 
 .modal-header__url-label {
   text-transform: uppercase;
-  color: var(--app-text-label);
+  color: var(--color-info-foreground);
   flex-shrink: 0;
 }
 
 .modal-header__url-value {
-  font-family: var(--app-font-mono);
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.03em;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -117,7 +117,7 @@
 
 .modal-header__url-value:hover,
 .modal-header__url-value:focus-visible {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   text-decoration: underline;
 }
 
@@ -150,7 +150,7 @@
 
 .modal-header__url-action.active {
   border-color: rgba(122, 160, 255, 0.72);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .modal-header__url-feedback {
@@ -164,8 +164,8 @@
 
 .modal-close {
   background: rgba(122, 160, 255, 0.1);
-  border: 1px solid var(--app-border);
-  color: var(--app-text-primary);
+  border: 1px solid var(--color-border);
+  color: var(--color-foreground);
   font-size: 1.5rem;
   cursor: pointer;
   line-height: 1;
@@ -221,7 +221,7 @@
   font-size: 0.81rem;
   font-weight: 560;
   letter-spacing: 0.03em;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
@@ -232,13 +232,13 @@
 }
 
 .modal-tab:hover {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(122, 160, 255, 0.08);
 }
 
 .modal-tab--active {
-  color: var(--app-text-primary);
-  border-bottom-color: var(--app-accent);
+  color: var(--color-foreground);
+  border-bottom-color: var(--color-primary);
   background: rgba(122, 160, 255, 0.16);
 }
 
@@ -255,12 +255,12 @@
 }
 
 .modal-tab-badge--warn {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(255, 209, 102, 0.40);
 }
 
 .modal-tab-badge--info {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(122, 160, 255, 0.40);
 }
 
@@ -295,7 +295,7 @@
   font-size: 0.82rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--app-text-label);
+  color: var(--color-info-foreground);
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
@@ -319,7 +319,7 @@
   padding: 0.8rem 0.95rem;
   border-radius: 12px;
   border: 1px solid rgba(122, 160, 255, 0.22);
-  background: var(--app-surface-elevated);
+  background: var(--color-surface-raised);
   display: flex;
   flex-direction: column;
   gap: 0.34rem;
@@ -335,13 +335,13 @@
   font-size: 0.68rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--app-text-label);
+  color: var(--color-info-foreground);
 }
 
 .detail-card__value {
   font-size: 0.8rem;
   letter-spacing: 0.01em;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   font-weight: 620;
   display: inline-flex;
   align-items: baseline;
@@ -355,7 +355,7 @@
 }
 
 .detail-card__value--mono {
-  font-family: var(--app-font-mono);
+  font-family: var(--font-mono);
   font-size: 0.84rem;
   letter-spacing: 0.03em;
 }
@@ -372,21 +372,21 @@
 
 .status-running,
 .status-healthy {
-  color: var(--app-success);
+  color: var(--color-success);
 }
 
 .status-stopped,
 .status-error,
 .status-unhealthy {
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 .status-degraded {
-  color: var(--app-warning);
+  color: var(--color-warning);
 }
 
 .status-unknown {
-  color: var(--app-accent);
+  color: var(--color-primary);
 }
 
 .detail-panel {
@@ -475,7 +475,7 @@
 .detail-panel__text {
   margin: 0;
   line-height: 1.6;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   font-size: 0.9rem;
 }
 
@@ -492,7 +492,7 @@
   gap: 0.35rem;
   padding: 0.25rem 0.55rem;
   border-radius: 999px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   background: rgba(122, 160, 255, 0.12);
   color: rgba(236, 243, 255, 0.92);
   font-size: 0.65rem;
@@ -505,7 +505,7 @@
 }
 
 .tag-chip__value {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   letter-spacing: 0.03em;
 }
 
@@ -523,7 +523,7 @@
   border-radius: 10px;
   border: 1px solid rgba(122, 160, 255, 0.3);
   background: rgba(122, 160, 255, 0.12);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   font-size: 0.8rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -538,13 +538,13 @@
 .modal-btn--accent {
   border-color: rgba(51, 226, 154, 0.40);
   background: rgba(51, 226, 154, 0.16);
-  color: var(--app-btn-accent-text);
+  color: var(--color-primary-foreground);
 }
 
 .modal-btn--danger {
   border-color: rgba(255, 111, 145, 0.40);
   background: rgba(255, 111, 145, 0.16);
-  color: var(--app-btn-danger-text);
+  color: var(--color-danger-foreground);
 }
 
 .modal-btn--neutral {
@@ -553,9 +553,9 @@
 }
 
 .modal-btn--ghost {
-  border-color: var(--app-border);
+  border-color: var(--color-border);
   background: rgba(122, 160, 255, 0.08);
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .modal-btn:hover:not(:disabled) {

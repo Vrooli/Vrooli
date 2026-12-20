@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,6 +150,7 @@ func (s *OrchestrationSettingsStore) writeToDisk(settings OrchestrationSettings)
 }
 
 func cloneOrchestrationSettings(settings OrchestrationSettings) OrchestrationSettings {
+	settings.GoalLoop.ModelWindows = maps.Clone(settings.GoalLoop.ModelWindows)
 	if settings.OperationApprovals.TemporaryBypassUntil != nil {
 		copy := make(map[string]time.Time, len(settings.OperationApprovals.TemporaryBypassUntil))
 		for operation, until := range settings.OperationApprovals.TemporaryBypassUntil {

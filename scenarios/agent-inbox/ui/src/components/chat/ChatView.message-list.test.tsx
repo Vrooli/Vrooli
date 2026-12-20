@@ -105,6 +105,7 @@ describe("ChatView RCL MessageList integration", () => {
     );
 
     expect(screen.getByRole("region", { name: "Conversation messages" })).toHaveAttribute("data-scroll-target", "answer");
+    expect(screen.getByTestId("message-list")).toContainElement(screen.getByRole("region", { name: "Conversation messages" }));
     expect(screen.getByText("Current answer")).toBeInTheDocument();
     expect(screen.queryByText("Old answer")).not.toBeInTheDocument();
     expect(screen.queryByText("Inline result")).not.toBeInTheDocument();

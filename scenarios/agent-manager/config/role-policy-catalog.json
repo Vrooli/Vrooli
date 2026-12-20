@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "metadata": {
     "catalogId": "agent-manager-coding-role-policy",
-    "updatedAt": "2026-12-17"
+    "updatedAt": "2026-12-18"
   },
   "defaultRole": "code.default",
   "roles": {
@@ -165,12 +165,20 @@
     "code.research": {
       "managedBrowser": true,
       "selectedTabBrowser": true,
-      "description": "GPT-6 Luna at medium effort. Default for research and investigation that writes no code; about 5x cheaper per quota point than Terra.",
+      "description": "Research and investigation that writes no code. Ordered OpenCode Go subscription first, then Codex, then Claude Code, so a research commission runs on the cheapest available subscription and falls through when one is out.",
       "intent": "research",
-      "orderingReason": "Explicit role; no automatic fallback.",
+      "orderingReason": "Operator-chosen fallback chain (2026-12-18): OpenCode Go, then Codex, then Claude Code. A harness without a native goal (OpenCode) is driven by the engine goal loop (the non-interactive substitute for a provider /goal; see .vrooli/work/engine-goal-loop/README.md) and may additionally use the review-timer park/wake loop for async waits.",
       "candidates": [
         {
+          "runner": "opencode",
+          "resourceRole": "code.flatrate"
+        },
+        {
           "runner": "codex",
+          "resourceRole": "code.research"
+        },
+        {
+          "runner": "claude-code",
           "resourceRole": "code.research"
         }
       ]

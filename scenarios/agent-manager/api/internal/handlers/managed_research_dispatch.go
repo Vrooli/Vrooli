@@ -31,11 +31,23 @@ func RegisterManagedResearchDispatch(router *mux.Router, dispatcher ManagedResea
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "managed research dispatch is limited to the verified Research Desk service"})
 			return
 		}
-		if dispatcher == nil || dispatcher.Ready(ctx) != nil {
+		if dispatcher == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]bool{"ready": false})
 			return
 		}
 		if r.Method == http.MethodGet {
+			var err error
+			if route, ok := dispatcher.(interface {
+				ReadyRunner(context.Context, string) error
+			}); ok {
+				err = route.ReadyRunner(ctx, r.URL.Query().Get("manager_runner"))
+			} else {
+				err = dispatcher.Ready(ctx)
+			}
+			if err != nil {
+				writeJSON(w, http.StatusServiceUnavailable, map[string]bool{"ready": false})
+				return
+			}
 			writeJSON(w, http.StatusOK, map[string]bool{"ready": true})
 			return
 		}
@@ -52,9 +64,9 @@ func RegisterManagedResearchDispatch(router *mux.Router, dispatcher ManagedResea
 		}
 		receipt, err := dispatcher.Dispatch(ctx, request.ResearchDispatchRequest, request.CallbackID)
 		if err != nil || receipt.ResearchDispatchRequest != request.ResearchDispatchRequest || receipt.RunID == uuid.Nil ||
-			receipt.SessionID == "" || receipt.ThreadID == "" || receipt.AcceptedAt.IsZero() ||
+			receipt.SessionID == "" || (receipt.ThreadID == "") != (request.Runner == "opencode") || receipt.AcceptedAt.IsZero() ||
 			receipt.GoalVerifiedAt.Before(receipt.AcceptedAt) || receipt.GoalVerifiedAt.After(time.Now()) {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "managed research dispatch has no verified native goal receipt"})
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "managed research dispatch has no verified goal receipt"})
 			return
 		}
 		writeJSON(w, http.StatusOK, receipt)

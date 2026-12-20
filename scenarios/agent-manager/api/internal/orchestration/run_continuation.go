@@ -83,6 +83,9 @@ func (o *Orchestrator) ContinueRun(ctx context.Context, req ContinueRunRequest) 
 	if err != nil {
 		return nil, err
 	}
+	if deadline := researchDeadline(run); deadline != nil && !o.now().Before(*deadline) {
+		return nil, errAllowanceExpired
+	}
 	if err := o.ensureCurrentTaskRun(ctx, run); err != nil {
 		return nil, err
 	}
@@ -1040,7 +1043,7 @@ func (o *Orchestrator) executeContinuation(ctx context.Context, run *domain.Run,
 	if run.ResolvedConfig != nil && run.ResolvedConfig.Timeout > 0 {
 		timeout = run.ResolvedConfig.Timeout
 	}
-	execCtx, cancel := context.WithTimeout(ctx, timeout)
+	execCtx, cancel := turnContext(ctx, run, timeout)
 	defer cancel()
 
 	// Start heartbeat loop so the reconciler doesn't kill us during execution.
@@ -1078,6 +1081,7 @@ func (o *Orchestrator) executeContinuation(ctx context.Context, run *domain.Run,
 	// host-or-sandbox path as the original Execute call. Without these,
 	// protected runs would silently downgrade to host on continuation.
 	continueReq := runner.ContinueRequest{
+		EngineGoalLoop: phases.IsEngineGoalTurn(ctx),
 		PrepareLaunch:  treasurySessionContinuationLaunchPreparer(o.treasurySessionKeys, run.ID, continueEnv["VROOLI_AGENT_IDENTITY_TOKEN"], o.identitySecret),
 		Tag:            run.GetTag(),
 		RunID:          run.ID,

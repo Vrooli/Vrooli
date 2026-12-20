@@ -4,7 +4,7 @@
   background: linear-gradient(180deg, rgba(18, 24, 44, 0.98), rgba(8, 11, 24, 0.98));
   border: 1px solid rgba(122, 160, 255, 0.22);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.52);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .report-dialog__overlay {
@@ -50,7 +50,7 @@
   border: 1px solid rgba(122, 160, 255, 0.26);
   border-radius: 999px;
   background: rgba(122, 160, 255, 0.12);
-  color: var(--app-text-label);
+  color: var(--color-info-foreground);
   font-size: 0.78rem;
   font-weight: 560;
 }
@@ -143,7 +143,7 @@
 }
 
 .report-dialog__label {
-  color: var(--app-text-label);
+  color: var(--color-info-foreground);
   font-size: 0.82rem;
   font-weight: 650;
   text-transform: uppercase;
@@ -157,7 +157,7 @@
   border-radius: 12px;
   padding: 12px 13px;
   background: rgba(3, 6, 18, 0.7);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   line-height: 1.48;
   outline: none;
 }
@@ -296,7 +296,7 @@
   gap: 8px;
   min-width: 0;
   margin: 0;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   font-size: 0.9rem;
   font-weight: 650;
 }
@@ -371,7 +371,7 @@
 
 .report-dialog__issues-entry-title--active,
 .report-dialog__issues-entry-icon--active {
-  color: var(--app-warning);
+  color: var(--color-warning);
 }
 
 .report-dialog__issues-link {
@@ -391,7 +391,7 @@
 
 .report-dialog__checkbox input,
 .report-dialog__logs-stream input {
-  accent-color: var(--app-accent);
+  accent-color: var(--color-primary);
 }
 
 .report-dialog__preview {
@@ -437,9 +437,13 @@
 
 .report-dialog__selection {
   position: absolute;
-  border: 2px solid var(--app-accent);
+  border: 2px solid var(--color-primary);
   background: rgba(122, 160, 255, 0.12);
   pointer-events: none;
+  left: var(--selection-left);
+  top: var(--selection-top);
+  width: var(--selection-width);
+  height: var(--selection-height);
 }
 
 .report-dialog__selection-label {
@@ -465,39 +469,8 @@
   justify-content: space-between;
 }
 
-.report-dialog__captures-tabs {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-}
-
-.report-dialog__capture-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 7px 10px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(245, 246, 255, 0.72);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.report-dialog__capture-tab--active {
-  border-color: rgba(122, 160, 255, 0.48);
-  background: rgba(122, 160, 255, 0.16);
-  color: #fff;
-}
-
-.report-dialog__capture-panel {
-  display: none;
-  padding-top: 8px;
-}
-
-.report-dialog__capture-panel--active {
-  display: block;
+.report-dialog__captures-tabs [data-rcl-tab-panel] {
+  padding-block-start: 8px;
 }
 
 .report-dialog__logs {
@@ -568,7 +541,7 @@
 
 .report-dialog__logs-streams-warning,
 .report-dialog__logs-alert-title {
-  color: var(--app-warning);
+  color: var(--color-warning);
   font-weight: 650;
 }
 
@@ -593,7 +566,7 @@
   padding: 10px;
   background: rgba(3, 6, 18, 0.76);
   color: rgba(245, 246, 255, 0.8);
-  font-family: var(--app-font-mono);
+  font-family: var(--font-mono);
   font-size: 0.76rem;
   line-height: 1.48;
   white-space: pre-wrap;
@@ -614,11 +587,11 @@
 }
 
 .report-dialog__console-line--error {
-  border-left-color: var(--app-danger);
+  border-left-color: var(--color-danger);
 }
 
 .report-dialog__console-line--warn {
-  border-left-color: var(--app-warning);
+  border-left-color: var(--color-warning);
 }
 
 .report-dialog__console-meta {
@@ -709,7 +682,7 @@
   border-radius: 10px;
   padding: 0 14px;
   background: rgba(255, 255, 255, 0.07);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   cursor: pointer;
   font-size: 0.86rem;
   font-weight: 620;

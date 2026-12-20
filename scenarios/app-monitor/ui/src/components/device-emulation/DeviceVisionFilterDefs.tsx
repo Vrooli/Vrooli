@@ -5,13 +5,6 @@ const DeviceVisionFilterDefs = () => (
     focusable="false"
     width="0"
     height="0"
-    style={{
-      position: 'absolute',
-      width: 0,
-      height: 0,
-      overflow: 'hidden',
-      pointerEvents: 'none',
-    }}
   >
     <defs>
       <filter id="device-vision-protanopia">

@@ -72,6 +72,9 @@ func (o *Orchestrator) resumeFromFailedRun(ctx context.Context, req ResumeFromFa
 		return nil, domain.NewStateError("Run", "recovery_unresolved", "fresh recovery", "source was already claimed; replacement acceptance is missing or was deleted; owner reconciliation required, no redispatch")
 	}
 	effectsPossible = false
+	if end := researchDeadline(failedRun); end != nil && !o.now().Before(*end) {
+		return nil, domain.RefuseBeforeEffects(errAllowanceExpired)
+	}
 	// A fresh recovery retains the source's immutable execution contract. Fence
 	// excluded models before liveness/session checks, executor exclusion, or a
 	// replacement claim can have effects. Existing accepted receipts above are
@@ -112,6 +115,7 @@ func (o *Orchestrator) resumeFromFailedRun(ctx context.Context, req ResumeFromFa
 	prompt := buildResumePrompt(originalTask.Description, failedRun.ID, req.CustomContext)
 
 	createReq := CreateRunRequest{
+		researchDeadline:  researchDeadline(failedRun),
 		TaskID:            originalTask.ID,
 		AgentProfileID:    failedRun.AgentProfileID,
 		Tag:               resumeTag(failedRun.Tag),

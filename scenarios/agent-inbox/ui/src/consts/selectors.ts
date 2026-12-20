@@ -41,6 +41,7 @@ const literalSelectors = {
     searchModeContent: 'search-mode-content',
     switchToContentSearchButton: 'switch-to-content-search',
     list: 'chat-list',
+    name: 'chat-name',
   },
   // Chat view
   chatView: {

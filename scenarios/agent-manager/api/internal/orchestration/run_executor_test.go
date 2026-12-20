@@ -1182,3 +1182,25 @@ func TestRunExecutor_BroadcastsStatusOnSuccess(t *testing.T) {
 		t.Errorf("expected final broadcast status complete for in-place run, got %s", last.Status)
 	}
 }
+
+func TestRunExecutor_ResearchWindowBoundsHostExecution(t *testing.T) {
+	f := newInPlaceFixtures(t)
+	end := time.Now().UTC().Add(3 * time.Minute)
+	f.run.ResolvedConfig = &domain.RunConfig{RunnerType: domain.RunnerTypeOpenCode, Timeout: time.Hour, Admission: &domain.RunAdmission{ResearchDeadline: &end}}
+	repos, events := setupExecutorRepos(t, f)
+	mustCreateRun(t, repos.Runs, f.run)
+	registry := runner.NewRegistry()
+	mock := runner.NewMockRunner(domain.RunnerTypeOpenCode)
+	mock.SetAvailable(true, "ready")
+	var observed time.Time
+	mock.ExecuteFunc = func(ctx context.Context, req runner.ExecuteRequest) (*runner.ExecuteResult, error) {
+		observed, _ = ctx.Deadline()
+		return &runner.ExecuteResult{Success: true, ExitCode: 0, SessionID: "ses_deadline"}, nil
+	}
+	mustRegisterRunnerForExecutor(t, registry, mock)
+	executor := newRunExecutorForTest(repos, registry, nil, events, f).WithRunStateRoot(t.TempDir())
+	executor.Execute(t.Context())
+	if !observed.Equal(end) {
+		t.Fatalf("runner deadline %v want %v", observed, end)
+	}
+}

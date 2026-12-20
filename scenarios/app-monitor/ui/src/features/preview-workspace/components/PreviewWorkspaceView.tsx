@@ -21,6 +21,7 @@ import {
 import { clearWorkspaceIntent, readWorkspaceIntent } from '../utils/navigationIntent';
 import PreviewPane from './PreviewPane';
 import { onProfilerRender } from '@/lib/profiler';
+import { parseScenarioNavigationIntent, type BridgeShortcutIntent } from '@vrooli/iframe-bridge';
 import './PreviewWorkspaceView.css';
 
 const SPLITTER_SIZE = 8;
@@ -30,6 +31,9 @@ const PINNED_COLUMN_MIN_FRACTION = 0.32;
 const MOBILE_BREAKPOINT = 960;
 const PIN_ZONE_THRESHOLD = 0.16;
 const MINIMAP_MIN_OVERFLOW_PX = 8;
+
+type CSSVariable = `--${string}`;
+const cssVars = (...entries: [CSSVariable, string][]): CSSProperties => Object.fromEntries(entries) as CSSProperties;
 
 type WorkspaceScrollMetrics = {
   scrollTop: number;
@@ -128,6 +132,7 @@ function PreviewWorkspaceViewImpl() {
   const loadApps = useAppsStore((state) => state.loadApps);
   const loadingInitial = useAppsStore((state) => state.loadingInitial);
   const hasInitialized = useAppsStore((state) => state.hasInitialized);
+  const apps = useAppsStore((state) => state.apps ?? []);
   const [mobileLayout, setMobileLayout] = useState<boolean>(isMobileViewport);
   const [pinnedRowFractions, setPinnedRowFractions] = useState<number[]>([1]);
 
@@ -605,16 +610,16 @@ function PreviewWorkspaceViewImpl() {
       const row = Math.floor(index / layoutDescriptor.columns);
       const column = index % layoutDescriptor.columns;
       return {
-        gridColumn: `${(column * 2) + 1}`,
-        gridRow: `${(row * 2) + 1}`,
-      } satisfies CSSProperties;
+        '--pane-grid-column': `${(column * 2) + 1}`,
+        '--pane-grid-row': `${(row * 2) + 1}`,
+      } as CSSProperties;
     });
   }, [layoutDescriptor.columns, panes]);
   const scrollColumnSlotStyles = useMemo(() => {
     return scrollColumnPanes.map((_, index) => ({
-      gridColumn: '1',
-      gridRow: `${(index * 2) + 1}`,
-    } satisfies CSSProperties));
+      '--pane-grid-column': '1',
+      '--pane-grid-row': `${(index * 2) + 1}`,
+    } as CSSProperties));
   }, [scrollColumnPanes]);
 
   const rowLineEnd = (layoutDescriptor.rows * 2).toString();
@@ -791,8 +796,37 @@ function PreviewWorkspaceViewImpl() {
     removePane(paneId);
   }, [removePane, removePaneViewState]);
 
+  const handlePaneShortcut = useCallback((paneId: string, intent: BridgeShortcutIntent) => {
+    const navigation = parseScenarioNavigationIntent(intent);
+    if (!navigation) return;
+    const app = apps.find((candidate) => (
+      [candidate.id, candidate.scenario_name].some((identifier) => (
+        typeof identifier === 'string' && identifier.trim().toLowerCase() === navigation.scenarioId
+      ))
+    ));
+    if (!app) return;
+
+    const canonicalScenarioId = typeof app.scenario_name === 'string' && app.scenario_name.trim()
+      ? app.scenario_name.trim()
+      : app.id;
+    const targetPaneId = paneId;
+    const previewUrl = `/apps/${encodeURIComponent(canonicalScenarioId)}/proxy${navigation.path}`;
+    setPaneApp(targetPaneId, app.id);
+    resetPaneViewState(targetPaneId);
+    setPaneViewState(targetPaneId, {
+      previewUrl,
+      previewUrlInput: previewUrl,
+      hasCustomPreviewUrl: false,
+      history: [previewUrl],
+      historyIndex: 0,
+      initialPreviewUrl: previewUrl,
+    });
+    focusPane(targetPaneId);
+  }, [apps, focusPane, resetPaneViewState, setPaneApp, setPaneViewState]);
+
   const renderPane = (paneId: string, appId: string | null, isBeingDragged: boolean) => (
     <PreviewPane
+      key={`${paneId}:${appId ?? ''}`}
       paneId={paneId}
       appId={appId}
       isFocused={focusedPaneId === paneId}
@@ -803,6 +837,7 @@ function PreviewWorkspaceViewImpl() {
       onFocus={focusPane}
       onRemove={handleRemovePane}
       onArrangeDragStart={startArrangeDrag}
+      onShortcut={handlePaneShortcut}
     />
   );
 
@@ -823,18 +858,14 @@ function PreviewWorkspaceViewImpl() {
             activeArrangeDrag?.intent === 'pin-right' && 'preview-workspace__pinned-layout--pin-right-target',
             activeArrangeDrag?.intent === 'scroll-column' && 'preview-workspace__pinned-layout--scroll-target',
           )}
-          style={{
-            gridTemplateColumns: buildGridTrackTemplate(pinnedColumnFractions, SPLITTER_SIZE),
-          }}
+          style={cssVars(['--grid-columns', buildGridTrackTemplate(pinnedColumnFractions, SPLITTER_SIZE)])}
         >
           {pinnedColumn === 'right' ? (
             <>
               <div
                 className="preview-workspace__scroll-column"
                 ref={pinnedScrollColumnRef}
-                style={{
-                  gridTemplateRows: buildGridTrackTemplate(effectivePinnedRowFractions, SPLITTER_SIZE),
-                }}
+                style={cssVars(['--grid-rows', buildGridTrackTemplate(effectivePinnedRowFractions, SPLITTER_SIZE)])}
               >
                 {scrollColumnPanes.map((pane, index) => {
                   const isDragging = activeArrangeDrag?.paneId === pane.id;
@@ -859,10 +890,7 @@ function PreviewWorkspaceViewImpl() {
                     key={`pinned-right-row-split-${index}`}
                     type="button"
                     className="preview-workspace__splitter preview-workspace__splitter--row"
-                    style={{
-                      gridRow: `${(index * 2) + 2}`,
-                      gridColumn: `1 / 2`,
-                    }}
+                    style={cssVars(['--splitter-grid-row', `${(index * 2) + 2}`], ['--splitter-grid-column', '1 / 2'])}
                     onPointerDown={(event) => startRowResize(index, 'pinned', event)}
                     aria-label={`Resize row ${index + 1}`}
                   />
@@ -880,9 +908,7 @@ function PreviewWorkspaceViewImpl() {
               <div
                 className="preview-workspace__scroll-column"
                 ref={pinnedScrollColumnRef}
-                style={{
-                  gridTemplateRows: buildGridTrackTemplate(effectivePinnedRowFractions, SPLITTER_SIZE),
-                }}
+                style={cssVars(['--grid-rows', buildGridTrackTemplate(effectivePinnedRowFractions, SPLITTER_SIZE)])}
               >
                 {scrollColumnPanes.map((pane, index) => {
                   const isDragging = activeArrangeDrag?.paneId === pane.id;
@@ -907,10 +933,7 @@ function PreviewWorkspaceViewImpl() {
                     key={`pinned-left-row-split-${index}`}
                     type="button"
                     className="preview-workspace__splitter preview-workspace__splitter--row"
-                    style={{
-                      gridRow: `${(index * 2) + 2}`,
-                      gridColumn: `1 / 2`,
-                    }}
+                    style={cssVars(['--splitter-grid-row', `${(index * 2) + 2}`], ['--splitter-grid-column', '1 / 2'])}
                     onPointerDown={(event) => startRowResize(index, 'pinned', event)}
                     aria-label={`Resize row ${index + 1}`}
                   />
@@ -922,10 +945,7 @@ function PreviewWorkspaceViewImpl() {
           <button
             type="button"
             className="preview-workspace__splitter preview-workspace__splitter--column"
-            style={{
-              gridColumn: '2',
-              gridRow: '1 / 2',
-            }}
+            style={cssVars(['--splitter-grid-column', '2'], ['--splitter-grid-row', '1 / 2'])}
             onPointerDown={(event) => startColumnResize(0, event)}
             aria-label="Resize column 1"
           />
@@ -943,15 +963,11 @@ function PreviewWorkspaceViewImpl() {
               activeArrangeDrag?.intent === 'pin-left' && 'preview-workspace__panes--pin-left-target',
               activeArrangeDrag?.intent === 'pin-right' && 'preview-workspace__panes--pin-right-target',
             )}
-            style={{
-              gridTemplateColumns: buildGridTrackTemplate(effectiveColumnFractions, SPLITTER_SIZE),
-              gridTemplateRows: buildGridTrackTemplate(effectiveRowFractions, SPLITTER_SIZE),
-              // Keep track sizing deterministic during loading/fallback transitions.
-              // A fixed computed grid height prevents intrinsic pane content from temporarily
-              // expanding rows beyond the persisted fractions.
-              height: `${minimumGridHeightPx}px`,
-              minHeight: `${minimumGridHeightPx}px`,
-            }}
+            style={cssVars(
+              ['--grid-columns', buildGridTrackTemplate(effectiveColumnFractions, SPLITTER_SIZE)],
+              ['--grid-rows', buildGridTrackTemplate(effectiveRowFractions, SPLITTER_SIZE)],
+              ['--grid-min-height', `${minimumGridHeightPx}px`],
+            )}
           >
             {panes.map((pane, index) => {
               const isDragging = activeArrangeDrag?.paneId === pane.id;
@@ -978,10 +994,7 @@ function PreviewWorkspaceViewImpl() {
                 key={`column-split-${index}`}
                 type="button"
                 className="preview-workspace__splitter preview-workspace__splitter--column"
-                style={{
-                  gridColumn: `${(index * 2) + 2}`,
-                  gridRow: `1 / ${rowLineEnd}`,
-                }}
+                style={cssVars(['--splitter-grid-column', `${(index * 2) + 2}`], ['--splitter-grid-row', `1 / ${rowLineEnd}`])}
                 onPointerDown={(event) => startColumnResize(index, event)}
                 aria-label={`Resize column ${index + 1}`}
               />
@@ -992,10 +1005,7 @@ function PreviewWorkspaceViewImpl() {
                 key={`row-split-${index}`}
                 type="button"
                 className="preview-workspace__splitter preview-workspace__splitter--row"
-                style={{
-                  gridRow: `${(index * 2) + 2}`,
-                  gridColumn: `1 / ${columnLineEnd}`,
-                }}
+                style={cssVars(['--splitter-grid-row', `${(index * 2) + 2}`], ['--splitter-grid-column', `1 / ${columnLineEnd}`])}
                 onPointerDown={(event) => startRowResize(index, 'normal', event)}
                 aria-label={`Resize row ${index + 1}`}
               />
@@ -1026,20 +1036,14 @@ function PreviewWorkspaceViewImpl() {
                     'preview-workspace__minimap-marker',
                     marker.rowIndex === activeViewportRowIndex && 'preview-workspace__minimap-marker--active',
                   )}
-                  style={{
-                    top: `${marker.topPercent}%`,
-                    height: `${marker.heightPercent}%`,
-                  }}
+                  style={cssVars(['--marker-top', `${marker.topPercent}%`], ['--marker-height', `${marker.heightPercent}%`])}
                 />
               ))}
             </div>
             <div
               className="preview-workspace__minimap-viewport"
               data-testid="workspace-minimap-viewport"
-              style={{
-                top: `${minimapViewport.topPercent}%`,
-                height: `${minimapViewport.heightPercent}%`,
-              }}
+              style={cssVars(['--viewport-top', `${minimapViewport.topPercent}%`], ['--viewport-height', `${minimapViewport.heightPercent}%`])}
             />
           </div>
         </aside>

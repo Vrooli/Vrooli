@@ -869,55 +869,28 @@ func TestExtractPreviewPath(t *testing.T) {
 	}
 }
 
-func TestSanitizeScenarioIdentifier(t *testing.T) {
-	testCases := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{
-			name:     "already clean",
-			input:    "test-scenario",
-			expected: "test-scenario",
-		},
-		{
-			name:     "uppercase to lowercase",
-			input:    "Test-Scenario",
-			expected: "test-scenario",
-		},
-		{
-			name:     "spaces to hyphens",
-			input:    "test scenario",
-			expected: "test-scenario",
-		},
-		{
-			name:     "special characters removed",
-			input:    "test@scenario!",
-			expected: "test-scenario",
-		},
-		{
-			name:     "multiple hyphens collapsed",
-			input:    "test---scenario",
-			expected: "test-scenario",
-		},
-		{
-			name:     "empty string",
-			input:    "",
-			expected: "scenario",
-		},
+func TestScreenshotPreviewCommandKeepsReporterDataLiteral(t *testing.T) {
+	command := screenshotPreviewCommand("example", "/orders?q=Rock'n'Roll&sort=$(tag)#tab")
+	want := `capture_dir=$(mktemp -d) && vrooli browser screenshot --scenario example --path '/orders?q=Rock'\''n'\''Roll&sort=$(tag)#tab' --out "$capture_dir/preview.png"`
+	if command != want {
+		t.Errorf("unexpected command %q", command)
 	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			result := sanitizeScenarioIdentifier(tc.input)
-			if result != tc.expected {
-				t.Errorf("Expected %q, got %q", tc.expected, result)
-			}
-		})
+	for input, want := range map[string]string{
+		"/apps/app/proxy?view=compact#/login": "/?view=compact#/login",
+		"/apps/app/proxying":                  "/apps/app/proxying",
+		"/a%2Fb?q=hello+world#detail":         "/a%2Fb?q=hello+world#detail",
+		"/apps/app/proxy//other":              "",
+	} {
+		if got := extractPreviewPath(input); got != want {
+			t.Errorf("extractPreviewPath(%q) = %q, want %q", input, got, want)
+		}
+	}
+	if normalizePreviewURL("https://user:secret@sample.test/") != "" {
+		t.Fatal("report accepted credentials")
 	}
 }
 
-func TestBuildIssueDescriptionKeepsBASCaptureCommandBoundToPreviewRoute(t *testing.T) {
+func TestBuildIssueDescriptionKeepsManagedCaptureCommandBoundToPreviewRoute(t *testing.T) {
 	description := buildIssueDescription(
 		"Example app",
 		"test-app",
@@ -934,7 +907,7 @@ func TestBuildIssueDescriptionKeepsBASCaptureCommandBoundToPreviewRoute(t *testi
 		nil, "", "", "",
 		t.TempDir(),
 	)
-	want := `browser-automation-studio capture --url "scenario=test-app,path=/settings?tab=security" --capture screenshot --out /tmp/test-app-validation`
+	want := `capture_dir=$(mktemp -d) && vrooli browser screenshot --scenario test-app --path '/settings?tab=security' --out "$capture_dir/preview.png"`
 	if !strings.Contains(description, want) {
 		t.Fatalf("generated issue instructions do not preserve the exact preview target and validation output path; missing %q", want)
 	}

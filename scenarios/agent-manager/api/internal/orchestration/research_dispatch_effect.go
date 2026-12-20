@@ -25,13 +25,14 @@ const (
 
 type researchDispatchStartKey struct{}
 
-// ResearchDispatchGoalReceipt is evidence from the owned run and its native
+// ResearchDispatchGoalReceipt is evidence from the owned run and its goal
 // receiver. It describes no successful launch until the exact goal is observed.
 type ResearchDispatchGoalReceipt struct {
 	ResearchDispatchRequest
 	RunID          uuid.UUID `json:"run_id"`
 	SessionID      string    `json:"session_id"`
 	ThreadID       string    `json:"thread_id"`
+	GoalDelivery   string    `json:"goal_delivery,omitempty"`
 	GoalVerifiedAt time.Time `json:"goal_verified_at"`
 	AcceptedAt     time.Time `json:"accepted_at"`
 }
@@ -41,7 +42,7 @@ type ResearchDispatchGoalReceipt struct {
 // current authorization, provider policy and health gates.
 func (o *Orchestrator) ResearchDispatchEffectReady(ctx context.Context, cfg ResearchDispatchConfig) error {
 	if o == nil || o.profiles == nil || o.tasks == nil || o.runs == nil || o.events == nil ||
-		o.dispatcher == nil || o.interactiveSessions == nil || o.runners == nil || len(o.identitySecret) == 0 {
+		o.dispatcher == nil || o.runners == nil || len(o.identitySecret) == 0 {
 		return errors.New("managed research runtime is unavailable")
 	}
 	if _, ok := o.idempotency.(repository.ResearchDispatchReservationRepository); !ok {
@@ -51,6 +52,25 @@ func (o *Orchestrator) ResearchDispatchEffectReady(ctx context.Context, cfg Rese
 	if err != nil || profile == nil || profile.ID == uuid.Nil || profile.OwnerScenario != "research-desk" ||
 		!slices.Contains(profile.IdentityScopeCeiling(), researchDispatchScope) {
 		return errors.New("managed research requires a fixed Research Desk orchestration profile")
+	}
+	if cfg.Runner == "opencode" {
+		if !GoalLoopEnabled(o.runLevers()) {
+			return errors.New("managed OpenCode requires the engine goal loop")
+		}
+		if _, err := o.runners.Get(domain.RunnerTypeOpenCode); err != nil {
+			return err
+		}
+		config, _, err := o.resolveRunConfig(ctx, CreateRunRequest{AgentProfileID: &profile.ID, PreferredRunner: cfg.Runner, ExecutionMode: domain.ExecutionModeCodecPipe})
+		if err != nil {
+			return err
+		}
+		if config == nil || config.RunnerType != domain.RunnerTypeOpenCode {
+			return errors.New("managed research profile has no eligible OpenCode configuration")
+		}
+		return nil
+	}
+	if cfg.Runner != "" || o.interactiveSessions == nil {
+		return errors.New("native research runtime unavailable")
 	}
 	selected, err := o.runners.Get(domain.RunnerTypeCodex)
 	if err != nil {
@@ -100,6 +120,9 @@ func (o *Orchestrator) DispatchResearchCommission(ctx context.Context, cfg Resea
 	if err := AuthorizeResearchDispatchCaller(ctx, o.now()); err != nil {
 		return empty, err
 	}
+	if cfg.Runner != request.Runner {
+		return empty, errors.New("research runner differs from approved route")
+	}
 	if err := o.ResearchDispatchEffectReady(ctx, cfg); err != nil {
 		return empty, err
 	}
@@ -134,8 +157,9 @@ func (o *Orchestrator) DispatchResearchCommission(ctx context.Context, cfg Resea
 			return err
 		}
 		if current.Task.ID != plan.Task.ID || !current.AcceptedAt.Equal(plan.AcceptedAt) ||
-			!plan.Approval.ExpiresAt.After(o.now()) {
-			return errors.New("managed research dispatch admission changed before native launch")
+			!plan.Approval.ExpiresAt.After(o.now()) ||
+			(plan.Run.researchDeadline != nil && !plan.Run.researchDeadline.After(o.now())) {
+			return errors.New("managed research dispatch admission changed before launch")
 		}
 		return nil
 	}
@@ -203,16 +227,35 @@ func (o *Orchestrator) readResearchDispatchGoal(ctx context.Context, plan Resear
 	}
 	if run == nil || run.ID != runID || run.TaskID != plan.Task.ID || run.IdempotencyKey != plan.Run.IdempotencyKey ||
 		run.AgentProfileID == nil || plan.Run.AgentProfileID == nil || *run.AgentProfileID != *plan.Run.AgentProfileID ||
-		run.OwnerSubject != plan.Approval.OwnerSubject || run.ExecutionMode.Normalized() != domain.ExecutionModeInteractive ||
-		run.CharterPath != plan.Run.CharterPath || run.ResolvedConfig == nil || run.ResolvedConfig.RunnerType != domain.RunnerTypeCodex ||
+		run.OwnerSubject != plan.Approval.OwnerSubject || run.ExecutionMode.Normalized() != plan.Run.ExecutionMode ||
+		run.CharterPath != plan.Run.CharterPath || run.ResolvedConfig == nil || string(run.ResolvedConfig.RunnerType) != plan.Run.PreferredRunner ||
 		run.ResolvedConfig.Until != plan.Run.Until || run.ResolvedConfig.Admission == nil ||
 		run.ResolvedConfig.Admission.CreateCaller == nil || *run.ResolvedConfig.Admission.CreateCaller != *researchDispatchRunCaller(plan.Approval) {
 		return nil, errors.New("managed research run does not retain this dispatch admission")
 	}
-	if run.Status.IsTerminal() {
+	engine := plan.Approval.Runner == "opencode"
+	// A codec process can finish between two polls, even between engine
+	// turns. Recover its original activation event, never infer a verdict.
+	completedTurn := engine && run.Status == domain.RunStatusComplete
+	if run.Status.IsTerminal() && !completedTurn {
 		return nil, fmt.Errorf("managed research run %s ended before verified live goal readback", run.ID)
 	}
-	if run.GoalDelivery != interactive.GoalDeliveryNativeVerified || run.SessionID == "" || run.WebConsoleSessionID == "" {
+	if engine {
+		deadline := researchDeadline(run)
+		if deadline == nil || plan.Run.researchDeadline == nil || !deadline.Equal(*plan.Run.researchDeadline) {
+			return nil, errors.New("managed research run lost its original allowance")
+		}
+		if completedTurn && run.SessionID == "" {
+			return nil, errors.New("completed engine turn has no verified session")
+		}
+		// The codec session ID comes from runner output. A queued run or generated run ID alone is insufficient.
+		if !goalLoopApplies(run, GoalLoopEnabled(o.runLevers())) {
+			return nil, errors.New("managed engine goal unavailable")
+		}
+		if (!completedTurn && run.Status != domain.RunStatusRunning) || run.SessionID == "" {
+			return nil, nil
+		}
+	} else if run.GoalDelivery != interactive.GoalDeliveryNativeVerified || run.SessionID == "" || run.WebConsoleSessionID == "" {
 		return nil, nil
 	}
 	events, err := o.GetRunEvents(ctx, run.ID, event.GetOptions{EventTypes: []domain.RunEventType{domain.EventTypeGoalStatusChanged}, Limit: 100})
@@ -224,6 +267,13 @@ func (o *Orchestrator) readResearchDispatchGoal(ctx context.Context, plan Resear
 		if !ok || observed.RunID != run.ID || observed.Timestamp.Before(plan.AcceptedAt) ||
 			marker.Objective != plan.Run.Until || marker.Status != "active" {
 			continue
+		}
+		if engine {
+			if marker.LastReason != "engine session "+run.SessionID {
+				continue
+			}
+			return &ResearchDispatchGoalReceipt{ResearchDispatchRequest: plan.Approval.ResearchDispatchRequest,
+				GoalDelivery: interactive.GoalDeliveryPromptCarried, RunID: run.ID, SessionID: run.SessionID, AcceptedAt: plan.AcceptedAt, GoalVerifiedAt: observed.Timestamp.UTC()}, nil
 		}
 		if _, err := o.verifyInteractiveSessionOwner(ctx, run); err != nil {
 			return nil, err

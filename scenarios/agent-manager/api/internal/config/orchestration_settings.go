@@ -22,7 +22,17 @@ type OrchestrationSettings struct {
 	OperationApprovals OperationApprovalSettings  `json:"operationApprovals"`
 	HealthDetection    HealthDetectionSettings    `json:"healthDetection"`
 	ProcessTermination ProcessTerminationSettings `json:"processTermination"`
+	GoalLoop           GoalLoopSettings           `json:"goalLoop"`
 }
+
+// GoalLoopSettings expose the engine goal loop through the live orchestration
+// settings store, so it can be turned on and bounded without a redeploy. The
+// loop is the non-interactive mimic of a harness `/goal`: after each settled
+// turn it reads the run's own GOAL-STATUS line and, on `continue`, restates the
+// completion contract and runs another turn. It drives only codec-pipe runs that
+// carry a completion contract (`until`); interactive runs keep their native goal.
+// Design: .vrooli/work/engine-goal-loop/README.md.
+type GoalLoopSettings = GoalLoopLevers
 
 // UsagePaceSettings keeps the operator-selected pace separate from the
 // configured baseline concurrency. RunExecution.MaxConcurrentRuns is the
@@ -43,6 +53,21 @@ type OperationApprovalSettings struct {
 	EffortDelivery       bool                 `json:"effortDelivery"`
 	EffortMetadata       bool                 `json:"effortMetadata"`
 	TemporaryBypassUntil map[string]time.Time `json:"temporaryBypassUntil,omitempty"`
+	// MaxBypassMinutes is the ceiling for one temporary approval bypass, in
+	// minutes. 0 uses MaxTemporaryOperationApprovalBypass. It is a live lever:
+	// the ceiling is part of the settings, not a compiled constant, so an
+	// operator can widen a repair window without a rebuild.
+	MaxBypassMinutes int `json:"maxBypassMinutes,omitempty"`
+}
+
+// MaxBypassDuration is the effective ceiling for one temporary approval bypass:
+// the configured MaxBypassMinutes, or MaxTemporaryOperationApprovalBypass when
+// it is unset.
+func (s OperationApprovalSettings) MaxBypassDuration() time.Duration {
+	if s.MaxBypassMinutes > 0 {
+		return time.Duration(s.MaxBypassMinutes) * time.Minute
+	}
+	return MaxTemporaryOperationApprovalBypass
 }
 
 // RequiresApproval returns the configured state for an explicitly supported
@@ -89,12 +114,19 @@ func (s OperationApprovalSettings) baseRequiresApproval(operation string) (bool,
 	}
 }
 
-// MaxTemporaryOperationApprovalBypass bounds the time an operator can
-// suspend an additional verified-agent approval requirement.
-const MaxTemporaryOperationApprovalBypass = 24 * time.Hour
+// MaxTemporaryOperationApprovalBypass bounds the time an operator can suspend
+// an additional verified-agent approval requirement. It is a safety bound, not a
+// policy: a repair window (for example two weeks) is a legitimate reason to
+// suspend, but the override is never permanent and always expires.
+const MaxTemporaryOperationApprovalBypass = 30 * 24 * time.Hour
+
+// maxBypassMinutesCeiling bounds the configured ceiling itself: an override may
+// widen a repair window but cannot make a bypass effectively permanent.
+const maxBypassMinutesCeiling = 366 * 24 * 60
 
 // SetTemporaryBypass records or clears one supported operation's expiry.
-// A zero duration clears the override; positive durations are capped at 24h.
+// A zero duration clears the override; positive durations are capped at
+// MaxTemporaryOperationApprovalBypass.
 func (s *OperationApprovalSettings) SetTemporaryBypass(operation string, now time.Time, duration time.Duration) error {
 	if s == nil {
 		return NewInvalid("operation", "operation approval settings are unavailable", nil)
@@ -102,8 +134,8 @@ func (s *OperationApprovalSettings) SetTemporaryBypass(operation string, now tim
 	if _, known := s.baseRequiresApproval(operation); !known {
 		return NewInvalid("operation", fmt.Sprintf("unsupported operation %q", operation), nil)
 	}
-	if duration < 0 || duration > MaxTemporaryOperationApprovalBypass {
-		return NewInvalid("duration", fmt.Sprintf("must be between 0 and %s", MaxTemporaryOperationApprovalBypass), nil)
+	if duration < 0 || duration > s.MaxBypassDuration() {
+		return NewInvalid("duration", fmt.Sprintf("must be between 0 and %s", s.MaxBypassDuration()), nil)
 	}
 	if duration == 0 {
 		delete(s.TemporaryBypassUntil, operation)
@@ -249,6 +281,11 @@ func DefaultOrchestrationSettings() OrchestrationSettings {
 			OrphanGracePeriodSeconds: 600,
 			TerminationMaxRetries:    3,
 		},
+		GoalLoop: GoalLoopSettings{
+			Enabled:               false,
+			MaxTurns:              40,
+			MaxConsecutiveUnknown: 2,
+		},
 	}
 }
 
@@ -268,6 +305,9 @@ func (s *OrchestrationSettings) Validate() error {
 	if err := s.RunExecution.validate(); err != nil {
 		return wrapConfigSection("runExecution", err)
 	}
+	if s.OperationApprovals.MaxBypassMinutes < 0 || s.OperationApprovals.MaxBypassMinutes > maxBypassMinutesCeiling {
+		return wrapConfigSection("operationApprovals", NewInvalid("maxBypassMinutes", fmt.Sprintf("must be between 0 and %d", maxBypassMinutesCeiling), nil))
+	}
 	for operation, until := range s.OperationApprovals.TemporaryBypassUntil {
 		if _, known := s.OperationApprovals.baseRequiresApproval(operation); !known {
 			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("unsupported operation %q", operation), nil))
@@ -275,8 +315,8 @@ func (s *OrchestrationSettings) Validate() error {
 		if until.IsZero() {
 			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("expiry for %q must be a non-zero instant", operation), nil))
 		}
-		if time.Until(until) > MaxTemporaryOperationApprovalBypass {
-			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("expiry for %q exceeds the 24-hour maximum", operation), nil))
+		if time.Until(until) > s.OperationApprovals.MaxBypassDuration() {
+			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("expiry for %q exceeds the %s maximum", operation, s.OperationApprovals.MaxBypassDuration()), nil))
 		}
 	}
 	if s.UsagePace.BaseMaxConcurrentRuns < 1 || s.UsagePace.BaseMaxConcurrentRuns > 9999 {
@@ -305,6 +345,9 @@ func (s *OrchestrationSettings) Validate() error {
 	}
 	if err := s.ProcessTermination.validate(); err != nil {
 		return wrapConfigSection("processTermination", err)
+	}
+	if err := s.GoalLoop.Validate(); err != nil {
+		return wrapConfigSection("goalLoop", err)
 	}
 
 	// Cross-field: heartbeat must fire before stale detection kicks in.

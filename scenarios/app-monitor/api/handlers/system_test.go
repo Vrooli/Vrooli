@@ -400,6 +400,33 @@ func TestResourceStatusToMap(t *testing.T) {
 			t.Errorf("Expected status 'error', got %v", got)
 		}
 	})
+
+	t.Run("StatusCodeError", func(t *testing.T) {
+		rs := &cliv1.ResourceStatus{
+			Resource:   &cliv1.Resource{Name: "broken", Registered: true, Enabled: true},
+			StatusCode: "command_error",
+		}
+		if got := resourceStatusToMap(rs)["status"]; got != "error" {
+			t.Errorf("Expected status 'error', got %v", got)
+		}
+	})
+
+	t.Run("MessageError", func(t *testing.T) {
+		rs := &cliv1.ResourceStatus{
+			Resource: &cliv1.Resource{Name: "broken", Registered: true, Enabled: true},
+			Message:  "failed to inspect resource",
+		}
+		if got := resourceStatusToMap(rs)["status"]; got != "error" {
+			t.Errorf("Expected status 'error', got %v", got)
+		}
+	})
+
+	t.Run("MissingStatusFieldsDefaultOffline", func(t *testing.T) {
+		rs := &cliv1.ResourceStatus{Resource: &cliv1.Resource{Name: "unknown", Registered: true}}
+		if got := resourceStatusToMap(rs)["status"]; got != "offline" {
+			t.Errorf("Expected status 'offline', got %v", got)
+		}
+	})
 }
 
 func TestBuildSummaryFromMap(t *testing.T) {

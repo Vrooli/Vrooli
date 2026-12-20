@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"agent-manager/internal/adapters/runner"
@@ -146,7 +145,7 @@ func TestOpenCodeV2_DecodeCapturedStream(t *testing.T) {
 	c := NewOpenCodeForTestWithCapabilities(opencodeversion.FromMajor(2))
 	events := decodeLines(t, c, uuid.New(), lines)
 	messages := eventsOfType[*domain.MessageEventData](events)
-	if len(messages) != 1 || !strings.Contains(messages[0].Content, "ok") {
+	if len(messages) != 2 || !messages[1].EvidenceOnly || domain.ResolveRunResult(events, true, 0, "completed").FinalOutput != `{"ok"}` {
 		t.Fatalf("messages = %#v", messages)
 	}
 	usages := eventsOfType[*domain.UsageEventData](events)
