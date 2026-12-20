@@ -43,6 +43,40 @@ func TestReconcileWorksIndexRemovesDeletedWork(t *testing.T) {
 	}
 }
 
+func TestSyncOneResyncsOnEntryChange(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("VROOLI_RUNTIME_HOME", home)
+	root := filepath.Join(home, "data", "vrooli", "web-studio", "works")
+	dir := filepath.Join(root, "w1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<h1>hi</h1>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hash, err := hashDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := &worksIndex{Works: map[string]worksIndexEntry{"w1": {WorkID: "wk", Label: "v1", Hash: hash, Entry: "index.html"}}}
+	row, err := syncOne(root, "w1", idx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row["result"] != "unchanged" {
+		t.Fatalf("same content + same entry should be unchanged, got %v", row["result"])
+	}
+	// Same bytes, different declared entry ⇒ a new presentation ⇒ re-sync.
+	idx.Works["w1"] = worksIndexEntry{WorkID: "wk", Label: "v1", Hash: hash, Entry: "elsewhere.html"}
+	row, err = syncOne(root, "w1", idx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row["result"] != "would-sync" {
+		t.Fatalf("entry change should re-sync, got %v", row["result"])
+	}
+}
+
 func TestReconcileWorksIndexKeepSource(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("VROOLI_RUNTIME_HOME", home)

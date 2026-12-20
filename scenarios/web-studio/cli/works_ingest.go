@@ -36,6 +36,7 @@ type worksIndexEntry struct {
 	WorkID string `json:"workId"`
 	Label  string `json:"label"`
 	Hash   string `json:"hash"`
+	Entry  string `json:"entry,omitempty"`
 }
 
 type worksIndex struct {
@@ -239,7 +240,9 @@ func syncOne(root, id string, idx *worksIndex, dryRun bool) (map[string]any, err
 	}
 	prev := idx.Works[id]
 	row := map[string]any{"work": id, "entry": entry, "media": media, "hash": hash, "workId": prev.WorkID, "label": prev.Label}
-	if prev.WorkID != "" && prev.Hash == hash {
+	// A change in the declared entry (work.json "entry", or adding/removing index.html) is a change even
+	// when the file bytes are identical — it is a new presentation of the same source.
+	if prev.WorkID != "" && prev.Hash == hash && prev.Entry == entry {
 		row["result"] = "unchanged"
 		return row, nil
 	}
@@ -265,7 +268,7 @@ func syncOne(root, id string, idx *worksIndex, dryRun bool) (map[string]any, err
 	}
 	workID, _ := out.Work["id"].(string)
 	label, _ := out.Version["label"].(string)
-	idx.Works[id] = worksIndexEntry{WorkID: workID, Label: label, Hash: hash}
+	idx.Works[id] = worksIndexEntry{WorkID: workID, Label: label, Hash: hash, Entry: entry}
 	row["result"] = "synced"
 	row["workId"] = workID
 	row["label"] = label

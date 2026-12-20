@@ -219,7 +219,21 @@
    "label": "v1",
    "notes": "Account, sign-in, error and plans previews; two directions with available and returning states.",
    "path": "{{home}}/.vrooli/work/account-experience/mockups",
-   "entry": "index.html"
+   "entry": "index.html",
+   "extraVersions": [
+    {
+     "label": "baseline-home",
+     "notes": "Today: workspace home, captured from the running app.",
+     "path": "{{home}}/.vrooli/work/account-experience/baseline/workspace-home-390.png",
+     "entry": ""
+    },
+    {
+     "label": "baseline-model",
+     "notes": "Today: workspace model view, captured from the running app.",
+     "path": "{{home}}/.vrooli/work/account-experience/baseline/workspace-model-390.png",
+     "entry": ""
+    }
+   ]
   },
   {
    "title": "Device Control — living hero",
@@ -242,6 +256,17 @@
    "notes": "Direction B: playable hero motion study.",
    "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
    "entry": "start-b-playable-hero.html"
+  },
+  {
+   "title": "Device Control — today (baseline)",
+   "target": "device-control",
+   "projectId": "device-control",
+   "artifact": "html",
+   "scope": "page set",
+   "label": "v1",
+   "notes": "Today: the running Device Control app, captured before the hero redesign.",
+   "path": "{{home}}/.vrooli/work/device-control-motion/cap-home/page",
+   "entry": "desktop-light.html"
   }
  ]
 }
