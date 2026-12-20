@@ -18,7 +18,7 @@ import (
 // request rather than reaching primary storage.
 func (s *Service) PinnedTestModeMiddleware(next http.Handler) http.Handler {
 	if !enabled() {
-		return next
+		return apihttp.TestModeMiddleware(next)
 	}
 	return apihttp.TestModeMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !database.IsTestMode(r.Context()) {
@@ -40,7 +40,10 @@ func (s *Service) pinRequestContext(ctx context.Context) (context.Context, error
 	}
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
-	leaseID := s.db.ActiveLeaseID()
+	leaseID := database.TestLeaseID(ctx)
+	if leaseID == "" {
+		leaseID = s.db.ActiveLeaseID()
+	}
 	ctx, err := s.db.PinTestPool(ctx, leaseID)
 	if err != nil {
 		return nil, err

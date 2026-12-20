@@ -53,9 +53,35 @@ const (
 	WorkServiceCreateWorkItemProcedure = "/vrooli.personal_planner.v1.work.WorkService/CreateWorkItem"
 	// WorkServiceGetWorkItemProcedure is the fully-qualified name of the WorkService's GetWorkItem RPC.
 	WorkServiceGetWorkItemProcedure = "/vrooli.personal_planner.v1.work.WorkService/GetWorkItem"
-	// WorkServiceGetTodayPlanProcedure is the fully-qualified name of the WorkService's GetTodayPlan
+	// WorkServiceCaptureWorkProcedure is the fully-qualified name of the WorkService's CaptureWork RPC.
+	WorkServiceCaptureWorkProcedure = "/vrooli.personal_planner.v1.work.WorkService/CaptureWork"
+	// WorkServiceUpdateWorkItemProcedure is the fully-qualified name of the WorkService's
+	// UpdateWorkItem RPC.
+	WorkServiceUpdateWorkItemProcedure = "/vrooli.personal_planner.v1.work.WorkService/UpdateWorkItem"
+	// WorkServiceSetWorkEstimateProcedure is the fully-qualified name of the WorkService's
+	// SetWorkEstimate RPC.
+	WorkServiceSetWorkEstimateProcedure = "/vrooli.personal_planner.v1.work.WorkService/SetWorkEstimate"
+	// WorkServiceCompleteWorkProcedure is the fully-qualified name of the WorkService's CompleteWork
 	// RPC.
-	WorkServiceGetTodayPlanProcedure = "/vrooli.personal_planner.v1.work.WorkService/GetTodayPlan"
+	WorkServiceCompleteWorkProcedure = "/vrooli.personal_planner.v1.work.WorkService/CompleteWork"
+	// WorkServiceReopenWorkProcedure is the fully-qualified name of the WorkService's ReopenWork RPC.
+	WorkServiceReopenWorkProcedure = "/vrooli.personal_planner.v1.work.WorkService/ReopenWork"
+	// WorkServiceSnoozeWorkProcedure is the fully-qualified name of the WorkService's SnoozeWork RPC.
+	WorkServiceSnoozeWorkProcedure = "/vrooli.personal_planner.v1.work.WorkService/SnoozeWork"
+	// WorkServiceDropWorkProcedure is the fully-qualified name of the WorkService's DropWork RPC.
+	WorkServiceDropWorkProcedure = "/vrooli.personal_planner.v1.work.WorkService/DropWork"
+	// WorkServiceUndoWorkCommandProcedure is the fully-qualified name of the WorkService's
+	// UndoWorkCommand RPC.
+	WorkServiceUndoWorkCommandProcedure = "/vrooli.personal_planner.v1.work.WorkService/UndoWorkCommand"
+	// WorkServiceReplaceWorkStepsProcedure is the fully-qualified name of the WorkService's
+	// ReplaceWorkSteps RPC.
+	WorkServiceReplaceWorkStepsProcedure = "/vrooli.personal_planner.v1.work.WorkService/ReplaceWorkSteps"
+	// WorkServiceSetWorkStepDoneProcedure is the fully-qualified name of the WorkService's
+	// SetWorkStepDone RPC.
+	WorkServiceSetWorkStepDoneProcedure = "/vrooli.personal_planner.v1.work.WorkService/SetWorkStepDone"
+	// WorkServiceListWorkHistoryProcedure is the fully-qualified name of the WorkService's
+	// ListWorkHistory RPC.
+	WorkServiceListWorkHistoryProcedure = "/vrooli.personal_planner.v1.work.WorkService/ListWorkHistory"
 )
 
 // WorkServiceClient is a client for the vrooli.personal_planner.v1.work.WorkService service.
@@ -67,7 +93,26 @@ type WorkServiceClient interface {
 	ListWorkItems(context.Context, *connect.Request[work.ListWorkItemsRequest]) (*connect.Response[work.ListWorkItemsResponse], error)
 	CreateWorkItem(context.Context, *connect.Request[work.CreateWorkItemRequest]) (*connect.Response[work.CreateWorkItemResponse], error)
 	GetWorkItem(context.Context, *connect.Request[work.GetWorkItemRequest]) (*connect.Response[work.GetWorkItemResponse], error)
-	GetTodayPlan(context.Context, *connect.Request[work.GetTodayPlanRequest]) (*connect.Response[work.GetTodayPlanResponse], error)
+	// Captures work and, when a day is given, reserves it in one transaction.
+	CaptureWork(context.Context, *connect.Request[work.CaptureWorkRequest]) (*connect.Response[work.CaptureWorkResponse], error)
+	// Edits owner-managed fields. Source-managed work is read-only.
+	UpdateWorkItem(context.Context, *connect.Request[work.UpdateWorkItemRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	SetWorkEstimate(context.Context, *connect.Request[work.SetWorkEstimateRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	CompleteWork(context.Context, *connect.Request[work.CompleteWorkRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	// Reverses the latest completion: status, remaining effort and the
+	// milestones that completion closed (when unchanged since).
+	ReopenWork(context.Context, *connect.Request[work.ReopenWorkRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	// Moves work to a later day (date-only on that day) or to Someday.
+	SnoozeWork(context.Context, *connect.Request[work.SnoozeWorkRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	// Lets work go: cancelled, kept in history, future reservations released.
+	DropWork(context.Context, *connect.Request[work.DropWorkRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	// Reverses one command by the undo token it returned, while the work item
+	// is unchanged since that command.
+	UndoWorkCommand(context.Context, *connect.Request[work.UndoWorkCommandRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	ReplaceWorkSteps(context.Context, *connect.Request[work.ReplaceWorkStepsRequest]) (*connect.Response[work.WorkStepsResponse], error)
+	SetWorkStepDone(context.Context, *connect.Request[work.SetWorkStepDoneRequest]) (*connect.Response[work.WorkStepsResponse], error)
+	// One time-ordered read model over every recorded change to a work item.
+	ListWorkHistory(context.Context, *connect.Request[work.ListWorkHistoryRequest]) (*connect.Response[work.ListWorkHistoryResponse], error)
 }
 
 // NewWorkServiceClient constructs a client for the vrooli.personal_planner.v1.work.WorkService
@@ -123,10 +168,70 @@ func NewWorkServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(workServiceMethods.ByName("GetWorkItem")),
 			connect.WithClientOptions(opts...),
 		),
-		getTodayPlan: connect.NewClient[work.GetTodayPlanRequest, work.GetTodayPlanResponse](
+		captureWork: connect.NewClient[work.CaptureWorkRequest, work.CaptureWorkResponse](
 			httpClient,
-			baseURL+WorkServiceGetTodayPlanProcedure,
-			connect.WithSchema(workServiceMethods.ByName("GetTodayPlan")),
+			baseURL+WorkServiceCaptureWorkProcedure,
+			connect.WithSchema(workServiceMethods.ByName("CaptureWork")),
+			connect.WithClientOptions(opts...),
+		),
+		updateWorkItem: connect.NewClient[work.UpdateWorkItemRequest, work.WorkCommandResponse](
+			httpClient,
+			baseURL+WorkServiceUpdateWorkItemProcedure,
+			connect.WithSchema(workServiceMethods.ByName("UpdateWorkItem")),
+			connect.WithClientOptions(opts...),
+		),
+		setWorkEstimate: connect.NewClient[work.SetWorkEstimateRequest, work.WorkCommandResponse](
+			httpClient,
+			baseURL+WorkServiceSetWorkEstimateProcedure,
+			connect.WithSchema(workServiceMethods.ByName("SetWorkEstimate")),
+			connect.WithClientOptions(opts...),
+		),
+		completeWork: connect.NewClient[work.CompleteWorkRequest, work.WorkCommandResponse](
+			httpClient,
+			baseURL+WorkServiceCompleteWorkProcedure,
+			connect.WithSchema(workServiceMethods.ByName("CompleteWork")),
+			connect.WithClientOptions(opts...),
+		),
+		reopenWork: connect.NewClient[work.ReopenWorkRequest, work.WorkCommandResponse](
+			httpClient,
+			baseURL+WorkServiceReopenWorkProcedure,
+			connect.WithSchema(workServiceMethods.ByName("ReopenWork")),
+			connect.WithClientOptions(opts...),
+		),
+		snoozeWork: connect.NewClient[work.SnoozeWorkRequest, work.WorkCommandResponse](
+			httpClient,
+			baseURL+WorkServiceSnoozeWorkProcedure,
+			connect.WithSchema(workServiceMethods.ByName("SnoozeWork")),
+			connect.WithClientOptions(opts...),
+		),
+		dropWork: connect.NewClient[work.DropWorkRequest, work.WorkCommandResponse](
+			httpClient,
+			baseURL+WorkServiceDropWorkProcedure,
+			connect.WithSchema(workServiceMethods.ByName("DropWork")),
+			connect.WithClientOptions(opts...),
+		),
+		undoWorkCommand: connect.NewClient[work.UndoWorkCommandRequest, work.WorkCommandResponse](
+			httpClient,
+			baseURL+WorkServiceUndoWorkCommandProcedure,
+			connect.WithSchema(workServiceMethods.ByName("UndoWorkCommand")),
+			connect.WithClientOptions(opts...),
+		),
+		replaceWorkSteps: connect.NewClient[work.ReplaceWorkStepsRequest, work.WorkStepsResponse](
+			httpClient,
+			baseURL+WorkServiceReplaceWorkStepsProcedure,
+			connect.WithSchema(workServiceMethods.ByName("ReplaceWorkSteps")),
+			connect.WithClientOptions(opts...),
+		),
+		setWorkStepDone: connect.NewClient[work.SetWorkStepDoneRequest, work.WorkStepsResponse](
+			httpClient,
+			baseURL+WorkServiceSetWorkStepDoneProcedure,
+			connect.WithSchema(workServiceMethods.ByName("SetWorkStepDone")),
+			connect.WithClientOptions(opts...),
+		),
+		listWorkHistory: connect.NewClient[work.ListWorkHistoryRequest, work.ListWorkHistoryResponse](
+			httpClient,
+			baseURL+WorkServiceListWorkHistoryProcedure,
+			connect.WithSchema(workServiceMethods.ByName("ListWorkHistory")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -141,7 +246,17 @@ type workServiceClient struct {
 	listWorkItems        *connect.Client[work.ListWorkItemsRequest, work.ListWorkItemsResponse]
 	createWorkItem       *connect.Client[work.CreateWorkItemRequest, work.CreateWorkItemResponse]
 	getWorkItem          *connect.Client[work.GetWorkItemRequest, work.GetWorkItemResponse]
-	getTodayPlan         *connect.Client[work.GetTodayPlanRequest, work.GetTodayPlanResponse]
+	captureWork          *connect.Client[work.CaptureWorkRequest, work.CaptureWorkResponse]
+	updateWorkItem       *connect.Client[work.UpdateWorkItemRequest, work.WorkCommandResponse]
+	setWorkEstimate      *connect.Client[work.SetWorkEstimateRequest, work.WorkCommandResponse]
+	completeWork         *connect.Client[work.CompleteWorkRequest, work.WorkCommandResponse]
+	reopenWork           *connect.Client[work.ReopenWorkRequest, work.WorkCommandResponse]
+	snoozeWork           *connect.Client[work.SnoozeWorkRequest, work.WorkCommandResponse]
+	dropWork             *connect.Client[work.DropWorkRequest, work.WorkCommandResponse]
+	undoWorkCommand      *connect.Client[work.UndoWorkCommandRequest, work.WorkCommandResponse]
+	replaceWorkSteps     *connect.Client[work.ReplaceWorkStepsRequest, work.WorkStepsResponse]
+	setWorkStepDone      *connect.Client[work.SetWorkStepDoneRequest, work.WorkStepsResponse]
+	listWorkHistory      *connect.Client[work.ListWorkHistoryRequest, work.ListWorkHistoryResponse]
 }
 
 // GetWorkPrerequisites calls vrooli.personal_planner.v1.work.WorkService.GetWorkPrerequisites.
@@ -179,9 +294,59 @@ func (c *workServiceClient) GetWorkItem(ctx context.Context, req *connect.Reques
 	return c.getWorkItem.CallUnary(ctx, req)
 }
 
-// GetTodayPlan calls vrooli.personal_planner.v1.work.WorkService.GetTodayPlan.
-func (c *workServiceClient) GetTodayPlan(ctx context.Context, req *connect.Request[work.GetTodayPlanRequest]) (*connect.Response[work.GetTodayPlanResponse], error) {
-	return c.getTodayPlan.CallUnary(ctx, req)
+// CaptureWork calls vrooli.personal_planner.v1.work.WorkService.CaptureWork.
+func (c *workServiceClient) CaptureWork(ctx context.Context, req *connect.Request[work.CaptureWorkRequest]) (*connect.Response[work.CaptureWorkResponse], error) {
+	return c.captureWork.CallUnary(ctx, req)
+}
+
+// UpdateWorkItem calls vrooli.personal_planner.v1.work.WorkService.UpdateWorkItem.
+func (c *workServiceClient) UpdateWorkItem(ctx context.Context, req *connect.Request[work.UpdateWorkItemRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return c.updateWorkItem.CallUnary(ctx, req)
+}
+
+// SetWorkEstimate calls vrooli.personal_planner.v1.work.WorkService.SetWorkEstimate.
+func (c *workServiceClient) SetWorkEstimate(ctx context.Context, req *connect.Request[work.SetWorkEstimateRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return c.setWorkEstimate.CallUnary(ctx, req)
+}
+
+// CompleteWork calls vrooli.personal_planner.v1.work.WorkService.CompleteWork.
+func (c *workServiceClient) CompleteWork(ctx context.Context, req *connect.Request[work.CompleteWorkRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return c.completeWork.CallUnary(ctx, req)
+}
+
+// ReopenWork calls vrooli.personal_planner.v1.work.WorkService.ReopenWork.
+func (c *workServiceClient) ReopenWork(ctx context.Context, req *connect.Request[work.ReopenWorkRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return c.reopenWork.CallUnary(ctx, req)
+}
+
+// SnoozeWork calls vrooli.personal_planner.v1.work.WorkService.SnoozeWork.
+func (c *workServiceClient) SnoozeWork(ctx context.Context, req *connect.Request[work.SnoozeWorkRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return c.snoozeWork.CallUnary(ctx, req)
+}
+
+// DropWork calls vrooli.personal_planner.v1.work.WorkService.DropWork.
+func (c *workServiceClient) DropWork(ctx context.Context, req *connect.Request[work.DropWorkRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return c.dropWork.CallUnary(ctx, req)
+}
+
+// UndoWorkCommand calls vrooli.personal_planner.v1.work.WorkService.UndoWorkCommand.
+func (c *workServiceClient) UndoWorkCommand(ctx context.Context, req *connect.Request[work.UndoWorkCommandRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return c.undoWorkCommand.CallUnary(ctx, req)
+}
+
+// ReplaceWorkSteps calls vrooli.personal_planner.v1.work.WorkService.ReplaceWorkSteps.
+func (c *workServiceClient) ReplaceWorkSteps(ctx context.Context, req *connect.Request[work.ReplaceWorkStepsRequest]) (*connect.Response[work.WorkStepsResponse], error) {
+	return c.replaceWorkSteps.CallUnary(ctx, req)
+}
+
+// SetWorkStepDone calls vrooli.personal_planner.v1.work.WorkService.SetWorkStepDone.
+func (c *workServiceClient) SetWorkStepDone(ctx context.Context, req *connect.Request[work.SetWorkStepDoneRequest]) (*connect.Response[work.WorkStepsResponse], error) {
+	return c.setWorkStepDone.CallUnary(ctx, req)
+}
+
+// ListWorkHistory calls vrooli.personal_planner.v1.work.WorkService.ListWorkHistory.
+func (c *workServiceClient) ListWorkHistory(ctx context.Context, req *connect.Request[work.ListWorkHistoryRequest]) (*connect.Response[work.ListWorkHistoryResponse], error) {
+	return c.listWorkHistory.CallUnary(ctx, req)
 }
 
 // WorkServiceHandler is an implementation of the vrooli.personal_planner.v1.work.WorkService
@@ -194,7 +359,26 @@ type WorkServiceHandler interface {
 	ListWorkItems(context.Context, *connect.Request[work.ListWorkItemsRequest]) (*connect.Response[work.ListWorkItemsResponse], error)
 	CreateWorkItem(context.Context, *connect.Request[work.CreateWorkItemRequest]) (*connect.Response[work.CreateWorkItemResponse], error)
 	GetWorkItem(context.Context, *connect.Request[work.GetWorkItemRequest]) (*connect.Response[work.GetWorkItemResponse], error)
-	GetTodayPlan(context.Context, *connect.Request[work.GetTodayPlanRequest]) (*connect.Response[work.GetTodayPlanResponse], error)
+	// Captures work and, when a day is given, reserves it in one transaction.
+	CaptureWork(context.Context, *connect.Request[work.CaptureWorkRequest]) (*connect.Response[work.CaptureWorkResponse], error)
+	// Edits owner-managed fields. Source-managed work is read-only.
+	UpdateWorkItem(context.Context, *connect.Request[work.UpdateWorkItemRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	SetWorkEstimate(context.Context, *connect.Request[work.SetWorkEstimateRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	CompleteWork(context.Context, *connect.Request[work.CompleteWorkRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	// Reverses the latest completion: status, remaining effort and the
+	// milestones that completion closed (when unchanged since).
+	ReopenWork(context.Context, *connect.Request[work.ReopenWorkRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	// Moves work to a later day (date-only on that day) or to Someday.
+	SnoozeWork(context.Context, *connect.Request[work.SnoozeWorkRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	// Lets work go: cancelled, kept in history, future reservations released.
+	DropWork(context.Context, *connect.Request[work.DropWorkRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	// Reverses one command by the undo token it returned, while the work item
+	// is unchanged since that command.
+	UndoWorkCommand(context.Context, *connect.Request[work.UndoWorkCommandRequest]) (*connect.Response[work.WorkCommandResponse], error)
+	ReplaceWorkSteps(context.Context, *connect.Request[work.ReplaceWorkStepsRequest]) (*connect.Response[work.WorkStepsResponse], error)
+	SetWorkStepDone(context.Context, *connect.Request[work.SetWorkStepDoneRequest]) (*connect.Response[work.WorkStepsResponse], error)
+	// One time-ordered read model over every recorded change to a work item.
+	ListWorkHistory(context.Context, *connect.Request[work.ListWorkHistoryRequest]) (*connect.Response[work.ListWorkHistoryResponse], error)
 }
 
 // NewWorkServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -246,10 +430,70 @@ func NewWorkServiceHandler(svc WorkServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(workServiceMethods.ByName("GetWorkItem")),
 		connect.WithHandlerOptions(opts...),
 	)
-	workServiceGetTodayPlanHandler := connect.NewUnaryHandler(
-		WorkServiceGetTodayPlanProcedure,
-		svc.GetTodayPlan,
-		connect.WithSchema(workServiceMethods.ByName("GetTodayPlan")),
+	workServiceCaptureWorkHandler := connect.NewUnaryHandler(
+		WorkServiceCaptureWorkProcedure,
+		svc.CaptureWork,
+		connect.WithSchema(workServiceMethods.ByName("CaptureWork")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceUpdateWorkItemHandler := connect.NewUnaryHandler(
+		WorkServiceUpdateWorkItemProcedure,
+		svc.UpdateWorkItem,
+		connect.WithSchema(workServiceMethods.ByName("UpdateWorkItem")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceSetWorkEstimateHandler := connect.NewUnaryHandler(
+		WorkServiceSetWorkEstimateProcedure,
+		svc.SetWorkEstimate,
+		connect.WithSchema(workServiceMethods.ByName("SetWorkEstimate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceCompleteWorkHandler := connect.NewUnaryHandler(
+		WorkServiceCompleteWorkProcedure,
+		svc.CompleteWork,
+		connect.WithSchema(workServiceMethods.ByName("CompleteWork")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceReopenWorkHandler := connect.NewUnaryHandler(
+		WorkServiceReopenWorkProcedure,
+		svc.ReopenWork,
+		connect.WithSchema(workServiceMethods.ByName("ReopenWork")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceSnoozeWorkHandler := connect.NewUnaryHandler(
+		WorkServiceSnoozeWorkProcedure,
+		svc.SnoozeWork,
+		connect.WithSchema(workServiceMethods.ByName("SnoozeWork")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceDropWorkHandler := connect.NewUnaryHandler(
+		WorkServiceDropWorkProcedure,
+		svc.DropWork,
+		connect.WithSchema(workServiceMethods.ByName("DropWork")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceUndoWorkCommandHandler := connect.NewUnaryHandler(
+		WorkServiceUndoWorkCommandProcedure,
+		svc.UndoWorkCommand,
+		connect.WithSchema(workServiceMethods.ByName("UndoWorkCommand")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceReplaceWorkStepsHandler := connect.NewUnaryHandler(
+		WorkServiceReplaceWorkStepsProcedure,
+		svc.ReplaceWorkSteps,
+		connect.WithSchema(workServiceMethods.ByName("ReplaceWorkSteps")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceSetWorkStepDoneHandler := connect.NewUnaryHandler(
+		WorkServiceSetWorkStepDoneProcedure,
+		svc.SetWorkStepDone,
+		connect.WithSchema(workServiceMethods.ByName("SetWorkStepDone")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceListWorkHistoryHandler := connect.NewUnaryHandler(
+		WorkServiceListWorkHistoryProcedure,
+		svc.ListWorkHistory,
+		connect.WithSchema(workServiceMethods.ByName("ListWorkHistory")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/vrooli.personal_planner.v1.work.WorkService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -268,8 +512,28 @@ func NewWorkServiceHandler(svc WorkServiceHandler, opts ...connect.HandlerOption
 			workServiceCreateWorkItemHandler.ServeHTTP(w, r)
 		case WorkServiceGetWorkItemProcedure:
 			workServiceGetWorkItemHandler.ServeHTTP(w, r)
-		case WorkServiceGetTodayPlanProcedure:
-			workServiceGetTodayPlanHandler.ServeHTTP(w, r)
+		case WorkServiceCaptureWorkProcedure:
+			workServiceCaptureWorkHandler.ServeHTTP(w, r)
+		case WorkServiceUpdateWorkItemProcedure:
+			workServiceUpdateWorkItemHandler.ServeHTTP(w, r)
+		case WorkServiceSetWorkEstimateProcedure:
+			workServiceSetWorkEstimateHandler.ServeHTTP(w, r)
+		case WorkServiceCompleteWorkProcedure:
+			workServiceCompleteWorkHandler.ServeHTTP(w, r)
+		case WorkServiceReopenWorkProcedure:
+			workServiceReopenWorkHandler.ServeHTTP(w, r)
+		case WorkServiceSnoozeWorkProcedure:
+			workServiceSnoozeWorkHandler.ServeHTTP(w, r)
+		case WorkServiceDropWorkProcedure:
+			workServiceDropWorkHandler.ServeHTTP(w, r)
+		case WorkServiceUndoWorkCommandProcedure:
+			workServiceUndoWorkCommandHandler.ServeHTTP(w, r)
+		case WorkServiceReplaceWorkStepsProcedure:
+			workServiceReplaceWorkStepsHandler.ServeHTTP(w, r)
+		case WorkServiceSetWorkStepDoneProcedure:
+			workServiceSetWorkStepDoneHandler.ServeHTTP(w, r)
+		case WorkServiceListWorkHistoryProcedure:
+			workServiceListWorkHistoryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -307,6 +571,46 @@ func (UnimplementedWorkServiceHandler) GetWorkItem(context.Context, *connect.Req
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.GetWorkItem is not implemented"))
 }
 
-func (UnimplementedWorkServiceHandler) GetTodayPlan(context.Context, *connect.Request[work.GetTodayPlanRequest]) (*connect.Response[work.GetTodayPlanResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.GetTodayPlan is not implemented"))
+func (UnimplementedWorkServiceHandler) CaptureWork(context.Context, *connect.Request[work.CaptureWorkRequest]) (*connect.Response[work.CaptureWorkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.CaptureWork is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) UpdateWorkItem(context.Context, *connect.Request[work.UpdateWorkItemRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.UpdateWorkItem is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) SetWorkEstimate(context.Context, *connect.Request[work.SetWorkEstimateRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.SetWorkEstimate is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) CompleteWork(context.Context, *connect.Request[work.CompleteWorkRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.CompleteWork is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) ReopenWork(context.Context, *connect.Request[work.ReopenWorkRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.ReopenWork is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) SnoozeWork(context.Context, *connect.Request[work.SnoozeWorkRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.SnoozeWork is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) DropWork(context.Context, *connect.Request[work.DropWorkRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.DropWork is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) UndoWorkCommand(context.Context, *connect.Request[work.UndoWorkCommandRequest]) (*connect.Response[work.WorkCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.UndoWorkCommand is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) ReplaceWorkSteps(context.Context, *connect.Request[work.ReplaceWorkStepsRequest]) (*connect.Response[work.WorkStepsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.ReplaceWorkSteps is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) SetWorkStepDone(context.Context, *connect.Request[work.SetWorkStepDoneRequest]) (*connect.Response[work.WorkStepsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.SetWorkStepDone is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) ListWorkHistory(context.Context, *connect.Request[work.ListWorkHistoryRequest]) (*connect.Response[work.ListWorkHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.ListWorkHistory is not implemented"))
 }

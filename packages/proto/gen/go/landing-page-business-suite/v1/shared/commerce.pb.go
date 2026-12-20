@@ -596,8 +596,12 @@ type PlanOption struct {
 	BundleKey              string                   `protobuf:"bytes,19,opt,name=bundle_key,json=bundleKey,proto3" json:"bundle_key,omitempty"`
 	DisplayWeight          int32                    `protobuf:"varint,20,opt,name=display_weight,json=displayWeight,proto3" json:"display_weight,omitempty"`
 	Metadata               map[string]*v1.JsonValue `protobuf:"bytes,22,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Customer-chosen amount bounds. Populated iff is_variable_amount; the
+	// server validates the chosen amount against these bounds at checkout and
+	// again against the amount the payment provider reports as paid.
+	VariableAmount *AmountRange `protobuf:"bytes,23,opt,name=variable_amount,json=variableAmount,proto3" json:"variable_amount,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *PlanOption) Reset() {
@@ -777,13 +781,94 @@ func (x *PlanOption) GetMetadata() map[string]*v1.JsonValue {
 	return nil
 }
 
+func (x *PlanOption) GetVariableAmount() *AmountRange {
+	if x != nil {
+		return x.VariableAmount
+	}
+	return nil
+}
+
+// AmountRange bounds a customer-chosen amount in the plan's currency minor units.
+type AmountRange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Smallest accepted amount, inclusive.
+	MinCents int64 `protobuf:"varint,1,opt,name=min_cents,json=minCents,proto3" json:"min_cents,omitempty"`
+	// Largest accepted amount, inclusive.
+	MaxCents int64 `protobuf:"varint,2,opt,name=max_cents,json=maxCents,proto3" json:"max_cents,omitempty"`
+	// Accepted amounts are min_cents + n * step_cents.
+	StepCents int64 `protobuf:"varint,3,opt,name=step_cents,json=stepCents,proto3" json:"step_cents,omitempty"`
+	// Suggested amount for a new selection; within the range and on a step.
+	DefaultCents  int64 `protobuf:"varint,4,opt,name=default_cents,json=defaultCents,proto3" json:"default_cents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AmountRange) Reset() {
+	*x = AmountRange{}
+	mi := &file_landing_page_business_suite_v1_shared_commerce_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AmountRange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AmountRange) ProtoMessage() {}
+
+func (x *AmountRange) ProtoReflect() protoreflect.Message {
+	mi := &file_landing_page_business_suite_v1_shared_commerce_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AmountRange.ProtoReflect.Descriptor instead.
+func (*AmountRange) Descriptor() ([]byte, []int) {
+	return file_landing_page_business_suite_v1_shared_commerce_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *AmountRange) GetMinCents() int64 {
+	if x != nil {
+		return x.MinCents
+	}
+	return 0
+}
+
+func (x *AmountRange) GetMaxCents() int64 {
+	if x != nil {
+		return x.MaxCents
+	}
+	return 0
+}
+
+func (x *AmountRange) GetStepCents() int64 {
+	if x != nil {
+		return x.StepCents
+	}
+	return 0
+}
+
+func (x *AmountRange) GetDefaultCents() int64 {
+	if x != nil {
+		return x.DefaultCents
+	}
+	return 0
+}
+
 type PricingOverview struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Bundle    *Bundle                `protobuf:"bytes,1,opt,name=bundle,proto3" json:"bundle,omitempty"`
 	Monthly   []*PlanOption          `protobuf:"bytes,2,rep,name=monthly,proto3" json:"monthly,omitempty"`
 	Yearly    []*PlanOption          `protobuf:"bytes,3,rep,name=yearly,proto3" json:"yearly,omitempty"`
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	// Fixed, one-time credit purchases exposed separately from subscriptions.
+	// One-time credit purchases exposed separately from subscriptions: fixed
+	// packs and at most one variable-amount option (variable_amount set).
 	// Supporter contributions remain outside the customer credit-top-up rail.
 	CreditTopups []*PlanOption `protobuf:"bytes,5,rep,name=credit_topups,json=creditTopups,proto3" json:"credit_topups,omitempty"`
 	// Optional one-time supporter contributions. They never grant credits or a
@@ -795,7 +880,7 @@ type PricingOverview struct {
 
 func (x *PricingOverview) Reset() {
 	*x = PricingOverview{}
-	mi := &file_landing_page_business_suite_v1_shared_commerce_proto_msgTypes[5]
+	mi := &file_landing_page_business_suite_v1_shared_commerce_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -807,7 +892,7 @@ func (x *PricingOverview) String() string {
 func (*PricingOverview) ProtoMessage() {}
 
 func (x *PricingOverview) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_shared_commerce_proto_msgTypes[5]
+	mi := &file_landing_page_business_suite_v1_shared_commerce_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -820,7 +905,7 @@ func (x *PricingOverview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PricingOverview.ProtoReflect.Descriptor instead.
 func (*PricingOverview) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_shared_commerce_proto_rawDescGZIP(), []int{5}
+	return file_landing_page_business_suite_v1_shared_commerce_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PricingOverview) GetBundle() *Bundle {
@@ -917,7 +1002,8 @@ const file_landing_page_business_suite_v1_shared_commerce_proto_rawDesc = "" +
 	"\bmetadata\x18\t \x03(\v2B.vrooli.landing_page_business_suite.v1.shared.Bundle.MetadataEntryR\bmetadata\x1aQ\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12*\n" +
-	"\x05value\x18\x02 \x01(\v2\x14.common.v1.JsonValueR\x05value:\x028\x01J\x04\b\b\x10\tR\x10metadata_untyped\"\xa2\t\n" +
+	"\x05value\x18\x02 \x01(\v2\x14.common.v1.JsonValueR\x05value:\x028\x01J\x04\b\b\x10\tR\x10metadata_untyped\"\x86\n" +
+	"\n" +
 	"\n" +
 	"PlanOption\x12\x1b\n" +
 	"\tplan_name\x18\x01 \x01(\tR\bplanName\x12\x1b\n" +
@@ -944,11 +1030,18 @@ const file_landing_page_business_suite_v1_shared_commerce_proto_rawDesc = "" +
 	"\n" +
 	"bundle_key\x18\x13 \x01(\tR\tbundleKey\x12%\n" +
 	"\x0edisplay_weight\x18\x14 \x01(\x05R\rdisplayWeight\x12b\n" +
-	"\bmetadata\x18\x16 \x03(\v2F.vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntryR\bmetadata\x1aQ\n" +
+	"\bmetadata\x18\x16 \x03(\v2F.vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntryR\bmetadata\x12b\n" +
+	"\x0fvariable_amount\x18\x17 \x01(\v29.vrooli.landing_page_business_suite.v1.shared.AmountRangeR\x0evariableAmount\x1aQ\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12*\n" +
 	"\x05value\x18\x02 \x01(\v2\x14.common.v1.JsonValueR\x05value:\x028\x01B\x15\n" +
-	"\x13_intro_amount_centsJ\x04\b\x15\x10\x16R\x10metadata_untyped\"\x92\x04\n" +
+	"\x13_intro_amount_centsJ\x04\b\x15\x10\x16R\x10metadata_untyped\"\x8b\x01\n" +
+	"\vAmountRange\x12\x1b\n" +
+	"\tmin_cents\x18\x01 \x01(\x03R\bminCents\x12\x1b\n" +
+	"\tmax_cents\x18\x02 \x01(\x03R\bmaxCents\x12\x1d\n" +
+	"\n" +
+	"step_cents\x18\x03 \x01(\x03R\tstepCents\x12#\n" +
+	"\rdefault_cents\x18\x04 \x01(\x03R\fdefaultCents\"\x92\x04\n" +
 	"\x0fPricingOverview\x12L\n" +
 	"\x06bundle\x18\x01 \x01(\v24.vrooli.landing_page_business_suite.v1.shared.BundleR\x06bundle\x12R\n" +
 	"\amonthly\x18\x02 \x03(\v28.vrooli.landing_page_business_suite.v1.shared.PlanOptionR\amonthly\x12P\n" +
@@ -992,7 +1085,7 @@ func file_landing_page_business_suite_v1_shared_commerce_proto_rawDescGZIP() []b
 }
 
 var file_landing_page_business_suite_v1_shared_commerce_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_landing_page_business_suite_v1_shared_commerce_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_landing_page_business_suite_v1_shared_commerce_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_landing_page_business_suite_v1_shared_commerce_proto_goTypes = []any{
 	(SubscriptionState)(0),             // 0: vrooli.landing_page_business_suite.v1.shared.SubscriptionState
 	(PlanKind)(0),                      // 1: vrooli.landing_page_business_suite.v1.shared.PlanKind
@@ -1003,39 +1096,41 @@ var file_landing_page_business_suite_v1_shared_commerce_proto_goTypes = []any{
 	(*CreditsBalance)(nil),             // 6: vrooli.landing_page_business_suite.v1.shared.CreditsBalance
 	(*Bundle)(nil),                     // 7: vrooli.landing_page_business_suite.v1.shared.Bundle
 	(*PlanOption)(nil),                 // 8: vrooli.landing_page_business_suite.v1.shared.PlanOption
-	(*PricingOverview)(nil),            // 9: vrooli.landing_page_business_suite.v1.shared.PricingOverview
-	nil,                                // 10: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.MetadataEntry
-	nil,                                // 11: vrooli.landing_page_business_suite.v1.shared.Bundle.MetadataEntry
-	nil,                                // 12: vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntry
-	(*timestamppb.Timestamp)(nil),      // 13: google.protobuf.Timestamp
-	(*v1.JsonValue)(nil),               // 14: common.v1.JsonValue
+	(*AmountRange)(nil),                // 9: vrooli.landing_page_business_suite.v1.shared.AmountRange
+	(*PricingOverview)(nil),            // 10: vrooli.landing_page_business_suite.v1.shared.PricingOverview
+	nil,                                // 11: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.MetadataEntry
+	nil,                                // 12: vrooli.landing_page_business_suite.v1.shared.Bundle.MetadataEntry
+	nil,                                // 13: vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntry
+	(*timestamppb.Timestamp)(nil),      // 14: google.protobuf.Timestamp
+	(*v1.JsonValue)(nil),               // 15: common.v1.JsonValue
 }
 var file_landing_page_business_suite_v1_shared_commerce_proto_depIdxs = []int32{
 	0,  // 0: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.state:type_name -> vrooli.landing_page_business_suite.v1.shared.SubscriptionState
-	13, // 1: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.cached_at:type_name -> google.protobuf.Timestamp
-	13, // 2: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.canceled_at:type_name -> google.protobuf.Timestamp
-	10, // 3: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.metadata:type_name -> vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.MetadataEntry
+	14, // 1: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.cached_at:type_name -> google.protobuf.Timestamp
+	14, // 2: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.canceled_at:type_name -> google.protobuf.Timestamp
+	11, // 3: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.metadata:type_name -> vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.MetadataEntry
 	4,  // 4: vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse.status:type_name -> vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus
-	13, // 5: vrooli.landing_page_business_suite.v1.shared.CreditsBalance.updated_at:type_name -> google.protobuf.Timestamp
-	11, // 6: vrooli.landing_page_business_suite.v1.shared.Bundle.metadata:type_name -> vrooli.landing_page_business_suite.v1.shared.Bundle.MetadataEntry
+	14, // 5: vrooli.landing_page_business_suite.v1.shared.CreditsBalance.updated_at:type_name -> google.protobuf.Timestamp
+	12, // 6: vrooli.landing_page_business_suite.v1.shared.Bundle.metadata:type_name -> vrooli.landing_page_business_suite.v1.shared.Bundle.MetadataEntry
 	2,  // 7: vrooli.landing_page_business_suite.v1.shared.PlanOption.billing_interval:type_name -> vrooli.landing_page_business_suite.v1.shared.BillingInterval
 	3,  // 8: vrooli.landing_page_business_suite.v1.shared.PlanOption.intro_type:type_name -> vrooli.landing_page_business_suite.v1.shared.IntroPricingType
 	1,  // 9: vrooli.landing_page_business_suite.v1.shared.PlanOption.kind:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanKind
-	12, // 10: vrooli.landing_page_business_suite.v1.shared.PlanOption.metadata:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntry
-	7,  // 11: vrooli.landing_page_business_suite.v1.shared.PricingOverview.bundle:type_name -> vrooli.landing_page_business_suite.v1.shared.Bundle
-	8,  // 12: vrooli.landing_page_business_suite.v1.shared.PricingOverview.monthly:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
-	8,  // 13: vrooli.landing_page_business_suite.v1.shared.PricingOverview.yearly:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
-	13, // 14: vrooli.landing_page_business_suite.v1.shared.PricingOverview.updated_at:type_name -> google.protobuf.Timestamp
-	8,  // 15: vrooli.landing_page_business_suite.v1.shared.PricingOverview.credit_topups:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
-	8,  // 16: vrooli.landing_page_business_suite.v1.shared.PricingOverview.supporter_contributions:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
-	14, // 17: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.MetadataEntry.value:type_name -> common.v1.JsonValue
-	14, // 18: vrooli.landing_page_business_suite.v1.shared.Bundle.MetadataEntry.value:type_name -> common.v1.JsonValue
-	14, // 19: vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntry.value:type_name -> common.v1.JsonValue
-	20, // [20:20] is the sub-list for method output_type
-	20, // [20:20] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	13, // 10: vrooli.landing_page_business_suite.v1.shared.PlanOption.metadata:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntry
+	9,  // 11: vrooli.landing_page_business_suite.v1.shared.PlanOption.variable_amount:type_name -> vrooli.landing_page_business_suite.v1.shared.AmountRange
+	7,  // 12: vrooli.landing_page_business_suite.v1.shared.PricingOverview.bundle:type_name -> vrooli.landing_page_business_suite.v1.shared.Bundle
+	8,  // 13: vrooli.landing_page_business_suite.v1.shared.PricingOverview.monthly:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
+	8,  // 14: vrooli.landing_page_business_suite.v1.shared.PricingOverview.yearly:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
+	14, // 15: vrooli.landing_page_business_suite.v1.shared.PricingOverview.updated_at:type_name -> google.protobuf.Timestamp
+	8,  // 16: vrooli.landing_page_business_suite.v1.shared.PricingOverview.credit_topups:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
+	8,  // 17: vrooli.landing_page_business_suite.v1.shared.PricingOverview.supporter_contributions:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
+	15, // 18: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.MetadataEntry.value:type_name -> common.v1.JsonValue
+	15, // 19: vrooli.landing_page_business_suite.v1.shared.Bundle.MetadataEntry.value:type_name -> common.v1.JsonValue
+	15, // 20: vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntry.value:type_name -> common.v1.JsonValue
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_landing_page_business_suite_v1_shared_commerce_proto_init() }
@@ -1051,7 +1146,7 @@ func file_landing_page_business_suite_v1_shared_commerce_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_landing_page_business_suite_v1_shared_commerce_proto_rawDesc), len(file_landing_page_business_suite_v1_shared_commerce_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -114,7 +114,7 @@ func (r *RoutedRoots) install(roots storage.Paths, leaseID string, ttl time.Dura
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.lease.id != "" && r.lease.id != leaseID && leaseActive(r.lease.expiresAt, r.clock.Now()) {
-		return fmt.Errorf("filerouting.RoutedRoots: test roots already installed under lease %q", r.lease.id)
+		return fmt.Errorf("filerouting.RoutedRoots: test roots already installed: %w", &database.ErrLeaseConflict{ActiveLeaseID: r.lease.id})
 	}
 	if r.leaseRoot != "" && r.leaseRoot != leaseRoot {
 		_ = os.RemoveAll(r.leaseRoot)
@@ -373,47 +373,44 @@ func (r *RoutedRoots) HeartbeatTestRoots(leaseID string, ttl time.Duration) (tim
 	return r.lease.expiresAt, nil
 }
 
-// Pick resolves a class for this request. An expired lease deliberately falls
-// back to primary; RecordWrite will account for a test-mode write leak.
+// Pick honors any explicit request lease. Only legacy unbound markers
+// retain the primary fallback in the absence of an active test root.
 func (r *RoutedRoots) Pick(ctx context.Context, class storage.Class) (string, error) {
+	return r.pick(ctx, class, false)
+}
+
+// PickRequired additionally requires an active route for every marked request.
+func (r *RoutedRoots) PickRequired(ctx context.Context, class storage.Class) (string, error) {
+	return r.pick(ctx, class, true)
+}
+
+func (r *RoutedRoots) pick(ctx context.Context, class storage.Class, required bool) (string, error) {
 	if r == nil {
 		return "", fmt.Errorf("filerouting.RoutedRoots is nil")
 	}
 	if ctx != nil {
 		if pin, ok := ctx.Value(testRootsPinKey{}).(testRootsPin); ok {
+			if !database.TestRouteMatches(ctx, pin.leaseID) {
+				return "", fmt.Errorf("test file route is not authorized")
+			}
 			return r.pickPinned(pin, class)
 		}
 	}
 	r.mu.RLock()
 	primary, test, lease, clock := r.primary, r.test, r.lease, r.clock
 	r.mu.RUnlock()
-	if database.IsTestMode(ctx) && lease.id != "" && leaseActive(lease.expiresAt, clock.Now()) {
-		return test.ForClass(class)
-	}
-	return primary.ForClass(class)
-}
-
-// PickRequired selects a root atomically and refuses a production fallback for
-// a test-mode caller. Writers that require isolation must use this instead of
-// a separate HasTestRoots/Pick pair, which can race lease expiry or removal.
-func (r *RoutedRoots) PickRequired(ctx context.Context, class storage.Class) (string, error) {
-	if r == nil {
-		return "", fmt.Errorf("filerouting.RoutedRoots is nil")
-	}
-	if ctx != nil {
-		if pin, ok := ctx.Value(testRootsPinKey{}).(testRootsPin); ok {
-			return r.pickPinned(pin, class)
-		}
-	}
-	r.mu.RLock()
-	defer r.mu.RUnlock()
 	if database.IsTestMode(ctx) {
-		if r.lease.id == "" || !leaseActive(r.lease.expiresAt, r.clock.Now()) {
+		if !database.TestRouteMatches(ctx, lease.id) {
+			return "", fmt.Errorf("test file route does not match the active lease")
+		}
+		if lease.id != "" && leaseActive(lease.expiresAt, clock.Now()) {
+			return test.ForClass(class)
+		}
+		if required || database.TestLeaseID(ctx) != "" {
 			return "", fmt.Errorf("test-mode file access requires an active leased root")
 		}
-		return r.test.ForClass(class)
 	}
-	return r.primary.ForClass(class)
+	return primary.ForClass(class)
 }
 
 func (r *RoutedRoots) pickPinned(pin testRootsPin, class storage.Class) (string, error) {
@@ -440,7 +437,7 @@ func (r *RoutedRoots) PinTestRoots(ctx context.Context, expectedLeaseID string) 
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if expectedLeaseID == "" {
+	if expectedLeaseID == "" || !database.TestRouteMatches(ctx, expectedLeaseID) {
 		return nil, fmt.Errorf("test file route lease ID is required")
 	}
 	if ctx != nil {

@@ -34,9 +34,9 @@ type connection struct {
 	err    error
 }
 
-// Serve exposes only handler on a private socket in the serving variant.
+// serveProvider exposes only handler on a private socket in the serving variant.
 // The caller must be the kernel peer that owns its registered API listener.
-func Serve(ctx context.Context, provider, caller string, handler http.Handler) (func(), error) {
+func serveProvider(ctx context.Context, provider, caller string, handler http.Handler) (func(), error) {
 	path, err := socketPath(provider)
 	if err != nil {
 		return nil, err

@@ -29,6 +29,14 @@ class ReleaseDeviceLeaseRequest(_message.Message):
     lease_token: str
     def __init__(self, device_id: _Optional[str] = ..., lease_token: _Optional[str] = ...) -> None: ...
 
+class GetDeviceLeaseRequest(_message.Message):
+    __slots__ = ("device_id", "lease_token")
+    DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
+    LEASE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    device_id: str
+    lease_token: str
+    def __init__(self, device_id: _Optional[str] = ..., lease_token: _Optional[str] = ...) -> None: ...
+
 class DeviceLeaseResponse(_message.Message):
     __slots__ = ("device_id", "held", "expires_at")
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]

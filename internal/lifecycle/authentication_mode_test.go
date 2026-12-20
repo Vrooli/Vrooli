@@ -16,12 +16,13 @@ import (
 
 func hybridHub() scenario.Scenario {
 	return scenario.Scenario{Slug: "notification-hub", Manifest: scenario.ServiceManifest{Authentication: &scenario.AuthenticationProfile{
-		Profile:        "hybrid",
-		DefaultMode:    "shared_provider",
-		SupportedModes: []string{"personal_local", "local_multi_user", "remote_vrooli", "shared_provider"},
-		TeamDomain:     "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
-		Audience:       "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
-		Owner:          "tunnel-manager",
+		Profile:          "hybrid",
+		DefaultMode:      "shared_provider",
+		SupportedModes:   []string{"personal_local", "local_multi_user", "remote_vrooli", "shared_provider"},
+		TeamDomain:       "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
+		Audience:         "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+		ScenarioAudience: "scenario-authenticator:notification-hub",
+		Owner:            "tunnel-manager",
 	}}}
 }
 
@@ -113,7 +114,8 @@ func personalLocalProfile(mutate func(*scenario.AuthenticationProfile)) *scenari
 	profile := &scenario.AuthenticationProfile{
 		Profile: "hybrid", DefaultMode: AuthModePersonalLocal,
 		SupportedModes: []string{AuthModePersonalLocal, "shared_provider"},
-		TeamDomain:     "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}", Audience: "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}", Owner: "tunnel-manager",
+		TeamDomain:     "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}", Audience: "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+		ScenarioAudience: "scenario-authenticator:notification-hub", Owner: "tunnel-manager",
 	}
 	if mutate != nil {
 		mutate(profile)

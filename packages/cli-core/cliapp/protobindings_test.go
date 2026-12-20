@@ -98,7 +98,11 @@ func TestSelectProtoBindingsForManifestDropsIntentionallyUnexposedMethods(t *tes
 		"NotesService.GetNote":    okHandler,
 		"NotesService.AdminOnly":  okHandler,
 	}
-	selected, err := selectProtoBindingsForManifest([]byte(validManifest), "notes", "NotesService", available)
+	manifest, err := ParseManifest([]byte(validManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, err := manifest.selectProtoBindings("notes", "NotesService", available)
 	if err != nil {
 		t.Fatalf("select bindings: %v", err)
 	}
@@ -108,13 +112,17 @@ func TestSelectProtoBindingsForManifestDropsIntentionallyUnexposedMethods(t *tes
 	if _, ok := selected["NotesService.AdminOnly"]; ok {
 		t.Fatal("unexposed service method leaked into manifest-selected bindings")
 	}
-	if _, err := LoadFromManifest([]byte(validManifest), "notes", selected); err != nil {
+	if _, err := manifest.BindGroup("notes", selected); err != nil {
 		t.Fatalf("selected bindings must load cleanly: %v", err)
 	}
 }
 
 func TestSelectProtoBindingsForManifestRejectsWrongService(t *testing.T) {
-	_, err := selectProtoBindingsForManifest([]byte(validManifest), "notes", "OtherService", map[string]func(RunContext) error{})
+	manifest, err := ParseManifest([]byte(validManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = manifest.selectProtoBindings("notes", "OtherService", map[string]func(RunContext) error{})
 	if err == nil || !strings.Contains(err.Error(), `owns "OtherService"`) {
 		t.Fatalf("expected actionable service mismatch, got %v", err)
 	}
@@ -294,6 +302,29 @@ func TestSetJSONFieldSupportsMapOfStructValues(t *testing.T) {
 	}
 	if decoded["enabled"] != true || decoded["count"] != float64(3) {
 		t.Fatalf("encoded map = %#v", decoded)
+	}
+}
+
+func TestSetJSONFieldDecodesScalarLists(t *testing.T) {
+	descriptor := testMessageDescriptor(t)
+	tags := descriptor.Fields().ByName("tags")
+	message := dynamicpb.NewMessage(descriptor)
+	if err := setJSONField(message, tags, []byte(`["alpha","beta"]`)); err != nil {
+		t.Fatalf("decode string list: %v", err)
+	}
+	if got := message.Get(tags).List(); got.Len() != 2 || got.Get(0).String() != "alpha" || got.Get(1).String() != "beta" {
+		t.Fatalf("tags = %v, want alpha,beta", got)
+	}
+
+	// Large integers must survive exactly (no float formatting such as 2e+06).
+	location := (&descriptorpb.SourceCodeInfo_Location{}).ProtoReflect().Descriptor()
+	path := location.Fields().ByName("path")
+	numbers := dynamicpb.NewMessage(location)
+	if err := setJSONField(numbers, path, []byte(`[2000000, 7]`)); err != nil {
+		t.Fatalf("decode int list: %v", err)
+	}
+	if got := numbers.Get(path).List(); got.Len() != 2 || got.Get(0).Int() != 2000000 || got.Get(1).Int() != 7 {
+		t.Fatalf("path = %v, want 2000000,7", got)
 	}
 }
 

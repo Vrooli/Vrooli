@@ -87,6 +87,18 @@ const (
 	// CalendarServiceRescheduleRoutineOccurrenceProcedure is the fully-qualified name of the
 	// CalendarService's RescheduleRoutineOccurrence RPC.
 	CalendarServiceRescheduleRoutineOccurrenceProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/RescheduleRoutineOccurrence"
+	// CalendarServiceUpdateRoutineProcedure is the fully-qualified name of the CalendarService's
+	// UpdateRoutine RPC.
+	CalendarServiceUpdateRoutineProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/UpdateRoutine"
+	// CalendarServiceEndRoutineProcedure is the fully-qualified name of the CalendarService's
+	// EndRoutine RPC.
+	CalendarServiceEndRoutineProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/EndRoutine"
+	// CalendarServiceDeleteRoutineProcedure is the fully-qualified name of the CalendarService's
+	// DeleteRoutine RPC.
+	CalendarServiceDeleteRoutineProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/DeleteRoutine"
+	// CalendarServiceUndoDeleteRoutineProcedure is the fully-qualified name of the CalendarService's
+	// UndoDeleteRoutine RPC.
+	CalendarServiceUndoDeleteRoutineProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/UndoDeleteRoutine"
 	// CalendarServiceListEventsProcedure is the fully-qualified name of the CalendarService's
 	// ListEvents RPC.
 	CalendarServiceListEventsProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/ListEvents"
@@ -105,6 +117,21 @@ const (
 	// CalendarServiceSetEventCanceledProcedure is the fully-qualified name of the CalendarService's
 	// SetEventCanceled RPC.
 	CalendarServiceSetEventCanceledProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/SetEventCanceled"
+	// CalendarServiceListCalendarSourcesProcedure is the fully-qualified name of the CalendarService's
+	// ListCalendarSources RPC.
+	CalendarServiceListCalendarSourcesProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/ListCalendarSources"
+	// CalendarServiceUpdateCalendarSourceProcedure is the fully-qualified name of the CalendarService's
+	// UpdateCalendarSource RPC.
+	CalendarServiceUpdateCalendarSourceProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/UpdateCalendarSource"
+	// CalendarServiceListCalendarFeedProcedure is the fully-qualified name of the CalendarService's
+	// ListCalendarFeed RPC.
+	CalendarServiceListCalendarFeedProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/ListCalendarFeed"
+	// CalendarServiceListDayCapacityProcedure is the fully-qualified name of the CalendarService's
+	// ListDayCapacity RPC.
+	CalendarServiceListDayCapacityProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/ListDayCapacity"
+	// CalendarServiceSuggestSlotsProcedure is the fully-qualified name of the CalendarService's
+	// SuggestSlots RPC.
+	CalendarServiceSuggestSlotsProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/SuggestSlots"
 )
 
 // CalendarServiceClient is a client for the vrooli.personal_planner.v1.calendar.CalendarService
@@ -128,12 +155,28 @@ type CalendarServiceClient interface {
 	ListRoutineOccurrences(context.Context, *connect.Request[calendar.ListRoutineOccurrencesRequest]) (*connect.Response[calendar.ListRoutineOccurrencesResponse], error)
 	SkipRoutineOccurrence(context.Context, *connect.Request[calendar.SkipRoutineOccurrenceRequest]) (*connect.Response[calendar.SkipRoutineOccurrenceResponse], error)
 	RescheduleRoutineOccurrence(context.Context, *connect.Request[calendar.RescheduleRoutineOccurrenceRequest]) (*connect.Response[calendar.RescheduleRoutineOccurrenceResponse], error)
+	UpdateRoutine(context.Context, *connect.Request[calendar.UpdateRoutineRequest]) (*connect.Response[calendar.UpdateRoutineResponse], error)
+	EndRoutine(context.Context, *connect.Request[calendar.EndRoutineRequest]) (*connect.Response[calendar.EndRoutineResponse], error)
+	DeleteRoutine(context.Context, *connect.Request[calendar.DeleteRoutineRequest]) (*connect.Response[calendar.DeleteRoutineResponse], error)
+	// Restores a deleted routine from its single-use undo token.
+	UndoDeleteRoutine(context.Context, *connect.Request[calendar.UndoDeleteRoutineRequest]) (*connect.Response[calendar.UndoDeleteRoutineResponse], error)
 	ListEvents(context.Context, *connect.Request[calendar.ListEventsRequest]) (*connect.Response[calendar.ListEventsResponse], error)
 	GetEvent(context.Context, *connect.Request[calendar.GetEventRequest]) (*connect.Response[calendar.GetEventResponse], error)
 	GetEventCommandStatus(context.Context, *connect.Request[calendar.GetEventCommandStatusRequest]) (*connect.Response[calendar.GetEventCommandStatusResponse], error)
 	CreateEvent(context.Context, *connect.Request[calendar.CreateEventRequest]) (*connect.Response[calendar.CreateEventResponse], error)
 	UpdateEvent(context.Context, *connect.Request[calendar.UpdateEventRequest]) (*connect.Response[calendar.UpdateEventResponse], error)
 	SetEventCanceled(context.Context, *connect.Request[calendar.SetEventCanceledRequest]) (*connect.Response[calendar.SetEventCanceledResponse], error)
+	// Every calendar source (Planner, connected calendars, registered apps)
+	// with its kind and colour. Rows derive from live registries.
+	ListCalendarSources(context.Context, *connect.Request[calendar.ListCalendarSourcesRequest]) (*connect.Response[calendar.ListCalendarSourcesResponse], error)
+	UpdateCalendarSource(context.Context, *connect.Request[calendar.UpdateCalendarSourceRequest]) (*connect.Response[calendar.UpdateCalendarSourceResponse], error)
+	// One typed feed of everything on the calendar over a civil-date range.
+	ListCalendarFeed(context.Context, *connect.Request[calendar.ListCalendarFeedRequest]) (*connect.Response[calendar.ListCalendarFeedResponse], error)
+	// Capacity, working windows and free intervals for every day in a range.
+	ListDayCapacity(context.Context, *connect.Request[calendar.ListDayCapacityRequest]) (*connect.Response[calendar.ListDayCapacityResponse], error)
+	// Ranked placements for one or more tasks. Read-only; accept through
+	// CreateAllocation or PreviewAllocation/ApplyAllocationProposal.
+	SuggestSlots(context.Context, *connect.Request[calendar.SuggestSlotsRequest]) (*connect.Response[calendar.SuggestSlotsResponse], error)
 }
 
 // NewCalendarServiceClient constructs a client for the
@@ -256,6 +299,30 @@ func NewCalendarServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(calendarServiceMethods.ByName("RescheduleRoutineOccurrence")),
 			connect.WithClientOptions(opts...),
 		),
+		updateRoutine: connect.NewClient[calendar.UpdateRoutineRequest, calendar.UpdateRoutineResponse](
+			httpClient,
+			baseURL+CalendarServiceUpdateRoutineProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("UpdateRoutine")),
+			connect.WithClientOptions(opts...),
+		),
+		endRoutine: connect.NewClient[calendar.EndRoutineRequest, calendar.EndRoutineResponse](
+			httpClient,
+			baseURL+CalendarServiceEndRoutineProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("EndRoutine")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteRoutine: connect.NewClient[calendar.DeleteRoutineRequest, calendar.DeleteRoutineResponse](
+			httpClient,
+			baseURL+CalendarServiceDeleteRoutineProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("DeleteRoutine")),
+			connect.WithClientOptions(opts...),
+		),
+		undoDeleteRoutine: connect.NewClient[calendar.UndoDeleteRoutineRequest, calendar.UndoDeleteRoutineResponse](
+			httpClient,
+			baseURL+CalendarServiceUndoDeleteRoutineProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("UndoDeleteRoutine")),
+			connect.WithClientOptions(opts...),
+		),
 		listEvents: connect.NewClient[calendar.ListEventsRequest, calendar.ListEventsResponse](
 			httpClient,
 			baseURL+CalendarServiceListEventsProcedure,
@@ -292,6 +359,36 @@ func NewCalendarServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(calendarServiceMethods.ByName("SetEventCanceled")),
 			connect.WithClientOptions(opts...),
 		),
+		listCalendarSources: connect.NewClient[calendar.ListCalendarSourcesRequest, calendar.ListCalendarSourcesResponse](
+			httpClient,
+			baseURL+CalendarServiceListCalendarSourcesProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("ListCalendarSources")),
+			connect.WithClientOptions(opts...),
+		),
+		updateCalendarSource: connect.NewClient[calendar.UpdateCalendarSourceRequest, calendar.UpdateCalendarSourceResponse](
+			httpClient,
+			baseURL+CalendarServiceUpdateCalendarSourceProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("UpdateCalendarSource")),
+			connect.WithClientOptions(opts...),
+		),
+		listCalendarFeed: connect.NewClient[calendar.ListCalendarFeedRequest, calendar.ListCalendarFeedResponse](
+			httpClient,
+			baseURL+CalendarServiceListCalendarFeedProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("ListCalendarFeed")),
+			connect.WithClientOptions(opts...),
+		),
+		listDayCapacity: connect.NewClient[calendar.ListDayCapacityRequest, calendar.ListDayCapacityResponse](
+			httpClient,
+			baseURL+CalendarServiceListDayCapacityProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("ListDayCapacity")),
+			connect.WithClientOptions(opts...),
+		),
+		suggestSlots: connect.NewClient[calendar.SuggestSlotsRequest, calendar.SuggestSlotsResponse](
+			httpClient,
+			baseURL+CalendarServiceSuggestSlotsProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("SuggestSlots")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -315,12 +412,21 @@ type calendarServiceClient struct {
 	listRoutineOccurrences      *connect.Client[calendar.ListRoutineOccurrencesRequest, calendar.ListRoutineOccurrencesResponse]
 	skipRoutineOccurrence       *connect.Client[calendar.SkipRoutineOccurrenceRequest, calendar.SkipRoutineOccurrenceResponse]
 	rescheduleRoutineOccurrence *connect.Client[calendar.RescheduleRoutineOccurrenceRequest, calendar.RescheduleRoutineOccurrenceResponse]
+	updateRoutine               *connect.Client[calendar.UpdateRoutineRequest, calendar.UpdateRoutineResponse]
+	endRoutine                  *connect.Client[calendar.EndRoutineRequest, calendar.EndRoutineResponse]
+	deleteRoutine               *connect.Client[calendar.DeleteRoutineRequest, calendar.DeleteRoutineResponse]
+	undoDeleteRoutine           *connect.Client[calendar.UndoDeleteRoutineRequest, calendar.UndoDeleteRoutineResponse]
 	listEvents                  *connect.Client[calendar.ListEventsRequest, calendar.ListEventsResponse]
 	getEvent                    *connect.Client[calendar.GetEventRequest, calendar.GetEventResponse]
 	getEventCommandStatus       *connect.Client[calendar.GetEventCommandStatusRequest, calendar.GetEventCommandStatusResponse]
 	createEvent                 *connect.Client[calendar.CreateEventRequest, calendar.CreateEventResponse]
 	updateEvent                 *connect.Client[calendar.UpdateEventRequest, calendar.UpdateEventResponse]
 	setEventCanceled            *connect.Client[calendar.SetEventCanceledRequest, calendar.SetEventCanceledResponse]
+	listCalendarSources         *connect.Client[calendar.ListCalendarSourcesRequest, calendar.ListCalendarSourcesResponse]
+	updateCalendarSource        *connect.Client[calendar.UpdateCalendarSourceRequest, calendar.UpdateCalendarSourceResponse]
+	listCalendarFeed            *connect.Client[calendar.ListCalendarFeedRequest, calendar.ListCalendarFeedResponse]
+	listDayCapacity             *connect.Client[calendar.ListDayCapacityRequest, calendar.ListDayCapacityResponse]
+	suggestSlots                *connect.Client[calendar.SuggestSlotsRequest, calendar.SuggestSlotsResponse]
 }
 
 // ListTodayAllocations calls
@@ -423,6 +529,26 @@ func (c *calendarServiceClient) RescheduleRoutineOccurrence(ctx context.Context,
 	return c.rescheduleRoutineOccurrence.CallUnary(ctx, req)
 }
 
+// UpdateRoutine calls vrooli.personal_planner.v1.calendar.CalendarService.UpdateRoutine.
+func (c *calendarServiceClient) UpdateRoutine(ctx context.Context, req *connect.Request[calendar.UpdateRoutineRequest]) (*connect.Response[calendar.UpdateRoutineResponse], error) {
+	return c.updateRoutine.CallUnary(ctx, req)
+}
+
+// EndRoutine calls vrooli.personal_planner.v1.calendar.CalendarService.EndRoutine.
+func (c *calendarServiceClient) EndRoutine(ctx context.Context, req *connect.Request[calendar.EndRoutineRequest]) (*connect.Response[calendar.EndRoutineResponse], error) {
+	return c.endRoutine.CallUnary(ctx, req)
+}
+
+// DeleteRoutine calls vrooli.personal_planner.v1.calendar.CalendarService.DeleteRoutine.
+func (c *calendarServiceClient) DeleteRoutine(ctx context.Context, req *connect.Request[calendar.DeleteRoutineRequest]) (*connect.Response[calendar.DeleteRoutineResponse], error) {
+	return c.deleteRoutine.CallUnary(ctx, req)
+}
+
+// UndoDeleteRoutine calls vrooli.personal_planner.v1.calendar.CalendarService.UndoDeleteRoutine.
+func (c *calendarServiceClient) UndoDeleteRoutine(ctx context.Context, req *connect.Request[calendar.UndoDeleteRoutineRequest]) (*connect.Response[calendar.UndoDeleteRoutineResponse], error) {
+	return c.undoDeleteRoutine.CallUnary(ctx, req)
+}
+
 // ListEvents calls vrooli.personal_planner.v1.calendar.CalendarService.ListEvents.
 func (c *calendarServiceClient) ListEvents(ctx context.Context, req *connect.Request[calendar.ListEventsRequest]) (*connect.Response[calendar.ListEventsResponse], error) {
 	return c.listEvents.CallUnary(ctx, req)
@@ -454,6 +580,33 @@ func (c *calendarServiceClient) SetEventCanceled(ctx context.Context, req *conne
 	return c.setEventCanceled.CallUnary(ctx, req)
 }
 
+// ListCalendarSources calls
+// vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarSources.
+func (c *calendarServiceClient) ListCalendarSources(ctx context.Context, req *connect.Request[calendar.ListCalendarSourcesRequest]) (*connect.Response[calendar.ListCalendarSourcesResponse], error) {
+	return c.listCalendarSources.CallUnary(ctx, req)
+}
+
+// UpdateCalendarSource calls
+// vrooli.personal_planner.v1.calendar.CalendarService.UpdateCalendarSource.
+func (c *calendarServiceClient) UpdateCalendarSource(ctx context.Context, req *connect.Request[calendar.UpdateCalendarSourceRequest]) (*connect.Response[calendar.UpdateCalendarSourceResponse], error) {
+	return c.updateCalendarSource.CallUnary(ctx, req)
+}
+
+// ListCalendarFeed calls vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarFeed.
+func (c *calendarServiceClient) ListCalendarFeed(ctx context.Context, req *connect.Request[calendar.ListCalendarFeedRequest]) (*connect.Response[calendar.ListCalendarFeedResponse], error) {
+	return c.listCalendarFeed.CallUnary(ctx, req)
+}
+
+// ListDayCapacity calls vrooli.personal_planner.v1.calendar.CalendarService.ListDayCapacity.
+func (c *calendarServiceClient) ListDayCapacity(ctx context.Context, req *connect.Request[calendar.ListDayCapacityRequest]) (*connect.Response[calendar.ListDayCapacityResponse], error) {
+	return c.listDayCapacity.CallUnary(ctx, req)
+}
+
+// SuggestSlots calls vrooli.personal_planner.v1.calendar.CalendarService.SuggestSlots.
+func (c *calendarServiceClient) SuggestSlots(ctx context.Context, req *connect.Request[calendar.SuggestSlotsRequest]) (*connect.Response[calendar.SuggestSlotsResponse], error) {
+	return c.suggestSlots.CallUnary(ctx, req)
+}
+
 // CalendarServiceHandler is an implementation of the
 // vrooli.personal_planner.v1.calendar.CalendarService service.
 type CalendarServiceHandler interface {
@@ -475,12 +628,28 @@ type CalendarServiceHandler interface {
 	ListRoutineOccurrences(context.Context, *connect.Request[calendar.ListRoutineOccurrencesRequest]) (*connect.Response[calendar.ListRoutineOccurrencesResponse], error)
 	SkipRoutineOccurrence(context.Context, *connect.Request[calendar.SkipRoutineOccurrenceRequest]) (*connect.Response[calendar.SkipRoutineOccurrenceResponse], error)
 	RescheduleRoutineOccurrence(context.Context, *connect.Request[calendar.RescheduleRoutineOccurrenceRequest]) (*connect.Response[calendar.RescheduleRoutineOccurrenceResponse], error)
+	UpdateRoutine(context.Context, *connect.Request[calendar.UpdateRoutineRequest]) (*connect.Response[calendar.UpdateRoutineResponse], error)
+	EndRoutine(context.Context, *connect.Request[calendar.EndRoutineRequest]) (*connect.Response[calendar.EndRoutineResponse], error)
+	DeleteRoutine(context.Context, *connect.Request[calendar.DeleteRoutineRequest]) (*connect.Response[calendar.DeleteRoutineResponse], error)
+	// Restores a deleted routine from its single-use undo token.
+	UndoDeleteRoutine(context.Context, *connect.Request[calendar.UndoDeleteRoutineRequest]) (*connect.Response[calendar.UndoDeleteRoutineResponse], error)
 	ListEvents(context.Context, *connect.Request[calendar.ListEventsRequest]) (*connect.Response[calendar.ListEventsResponse], error)
 	GetEvent(context.Context, *connect.Request[calendar.GetEventRequest]) (*connect.Response[calendar.GetEventResponse], error)
 	GetEventCommandStatus(context.Context, *connect.Request[calendar.GetEventCommandStatusRequest]) (*connect.Response[calendar.GetEventCommandStatusResponse], error)
 	CreateEvent(context.Context, *connect.Request[calendar.CreateEventRequest]) (*connect.Response[calendar.CreateEventResponse], error)
 	UpdateEvent(context.Context, *connect.Request[calendar.UpdateEventRequest]) (*connect.Response[calendar.UpdateEventResponse], error)
 	SetEventCanceled(context.Context, *connect.Request[calendar.SetEventCanceledRequest]) (*connect.Response[calendar.SetEventCanceledResponse], error)
+	// Every calendar source (Planner, connected calendars, registered apps)
+	// with its kind and colour. Rows derive from live registries.
+	ListCalendarSources(context.Context, *connect.Request[calendar.ListCalendarSourcesRequest]) (*connect.Response[calendar.ListCalendarSourcesResponse], error)
+	UpdateCalendarSource(context.Context, *connect.Request[calendar.UpdateCalendarSourceRequest]) (*connect.Response[calendar.UpdateCalendarSourceResponse], error)
+	// One typed feed of everything on the calendar over a civil-date range.
+	ListCalendarFeed(context.Context, *connect.Request[calendar.ListCalendarFeedRequest]) (*connect.Response[calendar.ListCalendarFeedResponse], error)
+	// Capacity, working windows and free intervals for every day in a range.
+	ListDayCapacity(context.Context, *connect.Request[calendar.ListDayCapacityRequest]) (*connect.Response[calendar.ListDayCapacityResponse], error)
+	// Ranked placements for one or more tasks. Read-only; accept through
+	// CreateAllocation or PreviewAllocation/ApplyAllocationProposal.
+	SuggestSlots(context.Context, *connect.Request[calendar.SuggestSlotsRequest]) (*connect.Response[calendar.SuggestSlotsResponse], error)
 }
 
 // NewCalendarServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -598,6 +767,30 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 		connect.WithSchema(calendarServiceMethods.ByName("RescheduleRoutineOccurrence")),
 		connect.WithHandlerOptions(opts...),
 	)
+	calendarServiceUpdateRoutineHandler := connect.NewUnaryHandler(
+		CalendarServiceUpdateRoutineProcedure,
+		svc.UpdateRoutine,
+		connect.WithSchema(calendarServiceMethods.ByName("UpdateRoutine")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceEndRoutineHandler := connect.NewUnaryHandler(
+		CalendarServiceEndRoutineProcedure,
+		svc.EndRoutine,
+		connect.WithSchema(calendarServiceMethods.ByName("EndRoutine")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceDeleteRoutineHandler := connect.NewUnaryHandler(
+		CalendarServiceDeleteRoutineProcedure,
+		svc.DeleteRoutine,
+		connect.WithSchema(calendarServiceMethods.ByName("DeleteRoutine")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceUndoDeleteRoutineHandler := connect.NewUnaryHandler(
+		CalendarServiceUndoDeleteRoutineProcedure,
+		svc.UndoDeleteRoutine,
+		connect.WithSchema(calendarServiceMethods.ByName("UndoDeleteRoutine")),
+		connect.WithHandlerOptions(opts...),
+	)
 	calendarServiceListEventsHandler := connect.NewUnaryHandler(
 		CalendarServiceListEventsProcedure,
 		svc.ListEvents,
@@ -632,6 +825,36 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 		CalendarServiceSetEventCanceledProcedure,
 		svc.SetEventCanceled,
 		connect.WithSchema(calendarServiceMethods.ByName("SetEventCanceled")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceListCalendarSourcesHandler := connect.NewUnaryHandler(
+		CalendarServiceListCalendarSourcesProcedure,
+		svc.ListCalendarSources,
+		connect.WithSchema(calendarServiceMethods.ByName("ListCalendarSources")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceUpdateCalendarSourceHandler := connect.NewUnaryHandler(
+		CalendarServiceUpdateCalendarSourceProcedure,
+		svc.UpdateCalendarSource,
+		connect.WithSchema(calendarServiceMethods.ByName("UpdateCalendarSource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceListCalendarFeedHandler := connect.NewUnaryHandler(
+		CalendarServiceListCalendarFeedProcedure,
+		svc.ListCalendarFeed,
+		connect.WithSchema(calendarServiceMethods.ByName("ListCalendarFeed")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceListDayCapacityHandler := connect.NewUnaryHandler(
+		CalendarServiceListDayCapacityProcedure,
+		svc.ListDayCapacity,
+		connect.WithSchema(calendarServiceMethods.ByName("ListDayCapacity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceSuggestSlotsHandler := connect.NewUnaryHandler(
+		CalendarServiceSuggestSlotsProcedure,
+		svc.SuggestSlots,
+		connect.WithSchema(calendarServiceMethods.ByName("SuggestSlots")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/vrooli.personal_planner.v1.calendar.CalendarService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -672,6 +895,14 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 			calendarServiceSkipRoutineOccurrenceHandler.ServeHTTP(w, r)
 		case CalendarServiceRescheduleRoutineOccurrenceProcedure:
 			calendarServiceRescheduleRoutineOccurrenceHandler.ServeHTTP(w, r)
+		case CalendarServiceUpdateRoutineProcedure:
+			calendarServiceUpdateRoutineHandler.ServeHTTP(w, r)
+		case CalendarServiceEndRoutineProcedure:
+			calendarServiceEndRoutineHandler.ServeHTTP(w, r)
+		case CalendarServiceDeleteRoutineProcedure:
+			calendarServiceDeleteRoutineHandler.ServeHTTP(w, r)
+		case CalendarServiceUndoDeleteRoutineProcedure:
+			calendarServiceUndoDeleteRoutineHandler.ServeHTTP(w, r)
 		case CalendarServiceListEventsProcedure:
 			calendarServiceListEventsHandler.ServeHTTP(w, r)
 		case CalendarServiceGetEventProcedure:
@@ -684,6 +915,16 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 			calendarServiceUpdateEventHandler.ServeHTTP(w, r)
 		case CalendarServiceSetEventCanceledProcedure:
 			calendarServiceSetEventCanceledHandler.ServeHTTP(w, r)
+		case CalendarServiceListCalendarSourcesProcedure:
+			calendarServiceListCalendarSourcesHandler.ServeHTTP(w, r)
+		case CalendarServiceUpdateCalendarSourceProcedure:
+			calendarServiceUpdateCalendarSourceHandler.ServeHTTP(w, r)
+		case CalendarServiceListCalendarFeedProcedure:
+			calendarServiceListCalendarFeedHandler.ServeHTTP(w, r)
+		case CalendarServiceListDayCapacityProcedure:
+			calendarServiceListDayCapacityHandler.ServeHTTP(w, r)
+		case CalendarServiceSuggestSlotsProcedure:
+			calendarServiceSuggestSlotsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -765,6 +1006,22 @@ func (UnimplementedCalendarServiceHandler) RescheduleRoutineOccurrence(context.C
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.RescheduleRoutineOccurrence is not implemented"))
 }
 
+func (UnimplementedCalendarServiceHandler) UpdateRoutine(context.Context, *connect.Request[calendar.UpdateRoutineRequest]) (*connect.Response[calendar.UpdateRoutineResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.UpdateRoutine is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) EndRoutine(context.Context, *connect.Request[calendar.EndRoutineRequest]) (*connect.Response[calendar.EndRoutineResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.EndRoutine is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) DeleteRoutine(context.Context, *connect.Request[calendar.DeleteRoutineRequest]) (*connect.Response[calendar.DeleteRoutineResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.DeleteRoutine is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) UndoDeleteRoutine(context.Context, *connect.Request[calendar.UndoDeleteRoutineRequest]) (*connect.Response[calendar.UndoDeleteRoutineResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.UndoDeleteRoutine is not implemented"))
+}
+
 func (UnimplementedCalendarServiceHandler) ListEvents(context.Context, *connect.Request[calendar.ListEventsRequest]) (*connect.Response[calendar.ListEventsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.ListEvents is not implemented"))
 }
@@ -787,4 +1044,24 @@ func (UnimplementedCalendarServiceHandler) UpdateEvent(context.Context, *connect
 
 func (UnimplementedCalendarServiceHandler) SetEventCanceled(context.Context, *connect.Request[calendar.SetEventCanceledRequest]) (*connect.Response[calendar.SetEventCanceledResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.SetEventCanceled is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) ListCalendarSources(context.Context, *connect.Request[calendar.ListCalendarSourcesRequest]) (*connect.Response[calendar.ListCalendarSourcesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarSources is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) UpdateCalendarSource(context.Context, *connect.Request[calendar.UpdateCalendarSourceRequest]) (*connect.Response[calendar.UpdateCalendarSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.UpdateCalendarSource is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) ListCalendarFeed(context.Context, *connect.Request[calendar.ListCalendarFeedRequest]) (*connect.Response[calendar.ListCalendarFeedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarFeed is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) ListDayCapacity(context.Context, *connect.Request[calendar.ListDayCapacityRequest]) (*connect.Response[calendar.ListDayCapacityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.ListDayCapacity is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) SuggestSlots(context.Context, *connect.Request[calendar.SuggestSlotsRequest]) (*connect.Response[calendar.SuggestSlotsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.SuggestSlots is not implemented"))
 }

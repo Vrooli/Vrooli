@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -15,8 +16,9 @@ import (
 // reader contract and its interpretation, not the upstream model. Bump it if
 // the native evidence shape or parser changes.
 const (
-	WindowSourceClaudeStatusline = "claude-statusline/v1"
-	WindowSourceCodexModelsCache = "codex-models-cache/v1"
+	WindowSourceClaudeStatusline    = "claude-statusline/v1"
+	WindowSourceOpenCodeModelsCache = "opencode-models-cache/v1"
+	WindowSourceCodexModelsCache    = "codex-models-cache/v1"
 )
 
 const (
@@ -194,6 +196,12 @@ func (d Descriptor) modelWindows() map[string]int64 {
 			}
 		}
 		return windows
+	case WindowSourceOpenCodeModelsCache:
+		dir, err := os.UserCacheDir()
+		if err != nil {
+			return nil
+		}
+		return openCodeModelWindows(filepath.Join(dir, "opencode", "models.json"))
 	case WindowSourceCodexModelsCache:
 		path, err := codexModelsCachePath()
 		if err != nil {
@@ -243,4 +251,45 @@ func (d Descriptor) ContextLimitOptions(windowTokens int64, candidates []int64) 
 		options = append(options, candidate)
 	}
 	return options
+}
+
+// The provider catalog can be several MB. Share one immutable projection per
+// observed file revision. An absent catalog (including v2-only installs) is
+// unknown and says nothing about model availability.
+var openCodeWindows struct {
+	sync.Mutex
+	info    os.FileInfo
+	windows map[string]int64
+}
+
+func openCodeModelWindows(path string) map[string]int64 {
+	openCodeWindows.Lock()
+	defer openCodeWindows.Unlock()
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() || !freshWindowEvidence(info.ModTime(), time.Now()) {
+		return nil
+	}
+	if prev := openCodeWindows.info; prev != nil && os.SameFile(info, prev) && prev.Size() == info.Size() && prev.ModTime() == info.ModTime() {
+		return openCodeWindows.windows
+	}
+	data, err := readBounded(path)
+	if err != nil {
+		return nil
+	}
+	var providers map[string]struct {
+		Models map[string]struct{ Limit struct{ Context int64 } }
+	}
+	if json.Unmarshal(data, &providers) != nil {
+		return nil
+	}
+	windows := map[string]int64{}
+	for provider, p := range providers {
+		for id, m := range p.Models {
+			if provider != "" && id != "" && m.Limit.Context > 0 {
+				windows[provider+"/"+id] = m.Limit.Context
+			}
+		}
+	}
+	openCodeWindows.info, openCodeWindows.windows = info, windows
+	return windows
 }

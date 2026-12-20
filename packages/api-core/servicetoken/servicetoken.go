@@ -183,9 +183,10 @@ type Config struct {
 // Tokens supplies the bearer token of one service principal. It is safe for
 // concurrent use.
 type Tokens struct {
-	config   Config
-	exchange Exchanger
-	now      func() time.Time
+	config     Config
+	exchange   Exchanger
+	now        func() time.Time
+	bestEffort bool
 
 	mu      sync.Mutex
 	token   string
@@ -200,6 +201,13 @@ func WithExchanger(exchange Exchanger) Option { return func(t *Tokens) { t.excha
 
 // WithClock replaces the clock.
 func WithClock(now func() time.Time) Option { return func(t *Tokens) { t.now = now } }
+
+// WithBestEffort makes the interceptor proceed without an Authorization header
+// when the credential cannot be issued or exchanged, instead of failing the call
+// with Unauthenticated. Use only for a receiver that admits the caller without
+// the token and governs it by its own policy (identity is attribution, not a
+// gate). Default: false (fail closed).
+func WithBestEffort() Option { return func(t *Tokens) { t.bestEffort = true } }
 
 // New builds the token client. Without WithExchanger it exchanges at the
 // scenario-authenticator that discovery resolves on each exchange.
@@ -329,6 +337,11 @@ func (t *Tokens) Interceptor() connect.UnaryInterceptorFunc {
 			ctx = provenance.WithoutCallerIdentity(ctx)
 			authorization, err := t.Authorization(ctx)
 			if err != nil {
+				if t.bestEffort {
+					// The receiver admits this caller without the token and governs
+					// it by its own policy; identity here is attribution only.
+					return next(ctx, req)
+				}
 				return nil, connect.NewError(connect.CodeUnauthenticated, err)
 			}
 			req.Header().Set("Authorization", authorization)

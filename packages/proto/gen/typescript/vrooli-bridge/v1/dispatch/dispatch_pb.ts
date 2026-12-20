@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-bridge/v1/dispatch/dispatch.proto.
  */
 export const file_vrooli_bridge_v1_dispatch_dispatch: GenFile = /*@__PURE__*/
-  fileDesc("Cih2cm9vbGktYnJpZGdlL3YxL2Rpc3BhdGNoL2Rpc3BhdGNoLnByb3RvEiB2cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaCJkChZIb2xkRGV2aWNlTGVhc2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRITCgtsZWFzZV90b2tlbhgCIAEoCRINCgVhY3RvchgDIAEoCRITCgt0dGxfc2Vjb25kcxgEIAEoAyJDChlSZWxlYXNlRGV2aWNlTGVhc2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRITCgtsZWFzZV90b2tlbhgCIAEoCSJmChNEZXZpY2VMZWFzZVJlc3BvbnNlEhEKCWRldmljZV9pZBgBIAEoCRIMCgRoZWxkGAIgASgIEi4KCmV4cGlyZXNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpcCChJEaXNwYXRjaEpvYlJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRIMCgR2ZXJiGAMgASgJEgwKBGFyZ3MYBCADKAkSFwoPdGltZW91dF9zZWNvbmRzGAUgASgDEhEKCWRldmljZV9pZBgGIAEoCRITCgtsZWFzZV90b2tlbhgHIAEoCRJUChVjcmVkZW50aWFsX2luamVjdGlvbnMYCCADKAsyNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaC5DcmVkZW50aWFsSW5qZWN0aW9uEhIKCnJlcXVlc3RfaWQYCSABKAkSFwoPZGVwbG95bWVudF90aWVyGAogASgJIkoKE0NyZWRlbnRpYWxJbmplY3Rpb24SEgoKbG9naWNhbF9pZBgBIAEoCRINCgVmaWVsZBgCIAEoCRIQCghlbnZfbmFtZRgDIAEoCSKXAQoTRGlzcGF0Y2hKb2JSZXNwb25zZRIOCgZydW5faWQYASABKAkSDwoHZHJ5X3J1bhgCIAEoCBIPCgdub2RlX2lkGAMgASgJEhAKCHNjZW5hcmlvGAQgASgJEgwKBHZlcmIYBSABKAkSDAoEYXJncxgGIAMoCRIOCgZxdWV1ZWQYByABKAgSEAoIcmVwbGF5ZWQYCCABKAgynQMKD0Rpc3BhdGNoU2VydmljZRJ6CgtEaXNwYXRjaEpvYhI0LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkRpc3BhdGNoSm9iUmVxdWVzdBo1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkRpc3BhdGNoSm9iUmVzcG9uc2USggEKD0hvbGREZXZpY2VMZWFzZRI4LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkhvbGREZXZpY2VMZWFzZVJlcXVlc3QaNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaC5EZXZpY2VMZWFzZVJlc3BvbnNlEogBChJSZWxlYXNlRGV2aWNlTGVhc2USOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaC5SZWxlYXNlRGV2aWNlTGVhc2VSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuZGlzcGF0Y2guRGV2aWNlTGVhc2VSZXNwb25zZUJWWlRnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1icmlkZ2UvdjEvZGlzcGF0Y2g7ZGlzcGF0Y2hfdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Cih2cm9vbGktYnJpZGdlL3YxL2Rpc3BhdGNoL2Rpc3BhdGNoLnByb3RvEiB2cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaCJkChZIb2xkRGV2aWNlTGVhc2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRITCgtsZWFzZV90b2tlbhgCIAEoCRINCgVhY3RvchgDIAEoCRITCgt0dGxfc2Vjb25kcxgEIAEoAyJDChlSZWxlYXNlRGV2aWNlTGVhc2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRITCgtsZWFzZV90b2tlbhgCIAEoCSI/ChVHZXREZXZpY2VMZWFzZVJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJEhMKC2xlYXNlX3Rva2VuGAIgASgJImYKE0RldmljZUxlYXNlUmVzcG9uc2USEQoJZGV2aWNlX2lkGAEgASgJEgwKBGhlbGQYAiABKAgSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAilwIKEkRpc3BhdGNoSm9iUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEhAKCHNjZW5hcmlvGAIgASgJEgwKBHZlcmIYAyABKAkSDAoEYXJncxgEIAMoCRIXCg90aW1lb3V0X3NlY29uZHMYBSABKAMSEQoJZGV2aWNlX2lkGAYgASgJEhMKC2xlYXNlX3Rva2VuGAcgASgJElQKFWNyZWRlbnRpYWxfaW5qZWN0aW9ucxgIIAMoCzI1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkNyZWRlbnRpYWxJbmplY3Rpb24SEgoKcmVxdWVzdF9pZBgJIAEoCRIXCg9kZXBsb3ltZW50X3RpZXIYCiABKAkiSgoTQ3JlZGVudGlhbEluamVjdGlvbhISCgpsb2dpY2FsX2lkGAEgASgJEg0KBWZpZWxkGAIgASgJEhAKCGVudl9uYW1lGAMgASgJIpcBChNEaXNwYXRjaEpvYlJlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIPCgdkcnlfcnVuGAIgASgIEg8KB25vZGVfaWQYAyABKAkSEAoIc2NlbmFyaW8YBCABKAkSDAoEdmVyYhgFIAEoCRIMCgRhcmdzGAYgAygJEg4KBnF1ZXVlZBgHIAEoCBIQCghyZXBsYXllZBgIIAEoCDKgBAoPRGlzcGF0Y2hTZXJ2aWNlEnoKC0Rpc3BhdGNoSm9iEjQudnJvb2xpLnZyb29saV9icmlkZ2UudjEuZGlzcGF0Y2guRGlzcGF0Y2hKb2JSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuZGlzcGF0Y2guRGlzcGF0Y2hKb2JSZXNwb25zZRKCAQoPSG9sZERldmljZUxlYXNlEjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuZGlzcGF0Y2guSG9sZERldmljZUxlYXNlUmVxdWVzdBo1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkRldmljZUxlYXNlUmVzcG9uc2USiAEKElJlbGVhc2VEZXZpY2VMZWFzZRI7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLlJlbGVhc2VEZXZpY2VMZWFzZVJlcXVlc3QaNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaC5EZXZpY2VMZWFzZVJlc3BvbnNlEoABCg5HZXREZXZpY2VMZWFzZRI3LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkdldERldmljZUxlYXNlUmVxdWVzdBo1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkRldmljZUxlYXNlUmVzcG9uc2VCVlpUZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktYnJpZGdlL3YxL2Rpc3BhdGNoO2Rpc3BhdGNoX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.dispatch.HoldDeviceLeaseRequest
@@ -81,6 +81,34 @@ export const ReleaseDeviceLeaseRequestSchema: GenMessage<ReleaseDeviceLeaseReque
   messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 1);
 
 /**
+ * @generated from message vrooli.vrooli_bridge.v1.dispatch.GetDeviceLeaseRequest
+ */
+export type GetDeviceLeaseRequest = Message<"vrooli.vrooli_bridge.v1.dispatch.GetDeviceLeaseRequest"> & {
+  /**
+   * The attached device the lease reaches, named by its Bridge device id.
+   *
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+
+  /**
+   * The short-lived token the caller claims to hold for this device. Bridge
+   * compares it against its reach record; an empty or non-matching token is
+   * reported as not held.
+   *
+   * @generated from field: string lease_token = 2;
+   */
+  leaseToken: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.dispatch.GetDeviceLeaseRequest.
+ * Use `create(GetDeviceLeaseRequestSchema)` to create a new message.
+ */
+export const GetDeviceLeaseRequestSchema: GenMessage<GetDeviceLeaseRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 2);
+
+/**
  * @generated from message vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse
  */
 export type DeviceLeaseResponse = Message<"vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse"> & {
@@ -109,7 +137,7 @@ export type DeviceLeaseResponse = Message<"vrooli.vrooli_bridge.v1.dispatch.Devi
  * Use `create(DeviceLeaseResponseSchema)` to create a new message.
  */
 export const DeviceLeaseResponseSchema: GenMessage<DeviceLeaseResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 2);
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 3);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest
@@ -193,7 +221,7 @@ export type DispatchJobRequest = Message<"vrooli.vrooli_bridge.v1.dispatch.Dispa
  * Use `create(DispatchJobRequestSchema)` to create a new message.
  */
 export const DispatchJobRequestSchema: GenMessage<DispatchJobRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 3);
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 4);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.dispatch.CredentialInjection
@@ -220,7 +248,7 @@ export type CredentialInjection = Message<"vrooli.vrooli_bridge.v1.dispatch.Cred
  * Use `create(CredentialInjectionSchema)` to create a new message.
  */
 export const CredentialInjectionSchema: GenMessage<CredentialInjection> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 4);
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 5);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponse
@@ -287,7 +315,7 @@ export type DispatchJobResponse = Message<"vrooli.vrooli_bridge.v1.dispatch.Disp
  * Use `create(DispatchJobResponseSchema)` to create a new message.
  */
 export const DispatchJobResponseSchema: GenMessage<DispatchJobResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 5);
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 6);
 
 /**
  * @generated from service vrooli.vrooli_bridge.v1.dispatch.DispatchService
@@ -332,6 +360,19 @@ export const DispatchService: GenService<{
   releaseDeviceLease: {
     methodKind: "unary";
     input: typeof ReleaseDeviceLeaseRequestSchema;
+    output: typeof DeviceLeaseResponseSchema;
+  },
+  /**
+   * GetDeviceLease answers whether a token is currently held for a device. A
+   * node uses it to authorize a dispatched actuation against Bridge's reach
+   * record rather than a session the node itself holds, so a routed input is
+   * never run on an unverifiable assertion (D-034). Owner-gated.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.dispatch.DispatchService.GetDeviceLease
+   */
+  getDeviceLease: {
+    methodKind: "unary";
+    input: typeof GetDeviceLeaseRequestSchema;
     output: typeof DeviceLeaseResponseSchema;
   },
 }> = /*@__PURE__*/

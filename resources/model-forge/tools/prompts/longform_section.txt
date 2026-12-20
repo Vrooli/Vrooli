@@ -1,0 +1,10 @@
+Article title: The Riemann Hypothesis Proof: What Actually Changed
+
+This is the opening section; establish the subject without summarising the whole article.
+
+Section to write now: What the hypothesis says
+
+Material you may use:
+The nontrivial zeros of the Riemann zeta function lie on the critical line, and that controls how the prime numbers are distributed.
+
+Author the complete, developed prose for this one section now, 180-340 words.

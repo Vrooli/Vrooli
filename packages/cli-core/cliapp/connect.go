@@ -63,7 +63,12 @@ func NewRelativeConnectHTTPClient(app *ScenarioApp) connect.HTTPClient {
 func scenarioConnectClient(app *ScenarioApp, baseURL string, timeout time.Duration) connect.HTTPClient {
 	return &scenarioConnectHTTPClient{
 		app: app, baseURL: baseURL,
-		client: &http.Client{Timeout: timeout, Transport: app.HTTPClient.Transport()},
+		client: &http.Client{
+			Timeout: timeout, Transport: app.HTTPClient.Transport(),
+			// Identity, operation grants and the request body belong to this
+			// procedure. A 307 must never replay them at a second destination.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	}
 }
 

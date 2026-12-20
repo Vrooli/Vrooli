@@ -43,10 +43,10 @@ var interactivePolicies = []struct {
 	// The owner still reviews the separate inference source, role, privacy,
 	// consent, and spend scope carried by the same grant.
 	{"run-inference", Policy{[]string{"agent-manager:read"}, []string{"inference.remote"}, []string{"agent-manager"}}},
-	// Browser workflow access is scoped to one existing BAS project. Reading
+	// Browser workflow access is scoped to one existing Device Control project. Reading
 	// persisted flows and writing workflows are separate human decisions.
-	{"browser-workflow-reading", Policy{[]string{"browser-automation-studio:read"}, []string{"browser.workflow.read"}, []string{"browser-automation-studio"}}},
-	{"browser-workflow-writing", Policy{[]string{"browser-automation-studio:write"}, []string{"browser.workflow.write"}, []string{"browser-automation-studio"}}},
+	{"browser-workflow-reading", Policy{[]string{"device-control:read"}, []string{"browser.workflow.read"}, []string{"device-control"}}},
+	{"browser-workflow-writing", Policy{[]string{"device-control:write"}, []string{"browser.workflow.write"}, []string{"device-control"}}},
 	{"agent-investigation", Policy{[]string{"agent-manager:read", "agent-manager:write"}, []string{"agent.investigate"}, []string{"agent-manager"}}},
 	{"agent-management", Policy{[]string{"agent-manager:read", "agent-manager:write"}, []string{"agent.investigate", "agent.manage"}, []string{"agent-manager"}}},
 	// run-deletion permanently deletes named agent-manager runs
@@ -162,7 +162,7 @@ func ValidateInteractiveTarget(policyName, target string) error {
 	case "browser-workflow-reading", "browser-workflow-writing":
 		parts := strings.Split(object, "/")
 		if len(parts) != 4 || parts[0] != "project" || parts[2] != "run" || !validCanonicalUUID(parts[1]) || !validCanonicalUUID(parts[3]) {
-			return errors.New("requires one exact browser-automation-studio:project/<uuid>/run/<uuid> target")
+			return errors.New("requires one exact device-control:project/<uuid>/run/<uuid> target")
 		}
 		return nil
 	}

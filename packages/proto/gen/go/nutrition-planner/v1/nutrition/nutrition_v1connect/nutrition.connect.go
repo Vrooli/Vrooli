@@ -33,6 +33,15 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// NutritionServiceListActivitiesProcedure is the fully-qualified name of the NutritionService's
+	// ListActivities RPC.
+	NutritionServiceListActivitiesProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/ListActivities"
+	// NutritionServiceRecordActivityProcedure is the fully-qualified name of the NutritionService's
+	// RecordActivity RPC.
+	NutritionServiceRecordActivityProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/RecordActivity"
+	// NutritionServiceDeleteActivityProcedure is the fully-qualified name of the NutritionService's
+	// DeleteActivity RPC.
+	NutritionServiceDeleteActivityProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/DeleteActivity"
 	// NutritionServiceListTargetsProcedure is the fully-qualified name of the NutritionService's
 	// ListTargets RPC.
 	NutritionServiceListTargetsProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/ListTargets"
@@ -71,6 +80,9 @@ const (
 // NutritionServiceClient is a client for the vrooli.nutrition_planner.v1.nutrition.NutritionService
 // service.
 type NutritionServiceClient interface {
+	ListActivities(context.Context, *connect.Request[nutrition.ListActivitiesRequest]) (*connect.Response[nutrition.ListActivitiesResponse], error)
+	RecordActivity(context.Context, *connect.Request[nutrition.RecordActivityRequest]) (*connect.Response[nutrition.RecordActivityResponse], error)
+	DeleteActivity(context.Context, *connect.Request[nutrition.DeleteActivityRequest]) (*connect.Response[nutrition.DeleteActivityResponse], error)
 	ListTargets(context.Context, *connect.Request[nutrition.ListTargetsRequest]) (*connect.Response[nutrition.ListTargetsResponse], error)
 	CreateTarget(context.Context, *connect.Request[nutrition.CreateTargetRequest]) (*connect.Response[nutrition.CreateTargetResponse], error)
 	GetTarget(context.Context, *connect.Request[nutrition.GetTargetRequest]) (*connect.Response[nutrition.GetTargetResponse], error)
@@ -96,6 +108,24 @@ func NewNutritionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 	baseURL = strings.TrimRight(baseURL, "/")
 	nutritionServiceMethods := nutrition.File_nutrition_planner_v1_nutrition_nutrition_proto.Services().ByName("NutritionService").Methods()
 	return &nutritionServiceClient{
+		listActivities: connect.NewClient[nutrition.ListActivitiesRequest, nutrition.ListActivitiesResponse](
+			httpClient,
+			baseURL+NutritionServiceListActivitiesProcedure,
+			connect.WithSchema(nutritionServiceMethods.ByName("ListActivities")),
+			connect.WithClientOptions(opts...),
+		),
+		recordActivity: connect.NewClient[nutrition.RecordActivityRequest, nutrition.RecordActivityResponse](
+			httpClient,
+			baseURL+NutritionServiceRecordActivityProcedure,
+			connect.WithSchema(nutritionServiceMethods.ByName("RecordActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteActivity: connect.NewClient[nutrition.DeleteActivityRequest, nutrition.DeleteActivityResponse](
+			httpClient,
+			baseURL+NutritionServiceDeleteActivityProcedure,
+			connect.WithSchema(nutritionServiceMethods.ByName("DeleteActivity")),
+			connect.WithClientOptions(opts...),
+		),
 		listTargets: connect.NewClient[nutrition.ListTargetsRequest, nutrition.ListTargetsResponse](
 			httpClient,
 			baseURL+NutritionServiceListTargetsProcedure,
@@ -167,6 +197,9 @@ func NewNutritionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // nutritionServiceClient implements NutritionServiceClient.
 type nutritionServiceClient struct {
+	listActivities       *connect.Client[nutrition.ListActivitiesRequest, nutrition.ListActivitiesResponse]
+	recordActivity       *connect.Client[nutrition.RecordActivityRequest, nutrition.RecordActivityResponse]
+	deleteActivity       *connect.Client[nutrition.DeleteActivityRequest, nutrition.DeleteActivityResponse]
 	listTargets          *connect.Client[nutrition.ListTargetsRequest, nutrition.ListTargetsResponse]
 	createTarget         *connect.Client[nutrition.CreateTargetRequest, nutrition.CreateTargetResponse]
 	getTarget            *connect.Client[nutrition.GetTargetRequest, nutrition.GetTargetResponse]
@@ -178,6 +211,21 @@ type nutritionServiceClient struct {
 	setMealIntake        *connect.Client[nutrition.SetMealIntakeRequest, nutrition.SetMealIntakeResponse]
 	recordPreparedIntake *connect.Client[nutrition.RecordPreparedIntakeRequest, nutrition.PreparedIntakeResponse]
 	undoPreparedIntake   *connect.Client[nutrition.UndoPreparedIntakeRequest, nutrition.PreparedIntakeResponse]
+}
+
+// ListActivities calls vrooli.nutrition_planner.v1.nutrition.NutritionService.ListActivities.
+func (c *nutritionServiceClient) ListActivities(ctx context.Context, req *connect.Request[nutrition.ListActivitiesRequest]) (*connect.Response[nutrition.ListActivitiesResponse], error) {
+	return c.listActivities.CallUnary(ctx, req)
+}
+
+// RecordActivity calls vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordActivity.
+func (c *nutritionServiceClient) RecordActivity(ctx context.Context, req *connect.Request[nutrition.RecordActivityRequest]) (*connect.Response[nutrition.RecordActivityResponse], error) {
+	return c.recordActivity.CallUnary(ctx, req)
+}
+
+// DeleteActivity calls vrooli.nutrition_planner.v1.nutrition.NutritionService.DeleteActivity.
+func (c *nutritionServiceClient) DeleteActivity(ctx context.Context, req *connect.Request[nutrition.DeleteActivityRequest]) (*connect.Response[nutrition.DeleteActivityResponse], error) {
+	return c.deleteActivity.CallUnary(ctx, req)
 }
 
 // ListTargets calls vrooli.nutrition_planner.v1.nutrition.NutritionService.ListTargets.
@@ -240,6 +288,9 @@ func (c *nutritionServiceClient) UndoPreparedIntake(ctx context.Context, req *co
 // NutritionServiceHandler is an implementation of the
 // vrooli.nutrition_planner.v1.nutrition.NutritionService service.
 type NutritionServiceHandler interface {
+	ListActivities(context.Context, *connect.Request[nutrition.ListActivitiesRequest]) (*connect.Response[nutrition.ListActivitiesResponse], error)
+	RecordActivity(context.Context, *connect.Request[nutrition.RecordActivityRequest]) (*connect.Response[nutrition.RecordActivityResponse], error)
+	DeleteActivity(context.Context, *connect.Request[nutrition.DeleteActivityRequest]) (*connect.Response[nutrition.DeleteActivityResponse], error)
 	ListTargets(context.Context, *connect.Request[nutrition.ListTargetsRequest]) (*connect.Response[nutrition.ListTargetsResponse], error)
 	CreateTarget(context.Context, *connect.Request[nutrition.CreateTargetRequest]) (*connect.Response[nutrition.CreateTargetResponse], error)
 	GetTarget(context.Context, *connect.Request[nutrition.GetTargetRequest]) (*connect.Response[nutrition.GetTargetResponse], error)
@@ -260,6 +311,24 @@ type NutritionServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewNutritionServiceHandler(svc NutritionServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	nutritionServiceMethods := nutrition.File_nutrition_planner_v1_nutrition_nutrition_proto.Services().ByName("NutritionService").Methods()
+	nutritionServiceListActivitiesHandler := connect.NewUnaryHandler(
+		NutritionServiceListActivitiesProcedure,
+		svc.ListActivities,
+		connect.WithSchema(nutritionServiceMethods.ByName("ListActivities")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nutritionServiceRecordActivityHandler := connect.NewUnaryHandler(
+		NutritionServiceRecordActivityProcedure,
+		svc.RecordActivity,
+		connect.WithSchema(nutritionServiceMethods.ByName("RecordActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nutritionServiceDeleteActivityHandler := connect.NewUnaryHandler(
+		NutritionServiceDeleteActivityProcedure,
+		svc.DeleteActivity,
+		connect.WithSchema(nutritionServiceMethods.ByName("DeleteActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nutritionServiceListTargetsHandler := connect.NewUnaryHandler(
 		NutritionServiceListTargetsProcedure,
 		svc.ListTargets,
@@ -328,6 +397,12 @@ func NewNutritionServiceHandler(svc NutritionServiceHandler, opts ...connect.Han
 	)
 	return "/vrooli.nutrition_planner.v1.nutrition.NutritionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case NutritionServiceListActivitiesProcedure:
+			nutritionServiceListActivitiesHandler.ServeHTTP(w, r)
+		case NutritionServiceRecordActivityProcedure:
+			nutritionServiceRecordActivityHandler.ServeHTTP(w, r)
+		case NutritionServiceDeleteActivityProcedure:
+			nutritionServiceDeleteActivityHandler.ServeHTTP(w, r)
 		case NutritionServiceListTargetsProcedure:
 			nutritionServiceListTargetsHandler.ServeHTTP(w, r)
 		case NutritionServiceCreateTargetProcedure:
@@ -358,6 +433,18 @@ func NewNutritionServiceHandler(svc NutritionServiceHandler, opts ...connect.Han
 
 // UnimplementedNutritionServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedNutritionServiceHandler struct{}
+
+func (UnimplementedNutritionServiceHandler) ListActivities(context.Context, *connect.Request[nutrition.ListActivitiesRequest]) (*connect.Response[nutrition.ListActivitiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.ListActivities is not implemented"))
+}
+
+func (UnimplementedNutritionServiceHandler) RecordActivity(context.Context, *connect.Request[nutrition.RecordActivityRequest]) (*connect.Response[nutrition.RecordActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordActivity is not implemented"))
+}
+
+func (UnimplementedNutritionServiceHandler) DeleteActivity(context.Context, *connect.Request[nutrition.DeleteActivityRequest]) (*connect.Response[nutrition.DeleteActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.DeleteActivity is not implemented"))
+}
 
 func (UnimplementedNutritionServiceHandler) ListTargets(context.Context, *connect.Request[nutrition.ListTargetsRequest]) (*connect.Response[nutrition.ListTargetsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.ListTargets is not implemented"))

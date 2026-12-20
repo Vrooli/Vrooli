@@ -45,6 +45,9 @@ const (
 	// PermissionPolicyServiceApplyApprovedChangeProcedure is the fully-qualified name of the
 	// PermissionPolicyService's ApplyApprovedChange RPC.
 	PermissionPolicyServiceApplyApprovedChangeProcedure = "/vrooli.notification_hub.v1.permissions.PermissionPolicyService/ApplyApprovedChange"
+	// PermissionPolicyServiceSetProtectionSuspensionProcedure is the fully-qualified name of the
+	// PermissionPolicyService's SetProtectionSuspension RPC.
+	PermissionPolicyServiceSetProtectionSuspensionProcedure = "/vrooli.notification_hub.v1.permissions.PermissionPolicyService/SetProtectionSuspension"
 )
 
 // PermissionPolicyServiceClient is a client for the
@@ -58,6 +61,10 @@ type PermissionPolicyServiceClient interface {
 	RequestChange(context.Context, *connect.Request[permissions.RequestPermissionChangeRequest]) (*connect.Response[permissions.RequestPermissionChangeResponse], error)
 	// ApplyApprovedChange applies only the exact policy proposal approved by the owner.
 	ApplyApprovedChange(context.Context, *connect.Request[permissions.ApplyApprovedPermissionChangeRequest]) (*connect.Response[permissions.ApplyApprovedPermissionChangeResponse], error)
+	// SetProtectionSuspension opens or clears one bounded, audited window during
+	// which the catalog's actor checks are suspended (for testing). Authentication
+	// and capability are never suspended; the window always expires.
+	SetProtectionSuspension(context.Context, *connect.Request[permissions.SetProtectionSuspensionRequest]) (*connect.Response[permissions.SetProtectionSuspensionResponse], error)
 }
 
 // NewPermissionPolicyServiceClient constructs a client for the
@@ -96,15 +103,22 @@ func NewPermissionPolicyServiceClient(httpClient connect.HTTPClient, baseURL str
 			connect.WithSchema(permissionPolicyServiceMethods.ByName("ApplyApprovedChange")),
 			connect.WithClientOptions(opts...),
 		),
+		setProtectionSuspension: connect.NewClient[permissions.SetProtectionSuspensionRequest, permissions.SetProtectionSuspensionResponse](
+			httpClient,
+			baseURL+PermissionPolicyServiceSetProtectionSuspensionProcedure,
+			connect.WithSchema(permissionPolicyServiceMethods.ByName("SetProtectionSuspension")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // permissionPolicyServiceClient implements PermissionPolicyServiceClient.
 type permissionPolicyServiceClient struct {
-	getPolicy           *connect.Client[permissions.GetPolicyRequest, permissions.GetPolicyResponse]
-	updatePolicy        *connect.Client[permissions.UpdatePolicyRequest, permissions.UpdatePolicyResponse]
-	requestChange       *connect.Client[permissions.RequestPermissionChangeRequest, permissions.RequestPermissionChangeResponse]
-	applyApprovedChange *connect.Client[permissions.ApplyApprovedPermissionChangeRequest, permissions.ApplyApprovedPermissionChangeResponse]
+	getPolicy               *connect.Client[permissions.GetPolicyRequest, permissions.GetPolicyResponse]
+	updatePolicy            *connect.Client[permissions.UpdatePolicyRequest, permissions.UpdatePolicyResponse]
+	requestChange           *connect.Client[permissions.RequestPermissionChangeRequest, permissions.RequestPermissionChangeResponse]
+	applyApprovedChange     *connect.Client[permissions.ApplyApprovedPermissionChangeRequest, permissions.ApplyApprovedPermissionChangeResponse]
+	setProtectionSuspension *connect.Client[permissions.SetProtectionSuspensionRequest, permissions.SetProtectionSuspensionResponse]
 }
 
 // GetPolicy calls vrooli.notification_hub.v1.permissions.PermissionPolicyService.GetPolicy.
@@ -128,6 +142,12 @@ func (c *permissionPolicyServiceClient) ApplyApprovedChange(ctx context.Context,
 	return c.applyApprovedChange.CallUnary(ctx, req)
 }
 
+// SetProtectionSuspension calls
+// vrooli.notification_hub.v1.permissions.PermissionPolicyService.SetProtectionSuspension.
+func (c *permissionPolicyServiceClient) SetProtectionSuspension(ctx context.Context, req *connect.Request[permissions.SetProtectionSuspensionRequest]) (*connect.Response[permissions.SetProtectionSuspensionResponse], error) {
+	return c.setProtectionSuspension.CallUnary(ctx, req)
+}
+
 // PermissionPolicyServiceHandler is an implementation of the
 // vrooli.notification_hub.v1.permissions.PermissionPolicyService service.
 type PermissionPolicyServiceHandler interface {
@@ -139,6 +159,10 @@ type PermissionPolicyServiceHandler interface {
 	RequestChange(context.Context, *connect.Request[permissions.RequestPermissionChangeRequest]) (*connect.Response[permissions.RequestPermissionChangeResponse], error)
 	// ApplyApprovedChange applies only the exact policy proposal approved by the owner.
 	ApplyApprovedChange(context.Context, *connect.Request[permissions.ApplyApprovedPermissionChangeRequest]) (*connect.Response[permissions.ApplyApprovedPermissionChangeResponse], error)
+	// SetProtectionSuspension opens or clears one bounded, audited window during
+	// which the catalog's actor checks are suspended (for testing). Authentication
+	// and capability are never suspended; the window always expires.
+	SetProtectionSuspension(context.Context, *connect.Request[permissions.SetProtectionSuspensionRequest]) (*connect.Response[permissions.SetProtectionSuspensionResponse], error)
 }
 
 // NewPermissionPolicyServiceHandler builds an HTTP handler from the service implementation. It
@@ -172,6 +196,12 @@ func NewPermissionPolicyServiceHandler(svc PermissionPolicyServiceHandler, opts 
 		connect.WithSchema(permissionPolicyServiceMethods.ByName("ApplyApprovedChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	permissionPolicyServiceSetProtectionSuspensionHandler := connect.NewUnaryHandler(
+		PermissionPolicyServiceSetProtectionSuspensionProcedure,
+		svc.SetProtectionSuspension,
+		connect.WithSchema(permissionPolicyServiceMethods.ByName("SetProtectionSuspension")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.notification_hub.v1.permissions.PermissionPolicyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PermissionPolicyServiceGetPolicyProcedure:
@@ -182,6 +212,8 @@ func NewPermissionPolicyServiceHandler(svc PermissionPolicyServiceHandler, opts 
 			permissionPolicyServiceRequestChangeHandler.ServeHTTP(w, r)
 		case PermissionPolicyServiceApplyApprovedChangeProcedure:
 			permissionPolicyServiceApplyApprovedChangeHandler.ServeHTTP(w, r)
+		case PermissionPolicyServiceSetProtectionSuspensionProcedure:
+			permissionPolicyServiceSetProtectionSuspensionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -205,4 +237,8 @@ func (UnimplementedPermissionPolicyServiceHandler) RequestChange(context.Context
 
 func (UnimplementedPermissionPolicyServiceHandler) ApplyApprovedChange(context.Context, *connect.Request[permissions.ApplyApprovedPermissionChangeRequest]) (*connect.Response[permissions.ApplyApprovedPermissionChangeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.notification_hub.v1.permissions.PermissionPolicyService.ApplyApprovedChange is not implemented"))
+}
+
+func (UnimplementedPermissionPolicyServiceHandler) SetProtectionSuspension(context.Context, *connect.Request[permissions.SetProtectionSuspensionRequest]) (*connect.Response[permissions.SetProtectionSuspensionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.notification_hub.v1.permissions.PermissionPolicyService.SetProtectionSuspension is not implemented"))
 }

@@ -39,26 +39,32 @@ class Permission(_message.Message):
     def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., description: _Optional[str] = ..., actor: _Optional[str] = ..., resource: _Optional[str] = ..., action: _Optional[str] = ..., enabled: _Optional[bool] = ..., operator_approval_required: _Optional[bool] = ..., disabled_until: _Optional[str] = ..., rationale: _Optional[str] = ..., level: _Optional[str] = ..., effective_enabled: _Optional[bool] = ...) -> None: ...
 
 class PermissionPolicy(_message.Message):
-    __slots__ = ("revision", "updated_at", "updated_by", "steward_change_permission_disabled_until", "permissions", "catalog_digest", "status", "diagnostic", "history")
+    __slots__ = ("revision", "updated_at", "updated_by", "permissions", "catalog_digest", "status", "diagnostic", "history", "protections_suspended_until", "protections_suspended_by", "protections_suspended_reason", "max_suspension_seconds")
     REVISION_FIELD_NUMBER: _ClassVar[int]
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
     UPDATED_BY_FIELD_NUMBER: _ClassVar[int]
-    STEWARD_CHANGE_PERMISSION_DISABLED_UNTIL_FIELD_NUMBER: _ClassVar[int]
     PERMISSIONS_FIELD_NUMBER: _ClassVar[int]
     CATALOG_DIGEST_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     DIAGNOSTIC_FIELD_NUMBER: _ClassVar[int]
     HISTORY_FIELD_NUMBER: _ClassVar[int]
+    PROTECTIONS_SUSPENDED_UNTIL_FIELD_NUMBER: _ClassVar[int]
+    PROTECTIONS_SUSPENDED_BY_FIELD_NUMBER: _ClassVar[int]
+    PROTECTIONS_SUSPENDED_REASON_FIELD_NUMBER: _ClassVar[int]
+    MAX_SUSPENSION_SECONDS_FIELD_NUMBER: _ClassVar[int]
     revision: int
     updated_at: str
     updated_by: str
-    steward_change_permission_disabled_until: str
     permissions: _containers.RepeatedCompositeFieldContainer[Permission]
     catalog_digest: str
     status: str
     diagnostic: str
     history: _containers.RepeatedCompositeFieldContainer[PermissionChange]
-    def __init__(self, revision: _Optional[int] = ..., updated_at: _Optional[str] = ..., updated_by: _Optional[str] = ..., steward_change_permission_disabled_until: _Optional[str] = ..., permissions: _Optional[_Iterable[_Union[Permission, _Mapping]]] = ..., catalog_digest: _Optional[str] = ..., status: _Optional[str] = ..., diagnostic: _Optional[str] = ..., history: _Optional[_Iterable[_Union[PermissionChange, _Mapping]]] = ...) -> None: ...
+    protections_suspended_until: str
+    protections_suspended_by: str
+    protections_suspended_reason: str
+    max_suspension_seconds: int
+    def __init__(self, revision: _Optional[int] = ..., updated_at: _Optional[str] = ..., updated_by: _Optional[str] = ..., permissions: _Optional[_Iterable[_Union[Permission, _Mapping]]] = ..., catalog_digest: _Optional[str] = ..., status: _Optional[str] = ..., diagnostic: _Optional[str] = ..., history: _Optional[_Iterable[_Union[PermissionChange, _Mapping]]] = ..., protections_suspended_until: _Optional[str] = ..., protections_suspended_by: _Optional[str] = ..., protections_suspended_reason: _Optional[str] = ..., max_suspension_seconds: _Optional[int] = ...) -> None: ...
 
 class PermissionChange(_message.Message):
     __slots__ = ("revision", "changed_at", "changed_by", "approval_ask_id", "summary")
@@ -103,16 +109,18 @@ class UpdatePolicyResponse(_message.Message):
     def __init__(self, policy: _Optional[_Union[PermissionPolicy, _Mapping]] = ...) -> None: ...
 
 class RequestPermissionChangeRequest(_message.Message):
-    __slots__ = ("expected_revision", "changes", "reason", "request_id")
+    __slots__ = ("expected_revision", "changes", "reason", "request_id", "suspended_for_seconds")
     EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
     CHANGES_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    SUSPENDED_FOR_SECONDS_FIELD_NUMBER: _ClassVar[int]
     expected_revision: int
     changes: _containers.RepeatedCompositeFieldContainer[PermissionGrant]
     reason: str
     request_id: str
-    def __init__(self, expected_revision: _Optional[int] = ..., changes: _Optional[_Iterable[_Union[PermissionGrant, _Mapping]]] = ..., reason: _Optional[str] = ..., request_id: _Optional[str] = ...) -> None: ...
+    suspended_for_seconds: int
+    def __init__(self, expected_revision: _Optional[int] = ..., changes: _Optional[_Iterable[_Union[PermissionGrant, _Mapping]]] = ..., reason: _Optional[str] = ..., request_id: _Optional[str] = ..., suspended_for_seconds: _Optional[int] = ...) -> None: ...
 
 class RequestPermissionChangeResponse(_message.Message):
     __slots__ = ("ask_id", "policy_revision")
@@ -129,6 +137,22 @@ class ApplyApprovedPermissionChangeRequest(_message.Message):
     def __init__(self, ask_id: _Optional[str] = ...) -> None: ...
 
 class ApplyApprovedPermissionChangeResponse(_message.Message):
+    __slots__ = ("policy",)
+    POLICY_FIELD_NUMBER: _ClassVar[int]
+    policy: PermissionPolicy
+    def __init__(self, policy: _Optional[_Union[PermissionPolicy, _Mapping]] = ...) -> None: ...
+
+class SetProtectionSuspensionRequest(_message.Message):
+    __slots__ = ("expected_revision", "suspended_for_seconds", "reason")
+    EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    SUSPENDED_FOR_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    expected_revision: int
+    suspended_for_seconds: int
+    reason: str
+    def __init__(self, expected_revision: _Optional[int] = ..., suspended_for_seconds: _Optional[int] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class SetProtectionSuspensionResponse(_message.Message):
     __slots__ = ("policy",)
     POLICY_FIELD_NUMBER: _ClassVar[int]
     policy: PermissionPolicy

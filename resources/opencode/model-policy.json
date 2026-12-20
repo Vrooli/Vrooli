@@ -538,6 +538,42 @@
         "writing",
         "tools"
       ]
+    },
+    "code.research": {
+      "models": [
+        {
+          "model": "opencode-go/longcat-2.0",
+          "source": "opencode-go",
+          "effort": null
+        },
+        {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "source": "openrouter",
+          "effort": null
+        },
+        {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash",
+          "source": "openrouter",
+          "effort": null
+        },
+        {
+          "model": "gemma4:12b",
+          "source": "ollama",
+          "effort": null
+        }
+      ],
+      "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+      "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+      "fallbacks": [
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "ollama/gemma4:12b"
+      ],
+      "description": "Research and investigation that writes no code: the OpenCode Go subscription first, the DeepSeek V4.1 Flash 1214 OpenRouter snapshot as the metered default.",
+      "capabilities": [
+        "code",
+        "tools",
+        "reasoning"
+      ]
     }
   }
 }

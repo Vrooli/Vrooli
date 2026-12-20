@@ -15,14 +15,18 @@ func TestParseProcedure(t *testing.T) {
 		wantSvc, wantM string
 		wantOK         bool
 	}{
-		{"/vrooli.image_tools.v1.ai.AIService/ListAIOperations", "AIService", "ListAIOperations", true},
-		{"/vrooli.scenario_validation.v1.ScenarioValidationService/ValidateScenario", "ScenarioValidationService", "ValidateScenario", true},
+		{"/vrooli.image_tools.v1.ai.AIService/ListAIOperations", "vrooli.image_tools.v1.ai.AIService", "ListAIOperations", true},
+		{"/vrooli.scenario_validation.v1.ScenarioValidationService/ValidateScenario", "vrooli.scenario_validation.v1.ScenarioValidationService", "ValidateScenario", true},
+		{"/browser_automation_studio.v1.agentaccess.BrowserSessionService/OpenSession", "browser_automation_studio.v1.agentaccess.BrowserSessionService", "OpenSession", true},
+		{"/common.v1.Service/Read/extra", "", "", false},
+		{"/vrooli..v1.Service/Bad", "", "", false},
+		{"/api.v1.Service/{key}", "", "", false},
 		{"/health", "", "", false},
 		{"/api/v1/blobs/{key}", "", "", false},
 		{"/vrooli.x.v1.S", "", "", false}, // no method
 	}
 	for _, c := range cases {
-		svc, m, ok := parseProcedure(c.path)
+		svc, m, ok := parseProcedureFull(c.path)
 		if ok != c.wantOK || svc != c.wantSvc || m != c.wantM {
 			t.Errorf("parseProcedure(%q) = (%q,%q,%v), want (%q,%q,%v)", c.path, svc, m, ok, c.wantSvc, c.wantM, c.wantOK)
 		}
@@ -215,5 +219,16 @@ func TestGenerate_OutputStability(t *testing.T) {
 	data2, _ := os.ReadFile(out2)
 	if string(data2) != s {
 		t.Errorf("Generate is not byte-stable across runs")
+	}
+}
+
+func TestNestedCommandsAreCheckedAgainstTheirExactProcedures(t *testing.T) {
+	path := writeManifest(t, `{"groups":[{"name":"browser","groups":[{"name":"profiles","commands":[{"name":"list","binding":{"service":"ProfileService","method":"List"}}]}]}]}`)
+	ep := endpoints.EndpointDescriptor{Path: "/shared.browser.v1.ProfileService/List", Method: "POST"}
+	if err := ValidateAgainstManifest([]endpoints.EndpointDescriptor{ep}, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateAgainstManifest(nil, path); err == nil || !strings.Contains(err.Error(), "browser profiles list") {
+		t.Errorf("missing nested binding not detected: %v", err)
 	}
 }

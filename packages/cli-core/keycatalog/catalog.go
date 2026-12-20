@@ -5,6 +5,7 @@ package keycatalog
 // Only explicit setup destinations can be opened or sent in a login notification.
 // General provider URLs and externally indexed directory entries are never promoted.
 var keyPages = map[string]string{
+	"browserbase":  "https://www.browserbase.com/settings",
 	"exa":          "https://dashboard.exa.ai/api-keys",
 	"tavily":       "https://app.tavily.com/home",
 	"serpapi":      "https://serpapi.com/manage-api-key",
@@ -57,6 +58,8 @@ func All() []Connector {
 			connector.ProviderCheckDocs = check.DocsURL
 		} else {
 			switch id {
+			case "browserbase":
+				connector.ProviderCheckNote = "Test your project in Device Control settings without starting a paid session."
 			case "brave-search":
 				connector.ProviderCheckNote = "Verification requires a search request, which can consume plan credits."
 			case "exa":
@@ -87,6 +90,7 @@ func All() []Connector {
 		entry("openrouter", "OpenRouter", "models", "Use configured OpenRouter models", "https://openrouter.ai/keys"),
 		entry("github", "GitHub", "repository-read", "Read approved portfolio repositories, issues and pull requests", "https://github.com/settings/personal-access-tokens/new"),
 		entry("gitlab", "GitLab.com", "repository-read", "Read approved portfolio repositories, issues and merge requests", "https://docs.gitlab.com/user/profile/personal_access_tokens/"),
+		entry("browserbase", "Browserbase", "browser-sessions", "Time-limited hosted browser sessions in Device Control", "https://www.browserbase.com/"),
 		entry("firecrawl", "Firecrawl", "search", "Web search, scraping and research with web-search", "https://www.firecrawl.dev/"),
 		entry("jina", "Jina AI", "search", "Web search, page reading, embeddings and reranking for research", "https://jina.ai/api-dashboard/key-manager"),
 		entry("exa", "Exa", "search", "Semantic web search and research with web-search", "https://exa.ai/"),

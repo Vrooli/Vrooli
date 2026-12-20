@@ -22,6 +22,7 @@ import (
 type brokerClient struct {
 	baseURL, token, grant string
 	client                *http.Client
+	resolveConsole        func(context.Context) (string, error)
 }
 
 func (b *brokerClient) request(ctx context.Context, method, path string, body any) ([]byte, error) {

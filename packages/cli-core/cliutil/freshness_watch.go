@@ -322,7 +322,13 @@ func (entry FreshnessWatchEntry) unchanged(root string) bool {
 // its enumeration. Roots are absolute; skip lists are order-insensitive.
 func freshnessSpecKey(spec FreshnessSpec) string {
 	hasher := sha256.New()
-	fmt.Fprintf(hasher, "freshness-spec/v1\nsource=%s\ncontext=%s\ncase-insensitive=%t\n", cleanAbs(spec.SourceRoot), freshnessContextRoot(spec), spec.CaseInsensitive)
+	source, root := cleanAbs(spec.SourceRoot), freshnessContextRoot(spec)
+	version := 1
+	// Earlier watches omitted nested inputs in staged component trees.
+	if rel, err := filepath.Rel(root, source); err == nil && filepath.IsLocal(rel) && buildinfoSkipDir(root, rel) {
+		version = 2
+	}
+	fmt.Fprintf(hasher, "freshness-spec/v%d\nsource=%s\ncontext=%s\ncase-insensitive=%t\n", version, source, root, spec.CaseInsensitive)
 	for _, input := range trimNonEmpty(spec.Inputs) {
 		fmt.Fprintf(hasher, "input=%s\n", input)
 	}

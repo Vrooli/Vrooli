@@ -429,3 +429,29 @@ func TestHarnessWithoutAWindowSourceIsUnknown(t *testing.T) {
 		t.Fatalf("got %d", got)
 	}
 }
+
+func TestOpenCodeWindowUsesFreshProviderQualifiedEvidence(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", root)
+	dir := filepath.Join(root, "opencode")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "models.json")
+	d := Descriptor{Features: Features{ContextWindowSource: WindowSourceOpenCodeModelsCache}}
+	if err := os.WriteFile(file, []byte(`{"plan":{"models":{"org/model":{"limit":{"context":123456,"output":4000}}}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]int64{"plan/org/model": 123456, "org/model": 0, "other/org/model": 0} {
+		if got := d.ContextWindowTokens(id); got != want {
+			t.Errorf("%s = %d, want %d", id, got, want)
+		}
+	}
+	stale := time.Now().Add(-windowEvidenceMaxAge - time.Hour)
+	if err := os.Chtimes(file, stale, stale); err != nil {
+		t.Fatal(err)
+	}
+	if d.ContextWindowTokens("plan/org/model") != 0 {
+		t.Fatal("stale cached evidence accepted")
+	}
+}

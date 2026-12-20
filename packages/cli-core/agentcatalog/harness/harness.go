@@ -219,7 +219,7 @@ func validate(d Descriptor) error {
 		}
 	}
 	switch d.Features.ContextWindowSource {
-	case "", WindowSourceClaudeStatusline, WindowSourceCodexModelsCache:
+	case "", WindowSourceClaudeStatusline, WindowSourceCodexModelsCache, WindowSourceOpenCodeModelsCache:
 	default:
 		errs = append(errs, fmt.Errorf("context_window_source %q has no reader", d.Features.ContextWindowSource))
 	}

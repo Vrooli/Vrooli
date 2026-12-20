@@ -308,6 +308,34 @@ func TestMCPOpenUsesTrustedRunProfileWithoutCallerProfileField(t *testing.T) {
 	}
 }
 
+func TestMCPOpenAutoPrefersAvailableChrome(t *testing.T) {
+	var probe, connect, navigate, sessions int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/browser/hosts/agent":
+			probe++
+			io.WriteString(w, `{"available":true,"mode":"user_attached","reused":false}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/browser/hosts/agent":
+			connect++
+			io.WriteString(w, `{"session_id":"chrome-1","mode":"user_attached","reused":false}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/browser/sessions/chrome-1/task":
+			navigate++
+			io.WriteString(w, `{"session_id":"chrome-1","outcome":{"success":true}}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/browser/sessions":
+			sessions++
+			io.WriteString(w, `{"session_id":"managed-1"}`)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer server.Close()
+	browser := &brokerClient{baseURL: server.URL + "/api/v1", token: "token", grant: "grant", client: server.Client(), resolveConsole: func(context.Context) (string, error) { return server.URL, nil }}
+	result, err := browser.call(context.Background(), "browser_open", map[string]any{"start_url": "https://example.test/"})
+	if err != nil || result == nil || probe != 1 || connect != 1 || navigate != 1 || sessions != 0 {
+		t.Fatalf("result=%v err=%v probe=%d connect=%d navigate=%d sessions=%d", result, err, probe, connect, navigate, sessions)
+	}
+}
+
 func TestMCPOpenRejectsCallerSuppliedProfileBeforeOwnerRequest(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {

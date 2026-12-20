@@ -289,3 +289,41 @@ func TestLoadFromManifestByNameBindsValidatedCommandsOnce(t *testing.T) {
 		t.Fatal("invalid manifest accepted")
 	}
 }
+
+func TestParsedManifestCanBindIndependentGroups(t *testing.T) {
+	manifest, err := ParseManifest([]byte(`{"name":"demo","groups":[
+  {"name":"reports","commands":[{"name":"list","binding":{"kind":"local"},"governance":{"effect":"read"}}]},
+  {"name":"browser","groups":[{"name":"reports","commands":[{"name":"list","binding":{"kind":"local"},"governance":{"effect":"read"}}]}]}
+ ]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var called []string
+	bind := func(path, name string) Command {
+		t.Helper()
+		group, err := manifest.BindGroup(path, map[string]func(RunContext) error{
+			"list": func(RunContext) error { called = append(called, name); return nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(group.Subcommands) != 1 || group.Subcommands[0].Name != "list" {
+			t.Fatalf("unexpected binding for %s", path)
+		}
+		return group.Subcommands[0]
+	}
+	first := bind("reports", "local")
+	second := bind("browser/reports", "browser")
+	third := bind("reports", "other")
+	if _, err = manifest.BindGroup("reports/browser", nil); err == nil {
+		t.Fatal("accepted wrong path")
+	}
+	for _, command := range []Command{first, second, third, first} {
+		if err := command.RunCtx(NewTestRunContext(TestRunContextOptions{})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := strings.Join(called, ","); got != "local,browser,other,local" {
+		t.Fatalf("bound handlers leaked between groups: %s", got)
+	}
+}

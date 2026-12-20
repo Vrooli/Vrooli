@@ -2,23 +2,75 @@ package protectedbrowser
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/http/httptest"
+	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/api-core/localhttp"
 )
+
+func withProtectedOwner(t *testing.T, handler http.Handler) *Client {
+	t.Helper()
+	if !localhttp.Supported {
+		t.Skip("private sockets unavailable")
+	}
+	t.Setenv("VROOLI_VARIANT", "protected-"+strings.ToLower(rand.Text()))
+	t.Setenv("VROOLI_VARIANT_DEPENDENCIES", "device-control")
+	namespace := localhttp.ScenarioNamespace("device-control")
+	if namespace == "device-control" {
+		t.Fatal("fixture requires an isolated lifecycle variant")
+	}
+	listener, err := localhttp.Listen(namespace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !localhttp.IsOwner(r.Context()) || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
+			t.Error("expected private owner authority with no user credentials")
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})}
+	done := make(chan error, 1)
+	go func() { done <- localhttp.Serve(api, listener) }()
+	t.Cleanup(func() {
+		_ = api.Close()
+		_ = listener.Close()
+		if err := <-done; err != http.ErrServerClosed {
+			t.Error(err)
+		}
+		_ = os.Remove(listener.Addr().String() + ".lock")
+	})
+	return New()
+}
+
+func TestProtectedRejectsAmbiguousSessionIDBeforeAnyFollowup(t *testing.T) {
+	client := withProtectedOwner(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/browser/protected/session/start" {
+			t.Error("unexpected operation on malformed lease")
+		}
+		_, _ = w.Write([]byte(`{"session_id":"../unrelated","lease_id":"ignored"}`))
+	}))
+	if _, err := client.Open(t.Context(), time.Now().Add(time.Minute)); !errors.Is(err, ErrProtectedDriverOperation) {
+		t.Fatal("accepted a non-segment session ID")
+	}
+}
 
 func TestProtectedSessionTransportKeepsLeaseAndBindingPrivate(t *testing.T) {
 	var execution string
 	var calls []string
 	deadline := time.Now().UTC().Add(time.Minute)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	client := withProtectedOwner(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, r.Method+" "+r.URL.Path)
 		switch r.URL.Path {
-		case "/protected/session/start":
+		case "/api/v1/browser/protected/session/start":
 			var input struct {
 				ExecutionID string    `json:"execution_id"`
 				ExpiresAt   time.Time `json:"protected_expires_at"`
@@ -34,7 +86,7 @@ func TestProtectedSessionTransportKeepsLeaseAndBindingPrivate(t *testing.T) {
 			}
 			execution = input.ExecutionID
 			_, _ = w.Write([]byte(`{"session_id":"private","lease_id":"private-lease"}`))
-		case "/protected/session/private/fill", "/protected/session/private/clear":
+		case "/api/v1/browser/protected/session/private/fill", "/api/v1/browser/protected/session/private/clear":
 			if r.Header.Get(executionHeader) != execution || r.Header.Get(leaseHeader) != "private-lease" {
 				http.Error(w, "invalid lease", http.StatusForbidden)
 				return
@@ -49,7 +101,7 @@ func TestProtectedSessionTransportKeepsLeaseAndBindingPrivate(t *testing.T) {
 				http.Error(w, "invalid binding", http.StatusBadRequest)
 				return
 			}
-			if r.URL.Path == "/protected/session/private/clear" {
+			if r.URL.Path == "/api/v1/browser/protected/session/private/clear" {
 				if input.Fields[0].Value != "" {
 					http.Error(w, "clear carried a credential", http.StatusBadRequest)
 					return
@@ -59,17 +111,12 @@ func TestProtectedSessionTransportKeepsLeaseAndBindingPrivate(t *testing.T) {
 			}
 			// A redirect could replay the POST body elsewhere.
 			http.Redirect(w, r, "/redirect-target", http.StatusTemporaryRedirect)
-		case "/session/private/close":
+		case "/api/v1/browser/protected/session/private/close":
 			_, _ = w.Write([]byte(`{"success":true}`))
 		default:
 			http.Error(w, "unexpected request", http.StatusBadRequest)
 		}
 	}))
-	defer server.Close()
-	client, err := New(server.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx := context.Background()
 	session, err := client.Open(ctx, deadline)
 	if err != nil {
@@ -87,8 +134,8 @@ func TestProtectedSessionTransportKeepsLeaseAndBindingPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	expected := []string{
-		"POST /protected/session/start", "POST /protected/session/private/fill",
-		"POST /protected/session/private/clear", "POST /session/private/close",
+		"POST /api/v1/browser/protected/session/start", "POST /api/v1/browser/protected/session/private/fill",
+		"POST /api/v1/browser/protected/session/private/clear", "POST /api/v1/browser/protected/session/private/close",
 	}
 	if !slices.Equal(calls, expected) {
 		t.Fatalf("protected transport requests = %v, want %v", calls, expected)
@@ -96,7 +143,7 @@ func TestProtectedSessionTransportKeepsLeaseAndBindingPrivate(t *testing.T) {
 }
 
 func TestProtectedFillPreservesExplicitEmptyValueAndClearOmitsValue(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	client := withProtectedOwner(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
 			Fields []map[string]json.RawMessage `json:"fields"`
 		}
@@ -107,14 +154,14 @@ func TestProtectedFillPreservesExplicitEmptyValueAndClearOmitsValue(t *testing.T
 		}
 		value, present := request.Fields[0]["value"]
 		switch r.URL.Path {
-		case "/protected/session/session/fill":
+		case "/api/v1/browser/protected/session/session/fill":
 			if !present || string(value) != `""` {
 				t.Errorf("fill value = %s, present=%v; want explicit empty string", value, present)
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
 			_, _ = w.Write([]byte(`{"status":"ok","operation_class":"protected_fill","affected_count":1,"fields":["password"],"origin":"https://login.example.test","document_id":"document-1"}`))
-		case "/protected/session/session/clear":
+		case "/api/v1/browser/protected/session/session/clear":
 			if present {
 				t.Errorf("clear unexpectedly carried value %s", value)
 				w.WriteHeader(http.StatusBadRequest)
@@ -125,11 +172,6 @@ func TestProtectedFillPreservesExplicitEmptyValueAndClearOmitsValue(t *testing.T
 			http.NotFound(w, r)
 		}
 	}))
-	defer server.Close()
-	client, err := New(server.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
 	session := Session{"session", "execution", "lease"}
 	document := Document{Origin: "https://login.example.test", DocumentID: "document-1"}
 	fields := []Field{{Name: "password", Selector: "#password", Value: ""}}
@@ -153,18 +195,13 @@ func TestConfirmationDoesNotInferAnObservationFromTheTransportStatus(t *testing.
 		{"wrong_operation", `{"status":"observed","operation_class":"protected_submit","matched":true}`, ConfirmationUncertain},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/protected/session/private/confirm" || r.Header.Get(leaseHeader) != "private-lease" {
+			client := withProtectedOwner(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/v1/browser/protected/session/private/confirm" || r.Header.Get(leaseHeader) != "private-lease" {
 					w.WriteHeader(http.StatusForbidden)
 					return
 				}
 				_, _ = w.Write([]byte(test.body))
 			}))
-			defer server.Close()
-			client, err := New(server.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
 			session := Session{sessionID: "private", executionID: "execution", leaseID: "private-lease"}
 			if got := client.Confirm(context.Background(), session, "https://login.example.test", "#signed-in"); got != test.want {
 				t.Fatalf("confirmation = %q, want %q", got, test.want)
@@ -184,16 +221,11 @@ func TestProtectedFillRequiresReceiptForExactDocumentAndFields(t *testing.T) {
 		{"wrong fields", http.StatusOK, `{"status":"ok","operation_class":"protected_fill","affected_count":1,"fields":["other"],"origin":"https://login.example.test","document_id":"document-1"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			client := withProtectedOwner(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = w.Write([]byte(tc.body))
 			}))
-			defer server.Close()
-			client, err := New(server.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = client.Fill(t.Context(), Session{"session", "execution", "lease"},
+			err := client.Fill(t.Context(), Session{"session", "execution", "lease"},
 				Document{Origin: "https://login.example.test", DocumentID: "document-1"},
 				[]Field{{Name: "password", Selector: "#password", Value: "synthetic"}})
 			if !errors.Is(err, ErrProtectedDriverOperation) {
@@ -216,16 +248,11 @@ func TestCloseRequiresDriverEvidenceForMissingLease(t *testing.T) {
 		{"queued close", `{"success":true}`, http.StatusAccepted, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			client := withProtectedOwner(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = w.Write([]byte(tc.body))
 			}))
-			defer server.Close()
-			client, err := New(server.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = client.Close(t.Context(), Session{"session", "execution", "lease"})
+			err := client.Close(t.Context(), Session{"session", "execution", "lease"})
 			if (err != nil) != tc.wantError {
 				t.Fatalf("close error %v, want error %v", err, tc.wantError)
 			}

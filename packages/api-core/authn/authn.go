@@ -255,6 +255,14 @@ func (c Config) Authenticate(ctx context.Context, req *http.Request) (identity.P
 		if provider == nil {
 			continue
 		}
+		// A customer account can identify only its own data. It must never
+		// participate in provider composition or a local owner's mapping.
+		if account, ok := provider.(consumerAccountProvider); ok {
+			if len(c.Providers) != 1 || len(c.IdentityMappings) > 0 || len(c.OwnerBindings) > 0 {
+				return identity.Principal{}, identity.NewFailure(identity.FailureConflict, account.Source())
+			}
+			return account.VerifyRequest(ctx, req)
+		}
 		principal, err := provider.VerifyRequest(ctx, req)
 		if err != nil {
 			failure, ok := identity.FailureFromError(err)

@@ -94,9 +94,9 @@ func (s *Store) now() time.Time {
 	return time.Now().UTC()
 }
 
-// SetLogOnly temporarily converts one provider check into an audited
-// observation. Floor checks (operator-only commands and filesystem deletion)
-// cannot be loosened. Expiries are limited to seven days.
+// SetLogOnly temporarily converts one check into an audited observation. Floor
+// checks (operator-only commands and filesystem deletion) are relaxable exactly
+// like a guard, when the operator decides. Expiries are limited to seven days.
 func (s *Store) SetLogOnly(check CheckID, expiresAt time.Time, reason, actor string) error {
 	return s.setLogOnly(check, expiresAt, reason, actor, "")
 }

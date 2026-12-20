@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file personal-planner/v1/commitments/commitments.proto.
  */
 export const file_personal_planner_v1_commitments_commitments: GenFile = /*@__PURE__*/
-  fileDesc("CjFwZXJzb25hbC1wbGFubmVyL3YxL2NvbW1pdG1lbnRzL2NvbW1pdG1lbnRzLnByb3RvEiZ2cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cyLFAgoKQ29tbWl0bWVudBIKCgJpZBgBIAEoCRIOCgZyZXN1bHQYAiABKAkSGgoSZGVmaW5pdGlvbl9vZl9kb25lGAMgASgJEhkKEXByb21pc2VkX2JvdW5kYXJ5GAQgASgJEhAKCHRpbWV6b25lGAUgASgJEhMKC2JlbmVmaWNpYXJ5GAYgASgJEhMKC2Fzc3VtcHRpb25zGAcgASgJEhgKEHNjb3BlX2V4Y2x1c2lvbnMYCCABKAkSDQoFc3RhdGUYCSABKAkSDAoEcmlzaxgKIAEoCRIdChVhY2tub3dsZWRnbWVudF9zdGF0dXMYCyABKAkSHwoXY3JlYXRlZF9hdF91bml4X3NlY29uZHMYDCABKAMSHwoXdXBkYXRlZF9hdF91bml4X3NlY29uZHMYDSABKAMSEAoIcmV2aXNpb24YDiABKAMi4wEKEkNvbW1pdG1lbnRSZXZpc2lvbhIKCgJpZBgBIAEoCRIVCg1jb21taXRtZW50X2lkGAIgASgJEhkKEXByb21pc2VkX2JvdW5kYXJ5GAMgASgJEhMKC2Fzc3VtcHRpb25zGAQgASgJEhgKEHNjb3BlX2V4Y2x1c2lvbnMYBSABKAkSDgoGcmVhc29uGAYgASgJEh0KFWFja25vd2xlZGdtZW50X3N0YXR1cxgHIAEoCRIfChdjcmVhdGVkX2F0X3VuaXhfc2Vjb25kcxgIIAEoAxIQCghyZXZpc2lvbhgJIAEoAyIYChZMaXN0Q29tbWl0bWVudHNSZXF1ZXN0ImIKF0xpc3RDb21taXRtZW50c1Jlc3BvbnNlEkcKC2NvbW1pdG1lbnRzGAEgAygLMjIudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuQ29tbWl0bWVudCI3Ch5MaXN0Q29tbWl0bWVudFJldmlzaW9uc1JlcXVlc3QSFQoNY29tbWl0bWVudF9pZBgBIAEoCSJwCh9MaXN0Q29tbWl0bWVudFJldmlzaW9uc1Jlc3BvbnNlEk0KCXJldmlzaW9ucxgBIAMoCzI6LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkNvbW1pdG1lbnRSZXZpc2lvbiLFAQoXQ3JlYXRlQ29tbWl0bWVudFJlcXVlc3QSDgoGcmVzdWx0GAEgASgJEhoKEmRlZmluaXRpb25fb2ZfZG9uZRgCIAEoCRIZChFwcm9taXNlZF9ib3VuZGFyeRgDIAEoCRIQCgh0aW1lem9uZRgEIAEoCRITCgtiZW5lZmljaWFyeRgFIAEoCRITCgthc3N1bXB0aW9ucxgGIAEoCRIYChBzY29wZV9leGNsdXNpb25zGAcgASgJEg0KBXN0YXRlGAggASgJImIKGENyZWF0ZUNvbW1pdG1lbnRSZXNwb25zZRJGCgpjb21taXRtZW50GAEgASgLMjIudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuQ29tbWl0bWVudCJUChxVcGRhdGVDb21taXRtZW50U3RhdGVSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXN0YXRlGAIgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDImcKHVVwZGF0ZUNvbW1pdG1lbnRTdGF0ZVJlc3BvbnNlEkYKCmNvbW1pdG1lbnQYASABKAsyMi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5Db21taXRtZW50IrkBChdSZXZpc2VDb21taXRtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIZChFwcm9taXNlZF9ib3VuZGFyeRgCIAEoCRITCgthc3N1bXB0aW9ucxgDIAEoCRIYChBzY29wZV9leGNsdXNpb25zGAQgASgJEg4KBnJlYXNvbhgFIAEoCRIdChVhY2tub3dsZWRnbWVudF9zdGF0dXMYBiABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YByABKAMisAEKGFJldmlzZUNvbW1pdG1lbnRSZXNwb25zZRJGCgpjb21taXRtZW50GAEgASgLMjIudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuQ29tbWl0bWVudBJMCghyZXZpc2lvbhgCIAEoCzI6LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkNvbW1pdG1lbnRSZXZpc2lvbiJVChNDb21taXRtZW50V29ya0xpbmtzEhUKDWNvbW1pdG1lbnRfaWQYASABKAkSFQoNd29ya19pdGVtX2lkcxgCIAMoCRIQCghyZXZpc2lvbhgDIAEoAyI2Ch1HZXRDb21taXRtZW50V29ya0xpbmtzUmVxdWVzdBIVCg1jb21taXRtZW50X2lkGAEgASgJImwKHkdldENvbW1pdG1lbnRXb3JrTGlua3NSZXNwb25zZRJKCgVsaW5rcxgBIAEoCzI7LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkNvbW1pdG1lbnRXb3JrTGlua3MibAohUmVwbGFjZUNvbW1pdG1lbnRXb3JrTGlua3NSZXF1ZXN0EhUKDWNvbW1pdG1lbnRfaWQYASABKAkSFQoNd29ya19pdGVtX2lkcxgCIAMoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoAyJwCiJSZXBsYWNlQ29tbWl0bWVudFdvcmtMaW5rc1Jlc3BvbnNlEkoKBWxpbmtzGAEgASgLMjsudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuQ29tbWl0bWVudFdvcmtMaW5rczKXCQoSQ29tbWl0bWVudHNTZXJ2aWNlEpIBCg9MaXN0Q29tbWl0bWVudHMSPi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5MaXN0Q29tbWl0bWVudHNSZXF1ZXN0Gj8udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuTGlzdENvbW1pdG1lbnRzUmVzcG9uc2USrwEKF0xpc3RDb21taXRtZW50UmV2aXNpb25zEkYudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuTGlzdENvbW1pdG1lbnRSZXZpc2lvbnNSZXF1ZXN0GkcudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuTGlzdENvbW1pdG1lbnRSZXZpc2lvbnNSZXNwb25zZSIDkAIBEpUBChBDcmVhdGVDb21taXRtZW50Ej8udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuQ3JlYXRlQ29tbWl0bWVudFJlcXVlc3QaQC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5DcmVhdGVDb21taXRtZW50UmVzcG9uc2USpAEKFVVwZGF0ZUNvbW1pdG1lbnRTdGF0ZRJELnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLlVwZGF0ZUNvbW1pdG1lbnRTdGF0ZVJlcXVlc3QaRS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5VcGRhdGVDb21taXRtZW50U3RhdGVSZXNwb25zZRKVAQoQUmV2aXNlQ29tbWl0bWVudBI/LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLlJldmlzZUNvbW1pdG1lbnRSZXF1ZXN0GkAudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuUmV2aXNlQ29tbWl0bWVudFJlc3BvbnNlEqwBChZHZXRDb21taXRtZW50V29ya0xpbmtzEkUudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuR2V0Q29tbWl0bWVudFdvcmtMaW5rc1JlcXVlc3QaRi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5HZXRDb21taXRtZW50V29ya0xpbmtzUmVzcG9uc2UiA5ACARKzAQoaUmVwbGFjZUNvbW1pdG1lbnRXb3JrTGlua3MSSS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5SZXBsYWNlQ29tbWl0bWVudFdvcmtMaW5rc1JlcXVlc3QaSi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5SZXBsYWNlQ29tbWl0bWVudFdvcmtMaW5rc1Jlc3BvbnNlQl9aXWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vcGVyc29uYWwtcGxhbm5lci92MS9jb21taXRtZW50cztjb21taXRtZW50c192MWIGcHJvdG8z");
+  fileDesc("CjFwZXJzb25hbC1wbGFubmVyL3YxL2NvbW1pdG1lbnRzL2NvbW1pdG1lbnRzLnByb3RvEiZ2cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cyK3AwoKQ29tbWl0bWVudBIKCgJpZBgBIAEoCRIOCgZyZXN1bHQYAiABKAkSGgoSZGVmaW5pdGlvbl9vZl9kb25lGAMgASgJEhkKEXByb21pc2VkX2JvdW5kYXJ5GAQgASgJEhAKCHRpbWV6b25lGAUgASgJEhMKC2JlbmVmaWNpYXJ5GAYgASgJEhMKC2Fzc3VtcHRpb25zGAcgASgJEhgKEHNjb3BlX2V4Y2x1c2lvbnMYCCABKAkSDQoFc3RhdGUYCSABKAkSDAoEcmlzaxgKIAEoCRIdChVhY2tub3dsZWRnbWVudF9zdGF0dXMYCyABKAkSHwoXY3JlYXRlZF9hdF91bml4X3NlY29uZHMYDCABKAMSHwoXdXBkYXRlZF9hdF91bml4X3NlY29uZHMYDSABKAMSEAoIcmV2aXNpb24YDiABKAMSDwoHZ29hbF9pZBgPIAEoCRIVCg1wb3J0Zm9saW9fcmVmGBAgASgJEkgKCHVwc3RyZWFtGBEgASgLMjYudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuVXBzdHJlYW1DaGFuZ2UiVgoOVXBzdHJlYW1DaGFuZ2USFQoNcG9ydGZvbGlvX3JlZhgBIAEoCRIMCgRraW5kGAIgASgJEhAKCGJvdW5kYXJ5GAMgASgJEg0KBXRpdGxlGAQgASgJIuMBChJDb21taXRtZW50UmV2aXNpb24SCgoCaWQYASABKAkSFQoNY29tbWl0bWVudF9pZBgCIAEoCRIZChFwcm9taXNlZF9ib3VuZGFyeRgDIAEoCRITCgthc3N1bXB0aW9ucxgEIAEoCRIYChBzY29wZV9leGNsdXNpb25zGAUgASgJEg4KBnJlYXNvbhgGIAEoCRIdChVhY2tub3dsZWRnbWVudF9zdGF0dXMYByABKAkSHwoXY3JlYXRlZF9hdF91bml4X3NlY29uZHMYCCABKAMSEAoIcmV2aXNpb24YCSABKAMiGAoWTGlzdENvbW1pdG1lbnRzUmVxdWVzdCJiChdMaXN0Q29tbWl0bWVudHNSZXNwb25zZRJHCgtjb21taXRtZW50cxgBIAMoCzIyLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkNvbW1pdG1lbnQiNwoeTGlzdENvbW1pdG1lbnRSZXZpc2lvbnNSZXF1ZXN0EhUKDWNvbW1pdG1lbnRfaWQYASABKAkicAofTGlzdENvbW1pdG1lbnRSZXZpc2lvbnNSZXNwb25zZRJNCglyZXZpc2lvbnMYASADKAsyOi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5Db21taXRtZW50UmV2aXNpb24i7QEKF0NyZWF0ZUNvbW1pdG1lbnRSZXF1ZXN0Eg4KBnJlc3VsdBgBIAEoCRIaChJkZWZpbml0aW9uX29mX2RvbmUYAiABKAkSGQoRcHJvbWlzZWRfYm91bmRhcnkYAyABKAkSEAoIdGltZXpvbmUYBCABKAkSEwoLYmVuZWZpY2lhcnkYBSABKAkSEwoLYXNzdW1wdGlvbnMYBiABKAkSGAoQc2NvcGVfZXhjbHVzaW9ucxgHIAEoCRINCgVzdGF0ZRgIIAEoCRIPCgdnb2FsX2lkGAkgASgJEhUKDXBvcnRmb2xpb19yZWYYCiABKAkiYgoYQ3JlYXRlQ29tbWl0bWVudFJlc3BvbnNlEkYKCmNvbW1pdG1lbnQYASABKAsyMi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5Db21taXRtZW50IlQKHFVwZGF0ZUNvbW1pdG1lbnRTdGF0ZVJlcXVlc3QSCgoCaWQYASABKAkSDQoFc3RhdGUYAiABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAMiZwodVXBkYXRlQ29tbWl0bWVudFN0YXRlUmVzcG9uc2USRgoKY29tbWl0bWVudBgBIAEoCzIyLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkNvbW1pdG1lbnQiuQEKF1JldmlzZUNvbW1pdG1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJEhkKEXByb21pc2VkX2JvdW5kYXJ5GAIgASgJEhMKC2Fzc3VtcHRpb25zGAMgASgJEhgKEHNjb3BlX2V4Y2x1c2lvbnMYBCABKAkSDgoGcmVhc29uGAUgASgJEh0KFWFja25vd2xlZGdtZW50X3N0YXR1cxgGIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgHIAEoAyKwAQoYUmV2aXNlQ29tbWl0bWVudFJlc3BvbnNlEkYKCmNvbW1pdG1lbnQYASABKAsyMi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5Db21taXRtZW50EkwKCHJldmlzaW9uGAIgASgLMjoudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuQ29tbWl0bWVudFJldmlzaW9uIlUKE0NvbW1pdG1lbnRXb3JrTGlua3MSFQoNY29tbWl0bWVudF9pZBgBIAEoCRIVCg13b3JrX2l0ZW1faWRzGAIgAygJEhAKCHJldmlzaW9uGAMgASgDIjYKHUdldENvbW1pdG1lbnRXb3JrTGlua3NSZXF1ZXN0EhUKDWNvbW1pdG1lbnRfaWQYASABKAkibAoeR2V0Q29tbWl0bWVudFdvcmtMaW5rc1Jlc3BvbnNlEkoKBWxpbmtzGAEgASgLMjsudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuQ29tbWl0bWVudFdvcmtMaW5rcyJsCiFSZXBsYWNlQ29tbWl0bWVudFdvcmtMaW5rc1JlcXVlc3QSFQoNY29tbWl0bWVudF9pZBgBIAEoCRIVCg13b3JrX2l0ZW1faWRzGAIgAygJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDInAKIlJlcGxhY2VDb21taXRtZW50V29ya0xpbmtzUmVzcG9uc2USSgoFbGlua3MYASABKAsyOy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5Db21taXRtZW50V29ya0xpbmtzImYKFUxpbmtDb21taXRtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdnb2FsX2lkGAIgASgJEhUKDXBvcnRmb2xpb19yZWYYAyABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YBCABKAMiYAoWTGlua0NvbW1pdG1lbnRSZXNwb25zZRJGCgpjb21taXRtZW50GAEgASgLMjIudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuQ29tbWl0bWVudCJVChxSZXNvbHZlVXBzdHJlYW1DaGFuZ2VSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBmNob2ljZRgCIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoAyK1AQodUmVzb2x2ZVVwc3RyZWFtQ2hhbmdlUmVzcG9uc2USRgoKY29tbWl0bWVudBgBIAEoCzIyLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkNvbW1pdG1lbnQSTAoIcmV2aXNpb24YAiABKAsyOi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5Db21taXRtZW50UmV2aXNpb24iNQodTGlzdENvbW1pdG1lbnRzRm9yV29ya1JlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJImkKHkxpc3RDb21taXRtZW50c0ZvcldvcmtSZXNwb25zZRJHCgtjb21taXRtZW50cxgBIAMoCzIyLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkNvbW1pdG1lbnQy/wwKEkNvbW1pdG1lbnRzU2VydmljZRKSAQoPTGlzdENvbW1pdG1lbnRzEj4udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuTGlzdENvbW1pdG1lbnRzUmVxdWVzdBo/LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkxpc3RDb21taXRtZW50c1Jlc3BvbnNlEq8BChdMaXN0Q29tbWl0bWVudFJldmlzaW9ucxJGLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkxpc3RDb21taXRtZW50UmV2aXNpb25zUmVxdWVzdBpHLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkxpc3RDb21taXRtZW50UmV2aXNpb25zUmVzcG9uc2UiA5ACARKVAQoQQ3JlYXRlQ29tbWl0bWVudBI/LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkNyZWF0ZUNvbW1pdG1lbnRSZXF1ZXN0GkAudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuQ3JlYXRlQ29tbWl0bWVudFJlc3BvbnNlEqQBChVVcGRhdGVDb21taXRtZW50U3RhdGUSRC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5VcGRhdGVDb21taXRtZW50U3RhdGVSZXF1ZXN0GkUudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuVXBkYXRlQ29tbWl0bWVudFN0YXRlUmVzcG9uc2USlQEKEFJldmlzZUNvbW1pdG1lbnQSPy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5SZXZpc2VDb21taXRtZW50UmVxdWVzdBpALnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLlJldmlzZUNvbW1pdG1lbnRSZXNwb25zZRKsAQoWR2V0Q29tbWl0bWVudFdvcmtMaW5rcxJFLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkdldENvbW1pdG1lbnRXb3JrTGlua3NSZXF1ZXN0GkYudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuR2V0Q29tbWl0bWVudFdvcmtMaW5rc1Jlc3BvbnNlIgOQAgESswEKGlJlcGxhY2VDb21taXRtZW50V29ya0xpbmtzEkkudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuUmVwbGFjZUNvbW1pdG1lbnRXb3JrTGlua3NSZXF1ZXN0GkoudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuUmVwbGFjZUNvbW1pdG1lbnRXb3JrTGlua3NSZXNwb25zZRKPAQoOTGlua0NvbW1pdG1lbnQSPS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5MaW5rQ29tbWl0bWVudFJlcXVlc3QaPi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5MaW5rQ29tbWl0bWVudFJlc3BvbnNlEqQBChVSZXNvbHZlVXBzdHJlYW1DaGFuZ2USRC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5SZXNvbHZlVXBzdHJlYW1DaGFuZ2VSZXF1ZXN0GkUudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuY29tbWl0bWVudHMuUmVzb2x2ZVVwc3RyZWFtQ2hhbmdlUmVzcG9uc2USrAEKFkxpc3RDb21taXRtZW50c0ZvcldvcmsSRS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5jb21taXRtZW50cy5MaXN0Q29tbWl0bWVudHNGb3JXb3JrUmVxdWVzdBpGLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmNvbW1pdG1lbnRzLkxpc3RDb21taXRtZW50c0ZvcldvcmtSZXNwb25zZSIDkAIBQl9aXWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vcGVyc29uYWwtcGxhbm5lci92MS9jb21taXRtZW50cztjb21taXRtZW50c192MWIGcHJvdG8z");
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.Commitment
@@ -85,6 +85,28 @@ export type Commitment = Message<"vrooli.personal_planner.v1.commitments.Commitm
    * @generated from field: int64 revision = 14;
    */
   revision: bigint;
+
+  /**
+   * The goal this promise serves; '' when none.
+   *
+   * @generated from field: string goal_id = 15;
+   */
+  goalId: string;
+
+  /**
+   * Canonical Portfolio ref the promise follows (step:O10:M3 or line:O10); '' when none.
+   *
+   * @generated from field: string portfolio_ref = 16;
+   */
+  portfolioRef: string;
+
+  /**
+   * Set when Portfolio now disagrees with this promise and the owner has not
+   * decided yet ("Source changed").
+   *
+   * @generated from field: vrooli.personal_planner.v1.commitments.UpstreamChange upstream = 17;
+   */
+  upstream?: UpstreamChange | undefined;
 };
 
 /**
@@ -93,6 +115,44 @@ export type Commitment = Message<"vrooli.personal_planner.v1.commitments.Commitm
  */
 export const CommitmentSchema: GenMessage<Commitment> = /*@__PURE__*/
   messageDesc(file_personal_planner_v1_commitments_commitments, 0);
+
+/**
+ * UpstreamChange is Portfolio's newer fact for a linked promise.
+ *
+ * @generated from message vrooli.personal_planner.v1.commitments.UpstreamChange
+ */
+export type UpstreamChange = Message<"vrooli.personal_planner.v1.commitments.UpstreamChange"> & {
+  /**
+   * @generated from field: string portfolio_ref = 1;
+   */
+  portfolioRef: string;
+
+  /**
+   * changed, withdrawn, or omitted.
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * Portfolio's current target date (YYYY-MM-DD); '' when withdrawn or omitted.
+   *
+   * @generated from field: string boundary = 3;
+   */
+  boundary: string;
+
+  /**
+   * @generated from field: string title = 4;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.commitments.UpstreamChange.
+ * Use `create(UpstreamChangeSchema)` to create a new message.
+ */
+export const UpstreamChangeSchema: GenMessage<UpstreamChange> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_commitments_commitments, 1);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.CommitmentRevision
@@ -149,7 +209,7 @@ export type CommitmentRevision = Message<"vrooli.personal_planner.v1.commitments
  * Use `create(CommitmentRevisionSchema)` to create a new message.
  */
 export const CommitmentRevisionSchema: GenMessage<CommitmentRevision> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 1);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 2);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.ListCommitmentsRequest
@@ -162,7 +222,7 @@ export type ListCommitmentsRequest = Message<"vrooli.personal_planner.v1.commitm
  * Use `create(ListCommitmentsRequestSchema)` to create a new message.
  */
 export const ListCommitmentsRequestSchema: GenMessage<ListCommitmentsRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 2);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 3);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.ListCommitmentsResponse
@@ -179,7 +239,7 @@ export type ListCommitmentsResponse = Message<"vrooli.personal_planner.v1.commit
  * Use `create(ListCommitmentsResponseSchema)` to create a new message.
  */
 export const ListCommitmentsResponseSchema: GenMessage<ListCommitmentsResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 3);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 4);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsRequest
@@ -196,7 +256,7 @@ export type ListCommitmentRevisionsRequest = Message<"vrooli.personal_planner.v1
  * Use `create(ListCommitmentRevisionsRequestSchema)` to create a new message.
  */
 export const ListCommitmentRevisionsRequestSchema: GenMessage<ListCommitmentRevisionsRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 4);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 5);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsResponse
@@ -213,7 +273,7 @@ export type ListCommitmentRevisionsResponse = Message<"vrooli.personal_planner.v
  * Use `create(ListCommitmentRevisionsResponseSchema)` to create a new message.
  */
 export const ListCommitmentRevisionsResponseSchema: GenMessage<ListCommitmentRevisionsResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 5);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 6);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.CreateCommitmentRequest
@@ -258,6 +318,16 @@ export type CreateCommitmentRequest = Message<"vrooli.personal_planner.v1.commit
    * @generated from field: string state = 8;
    */
   state: string;
+
+  /**
+   * @generated from field: string goal_id = 9;
+   */
+  goalId: string;
+
+  /**
+   * @generated from field: string portfolio_ref = 10;
+   */
+  portfolioRef: string;
 };
 
 /**
@@ -265,7 +335,7 @@ export type CreateCommitmentRequest = Message<"vrooli.personal_planner.v1.commit
  * Use `create(CreateCommitmentRequestSchema)` to create a new message.
  */
 export const CreateCommitmentRequestSchema: GenMessage<CreateCommitmentRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 6);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 7);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.CreateCommitmentResponse
@@ -282,7 +352,7 @@ export type CreateCommitmentResponse = Message<"vrooli.personal_planner.v1.commi
  * Use `create(CreateCommitmentResponseSchema)` to create a new message.
  */
 export const CreateCommitmentResponseSchema: GenMessage<CreateCommitmentResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 7);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 8);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.UpdateCommitmentStateRequest
@@ -309,7 +379,7 @@ export type UpdateCommitmentStateRequest = Message<"vrooli.personal_planner.v1.c
  * Use `create(UpdateCommitmentStateRequestSchema)` to create a new message.
  */
 export const UpdateCommitmentStateRequestSchema: GenMessage<UpdateCommitmentStateRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 8);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 9);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.UpdateCommitmentStateResponse
@@ -326,7 +396,7 @@ export type UpdateCommitmentStateResponse = Message<"vrooli.personal_planner.v1.
  * Use `create(UpdateCommitmentStateResponseSchema)` to create a new message.
  */
 export const UpdateCommitmentStateResponseSchema: GenMessage<UpdateCommitmentStateResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 9);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 10);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.ReviseCommitmentRequest
@@ -373,7 +443,7 @@ export type ReviseCommitmentRequest = Message<"vrooli.personal_planner.v1.commit
  * Use `create(ReviseCommitmentRequestSchema)` to create a new message.
  */
 export const ReviseCommitmentRequestSchema: GenMessage<ReviseCommitmentRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 10);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 11);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse
@@ -395,7 +465,7 @@ export type ReviseCommitmentResponse = Message<"vrooli.personal_planner.v1.commi
  * Use `create(ReviseCommitmentResponseSchema)` to create a new message.
  */
 export const ReviseCommitmentResponseSchema: GenMessage<ReviseCommitmentResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 11);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 12);
 
 /**
  * CommitmentWorkLinks is the revisioned association between a promise and
@@ -425,7 +495,7 @@ export type CommitmentWorkLinks = Message<"vrooli.personal_planner.v1.commitment
  * Use `create(CommitmentWorkLinksSchema)` to create a new message.
  */
 export const CommitmentWorkLinksSchema: GenMessage<CommitmentWorkLinks> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 12);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 13);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksRequest
@@ -442,7 +512,7 @@ export type GetCommitmentWorkLinksRequest = Message<"vrooli.personal_planner.v1.
  * Use `create(GetCommitmentWorkLinksRequestSchema)` to create a new message.
  */
 export const GetCommitmentWorkLinksRequestSchema: GenMessage<GetCommitmentWorkLinksRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 13);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 14);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksResponse
@@ -459,7 +529,7 @@ export type GetCommitmentWorkLinksResponse = Message<"vrooli.personal_planner.v1
  * Use `create(GetCommitmentWorkLinksResponseSchema)` to create a new message.
  */
 export const GetCommitmentWorkLinksResponseSchema: GenMessage<GetCommitmentWorkLinksResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 14);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 15);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksRequest
@@ -486,7 +556,7 @@ export type ReplaceCommitmentWorkLinksRequest = Message<"vrooli.personal_planner
  * Use `create(ReplaceCommitmentWorkLinksRequestSchema)` to create a new message.
  */
 export const ReplaceCommitmentWorkLinksRequestSchema: GenMessage<ReplaceCommitmentWorkLinksRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 15);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 16);
 
 /**
  * @generated from message vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksResponse
@@ -503,7 +573,149 @@ export type ReplaceCommitmentWorkLinksResponse = Message<"vrooli.personal_planne
  * Use `create(ReplaceCommitmentWorkLinksResponseSchema)` to create a new message.
  */
 export const ReplaceCommitmentWorkLinksResponseSchema: GenMessage<ReplaceCommitmentWorkLinksResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_commitments_commitments, 16);
+  messageDesc(file_personal_planner_v1_commitments_commitments, 17);
+
+/**
+ * LinkCommitment sets the promise's goal and Portfolio ref (empty clears).
+ *
+ * @generated from message vrooli.personal_planner.v1.commitments.LinkCommitmentRequest
+ */
+export type LinkCommitmentRequest = Message<"vrooli.personal_planner.v1.commitments.LinkCommitmentRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string goal_id = 2;
+   */
+  goalId: string;
+
+  /**
+   * @generated from field: string portfolio_ref = 3;
+   */
+  portfolioRef: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 4;
+   */
+  expectedRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.commitments.LinkCommitmentRequest.
+ * Use `create(LinkCommitmentRequestSchema)` to create a new message.
+ */
+export const LinkCommitmentRequestSchema: GenMessage<LinkCommitmentRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_commitments_commitments, 18);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.commitments.LinkCommitmentResponse
+ */
+export type LinkCommitmentResponse = Message<"vrooli.personal_planner.v1.commitments.LinkCommitmentResponse"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.commitments.Commitment commitment = 1;
+   */
+  commitment?: Commitment | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.commitments.LinkCommitmentResponse.
+ * Use `create(LinkCommitmentResponseSchema)` to create a new message.
+ */
+export const LinkCommitmentResponseSchema: GenMessage<LinkCommitmentResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_commitments_commitments, 19);
+
+/**
+ * ResolveUpstreamChange answers "Source changed": accept revises the promise
+ * to Portfolio's date; keep records that the owner keeps their date. Both
+ * accept the Portfolio facts into the local planning baseline.
+ *
+ * @generated from message vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeRequest
+ */
+export type ResolveUpstreamChangeRequest = Message<"vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * accept or keep.
+   *
+   * @generated from field: string choice = 2;
+   */
+  choice: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 3;
+   */
+  expectedRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeRequest.
+ * Use `create(ResolveUpstreamChangeRequestSchema)` to create a new message.
+ */
+export const ResolveUpstreamChangeRequestSchema: GenMessage<ResolveUpstreamChangeRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_commitments_commitments, 20);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeResponse
+ */
+export type ResolveUpstreamChangeResponse = Message<"vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeResponse"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.commitments.Commitment commitment = 1;
+   */
+  commitment?: Commitment | undefined;
+
+  /**
+   * Present when choice was accept.
+   *
+   * @generated from field: vrooli.personal_planner.v1.commitments.CommitmentRevision revision = 2;
+   */
+  revision?: CommitmentRevision | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeResponse.
+ * Use `create(ResolveUpstreamChangeResponseSchema)` to create a new message.
+ */
+export const ResolveUpstreamChangeResponseSchema: GenMessage<ResolveUpstreamChangeResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_commitments_commitments, 21);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkRequest
+ */
+export type ListCommitmentsForWorkRequest = Message<"vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkRequest"> & {
+  /**
+   * @generated from field: string work_item_id = 1;
+   */
+  workItemId: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkRequest.
+ * Use `create(ListCommitmentsForWorkRequestSchema)` to create a new message.
+ */
+export const ListCommitmentsForWorkRequestSchema: GenMessage<ListCommitmentsForWorkRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_commitments_commitments, 22);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkResponse
+ */
+export type ListCommitmentsForWorkResponse = Message<"vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.personal_planner.v1.commitments.Commitment commitments = 1;
+   */
+  commitments: Commitment[];
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkResponse.
+ * Use `create(ListCommitmentsForWorkResponseSchema)` to create a new message.
+ */
+export const ListCommitmentsForWorkResponseSchema: GenMessage<ListCommitmentsForWorkResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_commitments_commitments, 23);
 
 /**
  * @generated from service vrooli.personal_planner.v1.commitments.CommitmentsService
@@ -564,6 +776,30 @@ export const CommitmentsService: GenService<{
     methodKind: "unary";
     input: typeof ReplaceCommitmentWorkLinksRequestSchema;
     output: typeof ReplaceCommitmentWorkLinksResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.commitments.CommitmentsService.LinkCommitment
+   */
+  linkCommitment: {
+    methodKind: "unary";
+    input: typeof LinkCommitmentRequestSchema;
+    output: typeof LinkCommitmentResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.commitments.CommitmentsService.ResolveUpstreamChange
+   */
+  resolveUpstreamChange: {
+    methodKind: "unary";
+    input: typeof ResolveUpstreamChangeRequestSchema;
+    output: typeof ResolveUpstreamChangeResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentsForWork
+   */
+  listCommitmentsForWork: {
+    methodKind: "unary";
+    input: typeof ListCommitmentsForWorkRequestSchema;
+    output: typeof ListCommitmentsForWorkResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_personal_planner_v1_commitments_commitments, 0);

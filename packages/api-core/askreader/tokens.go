@@ -43,6 +43,12 @@ var WithExchanger = servicetoken.WithExchanger
 // WithClock replaces the clock.
 var WithClock = servicetoken.WithClock
 
+// WithBestEffort makes the interceptor proceed without a token when the
+// ask-reader credential cannot be obtained, instead of failing the read. The Hub
+// admits the caller and governs it by the permission policy (identity is
+// attribution, not a gate).
+var WithBestEffort = servicetoken.WithBestEffort
+
 // NewTokens builds the token client for the scenario that raised asks as source.
 // An empty source builds a client that refuses.
 func NewTokens(source string, credential CredentialSource, options ...Option) *Tokens {

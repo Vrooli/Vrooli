@@ -193,18 +193,27 @@ func (x *Permission) GetEffectiveEnabled() bool {
 }
 
 type PermissionPolicy struct {
-	state                                protoimpl.MessageState `protogen:"open.v1"`
-	Revision                             int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
-	UpdatedAt                            string                 `protobuf:"bytes,2,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	UpdatedBy                            string                 `protobuf:"bytes,3,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
-	StewardChangePermissionDisabledUntil string                 `protobuf:"bytes,4,opt,name=steward_change_permission_disabled_until,json=stewardChangePermissionDisabledUntil,proto3" json:"steward_change_permission_disabled_until,omitempty"`
-	Permissions                          []*Permission          `protobuf:"bytes,5,rep,name=permissions,proto3" json:"permissions,omitempty"`
-	CatalogDigest                        string                 `protobuf:"bytes,6,opt,name=catalog_digest,json=catalogDigest,proto3" json:"catalog_digest,omitempty"`
-	Status                               string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`
-	Diagnostic                           string                 `protobuf:"bytes,8,opt,name=diagnostic,proto3" json:"diagnostic,omitempty"`
-	History                              []*PermissionChange    `protobuf:"bytes,9,rep,name=history,proto3" json:"history,omitempty"`
-	unknownFields                        protoimpl.UnknownFields
-	sizeCache                            protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Revision      int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	UpdatedAt     string                 `protobuf:"bytes,2,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	UpdatedBy     string                 `protobuf:"bytes,3,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	Permissions   []*Permission          `protobuf:"bytes,5,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	CatalogDigest string                 `protobuf:"bytes,6,opt,name=catalog_digest,json=catalogDigest,proto3" json:"catalog_digest,omitempty"`
+	Status        string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`
+	Diagnostic    string                 `protobuf:"bytes,8,opt,name=diagnostic,proto3" json:"diagnostic,omitempty"`
+	History       []*PermissionChange    `protobuf:"bytes,9,rep,name=history,proto3" json:"history,omitempty"`
+	// Protection suspension: while this RFC3339 instant is in the future, the
+	// catalog's actor checks are suspended, so every catalogued action is allowed.
+	// Authentication and coarse capability are separate and are never suspended.
+	ProtectionsSuspendedUntil  string `protobuf:"bytes,10,opt,name=protections_suspended_until,json=protectionsSuspendedUntil,proto3" json:"protections_suspended_until,omitempty"`
+	ProtectionsSuspendedBy     string `protobuf:"bytes,11,opt,name=protections_suspended_by,json=protectionsSuspendedBy,proto3" json:"protections_suspended_by,omitempty"`
+	ProtectionsSuspendedReason string `protobuf:"bytes,12,opt,name=protections_suspended_reason,json=protectionsSuspendedReason,proto3" json:"protections_suspended_reason,omitempty"`
+	// The effective ceiling for one suspension window, derived from the host's
+	// configuration (NOTIFICATION_HUB_MAX_PROTECTION_SUSPENSION, 30 days by
+	// default). Queryable so a caller can size a repair window.
+	MaxSuspensionSeconds int64 `protobuf:"varint,13,opt,name=max_suspension_seconds,json=maxSuspensionSeconds,proto3" json:"max_suspension_seconds,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *PermissionPolicy) Reset() {
@@ -258,13 +267,6 @@ func (x *PermissionPolicy) GetUpdatedBy() string {
 	return ""
 }
 
-func (x *PermissionPolicy) GetStewardChangePermissionDisabledUntil() string {
-	if x != nil {
-		return x.StewardChangePermissionDisabledUntil
-	}
-	return ""
-}
-
 func (x *PermissionPolicy) GetPermissions() []*Permission {
 	if x != nil {
 		return x.Permissions
@@ -298,6 +300,34 @@ func (x *PermissionPolicy) GetHistory() []*PermissionChange {
 		return x.History
 	}
 	return nil
+}
+
+func (x *PermissionPolicy) GetProtectionsSuspendedUntil() string {
+	if x != nil {
+		return x.ProtectionsSuspendedUntil
+	}
+	return ""
+}
+
+func (x *PermissionPolicy) GetProtectionsSuspendedBy() string {
+	if x != nil {
+		return x.ProtectionsSuspendedBy
+	}
+	return ""
+}
+
+func (x *PermissionPolicy) GetProtectionsSuspendedReason() string {
+	if x != nil {
+		return x.ProtectionsSuspendedReason
+	}
+	return ""
+}
+
+func (x *PermissionPolicy) GetMaxSuspensionSeconds() int64 {
+	if x != nil {
+		return x.MaxSuspensionSeconds
+	}
+	return 0
 }
 
 type PermissionChange struct {
@@ -575,9 +605,12 @@ type RequestPermissionChangeRequest struct {
 	Changes          []*PermissionGrant     `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
 	Reason           string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Required stable UUID used to make ask creation safe to retry.
-	RequestId     string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RequestId string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// When non-zero, the proposal suspends the catalog's actor checks for this
+	// many seconds; `changes` must then be empty. Applied only after approval.
+	SuspendedForSeconds uint32 `protobuf:"varint,5,opt,name=suspended_for_seconds,json=suspendedForSeconds,proto3" json:"suspended_for_seconds,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RequestPermissionChangeRequest) Reset() {
@@ -636,6 +669,13 @@ func (x *RequestPermissionChangeRequest) GetRequestId() string {
 		return x.RequestId
 	}
 	return ""
+}
+
+func (x *RequestPermissionChangeRequest) GetSuspendedForSeconds() uint32 {
+	if x != nil {
+		return x.SuspendedForSeconds
+	}
+	return 0
 }
 
 type RequestPermissionChangeResponse struct {
@@ -778,6 +818,113 @@ func (x *ApplyApprovedPermissionChangeResponse) GetPolicy() *PermissionPolicy {
 	return nil
 }
 
+type SetProtectionSuspensionRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ExpectedRevision int64                  `protobuf:"varint,1,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	// Seconds to suspend the catalog's actor checks; 0 clears any active window.
+	// The server caps this at its configured maximum.
+	SuspendedForSeconds uint32 `protobuf:"varint,2,opt,name=suspended_for_seconds,json=suspendedForSeconds,proto3" json:"suspended_for_seconds,omitempty"`
+	// Required when suspending; recorded in the audit history.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetProtectionSuspensionRequest) Reset() {
+	*x = SetProtectionSuspensionRequest{}
+	mi := &file_notification_hub_v1_permissions_permissions_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetProtectionSuspensionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetProtectionSuspensionRequest) ProtoMessage() {}
+
+func (x *SetProtectionSuspensionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_permissions_permissions_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetProtectionSuspensionRequest.ProtoReflect.Descriptor instead.
+func (*SetProtectionSuspensionRequest) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_permissions_permissions_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SetProtectionSuspensionRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *SetProtectionSuspensionRequest) GetSuspendedForSeconds() uint32 {
+	if x != nil {
+		return x.SuspendedForSeconds
+	}
+	return 0
+}
+
+func (x *SetProtectionSuspensionRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type SetProtectionSuspensionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Policy        *PermissionPolicy      `protobuf:"bytes,1,opt,name=policy,proto3" json:"policy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetProtectionSuspensionResponse) Reset() {
+	*x = SetProtectionSuspensionResponse{}
+	mi := &file_notification_hub_v1_permissions_permissions_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetProtectionSuspensionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetProtectionSuspensionResponse) ProtoMessage() {}
+
+func (x *SetProtectionSuspensionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_permissions_permissions_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetProtectionSuspensionResponse.ProtoReflect.Descriptor instead.
+func (*SetProtectionSuspensionResponse) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_permissions_permissions_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SetProtectionSuspensionResponse) GetPolicy() *PermissionPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
 var File_notification_hub_v1_permissions_permissions_proto protoreflect.FileDescriptor
 
 const file_notification_hub_v1_permissions_permissions_proto_rawDesc = "" +
@@ -798,21 +945,25 @@ const file_notification_hub_v1_permissions_permissions_proto_rawDesc = "" +
 	"\trationale\x18\n" +
 	" \x01(\tR\trationale\x12\x14\n" +
 	"\x05level\x18\v \x01(\tR\x05level\x12+\n" +
-	"\x11effective_enabled\x18\f \x01(\bR\x10effectiveEnabled\"\xcd\x03\n" +
+	"\x11effective_enabled\x18\f \x01(\bR\x10effectiveEnabled\"\x97\x05\n" +
 	"\x10PermissionPolicy\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12\x1d\n" +
 	"\n" +
 	"updated_at\x18\x02 \x01(\tR\tupdatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_by\x18\x03 \x01(\tR\tupdatedBy\x12V\n" +
-	"(steward_change_permission_disabled_until\x18\x04 \x01(\tR$stewardChangePermissionDisabledUntil\x12T\n" +
+	"updated_by\x18\x03 \x01(\tR\tupdatedBy\x12T\n" +
 	"\vpermissions\x18\x05 \x03(\v22.vrooli.notification_hub.v1.permissions.PermissionR\vpermissions\x12%\n" +
 	"\x0ecatalog_digest\x18\x06 \x01(\tR\rcatalogDigest\x12\x16\n" +
 	"\x06status\x18\a \x01(\tR\x06status\x12\x1e\n" +
 	"\n" +
 	"diagnostic\x18\b \x01(\tR\n" +
 	"diagnostic\x12R\n" +
-	"\ahistory\x18\t \x03(\v28.vrooli.notification_hub.v1.permissions.PermissionChangeR\ahistory\"\xae\x01\n" +
+	"\ahistory\x18\t \x03(\v28.vrooli.notification_hub.v1.permissions.PermissionChangeR\ahistory\x12>\n" +
+	"\x1bprotections_suspended_until\x18\n" +
+	" \x01(\tR\x19protectionsSuspendedUntil\x128\n" +
+	"\x18protections_suspended_by\x18\v \x01(\tR\x16protectionsSuspendedBy\x12@\n" +
+	"\x1cprotections_suspended_reason\x18\f \x01(\tR\x1aprotectionsSuspendedReason\x124\n" +
+	"\x16max_suspension_seconds\x18\r \x01(\x03R\x14maxSuspensionSecondsJ\x04\b\x04\x10\x05R(steward_change_permission_disabled_until\"\xae\x01\n" +
 	"\x10PermissionChange\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12\x1d\n" +
 	"\n" +
@@ -830,25 +981,33 @@ const file_notification_hub_v1_permissions_permissions_proto_rawDesc = "" +
 	"\x11expected_revision\x18\x01 \x01(\x03R\x10expectedRevision\x12Q\n" +
 	"\achanges\x18\x02 \x03(\v27.vrooli.notification_hub.v1.permissions.PermissionGrantR\achanges\"h\n" +
 	"\x14UpdatePolicyResponse\x12P\n" +
-	"\x06policy\x18\x01 \x01(\v28.vrooli.notification_hub.v1.permissions.PermissionPolicyR\x06policy\"\xd7\x01\n" +
+	"\x06policy\x18\x01 \x01(\v28.vrooli.notification_hub.v1.permissions.PermissionPolicyR\x06policy\"\x8b\x02\n" +
 	"\x1eRequestPermissionChangeRequest\x12+\n" +
 	"\x11expected_revision\x18\x01 \x01(\x03R\x10expectedRevision\x12Q\n" +
 	"\achanges\x18\x02 \x03(\v27.vrooli.notification_hub.v1.permissions.PermissionGrantR\achanges\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x04 \x01(\tR\trequestId\"a\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\x122\n" +
+	"\x15suspended_for_seconds\x18\x05 \x01(\rR\x13suspendedForSeconds\"a\n" +
 	"\x1fRequestPermissionChangeResponse\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12'\n" +
 	"\x0fpolicy_revision\x18\x02 \x01(\x03R\x0epolicyRevision\"=\n" +
 	"$ApplyApprovedPermissionChangeRequest\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\"y\n" +
 	"%ApplyApprovedPermissionChangeResponse\x12P\n" +
-	"\x06policy\x18\x01 \x01(\v28.vrooli.notification_hub.v1.permissions.PermissionPolicyR\x06policy2\x80\x05\n" +
+	"\x06policy\x18\x01 \x01(\v28.vrooli.notification_hub.v1.permissions.PermissionPolicyR\x06policy\"\x99\x01\n" +
+	"\x1eSetProtectionSuspensionRequest\x12+\n" +
+	"\x11expected_revision\x18\x01 \x01(\x03R\x10expectedRevision\x122\n" +
+	"\x15suspended_for_seconds\x18\x02 \x01(\rR\x13suspendedForSeconds\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"s\n" +
+	"\x1fSetProtectionSuspensionResponse\x12P\n" +
+	"\x06policy\x18\x01 \x01(\v28.vrooli.notification_hub.v1.permissions.PermissionPolicyR\x06policy2\xad\x06\n" +
 	"\x17PermissionPolicyService\x12\x80\x01\n" +
 	"\tGetPolicy\x128.vrooli.notification_hub.v1.permissions.GetPolicyRequest\x1a9.vrooli.notification_hub.v1.permissions.GetPolicyResponse\x12\x89\x01\n" +
 	"\fUpdatePolicy\x12;.vrooli.notification_hub.v1.permissions.UpdatePolicyRequest\x1a<.vrooli.notification_hub.v1.permissions.UpdatePolicyResponse\x12\xa0\x01\n" +
 	"\rRequestChange\x12F.vrooli.notification_hub.v1.permissions.RequestPermissionChangeRequest\x1aG.vrooli.notification_hub.v1.permissions.RequestPermissionChangeResponse\x12\xb2\x01\n" +
-	"\x13ApplyApprovedChange\x12L.vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeRequest\x1aM.vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeResponseB^Z\\github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/permissions;permissionsv1b\x06proto3"
+	"\x13ApplyApprovedChange\x12L.vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeRequest\x1aM.vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeResponse\x12\xaa\x01\n" +
+	"\x17SetProtectionSuspension\x12F.vrooli.notification_hub.v1.permissions.SetProtectionSuspensionRequest\x1aG.vrooli.notification_hub.v1.permissions.SetProtectionSuspensionResponseB^Z\\github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/permissions;permissionsv1b\x06proto3"
 
 var (
 	file_notification_hub_v1_permissions_permissions_proto_rawDescOnce sync.Once
@@ -862,7 +1021,7 @@ func file_notification_hub_v1_permissions_permissions_proto_rawDescGZIP() []byte
 	return file_notification_hub_v1_permissions_permissions_proto_rawDescData
 }
 
-var file_notification_hub_v1_permissions_permissions_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_notification_hub_v1_permissions_permissions_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_notification_hub_v1_permissions_permissions_proto_goTypes = []any{
 	(*GetPolicyRequest)(nil),                      // 0: vrooli.notification_hub.v1.permissions.GetPolicyRequest
 	(*Permission)(nil),                            // 1: vrooli.notification_hub.v1.permissions.Permission
@@ -876,6 +1035,8 @@ var file_notification_hub_v1_permissions_permissions_proto_goTypes = []any{
 	(*RequestPermissionChangeResponse)(nil),       // 9: vrooli.notification_hub.v1.permissions.RequestPermissionChangeResponse
 	(*ApplyApprovedPermissionChangeRequest)(nil),  // 10: vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeRequest
 	(*ApplyApprovedPermissionChangeResponse)(nil), // 11: vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeResponse
+	(*SetProtectionSuspensionRequest)(nil),        // 12: vrooli.notification_hub.v1.permissions.SetProtectionSuspensionRequest
+	(*SetProtectionSuspensionResponse)(nil),       // 13: vrooli.notification_hub.v1.permissions.SetProtectionSuspensionResponse
 }
 var file_notification_hub_v1_permissions_permissions_proto_depIdxs = []int32{
 	1,  // 0: vrooli.notification_hub.v1.permissions.PermissionPolicy.permissions:type_name -> vrooli.notification_hub.v1.permissions.Permission
@@ -885,19 +1046,22 @@ var file_notification_hub_v1_permissions_permissions_proto_depIdxs = []int32{
 	2,  // 4: vrooli.notification_hub.v1.permissions.UpdatePolicyResponse.policy:type_name -> vrooli.notification_hub.v1.permissions.PermissionPolicy
 	5,  // 5: vrooli.notification_hub.v1.permissions.RequestPermissionChangeRequest.changes:type_name -> vrooli.notification_hub.v1.permissions.PermissionGrant
 	2,  // 6: vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeResponse.policy:type_name -> vrooli.notification_hub.v1.permissions.PermissionPolicy
-	0,  // 7: vrooli.notification_hub.v1.permissions.PermissionPolicyService.GetPolicy:input_type -> vrooli.notification_hub.v1.permissions.GetPolicyRequest
-	6,  // 8: vrooli.notification_hub.v1.permissions.PermissionPolicyService.UpdatePolicy:input_type -> vrooli.notification_hub.v1.permissions.UpdatePolicyRequest
-	8,  // 9: vrooli.notification_hub.v1.permissions.PermissionPolicyService.RequestChange:input_type -> vrooli.notification_hub.v1.permissions.RequestPermissionChangeRequest
-	10, // 10: vrooli.notification_hub.v1.permissions.PermissionPolicyService.ApplyApprovedChange:input_type -> vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeRequest
-	4,  // 11: vrooli.notification_hub.v1.permissions.PermissionPolicyService.GetPolicy:output_type -> vrooli.notification_hub.v1.permissions.GetPolicyResponse
-	7,  // 12: vrooli.notification_hub.v1.permissions.PermissionPolicyService.UpdatePolicy:output_type -> vrooli.notification_hub.v1.permissions.UpdatePolicyResponse
-	9,  // 13: vrooli.notification_hub.v1.permissions.PermissionPolicyService.RequestChange:output_type -> vrooli.notification_hub.v1.permissions.RequestPermissionChangeResponse
-	11, // 14: vrooli.notification_hub.v1.permissions.PermissionPolicyService.ApplyApprovedChange:output_type -> vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeResponse
-	11, // [11:15] is the sub-list for method output_type
-	7,  // [7:11] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	2,  // 7: vrooli.notification_hub.v1.permissions.SetProtectionSuspensionResponse.policy:type_name -> vrooli.notification_hub.v1.permissions.PermissionPolicy
+	0,  // 8: vrooli.notification_hub.v1.permissions.PermissionPolicyService.GetPolicy:input_type -> vrooli.notification_hub.v1.permissions.GetPolicyRequest
+	6,  // 9: vrooli.notification_hub.v1.permissions.PermissionPolicyService.UpdatePolicy:input_type -> vrooli.notification_hub.v1.permissions.UpdatePolicyRequest
+	8,  // 10: vrooli.notification_hub.v1.permissions.PermissionPolicyService.RequestChange:input_type -> vrooli.notification_hub.v1.permissions.RequestPermissionChangeRequest
+	10, // 11: vrooli.notification_hub.v1.permissions.PermissionPolicyService.ApplyApprovedChange:input_type -> vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeRequest
+	12, // 12: vrooli.notification_hub.v1.permissions.PermissionPolicyService.SetProtectionSuspension:input_type -> vrooli.notification_hub.v1.permissions.SetProtectionSuspensionRequest
+	4,  // 13: vrooli.notification_hub.v1.permissions.PermissionPolicyService.GetPolicy:output_type -> vrooli.notification_hub.v1.permissions.GetPolicyResponse
+	7,  // 14: vrooli.notification_hub.v1.permissions.PermissionPolicyService.UpdatePolicy:output_type -> vrooli.notification_hub.v1.permissions.UpdatePolicyResponse
+	9,  // 15: vrooli.notification_hub.v1.permissions.PermissionPolicyService.RequestChange:output_type -> vrooli.notification_hub.v1.permissions.RequestPermissionChangeResponse
+	11, // 16: vrooli.notification_hub.v1.permissions.PermissionPolicyService.ApplyApprovedChange:output_type -> vrooli.notification_hub.v1.permissions.ApplyApprovedPermissionChangeResponse
+	13, // 17: vrooli.notification_hub.v1.permissions.PermissionPolicyService.SetProtectionSuspension:output_type -> vrooli.notification_hub.v1.permissions.SetProtectionSuspensionResponse
+	13, // [13:18] is the sub-list for method output_type
+	8,  // [8:13] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_notification_hub_v1_permissions_permissions_proto_init() }
@@ -911,7 +1075,7 @@ func file_notification_hub_v1_permissions_permissions_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_notification_hub_v1_permissions_permissions_proto_rawDesc), len(file_notification_hub_v1_permissions_permissions_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

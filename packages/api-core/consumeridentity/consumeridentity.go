@@ -40,7 +40,34 @@ var (
 	ErrKeySetUnavailable    = errors.New("consumer token key set is unavailable")
 )
 
+// Audience accepts both JWT representations. Recipients are case-sensitive.
+type Audience []string
+
+func (a *Audience) UnmarshalJSON(raw []byte) error {
+	var names []string
+	if len(raw) > 0 && raw[0] == '"' {
+		var one string
+		if err := json.Unmarshal(raw, &one); err != nil {
+			return err
+		}
+		names = []string{one}
+	} else if err := json.Unmarshal(raw, &names); err != nil {
+		return err
+	}
+	if len(names) == 0 {
+		return ErrMalformed
+	}
+	for _, name := range names {
+		if name == "" || strings.TrimSpace(name) != name {
+			return ErrMalformed
+		}
+	}
+	*a = names
+	return nil
+}
+
 type Claims struct {
+	Audience  Audience         `json:"aud,omitempty"`
 	Issuer    string           `json:"iss"`
 	Subject   string           `json:"sub"`
 	ExpiresAt int64            `json:"exp"`

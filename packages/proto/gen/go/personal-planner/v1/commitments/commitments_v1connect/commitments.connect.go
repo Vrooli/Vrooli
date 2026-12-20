@@ -54,6 +54,15 @@ const (
 	// CommitmentsServiceReplaceCommitmentWorkLinksProcedure is the fully-qualified name of the
 	// CommitmentsService's ReplaceCommitmentWorkLinks RPC.
 	CommitmentsServiceReplaceCommitmentWorkLinksProcedure = "/vrooli.personal_planner.v1.commitments.CommitmentsService/ReplaceCommitmentWorkLinks"
+	// CommitmentsServiceLinkCommitmentProcedure is the fully-qualified name of the CommitmentsService's
+	// LinkCommitment RPC.
+	CommitmentsServiceLinkCommitmentProcedure = "/vrooli.personal_planner.v1.commitments.CommitmentsService/LinkCommitment"
+	// CommitmentsServiceResolveUpstreamChangeProcedure is the fully-qualified name of the
+	// CommitmentsService's ResolveUpstreamChange RPC.
+	CommitmentsServiceResolveUpstreamChangeProcedure = "/vrooli.personal_planner.v1.commitments.CommitmentsService/ResolveUpstreamChange"
+	// CommitmentsServiceListCommitmentsForWorkProcedure is the fully-qualified name of the
+	// CommitmentsService's ListCommitmentsForWork RPC.
+	CommitmentsServiceListCommitmentsForWorkProcedure = "/vrooli.personal_planner.v1.commitments.CommitmentsService/ListCommitmentsForWork"
 )
 
 // CommitmentsServiceClient is a client for the
@@ -66,6 +75,9 @@ type CommitmentsServiceClient interface {
 	ReviseCommitment(context.Context, *connect.Request[commitments.ReviseCommitmentRequest]) (*connect.Response[commitments.ReviseCommitmentResponse], error)
 	GetCommitmentWorkLinks(context.Context, *connect.Request[commitments.GetCommitmentWorkLinksRequest]) (*connect.Response[commitments.GetCommitmentWorkLinksResponse], error)
 	ReplaceCommitmentWorkLinks(context.Context, *connect.Request[commitments.ReplaceCommitmentWorkLinksRequest]) (*connect.Response[commitments.ReplaceCommitmentWorkLinksResponse], error)
+	LinkCommitment(context.Context, *connect.Request[commitments.LinkCommitmentRequest]) (*connect.Response[commitments.LinkCommitmentResponse], error)
+	ResolveUpstreamChange(context.Context, *connect.Request[commitments.ResolveUpstreamChangeRequest]) (*connect.Response[commitments.ResolveUpstreamChangeResponse], error)
+	ListCommitmentsForWork(context.Context, *connect.Request[commitments.ListCommitmentsForWorkRequest]) (*connect.Response[commitments.ListCommitmentsForWorkResponse], error)
 }
 
 // NewCommitmentsServiceClient constructs a client for the
@@ -124,6 +136,25 @@ func NewCommitmentsServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(commitmentsServiceMethods.ByName("ReplaceCommitmentWorkLinks")),
 			connect.WithClientOptions(opts...),
 		),
+		linkCommitment: connect.NewClient[commitments.LinkCommitmentRequest, commitments.LinkCommitmentResponse](
+			httpClient,
+			baseURL+CommitmentsServiceLinkCommitmentProcedure,
+			connect.WithSchema(commitmentsServiceMethods.ByName("LinkCommitment")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveUpstreamChange: connect.NewClient[commitments.ResolveUpstreamChangeRequest, commitments.ResolveUpstreamChangeResponse](
+			httpClient,
+			baseURL+CommitmentsServiceResolveUpstreamChangeProcedure,
+			connect.WithSchema(commitmentsServiceMethods.ByName("ResolveUpstreamChange")),
+			connect.WithClientOptions(opts...),
+		),
+		listCommitmentsForWork: connect.NewClient[commitments.ListCommitmentsForWorkRequest, commitments.ListCommitmentsForWorkResponse](
+			httpClient,
+			baseURL+CommitmentsServiceListCommitmentsForWorkProcedure,
+			connect.WithSchema(commitmentsServiceMethods.ByName("ListCommitmentsForWork")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -136,6 +167,9 @@ type commitmentsServiceClient struct {
 	reviseCommitment           *connect.Client[commitments.ReviseCommitmentRequest, commitments.ReviseCommitmentResponse]
 	getCommitmentWorkLinks     *connect.Client[commitments.GetCommitmentWorkLinksRequest, commitments.GetCommitmentWorkLinksResponse]
 	replaceCommitmentWorkLinks *connect.Client[commitments.ReplaceCommitmentWorkLinksRequest, commitments.ReplaceCommitmentWorkLinksResponse]
+	linkCommitment             *connect.Client[commitments.LinkCommitmentRequest, commitments.LinkCommitmentResponse]
+	resolveUpstreamChange      *connect.Client[commitments.ResolveUpstreamChangeRequest, commitments.ResolveUpstreamChangeResponse]
+	listCommitmentsForWork     *connect.Client[commitments.ListCommitmentsForWorkRequest, commitments.ListCommitmentsForWorkResponse]
 }
 
 // ListCommitments calls vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitments.
@@ -179,6 +213,23 @@ func (c *commitmentsServiceClient) ReplaceCommitmentWorkLinks(ctx context.Contex
 	return c.replaceCommitmentWorkLinks.CallUnary(ctx, req)
 }
 
+// LinkCommitment calls vrooli.personal_planner.v1.commitments.CommitmentsService.LinkCommitment.
+func (c *commitmentsServiceClient) LinkCommitment(ctx context.Context, req *connect.Request[commitments.LinkCommitmentRequest]) (*connect.Response[commitments.LinkCommitmentResponse], error) {
+	return c.linkCommitment.CallUnary(ctx, req)
+}
+
+// ResolveUpstreamChange calls
+// vrooli.personal_planner.v1.commitments.CommitmentsService.ResolveUpstreamChange.
+func (c *commitmentsServiceClient) ResolveUpstreamChange(ctx context.Context, req *connect.Request[commitments.ResolveUpstreamChangeRequest]) (*connect.Response[commitments.ResolveUpstreamChangeResponse], error) {
+	return c.resolveUpstreamChange.CallUnary(ctx, req)
+}
+
+// ListCommitmentsForWork calls
+// vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentsForWork.
+func (c *commitmentsServiceClient) ListCommitmentsForWork(ctx context.Context, req *connect.Request[commitments.ListCommitmentsForWorkRequest]) (*connect.Response[commitments.ListCommitmentsForWorkResponse], error) {
+	return c.listCommitmentsForWork.CallUnary(ctx, req)
+}
+
 // CommitmentsServiceHandler is an implementation of the
 // vrooli.personal_planner.v1.commitments.CommitmentsService service.
 type CommitmentsServiceHandler interface {
@@ -189,6 +240,9 @@ type CommitmentsServiceHandler interface {
 	ReviseCommitment(context.Context, *connect.Request[commitments.ReviseCommitmentRequest]) (*connect.Response[commitments.ReviseCommitmentResponse], error)
 	GetCommitmentWorkLinks(context.Context, *connect.Request[commitments.GetCommitmentWorkLinksRequest]) (*connect.Response[commitments.GetCommitmentWorkLinksResponse], error)
 	ReplaceCommitmentWorkLinks(context.Context, *connect.Request[commitments.ReplaceCommitmentWorkLinksRequest]) (*connect.Response[commitments.ReplaceCommitmentWorkLinksResponse], error)
+	LinkCommitment(context.Context, *connect.Request[commitments.LinkCommitmentRequest]) (*connect.Response[commitments.LinkCommitmentResponse], error)
+	ResolveUpstreamChange(context.Context, *connect.Request[commitments.ResolveUpstreamChangeRequest]) (*connect.Response[commitments.ResolveUpstreamChangeResponse], error)
+	ListCommitmentsForWork(context.Context, *connect.Request[commitments.ListCommitmentsForWorkRequest]) (*connect.Response[commitments.ListCommitmentsForWorkResponse], error)
 }
 
 // NewCommitmentsServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -242,6 +296,25 @@ func NewCommitmentsServiceHandler(svc CommitmentsServiceHandler, opts ...connect
 		connect.WithSchema(commitmentsServiceMethods.ByName("ReplaceCommitmentWorkLinks")),
 		connect.WithHandlerOptions(opts...),
 	)
+	commitmentsServiceLinkCommitmentHandler := connect.NewUnaryHandler(
+		CommitmentsServiceLinkCommitmentProcedure,
+		svc.LinkCommitment,
+		connect.WithSchema(commitmentsServiceMethods.ByName("LinkCommitment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commitmentsServiceResolveUpstreamChangeHandler := connect.NewUnaryHandler(
+		CommitmentsServiceResolveUpstreamChangeProcedure,
+		svc.ResolveUpstreamChange,
+		connect.WithSchema(commitmentsServiceMethods.ByName("ResolveUpstreamChange")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commitmentsServiceListCommitmentsForWorkHandler := connect.NewUnaryHandler(
+		CommitmentsServiceListCommitmentsForWorkProcedure,
+		svc.ListCommitmentsForWork,
+		connect.WithSchema(commitmentsServiceMethods.ByName("ListCommitmentsForWork")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.personal_planner.v1.commitments.CommitmentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CommitmentsServiceListCommitmentsProcedure:
@@ -258,6 +331,12 @@ func NewCommitmentsServiceHandler(svc CommitmentsServiceHandler, opts ...connect
 			commitmentsServiceGetCommitmentWorkLinksHandler.ServeHTTP(w, r)
 		case CommitmentsServiceReplaceCommitmentWorkLinksProcedure:
 			commitmentsServiceReplaceCommitmentWorkLinksHandler.ServeHTTP(w, r)
+		case CommitmentsServiceLinkCommitmentProcedure:
+			commitmentsServiceLinkCommitmentHandler.ServeHTTP(w, r)
+		case CommitmentsServiceResolveUpstreamChangeProcedure:
+			commitmentsServiceResolveUpstreamChangeHandler.ServeHTTP(w, r)
+		case CommitmentsServiceListCommitmentsForWorkProcedure:
+			commitmentsServiceListCommitmentsForWorkHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -293,4 +372,16 @@ func (UnimplementedCommitmentsServiceHandler) GetCommitmentWorkLinks(context.Con
 
 func (UnimplementedCommitmentsServiceHandler) ReplaceCommitmentWorkLinks(context.Context, *connect.Request[commitments.ReplaceCommitmentWorkLinksRequest]) (*connect.Response[commitments.ReplaceCommitmentWorkLinksResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.commitments.CommitmentsService.ReplaceCommitmentWorkLinks is not implemented"))
+}
+
+func (UnimplementedCommitmentsServiceHandler) LinkCommitment(context.Context, *connect.Request[commitments.LinkCommitmentRequest]) (*connect.Response[commitments.LinkCommitmentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.commitments.CommitmentsService.LinkCommitment is not implemented"))
+}
+
+func (UnimplementedCommitmentsServiceHandler) ResolveUpstreamChange(context.Context, *connect.Request[commitments.ResolveUpstreamChangeRequest]) (*connect.Response[commitments.ResolveUpstreamChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.commitments.CommitmentsService.ResolveUpstreamChange is not implemented"))
+}
+
+func (UnimplementedCommitmentsServiceHandler) ListCommitmentsForWork(context.Context, *connect.Request[commitments.ListCommitmentsForWorkRequest]) (*connect.Response[commitments.ListCommitmentsForWorkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentsForWork is not implemented"))
 }

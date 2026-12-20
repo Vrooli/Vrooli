@@ -593,12 +593,13 @@ func TestApplyManifestAuthenticationBindsHybridProfileToManagedEnvironment(t *te
 	item := scenario.Scenario{
 		Slug: "git-control-tower",
 		Manifest: scenario.ServiceManifest{Authentication: &scenario.AuthenticationProfile{
-			Profile:         "hybrid",
-			TeamDomain:      "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
-			Audience:        "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
-			PolicyMode:      "operator_managed",
-			PublicAssetPath: "/public",
-			Owner:           "tunnel-manager",
+			Profile:          "hybrid",
+			TeamDomain:       "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
+			Audience:         "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+			ScenarioAudience: "scenario-authenticator:git-control-tower",
+			PolicyMode:       "operator_managed",
+			PublicAssetPath:  "/public",
+			Owner:            "tunnel-manager",
 		}},
 	}
 	// Placeholders resolve from the lifecycle environment (declared and
@@ -655,10 +656,11 @@ func TestApplyManifestAuthenticationFailsClosedWhenOperatorBindingIsMissing(t *t
 	item := scenario.Scenario{
 		Slug: "git-control-tower",
 		Manifest: scenario.ServiceManifest{Authentication: &scenario.AuthenticationProfile{
-			Profile:    "hybrid",
-			TeamDomain: "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
-			Audience:   "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
-			Owner:      "tunnel-manager",
+			Profile:          "hybrid",
+			TeamDomain:       "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
+			Audience:         "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+			ScenarioAudience: "scenario-authenticator:git-control-tower",
+			Owner:            "tunnel-manager",
 		}},
 	}
 	if err := applyManifestAuthentication(item, map[string]string{}); err == nil || !strings.Contains(err.Error(), "unresolved placeholder VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN") {
@@ -696,7 +698,8 @@ func TestRunnerAuthenticationBindingUsesTunnelManagerResult(t *testing.T) {
 	}}
 	runner := &Runner{AuthBindings: resolver}
 	item := scenario.Scenario{Slug: "git-control-tower", Manifest: scenario.ServiceManifest{Authentication: &scenario.AuthenticationProfile{
-		Profile: "hybrid", TeamDomain: "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}", Audience: "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}", Owner: "tunnel-manager",
+		Profile: "hybrid", TeamDomain: "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}", Audience: "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+		ScenarioAudience: "scenario-authenticator:git-control-tower", Owner: "tunnel-manager",
 	}}}
 	env := map[string]string{}
 	if err := runner.applyManifestAuthentication(context.Background(), item, env); err != nil {
@@ -717,7 +720,8 @@ func TestRunnerAuthenticationBindingFailsClosedWhenTunnelManagerUnavailable(t *t
 	resolver := &fakeAuthenticationBindingResolver{err: fmt.Errorf("control plane unavailable")}
 	runner := &Runner{AuthBindings: resolver}
 	item := scenario.Scenario{Slug: "git-control-tower", Manifest: scenario.ServiceManifest{Authentication: &scenario.AuthenticationProfile{
-		Profile: "hybrid", TeamDomain: "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}", Audience: "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}", Owner: "tunnel-manager",
+		Profile: "hybrid", TeamDomain: "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}", Audience: "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+		ScenarioAudience: "scenario-authenticator:git-control-tower", Owner: "tunnel-manager",
 	}}}
 	if err := runner.applyManifestAuthentication(context.Background(), item, map[string]string{}); err == nil || !strings.Contains(err.Error(), "control plane unavailable") {
 		t.Fatalf("error = %v, want fail-closed resolver error", err)

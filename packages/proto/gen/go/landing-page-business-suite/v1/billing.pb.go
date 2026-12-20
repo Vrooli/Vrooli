@@ -470,10 +470,14 @@ type CreateCheckoutSessionRequest struct {
 	// select a commercial account.
 	BusinessAccountId string `protobuf:"bytes,14,opt,name=business_account_id,json=businessAccountId,proto3" json:"business_account_id,omitempty"`
 	// Anonymous attribution context; country and referrer are server-derived.
-	SessionId     string `protobuf:"bytes,15,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	VariantSlug   string `protobuf:"bytes,16,opt,name=variant_slug,json=variantSlug,proto3" json:"variant_slug,omitempty"`
-	LandingPath   string `protobuf:"bytes,17,opt,name=landing_path,json=landingPath,proto3" json:"landing_path,omitempty"`
-	DeviceClass   string `protobuf:"bytes,18,opt,name=device_class,json=deviceClass,proto3" json:"device_class,omitempty"`
+	SessionId   string `protobuf:"bytes,15,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	VariantSlug string `protobuf:"bytes,16,opt,name=variant_slug,json=variantSlug,proto3" json:"variant_slug,omitempty"`
+	LandingPath string `protobuf:"bytes,17,opt,name=landing_path,json=landingPath,proto3" json:"landing_path,omitempty"`
+	DeviceClass string `protobuf:"bytes,18,opt,name=device_class,json=deviceClass,proto3" json:"device_class,omitempty"`
+	// Customer-chosen amount in the plan currency's minor units. Required for a
+	// variable-amount plan (within its AmountRange and on a step); must be 0 for
+	// fixed-price plans.
+	AmountCents   int64 `protobuf:"varint,19,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -625,6 +629,13 @@ func (x *CreateCheckoutSessionRequest) GetDeviceClass() string {
 		return x.DeviceClass
 	}
 	return ""
+}
+
+func (x *CreateCheckoutSessionRequest) GetAmountCents() int64 {
+	if x != nil {
+		return x.AmountCents
+	}
+	return 0
 }
 
 // CreateCheckoutSessionResponse returns the created checkout session.
@@ -1144,7 +1155,7 @@ const file_landing_page_business_suite_v1_billing_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x14.common.v1.JsonValueR\x05value:\x028\x01B\x14\n" +
 	"\x12_stripe_product_idB\x12\n" +
 	"\x10_subscription_idB\x0e\n" +
-	"\f_schedule_idJ\x04\b\x10\x10\x11R\x10metadata_untyped\"\xc3\x06\n" +
+	"\f_schedule_idJ\x04\b\x10\x10\x11R\x10metadata_untyped\"\xe6\x06\n" +
 	"\x1cCreateCheckoutSessionRequest\x12\x19\n" +
 	"\bprice_id\x18\x01 \x01(\tR\apriceId\x12%\n" +
 	"\x0ecustomer_email\x18\x02 \x01(\tR\rcustomerEmail\x12\x1f\n" +
@@ -1169,7 +1180,8 @@ const file_landing_page_business_suite_v1_billing_proto_rawDesc = "" +
 	"session_id\x18\x0f \x01(\tR\tsessionId\x12!\n" +
 	"\fvariant_slug\x18\x10 \x01(\tR\vvariantSlug\x12!\n" +
 	"\flanding_path\x18\x11 \x01(\tR\vlandingPath\x12!\n" +
-	"\fdevice_class\x18\x12 \x01(\tR\vdeviceClass\x1aQ\n" +
+	"\fdevice_class\x18\x12 \x01(\tR\vdeviceClass\x12!\n" +
+	"\famount_cents\x18\x13 \x01(\x03R\vamountCents\x1aQ\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12*\n" +
 	"\x05value\x18\x02 \x01(\v2\x14.common.v1.JsonValueR\x05value:\x028\x01J\x04\b\x06\x10\aR\x10metadata_untyped\"j\n" +

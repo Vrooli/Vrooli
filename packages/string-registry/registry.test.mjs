@@ -89,3 +89,24 @@ test("sentinels at every depth are excluded from generation and lint", t => {
   registry.writeIfChanged();
   assert.deepEqual(registry.lint(), []);
 });
+
+test("aliases, dynamic indexing and escaping subtrees count as uses; prose does not", t => {
+  const registry = fixture(t, "title");
+  writeFileSync(registry.SOURCE_PATH, JSON.stringify({
+    page: { title: "Title", hint: "Hint", unused: "Unused" },
+    kinds: { a: "A", b: "B" },
+    nav: { home: "Home" },
+    shared: { label: "Label" },
+  }));
+  registry.writeIfChanged();
+  const orphans = () => registry.lint().map(report => report.data.key).sort();
+  const page = "const copy = strings.page;\nt(copy.title); t(copy.hint);\n";
+  registry.edit(page);
+  assert.deepEqual(orphans(), ["kinds.a", "kinds.b", "nav.home", "page.unused", "shared.label"]);
+  registry.edit(page + "t(strings.kinds[kind]);\nrender(strings.nav);\n");
+  assert.deepEqual(orphans(), ["page.unused", "shared.label"]);
+  // Prose and imports never mark a subtree; an exported alias is followed into importers.
+  registry.edit(page + '// see strings.kinds\nconst note = "copy[kind] kinds";\nexport const shared = strings.shared;\n');
+  writeFileSync(join(registry.SOURCE_PATH, "../../Other.tsx"), 'import { shared } from "./App";\nt(shared.label);\nconst deps = useMemo(f, [copy]);\n');
+  assert.deepEqual(orphans(), ["kinds.a", "kinds.b", "nav.home", "page.unused"]);
+});

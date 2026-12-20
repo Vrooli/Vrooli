@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file notification-hub/v1/permissions/permissions.proto.
  */
 export const file_notification_hub_v1_permissions_permissions: GenFile = /*@__PURE__*/
-  fileDesc("CjFub3RpZmljYXRpb24taHViL3YxL3Blcm1pc3Npb25zL3Blcm1pc3Npb25zLnByb3RvEiZ2cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucyISChBHZXRQb2xpY3lSZXF1ZXN0IvcBCgpQZXJtaXNzaW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEg0KBWFjdG9yGAQgASgJEhAKCHJlc291cmNlGAUgASgJEg4KBmFjdGlvbhgGIAEoCRIPCgdlbmFibGVkGAcgASgIEiIKGm9wZXJhdG9yX2FwcHJvdmFsX3JlcXVpcmVkGAggASgIEhYKDmRpc2FibGVkX3VudGlsGAkgASgJEhEKCXJhdGlvbmFsZRgKIAEoCRINCgVsZXZlbBgLIAEoCRIZChFlZmZlY3RpdmVfZW5hYmxlZBgMIAEoCCLOAgoQUGVybWlzc2lvblBvbGljeRIQCghyZXZpc2lvbhgBIAEoAxISCgp1cGRhdGVkX2F0GAIgASgJEhIKCnVwZGF0ZWRfYnkYAyABKAkSMAooc3Rld2FyZF9jaGFuZ2VfcGVybWlzc2lvbl9kaXNhYmxlZF91bnRpbBgEIAEoCRJHCgtwZXJtaXNzaW9ucxgFIAMoCzIyLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlBlcm1pc3Npb24SFgoOY2F0YWxvZ19kaWdlc3QYBiABKAkSDgoGc3RhdHVzGAcgASgJEhIKCmRpYWdub3N0aWMYCCABKAkSSQoHaGlzdG9yeRgJIAMoCzI4LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlBlcm1pc3Npb25DaGFuZ2UidgoQUGVybWlzc2lvbkNoYW5nZRIQCghyZXZpc2lvbhgBIAEoAxISCgpjaGFuZ2VkX2F0GAIgASgJEhIKCmNoYW5nZWRfYnkYAyABKAkSFwoPYXBwcm92YWxfYXNrX2lkGAQgASgJEg8KB3N1bW1hcnkYBSABKAkiXQoRR2V0UG9saWN5UmVzcG9uc2USSAoGcG9saWN5GAEgASgLMjgudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEucGVybWlzc2lvbnMuUGVybWlzc2lvblBvbGljeSI5Cg9QZXJtaXNzaW9uR3JhbnQSFQoNcGVybWlzc2lvbl9pZBgBIAEoCRIPCgdlbmFibGVkGAIgASgIInoKE1VwZGF0ZVBvbGljeVJlcXVlc3QSGQoRZXhwZWN0ZWRfcmV2aXNpb24YASABKAMSSAoHY2hhbmdlcxgCIAMoCzI3LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlBlcm1pc3Npb25HcmFudCJgChRVcGRhdGVQb2xpY3lSZXNwb25zZRJICgZwb2xpY3kYASABKAsyOC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5QZXJtaXNzaW9uUG9saWN5IqkBCh5SZXF1ZXN0UGVybWlzc2lvbkNoYW5nZVJlcXVlc3QSGQoRZXhwZWN0ZWRfcmV2aXNpb24YASABKAMSSAoHY2hhbmdlcxgCIAMoCzI3LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlBlcm1pc3Npb25HcmFudBIOCgZyZWFzb24YAyABKAkSEgoKcmVxdWVzdF9pZBgEIAEoCSJKCh9SZXF1ZXN0UGVybWlzc2lvbkNoYW5nZVJlc3BvbnNlEg4KBmFza19pZBgBIAEoCRIXCg9wb2xpY3lfcmV2aXNpb24YAiABKAMiNgokQXBwbHlBcHByb3ZlZFBlcm1pc3Npb25DaGFuZ2VSZXF1ZXN0Eg4KBmFza19pZBgBIAEoCSJxCiVBcHBseUFwcHJvdmVkUGVybWlzc2lvbkNoYW5nZVJlc3BvbnNlEkgKBnBvbGljeRgBIAEoCzI4LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlBlcm1pc3Npb25Qb2xpY3kygAUKF1Blcm1pc3Npb25Qb2xpY3lTZXJ2aWNlEoABCglHZXRQb2xpY3kSOC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5HZXRQb2xpY3lSZXF1ZXN0GjkudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEucGVybWlzc2lvbnMuR2V0UG9saWN5UmVzcG9uc2USiQEKDFVwZGF0ZVBvbGljeRI7LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlVwZGF0ZVBvbGljeVJlcXVlc3QaPC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5VcGRhdGVQb2xpY3lSZXNwb25zZRKgAQoNUmVxdWVzdENoYW5nZRJGLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlJlcXVlc3RQZXJtaXNzaW9uQ2hhbmdlUmVxdWVzdBpHLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlJlcXVlc3RQZXJtaXNzaW9uQ2hhbmdlUmVzcG9uc2USsgEKE0FwcGx5QXBwcm92ZWRDaGFuZ2USTC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5BcHBseUFwcHJvdmVkUGVybWlzc2lvbkNoYW5nZVJlcXVlc3QaTS52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5BcHBseUFwcHJvdmVkUGVybWlzc2lvbkNoYW5nZVJlc3BvbnNlQl5aXGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vbm90aWZpY2F0aW9uLWh1Yi92MS9wZXJtaXNzaW9ucztwZXJtaXNzaW9uc3YxYgZwcm90bzM");
+  fileDesc("CjFub3RpZmljYXRpb24taHViL3YxL3Blcm1pc3Npb25zL3Blcm1pc3Npb25zLnByb3RvEiZ2cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucyISChBHZXRQb2xpY3lSZXF1ZXN0IvcBCgpQZXJtaXNzaW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEg0KBWFjdG9yGAQgASgJEhAKCHJlc291cmNlGAUgASgJEg4KBmFjdGlvbhgGIAEoCRIPCgdlbmFibGVkGAcgASgIEiIKGm9wZXJhdG9yX2FwcHJvdmFsX3JlcXVpcmVkGAggASgIEhYKDmRpc2FibGVkX3VudGlsGAkgASgJEhEKCXJhdGlvbmFsZRgKIAEoCRINCgVsZXZlbBgLIAEoCRIZChFlZmZlY3RpdmVfZW5hYmxlZBgMIAEoCCLZAwoQUGVybWlzc2lvblBvbGljeRIQCghyZXZpc2lvbhgBIAEoAxISCgp1cGRhdGVkX2F0GAIgASgJEhIKCnVwZGF0ZWRfYnkYAyABKAkSRwoLcGVybWlzc2lvbnMYBSADKAsyMi52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5QZXJtaXNzaW9uEhYKDmNhdGFsb2dfZGlnZXN0GAYgASgJEg4KBnN0YXR1cxgHIAEoCRISCgpkaWFnbm9zdGljGAggASgJEkkKB2hpc3RvcnkYCSADKAsyOC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5QZXJtaXNzaW9uQ2hhbmdlEiMKG3Byb3RlY3Rpb25zX3N1c3BlbmRlZF91bnRpbBgKIAEoCRIgChhwcm90ZWN0aW9uc19zdXNwZW5kZWRfYnkYCyABKAkSJAoccHJvdGVjdGlvbnNfc3VzcGVuZGVkX3JlYXNvbhgMIAEoCRIeChZtYXhfc3VzcGVuc2lvbl9zZWNvbmRzGA0gASgDSgQIBBAFUihzdGV3YXJkX2NoYW5nZV9wZXJtaXNzaW9uX2Rpc2FibGVkX3VudGlsInYKEFBlcm1pc3Npb25DaGFuZ2USEAoIcmV2aXNpb24YASABKAMSEgoKY2hhbmdlZF9hdBgCIAEoCRISCgpjaGFuZ2VkX2J5GAMgASgJEhcKD2FwcHJvdmFsX2Fza19pZBgEIAEoCRIPCgdzdW1tYXJ5GAUgASgJIl0KEUdldFBvbGljeVJlc3BvbnNlEkgKBnBvbGljeRgBIAEoCzI4LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlBlcm1pc3Npb25Qb2xpY3kiOQoPUGVybWlzc2lvbkdyYW50EhUKDXBlcm1pc3Npb25faWQYASABKAkSDwoHZW5hYmxlZBgCIAEoCCJ6ChNVcGRhdGVQb2xpY3lSZXF1ZXN0EhkKEWV4cGVjdGVkX3JldmlzaW9uGAEgASgDEkgKB2NoYW5nZXMYAiADKAsyNy52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5QZXJtaXNzaW9uR3JhbnQiYAoUVXBkYXRlUG9saWN5UmVzcG9uc2USSAoGcG9saWN5GAEgASgLMjgudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEucGVybWlzc2lvbnMuUGVybWlzc2lvblBvbGljeSLIAQoeUmVxdWVzdFBlcm1pc3Npb25DaGFuZ2VSZXF1ZXN0EhkKEWV4cGVjdGVkX3JldmlzaW9uGAEgASgDEkgKB2NoYW5nZXMYAiADKAsyNy52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5QZXJtaXNzaW9uR3JhbnQSDgoGcmVhc29uGAMgASgJEhIKCnJlcXVlc3RfaWQYBCABKAkSHQoVc3VzcGVuZGVkX2Zvcl9zZWNvbmRzGAUgASgNIkoKH1JlcXVlc3RQZXJtaXNzaW9uQ2hhbmdlUmVzcG9uc2USDgoGYXNrX2lkGAEgASgJEhcKD3BvbGljeV9yZXZpc2lvbhgCIAEoAyI2CiRBcHBseUFwcHJvdmVkUGVybWlzc2lvbkNoYW5nZVJlcXVlc3QSDgoGYXNrX2lkGAEgASgJInEKJUFwcGx5QXBwcm92ZWRQZXJtaXNzaW9uQ2hhbmdlUmVzcG9uc2USSAoGcG9saWN5GAEgASgLMjgudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEucGVybWlzc2lvbnMuUGVybWlzc2lvblBvbGljeSJqCh5TZXRQcm90ZWN0aW9uU3VzcGVuc2lvblJlcXVlc3QSGQoRZXhwZWN0ZWRfcmV2aXNpb24YASABKAMSHQoVc3VzcGVuZGVkX2Zvcl9zZWNvbmRzGAIgASgNEg4KBnJlYXNvbhgDIAEoCSJrCh9TZXRQcm90ZWN0aW9uU3VzcGVuc2lvblJlc3BvbnNlEkgKBnBvbGljeRgBIAEoCzI4LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlBlcm1pc3Npb25Qb2xpY3kyrQYKF1Blcm1pc3Npb25Qb2xpY3lTZXJ2aWNlEoABCglHZXRQb2xpY3kSOC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5HZXRQb2xpY3lSZXF1ZXN0GjkudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEucGVybWlzc2lvbnMuR2V0UG9saWN5UmVzcG9uc2USiQEKDFVwZGF0ZVBvbGljeRI7LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlVwZGF0ZVBvbGljeVJlcXVlc3QaPC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5VcGRhdGVQb2xpY3lSZXNwb25zZRKgAQoNUmVxdWVzdENoYW5nZRJGLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlJlcXVlc3RQZXJtaXNzaW9uQ2hhbmdlUmVxdWVzdBpHLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlJlcXVlc3RQZXJtaXNzaW9uQ2hhbmdlUmVzcG9uc2USsgEKE0FwcGx5QXBwcm92ZWRDaGFuZ2USTC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5BcHBseUFwcHJvdmVkUGVybWlzc2lvbkNoYW5nZVJlcXVlc3QaTS52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5wZXJtaXNzaW9ucy5BcHBseUFwcHJvdmVkUGVybWlzc2lvbkNoYW5nZVJlc3BvbnNlEqoBChdTZXRQcm90ZWN0aW9uU3VzcGVuc2lvbhJGLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlNldFByb3RlY3Rpb25TdXNwZW5zaW9uUmVxdWVzdBpHLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnBlcm1pc3Npb25zLlNldFByb3RlY3Rpb25TdXNwZW5zaW9uUmVzcG9uc2VCXlpcZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9ub3RpZmljYXRpb24taHViL3YxL3Blcm1pc3Npb25zO3Blcm1pc3Npb25zdjFiBnByb3RvMw");
 
 /**
  * @generated from message vrooli.notification_hub.v1.permissions.GetPolicyRequest
@@ -122,11 +122,6 @@ export type PermissionPolicy = Message<"vrooli.notification_hub.v1.permissions.P
   updatedBy: string;
 
   /**
-   * @generated from field: string steward_change_permission_disabled_until = 4;
-   */
-  stewardChangePermissionDisabledUntil: string;
-
-  /**
    * @generated from field: repeated vrooli.notification_hub.v1.permissions.Permission permissions = 5;
    */
   permissions: Permission[];
@@ -150,6 +145,34 @@ export type PermissionPolicy = Message<"vrooli.notification_hub.v1.permissions.P
    * @generated from field: repeated vrooli.notification_hub.v1.permissions.PermissionChange history = 9;
    */
   history: PermissionChange[];
+
+  /**
+   * Protection suspension: while this RFC3339 instant is in the future, the
+   * catalog's actor checks are suspended, so every catalogued action is allowed.
+   * Authentication and coarse capability are separate and are never suspended.
+   *
+   * @generated from field: string protections_suspended_until = 10;
+   */
+  protectionsSuspendedUntil: string;
+
+  /**
+   * @generated from field: string protections_suspended_by = 11;
+   */
+  protectionsSuspendedBy: string;
+
+  /**
+   * @generated from field: string protections_suspended_reason = 12;
+   */
+  protectionsSuspendedReason: string;
+
+  /**
+   * The effective ceiling for one suspension window, derived from the host's
+   * configuration (NOTIFICATION_HUB_MAX_PROTECTION_SUSPENSION, 30 days by
+   * default). Queryable so a caller can size a repair window.
+   *
+   * @generated from field: int64 max_suspension_seconds = 13;
+   */
+  maxSuspensionSeconds: bigint;
 };
 
 /**
@@ -301,6 +324,14 @@ export type RequestPermissionChangeRequest = Message<"vrooli.notification_hub.v1
    * @generated from field: string request_id = 4;
    */
   requestId: string;
+
+  /**
+   * When non-zero, the proposal suspends the catalog's actor checks for this
+   * many seconds; `changes` must then be empty. Applied only after approval.
+   *
+   * @generated from field: uint32 suspended_for_seconds = 5;
+   */
+  suspendedForSeconds: number;
 };
 
 /**
@@ -367,6 +398,55 @@ export const ApplyApprovedPermissionChangeResponseSchema: GenMessage<ApplyApprov
   messageDesc(file_notification_hub_v1_permissions_permissions, 11);
 
 /**
+ * @generated from message vrooli.notification_hub.v1.permissions.SetProtectionSuspensionRequest
+ */
+export type SetProtectionSuspensionRequest = Message<"vrooli.notification_hub.v1.permissions.SetProtectionSuspensionRequest"> & {
+  /**
+   * @generated from field: int64 expected_revision = 1;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * Seconds to suspend the catalog's actor checks; 0 clears any active window.
+   * The server caps this at its configured maximum.
+   *
+   * @generated from field: uint32 suspended_for_seconds = 2;
+   */
+  suspendedForSeconds: number;
+
+  /**
+   * Required when suspending; recorded in the audit history.
+   *
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message vrooli.notification_hub.v1.permissions.SetProtectionSuspensionRequest.
+ * Use `create(SetProtectionSuspensionRequestSchema)` to create a new message.
+ */
+export const SetProtectionSuspensionRequestSchema: GenMessage<SetProtectionSuspensionRequest> = /*@__PURE__*/
+  messageDesc(file_notification_hub_v1_permissions_permissions, 12);
+
+/**
+ * @generated from message vrooli.notification_hub.v1.permissions.SetProtectionSuspensionResponse
+ */
+export type SetProtectionSuspensionResponse = Message<"vrooli.notification_hub.v1.permissions.SetProtectionSuspensionResponse"> & {
+  /**
+   * @generated from field: vrooli.notification_hub.v1.permissions.PermissionPolicy policy = 1;
+   */
+  policy?: PermissionPolicy | undefined;
+};
+
+/**
+ * Describes the message vrooli.notification_hub.v1.permissions.SetProtectionSuspensionResponse.
+ * Use `create(SetProtectionSuspensionResponseSchema)` to create a new message.
+ */
+export const SetProtectionSuspensionResponseSchema: GenMessage<SetProtectionSuspensionResponse> = /*@__PURE__*/
+  messageDesc(file_notification_hub_v1_permissions_permissions, 13);
+
+/**
  * PermissionPolicyService exposes the operator-owned Notification Hub access
  * catalog and the steward's approval-gated proposal path.
  *
@@ -412,6 +492,18 @@ export const PermissionPolicyService: GenService<{
     methodKind: "unary";
     input: typeof ApplyApprovedPermissionChangeRequestSchema;
     output: typeof ApplyApprovedPermissionChangeResponseSchema;
+  },
+  /**
+   * SetProtectionSuspension opens or clears one bounded, audited window during
+   * which the catalog's actor checks are suspended (for testing). Authentication
+   * and capability are never suspended; the window always expires.
+   *
+   * @generated from rpc vrooli.notification_hub.v1.permissions.PermissionPolicyService.SetProtectionSuspension
+   */
+  setProtectionSuspension: {
+    methodKind: "unary";
+    input: typeof SetProtectionSuspensionRequestSchema;
+    output: typeof SetProtectionSuspensionResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_notification_hub_v1_permissions_permissions, 0);

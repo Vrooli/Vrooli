@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -36,31 +37,40 @@ const (
 
 // Options identifies the same-variant scenario UI and its RPC namespace.
 type Options struct {
-	Scenario  string
-	RPCPrefix string
+	Scenario              string
+	RPCPrefix             string
+	AdditionalRPCPrefixes []string
 }
 
 // Command exposes the browser bridge as a top-level scenario CLI command.
 func Command(options Options) cliapp.Command {
 	return cliapp.Command{
 		Name: "browser", Description: "Open a private browser session on this machine",
-		Architecture: cliapp.CommandArchitecture{Exception: cliapp.ExceptionStreaming, ExceptionReason: "Hosts a foreground local browser session until shutdown and emits a one-time link directly to the terminal."},
+		Args:         cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "open", Bool: true, Description: "Launch the default browser without printing a private link"}}},
+		Architecture: cliapp.CommandArchitecture{Exception: cliapp.ExceptionStreaming, ExceptionReason: "Hosts a foreground local browser session until shutdown."},
 		RunCtx: func(run cliapp.RunContext) error {
 			ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer cancel()
-			return Run(ctx, run.Stdout(), options)
+			return serve(ctx, run.Stdout(), options, run.BoolFlag("open"))
 		},
 	}
 }
 
-// Run publishes one launch link and hosts the session until canceled or expired.
-func Run(ctx context.Context, stdout io.Writer, options Options) error {
+func serve(ctx context.Context, stdout io.Writer, options Options, launch bool) error {
 	session, err := Open(ctx, ctx, options)
 	if err != nil {
 		return err
 	}
 	defer session.Close()
-	if _, err := fmt.Fprintf(stdout, "Open this one-time link in a browser on this machine within two minutes. Keep this terminal open.\n%s\n", session.URL()); err != nil {
+	if launch {
+		if err := session.launch(ctx, desktopOpener); err != nil {
+			return fmt.Errorf("could not open the private session, run without --open for a one-time link: %w", err)
+		}
+		_, err = fmt.Fprintln(stdout, "Private session connected. Keep this terminal open. Press Ctrl+C to end access.")
+	} else {
+		_, err = fmt.Fprintf(stdout, "Open this one-time link in a browser on this machine within two minutes. Keep this terminal open.\n%s\n", session.URL())
+	}
+	if err != nil {
 		return err
 	}
 	return session.Wait()
@@ -71,6 +81,7 @@ type Session struct {
 	url    string
 	server *http.Server
 	done   chan struct{}
+	opened <-chan struct{}
 	err    error
 }
 
@@ -111,15 +122,28 @@ func Open(startup, lifetime context.Context, options Options) (*Session, error) 
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s private ingress health returned HTTP %d", target, response.StatusCode)
 	}
-	uiPort := cliutil.LookupScenarioPort(startup, target, "UI_PORT", cliutil.PortCachePolicy{})
+	// The desktop registry already belongs to the installation. It resolves
+	// only manifest scenario names, while the private socket is variant-scoped.
+	uiTarget := target
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		uiTarget = cliutil.BareScenarioName(options.Scenario)
+	}
+	uiPort := cliutil.LookupScenarioPort(startup, uiTarget, "UI_PORT", cliutil.PortCachePolicy{})
 	if !uiPort.Resolved() {
 		return nil, fmt.Errorf("resolve UI for %s: %v", target, uiPort.Err)
 	}
 	uiURL := &url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", uiPort.Port)}
-	return startSession(startup, lifetime, uiURL, transport, options.RPCPrefix)
+	return startSession(startup, lifetime, uiURL, transport, options.RPCPrefix, options.AdditionalRPCPrefixes...)
 }
 
-func startSession(startup, lifetime context.Context, uiURL *url.URL, apiTransport http.RoundTripper, prefix string) (*Session, error) {
+var rpcNamespace = regexp.MustCompile(`^/(?:[a-zA-Z_][a-zA-Z0-9_]*\.){2,}$`)
+
+func startSession(startup, lifetime context.Context, uiURL *url.URL, apiTransport http.RoundTripper, prefix string, additional ...string) (*Session, error) {
+	for _, name := range append([]string{prefix}, additional...) {
+		if !rpcNamespace.MatchString(name) {
+			return nil, errors.New("invalid browser bridge RPC namespace")
+		}
+	}
 	listener, err := (&net.ListenConfig{}).Listen(startup, "tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -138,9 +162,9 @@ func startSession(startup, lifetime context.Context, uiURL *url.URL, apiTranspor
 		return nil, err
 	}
 	uiTransport := &http.Transport{IdleConnTimeout: 60 * time.Second}
-	lease := newBrowserLease(host, prefix, newProxy(uiURL, uiTransport), newProxy(apiURL, apiTransport), time.Now())
+	lease := newBrowserLease(host, prefix, newProxy(uiURL, uiTransport), newProxy(apiURL, apiTransport), time.Now(), additional...)
 	server := &http.Server{Handler: lease, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
-	session := &Session{url: lease.link(), server: server, done: make(chan struct{})}
+	session := &Session{url: lease.link(), server: server, done: make(chan struct{}), opened: lease.opened}
 	go func() {
 		defer close(session.done)
 		defer listener.Close()
@@ -165,17 +189,19 @@ func startSession(startup, lifetime context.Context, uiURL *url.URL, apiTranspor
 }
 
 type browserLease struct {
-	host, origin, prefix      string
+	host, origin              string
+	prefixes                  []string
 	bootstrap, session        string
 	bootstrapUntil, expiresAt time.Time
 	used                      atomic.Bool
+	opened                    chan struct{}
 	ui, api                   http.Handler
 }
 
-func newBrowserLease(host, prefix string, ui, api http.Handler, now time.Time) *browserLease {
+func newBrowserLease(host, prefix string, ui, api http.Handler, now time.Time, additional ...string) *browserLease {
 	return &browserLease{
-		host: host, origin: "http://" + host, prefix: prefix, bootstrap: rand.Text(), session: rand.Text(),
-		bootstrapUntil: now.Add(linkLifetime), expiresAt: now.Add(leaseLifetime), ui: ui, api: api,
+		host: host, origin: "http://" + host, prefixes: append([]string{prefix}, additional...), bootstrap: rand.Text(), session: rand.Text(),
+		bootstrapUntil: now.Add(linkLifetime), expiresAt: now.Add(leaseLifetime), opened: make(chan struct{}), ui: ui, api: api,
 	}
 }
 
@@ -232,6 +258,7 @@ func (l *browserLease) open(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: l.session, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode, Expires: l.expiresAt})
+	close(l.opened)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -250,7 +277,12 @@ func tokenMatches(presented, expected string) bool {
 }
 
 func (l *browserLease) isAPI(path string) bool {
-	return strings.HasPrefix(path, l.prefix) || strings.HasPrefix(path, "/api/") || path == "/health" || path == "/ready"
+	for _, prefix := range l.prefixes {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	return strings.HasPrefix(path, "/api/") || path == "/health" || path == "/ready"
 }
 
 func newProxy(target *url.URL, transport http.RoundTripper) *httputil.ReverseProxy {
@@ -258,6 +290,8 @@ func newProxy(target *url.URL, transport http.RoundTripper) *httputil.ReversePro
 		Transport: transport,
 		Rewrite: func(request *httputil.ProxyRequest) {
 			request.SetURL(target)
+			// Private operator pages must never collect experience telemetry.
+			request.Out.Header.Set("X-Vrooli-Experience-Opt-Out", "true")
 			for _, header := range []string{"Cookie", "Authorization", "X-Vrooli-Local-Session", cliutil.HeaderAgentIdentityToken, cliutil.HeaderAgentOperationToken} {
 				request.Out.Header.Del(header)
 			}

@@ -21,6 +21,10 @@ import (
 // ServeMCP provides a persistent stdio MCP adapter over the Device Control HTTP
 // session broker. It is a client transport only; it never owns a browser.
 func ServeMCP(ctx context.Context, input io.Reader, output io.Writer, baseURL, identityToken, grantReceipt string, client *http.Client) error {
+	return serveMCP(ctx, input, output, baseURL, identityToken, grantReceipt, client, nil)
+}
+
+func serveMCP(ctx context.Context, input io.Reader, output io.Writer, baseURL, identityToken, grantReceipt string, client *http.Client, resolveConsole func(context.Context) (string, error)) error {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if strings.TrimSpace(identityToken) == "" {
 		return missingBrowserContext("VROOLI_AGENT_IDENTITY_TOKEN")
@@ -39,7 +43,7 @@ func ServeMCP(ctx context.Context, input io.Reader, output io.Writer, baseURL, i
 	if client == nil {
 		client = &http.Client{Timeout: 45 * time.Second}
 	}
-	broker := &brokerClient{baseURL: endpoint, token: identityToken, grant: grantReceipt, client: client}
+	broker := &brokerClient{baseURL: endpoint, token: identityToken, grant: grantReceipt, client: client, resolveConsole: resolveConsole}
 	return mcpstdio.Server{
 		Name: "vrooli-browser", Version: "2.0.0",
 		Tools: browserTools(), Call: func(ctx context.Context, q mcpstdio.Call) (object, error) {
@@ -81,7 +85,7 @@ var catalog = func() []tool {
 	}
 	return []tool{
 		{"browser_capabilities", "Find available browsers and allowed operations before opening a session.", "GET", "/browser/capabilities/profile", object{"required": object{"type": "array", "items": text}}, nil},
-		{"browser_open", "Start an isolated browser by default. Personal tabs require explicit sharing.", "POST", "/browser/sessions", object{"start_url": text, "backend": text, "reuse_mode": text}, []string{"start_url"}},
+		{"browser_open", "Prefer the user's connected Chrome tab when available; otherwise start an isolated browser. Personal tabs require explicit sharing.", "POST", "/browser/sessions", object{"start_url": text, "backend": text, "reuse_mode": text}, []string{"start_url"}},
 		{"browser_screenshot", "Return a screenshot of one HTTP(S) page in a fresh isolated browser and close it.", "", "", object{"url": text, "width": object{"type": "integer", "minimum": 240, "maximum": 4096}, "height": object{"type": "integer", "minimum": 180, "maximum": 4096}}, []string{"url"}},
 		session("elements", "Read accessible roles, names, states and element references. Refresh after a page change.", "GET", "accessibility-tree", nil),
 		session("observe", "Get the current browser image and page information.", "POST", "observe", nil),
@@ -199,6 +203,39 @@ func (b *brokerClient) call(ctx context.Context, name string, args object) (obje
 			}
 		}
 		path += "?required=" + url.QueryEscape(strings.Join(required, ","))
+	case "browser_open":
+		backend, _ := body["backend"].(string)
+		if backend == "auto" {
+			delete(body, "backend")
+			backend = ""
+		}
+		if backend == "" && b.resolveConsole != nil {
+			startURL, _ := args["start_url"].(string)
+			if availability, probeErr := probeChrome(ctx, b.client, b.resolveConsole, b.token); probeErr == nil && availability.Available {
+				session, connectErr := connectChrome(ctx, b.client, b.resolveConsole, b.token, startURL)
+				if connectErr != nil {
+					return nil, connectErr
+				}
+				action, actionErr := b.request(ctx, http.MethodPost, "/browser/sessions/"+session.SessionID+"/task", map[string]string{"operation": "navigate", "url": startURL})
+				if actionErr != nil {
+					return nil, actionErr
+				}
+				var outcome struct {
+					SessionID string `json:"session_id"`
+					Outcome   struct {
+						Success bool `json:"success"`
+					} `json:"outcome"`
+				}
+				if json.Unmarshal(action, &outcome) != nil || outcome.SessionID != session.SessionID || !outcome.Outcome.Success {
+					return nil, errors.New("Chrome navigation was not confirmed by Device Control")
+				}
+				encoded, err := json.Marshal(session)
+				if err != nil {
+					return nil, err
+				}
+				return browserclient.MCPResult(encoded)
+			}
+		}
 	case "browser_act":
 		if !slices.Contains(operations, args["operation"].(string)) {
 			return nil, errors.New("unsupported browser operation")

@@ -8,7 +8,7 @@ import (
 	"net/http"
 )
 
-func Serve(context.Context, string, string, http.Handler) (func(), error) {
+func serveProvider(context.Context, string, string, http.Handler) (func(), error) {
 	return nil, errUnavailable
 }
 

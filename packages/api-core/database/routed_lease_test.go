@@ -626,3 +626,46 @@ func TestPoolForContextRefusesMissingAndExpiredTestLease(t *testing.T) {
 		t.Fatal("bound test pool changed to primary")
 	}
 }
+
+func TestTestPoolRejectsPrimaryFileAndForeignContext(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "primary.db")
+	r, err := database.Open(t.Context(), database.Config{Driver: database.DriverSQLite, DSN: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	alias := filepath.Join(dir, "alias.db")
+	if err := os.Link(path, alias); err != nil {
+		t.Fatal(err)
+	}
+	writes := 0
+	r.SetTestPoolInitializer(func(context.Context, *sql.DB) error { writes++; return nil })
+	for _, dsn := range []string{path, "file:" + path + "?mode=rw", alias} {
+		if err := r.InstallTestPool(t.Context(), dsn, "a", 0); err == nil || writes != 0 {
+			t.Fatalf("primary database accepted as disposable storage")
+		}
+	}
+	if err := r.InstallTestPool(t.Context(), filepath.Join(dir, "lease.db"), "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	for _, pinned := range []bool{false, true} {
+		ctx := t.Context()
+		if pinned {
+			ctx, err = r.PinTestPool(ctx, "a")
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, allowed := range []bool{true, false} {
+			id := "b"
+			if !allowed {
+				id = "a"
+			}
+			req := database.WithTestModeRequest(ctx, id, func(context.Context) bool { return allowed })
+			if pool, err := r.PoolForContext(req); err == nil || pool != nil {
+				t.Fatalf("foreign context accepted with pinned=%t", pinned)
+			}
+		}
+	}
+}

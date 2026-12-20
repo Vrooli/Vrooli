@@ -1,0 +1,111 @@
+syntax = "proto3";
+package vrooli.nutrition_planner.v1.timing;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/timing;timing_v1";
+
+// TimingService exposes what Nutrition Planner has learned about when the
+// person eats, cooks and preps, the prep/cook time it asked Personal Planner
+// for, and who sends the reminder for each block.
+service TimingService {
+  rpc GetMealTiming(GetMealTimingRequest) returns (GetMealTimingResponse);
+  rpc ListPlannerBlocks(ListPlannerBlocksRequest) returns (ListPlannerBlocksResponse);
+  // Reconciles the saved plan with Personal Planner now instead of waiting
+  // for the periodic pass, then returns the same view as ListPlannerBlocks.
+  rpc SyncPlannerBlocks(ListPlannerBlocksRequest) returns (ListPlannerBlocksResponse);
+  rpc GetReminderSettings(GetReminderSettingsRequest) returns (ReminderSettings);
+  rpc UpdateReminderSettings(UpdateReminderSettingsRequest) returns (ReminderSettings);
+}
+
+// A preferred time-of-day window for one activity, meal slot and weekday
+// group. Minutes count from local midnight. Strength grows (0 to 1) and the
+// window narrows as observations accumulate.
+message TimingWindow {
+  // eat, cook or prep.
+  string activity = 1;
+  // breakfast, lunch, dinner or snack.
+  string slot_name = 2;
+  // weekday or weekend.
+  string day_group = 3;
+  int32 start_minute = 4;
+  int32 end_minute = 5;
+  double strength = 6;
+  int32 samples = 7;
+  // learned: from this day group's own records; pooled: from records across
+  // the whole week; derived: from the meal time minus cooking time; default:
+  // no records yet.
+  string basis = 8;
+}
+
+message GetMealTimingRequest { string workspace_id = 1; }
+message GetMealTimingResponse {
+  repeated TimingWindow windows = 1;
+  string timezone = 2;
+}
+
+message ListPlannerBlocksRequest {
+  string workspace_id = 1;
+  string from_date = 2;
+  string to_date = 3;
+}
+
+// One prep or cook block Nutrition Planner asked Personal Planner to place.
+message PlannerBlock {
+  string date = 1;
+  string slot_name = 2;
+  // prep or cook.
+  string kind = 3;
+  int32 minutes = 4;
+  // requested, placed, waiting_for_owner, unplaceable, declined, done,
+  // withdrawn, or planner_unreachable.
+  string state = 5;
+  string placed_date = 6;
+  int32 placed_start_minute = 7;
+  int32 placed_minutes = 8;
+  // planner: Personal Planner sends the reminder. nutrition: this app sends
+  // it at reminder_at. none: reminders for this kind are off.
+  string reminder_owner = 9;
+  string reminder_at = 10;
+  string recipe_name = 11;
+  TimingWindow preferred = 12;
+}
+
+message PlannerConnection {
+  // connected, unreachable or never_synced.
+  string state = 1;
+  string last_synced_at = 2;
+  string last_error = 3;
+}
+
+message ListPlannerBlocksResponse {
+  repeated PlannerBlock blocks = 1;
+  PlannerConnection planner = 2;
+}
+
+message ReminderCategory {
+  // meal-prep, cooking or meals (the keys in .vrooli/notifications.json).
+  string key = 1;
+  bool enabled = 2;
+  int32 lead_minutes = 3;
+}
+
+message ReminderDelivery {
+  // ready, refused, unreachable or not_tried.
+  string state = 1;
+  string last_sent_at = 2;
+  string last_attempt_at = 3;
+  string last_error = 4;
+}
+
+message GetReminderSettingsRequest { string workspace_id = 1; }
+message ReminderSettings {
+  repeated ReminderCategory categories = 1;
+  string timezone = 2;
+  ReminderDelivery delivery = 3;
+  PlannerConnection planner = 4;
+}
+message UpdateReminderSettingsRequest {
+  string workspace_id = 1;
+  repeated ReminderCategory categories = 2;
+  // IANA zone used to read cooking-session clocks and send reminders.
+  string timezone = 3;
+}

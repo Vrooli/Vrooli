@@ -230,6 +230,7 @@
       "kind": "none"
     },
     "features": {
+      "context_window_source": "opencode-models-cache/v1",
       "model_selection": {
         "flag": "-m",
         "sources": [

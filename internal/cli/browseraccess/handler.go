@@ -27,6 +27,7 @@ type Config struct {
 	Stdin          io.Reader
 	LookupEnv      func(string) (string, bool)
 	ResolveGrant   func(context.Context, string) (string, error)
+	ResolveToken   func(context.Context) (string, error)
 	ResolveConsole func(context.Context) (string, error)
 	ResolveBase    func(context.Context) (string, error)
 	Client         *http.Client
@@ -57,6 +58,9 @@ func Handler(cfg Config) func(context.Context, []string) error {
 				return base, nil
 			}
 		}
+		if cfg.ResolveToken == nil {
+			cfg.ResolveToken = cliutil.ResolveAgentCredential
+		}
 	}
 	if cfg.ResolveConsole == nil {
 		cfg.ResolveConsole = func(ctx context.Context) (string, error) {
@@ -82,6 +86,19 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		}
 		base, _ := cfg.LookupEnv("DEVICE_CONTROL_API_BASE_URL")
 		token, _ := cfg.LookupEnv("VROOLI_AGENT_IDENTITY_TOKEN")
+		if cfg.ResolveToken != nil {
+			// A long-running harness environment keeps its original launch token.
+			// Ask the local Agent Manager authority for the current ordinary
+			// identity so browser sessions carry a live credential and expiry.
+			resolved, resolveErr := cfg.ResolveToken(ctx)
+			if resolveErr != nil {
+				if cliutil.CredentialNotResolved(resolveErr) {
+					return resolveErr
+				}
+			} else if strings.TrimSpace(resolved) != "" {
+				token = resolved
+			}
+		}
 		grant, _ := cfg.LookupEnv("VROOLI_BROWSER_GRANT_RECEIPT")
 		if strings.TrimSpace(token) != "" {
 			var err error
@@ -99,7 +116,7 @@ func Handler(cfg Config) func(context.Context, []string) error {
 			}
 		}
 		if args[0] == "mcp" {
-			return ServeMCP(ctx, cfg.Stdin, cfg.Stdout, base, token, grant, cfg.Client)
+			return serveMCP(ctx, cfg.Stdin, cfg.Stdout, base, token, grant, cfg.Client, cfg.ResolveConsole)
 		}
 		fs := flag.NewFlagSet("vrooli browser", flag.ContinueOnError)
 		fs.SetOutput(cfg.Stderr)
@@ -192,8 +209,18 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		case "capabilities":
 			path, method = "/browser/capabilities/profile?required="+url.QueryEscape(required), http.MethodGet
 		case "open":
+			if backend == "auto" {
+				backend = ""
+			}
 			if startURL == "" && backend != "chrome" {
 				return errors.New("open requires --start-url")
+			}
+			if backend == "" && startURL != "" {
+				// Prefer the person's real Chrome tab when a configured host
+				// can serve this run; otherwise fall back to the managed broker.
+				if availability, probeErr := probeChrome(ctx, client, cfg.ResolveConsole, token); probeErr == nil && availability.Available {
+					backend = "chrome"
+				}
 			}
 			if backend == "chrome" {
 				if len(pos) != 0 || mode != "fresh" {
@@ -449,8 +476,9 @@ const helpText = `vrooli browser — open an isolated browser or use a shared ta
 Operations:
   mcp                                  Serve persistent stdio MCP tools
   capabilities [--required observe,control]  Preview the current grant and all backend limits before opening
-  open --start-url URL [--backend managed|installed|user_attached] [--reuse-mode fresh|clean|reuse]
-  open --backend chrome [--start-url URL] Use the opted-in Chrome host through Web Console
+  open --start-url URL [--backend auto|chrome|managed|installed|user_attached] [--reuse-mode fresh|clean|reuse]
+      Defaults to auto: uses the opted-in Chrome host through Web Console when available, otherwise an isolated browser.
+  open --backend chrome [--start-url URL] Require the opted-in Chrome host through Web Console
   screenshot (--url URL | --scenario NAME [--path /route]) --out NEW_FILE [--width PX --height PX]
   elements SESSION_ID                    Read the page by role, name and short-lived reference
   observe SESSION_ID [--out NEW_FILE]
@@ -474,7 +502,8 @@ choose an approved project. Validate or repair a private revision before replay.
 Repair changes one click or input selector and saves a new revision. Supply
 required replay inputs as a JSON object of strings. Keep secrets out of inputs.
 
-Eligible agents get an isolated browser on demand. Personal tabs require explicit sharing.
+Eligible agents prefer the user's connected Chrome tab when it is available and
+fall back to an isolated browser otherwise. Explicit personal tabs require sharing.
 Caller identity is derived by the authenticated owner.
 `
 

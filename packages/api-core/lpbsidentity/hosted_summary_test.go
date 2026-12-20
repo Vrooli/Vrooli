@@ -24,3 +24,23 @@ func TestHostedSummaryRequiresExplicitLedgerBalance(t *testing.T) {
 		}
 	}
 }
+
+func TestHostedScopePolicyIsClosed(t *testing.T) {
+	for _, tc := range []struct {
+		client, scope string
+		want          bool
+	}{
+		{"web-console", HostedScopeRead, true},
+		{"web-console", HostedScopeConnect, true},
+		{"system-monitor", HostedScopeRead, true},
+		{"system-monitor", HostedScopeConnect, false},
+		{"prompt-manager", HostedScopeConnect, false},
+		{"web-console", "", false},
+		{"web-console", "account:spend", false},
+		{"unknown", HostedScopeRead, false},
+	} {
+		if got := HostedScopeAllowed(tc.client, tc.scope); got != tc.want {
+			t.Fatalf("%s %s: got %v", tc.client, tc.scope, got)
+		}
+	}
+}

@@ -114,3 +114,11 @@ func TestUsageLine(t *testing.T) {
 		})
 	}
 }
+
+func TestCommandJSONFlagAppearsOnce(t *testing.T) {
+	var buf bytes.Buffer
+	cmd := Command{Name: "elements", Args: ArgSchema{Flags: []Flag{{Name: "json", Bool: true, Description: "Element results"}}}}
+	if err := renderHelp("browser", cmd, &buf); err != nil || strings.Count(buf.String(), "--json") != 1 || !strings.Contains(buf.String(), "Element results") {
+		t.Fatal(err, buf.String())
+	}
+}

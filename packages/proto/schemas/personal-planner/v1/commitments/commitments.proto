@@ -19,6 +19,23 @@ message Commitment {
   int64 created_at_unix_seconds = 12;
   int64 updated_at_unix_seconds = 13;
   int64 revision = 14;
+  // The goal this promise serves; '' when none.
+  string goal_id = 15;
+  // Canonical Portfolio ref the promise follows (step:O10:M3 or line:O10); '' when none.
+  string portfolio_ref = 16;
+  // Set when Portfolio now disagrees with this promise and the owner has not
+  // decided yet ("Source changed").
+  UpstreamChange upstream = 17;
+}
+
+// UpstreamChange is Portfolio's newer fact for a linked promise.
+message UpstreamChange {
+  string portfolio_ref = 1;
+  // changed, withdrawn, or omitted.
+  string kind = 2;
+  // Portfolio's current target date (YYYY-MM-DD); '' when withdrawn or omitted.
+  string boundary = 3;
+  string title = 4;
 }
 
 message CommitmentRevision {
@@ -47,6 +64,8 @@ message CreateCommitmentRequest {
   string assumptions = 6;
   string scope_exclusions = 7;
   string state = 8;
+  string goal_id = 9;
+  string portfolio_ref = 10;
 }
 message CreateCommitmentResponse { Commitment commitment = 1; }
 
@@ -80,6 +99,33 @@ message ReplaceCommitmentWorkLinksRequest {
 }
 message ReplaceCommitmentWorkLinksResponse { CommitmentWorkLinks links = 1; }
 
+// LinkCommitment sets the promise's goal and Portfolio ref (empty clears).
+message LinkCommitmentRequest {
+  string id = 1;
+  string goal_id = 2;
+  string portfolio_ref = 3;
+  int64 expected_revision = 4;
+}
+message LinkCommitmentResponse { Commitment commitment = 1; }
+
+// ResolveUpstreamChange answers "Source changed": accept revises the promise
+// to Portfolio's date; keep records that the owner keeps their date. Both
+// accept the Portfolio facts into the local planning baseline.
+message ResolveUpstreamChangeRequest {
+  string id = 1;
+  // accept or keep.
+  string choice = 2;
+  int64 expected_revision = 3;
+}
+message ResolveUpstreamChangeResponse {
+  Commitment commitment = 1;
+  // Present when choice was accept.
+  CommitmentRevision revision = 2;
+}
+
+message ListCommitmentsForWorkRequest { string work_item_id = 1; }
+message ListCommitmentsForWorkResponse { repeated Commitment commitments = 1; }
+
 service CommitmentsService {
   rpc ListCommitments(ListCommitmentsRequest) returns (ListCommitmentsResponse);
   rpc ListCommitmentRevisions(ListCommitmentRevisionsRequest) returns (ListCommitmentRevisionsResponse) {
@@ -92,4 +138,9 @@ service CommitmentsService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc ReplaceCommitmentWorkLinks(ReplaceCommitmentWorkLinksRequest) returns (ReplaceCommitmentWorkLinksResponse);
+  rpc LinkCommitment(LinkCommitmentRequest) returns (LinkCommitmentResponse);
+  rpc ResolveUpstreamChange(ResolveUpstreamChangeRequest) returns (ResolveUpstreamChangeResponse);
+  rpc ListCommitmentsForWork(ListCommitmentsForWorkRequest) returns (ListCommitmentsForWorkResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }

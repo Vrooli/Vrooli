@@ -18,6 +18,48 @@ type chromeSession struct {
 	Reused    bool   `json:"reused"`
 }
 
+type chromeAvailability struct {
+	Available bool   `json:"available"`
+	SessionID string `json:"session_id,omitempty"`
+	Mode      string `json:"mode,omitempty"`
+	Reused    bool   `json:"reused"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+// probeChrome checks whether an opted-in Chrome host can serve this run
+// without creating a tab share prompt or mutating the session inventory.
+func probeChrome(ctx context.Context, client *http.Client, resolve func(context.Context) (string, error), token string) (chromeAvailability, error) {
+	base, err := resolve(ctx)
+	if err != nil {
+		return chromeAvailability{}, errors.New("cannot locate Web Console for Chrome")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+"/api/v1/browser/hosts/agent", nil)
+	if err != nil || req.URL.User != nil || req.URL.Hostname() == "" || (req.URL.Scheme != "http" && req.URL.Scheme != "https") || req.URL.RawQuery != "" || req.URL.Fragment != "" {
+		return chromeAvailability{}, errors.New("invalid Web Console endpoint")
+	}
+	req.Header.Set("X-Agent-Identity-Token", token)
+	isolated := *client
+	isolated.Jar = nil
+	isolated.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := isolated.Do(req)
+	if err != nil {
+		return chromeAvailability{}, errors.New("Web Console Chrome probe failed")
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 16384))
+	if err != nil {
+		return chromeAvailability{}, errors.New("cannot read Web Console Chrome response")
+	}
+	var availability chromeAvailability
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || json.Unmarshal(data, &availability) != nil {
+		return chromeAvailability{}, errors.New("Web Console Chrome probe unavailable")
+	}
+	if availability.Available && availability.SessionID != "" && (!chromeSessionID.MatchString(availability.SessionID) || availability.Mode != "user_attached") {
+		return chromeAvailability{}, errors.New("Web Console returned an invalid Chrome session")
+	}
+	return availability, nil
+}
+
 var chromeSessionID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
 
 func connectChrome(ctx context.Context, client *http.Client, resolve func(context.Context) (string, error), token, startURL string) (*chromeSession, error) {

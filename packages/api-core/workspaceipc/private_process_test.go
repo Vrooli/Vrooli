@@ -32,7 +32,8 @@ func TestDesktopProcessLink(t *testing.T) {
 		}
 		return
 	}
-	server, client, err := desktop.NewPair(provider, caller)
+	link := desktop.Link{Provider: provider, Caller: caller, Channel: desktop.Browser}
+	server, client, err := link.Pair()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestDesktopProcessLink(t *testing.T) {
 	t.Setenv("VROOLI_SCENARIO", provider)
 	old := desktopLinks
 	defer func() { desktopLinks = old }()
-	desktopLinks = map[string]string{caller: server}
+	desktopLinks = map[string]string{link.Key(): server}
 	stop, err := ServePrivate(t.Context(), provider, caller, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +55,7 @@ func TestDesktopProcessLink(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestDesktopProcessLink$")
-	links, _ := json.Marshal(map[string]string{provider: client})
+	links, _ := json.Marshal(map[string]string{link.Key(): client})
 	cmd.Env = []string{"WORKSPACE_TEST_CLIENT=1", "VROOLI_AUTH_MODE=personal_local", "VROOLI_DESKTOP_MODE=true", "VROOLI_SCENARIO=" + caller, LaunchEnv + "=" + string(links)}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("private client: %v %s", err, out)

@@ -318,3 +318,42 @@ func TestNewConnectHTTPClientRejectsInvalidConfiguration(t *testing.T) {
 		t.Fatal("expected nil request error")
 	}
 }
+
+func TestConnectStaysAtSelectedProcedure(t *testing.T) {
+	t.Setenv(cliutil.EnvIdentityToken, ordinaryRunToken())
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("foreign endpoint received a redirected call with identity=%t, receipt=%t",
+			r.Header.Get(cliutil.HeaderAgentIdentityToken) != "", r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(other.Close)
+	owner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/test.v1.Control/Act" {
+			t.Errorf("another procedure received the request")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.Header.Get(cliutil.HeaderAgentIdentityToken) == "" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") == "" {
+			t.Error("selected procedure lost invocation headers")
+		}
+		http.Redirect(w, r, r.Header.Get("X-Test-Destination"), http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(owner.Close)
+	client, base := NewConnectHTTPClient(callTestApp(t, owner))
+	for _, destination := range []string{"/test.v1.Control/Other", other.URL} {
+		req, err := http.NewRequest(http.MethodPost, base+"/test.v1.Control/Act", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Test-Destination", destination)
+		req.Header.Set("X-Vrooli-Browser-Grant-Receipt", "fixture")
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusTemporaryRedirect {
+			t.Errorf("response status %d", res.StatusCode)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package apihttp
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/vrooli/api-core/database"
@@ -22,9 +23,19 @@ func (t TestModeTransport) RoundTrip(request *http.Request) (*http.Response, err
 		return base.RoundTrip(request)
 	}
 
+	id := database.TestLeaseID(request.Context())
+	if !database.TestRouteMatches(request.Context(), id) || !MayRouteTestTraffic(request.Context()) {
+		return nil, errors.New("test routing unavailable")
+	}
+	if existing := request.Header.Values(TestLeaseHeader); len(existing) > 1 || len(existing) == 1 && existing[0] != id {
+		return nil, errors.New("outbound test lease mismatch")
+	}
 	clone := request.Clone(request.Context())
 	clone.Header = request.Header.Clone()
 	clone.Header.Set(TestModeHeader, TestModeValue)
+	if id != "" {
+		clone.Header.Set(TestLeaseHeader, id)
+	}
 	return base.RoundTrip(clone)
 }
 

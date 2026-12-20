@@ -20,19 +20,33 @@ const BaseURL = "http://workspace-provider.local"
 
 var errUnavailable = errors.New("private desktop channel unavailable")
 
+// Link names one directed API channel. Two peers can serve each other and can
+// maintain independent handlers for workspace targets and browser receipts.
+type Link struct {
+	Provider, Caller, Channel string
+}
+
+const (
+	Browser   = "browser"
+	Workspace = "workspace"
+)
+
+func (l Link) Key() string { return l.Channel + "/" + l.Provider + "/" + l.Caller }
+
 type desktopRecord struct {
-	Provider, Caller        string
+	Link
 	Port                    uint16
 	Server                  bool
 	Seed, Certificate, Peer []byte
 }
 
-// NewPair returns private launch records for one supervisor lifetime.
+// Pair returns private launch records for one supervisor lifetime.
 // Give only server to provider and only client to caller. Never log either.
 // The port is a rendezvous hint. A competing bind can deny service but
 // cannot impersonate either endpoint.
-func NewPair(provider, caller string) (server, client string, err error) {
-	if provider == "" || caller == "" || provider == caller {
+func (l Link) Pair() (server, client string, err error) {
+	provider, caller := l.Provider, l.Caller
+	if provider == "" || caller == "" || provider == caller || (l.Channel != Browser && l.Channel != Workspace) {
 		return "", "", errUnavailable
 	}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -49,8 +63,8 @@ func NewPair(provider, caller string) (server, client string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	s.Provider, s.Caller, s.Port, s.Server, s.Peer = provider, caller, port, true, c.Certificate
-	c.Provider, c.Caller, c.Port, c.Peer = provider, caller, port, s.Certificate
+	s.Link, s.Port, s.Server, s.Peer = l, port, true, c.Certificate
+	c.Link, c.Port, c.Peer = l, port, s.Certificate
 	a, err := json.Marshal(s)
 	if err != nil {
 		return "", "", err
@@ -78,9 +92,9 @@ func desktopIdentity(name string, usage x509.ExtKeyUsage) (desktopRecord, error)
 	return desktopRecord{Seed: key.Seed(), Certificate: der}, err
 }
 
-func desktopConfig(record, provider, caller string, server bool) (string, *tls.Config, error) {
+func (l Link) config(record string, server bool) (string, *tls.Config, error) {
 	var r desktopRecord
-	if json.Unmarshal([]byte(record), &r) != nil || r.Provider != provider || r.Caller != caller || r.Server != server || r.Port == 0 || len(r.Seed) != ed25519.SeedSize {
+	if json.Unmarshal([]byte(record), &r) != nil || r.Link != l || r.Server != server || r.Port == 0 || len(r.Seed) != ed25519.SeedSize {
 		return "", nil, errUnavailable
 	}
 	peer, err := x509.ParseCertificate(r.Peer)
@@ -100,8 +114,8 @@ func desktopConfig(record, provider, caller string, server bool) (string, *tls.C
 	return "127.0.0.1:" + strconv.Itoa(int(r.Port)), config, nil
 }
 
-func Serve(ctx context.Context, record, provider, caller string, handler http.Handler) (func(), error) {
-	addr, config, err := desktopConfig(record, provider, caller, true)
+func (l Link) Serve(ctx context.Context, record string, handler http.Handler) (func(), error) {
+	addr, config, err := l.config(record, true)
 	if err != nil {
 		return nil, err
 	}
@@ -125,8 +139,8 @@ func Serve(ctx context.Context, record, provider, caller string, handler http.Ha
 	return func() { stop(); shutdown() }, nil
 }
 
-func Dial(ctx context.Context, record, provider, caller string) (net.Conn, error) {
-	addr, config, err := desktopConfig(record, provider, caller, false)
+func (l Link) Dial(ctx context.Context, record string) (net.Conn, error) {
+	addr, config, err := l.config(record, false)
 	if err != nil {
 		return nil, err
 	}

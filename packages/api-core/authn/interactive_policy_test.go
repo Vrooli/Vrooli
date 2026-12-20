@@ -337,3 +337,33 @@ func TestRefusalCommandNamesTheLiveSessionLiterally(t *testing.T) {
 		t.Fatalf("command does not name the live session: %q", command)
 	}
 }
+
+func TestBrowserWorkflowGrantsRequireOneDeviceControlProjectAndRun(t *testing.T) {
+	const project = "19f39006-4869-46ff-bfee-6264d478f0b6"
+	const run = "454a2f71-4751-4def-9aae-74b1bda64d7b"
+	const target = "device-control:project/" + project + "/run/" + run
+	for _, p := range []struct{ name, scope, operation string }{
+		{"browser-workflow-reading", "device-control:read", "browser.workflow.read"},
+		{"browser-workflow-writing", "device-control:write", "browser.workflow.write"},
+	} {
+		policy, ok := InteractivePolicy(p.name)
+		if !ok || !slices.Equal(policy.Scopes, []string{p.scope}) || !slices.Equal(policy.Operations, []string{p.operation}) {
+			t.Fatalf("%s exposed unexpected capability: %v", p.name, policy)
+		}
+		if err := ValidateInteractiveTarget(p.name, target); err != nil {
+			t.Fatalf("%s refused project/run binding: %v", p.name, err)
+		}
+		for _, invalid := range []string{
+			"other:project/" + project + "/run/" + run,
+			"device-control:project/" + project,
+			"device-control:project/" + project + "/run/*",
+			"device-control:project/*/run/" + run,
+			"device-control:project/" + project + "/run/00000000-0000-0000-0000-000000000000",
+			target + "/extra",
+		} {
+			if ValidateInteractiveTarget(p.name, invalid) == nil {
+				t.Fatalf("%s approved invalid target %q", p.name, invalid)
+			}
+		}
+	}
+}

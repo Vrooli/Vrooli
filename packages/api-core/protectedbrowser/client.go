@@ -1,5 +1,5 @@
-// Package protectedbrowser calls the local BAS protected browser transport.
-// The caller supplies authorization. BAS owns lease and document enforcement.
+// Package protectedbrowser calls the local Device Control protected browser transport.
+// The caller supplies authorization. Device Control owns lease and document enforcement.
 package protectedbrowser
 
 import (
@@ -8,13 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
+	"regexp"
 	"slices"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/localhttp"
 )
 
 const (
@@ -22,26 +22,20 @@ const (
 	leaseHeader     = "X-BAS-Session-Lease-ID"
 )
 
+const sessionPath = localhttp.BaseURL + "/api/v1/browser/protected/session/"
+
 type Client struct {
-	baseURL    string
 	httpClient *http.Client
 }
 
-func New(endpoint string) (*Client, error) {
-	base, err := url.Parse(endpoint)
-	if err != nil || (base.Scheme != "http" && base.Scheme != "https") ||
-		base.User != nil || base.RawQuery != "" || base.ForceQuery || base.Fragment != "" || base.RawPath != "" ||
-		!net.ParseIP(base.Hostname()).IsLoopback() || (base.Path != "" && base.Path != "/") {
-		return nil, ErrProtectedDriverOperation
-	}
-	transport := &http.Transport{DisableKeepAlives: true}
-	return &Client{
-		baseURL: base.Scheme + "://" + base.Host,
-		httpClient: &http.Client{
-			Transport: transport, Timeout: 30 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
-	}, nil
+// New routes only to the co-installed Device Control owner. Callers cannot
+// redirect a protected form payload to a host, proxy or driver port.
+func New() *Client {
+	return &Client{httpClient: &http.Client{
+		Transport:     localhttp.NewScenarioTransport("device-control", false),
+		Timeout:       30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
 // Session holds a private driver lease. This type is never returned
@@ -93,10 +87,10 @@ func (c *Client) Open(ctx context.Context, expiresAt time.Time) (Session, error)
 		LeaseID   string `json:"lease_id"`
 		Reused    bool   `json:"reused"`
 	}
-	if err := c.protectedRequest(ctx, Session{}, http.MethodPost, "/protected/session/start", request, &response); err != nil {
+	if err := c.protectedRequest(ctx, Session{}, http.MethodPost, "start", request, &response); err != nil {
 		return Session{}, err
 	}
-	if response.Reused || response.SessionID == "" || response.LeaseID == "" {
+	if response.Reused || !validSessionID.MatchString(response.SessionID) || response.LeaseID == "" {
 		return Session{}, ErrProtectedDriverOperation
 	}
 	return Session{sessionID: response.SessionID, executionID: executionID, leaseID: response.LeaseID}, nil
@@ -186,7 +180,7 @@ func (c *Client) Submit(ctx context.Context, session Session, document Document,
 		Class  string `json:"operation_class"`
 	}
 	status, err := c.protectedExchange(ctx, session, http.MethodPost,
-		"/protected/session/"+url.PathEscape(session.sessionID)+"/submit", request, &receipt)
+		session.sessionID+"/submit", request, &receipt)
 	if err == nil && receipt.Class == "protected_submit" {
 		switch {
 		case status == http.StatusOK && receipt.Status == "submitted":
@@ -239,7 +233,7 @@ func (c *Client) Close(ctx context.Context, session Session) error {
 		} `json:"error"`
 	}
 	request := map[string]string{"execution_id": session.executionID, "lease_id": session.leaseID}
-	status, err := c.protectedExchange(ctx, session, http.MethodPost, "/session/"+url.PathEscape(session.sessionID)+"/close", request, &response)
+	status, err := c.protectedExchange(ctx, session, http.MethodPost, session.sessionID+"/close", request, &response)
 	if err != nil {
 		return ErrProtectedDriverOperation
 	}
@@ -252,15 +246,18 @@ func (c *Client) Close(ctx context.Context, session Session) error {
 	return nil
 }
 
+// The session ID is exactly one unescaped path segment, never a relative path.
+var validSessionID = regexp.MustCompile("^[A-Za-z0-9_-]{1,128}$")
+
 func (s Session) valid() bool {
-	return s.sessionID != "" && s.executionID != "" && s.leaseID != ""
+	return validSessionID.MatchString(s.sessionID) && s.executionID != "" && s.leaseID != ""
 }
 
 func (c *Client) protectedSessionRequest(ctx context.Context, session Session, method, suffix string, input, output any) error {
 	if !session.valid() {
 		return ErrProtectedDriverOperation
 	}
-	return c.protectedRequest(ctx, session, method, "/protected/session/"+url.PathEscape(session.sessionID)+suffix, input, output)
+	return c.protectedRequest(ctx, session, method, session.sessionID+suffix, input, output)
 }
 
 func (c *Client) protectedRequest(ctx context.Context, session Session, method, path string, input, output any) error {
@@ -272,6 +269,9 @@ func (c *Client) protectedRequest(ctx context.Context, session Session, method, 
 }
 
 func (c *Client) protectedExchange(ctx context.Context, session Session, method, path string, input, output any) (int, error) {
+	if c == nil || c.httpClient == nil || c.httpClient.Transport == nil {
+		return 0, ErrProtectedDriverOperation
+	}
 	var err error
 	var payload []byte
 	if input != nil {
@@ -281,7 +281,7 @@ func (c *Client) protectedExchange(ctx context.Context, session Session, method,
 		}
 		defer clear(payload)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, method, sessionPath+path, bytes.NewReader(payload))
 	if err != nil {
 		return 0, ErrProtectedDriverOperation
 	}

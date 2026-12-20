@@ -338,15 +338,25 @@ func ProtoPrimitiveBindingsWithOperational(core *ScenarioApp, serviceFQN protore
 // complete service, while LoadFromManifest correctly rejects unused manually
 // registered handlers as likely typos.
 func LoadProtoGroupFromManifest(core *ScenarioApp, serviceFQN protoreflect.FullName, raw []byte, groupName string, options ProtoBindingOptions) (SubcommandGroup, error) {
+	manifest, err := ParseManifest(raw)
+	if err != nil {
+		return SubcommandGroup{}, err
+	}
+	return manifest.BindProtoGroup(core, serviceFQN, groupName, options)
+}
+
+// BindProtoGroup binds exactly the methods selected from a proto service
+// by one group in this manifest.
+func (manifest *Manifest) BindProtoGroup(core *ScenarioApp, serviceFQN protoreflect.FullName, groupName string, options ProtoBindingOptions) (SubcommandGroup, error) {
 	available, err := ProtoBindings(core, serviceFQN, options)
 	if err != nil {
 		return SubcommandGroup{}, err
 	}
-	selected, err := selectProtoBindingsForManifest(raw, groupName, serviceFQN.Name(), available)
+	selected, err := manifest.selectProtoBindings(groupName, serviceFQN.Name(), available)
 	if err != nil {
 		return SubcommandGroup{}, err
 	}
-	return LoadFromManifest(raw, groupName, selected)
+	return manifest.BindGroup(groupName, selected)
 }
 
 // LoadProtoPrimitiveGroupFromManifest is the evidence-carrying counterpart of
@@ -372,7 +382,7 @@ func LoadProtoPrimitiveGroupFromManifest(core *ScenarioApp, serviceFQN protorefl
 		if command.Binding.Kind != "connect-rpc" {
 			continue
 		}
-		if command.Binding.Service != string(serviceFQN[strings.LastIndex(string(serviceFQN), ".")+1:]) {
+		if command.Binding.Service != string(serviceFQN.Name()) {
 			continue
 		}
 		key := command.Binding.BindingKey()
@@ -385,14 +395,10 @@ func LoadProtoPrimitiveGroupFromManifest(core *ScenarioApp, serviceFQN protorefl
 	if len(selected) == 0 {
 		return SubcommandGroup{}, fmt.Errorf("cli manifest %q: group %q has no bindings for proto service %s", manifest.Name, groupName, serviceFQN)
 	}
-	return LoadFromManifestPrimitives(raw, groupName, selected)
+	return manifest.BindPrimitiveGroup(groupName, selected)
 }
 
-func selectProtoBindingsForManifest(raw []byte, groupName string, serviceName protoreflect.Name, available map[string]func(RunContext) error) (map[string]func(RunContext) error, error) {
-	manifest, err := ParseManifest(raw)
-	if err != nil {
-		return nil, err
-	}
+func (manifest *Manifest) selectProtoBindings(groupName string, serviceName protoreflect.Name, available map[string]func(RunContext) error) (map[string]func(RunContext) error, error) {
 	group := manifest.FindGroup(groupName)
 	if group == nil {
 		return nil, fmt.Errorf("cli manifest %q: group %q not found (have: %s)", manifest.Name, groupName, listGroupNames(manifest))
@@ -626,28 +632,20 @@ func setJSONField(msg *dynamicpb.Message, fd protoreflect.FieldDescriptor, body 
 		return nil
 	}
 	if fd.IsList() {
-		var values []json.RawMessage
-		if err := json.Unmarshal(body, &values); err != nil {
+		// protojson owns JSON-to-proto conversion for every element kind
+		// (strings, exact 64-bit integers, enum names, messages), so the list
+		// is decoded as that one field of a scratch message and appended.
+		wrapped, err := json.Marshal(map[string]json.RawMessage{fd.JSONName(): body})
+		if err != nil {
 			return err
 		}
-		for _, raw := range values {
-			if fd.Kind() == protoreflect.MessageKind {
-				sub := dynamicpb.NewMessage(fd.Message())
-				if err := protojson.Unmarshal(raw, sub); err != nil {
-					return err
-				}
-				msg.Mutable(fd).List().Append(protoreflect.ValueOfMessage(sub))
-				continue
-			}
-			var scalar any
-			if err := json.Unmarshal(raw, &scalar); err != nil {
-				return err
-			}
-			tmp := dynamicpb.NewMessage(msg.Descriptor())
-			if err := setScalarField(tmp, fd, fmt.Sprint(scalar)); err != nil {
-				return err
-			}
-			msg.Mutable(fd).List().Append(tmp.Get(fd))
+		tmp := dynamicpb.NewMessage(msg.Descriptor())
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(wrapped, tmp); err != nil {
+			return fmt.Errorf("field %s: %w", fd.Name(), err)
+		}
+		src, dst := tmp.Get(fd).List(), msg.Mutable(fd).List()
+		for i := 0; i < src.Len(); i++ {
+			dst.Append(src.Get(i))
 		}
 		return nil
 	}

@@ -14,17 +14,26 @@ service WorkspaceService {
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
   rpc ListAvailability(ListAvailabilityRequest) returns (ListAvailabilityResponse);
   rpc ReplaceAvailability(ReplaceAvailabilityRequest) returns (ReplaceAvailabilityResponse);
+  // View and appearance preferences, shared by every device of the workspace.
+  rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
+  rpc UpdatePreferences(UpdatePreferencesRequest) returns (UpdatePreferencesResponse);
 }
 
 message PlanningProfile {
   string id = 1;
   string timezone = 2;
   string week_start = 3;
+  // Derived: the longest working day in the weekly hours (0 when every day
+  // is off). Capacity always follows each day's own hours.
   int32 daily_capacity_minutes = 4;
+  // Buffer kept free on each working day; at most the longest working day.
   int32 reserve_minutes = 5;
   int32 focus_session_minutes = 6;
   int64 revision = 7;
   google.protobuf.Timestamp updated_at = 8;
+  // Length the planner gives flexible work with no estimate (5-480; default
+  // 30). Settings > Planning.
+  int32 default_flexible_minutes = 9;
 }
 
 message GetProfileRequest {}
@@ -33,15 +42,20 @@ message GetProfileResponse { PlanningProfile profile = 1; }
 message UpdateProfileRequest {
   string timezone = 1;
   string week_start = 2;
-  int32 daily_capacity_minutes = 3;
+  // DEPRECATED: Capacity follows working hours.
+  // @deprecated Ignored; the profile derives it from availability.
+  int32 daily_capacity_minutes = 3 [deprecated = true];
   int32 reserve_minutes = 4;
   int32 focus_session_minutes = 5;
   int64 expected_revision = 6;
+  // 0 keeps the current value.
+  int32 default_flexible_minutes = 7;
 }
 message UpdateProfileResponse { PlanningProfile profile = 1; }
 
 message AvailabilityWindow {
   string id = 1;
+  // ISO weekday, Monday = 1 through Sunday = 7.
   int32 weekday = 2;
   int32 start_minute = 3;
   int32 end_minute = 4;
@@ -67,8 +81,13 @@ message ListAvailabilityResponse {
   repeated AvailabilityWindow windows = 1;
   repeated AvailabilityException exceptions = 2;
   int64 revision = 3;
+  // True while the owner has never set hours: windows are the defaults
+  // (Monday to Friday 09:00-18:00, weekends off). Saving any hours, even
+  // every day off, makes it false.
+  bool default_hours = 4;
 }
 
+// Replaces the weekly hours. No windows means every day is off.
 message ReplaceAvailabilityRequest {
   repeated AvailabilityWindow windows = 1;
   repeated AvailabilityException exceptions = 2;
@@ -78,4 +97,194 @@ message ReplaceAvailabilityResponse {
   repeated AvailabilityWindow windows = 1;
   repeated AvailabilityException exceptions = 2;
   int64 revision = 3;
+  // True while the owner has never set hours: windows are the defaults
+  // (Monday to Friday 09:00-18:00, weekends off). Saving any hours, even
+  // every day off, makes it false.
+  bool default_hours = 4;
 }
+
+// SkyMode chooses the sky behind every page.
+enum SkyMode {
+  // Not set; rejected on update.
+  SKY_MODE_UNSPECIFIED = 0;
+  // Follows the sun at sky_place.
+  SKY_MODE_AUTO = 1;
+  SKY_MODE_DAY = 2;
+  SKY_MODE_NIGHT = 3;
+}
+
+// Scenery sets how much page art is drawn.
+enum Scenery {
+  // Not set; rejected on update.
+  SCENERY_UNSPECIFIED = 0;
+  SCENERY_FULL = 1;
+  SCENERY_REDUCED = 2;
+  // Plain colour.
+  SCENERY_OFF = 3;
+}
+
+// SkyPlace is where Auto looks for the sun. Absent means "from the time zone".
+message SkyPlace {
+  string name = 1;
+  double latitude = 2;
+  double longitude = 3;
+  // True when taken from the device location.
+  bool from_device = 4;
+}
+
+message AppearancePreferences {
+  SkyMode sky_mode = 1;
+  SkyPlace sky_place = 2;
+  Scenery scenery = 3;
+  bool ambient_life = 4;
+  // Calm turns off transitions and ambient movement.
+  bool calm = 5;
+}
+
+// InboxTab filters the Inbox.
+enum InboxTab {
+  // Not set; rejected on update.
+  INBOX_TAB_UNSPECIFIED = 0;
+  INBOX_TAB_ALL = 1;
+  INBOX_TAB_MINE = 2;
+  INBOX_TAB_APPS = 3;
+}
+
+// ReviewMode is the Review page's tab.
+enum ReviewMode {
+  // Not set; rejected on update.
+  REVIEW_MODE_UNSPECIFIED = 0;
+  REVIEW_MODE_CLOSE_DAY = 1;
+  REVIEW_MODE_WEEK = 2;
+  REVIEW_MODE_ESTIMATES = 3;
+}
+
+// SettingsPane is the last open Settings pane.
+enum SettingsPane {
+  // Not set; rejected on update.
+  SETTINGS_PANE_UNSPECIFIED = 0;
+  SETTINGS_PANE_APPEARANCE = 1;
+  SETTINGS_PANE_HOURS = 2;
+  SETTINGS_PANE_PLANNING = 3;
+  SETTINGS_PANE_REMINDERS = 4;
+  SETTINGS_PANE_CALENDARS = 5;
+  SETTINGS_PANE_SHARING = 6;
+  SETTINGS_PANE_DATA = 7;
+  SETTINGS_PANE_ABOUT = 8;
+}
+
+message NavigationPreferences {
+  // Absent: collapse automatically on narrow windows.
+  optional bool rail_collapsed = 1;
+  InboxTab inbox_tab = 2;
+  // Triage the Inbox one item at a time.
+  bool inbox_one_at_a_time = 3;
+  ReviewMode review_mode = 4;
+  SettingsPane settings_pane = 5;
+}
+
+// CalendarViewMode is the calendar's span.
+enum CalendarViewMode {
+  // Not set; rejected on update.
+  CALENDAR_VIEW_MODE_UNSPECIFIED = 0;
+  CALENDAR_VIEW_MODE_DAY = 1;
+  CALENDAR_VIEW_MODE_WEEK = 2;
+  CALENDAR_VIEW_MODE_MONTH = 3;
+}
+
+// CalendarLens filters items by source kind.
+enum CalendarLens {
+  // Not set; rejected on update.
+  CALENDAR_LENS_UNSPECIFIED = 0;
+  CALENDAR_LENS_EVERYTHING = 1;
+  // Only sources that need me.
+  CALENDAR_LENS_NEEDS_ME = 2;
+  // Only "just so I know" sources.
+  CALENDAR_LENS_JUST_SO_I_KNOW = 3;
+}
+
+// CalendarDensity is the hour height.
+enum CalendarDensity {
+  // Not set; rejected on update.
+  CALENDAR_DENSITY_UNSPECIFIED = 0;
+  CALENDAR_DENSITY_COMPACT = 1;
+  CALENDAR_DENSITY_COMFORTABLE = 2;
+}
+
+// CalendarHours is the visible clock range.
+enum CalendarHours {
+  // Not set; rejected on update.
+  CALENDAR_HOURS_UNSPECIFIED = 0;
+  // Around your working hours.
+  CALENDAR_HOURS_YOURS = 1;
+  CALENDAR_HOURS_FULL_DAY = 2;
+}
+
+// FyiDisplay is how "just so I know" items are drawn.
+enum FyiDisplay {
+  // Not set; rejected on update.
+  FYI_DISPLAY_UNSPECIFIED = 0;
+  // A thin side lane.
+  FYI_DISPLAY_LANE = 1;
+  FYI_DISPLAY_BLOCKS = 2;
+  FYI_DISPLAY_HIDDEN = 3;
+}
+
+// SavedCalendarView is a named filter: lens, hidden sources and FYI display.
+message SavedCalendarView {
+  // Stable key. Built-in views use everything, my_time and just_so_i_know.
+  string id = 1;
+  // Owner-chosen name; empty for built-in views, which the UI labels.
+  string name = 2;
+  CalendarLens lens = 3;
+  repeated string hidden_source_ids = 4;
+  FyiDisplay fyi_display = 5;
+  bool built_in = 6;
+}
+
+message CalendarPreferences {
+  CalendarViewMode view = 1;
+  CalendarLens lens = 2;
+  CalendarDensity density = 3;
+  CalendarHours hours = 4;
+  bool show_weekends = 5;
+  bool show_fullness = 6;
+  FyiDisplay fyi_display = 7;
+  // CalendarSource ids currently filtered out. Locked sources cannot be hidden.
+  repeated string hidden_source_ids = 8;
+  repeated SavedCalendarView saved_views = 9;
+  // The applied saved view; empty after a manual change.
+  string active_view_id = 10;
+}
+
+message PlanningPreferences {
+  // Focus counts down from the estimate, then into overtime.
+  bool focus_counts_down = 1;
+  // Ask "how long did it take?" when finishing.
+  bool ask_actual_on_finish = 2;
+  // Estimate padding is owned by ReviewService (Get/SetEstimatePadding).
+  reserved 3;
+  reserved "pad_estimates";
+}
+
+// WorkspacePreferences is one versioned document per workspace.
+message WorkspacePreferences {
+  AppearancePreferences appearance = 1;
+  NavigationPreferences navigation = 2;
+  CalendarPreferences calendar = 3;
+  PlanningPreferences planning = 4;
+  int64 revision = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message GetPreferencesRequest {}
+message GetPreferencesResponse { WorkspacePreferences preferences = 1; }
+
+message UpdatePreferencesRequest {
+  WorkspacePreferences preferences = 1;
+  int64 expected_revision = 2;
+  // Sections to replace: appearance, navigation, calendar, planning.
+  // Empty replaces every section.
+  repeated string sections = 3;
+}
+message UpdatePreferencesResponse { WorkspacePreferences preferences = 1; }

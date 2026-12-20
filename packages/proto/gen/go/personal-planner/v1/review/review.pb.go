@@ -21,6 +21,205 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Reminders. One server-owned category table decides what the Planner
+// reminds the owner about; the same keys are the Notification Hub categories
+// declared in the scenario's .vrooli/notifications.json.
+type ReminderGroup int32
+
+const (
+	ReminderGroup_REMINDER_GROUP_UNSPECIFIED ReminderGroup = 0
+	ReminderGroup_REMINDER_GROUP_CALENDAR    ReminderGroup = 1
+	ReminderGroup_REMINDER_GROUP_WORK        ReminderGroup = 2
+	ReminderGroup_REMINDER_GROUP_APPS        ReminderGroup = 3
+	ReminderGroup_REMINDER_GROUP_GOALS       ReminderGroup = 4
+	ReminderGroup_REMINDER_GROUP_REVIEWS     ReminderGroup = 5
+	ReminderGroup_REMINDER_GROUP_FOCUS       ReminderGroup = 6
+	ReminderGroup_REMINDER_GROUP_MACHINE     ReminderGroup = 7
+)
+
+// Enum value maps for ReminderGroup.
+var (
+	ReminderGroup_name = map[int32]string{
+		0: "REMINDER_GROUP_UNSPECIFIED",
+		1: "REMINDER_GROUP_CALENDAR",
+		2: "REMINDER_GROUP_WORK",
+		3: "REMINDER_GROUP_APPS",
+		4: "REMINDER_GROUP_GOALS",
+		5: "REMINDER_GROUP_REVIEWS",
+		6: "REMINDER_GROUP_FOCUS",
+		7: "REMINDER_GROUP_MACHINE",
+	}
+	ReminderGroup_value = map[string]int32{
+		"REMINDER_GROUP_UNSPECIFIED": 0,
+		"REMINDER_GROUP_CALENDAR":    1,
+		"REMINDER_GROUP_WORK":        2,
+		"REMINDER_GROUP_APPS":        3,
+		"REMINDER_GROUP_GOALS":       4,
+		"REMINDER_GROUP_REVIEWS":     5,
+		"REMINDER_GROUP_FOCUS":       6,
+		"REMINDER_GROUP_MACHINE":     7,
+	}
+)
+
+func (x ReminderGroup) Enum() *ReminderGroup {
+	p := new(ReminderGroup)
+	*p = x
+	return p
+}
+
+func (x ReminderGroup) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReminderGroup) Descriptor() protoreflect.EnumDescriptor {
+	return file_personal_planner_v1_review_review_proto_enumTypes[0].Descriptor()
+}
+
+func (ReminderGroup) Type() protoreflect.EnumType {
+	return &file_personal_planner_v1_review_review_proto_enumTypes[0]
+}
+
+func (x ReminderGroup) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReminderGroup.Descriptor instead.
+func (ReminderGroup) EnumDescriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{0}
+}
+
+// How a category's moment is chosen.
+type ReminderTiming int32
+
+const (
+	ReminderTiming_REMINDER_TIMING_UNSPECIFIED ReminderTiming = 0
+	// Fires when the fact happens (a timer boundary, a finished job).
+	ReminderTiming_REMINDER_TIMING_EVENT ReminderTiming = 1
+	// Minutes before something starts (lead_minutes).
+	ReminderTiming_REMINDER_TIMING_LEAD ReminderTiming = 2
+	// Once on the day it is due, inside working hours.
+	ReminderTiming_REMINDER_TIMING_DAY ReminderTiming = 3
+	// Every day at a chosen time (minute).
+	ReminderTiming_REMINDER_TIMING_DAILY ReminderTiming = 4
+	// Once a week on a chosen ISO weekday and time (weekday, minute).
+	ReminderTiming_REMINDER_TIMING_WEEKLY ReminderTiming = 5
+)
+
+// Enum value maps for ReminderTiming.
+var (
+	ReminderTiming_name = map[int32]string{
+		0: "REMINDER_TIMING_UNSPECIFIED",
+		1: "REMINDER_TIMING_EVENT",
+		2: "REMINDER_TIMING_LEAD",
+		3: "REMINDER_TIMING_DAY",
+		4: "REMINDER_TIMING_DAILY",
+		5: "REMINDER_TIMING_WEEKLY",
+	}
+	ReminderTiming_value = map[string]int32{
+		"REMINDER_TIMING_UNSPECIFIED": 0,
+		"REMINDER_TIMING_EVENT":       1,
+		"REMINDER_TIMING_LEAD":        2,
+		"REMINDER_TIMING_DAY":         3,
+		"REMINDER_TIMING_DAILY":       4,
+		"REMINDER_TIMING_WEEKLY":      5,
+	}
+)
+
+func (x ReminderTiming) Enum() *ReminderTiming {
+	p := new(ReminderTiming)
+	*p = x
+	return p
+}
+
+func (x ReminderTiming) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReminderTiming) Descriptor() protoreflect.EnumDescriptor {
+	return file_personal_planner_v1_review_review_proto_enumTypes[1].Descriptor()
+}
+
+func (ReminderTiming) Type() protoreflect.EnumType {
+	return &file_personal_planner_v1_review_review_proto_enumTypes[1]
+}
+
+func (x ReminderTiming) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReminderTiming.Descriptor instead.
+func (ReminderTiming) EnumDescriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{1}
+}
+
+// Whether reminders can reach the owner's phone through Notification Hub.
+type ReminderDeliveryState int32
+
+const (
+	ReminderDeliveryState_REMINDER_DELIVERY_STATE_UNSPECIFIED ReminderDeliveryState = 0
+	// The sender is set up; the Hub accepted the latest reminder or none was due yet.
+	ReminderDeliveryState_REMINDER_DELIVERY_STATE_READY ReminderDeliveryState = 1
+	// The latest reminders were not accepted by the Hub; the Planner keeps retrying.
+	ReminderDeliveryState_REMINDER_DELIVERY_STATE_FAILING ReminderDeliveryState = 2
+	// The Planner has no permission (service principal and credential) to send through the Hub.
+	ReminderDeliveryState_REMINDER_DELIVERY_STATE_SENDER_NOT_AUTHORIZED ReminderDeliveryState = 3
+	// This deployment has no Planner link for notices, so the sender is off.
+	ReminderDeliveryState_REMINDER_DELIVERY_STATE_NOT_CONFIGURED ReminderDeliveryState = 4
+	// The workspace is not linked to a verified owner, so there is no recipient.
+	ReminderDeliveryState_REMINDER_DELIVERY_STATE_NOT_LINKED ReminderDeliveryState = 5
+	// The credential store cannot be read right now.
+	ReminderDeliveryState_REMINDER_DELIVERY_STATE_AUTHORITY_UNAVAILABLE ReminderDeliveryState = 6
+)
+
+// Enum value maps for ReminderDeliveryState.
+var (
+	ReminderDeliveryState_name = map[int32]string{
+		0: "REMINDER_DELIVERY_STATE_UNSPECIFIED",
+		1: "REMINDER_DELIVERY_STATE_READY",
+		2: "REMINDER_DELIVERY_STATE_FAILING",
+		3: "REMINDER_DELIVERY_STATE_SENDER_NOT_AUTHORIZED",
+		4: "REMINDER_DELIVERY_STATE_NOT_CONFIGURED",
+		5: "REMINDER_DELIVERY_STATE_NOT_LINKED",
+		6: "REMINDER_DELIVERY_STATE_AUTHORITY_UNAVAILABLE",
+	}
+	ReminderDeliveryState_value = map[string]int32{
+		"REMINDER_DELIVERY_STATE_UNSPECIFIED":           0,
+		"REMINDER_DELIVERY_STATE_READY":                 1,
+		"REMINDER_DELIVERY_STATE_FAILING":               2,
+		"REMINDER_DELIVERY_STATE_SENDER_NOT_AUTHORIZED": 3,
+		"REMINDER_DELIVERY_STATE_NOT_CONFIGURED":        4,
+		"REMINDER_DELIVERY_STATE_NOT_LINKED":            5,
+		"REMINDER_DELIVERY_STATE_AUTHORITY_UNAVAILABLE": 6,
+	}
+)
+
+func (x ReminderDeliveryState) Enum() *ReminderDeliveryState {
+	p := new(ReminderDeliveryState)
+	*p = x
+	return p
+}
+
+func (x ReminderDeliveryState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReminderDeliveryState) Descriptor() protoreflect.EnumDescriptor {
+	return file_personal_planner_v1_review_review_proto_enumTypes[2].Descriptor()
+}
+
+func (ReminderDeliveryState) Type() protoreflect.EnumType {
+	return &file_personal_planner_v1_review_review_proto_enumTypes[2]
+}
+
+func (x ReminderDeliveryState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReminderDeliveryState.Descriptor instead.
+func (ReminderDeliveryState) EnumDescriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{2}
+}
+
 type GetDailySummaryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	LocalDate     string                 `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
@@ -74,8 +273,18 @@ type DailySummary struct {
 	ActiveGoalCount       int64                  `protobuf:"varint,5,opt,name=active_goal_count,json=activeGoalCount,proto3" json:"active_goal_count,omitempty"`
 	UnrecordedMinutes     int64                  `protobuf:"varint,6,opt,name=unrecorded_minutes,json=unrecordedMinutes,proto3" json:"unrecorded_minutes,omitempty"`
 	// Legacy English summary for clients that do not render coverage locally.
-	CoverageNote  string         `protobuf:"bytes,7,opt,name=coverage_note,json=coverageNote,proto3" json:"coverage_note,omitempty"`
-	Coverage      *DailyCoverage `protobuf:"bytes,8,opt,name=coverage,proto3" json:"coverage,omitempty"`
+	CoverageNote string         `protobuf:"bytes,7,opt,name=coverage_note,json=coverageNote,proto3" json:"coverage_note,omitempty"`
+	Coverage     *DailyCoverage `protobuf:"bytes,8,opt,name=coverage,proto3" json:"coverage,omitempty"`
+	// recorded_active_minutes split by how the time was recorded: confirmed
+	// focus-session time and time the owner logged by hand.
+	FocusMinutes  int64 `protobuf:"varint,9,opt,name=focus_minutes,json=focusMinutes,proto3" json:"focus_minutes,omitempty"`
+	LoggedMinutes int64 `protobuf:"varint,10,opt,name=logged_minutes,json=loggedMinutes,proto3" json:"logged_minutes,omitempty"`
+	// Recorded time beyond planned_minutes; 0 when within plan.
+	OverPlanMinutes int64 `protobuf:"varint,11,opt,name=over_plan_minutes,json=overPlanMinutes,proto3" json:"over_plan_minutes,omitempty"`
+	// RFC 3339 time the owner closed the day; ” while open.
+	ClosedAt string `protobuf:"bytes,12,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	// past, today, or future relative to the workspace's current date.
+	DayState      string `protobuf:"bytes,13,opt,name=day_state,json=dayState,proto3" json:"day_state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -164,6 +373,41 @@ func (x *DailySummary) GetCoverage() *DailyCoverage {
 		return x.Coverage
 	}
 	return nil
+}
+
+func (x *DailySummary) GetFocusMinutes() int64 {
+	if x != nil {
+		return x.FocusMinutes
+	}
+	return 0
+}
+
+func (x *DailySummary) GetLoggedMinutes() int64 {
+	if x != nil {
+		return x.LoggedMinutes
+	}
+	return 0
+}
+
+func (x *DailySummary) GetOverPlanMinutes() int64 {
+	if x != nil {
+		return x.OverPlanMinutes
+	}
+	return 0
+}
+
+func (x *DailySummary) GetClosedAt() string {
+	if x != nil {
+		return x.ClosedAt
+	}
+	return ""
+}
+
+func (x *DailySummary) GetDayState() string {
+	if x != nil {
+		return x.DayState
+	}
+	return ""
 }
 
 type DailyCoverage struct {
@@ -319,8 +563,21 @@ type WeeklySummary struct {
 	ActiveGoalCount       int64                  `protobuf:"varint,6,opt,name=active_goal_count,json=activeGoalCount,proto3" json:"active_goal_count,omitempty"`
 	// Legacy English summary for clients that do not render coverage locally.
 	CoverageNote  string `protobuf:"bytes,7,opt,name=coverage_note,json=coverageNote,proto3" json:"coverage_note,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	FocusMinutes  int64  `protobuf:"varint,8,opt,name=focus_minutes,json=focusMinutes,proto3" json:"focus_minutes,omitempty"`
+	LoggedMinutes int64  `protobuf:"varint,9,opt,name=logged_minutes,json=loggedMinutes,proto3" json:"logged_minutes,omitempty"`
+	// Recorded minutes against planned minutes for days up to today, capped at 100% per day.
+	PlanDoneBasisPoints int64 `protobuf:"varint,10,opt,name=plan_done_basis_points,json=planDoneBasisPoints,proto3" json:"plan_done_basis_points,omitempty"`
+	// Average recorded minutes a day over the week's days up to today.
+	AverageRecordedMinutesPerDay int64 `protobuf:"varint,11,opt,name=average_recorded_minutes_per_day,json=averageRecordedMinutesPerDay,proto3" json:"average_recorded_minutes_per_day,omitempty"`
+	OverPlanDayCount             int64 `protobuf:"varint,12,opt,name=over_plan_day_count,json=overPlanDayCount,proto3" json:"over_plan_day_count,omitempty"`
+	// Where the recorded time went, by goal (largest first).
+	GoalTime []*GoalTime `protobuf:"bytes,13,rep,name=goal_time,json=goalTime,proto3" json:"goal_time,omitempty"`
+	// Recorded time on work with no goal, by task kind (largest first).
+	UnlinkedTime []*KindTime `protobuf:"bytes,14,rep,name=unlinked_time,json=unlinkedTime,proto3" json:"unlinked_time,omitempty"`
+	// Recorded time not attached to any work item.
+	UnattributedMinutes int64 `protobuf:"varint,15,opt,name=unattributed_minutes,json=unattributedMinutes,proto3" json:"unattributed_minutes,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *WeeklySummary) Reset() {
@@ -402,6 +659,215 @@ func (x *WeeklySummary) GetCoverageNote() string {
 	return ""
 }
 
+func (x *WeeklySummary) GetFocusMinutes() int64 {
+	if x != nil {
+		return x.FocusMinutes
+	}
+	return 0
+}
+
+func (x *WeeklySummary) GetLoggedMinutes() int64 {
+	if x != nil {
+		return x.LoggedMinutes
+	}
+	return 0
+}
+
+func (x *WeeklySummary) GetPlanDoneBasisPoints() int64 {
+	if x != nil {
+		return x.PlanDoneBasisPoints
+	}
+	return 0
+}
+
+func (x *WeeklySummary) GetAverageRecordedMinutesPerDay() int64 {
+	if x != nil {
+		return x.AverageRecordedMinutesPerDay
+	}
+	return 0
+}
+
+func (x *WeeklySummary) GetOverPlanDayCount() int64 {
+	if x != nil {
+		return x.OverPlanDayCount
+	}
+	return 0
+}
+
+func (x *WeeklySummary) GetGoalTime() []*GoalTime {
+	if x != nil {
+		return x.GoalTime
+	}
+	return nil
+}
+
+func (x *WeeklySummary) GetUnlinkedTime() []*KindTime {
+	if x != nil {
+		return x.UnlinkedTime
+	}
+	return nil
+}
+
+func (x *WeeklySummary) GetUnattributedMinutes() int64 {
+	if x != nil {
+		return x.UnattributedMinutes
+	}
+	return 0
+}
+
+type GoalTime struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	GoalId             string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	Title              string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	ColorToken         string                 `protobuf:"bytes,3,opt,name=color_token,json=colorToken,proto3" json:"color_token,omitempty"`
+	Minutes            int64                  `protobuf:"varint,4,opt,name=minutes,proto3" json:"minutes,omitempty"`
+	FinishedCount      int64                  `protobuf:"varint,5,opt,name=finished_count,json=finishedCount,proto3" json:"finished_count,omitempty"`
+	PaceMinutesPerWeek int64                  `protobuf:"varint,6,opt,name=pace_minutes_per_week,json=paceMinutesPerWeek,proto3" json:"pace_minutes_per_week,omitempty"`
+	// The goal's outlook state (on_track, at_risk, ...) and days early.
+	OutlookState  string `protobuf:"bytes,7,opt,name=outlook_state,json=outlookState,proto3" json:"outlook_state,omitempty"`
+	DaysEarly     int64  `protobuf:"varint,8,opt,name=days_early,json=daysEarly,proto3" json:"days_early,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GoalTime) Reset() {
+	*x = GoalTime{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoalTime) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoalTime) ProtoMessage() {}
+
+func (x *GoalTime) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoalTime.ProtoReflect.Descriptor instead.
+func (*GoalTime) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GoalTime) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *GoalTime) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *GoalTime) GetColorToken() string {
+	if x != nil {
+		return x.ColorToken
+	}
+	return ""
+}
+
+func (x *GoalTime) GetMinutes() int64 {
+	if x != nil {
+		return x.Minutes
+	}
+	return 0
+}
+
+func (x *GoalTime) GetFinishedCount() int64 {
+	if x != nil {
+		return x.FinishedCount
+	}
+	return 0
+}
+
+func (x *GoalTime) GetPaceMinutesPerWeek() int64 {
+	if x != nil {
+		return x.PaceMinutesPerWeek
+	}
+	return 0
+}
+
+func (x *GoalTime) GetOutlookState() string {
+	if x != nil {
+		return x.OutlookState
+	}
+	return ""
+}
+
+func (x *GoalTime) GetDaysEarly() int64 {
+	if x != nil {
+		return x.DaysEarly
+	}
+	return 0
+}
+
+type KindTime struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Minutes       int64                  `protobuf:"varint,2,opt,name=minutes,proto3" json:"minutes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KindTime) Reset() {
+	*x = KindTime{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KindTime) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KindTime) ProtoMessage() {}
+
+func (x *KindTime) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KindTime.ProtoReflect.Descriptor instead.
+func (*KindTime) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *KindTime) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *KindTime) GetMinutes() int64 {
+	if x != nil {
+		return x.Minutes
+	}
+	return 0
+}
+
 type GetWeeklySummaryResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Summary       *WeeklySummary         `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
@@ -411,7 +877,7 @@ type GetWeeklySummaryResponse struct {
 
 func (x *GetWeeklySummaryResponse) Reset() {
 	*x = GetWeeklySummaryResponse{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +889,7 @@ func (x *GetWeeklySummaryResponse) String() string {
 func (*GetWeeklySummaryResponse) ProtoMessage() {}
 
 func (x *GetWeeklySummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -436,12 +902,2018 @@ func (x *GetWeeklySummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWeeklySummaryResponse.ProtoReflect.Descriptor instead.
 func (*GetWeeklySummaryResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{6}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetWeeklySummaryResponse) GetSummary() *WeeklySummary {
 	if x != nil {
 		return x.Summary
+	}
+	return nil
+}
+
+// One row of the category table (read-only).
+type ReminderCategory struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Key    string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Group  ReminderGroup          `protobuf:"varint,2,opt,name=group,proto3,enum=vrooli.personal_planner.v1.review.ReminderGroup" json:"group,omitempty"`
+	Timing ReminderTiming         `protobuf:"varint,3,opt,name=timing,proto3,enum=vrooli.personal_planner.v1.review.ReminderTiming" json:"timing,omitempty"`
+	// English catalog copy, as declared to Notification Hub. Clients localize by key.
+	DisplayName string `protobuf:"bytes,4,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Description string `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	// Work reminders wait for working hours.
+	WorkingHours bool `protobuf:"varint,6,opt,name=working_hours,json=workingHours,proto3" json:"working_hours,omitempty"`
+	// Offered lead times, for REMINDER_TIMING_LEAD.
+	LeadChoices   []int32 `protobuf:"varint,7,rep,packed,name=lead_choices,json=leadChoices,proto3" json:"lead_choices,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReminderCategory) Reset() {
+	*x = ReminderCategory{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReminderCategory) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReminderCategory) ProtoMessage() {}
+
+func (x *ReminderCategory) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReminderCategory.ProtoReflect.Descriptor instead.
+func (*ReminderCategory) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ReminderCategory) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ReminderCategory) GetGroup() ReminderGroup {
+	if x != nil {
+		return x.Group
+	}
+	return ReminderGroup_REMINDER_GROUP_UNSPECIFIED
+}
+
+func (x *ReminderCategory) GetTiming() ReminderTiming {
+	if x != nil {
+		return x.Timing
+	}
+	return ReminderTiming_REMINDER_TIMING_UNSPECIFIED
+}
+
+func (x *ReminderCategory) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *ReminderCategory) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ReminderCategory) GetWorkingHours() bool {
+	if x != nil {
+		return x.WorkingHours
+	}
+	return false
+}
+
+func (x *ReminderCategory) GetLeadChoices() []int32 {
+	if x != nil {
+		return x.LeadChoices
+	}
+	return nil
+}
+
+// The owner's choice for one category. Unused timing fields are 0.
+type ReminderChoice struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Category string                 `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"`
+	On       bool                   `protobuf:"varint,2,opt,name=on,proto3" json:"on,omitempty"`
+	// Also send it to the owner's phone through Notification Hub.
+	Phone       bool  `protobuf:"varint,3,opt,name=phone,proto3" json:"phone,omitempty"`
+	LeadMinutes int32 `protobuf:"varint,4,opt,name=lead_minutes,json=leadMinutes,proto3" json:"lead_minutes,omitempty"`
+	// Minutes after local midnight, for daily and weekly timing.
+	Minute int32 `protobuf:"varint,5,opt,name=minute,proto3" json:"minute,omitempty"`
+	// ISO weekday (1 = Monday .. 7 = Sunday), for weekly timing.
+	Weekday       int32 `protobuf:"varint,6,opt,name=weekday,proto3" json:"weekday,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReminderChoice) Reset() {
+	*x = ReminderChoice{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReminderChoice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReminderChoice) ProtoMessage() {}
+
+func (x *ReminderChoice) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReminderChoice.ProtoReflect.Descriptor instead.
+func (*ReminderChoice) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ReminderChoice) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *ReminderChoice) GetOn() bool {
+	if x != nil {
+		return x.On
+	}
+	return false
+}
+
+func (x *ReminderChoice) GetPhone() bool {
+	if x != nil {
+		return x.Phone
+	}
+	return false
+}
+
+func (x *ReminderChoice) GetLeadMinutes() int32 {
+	if x != nil {
+		return x.LeadMinutes
+	}
+	return 0
+}
+
+func (x *ReminderChoice) GetMinute() int32 {
+	if x != nil {
+		return x.Minute
+	}
+	return 0
+}
+
+func (x *ReminderChoice) GetWeekday() int32 {
+	if x != nil {
+		return x.Weekday
+	}
+	return 0
+}
+
+type ReminderSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False pauses every reminder.
+	Enabled          bool  `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	QuietStartMinute int32 `protobuf:"varint,2,opt,name=quiet_start_minute,json=quietStartMinute,proto3" json:"quiet_start_minute,omitempty"`
+	QuietEndMinute   int32 `protobuf:"varint,3,opt,name=quiet_end_minute,json=quietEndMinute,proto3" json:"quiet_end_minute,omitempty"`
+	// One choice per category; omitted categories keep their current choice.
+	Choices []*ReminderChoice `protobuf:"bytes,4,rep,name=choices,proto3" json:"choices,omitempty"`
+	// Apps whose requested time the owner does not want reminders for.
+	MutedAppIds   []string `protobuf:"bytes,5,rep,name=muted_app_ids,json=mutedAppIds,proto3" json:"muted_app_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReminderSettings) Reset() {
+	*x = ReminderSettings{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReminderSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReminderSettings) ProtoMessage() {}
+
+func (x *ReminderSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReminderSettings.ProtoReflect.Descriptor instead.
+func (*ReminderSettings) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ReminderSettings) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *ReminderSettings) GetQuietStartMinute() int32 {
+	if x != nil {
+		return x.QuietStartMinute
+	}
+	return 0
+}
+
+func (x *ReminderSettings) GetQuietEndMinute() int32 {
+	if x != nil {
+		return x.QuietEndMinute
+	}
+	return 0
+}
+
+func (x *ReminderSettings) GetChoices() []*ReminderChoice {
+	if x != nil {
+		return x.Choices
+	}
+	return nil
+}
+
+func (x *ReminderSettings) GetMutedAppIds() []string {
+	if x != nil {
+		return x.MutedAppIds
+	}
+	return nil
+}
+
+type ReminderApp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	On            bool                   `protobuf:"varint,3,opt,name=on,proto3" json:"on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReminderApp) Reset() {
+	*x = ReminderApp{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReminderApp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReminderApp) ProtoMessage() {}
+
+func (x *ReminderApp) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReminderApp.ProtoReflect.Descriptor instead.
+func (*ReminderApp) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ReminderApp) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *ReminderApp) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *ReminderApp) GetOn() bool {
+	if x != nil {
+		return x.On
+	}
+	return false
+}
+
+type ReminderDelivery struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	State ReminderDeliveryState  `protobuf:"varint,1,opt,name=state,proto3,enum=vrooli.personal_planner.v1.review.ReminderDeliveryState" json:"state,omitempty"`
+	// Set once the Hub has accepted a reminder.
+	LastAcceptedAt string `protobuf:"bytes,2,opt,name=last_accepted_at,json=lastAcceptedAt,proto3" json:"last_accepted_at,omitempty"`
+	// Phone choices can be saved (the workspace has a linked owner).
+	PhoneAllowed  bool `protobuf:"varint,3,opt,name=phone_allowed,json=phoneAllowed,proto3" json:"phone_allowed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReminderDelivery) Reset() {
+	*x = ReminderDelivery{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReminderDelivery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReminderDelivery) ProtoMessage() {}
+
+func (x *ReminderDelivery) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReminderDelivery.ProtoReflect.Descriptor instead.
+func (*ReminderDelivery) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ReminderDelivery) GetState() ReminderDeliveryState {
+	if x != nil {
+		return x.State
+	}
+	return ReminderDeliveryState_REMINDER_DELIVERY_STATE_UNSPECIFIED
+}
+
+func (x *ReminderDelivery) GetLastAcceptedAt() string {
+	if x != nil {
+		return x.LastAcceptedAt
+	}
+	return ""
+}
+
+func (x *ReminderDelivery) GetPhoneAllowed() bool {
+	if x != nil {
+		return x.PhoneAllowed
+	}
+	return false
+}
+
+type ReminderSettingsView struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Effective settings: every category has a choice.
+	Settings   *ReminderSettings   `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	Categories []*ReminderCategory `protobuf:"bytes,2,rep,name=categories,proto3" json:"categories,omitempty"`
+	Apps       []*ReminderApp      `protobuf:"bytes,3,rep,name=apps,proto3" json:"apps,omitempty"`
+	Delivery   *ReminderDelivery   `protobuf:"bytes,4,opt,name=delivery,proto3" json:"delivery,omitempty"`
+	// 0 until first saved.
+	Revision      int64 `protobuf:"varint,5,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReminderSettingsView) Reset() {
+	*x = ReminderSettingsView{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReminderSettingsView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReminderSettingsView) ProtoMessage() {}
+
+func (x *ReminderSettingsView) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReminderSettingsView.ProtoReflect.Descriptor instead.
+func (*ReminderSettingsView) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ReminderSettingsView) GetSettings() *ReminderSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *ReminderSettingsView) GetCategories() []*ReminderCategory {
+	if x != nil {
+		return x.Categories
+	}
+	return nil
+}
+
+func (x *ReminderSettingsView) GetApps() []*ReminderApp {
+	if x != nil {
+		return x.Apps
+	}
+	return nil
+}
+
+func (x *ReminderSettingsView) GetDelivery() *ReminderDelivery {
+	if x != nil {
+		return x.Delivery
+	}
+	return nil
+}
+
+func (x *ReminderSettingsView) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+type GetReminderSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReminderSettingsRequest) Reset() {
+	*x = GetReminderSettingsRequest{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReminderSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReminderSettingsRequest) ProtoMessage() {}
+
+func (x *GetReminderSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReminderSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetReminderSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{15}
+}
+
+type GetReminderSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	View          *ReminderSettingsView  `protobuf:"bytes,1,opt,name=view,proto3" json:"view,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReminderSettingsResponse) Reset() {
+	*x = GetReminderSettingsResponse{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReminderSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReminderSettingsResponse) ProtoMessage() {}
+
+func (x *GetReminderSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReminderSettingsResponse.ProtoReflect.Descriptor instead.
+func (*GetReminderSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetReminderSettingsResponse) GetView() *ReminderSettingsView {
+	if x != nil {
+		return x.View
+	}
+	return nil
+}
+
+type SetReminderSettingsRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Settings         *ReminderSettings      `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	ExpectedRevision int64                  `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SetReminderSettingsRequest) Reset() {
+	*x = SetReminderSettingsRequest{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetReminderSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetReminderSettingsRequest) ProtoMessage() {}
+
+func (x *SetReminderSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetReminderSettingsRequest.ProtoReflect.Descriptor instead.
+func (*SetReminderSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SetReminderSettingsRequest) GetSettings() *ReminderSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *SetReminderSettingsRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+type SetReminderSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	View          *ReminderSettingsView  `protobuf:"bytes,1,opt,name=view,proto3" json:"view,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetReminderSettingsResponse) Reset() {
+	*x = SetReminderSettingsResponse{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetReminderSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetReminderSettingsResponse) ProtoMessage() {}
+
+func (x *SetReminderSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetReminderSettingsResponse.ProtoReflect.Descriptor instead.
+func (*SetReminderSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetReminderSettingsResponse) GetView() *ReminderSettingsView {
+	if x != nil {
+		return x.View
+	}
+	return nil
+}
+
+// A reminder that is due now, for the open app to show.
+type DueReminder struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Category string                 `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
+	Title    string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Body     string                 `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
+	// Planner path a tap opens, such as "/goals/<id>".
+	OpenPath      string `protobuf:"bytes,5,opt,name=open_path,json=openPath,proto3" json:"open_path,omitempty"`
+	ExpiresAt     string `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DueReminder) Reset() {
+	*x = DueReminder{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DueReminder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DueReminder) ProtoMessage() {}
+
+func (x *DueReminder) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DueReminder.ProtoReflect.Descriptor instead.
+func (*DueReminder) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *DueReminder) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DueReminder) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *DueReminder) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *DueReminder) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *DueReminder) GetOpenPath() string {
+	if x != nil {
+		return x.OpenPath
+	}
+	return ""
+}
+
+func (x *DueReminder) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+type ListDueRemindersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDueRemindersRequest) Reset() {
+	*x = ListDueRemindersRequest{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDueRemindersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDueRemindersRequest) ProtoMessage() {}
+
+func (x *ListDueRemindersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDueRemindersRequest.ProtoReflect.Descriptor instead.
+func (*ListDueRemindersRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{20}
+}
+
+type ListDueRemindersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reminders     []*DueReminder         `protobuf:"bytes,1,rep,name=reminders,proto3" json:"reminders,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDueRemindersResponse) Reset() {
+	*x = ListDueRemindersResponse{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDueRemindersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDueRemindersResponse) ProtoMessage() {}
+
+func (x *ListDueRemindersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDueRemindersResponse.ProtoReflect.Descriptor instead.
+func (*ListDueRemindersResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListDueRemindersResponse) GetReminders() []*DueReminder {
+	if x != nil {
+		return x.Reminders
+	}
+	return nil
+}
+
+// CloseDay records that the owner reviewed the day; the optional line is
+// saved as that day's reflection in the same step.
+type CloseDayRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	LocalDate      string                 `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	ReflectionText string                 `protobuf:"bytes,2,opt,name=reflection_text,json=reflectionText,proto3" json:"reflection_text,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CloseDayRequest) Reset() {
+	*x = CloseDayRequest{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseDayRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseDayRequest) ProtoMessage() {}
+
+func (x *CloseDayRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseDayRequest.ProtoReflect.Descriptor instead.
+func (*CloseDayRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *CloseDayRequest) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+func (x *CloseDayRequest) GetReflectionText() string {
+	if x != nil {
+		return x.ReflectionText
+	}
+	return ""
+}
+
+type CloseDayResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Summary       *DailySummary          `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	Reflection    *ReviewReflection      `protobuf:"bytes,2,opt,name=reflection,proto3" json:"reflection,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseDayResponse) Reset() {
+	*x = CloseDayResponse{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseDayResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseDayResponse) ProtoMessage() {}
+
+func (x *CloseDayResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseDayResponse.ProtoReflect.Descriptor instead.
+func (*CloseDayResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *CloseDayResponse) GetSummary() *DailySummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+func (x *CloseDayResponse) GetReflection() *ReviewReflection {
+	if x != nil {
+		return x.Reflection
+	}
+	return nil
+}
+
+type ListEstimateRatiosRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whole workspace weeks ending with the current week; unset uses 6.
+	Weeks         int32 `protobuf:"varint,1,opt,name=weeks,proto3" json:"weeks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListEstimateRatiosRequest) Reset() {
+	*x = ListEstimateRatiosRequest{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEstimateRatiosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEstimateRatiosRequest) ProtoMessage() {}
+
+func (x *ListEstimateRatiosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEstimateRatiosRequest.ProtoReflect.Descriptor instead.
+func (*ListEstimateRatiosRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListEstimateRatiosRequest) GetWeeks() int32 {
+	if x != nil {
+		return x.Weeks
+	}
+	return 0
+}
+
+type EstimateRatio struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	WorkItemId      string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Kind            string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	LocalDate       string                 `protobuf:"bytes,4,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	EstimateMinutes int64                  `protobuf:"varint,5,opt,name=estimate_minutes,json=estimateMinutes,proto3" json:"estimate_minutes,omitempty"`
+	ActualMinutes   int64                  `protobuf:"varint,6,opt,name=actual_minutes,json=actualMinutes,proto3" json:"actual_minutes,omitempty"`
+	Ratio           float64                `protobuf:"fixed64,7,opt,name=ratio,proto3" json:"ratio,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *EstimateRatio) Reset() {
+	*x = EstimateRatio{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EstimateRatio) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EstimateRatio) ProtoMessage() {}
+
+func (x *EstimateRatio) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EstimateRatio.ProtoReflect.Descriptor instead.
+func (*EstimateRatio) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *EstimateRatio) GetWorkItemId() string {
+	if x != nil {
+		return x.WorkItemId
+	}
+	return ""
+}
+
+func (x *EstimateRatio) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *EstimateRatio) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *EstimateRatio) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+func (x *EstimateRatio) GetEstimateMinutes() int64 {
+	if x != nil {
+		return x.EstimateMinutes
+	}
+	return 0
+}
+
+func (x *EstimateRatio) GetActualMinutes() int64 {
+	if x != nil {
+		return x.ActualMinutes
+	}
+	return 0
+}
+
+func (x *EstimateRatio) GetRatio() float64 {
+	if x != nil {
+		return x.Ratio
+	}
+	return 0
+}
+
+type EstimateKindSummary struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Kind               string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Count              int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	MedianRatio        float64                `protobuf:"fixed64,3,opt,name=median_ratio,json=medianRatio,proto3" json:"median_ratio,omitempty"`
+	LowerQuartileRatio float64                `protobuf:"fixed64,4,opt,name=lower_quartile_ratio,json=lowerQuartileRatio,proto3" json:"lower_quartile_ratio,omitempty"`
+	UpperQuartileRatio float64                `protobuf:"fixed64,5,opt,name=upper_quartile_ratio,json=upperQuartileRatio,proto3" json:"upper_quartile_ratio,omitempty"`
+	WithinBasisPoints  int64                  `protobuf:"varint,6,opt,name=within_basis_points,json=withinBasisPoints,proto3" json:"within_basis_points,omitempty"`
+	EnoughEvidence     bool                   `protobuf:"varint,7,opt,name=enough_evidence,json=enoughEvidence,proto3" json:"enough_evidence,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *EstimateKindSummary) Reset() {
+	*x = EstimateKindSummary{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EstimateKindSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EstimateKindSummary) ProtoMessage() {}
+
+func (x *EstimateKindSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EstimateKindSummary.ProtoReflect.Descriptor instead.
+func (*EstimateKindSummary) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *EstimateKindSummary) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *EstimateKindSummary) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *EstimateKindSummary) GetMedianRatio() float64 {
+	if x != nil {
+		return x.MedianRatio
+	}
+	return 0
+}
+
+func (x *EstimateKindSummary) GetLowerQuartileRatio() float64 {
+	if x != nil {
+		return x.LowerQuartileRatio
+	}
+	return 0
+}
+
+func (x *EstimateKindSummary) GetUpperQuartileRatio() float64 {
+	if x != nil {
+		return x.UpperQuartileRatio
+	}
+	return 0
+}
+
+func (x *EstimateKindSummary) GetWithinBasisPoints() int64 {
+	if x != nil {
+		return x.WithinBasisPoints
+	}
+	return 0
+}
+
+func (x *EstimateKindSummary) GetEnoughEvidence() bool {
+	if x != nil {
+		return x.EnoughEvidence
+	}
+	return false
+}
+
+type EstimateWeek struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	WeekStartLocalDate string                 `protobuf:"bytes,1,opt,name=week_start_local_date,json=weekStartLocalDate,proto3" json:"week_start_local_date,omitempty"`
+	SampleCount        int32                  `protobuf:"varint,2,opt,name=sample_count,json=sampleCount,proto3" json:"sample_count,omitempty"`
+	WithinBasisPoints  int64                  `protobuf:"varint,3,opt,name=within_basis_points,json=withinBasisPoints,proto3" json:"within_basis_points,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *EstimateWeek) Reset() {
+	*x = EstimateWeek{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EstimateWeek) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EstimateWeek) ProtoMessage() {}
+
+func (x *EstimateWeek) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EstimateWeek.ProtoReflect.Descriptor instead.
+func (*EstimateWeek) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *EstimateWeek) GetWeekStartLocalDate() string {
+	if x != nil {
+		return x.WeekStartLocalDate
+	}
+	return ""
+}
+
+func (x *EstimateWeek) GetSampleCount() int32 {
+	if x != nil {
+		return x.SampleCount
+	}
+	return 0
+}
+
+func (x *EstimateWeek) GetWithinBasisPoints() int64 {
+	if x != nil {
+		return x.WithinBasisPoints
+	}
+	return 0
+}
+
+type ListEstimateRatiosResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	StartDate string                 `protobuf:"bytes,1,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
+	EndDate   string                 `protobuf:"bytes,2,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
+	// The "close enough" band, in basis points either side of 1x.
+	ToleranceBasisPoints int64                  `protobuf:"varint,3,opt,name=tolerance_basis_points,json=toleranceBasisPoints,proto3" json:"tolerance_basis_points,omitempty"`
+	Ratios               []*EstimateRatio       `protobuf:"bytes,4,rep,name=ratios,proto3" json:"ratios,omitempty"`
+	Kinds                []*EstimateKindSummary `protobuf:"bytes,5,rep,name=kinds,proto3" json:"kinds,omitempty"`
+	Weeks                []*EstimateWeek        `protobuf:"bytes,6,rep,name=weeks,proto3" json:"weeks,omitempty"`
+	SampleCount          int32                  `protobuf:"varint,7,opt,name=sample_count,json=sampleCount,proto3" json:"sample_count,omitempty"`
+	WithinBasisPoints    int64                  `protobuf:"varint,8,opt,name=within_basis_points,json=withinBasisPoints,proto3" json:"within_basis_points,omitempty"`
+	// The strongest padding history supports that is not switched on yet and
+	// was not dismissed with "Not now" since its newest evidence.
+	Offer         *EstimatePaddingKind `protobuf:"bytes,9,opt,name=offer,proto3" json:"offer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListEstimateRatiosResponse) Reset() {
+	*x = ListEstimateRatiosResponse{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEstimateRatiosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEstimateRatiosResponse) ProtoMessage() {}
+
+func (x *ListEstimateRatiosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEstimateRatiosResponse.ProtoReflect.Descriptor instead.
+func (*ListEstimateRatiosResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ListEstimateRatiosResponse) GetStartDate() string {
+	if x != nil {
+		return x.StartDate
+	}
+	return ""
+}
+
+func (x *ListEstimateRatiosResponse) GetEndDate() string {
+	if x != nil {
+		return x.EndDate
+	}
+	return ""
+}
+
+func (x *ListEstimateRatiosResponse) GetToleranceBasisPoints() int64 {
+	if x != nil {
+		return x.ToleranceBasisPoints
+	}
+	return 0
+}
+
+func (x *ListEstimateRatiosResponse) GetRatios() []*EstimateRatio {
+	if x != nil {
+		return x.Ratios
+	}
+	return nil
+}
+
+func (x *ListEstimateRatiosResponse) GetKinds() []*EstimateKindSummary {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
+}
+
+func (x *ListEstimateRatiosResponse) GetWeeks() []*EstimateWeek {
+	if x != nil {
+		return x.Weeks
+	}
+	return nil
+}
+
+func (x *ListEstimateRatiosResponse) GetSampleCount() int32 {
+	if x != nil {
+		return x.SampleCount
+	}
+	return 0
+}
+
+func (x *ListEstimateRatiosResponse) GetWithinBasisPoints() int64 {
+	if x != nil {
+		return x.WithinBasisPoints
+	}
+	return 0
+}
+
+func (x *ListEstimateRatiosResponse) GetOffer() *EstimatePaddingKind {
+	if x != nil {
+		return x.Offer
+	}
+	return nil
+}
+
+type EstimatePaddingKind struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Kind    string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Enabled bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// History-derived multiplier for new estimates (10000 = 1x).
+	MultiplierBasisPoints int64 `protobuf:"varint,3,opt,name=multiplier_basis_points,json=multiplierBasisPoints,proto3" json:"multiplier_basis_points,omitempty"`
+	SampleCount           int32 `protobuf:"varint,4,opt,name=sample_count,json=sampleCount,proto3" json:"sample_count,omitempty"`
+	EnoughEvidence        bool  `protobuf:"varint,5,opt,name=enough_evidence,json=enoughEvidence,proto3" json:"enough_evidence,omitempty"`
+	// The owner said "Not now" to padding this kind and no task of the kind has
+	// finished on a later day since, so it is not offered.
+	OfferDismissed bool `protobuf:"varint,6,opt,name=offer_dismissed,json=offerDismissed,proto3" json:"offer_dismissed,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *EstimatePaddingKind) Reset() {
+	*x = EstimatePaddingKind{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EstimatePaddingKind) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EstimatePaddingKind) ProtoMessage() {}
+
+func (x *EstimatePaddingKind) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EstimatePaddingKind.ProtoReflect.Descriptor instead.
+func (*EstimatePaddingKind) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *EstimatePaddingKind) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *EstimatePaddingKind) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *EstimatePaddingKind) GetMultiplierBasisPoints() int64 {
+	if x != nil {
+		return x.MultiplierBasisPoints
+	}
+	return 0
+}
+
+func (x *EstimatePaddingKind) GetSampleCount() int32 {
+	if x != nil {
+		return x.SampleCount
+	}
+	return 0
+}
+
+func (x *EstimatePaddingKind) GetEnoughEvidence() bool {
+	if x != nil {
+		return x.EnoughEvidence
+	}
+	return false
+}
+
+func (x *EstimatePaddingKind) GetOfferDismissed() bool {
+	if x != nil {
+		return x.OfferDismissed
+	}
+	return false
+}
+
+type EstimatePadding struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kinds         []*EstimatePaddingKind `protobuf:"bytes,1,rep,name=kinds,proto3" json:"kinds,omitempty"`
+	Revision      int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EstimatePadding) Reset() {
+	*x = EstimatePadding{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EstimatePadding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EstimatePadding) ProtoMessage() {}
+
+func (x *EstimatePadding) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EstimatePadding.ProtoReflect.Descriptor instead.
+func (*EstimatePadding) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *EstimatePadding) GetKinds() []*EstimatePaddingKind {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
+}
+
+func (x *EstimatePadding) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+type GetEstimatePaddingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetEstimatePaddingRequest) Reset() {
+	*x = GetEstimatePaddingRequest{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetEstimatePaddingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetEstimatePaddingRequest) ProtoMessage() {}
+
+func (x *GetEstimatePaddingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetEstimatePaddingRequest.ProtoReflect.Descriptor instead.
+func (*GetEstimatePaddingRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{31}
+}
+
+type GetEstimatePaddingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Padding       *EstimatePadding       `protobuf:"bytes,1,opt,name=padding,proto3" json:"padding,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetEstimatePaddingResponse) Reset() {
+	*x = GetEstimatePaddingResponse{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetEstimatePaddingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetEstimatePaddingResponse) ProtoMessage() {}
+
+func (x *GetEstimatePaddingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetEstimatePaddingResponse.ProtoReflect.Descriptor instead.
+func (*GetEstimatePaddingResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *GetEstimatePaddingResponse) GetPadding() *EstimatePadding {
+	if x != nil {
+		return x.Padding
+	}
+	return nil
+}
+
+type EstimatePaddingChoice struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Turning padding on also clears a "Not now".
+	Enabled bool `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// "Not now": hide this kind's offer until a task of the kind finishes on a
+	// later day than the newest one already counted. Requires enabled = false.
+	DismissOffer  bool `protobuf:"varint,3,opt,name=dismiss_offer,json=dismissOffer,proto3" json:"dismiss_offer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EstimatePaddingChoice) Reset() {
+	*x = EstimatePaddingChoice{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EstimatePaddingChoice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EstimatePaddingChoice) ProtoMessage() {}
+
+func (x *EstimatePaddingChoice) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EstimatePaddingChoice.ProtoReflect.Descriptor instead.
+func (*EstimatePaddingChoice) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *EstimatePaddingChoice) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *EstimatePaddingChoice) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *EstimatePaddingChoice) GetDismissOffer() bool {
+	if x != nil {
+		return x.DismissOffer
+	}
+	return false
+}
+
+type SetEstimatePaddingRequest struct {
+	state            protoimpl.MessageState   `protogen:"open.v1"`
+	Choices          []*EstimatePaddingChoice `protobuf:"bytes,1,rep,name=choices,proto3" json:"choices,omitempty"`
+	ExpectedRevision int64                    `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SetEstimatePaddingRequest) Reset() {
+	*x = SetEstimatePaddingRequest{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetEstimatePaddingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetEstimatePaddingRequest) ProtoMessage() {}
+
+func (x *SetEstimatePaddingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetEstimatePaddingRequest.ProtoReflect.Descriptor instead.
+func (*SetEstimatePaddingRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *SetEstimatePaddingRequest) GetChoices() []*EstimatePaddingChoice {
+	if x != nil {
+		return x.Choices
+	}
+	return nil
+}
+
+func (x *SetEstimatePaddingRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+type SetEstimatePaddingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Padding       *EstimatePadding       `protobuf:"bytes,1,opt,name=padding,proto3" json:"padding,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetEstimatePaddingResponse) Reset() {
+	*x = SetEstimatePaddingResponse{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetEstimatePaddingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetEstimatePaddingResponse) ProtoMessage() {}
+
+func (x *SetEstimatePaddingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetEstimatePaddingResponse.ProtoReflect.Descriptor instead.
+func (*SetEstimatePaddingResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *SetEstimatePaddingResponse) GetPadding() *EstimatePadding {
+	if x != nil {
+		return x.Padding
+	}
+	return nil
+}
+
+type WeeklyPriority struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// work or goal.
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Id   string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// Current title of the work item or goal (read only).
+	Title         string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WeeklyPriority) Reset() {
+	*x = WeeklyPriority{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WeeklyPriority) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WeeklyPriority) ProtoMessage() {}
+
+func (x *WeeklyPriority) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WeeklyPriority.ProtoReflect.Descriptor instead.
+func (*WeeklyPriority) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *WeeklyPriority) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *WeeklyPriority) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WeeklyPriority) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+type WeeklyPriorities struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	WeekStartLocalDate string                 `protobuf:"bytes,1,opt,name=week_start_local_date,json=weekStartLocalDate,proto3" json:"week_start_local_date,omitempty"`
+	Items              []*WeeklyPriority      `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	Revision           int64                  `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *WeeklyPriorities) Reset() {
+	*x = WeeklyPriorities{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WeeklyPriorities) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WeeklyPriorities) ProtoMessage() {}
+
+func (x *WeeklyPriorities) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WeeklyPriorities.ProtoReflect.Descriptor instead.
+func (*WeeklyPriorities) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *WeeklyPriorities) GetWeekStartLocalDate() string {
+	if x != nil {
+		return x.WeekStartLocalDate
+	}
+	return ""
+}
+
+func (x *WeeklyPriorities) GetItems() []*WeeklyPriority {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *WeeklyPriorities) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+type GetWeeklyPrioritiesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Any date in the week; unset uses the current week.
+	LocalDate     string `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWeeklyPrioritiesRequest) Reset() {
+	*x = GetWeeklyPrioritiesRequest{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWeeklyPrioritiesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWeeklyPrioritiesRequest) ProtoMessage() {}
+
+func (x *GetWeeklyPrioritiesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWeeklyPrioritiesRequest.ProtoReflect.Descriptor instead.
+func (*GetWeeklyPrioritiesRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *GetWeeklyPrioritiesRequest) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+type GetWeeklyPrioritiesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Priorities    *WeeklyPriorities      `protobuf:"bytes,1,opt,name=priorities,proto3" json:"priorities,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWeeklyPrioritiesResponse) Reset() {
+	*x = GetWeeklyPrioritiesResponse{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWeeklyPrioritiesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWeeklyPrioritiesResponse) ProtoMessage() {}
+
+func (x *GetWeeklyPrioritiesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWeeklyPrioritiesResponse.ProtoReflect.Descriptor instead.
+func (*GetWeeklyPrioritiesResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *GetWeeklyPrioritiesResponse) GetPriorities() *WeeklyPriorities {
+	if x != nil {
+		return x.Priorities
+	}
+	return nil
+}
+
+type SetWeeklyPrioritiesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Any date in the week.
+	LocalDate string `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	// At most three distinct items, in priority order.
+	Items            []*WeeklyPriority `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	ExpectedRevision int64             `protobuf:"varint,3,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SetWeeklyPrioritiesRequest) Reset() {
+	*x = SetWeeklyPrioritiesRequest{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetWeeklyPrioritiesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetWeeklyPrioritiesRequest) ProtoMessage() {}
+
+func (x *SetWeeklyPrioritiesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetWeeklyPrioritiesRequest.ProtoReflect.Descriptor instead.
+func (*SetWeeklyPrioritiesRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *SetWeeklyPrioritiesRequest) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+func (x *SetWeeklyPrioritiesRequest) GetItems() []*WeeklyPriority {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *SetWeeklyPrioritiesRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+type SetWeeklyPrioritiesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Priorities    *WeeklyPriorities      `protobuf:"bytes,1,opt,name=priorities,proto3" json:"priorities,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetWeeklyPrioritiesResponse) Reset() {
+	*x = SetWeeklyPrioritiesResponse{}
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetWeeklyPrioritiesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetWeeklyPrioritiesResponse) ProtoMessage() {}
+
+func (x *SetWeeklyPrioritiesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetWeeklyPrioritiesResponse.ProtoReflect.Descriptor instead.
+func (*SetWeeklyPrioritiesResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *SetWeeklyPrioritiesResponse) GetPriorities() *WeeklyPriorities {
+	if x != nil {
+		return x.Priorities
 	}
 	return nil
 }
@@ -457,7 +2929,7 @@ type ReviewReflection struct {
 
 func (x *ReviewReflection) Reset() {
 	*x = ReviewReflection{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -469,7 +2941,7 @@ func (x *ReviewReflection) String() string {
 func (*ReviewReflection) ProtoMessage() {}
 
 func (x *ReviewReflection) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -482,7 +2954,7 @@ func (x *ReviewReflection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewReflection.ProtoReflect.Descriptor instead.
 func (*ReviewReflection) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{7}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ReviewReflection) GetLocalDate() string {
@@ -516,7 +2988,7 @@ type SaveReflectionRequest struct {
 
 func (x *SaveReflectionRequest) Reset() {
 	*x = SaveReflectionRequest{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -528,7 +3000,7 @@ func (x *SaveReflectionRequest) String() string {
 func (*SaveReflectionRequest) ProtoMessage() {}
 
 func (x *SaveReflectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -541,7 +3013,7 @@ func (x *SaveReflectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveReflectionRequest.ProtoReflect.Descriptor instead.
 func (*SaveReflectionRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{8}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *SaveReflectionRequest) GetLocalDate() string {
@@ -567,7 +3039,7 @@ type SaveReflectionResponse struct {
 
 func (x *SaveReflectionResponse) Reset() {
 	*x = SaveReflectionResponse{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -579,7 +3051,7 @@ func (x *SaveReflectionResponse) String() string {
 func (*SaveReflectionResponse) ProtoMessage() {}
 
 func (x *SaveReflectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -592,7 +3064,7 @@ func (x *SaveReflectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveReflectionResponse.ProtoReflect.Descriptor instead.
 func (*SaveReflectionResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{9}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *SaveReflectionResponse) GetReflection() *ReviewReflection {
@@ -611,7 +3083,7 @@ type GetReflectionRequest struct {
 
 func (x *GetReflectionRequest) Reset() {
 	*x = GetReflectionRequest{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -623,7 +3095,7 @@ func (x *GetReflectionRequest) String() string {
 func (*GetReflectionRequest) ProtoMessage() {}
 
 func (x *GetReflectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -636,7 +3108,7 @@ func (x *GetReflectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReflectionRequest.ProtoReflect.Descriptor instead.
 func (*GetReflectionRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{10}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetReflectionRequest) GetLocalDate() string {
@@ -655,7 +3127,7 @@ type GetReflectionResponse struct {
 
 func (x *GetReflectionResponse) Reset() {
 	*x = GetReflectionResponse{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -667,7 +3139,7 @@ func (x *GetReflectionResponse) String() string {
 func (*GetReflectionResponse) ProtoMessage() {}
 
 func (x *GetReflectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -680,7 +3152,7 @@ func (x *GetReflectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReflectionResponse.ProtoReflect.Descriptor instead.
 func (*GetReflectionResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{11}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetReflectionResponse) GetReflection() *ReviewReflection {
@@ -700,7 +3172,7 @@ type GetLearningReviewRequest struct {
 
 func (x *GetLearningReviewRequest) Reset() {
 	*x = GetLearningReviewRequest{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -712,7 +3184,7 @@ func (x *GetLearningReviewRequest) String() string {
 func (*GetLearningReviewRequest) ProtoMessage() {}
 
 func (x *GetLearningReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -725,7 +3197,7 @@ func (x *GetLearningReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLearningReviewRequest.ProtoReflect.Descriptor instead.
 func (*GetLearningReviewRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{12}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *GetLearningReviewRequest) GetWindowDays() int32 {
@@ -750,7 +3222,7 @@ type RecordLearningEvidenceRequest struct {
 
 func (x *RecordLearningEvidenceRequest) Reset() {
 	*x = RecordLearningEvidenceRequest{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +3234,7 @@ func (x *RecordLearningEvidenceRequest) String() string {
 func (*RecordLearningEvidenceRequest) ProtoMessage() {}
 
 func (x *RecordLearningEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +3247,7 @@ func (x *RecordLearningEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordLearningEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*RecordLearningEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{13}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *RecordLearningEvidenceRequest) GetWorkItemId() string {
@@ -838,7 +3310,7 @@ type LearningEvidence struct {
 
 func (x *LearningEvidence) Reset() {
 	*x = LearningEvidence{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -850,7 +3322,7 @@ func (x *LearningEvidence) String() string {
 func (*LearningEvidence) ProtoMessage() {}
 
 func (x *LearningEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -863,7 +3335,7 @@ func (x *LearningEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearningEvidence.ProtoReflect.Descriptor instead.
 func (*LearningEvidence) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{14}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *LearningEvidence) GetWorkItemId() string {
@@ -949,7 +3421,7 @@ type LearningGroup struct {
 
 func (x *LearningGroup) Reset() {
 	*x = LearningGroup{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -961,7 +3433,7 @@ func (x *LearningGroup) String() string {
 func (*LearningGroup) ProtoMessage() {}
 
 func (x *LearningGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -974,7 +3446,7 @@ func (x *LearningGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearningGroup.ProtoReflect.Descriptor instead.
 func (*LearningGroup) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{15}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *LearningGroup) GetName() string {
@@ -1027,7 +3499,7 @@ type LearningReserveOffer struct {
 
 func (x *LearningReserveOffer) Reset() {
 	*x = LearningReserveOffer{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[16]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1039,7 +3511,7 @@ func (x *LearningReserveOffer) String() string {
 func (*LearningReserveOffer) ProtoMessage() {}
 
 func (x *LearningReserveOffer) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[16]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1052,7 +3524,7 @@ func (x *LearningReserveOffer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearningReserveOffer.ProtoReflect.Descriptor instead.
 func (*LearningReserveOffer) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{16}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *LearningReserveOffer) GetId() string {
@@ -1125,7 +3597,7 @@ type LearningReview struct {
 
 func (x *LearningReview) Reset() {
 	*x = LearningReview{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[17]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1137,7 +3609,7 @@ func (x *LearningReview) String() string {
 func (*LearningReview) ProtoMessage() {}
 
 func (x *LearningReview) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[17]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1150,7 +3622,7 @@ func (x *LearningReview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearningReview.ProtoReflect.Descriptor instead.
 func (*LearningReview) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{17}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *LearningReview) GetStartDate() string {
@@ -1256,7 +3728,7 @@ type LearningCandidateActual struct {
 
 func (x *LearningCandidateActual) Reset() {
 	*x = LearningCandidateActual{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[18]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1268,7 +3740,7 @@ func (x *LearningCandidateActual) String() string {
 func (*LearningCandidateActual) ProtoMessage() {}
 
 func (x *LearningCandidateActual) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[18]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1281,7 +3753,7 @@ func (x *LearningCandidateActual) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearningCandidateActual.ProtoReflect.Descriptor instead.
 func (*LearningCandidateActual) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{18}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *LearningCandidateActual) GetId() string {
@@ -1327,7 +3799,7 @@ type LearningCandidate struct {
 
 func (x *LearningCandidate) Reset() {
 	*x = LearningCandidate{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[19]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +3811,7 @@ func (x *LearningCandidate) String() string {
 func (*LearningCandidate) ProtoMessage() {}
 
 func (x *LearningCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[19]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +3824,7 @@ func (x *LearningCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearningCandidate.ProtoReflect.Descriptor instead.
 func (*LearningCandidate) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{19}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *LearningCandidate) GetWorkItemId() string {
@@ -1417,7 +3889,7 @@ type DecideLearningAdjustmentRequest struct {
 
 func (x *DecideLearningAdjustmentRequest) Reset() {
 	*x = DecideLearningAdjustmentRequest{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[20]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1429,7 +3901,7 @@ func (x *DecideLearningAdjustmentRequest) String() string {
 func (*DecideLearningAdjustmentRequest) ProtoMessage() {}
 
 func (x *DecideLearningAdjustmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[20]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1442,7 +3914,7 @@ func (x *DecideLearningAdjustmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideLearningAdjustmentRequest.ProtoReflect.Descriptor instead.
 func (*DecideLearningAdjustmentRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{20}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *DecideLearningAdjustmentRequest) GetOfferId() string {
@@ -1495,7 +3967,7 @@ type LearningDecision struct {
 
 func (x *LearningDecision) Reset() {
 	*x = LearningDecision{}
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[21]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +3979,7 @@ func (x *LearningDecision) String() string {
 func (*LearningDecision) ProtoMessage() {}
 
 func (x *LearningDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_review_review_proto_msgTypes[21]
+	mi := &file_personal_planner_v1_review_review_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +3992,7 @@ func (x *LearningDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearningDecision.ProtoReflect.Descriptor instead.
 func (*LearningDecision) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{21}
+	return file_personal_planner_v1_review_review_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *LearningDecision) GetOfferId() string {
@@ -1579,7 +4051,7 @@ const file_personal_planner_v1_review_review_proto_rawDesc = "" +
 	"'personal-planner/v1/review/review.proto\x12!vrooli.personal_planner.v1.review\"7\n" +
 	"\x16GetDailySummaryRequest\x12\x1d\n" +
 	"\n" +
-	"local_date\x18\x01 \x01(\tR\tlocalDate\"\x8c\x03\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\"\xbe\x04\n" +
 	"\fDailySummary\x12\x1d\n" +
 	"\n" +
 	"local_date\x18\x01 \x01(\tR\tlocalDate\x12'\n" +
@@ -1589,14 +4061,20 @@ const file_personal_planner_v1_review_review_proto_rawDesc = "" +
 	"\x11active_goal_count\x18\x05 \x01(\x03R\x0factiveGoalCount\x12-\n" +
 	"\x12unrecorded_minutes\x18\x06 \x01(\x03R\x11unrecordedMinutes\x12#\n" +
 	"\rcoverage_note\x18\a \x01(\tR\fcoverageNote\x12L\n" +
-	"\bcoverage\x18\b \x01(\v20.vrooli.personal_planner.v1.review.DailyCoverageR\bcoverage\"\xb2\x01\n" +
+	"\bcoverage\x18\b \x01(\v20.vrooli.personal_planner.v1.review.DailyCoverageR\bcoverage\x12#\n" +
+	"\rfocus_minutes\x18\t \x01(\x03R\ffocusMinutes\x12%\n" +
+	"\x0elogged_minutes\x18\n" +
+	" \x01(\x03R\rloggedMinutes\x12*\n" +
+	"\x11over_plan_minutes\x18\v \x01(\x03R\x0foverPlanMinutes\x12\x1b\n" +
+	"\tclosed_at\x18\f \x01(\tR\bclosedAt\x12\x1b\n" +
+	"\tday_state\x18\r \x01(\tR\bdayState\"\xb2\x01\n" +
 	"\rDailyCoverage\x12;\n" +
 	"\x1aunconfirmed_seconds_on_day\x18\x01 \x01(\x03R\x17unconfirmedSecondsOnDay\x12d\n" +
 	"0unconfirmed_seconds_from_sessions_started_on_day\x18\x02 \x01(\x03R*unconfirmedSecondsFromSessionsStartedOnDay\"d\n" +
 	"\x17GetDailySummaryResponse\x12I\n" +
 	"\asummary\x18\x01 \x01(\v2/.vrooli.personal_planner.v1.review.DailySummaryR\asummary\"L\n" +
 	"\x17GetWeeklySummaryRequest\x121\n" +
-	"\x15week_start_local_date\x18\x01 \x01(\tR\x12weekStartLocalDate\"\xe9\x02\n" +
+	"\x15week_start_local_date\x18\x01 \x01(\tR\x12weekStartLocalDate\"\xb0\x06\n" +
 	"\rWeeklySummary\x121\n" +
 	"\x15week_start_local_date\x18\x01 \x01(\tR\x12weekStartLocalDate\x12C\n" +
 	"\x04days\x18\x02 \x03(\v2/.vrooli.personal_planner.v1.review.DailySummaryR\x04days\x12'\n" +
@@ -1604,9 +4082,178 @@ const file_personal_planner_v1_review_review_proto_rawDesc = "" +
 	"\x17recorded_active_minutes\x18\x04 \x01(\x03R\x15recordedActiveMinutes\x12.\n" +
 	"\x13focus_session_count\x18\x05 \x01(\x03R\x11focusSessionCount\x12*\n" +
 	"\x11active_goal_count\x18\x06 \x01(\x03R\x0factiveGoalCount\x12#\n" +
-	"\rcoverage_note\x18\a \x01(\tR\fcoverageNote\"f\n" +
+	"\rcoverage_note\x18\a \x01(\tR\fcoverageNote\x12#\n" +
+	"\rfocus_minutes\x18\b \x01(\x03R\ffocusMinutes\x12%\n" +
+	"\x0elogged_minutes\x18\t \x01(\x03R\rloggedMinutes\x123\n" +
+	"\x16plan_done_basis_points\x18\n" +
+	" \x01(\x03R\x13planDoneBasisPoints\x12F\n" +
+	" average_recorded_minutes_per_day\x18\v \x01(\x03R\x1caverageRecordedMinutesPerDay\x12-\n" +
+	"\x13over_plan_day_count\x18\f \x01(\x03R\x10overPlanDayCount\x12H\n" +
+	"\tgoal_time\x18\r \x03(\v2+.vrooli.personal_planner.v1.review.GoalTimeR\bgoalTime\x12P\n" +
+	"\runlinked_time\x18\x0e \x03(\v2+.vrooli.personal_planner.v1.review.KindTimeR\funlinkedTime\x121\n" +
+	"\x14unattributed_minutes\x18\x0f \x01(\x03R\x13unattributedMinutes\"\x92\x02\n" +
+	"\bGoalTime\x12\x17\n" +
+	"\agoal_id\x18\x01 \x01(\tR\x06goalId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1f\n" +
+	"\vcolor_token\x18\x03 \x01(\tR\n" +
+	"colorToken\x12\x18\n" +
+	"\aminutes\x18\x04 \x01(\x03R\aminutes\x12%\n" +
+	"\x0efinished_count\x18\x05 \x01(\x03R\rfinishedCount\x121\n" +
+	"\x15pace_minutes_per_week\x18\x06 \x01(\x03R\x12paceMinutesPerWeek\x12#\n" +
+	"\routlook_state\x18\a \x01(\tR\foutlookState\x12\x1d\n" +
+	"\n" +
+	"days_early\x18\b \x01(\x03R\tdaysEarly\"8\n" +
+	"\bKindTime\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x18\n" +
+	"\aminutes\x18\x02 \x01(\x03R\aminutes\"f\n" +
 	"\x18GetWeeklySummaryResponse\x12J\n" +
-	"\asummary\x18\x01 \x01(\v20.vrooli.personal_planner.v1.review.WeeklySummaryR\asummary\"d\n" +
+	"\asummary\x18\x01 \x01(\v20.vrooli.personal_planner.v1.review.WeeklySummaryR\asummary\"\xc4\x02\n" +
+	"\x10ReminderCategory\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12F\n" +
+	"\x05group\x18\x02 \x01(\x0e20.vrooli.personal_planner.v1.review.ReminderGroupR\x05group\x12I\n" +
+	"\x06timing\x18\x03 \x01(\x0e21.vrooli.personal_planner.v1.review.ReminderTimingR\x06timing\x12!\n" +
+	"\fdisplay_name\x18\x04 \x01(\tR\vdisplayName\x12 \n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\x12#\n" +
+	"\rworking_hours\x18\x06 \x01(\bR\fworkingHours\x12!\n" +
+	"\flead_choices\x18\a \x03(\x05R\vleadChoices\"\xa7\x01\n" +
+	"\x0eReminderChoice\x12\x1a\n" +
+	"\bcategory\x18\x01 \x01(\tR\bcategory\x12\x0e\n" +
+	"\x02on\x18\x02 \x01(\bR\x02on\x12\x14\n" +
+	"\x05phone\x18\x03 \x01(\bR\x05phone\x12!\n" +
+	"\flead_minutes\x18\x04 \x01(\x05R\vleadMinutes\x12\x16\n" +
+	"\x06minute\x18\x05 \x01(\x05R\x06minute\x12\x18\n" +
+	"\aweekday\x18\x06 \x01(\x05R\aweekday\"\xf5\x01\n" +
+	"\x10ReminderSettings\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12,\n" +
+	"\x12quiet_start_minute\x18\x02 \x01(\x05R\x10quietStartMinute\x12(\n" +
+	"\x10quiet_end_minute\x18\x03 \x01(\x05R\x0equietEndMinute\x12K\n" +
+	"\achoices\x18\x04 \x03(\v21.vrooli.personal_planner.v1.review.ReminderChoiceR\achoices\x12\"\n" +
+	"\rmuted_app_ids\x18\x05 \x03(\tR\vmutedAppIds\"W\n" +
+	"\vReminderApp\x12\x15\n" +
+	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x0e\n" +
+	"\x02on\x18\x03 \x01(\bR\x02on\"\xb1\x01\n" +
+	"\x10ReminderDelivery\x12N\n" +
+	"\x05state\x18\x01 \x01(\x0e28.vrooli.personal_planner.v1.review.ReminderDeliveryStateR\x05state\x12(\n" +
+	"\x10last_accepted_at\x18\x02 \x01(\tR\x0elastAcceptedAt\x12#\n" +
+	"\rphone_allowed\x18\x03 \x01(\bR\fphoneAllowed\"\xed\x02\n" +
+	"\x14ReminderSettingsView\x12O\n" +
+	"\bsettings\x18\x01 \x01(\v23.vrooli.personal_planner.v1.review.ReminderSettingsR\bsettings\x12S\n" +
+	"\n" +
+	"categories\x18\x02 \x03(\v23.vrooli.personal_planner.v1.review.ReminderCategoryR\n" +
+	"categories\x12B\n" +
+	"\x04apps\x18\x03 \x03(\v2..vrooli.personal_planner.v1.review.ReminderAppR\x04apps\x12O\n" +
+	"\bdelivery\x18\x04 \x01(\v23.vrooli.personal_planner.v1.review.ReminderDeliveryR\bdelivery\x12\x1a\n" +
+	"\brevision\x18\x05 \x01(\x03R\brevision\"\x1c\n" +
+	"\x1aGetReminderSettingsRequest\"j\n" +
+	"\x1bGetReminderSettingsResponse\x12K\n" +
+	"\x04view\x18\x01 \x01(\v27.vrooli.personal_planner.v1.review.ReminderSettingsViewR\x04view\"\x9a\x01\n" +
+	"\x1aSetReminderSettingsRequest\x12O\n" +
+	"\bsettings\x18\x01 \x01(\v23.vrooli.personal_planner.v1.review.ReminderSettingsR\bsettings\x12+\n" +
+	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\"j\n" +
+	"\x1bSetReminderSettingsResponse\x12K\n" +
+	"\x04view\x18\x01 \x01(\v27.vrooli.personal_planner.v1.review.ReminderSettingsViewR\x04view\"\x9f\x01\n" +
+	"\vDueReminder\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x12\n" +
+	"\x04body\x18\x04 \x01(\tR\x04body\x12\x1b\n" +
+	"\topen_path\x18\x05 \x01(\tR\bopenPath\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\tR\texpiresAt\"\x19\n" +
+	"\x17ListDueRemindersRequest\"h\n" +
+	"\x18ListDueRemindersResponse\x12L\n" +
+	"\treminders\x18\x01 \x03(\v2..vrooli.personal_planner.v1.review.DueReminderR\treminders\"Y\n" +
+	"\x0fCloseDayRequest\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\x12'\n" +
+	"\x0freflection_text\x18\x02 \x01(\tR\x0ereflectionText\"\xb2\x01\n" +
+	"\x10CloseDayResponse\x12I\n" +
+	"\asummary\x18\x01 \x01(\v2/.vrooli.personal_planner.v1.review.DailySummaryR\asummary\x12S\n" +
+	"\n" +
+	"reflection\x18\x02 \x01(\v23.vrooli.personal_planner.v1.review.ReviewReflectionR\n" +
+	"reflection\"1\n" +
+	"\x19ListEstimateRatiosRequest\x12\x14\n" +
+	"\x05weeks\x18\x01 \x01(\x05R\x05weeks\"\xe2\x01\n" +
+	"\rEstimateRatio\x12 \n" +
+	"\fwork_item_id\x18\x01 \x01(\tR\n" +
+	"workItemId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x04 \x01(\tR\tlocalDate\x12)\n" +
+	"\x10estimate_minutes\x18\x05 \x01(\x03R\x0festimateMinutes\x12%\n" +
+	"\x0eactual_minutes\x18\x06 \x01(\x03R\ractualMinutes\x12\x14\n" +
+	"\x05ratio\x18\a \x01(\x01R\x05ratio\"\x9f\x02\n" +
+	"\x13EstimateKindSummary\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12!\n" +
+	"\fmedian_ratio\x18\x03 \x01(\x01R\vmedianRatio\x120\n" +
+	"\x14lower_quartile_ratio\x18\x04 \x01(\x01R\x12lowerQuartileRatio\x120\n" +
+	"\x14upper_quartile_ratio\x18\x05 \x01(\x01R\x12upperQuartileRatio\x12.\n" +
+	"\x13within_basis_points\x18\x06 \x01(\x03R\x11withinBasisPoints\x12'\n" +
+	"\x0fenough_evidence\x18\a \x01(\bR\x0eenoughEvidence\"\x94\x01\n" +
+	"\fEstimateWeek\x121\n" +
+	"\x15week_start_local_date\x18\x01 \x01(\tR\x12weekStartLocalDate\x12!\n" +
+	"\fsample_count\x18\x02 \x01(\x05R\vsampleCount\x12.\n" +
+	"\x13within_basis_points\x18\x03 \x01(\x03R\x11withinBasisPoints\"\x8c\x04\n" +
+	"\x1aListEstimateRatiosResponse\x12\x1d\n" +
+	"\n" +
+	"start_date\x18\x01 \x01(\tR\tstartDate\x12\x19\n" +
+	"\bend_date\x18\x02 \x01(\tR\aendDate\x124\n" +
+	"\x16tolerance_basis_points\x18\x03 \x01(\x03R\x14toleranceBasisPoints\x12H\n" +
+	"\x06ratios\x18\x04 \x03(\v20.vrooli.personal_planner.v1.review.EstimateRatioR\x06ratios\x12L\n" +
+	"\x05kinds\x18\x05 \x03(\v26.vrooli.personal_planner.v1.review.EstimateKindSummaryR\x05kinds\x12E\n" +
+	"\x05weeks\x18\x06 \x03(\v2/.vrooli.personal_planner.v1.review.EstimateWeekR\x05weeks\x12!\n" +
+	"\fsample_count\x18\a \x01(\x05R\vsampleCount\x12.\n" +
+	"\x13within_basis_points\x18\b \x01(\x03R\x11withinBasisPoints\x12L\n" +
+	"\x05offer\x18\t \x01(\v26.vrooli.personal_planner.v1.review.EstimatePaddingKindR\x05offer\"\xf0\x01\n" +
+	"\x13EstimatePaddingKind\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x126\n" +
+	"\x17multiplier_basis_points\x18\x03 \x01(\x03R\x15multiplierBasisPoints\x12!\n" +
+	"\fsample_count\x18\x04 \x01(\x05R\vsampleCount\x12'\n" +
+	"\x0fenough_evidence\x18\x05 \x01(\bR\x0eenoughEvidence\x12'\n" +
+	"\x0foffer_dismissed\x18\x06 \x01(\bR\x0eofferDismissed\"{\n" +
+	"\x0fEstimatePadding\x12L\n" +
+	"\x05kinds\x18\x01 \x03(\v26.vrooli.personal_planner.v1.review.EstimatePaddingKindR\x05kinds\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x03R\brevision\"\x1b\n" +
+	"\x19GetEstimatePaddingRequest\"j\n" +
+	"\x1aGetEstimatePaddingResponse\x12L\n" +
+	"\apadding\x18\x01 \x01(\v22.vrooli.personal_planner.v1.review.EstimatePaddingR\apadding\"j\n" +
+	"\x15EstimatePaddingChoice\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x12#\n" +
+	"\rdismiss_offer\x18\x03 \x01(\bR\fdismissOffer\"\x9c\x01\n" +
+	"\x19SetEstimatePaddingRequest\x12R\n" +
+	"\achoices\x18\x01 \x03(\v28.vrooli.personal_planner.v1.review.EstimatePaddingChoiceR\achoices\x12+\n" +
+	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\"j\n" +
+	"\x1aSetEstimatePaddingResponse\x12L\n" +
+	"\apadding\x18\x01 \x01(\v22.vrooli.personal_planner.v1.review.EstimatePaddingR\apadding\"J\n" +
+	"\x0eWeeklyPriority\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\"\xaa\x01\n" +
+	"\x10WeeklyPriorities\x121\n" +
+	"\x15week_start_local_date\x18\x01 \x01(\tR\x12weekStartLocalDate\x12G\n" +
+	"\x05items\x18\x02 \x03(\v21.vrooli.personal_planner.v1.review.WeeklyPriorityR\x05items\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\x03R\brevision\";\n" +
+	"\x1aGetWeeklyPrioritiesRequest\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\"r\n" +
+	"\x1bGetWeeklyPrioritiesResponse\x12S\n" +
+	"\n" +
+	"priorities\x18\x01 \x01(\v23.vrooli.personal_planner.v1.review.WeeklyPrioritiesR\n" +
+	"priorities\"\xb1\x01\n" +
+	"\x1aSetWeeklyPrioritiesRequest\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\x12G\n" +
+	"\x05items\x18\x02 \x03(\v21.vrooli.personal_planner.v1.review.WeeklyPriorityR\x05items\x12+\n" +
+	"\x11expected_revision\x18\x03 \x01(\x03R\x10expectedRevision\"r\n" +
+	"\x1bSetWeeklyPrioritiesResponse\x12S\n" +
+	"\n" +
+	"priorities\x18\x01 \x01(\v23.vrooli.personal_planner.v1.review.WeeklyPrioritiesR\n" +
+	"priorities\"d\n" +
 	"\x10ReviewReflection\x12\x1d\n" +
 	"\n" +
 	"local_date\x18\x01 \x01(\tR\tlocalDate\x12\x12\n" +
@@ -1720,7 +4367,31 @@ const file_personal_planner_v1_review_review_proto_rawDesc = "" +
 	"\x0foffered_reserve\x18\x05 \x01(\x05R\x0eofferedReserve\x12)\n" +
 	"\x10profile_revision\x18\x06 \x01(\x03R\x0fprofileRevision\x12\x1d\n" +
 	"\n" +
-	"decided_at\x18\a \x01(\x03R\tdecidedAt2\xe3\a\n" +
+	"decided_at\x18\a \x01(\x03R\tdecidedAt*\xea\x01\n" +
+	"\rReminderGroup\x12\x1e\n" +
+	"\x1aREMINDER_GROUP_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17REMINDER_GROUP_CALENDAR\x10\x01\x12\x17\n" +
+	"\x13REMINDER_GROUP_WORK\x10\x02\x12\x17\n" +
+	"\x13REMINDER_GROUP_APPS\x10\x03\x12\x18\n" +
+	"\x14REMINDER_GROUP_GOALS\x10\x04\x12\x1a\n" +
+	"\x16REMINDER_GROUP_REVIEWS\x10\x05\x12\x18\n" +
+	"\x14REMINDER_GROUP_FOCUS\x10\x06\x12\x1a\n" +
+	"\x16REMINDER_GROUP_MACHINE\x10\a*\xb6\x01\n" +
+	"\x0eReminderTiming\x12\x1f\n" +
+	"\x1bREMINDER_TIMING_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15REMINDER_TIMING_EVENT\x10\x01\x12\x18\n" +
+	"\x14REMINDER_TIMING_LEAD\x10\x02\x12\x17\n" +
+	"\x13REMINDER_TIMING_DAY\x10\x03\x12\x19\n" +
+	"\x15REMINDER_TIMING_DAILY\x10\x04\x12\x1a\n" +
+	"\x16REMINDER_TIMING_WEEKLY\x10\x05*\xc2\x02\n" +
+	"\x15ReminderDeliveryState\x12'\n" +
+	"#REMINDER_DELIVERY_STATE_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dREMINDER_DELIVERY_STATE_READY\x10\x01\x12#\n" +
+	"\x1fREMINDER_DELIVERY_STATE_FAILING\x10\x02\x121\n" +
+	"-REMINDER_DELIVERY_STATE_SENDER_NOT_AUTHORIZED\x10\x03\x12*\n" +
+	"&REMINDER_DELIVERY_STATE_NOT_CONFIGURED\x10\x04\x12&\n" +
+	"\"REMINDER_DELIVERY_STATE_NOT_LINKED\x10\x05\x121\n" +
+	"-REMINDER_DELIVERY_STATE_AUTHORITY_UNAVAILABLE\x10\x062\x97\x12\n" +
 	"\rReviewService\x12\x83\x01\n" +
 	"\x11GetLearningReview\x12;.vrooli.personal_planner.v1.review.GetLearningReviewRequest\x1a1.vrooli.personal_planner.v1.review.LearningReview\x12\x8f\x01\n" +
 	"\x16RecordLearningEvidence\x12@.vrooli.personal_planner.v1.review.RecordLearningEvidenceRequest\x1a3.vrooli.personal_planner.v1.review.LearningEvidence\x12\x93\x01\n" +
@@ -1728,7 +4399,16 @@ const file_personal_planner_v1_review_review_proto_rawDesc = "" +
 	"\x0fGetDailySummary\x129.vrooli.personal_planner.v1.review.GetDailySummaryRequest\x1a:.vrooli.personal_planner.v1.review.GetDailySummaryResponse\x12\x8b\x01\n" +
 	"\x10GetWeeklySummary\x12:.vrooli.personal_planner.v1.review.GetWeeklySummaryRequest\x1a;.vrooli.personal_planner.v1.review.GetWeeklySummaryResponse\x12\x82\x01\n" +
 	"\rGetReflection\x127.vrooli.personal_planner.v1.review.GetReflectionRequest\x1a8.vrooli.personal_planner.v1.review.GetReflectionResponse\x12\x85\x01\n" +
-	"\x0eSaveReflection\x128.vrooli.personal_planner.v1.review.SaveReflectionRequest\x1a9.vrooli.personal_planner.v1.review.SaveReflectionResponseBUZSgithub.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/review;review_v1b\x06proto3"
+	"\x0eSaveReflection\x128.vrooli.personal_planner.v1.review.SaveReflectionRequest\x1a9.vrooli.personal_planner.v1.review.SaveReflectionResponse\x12s\n" +
+	"\bCloseDay\x122.vrooli.personal_planner.v1.review.CloseDayRequest\x1a3.vrooli.personal_planner.v1.review.CloseDayResponse\x12\x96\x01\n" +
+	"\x12ListEstimateRatios\x12<.vrooli.personal_planner.v1.review.ListEstimateRatiosRequest\x1a=.vrooli.personal_planner.v1.review.ListEstimateRatiosResponse\"\x03\x90\x02\x01\x12\x96\x01\n" +
+	"\x12GetEstimatePadding\x12<.vrooli.personal_planner.v1.review.GetEstimatePaddingRequest\x1a=.vrooli.personal_planner.v1.review.GetEstimatePaddingResponse\"\x03\x90\x02\x01\x12\x91\x01\n" +
+	"\x12SetEstimatePadding\x12<.vrooli.personal_planner.v1.review.SetEstimatePaddingRequest\x1a=.vrooli.personal_planner.v1.review.SetEstimatePaddingResponse\x12\x99\x01\n" +
+	"\x13GetWeeklyPriorities\x12=.vrooli.personal_planner.v1.review.GetWeeklyPrioritiesRequest\x1a>.vrooli.personal_planner.v1.review.GetWeeklyPrioritiesResponse\"\x03\x90\x02\x01\x12\x94\x01\n" +
+	"\x13SetWeeklyPriorities\x12=.vrooli.personal_planner.v1.review.SetWeeklyPrioritiesRequest\x1a>.vrooli.personal_planner.v1.review.SetWeeklyPrioritiesResponse\x12\x99\x01\n" +
+	"\x13GetReminderSettings\x12=.vrooli.personal_planner.v1.review.GetReminderSettingsRequest\x1a>.vrooli.personal_planner.v1.review.GetReminderSettingsResponse\"\x03\x90\x02\x01\x12\x94\x01\n" +
+	"\x13SetReminderSettings\x12=.vrooli.personal_planner.v1.review.SetReminderSettingsRequest\x1a>.vrooli.personal_planner.v1.review.SetReminderSettingsResponse\x12\x90\x01\n" +
+	"\x10ListDueReminders\x12:.vrooli.personal_planner.v1.review.ListDueRemindersRequest\x1a;.vrooli.personal_planner.v1.review.ListDueRemindersResponse\"\x03\x90\x02\x01BUZSgithub.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/review;review_v1b\x06proto3"
 
 var (
 	file_personal_planner_v1_review_review_proto_rawDescOnce sync.Once
@@ -1742,63 +4422,148 @@ func file_personal_planner_v1_review_review_proto_rawDescGZIP() []byte {
 	return file_personal_planner_v1_review_review_proto_rawDescData
 }
 
-var file_personal_planner_v1_review_review_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_personal_planner_v1_review_review_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_personal_planner_v1_review_review_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
 var file_personal_planner_v1_review_review_proto_goTypes = []any{
-	(*GetDailySummaryRequest)(nil),          // 0: vrooli.personal_planner.v1.review.GetDailySummaryRequest
-	(*DailySummary)(nil),                    // 1: vrooli.personal_planner.v1.review.DailySummary
-	(*DailyCoverage)(nil),                   // 2: vrooli.personal_planner.v1.review.DailyCoverage
-	(*GetDailySummaryResponse)(nil),         // 3: vrooli.personal_planner.v1.review.GetDailySummaryResponse
-	(*GetWeeklySummaryRequest)(nil),         // 4: vrooli.personal_planner.v1.review.GetWeeklySummaryRequest
-	(*WeeklySummary)(nil),                   // 5: vrooli.personal_planner.v1.review.WeeklySummary
-	(*GetWeeklySummaryResponse)(nil),        // 6: vrooli.personal_planner.v1.review.GetWeeklySummaryResponse
-	(*ReviewReflection)(nil),                // 7: vrooli.personal_planner.v1.review.ReviewReflection
-	(*SaveReflectionRequest)(nil),           // 8: vrooli.personal_planner.v1.review.SaveReflectionRequest
-	(*SaveReflectionResponse)(nil),          // 9: vrooli.personal_planner.v1.review.SaveReflectionResponse
-	(*GetReflectionRequest)(nil),            // 10: vrooli.personal_planner.v1.review.GetReflectionRequest
-	(*GetReflectionResponse)(nil),           // 11: vrooli.personal_planner.v1.review.GetReflectionResponse
-	(*GetLearningReviewRequest)(nil),        // 12: vrooli.personal_planner.v1.review.GetLearningReviewRequest
-	(*RecordLearningEvidenceRequest)(nil),   // 13: vrooli.personal_planner.v1.review.RecordLearningEvidenceRequest
-	(*LearningEvidence)(nil),                // 14: vrooli.personal_planner.v1.review.LearningEvidence
-	(*LearningGroup)(nil),                   // 15: vrooli.personal_planner.v1.review.LearningGroup
-	(*LearningReserveOffer)(nil),            // 16: vrooli.personal_planner.v1.review.LearningReserveOffer
-	(*LearningReview)(nil),                  // 17: vrooli.personal_planner.v1.review.LearningReview
-	(*LearningCandidateActual)(nil),         // 18: vrooli.personal_planner.v1.review.LearningCandidateActual
-	(*LearningCandidate)(nil),               // 19: vrooli.personal_planner.v1.review.LearningCandidate
-	(*DecideLearningAdjustmentRequest)(nil), // 20: vrooli.personal_planner.v1.review.DecideLearningAdjustmentRequest
-	(*LearningDecision)(nil),                // 21: vrooli.personal_planner.v1.review.LearningDecision
+	(ReminderGroup)(0),                      // 0: vrooli.personal_planner.v1.review.ReminderGroup
+	(ReminderTiming)(0),                     // 1: vrooli.personal_planner.v1.review.ReminderTiming
+	(ReminderDeliveryState)(0),              // 2: vrooli.personal_planner.v1.review.ReminderDeliveryState
+	(*GetDailySummaryRequest)(nil),          // 3: vrooli.personal_planner.v1.review.GetDailySummaryRequest
+	(*DailySummary)(nil),                    // 4: vrooli.personal_planner.v1.review.DailySummary
+	(*DailyCoverage)(nil),                   // 5: vrooli.personal_planner.v1.review.DailyCoverage
+	(*GetDailySummaryResponse)(nil),         // 6: vrooli.personal_planner.v1.review.GetDailySummaryResponse
+	(*GetWeeklySummaryRequest)(nil),         // 7: vrooli.personal_planner.v1.review.GetWeeklySummaryRequest
+	(*WeeklySummary)(nil),                   // 8: vrooli.personal_planner.v1.review.WeeklySummary
+	(*GoalTime)(nil),                        // 9: vrooli.personal_planner.v1.review.GoalTime
+	(*KindTime)(nil),                        // 10: vrooli.personal_planner.v1.review.KindTime
+	(*GetWeeklySummaryResponse)(nil),        // 11: vrooli.personal_planner.v1.review.GetWeeklySummaryResponse
+	(*ReminderCategory)(nil),                // 12: vrooli.personal_planner.v1.review.ReminderCategory
+	(*ReminderChoice)(nil),                  // 13: vrooli.personal_planner.v1.review.ReminderChoice
+	(*ReminderSettings)(nil),                // 14: vrooli.personal_planner.v1.review.ReminderSettings
+	(*ReminderApp)(nil),                     // 15: vrooli.personal_planner.v1.review.ReminderApp
+	(*ReminderDelivery)(nil),                // 16: vrooli.personal_planner.v1.review.ReminderDelivery
+	(*ReminderSettingsView)(nil),            // 17: vrooli.personal_planner.v1.review.ReminderSettingsView
+	(*GetReminderSettingsRequest)(nil),      // 18: vrooli.personal_planner.v1.review.GetReminderSettingsRequest
+	(*GetReminderSettingsResponse)(nil),     // 19: vrooli.personal_planner.v1.review.GetReminderSettingsResponse
+	(*SetReminderSettingsRequest)(nil),      // 20: vrooli.personal_planner.v1.review.SetReminderSettingsRequest
+	(*SetReminderSettingsResponse)(nil),     // 21: vrooli.personal_planner.v1.review.SetReminderSettingsResponse
+	(*DueReminder)(nil),                     // 22: vrooli.personal_planner.v1.review.DueReminder
+	(*ListDueRemindersRequest)(nil),         // 23: vrooli.personal_planner.v1.review.ListDueRemindersRequest
+	(*ListDueRemindersResponse)(nil),        // 24: vrooli.personal_planner.v1.review.ListDueRemindersResponse
+	(*CloseDayRequest)(nil),                 // 25: vrooli.personal_planner.v1.review.CloseDayRequest
+	(*CloseDayResponse)(nil),                // 26: vrooli.personal_planner.v1.review.CloseDayResponse
+	(*ListEstimateRatiosRequest)(nil),       // 27: vrooli.personal_planner.v1.review.ListEstimateRatiosRequest
+	(*EstimateRatio)(nil),                   // 28: vrooli.personal_planner.v1.review.EstimateRatio
+	(*EstimateKindSummary)(nil),             // 29: vrooli.personal_planner.v1.review.EstimateKindSummary
+	(*EstimateWeek)(nil),                    // 30: vrooli.personal_planner.v1.review.EstimateWeek
+	(*ListEstimateRatiosResponse)(nil),      // 31: vrooli.personal_planner.v1.review.ListEstimateRatiosResponse
+	(*EstimatePaddingKind)(nil),             // 32: vrooli.personal_planner.v1.review.EstimatePaddingKind
+	(*EstimatePadding)(nil),                 // 33: vrooli.personal_planner.v1.review.EstimatePadding
+	(*GetEstimatePaddingRequest)(nil),       // 34: vrooli.personal_planner.v1.review.GetEstimatePaddingRequest
+	(*GetEstimatePaddingResponse)(nil),      // 35: vrooli.personal_planner.v1.review.GetEstimatePaddingResponse
+	(*EstimatePaddingChoice)(nil),           // 36: vrooli.personal_planner.v1.review.EstimatePaddingChoice
+	(*SetEstimatePaddingRequest)(nil),       // 37: vrooli.personal_planner.v1.review.SetEstimatePaddingRequest
+	(*SetEstimatePaddingResponse)(nil),      // 38: vrooli.personal_planner.v1.review.SetEstimatePaddingResponse
+	(*WeeklyPriority)(nil),                  // 39: vrooli.personal_planner.v1.review.WeeklyPriority
+	(*WeeklyPriorities)(nil),                // 40: vrooli.personal_planner.v1.review.WeeklyPriorities
+	(*GetWeeklyPrioritiesRequest)(nil),      // 41: vrooli.personal_planner.v1.review.GetWeeklyPrioritiesRequest
+	(*GetWeeklyPrioritiesResponse)(nil),     // 42: vrooli.personal_planner.v1.review.GetWeeklyPrioritiesResponse
+	(*SetWeeklyPrioritiesRequest)(nil),      // 43: vrooli.personal_planner.v1.review.SetWeeklyPrioritiesRequest
+	(*SetWeeklyPrioritiesResponse)(nil),     // 44: vrooli.personal_planner.v1.review.SetWeeklyPrioritiesResponse
+	(*ReviewReflection)(nil),                // 45: vrooli.personal_planner.v1.review.ReviewReflection
+	(*SaveReflectionRequest)(nil),           // 46: vrooli.personal_planner.v1.review.SaveReflectionRequest
+	(*SaveReflectionResponse)(nil),          // 47: vrooli.personal_planner.v1.review.SaveReflectionResponse
+	(*GetReflectionRequest)(nil),            // 48: vrooli.personal_planner.v1.review.GetReflectionRequest
+	(*GetReflectionResponse)(nil),           // 49: vrooli.personal_planner.v1.review.GetReflectionResponse
+	(*GetLearningReviewRequest)(nil),        // 50: vrooli.personal_planner.v1.review.GetLearningReviewRequest
+	(*RecordLearningEvidenceRequest)(nil),   // 51: vrooli.personal_planner.v1.review.RecordLearningEvidenceRequest
+	(*LearningEvidence)(nil),                // 52: vrooli.personal_planner.v1.review.LearningEvidence
+	(*LearningGroup)(nil),                   // 53: vrooli.personal_planner.v1.review.LearningGroup
+	(*LearningReserveOffer)(nil),            // 54: vrooli.personal_planner.v1.review.LearningReserveOffer
+	(*LearningReview)(nil),                  // 55: vrooli.personal_planner.v1.review.LearningReview
+	(*LearningCandidateActual)(nil),         // 56: vrooli.personal_planner.v1.review.LearningCandidateActual
+	(*LearningCandidate)(nil),               // 57: vrooli.personal_planner.v1.review.LearningCandidate
+	(*DecideLearningAdjustmentRequest)(nil), // 58: vrooli.personal_planner.v1.review.DecideLearningAdjustmentRequest
+	(*LearningDecision)(nil),                // 59: vrooli.personal_planner.v1.review.LearningDecision
 }
 var file_personal_planner_v1_review_review_proto_depIdxs = []int32{
-	2,  // 0: vrooli.personal_planner.v1.review.DailySummary.coverage:type_name -> vrooli.personal_planner.v1.review.DailyCoverage
-	1,  // 1: vrooli.personal_planner.v1.review.GetDailySummaryResponse.summary:type_name -> vrooli.personal_planner.v1.review.DailySummary
-	1,  // 2: vrooli.personal_planner.v1.review.WeeklySummary.days:type_name -> vrooli.personal_planner.v1.review.DailySummary
-	5,  // 3: vrooli.personal_planner.v1.review.GetWeeklySummaryResponse.summary:type_name -> vrooli.personal_planner.v1.review.WeeklySummary
-	7,  // 4: vrooli.personal_planner.v1.review.SaveReflectionResponse.reflection:type_name -> vrooli.personal_planner.v1.review.ReviewReflection
-	7,  // 5: vrooli.personal_planner.v1.review.GetReflectionResponse.reflection:type_name -> vrooli.personal_planner.v1.review.ReviewReflection
-	14, // 6: vrooli.personal_planner.v1.review.LearningGroup.evidence:type_name -> vrooli.personal_planner.v1.review.LearningEvidence
-	15, // 7: vrooli.personal_planner.v1.review.LearningReview.groups:type_name -> vrooli.personal_planner.v1.review.LearningGroup
-	16, // 8: vrooli.personal_planner.v1.review.LearningReview.offer:type_name -> vrooli.personal_planner.v1.review.LearningReserveOffer
-	21, // 9: vrooli.personal_planner.v1.review.LearningReview.last_decision:type_name -> vrooli.personal_planner.v1.review.LearningDecision
-	19, // 10: vrooli.personal_planner.v1.review.LearningReview.candidates:type_name -> vrooli.personal_planner.v1.review.LearningCandidate
-	18, // 11: vrooli.personal_planner.v1.review.LearningCandidate.actuals:type_name -> vrooli.personal_planner.v1.review.LearningCandidateActual
-	12, // 12: vrooli.personal_planner.v1.review.ReviewService.GetLearningReview:input_type -> vrooli.personal_planner.v1.review.GetLearningReviewRequest
-	13, // 13: vrooli.personal_planner.v1.review.ReviewService.RecordLearningEvidence:input_type -> vrooli.personal_planner.v1.review.RecordLearningEvidenceRequest
-	20, // 14: vrooli.personal_planner.v1.review.ReviewService.DecideLearningAdjustment:input_type -> vrooli.personal_planner.v1.review.DecideLearningAdjustmentRequest
-	0,  // 15: vrooli.personal_planner.v1.review.ReviewService.GetDailySummary:input_type -> vrooli.personal_planner.v1.review.GetDailySummaryRequest
-	4,  // 16: vrooli.personal_planner.v1.review.ReviewService.GetWeeklySummary:input_type -> vrooli.personal_planner.v1.review.GetWeeklySummaryRequest
-	10, // 17: vrooli.personal_planner.v1.review.ReviewService.GetReflection:input_type -> vrooli.personal_planner.v1.review.GetReflectionRequest
-	8,  // 18: vrooli.personal_planner.v1.review.ReviewService.SaveReflection:input_type -> vrooli.personal_planner.v1.review.SaveReflectionRequest
-	17, // 19: vrooli.personal_planner.v1.review.ReviewService.GetLearningReview:output_type -> vrooli.personal_planner.v1.review.LearningReview
-	14, // 20: vrooli.personal_planner.v1.review.ReviewService.RecordLearningEvidence:output_type -> vrooli.personal_planner.v1.review.LearningEvidence
-	21, // 21: vrooli.personal_planner.v1.review.ReviewService.DecideLearningAdjustment:output_type -> vrooli.personal_planner.v1.review.LearningDecision
-	3,  // 22: vrooli.personal_planner.v1.review.ReviewService.GetDailySummary:output_type -> vrooli.personal_planner.v1.review.GetDailySummaryResponse
-	6,  // 23: vrooli.personal_planner.v1.review.ReviewService.GetWeeklySummary:output_type -> vrooli.personal_planner.v1.review.GetWeeklySummaryResponse
-	11, // 24: vrooli.personal_planner.v1.review.ReviewService.GetReflection:output_type -> vrooli.personal_planner.v1.review.GetReflectionResponse
-	9,  // 25: vrooli.personal_planner.v1.review.ReviewService.SaveReflection:output_type -> vrooli.personal_planner.v1.review.SaveReflectionResponse
-	19, // [19:26] is the sub-list for method output_type
-	12, // [12:19] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	5,  // 0: vrooli.personal_planner.v1.review.DailySummary.coverage:type_name -> vrooli.personal_planner.v1.review.DailyCoverage
+	4,  // 1: vrooli.personal_planner.v1.review.GetDailySummaryResponse.summary:type_name -> vrooli.personal_planner.v1.review.DailySummary
+	4,  // 2: vrooli.personal_planner.v1.review.WeeklySummary.days:type_name -> vrooli.personal_planner.v1.review.DailySummary
+	9,  // 3: vrooli.personal_planner.v1.review.WeeklySummary.goal_time:type_name -> vrooli.personal_planner.v1.review.GoalTime
+	10, // 4: vrooli.personal_planner.v1.review.WeeklySummary.unlinked_time:type_name -> vrooli.personal_planner.v1.review.KindTime
+	8,  // 5: vrooli.personal_planner.v1.review.GetWeeklySummaryResponse.summary:type_name -> vrooli.personal_planner.v1.review.WeeklySummary
+	0,  // 6: vrooli.personal_planner.v1.review.ReminderCategory.group:type_name -> vrooli.personal_planner.v1.review.ReminderGroup
+	1,  // 7: vrooli.personal_planner.v1.review.ReminderCategory.timing:type_name -> vrooli.personal_planner.v1.review.ReminderTiming
+	13, // 8: vrooli.personal_planner.v1.review.ReminderSettings.choices:type_name -> vrooli.personal_planner.v1.review.ReminderChoice
+	2,  // 9: vrooli.personal_planner.v1.review.ReminderDelivery.state:type_name -> vrooli.personal_planner.v1.review.ReminderDeliveryState
+	14, // 10: vrooli.personal_planner.v1.review.ReminderSettingsView.settings:type_name -> vrooli.personal_planner.v1.review.ReminderSettings
+	12, // 11: vrooli.personal_planner.v1.review.ReminderSettingsView.categories:type_name -> vrooli.personal_planner.v1.review.ReminderCategory
+	15, // 12: vrooli.personal_planner.v1.review.ReminderSettingsView.apps:type_name -> vrooli.personal_planner.v1.review.ReminderApp
+	16, // 13: vrooli.personal_planner.v1.review.ReminderSettingsView.delivery:type_name -> vrooli.personal_planner.v1.review.ReminderDelivery
+	17, // 14: vrooli.personal_planner.v1.review.GetReminderSettingsResponse.view:type_name -> vrooli.personal_planner.v1.review.ReminderSettingsView
+	14, // 15: vrooli.personal_planner.v1.review.SetReminderSettingsRequest.settings:type_name -> vrooli.personal_planner.v1.review.ReminderSettings
+	17, // 16: vrooli.personal_planner.v1.review.SetReminderSettingsResponse.view:type_name -> vrooli.personal_planner.v1.review.ReminderSettingsView
+	22, // 17: vrooli.personal_planner.v1.review.ListDueRemindersResponse.reminders:type_name -> vrooli.personal_planner.v1.review.DueReminder
+	4,  // 18: vrooli.personal_planner.v1.review.CloseDayResponse.summary:type_name -> vrooli.personal_planner.v1.review.DailySummary
+	45, // 19: vrooli.personal_planner.v1.review.CloseDayResponse.reflection:type_name -> vrooli.personal_planner.v1.review.ReviewReflection
+	28, // 20: vrooli.personal_planner.v1.review.ListEstimateRatiosResponse.ratios:type_name -> vrooli.personal_planner.v1.review.EstimateRatio
+	29, // 21: vrooli.personal_planner.v1.review.ListEstimateRatiosResponse.kinds:type_name -> vrooli.personal_planner.v1.review.EstimateKindSummary
+	30, // 22: vrooli.personal_planner.v1.review.ListEstimateRatiosResponse.weeks:type_name -> vrooli.personal_planner.v1.review.EstimateWeek
+	32, // 23: vrooli.personal_planner.v1.review.ListEstimateRatiosResponse.offer:type_name -> vrooli.personal_planner.v1.review.EstimatePaddingKind
+	32, // 24: vrooli.personal_planner.v1.review.EstimatePadding.kinds:type_name -> vrooli.personal_planner.v1.review.EstimatePaddingKind
+	33, // 25: vrooli.personal_planner.v1.review.GetEstimatePaddingResponse.padding:type_name -> vrooli.personal_planner.v1.review.EstimatePadding
+	36, // 26: vrooli.personal_planner.v1.review.SetEstimatePaddingRequest.choices:type_name -> vrooli.personal_planner.v1.review.EstimatePaddingChoice
+	33, // 27: vrooli.personal_planner.v1.review.SetEstimatePaddingResponse.padding:type_name -> vrooli.personal_planner.v1.review.EstimatePadding
+	39, // 28: vrooli.personal_planner.v1.review.WeeklyPriorities.items:type_name -> vrooli.personal_planner.v1.review.WeeklyPriority
+	40, // 29: vrooli.personal_planner.v1.review.GetWeeklyPrioritiesResponse.priorities:type_name -> vrooli.personal_planner.v1.review.WeeklyPriorities
+	39, // 30: vrooli.personal_planner.v1.review.SetWeeklyPrioritiesRequest.items:type_name -> vrooli.personal_planner.v1.review.WeeklyPriority
+	40, // 31: vrooli.personal_planner.v1.review.SetWeeklyPrioritiesResponse.priorities:type_name -> vrooli.personal_planner.v1.review.WeeklyPriorities
+	45, // 32: vrooli.personal_planner.v1.review.SaveReflectionResponse.reflection:type_name -> vrooli.personal_planner.v1.review.ReviewReflection
+	45, // 33: vrooli.personal_planner.v1.review.GetReflectionResponse.reflection:type_name -> vrooli.personal_planner.v1.review.ReviewReflection
+	52, // 34: vrooli.personal_planner.v1.review.LearningGroup.evidence:type_name -> vrooli.personal_planner.v1.review.LearningEvidence
+	53, // 35: vrooli.personal_planner.v1.review.LearningReview.groups:type_name -> vrooli.personal_planner.v1.review.LearningGroup
+	54, // 36: vrooli.personal_planner.v1.review.LearningReview.offer:type_name -> vrooli.personal_planner.v1.review.LearningReserveOffer
+	59, // 37: vrooli.personal_planner.v1.review.LearningReview.last_decision:type_name -> vrooli.personal_planner.v1.review.LearningDecision
+	57, // 38: vrooli.personal_planner.v1.review.LearningReview.candidates:type_name -> vrooli.personal_planner.v1.review.LearningCandidate
+	56, // 39: vrooli.personal_planner.v1.review.LearningCandidate.actuals:type_name -> vrooli.personal_planner.v1.review.LearningCandidateActual
+	50, // 40: vrooli.personal_planner.v1.review.ReviewService.GetLearningReview:input_type -> vrooli.personal_planner.v1.review.GetLearningReviewRequest
+	51, // 41: vrooli.personal_planner.v1.review.ReviewService.RecordLearningEvidence:input_type -> vrooli.personal_planner.v1.review.RecordLearningEvidenceRequest
+	58, // 42: vrooli.personal_planner.v1.review.ReviewService.DecideLearningAdjustment:input_type -> vrooli.personal_planner.v1.review.DecideLearningAdjustmentRequest
+	3,  // 43: vrooli.personal_planner.v1.review.ReviewService.GetDailySummary:input_type -> vrooli.personal_planner.v1.review.GetDailySummaryRequest
+	7,  // 44: vrooli.personal_planner.v1.review.ReviewService.GetWeeklySummary:input_type -> vrooli.personal_planner.v1.review.GetWeeklySummaryRequest
+	48, // 45: vrooli.personal_planner.v1.review.ReviewService.GetReflection:input_type -> vrooli.personal_planner.v1.review.GetReflectionRequest
+	46, // 46: vrooli.personal_planner.v1.review.ReviewService.SaveReflection:input_type -> vrooli.personal_planner.v1.review.SaveReflectionRequest
+	25, // 47: vrooli.personal_planner.v1.review.ReviewService.CloseDay:input_type -> vrooli.personal_planner.v1.review.CloseDayRequest
+	27, // 48: vrooli.personal_planner.v1.review.ReviewService.ListEstimateRatios:input_type -> vrooli.personal_planner.v1.review.ListEstimateRatiosRequest
+	34, // 49: vrooli.personal_planner.v1.review.ReviewService.GetEstimatePadding:input_type -> vrooli.personal_planner.v1.review.GetEstimatePaddingRequest
+	37, // 50: vrooli.personal_planner.v1.review.ReviewService.SetEstimatePadding:input_type -> vrooli.personal_planner.v1.review.SetEstimatePaddingRequest
+	41, // 51: vrooli.personal_planner.v1.review.ReviewService.GetWeeklyPriorities:input_type -> vrooli.personal_planner.v1.review.GetWeeklyPrioritiesRequest
+	43, // 52: vrooli.personal_planner.v1.review.ReviewService.SetWeeklyPriorities:input_type -> vrooli.personal_planner.v1.review.SetWeeklyPrioritiesRequest
+	18, // 53: vrooli.personal_planner.v1.review.ReviewService.GetReminderSettings:input_type -> vrooli.personal_planner.v1.review.GetReminderSettingsRequest
+	20, // 54: vrooli.personal_planner.v1.review.ReviewService.SetReminderSettings:input_type -> vrooli.personal_planner.v1.review.SetReminderSettingsRequest
+	23, // 55: vrooli.personal_planner.v1.review.ReviewService.ListDueReminders:input_type -> vrooli.personal_planner.v1.review.ListDueRemindersRequest
+	55, // 56: vrooli.personal_planner.v1.review.ReviewService.GetLearningReview:output_type -> vrooli.personal_planner.v1.review.LearningReview
+	52, // 57: vrooli.personal_planner.v1.review.ReviewService.RecordLearningEvidence:output_type -> vrooli.personal_planner.v1.review.LearningEvidence
+	59, // 58: vrooli.personal_planner.v1.review.ReviewService.DecideLearningAdjustment:output_type -> vrooli.personal_planner.v1.review.LearningDecision
+	6,  // 59: vrooli.personal_planner.v1.review.ReviewService.GetDailySummary:output_type -> vrooli.personal_planner.v1.review.GetDailySummaryResponse
+	11, // 60: vrooli.personal_planner.v1.review.ReviewService.GetWeeklySummary:output_type -> vrooli.personal_planner.v1.review.GetWeeklySummaryResponse
+	49, // 61: vrooli.personal_planner.v1.review.ReviewService.GetReflection:output_type -> vrooli.personal_planner.v1.review.GetReflectionResponse
+	47, // 62: vrooli.personal_planner.v1.review.ReviewService.SaveReflection:output_type -> vrooli.personal_planner.v1.review.SaveReflectionResponse
+	26, // 63: vrooli.personal_planner.v1.review.ReviewService.CloseDay:output_type -> vrooli.personal_planner.v1.review.CloseDayResponse
+	31, // 64: vrooli.personal_planner.v1.review.ReviewService.ListEstimateRatios:output_type -> vrooli.personal_planner.v1.review.ListEstimateRatiosResponse
+	35, // 65: vrooli.personal_planner.v1.review.ReviewService.GetEstimatePadding:output_type -> vrooli.personal_planner.v1.review.GetEstimatePaddingResponse
+	38, // 66: vrooli.personal_planner.v1.review.ReviewService.SetEstimatePadding:output_type -> vrooli.personal_planner.v1.review.SetEstimatePaddingResponse
+	42, // 67: vrooli.personal_planner.v1.review.ReviewService.GetWeeklyPriorities:output_type -> vrooli.personal_planner.v1.review.GetWeeklyPrioritiesResponse
+	44, // 68: vrooli.personal_planner.v1.review.ReviewService.SetWeeklyPriorities:output_type -> vrooli.personal_planner.v1.review.SetWeeklyPrioritiesResponse
+	19, // 69: vrooli.personal_planner.v1.review.ReviewService.GetReminderSettings:output_type -> vrooli.personal_planner.v1.review.GetReminderSettingsResponse
+	21, // 70: vrooli.personal_planner.v1.review.ReviewService.SetReminderSettings:output_type -> vrooli.personal_planner.v1.review.SetReminderSettingsResponse
+	24, // 71: vrooli.personal_planner.v1.review.ReviewService.ListDueReminders:output_type -> vrooli.personal_planner.v1.review.ListDueRemindersResponse
+	56, // [56:72] is the sub-list for method output_type
+	40, // [40:56] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_personal_planner_v1_review_review_proto_init() }
@@ -1811,13 +4576,14 @@ func file_personal_planner_v1_review_review_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_personal_planner_v1_review_review_proto_rawDesc), len(file_personal_planner_v1_review_review_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   22,
+			NumEnums:      3,
+			NumMessages:   57,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_personal_planner_v1_review_review_proto_goTypes,
 		DependencyIndexes: file_personal_planner_v1_review_review_proto_depIdxs,
+		EnumInfos:         file_personal_planner_v1_review_review_proto_enumTypes,
 		MessageInfos:      file_personal_planner_v1_review_review_proto_msgTypes,
 	}.Build()
 	File_personal_planner_v1_review_review_proto = out.File

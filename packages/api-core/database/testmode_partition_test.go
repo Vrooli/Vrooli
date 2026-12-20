@@ -30,6 +30,12 @@ func TestContextPartitionRetainsExactLeaseGeneration(t *testing.T) {
 				t.Fatal(err)
 			}
 			key := database.ContextPartition(ctx)
+			if key.Retired() || primary.Retired() || database.ContextPartition(database.WithTestMode(t.Context())).Retired() {
+				t.Fatal("an active or unpinned key does not represent a retired pool")
+			}
+			if generation > 0 && !prior.Retired() {
+				t.Fatal("reinstalling the lease ID revived a closed route")
+			}
 			if key == primary || key == prior {
 				t.Fatalf("owner/generation alias: owner=%d generation=%d", owner, generation)
 			}
@@ -41,7 +47,7 @@ func TestContextPartitionRetainsExactLeaseGeneration(t *testing.T) {
 			if err := db.ClearTestPool("same-lease"); err != nil {
 				t.Fatal(err)
 			}
-			if key != database.ContextPartition(ctx) {
+			if !key.Retired() || key != database.ContextPartition(ctx) {
 				t.Fatal("cleared context was reclassified as another storage owner")
 			}
 			prior = key

@@ -37,8 +37,15 @@ type Commitment struct {
 	CreatedAtUnixSeconds int64                  `protobuf:"varint,12,opt,name=created_at_unix_seconds,json=createdAtUnixSeconds,proto3" json:"created_at_unix_seconds,omitempty"`
 	UpdatedAtUnixSeconds int64                  `protobuf:"varint,13,opt,name=updated_at_unix_seconds,json=updatedAtUnixSeconds,proto3" json:"updated_at_unix_seconds,omitempty"`
 	Revision             int64                  `protobuf:"varint,14,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// The goal this promise serves; ” when none.
+	GoalId string `protobuf:"bytes,15,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	// Canonical Portfolio ref the promise follows (step:O10:M3 or line:O10); ” when none.
+	PortfolioRef string `protobuf:"bytes,16,opt,name=portfolio_ref,json=portfolioRef,proto3" json:"portfolio_ref,omitempty"`
+	// Set when Portfolio now disagrees with this promise and the owner has not
+	// decided yet ("Source changed").
+	Upstream      *UpstreamChange `protobuf:"bytes,17,opt,name=upstream,proto3" json:"upstream,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Commitment) Reset() {
@@ -169,6 +176,98 @@ func (x *Commitment) GetRevision() int64 {
 	return 0
 }
 
+func (x *Commitment) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *Commitment) GetPortfolioRef() string {
+	if x != nil {
+		return x.PortfolioRef
+	}
+	return ""
+}
+
+func (x *Commitment) GetUpstream() *UpstreamChange {
+	if x != nil {
+		return x.Upstream
+	}
+	return nil
+}
+
+// UpstreamChange is Portfolio's newer fact for a linked promise.
+type UpstreamChange struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	PortfolioRef string                 `protobuf:"bytes,1,opt,name=portfolio_ref,json=portfolioRef,proto3" json:"portfolio_ref,omitempty"`
+	// changed, withdrawn, or omitted.
+	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Portfolio's current target date (YYYY-MM-DD); ” when withdrawn or omitted.
+	Boundary      string `protobuf:"bytes,3,opt,name=boundary,proto3" json:"boundary,omitempty"`
+	Title         string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpstreamChange) Reset() {
+	*x = UpstreamChange{}
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpstreamChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpstreamChange) ProtoMessage() {}
+
+func (x *UpstreamChange) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpstreamChange.ProtoReflect.Descriptor instead.
+func (*UpstreamChange) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *UpstreamChange) GetPortfolioRef() string {
+	if x != nil {
+		return x.PortfolioRef
+	}
+	return ""
+}
+
+func (x *UpstreamChange) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *UpstreamChange) GetBoundary() string {
+	if x != nil {
+		return x.Boundary
+	}
+	return ""
+}
+
+func (x *UpstreamChange) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 type CommitmentRevision struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -186,7 +285,7 @@ type CommitmentRevision struct {
 
 func (x *CommitmentRevision) Reset() {
 	*x = CommitmentRevision{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[1]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -198,7 +297,7 @@ func (x *CommitmentRevision) String() string {
 func (*CommitmentRevision) ProtoMessage() {}
 
 func (x *CommitmentRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[1]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -211,7 +310,7 @@ func (x *CommitmentRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitmentRevision.ProtoReflect.Descriptor instead.
 func (*CommitmentRevision) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{1}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CommitmentRevision) GetId() string {
@@ -285,7 +384,7 @@ type ListCommitmentsRequest struct {
 
 func (x *ListCommitmentsRequest) Reset() {
 	*x = ListCommitmentsRequest{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -297,7 +396,7 @@ func (x *ListCommitmentsRequest) String() string {
 func (*ListCommitmentsRequest) ProtoMessage() {}
 
 func (x *ListCommitmentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -310,7 +409,7 @@ func (x *ListCommitmentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommitmentsRequest.ProtoReflect.Descriptor instead.
 func (*ListCommitmentsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{2}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{3}
 }
 
 type ListCommitmentsResponse struct {
@@ -322,7 +421,7 @@ type ListCommitmentsResponse struct {
 
 func (x *ListCommitmentsResponse) Reset() {
 	*x = ListCommitmentsResponse{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -334,7 +433,7 @@ func (x *ListCommitmentsResponse) String() string {
 func (*ListCommitmentsResponse) ProtoMessage() {}
 
 func (x *ListCommitmentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -347,7 +446,7 @@ func (x *ListCommitmentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommitmentsResponse.ProtoReflect.Descriptor instead.
 func (*ListCommitmentsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{3}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListCommitmentsResponse) GetCommitments() []*Commitment {
@@ -366,7 +465,7 @@ type ListCommitmentRevisionsRequest struct {
 
 func (x *ListCommitmentRevisionsRequest) Reset() {
 	*x = ListCommitmentRevisionsRequest{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -378,7 +477,7 @@ func (x *ListCommitmentRevisionsRequest) String() string {
 func (*ListCommitmentRevisionsRequest) ProtoMessage() {}
 
 func (x *ListCommitmentRevisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -391,7 +490,7 @@ func (x *ListCommitmentRevisionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommitmentRevisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListCommitmentRevisionsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{4}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListCommitmentRevisionsRequest) GetCommitmentId() string {
@@ -410,7 +509,7 @@ type ListCommitmentRevisionsResponse struct {
 
 func (x *ListCommitmentRevisionsResponse) Reset() {
 	*x = ListCommitmentRevisionsResponse{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -422,7 +521,7 @@ func (x *ListCommitmentRevisionsResponse) String() string {
 func (*ListCommitmentRevisionsResponse) ProtoMessage() {}
 
 func (x *ListCommitmentRevisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -435,7 +534,7 @@ func (x *ListCommitmentRevisionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommitmentRevisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListCommitmentRevisionsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{5}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListCommitmentRevisionsResponse) GetRevisions() []*CommitmentRevision {
@@ -455,13 +554,15 @@ type CreateCommitmentRequest struct {
 	Assumptions      string                 `protobuf:"bytes,6,opt,name=assumptions,proto3" json:"assumptions,omitempty"`
 	ScopeExclusions  string                 `protobuf:"bytes,7,opt,name=scope_exclusions,json=scopeExclusions,proto3" json:"scope_exclusions,omitempty"`
 	State            string                 `protobuf:"bytes,8,opt,name=state,proto3" json:"state,omitempty"`
+	GoalId           string                 `protobuf:"bytes,9,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	PortfolioRef     string                 `protobuf:"bytes,10,opt,name=portfolio_ref,json=portfolioRef,proto3" json:"portfolio_ref,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CreateCommitmentRequest) Reset() {
 	*x = CreateCommitmentRequest{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -473,7 +574,7 @@ func (x *CreateCommitmentRequest) String() string {
 func (*CreateCommitmentRequest) ProtoMessage() {}
 
 func (x *CreateCommitmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -486,7 +587,7 @@ func (x *CreateCommitmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCommitmentRequest.ProtoReflect.Descriptor instead.
 func (*CreateCommitmentRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{6}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateCommitmentRequest) GetResult() string {
@@ -545,6 +646,20 @@ func (x *CreateCommitmentRequest) GetState() string {
 	return ""
 }
 
+func (x *CreateCommitmentRequest) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *CreateCommitmentRequest) GetPortfolioRef() string {
+	if x != nil {
+		return x.PortfolioRef
+	}
+	return ""
+}
+
 type CreateCommitmentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Commitment    *Commitment            `protobuf:"bytes,1,opt,name=commitment,proto3" json:"commitment,omitempty"`
@@ -554,7 +669,7 @@ type CreateCommitmentResponse struct {
 
 func (x *CreateCommitmentResponse) Reset() {
 	*x = CreateCommitmentResponse{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -566,7 +681,7 @@ func (x *CreateCommitmentResponse) String() string {
 func (*CreateCommitmentResponse) ProtoMessage() {}
 
 func (x *CreateCommitmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -579,7 +694,7 @@ func (x *CreateCommitmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCommitmentResponse.ProtoReflect.Descriptor instead.
 func (*CreateCommitmentResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{7}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateCommitmentResponse) GetCommitment() *Commitment {
@@ -600,7 +715,7 @@ type UpdateCommitmentStateRequest struct {
 
 func (x *UpdateCommitmentStateRequest) Reset() {
 	*x = UpdateCommitmentStateRequest{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -612,7 +727,7 @@ func (x *UpdateCommitmentStateRequest) String() string {
 func (*UpdateCommitmentStateRequest) ProtoMessage() {}
 
 func (x *UpdateCommitmentStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -625,7 +740,7 @@ func (x *UpdateCommitmentStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCommitmentStateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCommitmentStateRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{8}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateCommitmentStateRequest) GetId() string {
@@ -658,7 +773,7 @@ type UpdateCommitmentStateResponse struct {
 
 func (x *UpdateCommitmentStateResponse) Reset() {
 	*x = UpdateCommitmentStateResponse{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -670,7 +785,7 @@ func (x *UpdateCommitmentStateResponse) String() string {
 func (*UpdateCommitmentStateResponse) ProtoMessage() {}
 
 func (x *UpdateCommitmentStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -683,7 +798,7 @@ func (x *UpdateCommitmentStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCommitmentStateResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCommitmentStateResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{9}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateCommitmentStateResponse) GetCommitment() *Commitment {
@@ -708,7 +823,7 @@ type ReviseCommitmentRequest struct {
 
 func (x *ReviseCommitmentRequest) Reset() {
 	*x = ReviseCommitmentRequest{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -720,7 +835,7 @@ func (x *ReviseCommitmentRequest) String() string {
 func (*ReviseCommitmentRequest) ProtoMessage() {}
 
 func (x *ReviseCommitmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -733,7 +848,7 @@ func (x *ReviseCommitmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviseCommitmentRequest.ProtoReflect.Descriptor instead.
 func (*ReviseCommitmentRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{10}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReviseCommitmentRequest) GetId() string {
@@ -795,7 +910,7 @@ type ReviseCommitmentResponse struct {
 
 func (x *ReviseCommitmentResponse) Reset() {
 	*x = ReviseCommitmentResponse{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -807,7 +922,7 @@ func (x *ReviseCommitmentResponse) String() string {
 func (*ReviseCommitmentResponse) ProtoMessage() {}
 
 func (x *ReviseCommitmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -820,7 +935,7 @@ func (x *ReviseCommitmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviseCommitmentResponse.ProtoReflect.Descriptor instead.
 func (*ReviseCommitmentResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{11}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReviseCommitmentResponse) GetCommitment() *Commitment {
@@ -850,7 +965,7 @@ type CommitmentWorkLinks struct {
 
 func (x *CommitmentWorkLinks) Reset() {
 	*x = CommitmentWorkLinks{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -862,7 +977,7 @@ func (x *CommitmentWorkLinks) String() string {
 func (*CommitmentWorkLinks) ProtoMessage() {}
 
 func (x *CommitmentWorkLinks) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -875,7 +990,7 @@ func (x *CommitmentWorkLinks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitmentWorkLinks.ProtoReflect.Descriptor instead.
 func (*CommitmentWorkLinks) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{12}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CommitmentWorkLinks) GetCommitmentId() string {
@@ -908,7 +1023,7 @@ type GetCommitmentWorkLinksRequest struct {
 
 func (x *GetCommitmentWorkLinksRequest) Reset() {
 	*x = GetCommitmentWorkLinksRequest{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -920,7 +1035,7 @@ func (x *GetCommitmentWorkLinksRequest) String() string {
 func (*GetCommitmentWorkLinksRequest) ProtoMessage() {}
 
 func (x *GetCommitmentWorkLinksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -933,7 +1048,7 @@ func (x *GetCommitmentWorkLinksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommitmentWorkLinksRequest.ProtoReflect.Descriptor instead.
 func (*GetCommitmentWorkLinksRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{13}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetCommitmentWorkLinksRequest) GetCommitmentId() string {
@@ -952,7 +1067,7 @@ type GetCommitmentWorkLinksResponse struct {
 
 func (x *GetCommitmentWorkLinksResponse) Reset() {
 	*x = GetCommitmentWorkLinksResponse{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -964,7 +1079,7 @@ func (x *GetCommitmentWorkLinksResponse) String() string {
 func (*GetCommitmentWorkLinksResponse) ProtoMessage() {}
 
 func (x *GetCommitmentWorkLinksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -977,7 +1092,7 @@ func (x *GetCommitmentWorkLinksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommitmentWorkLinksResponse.ProtoReflect.Descriptor instead.
 func (*GetCommitmentWorkLinksResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{14}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetCommitmentWorkLinksResponse) GetLinks() *CommitmentWorkLinks {
@@ -998,7 +1113,7 @@ type ReplaceCommitmentWorkLinksRequest struct {
 
 func (x *ReplaceCommitmentWorkLinksRequest) Reset() {
 	*x = ReplaceCommitmentWorkLinksRequest{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1010,7 +1125,7 @@ func (x *ReplaceCommitmentWorkLinksRequest) String() string {
 func (*ReplaceCommitmentWorkLinksRequest) ProtoMessage() {}
 
 func (x *ReplaceCommitmentWorkLinksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1023,7 +1138,7 @@ func (x *ReplaceCommitmentWorkLinksRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ReplaceCommitmentWorkLinksRequest.ProtoReflect.Descriptor instead.
 func (*ReplaceCommitmentWorkLinksRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{15}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ReplaceCommitmentWorkLinksRequest) GetCommitmentId() string {
@@ -1056,7 +1171,7 @@ type ReplaceCommitmentWorkLinksResponse struct {
 
 func (x *ReplaceCommitmentWorkLinksResponse) Reset() {
 	*x = ReplaceCommitmentWorkLinksResponse{}
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[16]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1068,7 +1183,7 @@ func (x *ReplaceCommitmentWorkLinksResponse) String() string {
 func (*ReplaceCommitmentWorkLinksResponse) ProtoMessage() {}
 
 func (x *ReplaceCommitmentWorkLinksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[16]
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1081,7 +1196,7 @@ func (x *ReplaceCommitmentWorkLinksResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ReplaceCommitmentWorkLinksResponse.ProtoReflect.Descriptor instead.
 func (*ReplaceCommitmentWorkLinksResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{16}
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReplaceCommitmentWorkLinksResponse) GetLinks() *CommitmentWorkLinks {
@@ -1091,11 +1206,329 @@ func (x *ReplaceCommitmentWorkLinksResponse) GetLinks() *CommitmentWorkLinks {
 	return nil
 }
 
+// LinkCommitment sets the promise's goal and Portfolio ref (empty clears).
+type LinkCommitmentRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	GoalId           string                 `protobuf:"bytes,2,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	PortfolioRef     string                 `protobuf:"bytes,3,opt,name=portfolio_ref,json=portfolioRef,proto3" json:"portfolio_ref,omitempty"`
+	ExpectedRevision int64                  `protobuf:"varint,4,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *LinkCommitmentRequest) Reset() {
+	*x = LinkCommitmentRequest{}
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkCommitmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkCommitmentRequest) ProtoMessage() {}
+
+func (x *LinkCommitmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkCommitmentRequest.ProtoReflect.Descriptor instead.
+func (*LinkCommitmentRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *LinkCommitmentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LinkCommitmentRequest) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *LinkCommitmentRequest) GetPortfolioRef() string {
+	if x != nil {
+		return x.PortfolioRef
+	}
+	return ""
+}
+
+func (x *LinkCommitmentRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+type LinkCommitmentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Commitment    *Commitment            `protobuf:"bytes,1,opt,name=commitment,proto3" json:"commitment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkCommitmentResponse) Reset() {
+	*x = LinkCommitmentResponse{}
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkCommitmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkCommitmentResponse) ProtoMessage() {}
+
+func (x *LinkCommitmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkCommitmentResponse.ProtoReflect.Descriptor instead.
+func (*LinkCommitmentResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *LinkCommitmentResponse) GetCommitment() *Commitment {
+	if x != nil {
+		return x.Commitment
+	}
+	return nil
+}
+
+// ResolveUpstreamChange answers "Source changed": accept revises the promise
+// to Portfolio's date; keep records that the owner keeps their date. Both
+// accept the Portfolio facts into the local planning baseline.
+type ResolveUpstreamChangeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// accept or keep.
+	Choice           string `protobuf:"bytes,2,opt,name=choice,proto3" json:"choice,omitempty"`
+	ExpectedRevision int64  `protobuf:"varint,3,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ResolveUpstreamChangeRequest) Reset() {
+	*x = ResolveUpstreamChangeRequest{}
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveUpstreamChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveUpstreamChangeRequest) ProtoMessage() {}
+
+func (x *ResolveUpstreamChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveUpstreamChangeRequest.ProtoReflect.Descriptor instead.
+func (*ResolveUpstreamChangeRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ResolveUpstreamChangeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ResolveUpstreamChangeRequest) GetChoice() string {
+	if x != nil {
+		return x.Choice
+	}
+	return ""
+}
+
+func (x *ResolveUpstreamChangeRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+type ResolveUpstreamChangeResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Commitment *Commitment            `protobuf:"bytes,1,opt,name=commitment,proto3" json:"commitment,omitempty"`
+	// Present when choice was accept.
+	Revision      *CommitmentRevision `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveUpstreamChangeResponse) Reset() {
+	*x = ResolveUpstreamChangeResponse{}
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveUpstreamChangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveUpstreamChangeResponse) ProtoMessage() {}
+
+func (x *ResolveUpstreamChangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveUpstreamChangeResponse.ProtoReflect.Descriptor instead.
+func (*ResolveUpstreamChangeResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ResolveUpstreamChangeResponse) GetCommitment() *Commitment {
+	if x != nil {
+		return x.Commitment
+	}
+	return nil
+}
+
+func (x *ResolveUpstreamChangeResponse) GetRevision() *CommitmentRevision {
+	if x != nil {
+		return x.Revision
+	}
+	return nil
+}
+
+type ListCommitmentsForWorkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkItemId    string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCommitmentsForWorkRequest) Reset() {
+	*x = ListCommitmentsForWorkRequest{}
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCommitmentsForWorkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCommitmentsForWorkRequest) ProtoMessage() {}
+
+func (x *ListCommitmentsForWorkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCommitmentsForWorkRequest.ProtoReflect.Descriptor instead.
+func (*ListCommitmentsForWorkRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListCommitmentsForWorkRequest) GetWorkItemId() string {
+	if x != nil {
+		return x.WorkItemId
+	}
+	return ""
+}
+
+type ListCommitmentsForWorkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Commitments   []*Commitment          `protobuf:"bytes,1,rep,name=commitments,proto3" json:"commitments,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCommitmentsForWorkResponse) Reset() {
+	*x = ListCommitmentsForWorkResponse{}
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCommitmentsForWorkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCommitmentsForWorkResponse) ProtoMessage() {}
+
+func (x *ListCommitmentsForWorkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_commitments_commitments_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCommitmentsForWorkResponse.ProtoReflect.Descriptor instead.
+func (*ListCommitmentsForWorkResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListCommitmentsForWorkResponse) GetCommitments() []*Commitment {
+	if x != nil {
+		return x.Commitments
+	}
+	return nil
+}
+
 var File_personal_planner_v1_commitments_commitments_proto protoreflect.FileDescriptor
 
 const file_personal_planner_v1_commitments_commitments_proto_rawDesc = "" +
 	"\n" +
-	"1personal-planner/v1/commitments/commitments.proto\x12&vrooli.personal_planner.v1.commitments\"\x83\x04\n" +
+	"1personal-planner/v1/commitments/commitments.proto\x12&vrooli.personal_planner.v1.commitments\"\x95\x05\n" +
 	"\n" +
 	"Commitment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
@@ -1112,7 +1545,15 @@ const file_personal_planner_v1_commitments_commitments_proto_rawDesc = "" +
 	"\x15acknowledgment_status\x18\v \x01(\tR\x14acknowledgmentStatus\x125\n" +
 	"\x17created_at_unix_seconds\x18\f \x01(\x03R\x14createdAtUnixSeconds\x125\n" +
 	"\x17updated_at_unix_seconds\x18\r \x01(\x03R\x14updatedAtUnixSeconds\x12\x1a\n" +
-	"\brevision\x18\x0e \x01(\x03R\brevision\"\xe3\x02\n" +
+	"\brevision\x18\x0e \x01(\x03R\brevision\x12\x17\n" +
+	"\agoal_id\x18\x0f \x01(\tR\x06goalId\x12#\n" +
+	"\rportfolio_ref\x18\x10 \x01(\tR\fportfolioRef\x12R\n" +
+	"\bupstream\x18\x11 \x01(\v26.vrooli.personal_planner.v1.commitments.UpstreamChangeR\bupstream\"{\n" +
+	"\x0eUpstreamChange\x12#\n" +
+	"\rportfolio_ref\x18\x01 \x01(\tR\fportfolioRef\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1a\n" +
+	"\bboundary\x18\x03 \x01(\tR\bboundary\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\"\xe3\x02\n" +
 	"\x12CommitmentRevision\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rcommitment_id\x18\x02 \x01(\tR\fcommitmentId\x12+\n" +
@@ -1129,7 +1570,7 @@ const file_personal_planner_v1_commitments_commitments_proto_rawDesc = "" +
 	"\x1eListCommitmentRevisionsRequest\x12#\n" +
 	"\rcommitment_id\x18\x01 \x01(\tR\fcommitmentId\"{\n" +
 	"\x1fListCommitmentRevisionsResponse\x12X\n" +
-	"\trevisions\x18\x01 \x03(\v2:.vrooli.personal_planner.v1.commitments.CommitmentRevisionR\trevisions\"\xad\x02\n" +
+	"\trevisions\x18\x01 \x03(\v2:.vrooli.personal_planner.v1.commitments.CommitmentRevisionR\trevisions\"\xeb\x02\n" +
 	"\x17CreateCommitmentRequest\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\tR\x06result\x12,\n" +
 	"\x12definition_of_done\x18\x02 \x01(\tR\x10definitionOfDone\x12+\n" +
@@ -1138,7 +1579,10 @@ const file_personal_planner_v1_commitments_commitments_proto_rawDesc = "" +
 	"\vbeneficiary\x18\x05 \x01(\tR\vbeneficiary\x12 \n" +
 	"\vassumptions\x18\x06 \x01(\tR\vassumptions\x12)\n" +
 	"\x10scope_exclusions\x18\a \x01(\tR\x0fscopeExclusions\x12\x14\n" +
-	"\x05state\x18\b \x01(\tR\x05state\"n\n" +
+	"\x05state\x18\b \x01(\tR\x05state\x12\x17\n" +
+	"\agoal_id\x18\t \x01(\tR\x06goalId\x12#\n" +
+	"\rportfolio_ref\x18\n" +
+	" \x01(\tR\fportfolioRef\"n\n" +
 	"\x18CreateCommitmentResponse\x12R\n" +
 	"\n" +
 	"commitment\x18\x01 \x01(\v22.vrooli.personal_planner.v1.commitments.CommitmentR\n" +
@@ -1177,7 +1621,30 @@ const file_personal_planner_v1_commitments_commitments_proto_rawDesc = "" +
 	"\rwork_item_ids\x18\x02 \x03(\tR\vworkItemIds\x12+\n" +
 	"\x11expected_revision\x18\x03 \x01(\x03R\x10expectedRevision\"w\n" +
 	"\"ReplaceCommitmentWorkLinksResponse\x12Q\n" +
-	"\x05links\x18\x01 \x01(\v2;.vrooli.personal_planner.v1.commitments.CommitmentWorkLinksR\x05links2\x97\t\n" +
+	"\x05links\x18\x01 \x01(\v2;.vrooli.personal_planner.v1.commitments.CommitmentWorkLinksR\x05links\"\x92\x01\n" +
+	"\x15LinkCommitmentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\agoal_id\x18\x02 \x01(\tR\x06goalId\x12#\n" +
+	"\rportfolio_ref\x18\x03 \x01(\tR\fportfolioRef\x12+\n" +
+	"\x11expected_revision\x18\x04 \x01(\x03R\x10expectedRevision\"l\n" +
+	"\x16LinkCommitmentResponse\x12R\n" +
+	"\n" +
+	"commitment\x18\x01 \x01(\v22.vrooli.personal_planner.v1.commitments.CommitmentR\n" +
+	"commitment\"s\n" +
+	"\x1cResolveUpstreamChangeRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06choice\x18\x02 \x01(\tR\x06choice\x12+\n" +
+	"\x11expected_revision\x18\x03 \x01(\x03R\x10expectedRevision\"\xcb\x01\n" +
+	"\x1dResolveUpstreamChangeResponse\x12R\n" +
+	"\n" +
+	"commitment\x18\x01 \x01(\v22.vrooli.personal_planner.v1.commitments.CommitmentR\n" +
+	"commitment\x12V\n" +
+	"\brevision\x18\x02 \x01(\v2:.vrooli.personal_planner.v1.commitments.CommitmentRevisionR\brevision\"A\n" +
+	"\x1dListCommitmentsForWorkRequest\x12 \n" +
+	"\fwork_item_id\x18\x01 \x01(\tR\n" +
+	"workItemId\"v\n" +
+	"\x1eListCommitmentsForWorkResponse\x12T\n" +
+	"\vcommitments\x18\x01 \x03(\v22.vrooli.personal_planner.v1.commitments.CommitmentR\vcommitments2\xff\f\n" +
 	"\x12CommitmentsService\x12\x92\x01\n" +
 	"\x0fListCommitments\x12>.vrooli.personal_planner.v1.commitments.ListCommitmentsRequest\x1a?.vrooli.personal_planner.v1.commitments.ListCommitmentsResponse\x12\xaf\x01\n" +
 	"\x17ListCommitmentRevisions\x12F.vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsRequest\x1aG.vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsResponse\"\x03\x90\x02\x01\x12\x95\x01\n" +
@@ -1185,7 +1652,10 @@ const file_personal_planner_v1_commitments_commitments_proto_rawDesc = "" +
 	"\x15UpdateCommitmentState\x12D.vrooli.personal_planner.v1.commitments.UpdateCommitmentStateRequest\x1aE.vrooli.personal_planner.v1.commitments.UpdateCommitmentStateResponse\x12\x95\x01\n" +
 	"\x10ReviseCommitment\x12?.vrooli.personal_planner.v1.commitments.ReviseCommitmentRequest\x1a@.vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse\x12\xac\x01\n" +
 	"\x16GetCommitmentWorkLinks\x12E.vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksRequest\x1aF.vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksResponse\"\x03\x90\x02\x01\x12\xb3\x01\n" +
-	"\x1aReplaceCommitmentWorkLinks\x12I.vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksRequest\x1aJ.vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksResponseB_Z]github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/commitments;commitments_v1b\x06proto3"
+	"\x1aReplaceCommitmentWorkLinks\x12I.vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksRequest\x1aJ.vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksResponse\x12\x8f\x01\n" +
+	"\x0eLinkCommitment\x12=.vrooli.personal_planner.v1.commitments.LinkCommitmentRequest\x1a>.vrooli.personal_planner.v1.commitments.LinkCommitmentResponse\x12\xa4\x01\n" +
+	"\x15ResolveUpstreamChange\x12D.vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeRequest\x1aE.vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeResponse\x12\xac\x01\n" +
+	"\x16ListCommitmentsForWork\x12E.vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkRequest\x1aF.vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkResponse\"\x03\x90\x02\x01B_Z]github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/commitments;commitments_v1b\x06proto3"
 
 var (
 	file_personal_planner_v1_commitments_commitments_proto_rawDescOnce sync.Once
@@ -1199,54 +1669,72 @@ func file_personal_planner_v1_commitments_commitments_proto_rawDescGZIP() []byte
 	return file_personal_planner_v1_commitments_commitments_proto_rawDescData
 }
 
-var file_personal_planner_v1_commitments_commitments_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_personal_planner_v1_commitments_commitments_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_personal_planner_v1_commitments_commitments_proto_goTypes = []any{
 	(*Commitment)(nil),                         // 0: vrooli.personal_planner.v1.commitments.Commitment
-	(*CommitmentRevision)(nil),                 // 1: vrooli.personal_planner.v1.commitments.CommitmentRevision
-	(*ListCommitmentsRequest)(nil),             // 2: vrooli.personal_planner.v1.commitments.ListCommitmentsRequest
-	(*ListCommitmentsResponse)(nil),            // 3: vrooli.personal_planner.v1.commitments.ListCommitmentsResponse
-	(*ListCommitmentRevisionsRequest)(nil),     // 4: vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsRequest
-	(*ListCommitmentRevisionsResponse)(nil),    // 5: vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsResponse
-	(*CreateCommitmentRequest)(nil),            // 6: vrooli.personal_planner.v1.commitments.CreateCommitmentRequest
-	(*CreateCommitmentResponse)(nil),           // 7: vrooli.personal_planner.v1.commitments.CreateCommitmentResponse
-	(*UpdateCommitmentStateRequest)(nil),       // 8: vrooli.personal_planner.v1.commitments.UpdateCommitmentStateRequest
-	(*UpdateCommitmentStateResponse)(nil),      // 9: vrooli.personal_planner.v1.commitments.UpdateCommitmentStateResponse
-	(*ReviseCommitmentRequest)(nil),            // 10: vrooli.personal_planner.v1.commitments.ReviseCommitmentRequest
-	(*ReviseCommitmentResponse)(nil),           // 11: vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse
-	(*CommitmentWorkLinks)(nil),                // 12: vrooli.personal_planner.v1.commitments.CommitmentWorkLinks
-	(*GetCommitmentWorkLinksRequest)(nil),      // 13: vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksRequest
-	(*GetCommitmentWorkLinksResponse)(nil),     // 14: vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksResponse
-	(*ReplaceCommitmentWorkLinksRequest)(nil),  // 15: vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksRequest
-	(*ReplaceCommitmentWorkLinksResponse)(nil), // 16: vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksResponse
+	(*UpstreamChange)(nil),                     // 1: vrooli.personal_planner.v1.commitments.UpstreamChange
+	(*CommitmentRevision)(nil),                 // 2: vrooli.personal_planner.v1.commitments.CommitmentRevision
+	(*ListCommitmentsRequest)(nil),             // 3: vrooli.personal_planner.v1.commitments.ListCommitmentsRequest
+	(*ListCommitmentsResponse)(nil),            // 4: vrooli.personal_planner.v1.commitments.ListCommitmentsResponse
+	(*ListCommitmentRevisionsRequest)(nil),     // 5: vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsRequest
+	(*ListCommitmentRevisionsResponse)(nil),    // 6: vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsResponse
+	(*CreateCommitmentRequest)(nil),            // 7: vrooli.personal_planner.v1.commitments.CreateCommitmentRequest
+	(*CreateCommitmentResponse)(nil),           // 8: vrooli.personal_planner.v1.commitments.CreateCommitmentResponse
+	(*UpdateCommitmentStateRequest)(nil),       // 9: vrooli.personal_planner.v1.commitments.UpdateCommitmentStateRequest
+	(*UpdateCommitmentStateResponse)(nil),      // 10: vrooli.personal_planner.v1.commitments.UpdateCommitmentStateResponse
+	(*ReviseCommitmentRequest)(nil),            // 11: vrooli.personal_planner.v1.commitments.ReviseCommitmentRequest
+	(*ReviseCommitmentResponse)(nil),           // 12: vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse
+	(*CommitmentWorkLinks)(nil),                // 13: vrooli.personal_planner.v1.commitments.CommitmentWorkLinks
+	(*GetCommitmentWorkLinksRequest)(nil),      // 14: vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksRequest
+	(*GetCommitmentWorkLinksResponse)(nil),     // 15: vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksResponse
+	(*ReplaceCommitmentWorkLinksRequest)(nil),  // 16: vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksRequest
+	(*ReplaceCommitmentWorkLinksResponse)(nil), // 17: vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksResponse
+	(*LinkCommitmentRequest)(nil),              // 18: vrooli.personal_planner.v1.commitments.LinkCommitmentRequest
+	(*LinkCommitmentResponse)(nil),             // 19: vrooli.personal_planner.v1.commitments.LinkCommitmentResponse
+	(*ResolveUpstreamChangeRequest)(nil),       // 20: vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeRequest
+	(*ResolveUpstreamChangeResponse)(nil),      // 21: vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeResponse
+	(*ListCommitmentsForWorkRequest)(nil),      // 22: vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkRequest
+	(*ListCommitmentsForWorkResponse)(nil),     // 23: vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkResponse
 }
 var file_personal_planner_v1_commitments_commitments_proto_depIdxs = []int32{
-	0,  // 0: vrooli.personal_planner.v1.commitments.ListCommitmentsResponse.commitments:type_name -> vrooli.personal_planner.v1.commitments.Commitment
-	1,  // 1: vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsResponse.revisions:type_name -> vrooli.personal_planner.v1.commitments.CommitmentRevision
-	0,  // 2: vrooli.personal_planner.v1.commitments.CreateCommitmentResponse.commitment:type_name -> vrooli.personal_planner.v1.commitments.Commitment
-	0,  // 3: vrooli.personal_planner.v1.commitments.UpdateCommitmentStateResponse.commitment:type_name -> vrooli.personal_planner.v1.commitments.Commitment
-	0,  // 4: vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse.commitment:type_name -> vrooli.personal_planner.v1.commitments.Commitment
-	1,  // 5: vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse.revision:type_name -> vrooli.personal_planner.v1.commitments.CommitmentRevision
-	12, // 6: vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksResponse.links:type_name -> vrooli.personal_planner.v1.commitments.CommitmentWorkLinks
-	12, // 7: vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksResponse.links:type_name -> vrooli.personal_planner.v1.commitments.CommitmentWorkLinks
-	2,  // 8: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitments:input_type -> vrooli.personal_planner.v1.commitments.ListCommitmentsRequest
-	4,  // 9: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentRevisions:input_type -> vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsRequest
-	6,  // 10: vrooli.personal_planner.v1.commitments.CommitmentsService.CreateCommitment:input_type -> vrooli.personal_planner.v1.commitments.CreateCommitmentRequest
-	8,  // 11: vrooli.personal_planner.v1.commitments.CommitmentsService.UpdateCommitmentState:input_type -> vrooli.personal_planner.v1.commitments.UpdateCommitmentStateRequest
-	10, // 12: vrooli.personal_planner.v1.commitments.CommitmentsService.ReviseCommitment:input_type -> vrooli.personal_planner.v1.commitments.ReviseCommitmentRequest
-	13, // 13: vrooli.personal_planner.v1.commitments.CommitmentsService.GetCommitmentWorkLinks:input_type -> vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksRequest
-	15, // 14: vrooli.personal_planner.v1.commitments.CommitmentsService.ReplaceCommitmentWorkLinks:input_type -> vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksRequest
-	3,  // 15: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitments:output_type -> vrooli.personal_planner.v1.commitments.ListCommitmentsResponse
-	5,  // 16: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentRevisions:output_type -> vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsResponse
-	7,  // 17: vrooli.personal_planner.v1.commitments.CommitmentsService.CreateCommitment:output_type -> vrooli.personal_planner.v1.commitments.CreateCommitmentResponse
-	9,  // 18: vrooli.personal_planner.v1.commitments.CommitmentsService.UpdateCommitmentState:output_type -> vrooli.personal_planner.v1.commitments.UpdateCommitmentStateResponse
-	11, // 19: vrooli.personal_planner.v1.commitments.CommitmentsService.ReviseCommitment:output_type -> vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse
-	14, // 20: vrooli.personal_planner.v1.commitments.CommitmentsService.GetCommitmentWorkLinks:output_type -> vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksResponse
-	16, // 21: vrooli.personal_planner.v1.commitments.CommitmentsService.ReplaceCommitmentWorkLinks:output_type -> vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksResponse
-	15, // [15:22] is the sub-list for method output_type
-	8,  // [8:15] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	1,  // 0: vrooli.personal_planner.v1.commitments.Commitment.upstream:type_name -> vrooli.personal_planner.v1.commitments.UpstreamChange
+	0,  // 1: vrooli.personal_planner.v1.commitments.ListCommitmentsResponse.commitments:type_name -> vrooli.personal_planner.v1.commitments.Commitment
+	2,  // 2: vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsResponse.revisions:type_name -> vrooli.personal_planner.v1.commitments.CommitmentRevision
+	0,  // 3: vrooli.personal_planner.v1.commitments.CreateCommitmentResponse.commitment:type_name -> vrooli.personal_planner.v1.commitments.Commitment
+	0,  // 4: vrooli.personal_planner.v1.commitments.UpdateCommitmentStateResponse.commitment:type_name -> vrooli.personal_planner.v1.commitments.Commitment
+	0,  // 5: vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse.commitment:type_name -> vrooli.personal_planner.v1.commitments.Commitment
+	2,  // 6: vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse.revision:type_name -> vrooli.personal_planner.v1.commitments.CommitmentRevision
+	13, // 7: vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksResponse.links:type_name -> vrooli.personal_planner.v1.commitments.CommitmentWorkLinks
+	13, // 8: vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksResponse.links:type_name -> vrooli.personal_planner.v1.commitments.CommitmentWorkLinks
+	0,  // 9: vrooli.personal_planner.v1.commitments.LinkCommitmentResponse.commitment:type_name -> vrooli.personal_planner.v1.commitments.Commitment
+	0,  // 10: vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeResponse.commitment:type_name -> vrooli.personal_planner.v1.commitments.Commitment
+	2,  // 11: vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeResponse.revision:type_name -> vrooli.personal_planner.v1.commitments.CommitmentRevision
+	0,  // 12: vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkResponse.commitments:type_name -> vrooli.personal_planner.v1.commitments.Commitment
+	3,  // 13: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitments:input_type -> vrooli.personal_planner.v1.commitments.ListCommitmentsRequest
+	5,  // 14: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentRevisions:input_type -> vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsRequest
+	7,  // 15: vrooli.personal_planner.v1.commitments.CommitmentsService.CreateCommitment:input_type -> vrooli.personal_planner.v1.commitments.CreateCommitmentRequest
+	9,  // 16: vrooli.personal_planner.v1.commitments.CommitmentsService.UpdateCommitmentState:input_type -> vrooli.personal_planner.v1.commitments.UpdateCommitmentStateRequest
+	11, // 17: vrooli.personal_planner.v1.commitments.CommitmentsService.ReviseCommitment:input_type -> vrooli.personal_planner.v1.commitments.ReviseCommitmentRequest
+	14, // 18: vrooli.personal_planner.v1.commitments.CommitmentsService.GetCommitmentWorkLinks:input_type -> vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksRequest
+	16, // 19: vrooli.personal_planner.v1.commitments.CommitmentsService.ReplaceCommitmentWorkLinks:input_type -> vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksRequest
+	18, // 20: vrooli.personal_planner.v1.commitments.CommitmentsService.LinkCommitment:input_type -> vrooli.personal_planner.v1.commitments.LinkCommitmentRequest
+	20, // 21: vrooli.personal_planner.v1.commitments.CommitmentsService.ResolveUpstreamChange:input_type -> vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeRequest
+	22, // 22: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentsForWork:input_type -> vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkRequest
+	4,  // 23: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitments:output_type -> vrooli.personal_planner.v1.commitments.ListCommitmentsResponse
+	6,  // 24: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentRevisions:output_type -> vrooli.personal_planner.v1.commitments.ListCommitmentRevisionsResponse
+	8,  // 25: vrooli.personal_planner.v1.commitments.CommitmentsService.CreateCommitment:output_type -> vrooli.personal_planner.v1.commitments.CreateCommitmentResponse
+	10, // 26: vrooli.personal_planner.v1.commitments.CommitmentsService.UpdateCommitmentState:output_type -> vrooli.personal_planner.v1.commitments.UpdateCommitmentStateResponse
+	12, // 27: vrooli.personal_planner.v1.commitments.CommitmentsService.ReviseCommitment:output_type -> vrooli.personal_planner.v1.commitments.ReviseCommitmentResponse
+	15, // 28: vrooli.personal_planner.v1.commitments.CommitmentsService.GetCommitmentWorkLinks:output_type -> vrooli.personal_planner.v1.commitments.GetCommitmentWorkLinksResponse
+	17, // 29: vrooli.personal_planner.v1.commitments.CommitmentsService.ReplaceCommitmentWorkLinks:output_type -> vrooli.personal_planner.v1.commitments.ReplaceCommitmentWorkLinksResponse
+	19, // 30: vrooli.personal_planner.v1.commitments.CommitmentsService.LinkCommitment:output_type -> vrooli.personal_planner.v1.commitments.LinkCommitmentResponse
+	21, // 31: vrooli.personal_planner.v1.commitments.CommitmentsService.ResolveUpstreamChange:output_type -> vrooli.personal_planner.v1.commitments.ResolveUpstreamChangeResponse
+	23, // 32: vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentsForWork:output_type -> vrooli.personal_planner.v1.commitments.ListCommitmentsForWorkResponse
+	23, // [23:33] is the sub-list for method output_type
+	13, // [13:23] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_personal_planner_v1_commitments_commitments_proto_init() }
@@ -1260,7 +1748,7 @@ func file_personal_planner_v1_commitments_commitments_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_personal_planner_v1_commitments_commitments_proto_rawDesc), len(file_personal_planner_v1_commitments_commitments_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

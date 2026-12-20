@@ -299,6 +299,54 @@ message Document {
   // documents without knowing an identifier they were never told.
   string created_at = 14;
   BookBrief book_brief = 15;
+  // assets are the supplemental figures this document carries. A document is
+  // text and presentation, not text alone: a chart drawn from figures it states,
+  // an image supplied alongside it. The document owns them so a re-render
+  // reproduces the figure instead of asking the caller to hand it back in.
+  repeated DocumentAsset assets = 16;
+}
+
+// DocumentAsset is one supplemental figure a document carries.
+message DocumentAsset {
+  // id is stable within a document. Adding an asset that repeats an id replaces
+  // the earlier one, so a corrected chart does not accumulate beside its draft.
+  string id = 1;
+  // kind selects the payload: "chart" reads chart, "image" reads content.
+  string kind = 2;
+  string caption = 3;
+  string alt = 4;
+  // source records provenance, e.g. "generated:chart" or "supplied:image", so a
+  // reader can tell a figure the document drew from one a person handed in
+  // rather than one it authored.
+  string source = 5;
+  // chart is the data a chart is drawn from. The SVG is regenerated from this
+  // spec at render time, so the spec -- not the picture -- is the durable truth.
+  DocumentChart chart = 6;
+  // content is the image bytes when kind is image (base64 on the wire). It is
+  // bounded so a document stays a document.
+  bytes content = 7;
+  // media_type names the image bytes, e.g. image/png or image/svg+xml.
+  string media_type = 8;
+  // sha256 pins the bytes so a reader can detect later drift.
+  string sha256 = 9;
+}
+
+// DocumentChart is a chart spec: a title and one or more labelled series. It is
+// deliberately data, not drawing, so the same numbers always draw the same
+// figure and a chart can be regenerated on any renderer.
+message DocumentChart {
+  string title = 1;
+  string x_label = 2;
+  string y_label = 3;
+  repeated DocumentChartSeries series = 4;
+}
+message DocumentChartSeries {
+  string label = 1;
+  repeated DocumentChartPoint points = 2;
+}
+message DocumentChartPoint {
+  string label = 1;
+  double value = 2;
 }
 
 message BookBrief {
@@ -391,6 +439,9 @@ message DocumentSummary {
   int64 total_cost_micros = 7;
   string created_at = 8;
   bool coherent = 9;
+  // asset_count is how many supplemental figures the document carries, so a
+  // listing shows a document with presentation, not text alone.
+  int32 asset_count = 10;
 }
 
 message ListDocumentsRequest {
@@ -412,6 +463,42 @@ message ResumeDocumentResponse { Document document = 1; }
 message ExportBookSourceRequest { string id = 1; }
 message ExportBookSourceResponse { ManuscriptSource source = 1; }
 
+message AddDocumentAssetRequest {
+  string document_id = 1;
+  DocumentAsset asset = 2;
+}
+message AddDocumentAssetResponse { Document document = 1; }
+message RemoveDocumentAssetRequest {
+  string document_id = 1;
+  string asset_id = 2;
+}
+message RemoveDocumentAssetResponse { Document document = 1; }
+
+message RenderDeliverableRequest {
+  string id = 1;
+  // pdf asks for a PDF beside the HTML. It is written only when a renderer is
+  // available; the response reports whether it was.
+  bool pdf = 2;
+  // title_override replaces the document title on the cover when set.
+  string title_override = 3;
+  string byline = 4;
+}
+message RenderDeliverableResponse { Deliverable deliverable = 1; }
+
+// Deliverable is a rendered document: a self-contained HTML, its Markdown, an
+// optional PDF, and the assets it embedded, all under the scenario's declared
+// deliverables storage. It names the bytes a reader should open.
+message Deliverable {
+  string deliverable_id = 1;
+  string title = 2;
+  int32 words = 3;
+  string html = 4;
+  string markdown = 5;
+  string pdf = 6;
+  repeated string assets = 7;
+  string created_at = 8;
+}
+
 message ConformanceRequest { string style_key = 1; string text = 2; }
 message ConformanceResponse { google.protobuf.Struct report = 1; }
 
@@ -431,5 +518,8 @@ service ProseStudioService {
   rpc AssembleDocument(AssembleDocumentRequest) returns (AssembleDocumentResponse);
   rpc ResumeDocument(ResumeDocumentRequest) returns (ResumeDocumentResponse);
   rpc ExportBookSource(ExportBookSourceRequest) returns (ExportBookSourceResponse);
+  rpc AddDocumentAsset(AddDocumentAssetRequest) returns (AddDocumentAssetResponse);
+  rpc RemoveDocumentAsset(RemoveDocumentAssetRequest) returns (RemoveDocumentAssetResponse);
+  rpc RenderDeliverable(RenderDeliverableRequest) returns (RenderDeliverableResponse);
   rpc Conformance(ConformanceRequest) returns (ConformanceResponse);
 }

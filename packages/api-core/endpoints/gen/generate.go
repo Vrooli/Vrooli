@@ -42,13 +42,15 @@ import (
 	"strings"
 
 	"github.com/vrooli/api-core/endpoints"
+	"github.com/vrooli/cli-core/cliapp"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 const (
 	// endpointsSchemaRef is the $schema reference written into every
 	// scenario's endpoints.json. It is a documentation pointer (relative to
 	// the generated file), uniform across the fleet.
-	endpointsSchemaRef = "../../../../scripts/scenarios/schemas/endpoints.schema.json"
+	endpointsSchemaRef = "../../test-genie/schemas/endpoints.schema.json"
 	endpointsVersion   = "1.0.0"
 )
 
@@ -110,39 +112,11 @@ func ValidateAgainstManifest(eps []endpoints.EndpointDescriptor, manifestPath st
 	return validateCLICoverage(eps, mf)
 }
 
-// --- cli/manifest.json (minimal read-only view) ----------------------------
-
-// manifestFile is the subset of cli/manifest.json the generator needs:
-// each command's connect-rpc binding and the omitted
-// methods. Full structural/schema validation of the manifest is cli-health's
-// job (the manifestvalidation service) and the per-scenario
-// RequireProtoServiceCoverage test; here we only read what the coverage gate
-// requires.
-type manifestFile struct {
-	Groups []struct {
-		Name     string `json:"name"`
-		Commands []struct {
-			Name    string `json:"name"`
-			Binding struct {
-				Service string `json:"service"`
-				Method  string `json:"method"`
-			} `json:"binding"`
-		} `json:"commands"`
-	} `json:"groups"`
-	Omitted []struct {
-		Service string `json:"service"`
-		Method  string `json:"method"`
-	} `json:"omitted"`
-}
-
-type binding struct {
-	group   string
-	command string
-}
-
+// Read the same command paths the CLI publishes, including flat and nested
+// groups. Structural validation belongs to CLI Health.
 type manifestView struct {
-	bindings map[string]binding  // "Service/Method" -> group+command
-	omitted  map[string]struct{} // "Service/Method"
+	bindings map[string]string
+	omitted  map[string]struct{}
 }
 
 func loadManifest(path string) (manifestView, error) {
@@ -150,31 +124,29 @@ func loadManifest(path string) (manifestView, error) {
 	if err != nil {
 		return manifestView{}, err
 	}
-	var mf manifestFile
+	var mf cliapp.Manifest
 	if err := json.Unmarshal(data, &mf); err != nil {
 		return manifestView{}, fmt.Errorf("parse: %w", err)
 	}
-	v := manifestView{
-		bindings: make(map[string]binding),
-		omitted:  make(map[string]struct{}),
-	}
-	for _, g := range mf.Groups {
-		for _, c := range g.Commands {
-			if c.Binding.Service == "" || c.Binding.Method == "" {
-				continue
-			}
-			key := c.Binding.Service + "/" + c.Binding.Method
-			if _, dup := v.bindings[key]; dup {
-				return manifestView{}, fmt.Errorf("duplicate binding %s in cli manifest", key)
-			}
-			v.bindings[key] = binding{group: g.Name, command: c.Name}
+	v := manifestView{bindings: make(map[string]string), omitted: make(map[string]struct{})}
+	mf.WalkCommands(func(path string, cmd cliapp.ManifestCommand) {
+		if err != nil || cmd.Binding.Service == "" || cmd.Binding.Method == "" {
+			return
 		}
+		key := cmd.Binding.Service + "/" + cmd.Binding.Method
+		if prior, ok := v.bindings[key]; ok {
+			err = fmt.Errorf("duplicate binding %s in cli manifest at %q and %q", key, prior, path)
+			return
+		}
+		v.bindings[key] = path
+	})
+	if err != nil {
+		return manifestView{}, err
 	}
 	for _, o := range mf.Omitted {
-		if o.Service == "" || o.Method == "" {
-			continue
+		if o.Service != "" && o.Method != "" {
+			v.omitted[o.Service+"/"+o.Method] = struct{}{}
 		}
-		v.omitted[o.Service+"/"+o.Method] = struct{}{}
 	}
 	return v, nil
 }
@@ -191,45 +163,28 @@ func loadManifest(path string) (manifestView, error) {
 //     hand-appended commands, etc.). An unbound, un-omitted Connect endpoint
 //     is drift: the manifest neither binds nor justifies it.
 //
-// REST endpoints (non-/vrooli. paths) are handled by validateTransport; their
+// REST endpoints are handled by validateTransport; their
 // CLI form is not a connect-rpc binding the manifest can express.
 func validateCLICoverage(eps []endpoints.EndpointDescriptor, mf manifestView) error {
 	var violations []string
 
 	endpointKeys := make(map[string]struct{})
 	for _, e := range eps {
-		svc, method, ok := parseProcedure(e.Path)
+		service, method, ok := parseProcedureFull(e.Path)
 		if !ok {
 			continue
 		}
-		key := svc + "/" + method
-		endpointKeys[key] = struct{}{}
-		fullKey := ""
-		if fullService, _, ok := parseProcedureFull(e.Path); ok {
-			fullKey = fullService + "/" + method
-			endpointKeys[fullKey] = struct{}{}
-		}
-
-		if _, bound := mf.bindings[key]; bound {
-			continue
-		}
-		if fullKey != "" {
-			if _, bound := mf.bindings[fullKey]; bound {
-				continue
-			}
-		}
-
-		// Not bound: must be explicitly omitted in the manifest.
-		if _, omitted := mf.omitted[key]; !omitted {
-			if fullKey != "" {
-				if _, omitted := mf.omitted[fullKey]; omitted {
-					continue
-				}
-			}
+		long := service + "/" + method
+		short := string(protoreflect.FullName(service).Name()) + "/" + method
+		endpointKeys[short] = struct{}{}
+		endpointKeys[long] = struct{}{}
+		_, skipShort := mf.omitted[short]
+		_, skipLong := mf.omitted[long]
+		if !skipShort && !skipLong && mf.bindings[short] == "" && mf.bindings[long] == "" {
 			violations = append(violations, fmt.Sprintf(
 				"endpoint %q (%s) is a Connect procedure with no binding and no omission in cli/manifest.json; "+
 					"bind it under groups[] or declare it in omitted[] with a reason",
-				e.ID, key))
+				e.ID, short))
 		}
 	}
 
@@ -239,7 +194,7 @@ func validateCLICoverage(eps []endpoints.EndpointDescriptor, mf manifestView) er
 			violations = append(violations, fmt.Sprintf(
 				"cli/manifest.json binds %s to command %q but no API endpoint exposes that method; "+
 					"remove the binding or register the endpoint",
-				key, b.group+" "+b.command))
+				key, b))
 		}
 	}
 
@@ -251,54 +206,25 @@ func validateCLICoverage(eps []endpoints.EndpointDescriptor, mf manifestView) er
 	return nil
 }
 
-// parseProcedure extracts the short service name and method from a Connect
-// procedure path. Vrooli proto services are namespaced under
-// vrooli.<scenario>.v1[.<domain>].<Service>, so the service is the last
-// dotted segment before '/' and the method follows. Returns ok=false for
-// any path that is not a "/…/…" Connect procedure (REST paths, "/health").
-func parseProcedure(path string) (service, method string, ok bool) {
-	if !strings.HasPrefix(path, "/vrooli.") {
-		return "", "", false
-	}
-	p := strings.TrimPrefix(path, "/")
-	slash := strings.IndexByte(p, '/')
-	if slash < 0 {
-		return "", "", false
-	}
-	left, method := p[:slash], p[slash+1:]
-	dot := strings.LastIndexByte(left, '.')
-	if dot < 0 || method == "" {
-		return "", "", false
-	}
-	return left[dot+1:], method, true
-}
-
-// parseProcedureFull returns the fully-qualified service name from a Connect
-// procedure path. Coverage accepts both this canonical name and the historic
-// short service alias so manifests can qualify bindings when descriptor-backed
-// consumers need an unambiguous request schema.
+// A Connect procedure is a qualified protobuf service and one method.
+// Imported packages can have their own namespace. Never classify a REST
+// path from a prefix alone.
 func parseProcedureFull(path string) (service, method string, ok bool) {
-	if !strings.HasPrefix(path, "/vrooli.") {
+	path, ok = strings.CutPrefix(path, "/")
+	if !ok {
 		return "", "", false
 	}
-	p := strings.TrimPrefix(path, "/")
-	slash := strings.IndexByte(p, '/')
-	if slash < 0 || slash == 0 || slash == len(p)-1 {
+	service, method, ok = strings.Cut(path, "/")
+	if !ok || !strings.Contains(service, ".") || !protoreflect.FullName(service).IsValid() || !protoreflect.Name(method).IsValid() {
 		return "", "", false
 	}
-	return p[:slash], p[slash+1:], true
+	return service, method, true
 }
 
-// --- transport contract ----------------------------------------------------
-
-// validateTransport enforces the proto/Connect-RPC anti-drift contract:
-// every EndpointDescriptor.Path must either be a generated Connect procedure
-// constant (which starts with "/vrooli.") or carry a RESTException declaring
-// one of the mechanically-allowed REST reasons.
 func validateTransport(eps []endpoints.EndpointDescriptor) error {
 	var violations []string
 	for _, e := range eps {
-		isConnect := strings.HasPrefix(e.Path, "/vrooli.")
+		_, _, isConnect := parseProcedureFull(e.Path)
 		hasException := e.RESTException != nil
 		switch {
 		case isConnect && hasException:
@@ -307,10 +233,10 @@ func validateTransport(eps []endpoints.EndpointDescriptor) error {
 				e.ID, e.Path))
 		case !isConnect && !hasException:
 			violations = append(violations, fmt.Sprintf(
-				"endpoint %q: Path %q is not a Connect procedure (must start with %q) and has no RESTException; "+
+				"endpoint %q: Path %q is not a Connect procedure and has no RESTException; "+
 					"either reference a generated *Procedure constant from packages/proto/gen, or tag with "+
-					"RESTException{Reason: one of multipart_upload|webhook_receiver|third_party_shape|ops_probe}",
-				e.ID, e.Path, "/vrooli."))
+					"RESTException{Reason: an allowed transport}",
+				e.ID, e.Path))
 		case !isConnect && hasException:
 			if !validRESTReason(e.RESTException.Reason) {
 				violations = append(violations, fmt.Sprintf(

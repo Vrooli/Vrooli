@@ -15,10 +15,42 @@ var HostedAccount = principalrole.NewRole(Audience, "lpbs:account.hosted-read", 
 
 const HostedAccountPath = "/api/v1/auth/hosted/device"
 
+// Hosted grant scopes share one approval protocol. The scope is part of every
+// binding, so a request approved for one scope never redeems as another.
+const (
+	// HostedScopeRead shares plan and balance for one hour. It cannot spend.
+	HostedScopeRead = "account:read"
+	// HostedScopeConnect signs the requesting machine in with an ordinary,
+	// refreshable customer session. It spends credits only through the
+	// account's own spending caps and is revocable from either side.
+	HostedScopeConnect = "account:connect"
+)
+
+// hostedConnectClients may request HostedScopeConnect. Only products that run
+// metered work on the customer's behalf belong here; a registration must also
+// list the scope before LPBS accepts it.
+var hostedConnectClients = map[string]bool{"web-console": true}
+
+// HostedScopeAllowed is the closed product policy for a hosted grant scope.
+func HostedScopeAllowed(client, scope string) bool {
+	if HostedClientName(client) == "" {
+		return false
+	}
+	switch scope {
+	case HostedScopeRead:
+		return true
+	case HostedScopeConnect:
+		return hostedConnectClients[client]
+	}
+	return false
+}
+
 // HostedRequest is a server-to-server message. Tenant and installation are
 // derived by LPBS from the authenticated caller's registration.
 type HostedRequest struct {
-	Action    string `json:"action"`
+	Action string `json:"action"`
+	// Scope selects the grant. Empty means HostedScopeRead for older clients.
+	Scope     string `json:"scope,omitempty"`
 	Principal string `json:"principal"`
 	Workspace string `json:"workspace"`
 	Challenge string `json:"challenge,omitempty"`
@@ -65,12 +97,15 @@ type HostedResponse struct {
 	RequestID string         `json:"request_id,omitempty"`
 	ExpiresAt *time.Time     `json:"expires_at,omitempty"`
 	Secret    string         `json:"secret,omitempty"`
+	// RefreshToken is returned once, to the registered server, when a
+	// HostedScopeConnect approval is consumed. It never reaches a browser.
+	RefreshToken string `json:"refresh_token,omitempty"`
 }
 
 // HostedClientName is the closed set of products allowed to request an
 // account summary. The caller must also verify the installation registration.
 var hostedClients = map[string]string{
-	"web-console":    "Web Console",
+	"web-console":    "Aquila",
 	"system-monitor": "Vega",
 	"prompt-manager": "Prompt Manager",
 }

@@ -588,7 +588,7 @@ class DocumentProvenance(_message.Message):
     def __init__(self, section_count: _Optional[int] = ..., word_count: _Optional[int] = ..., total_cost_micros: _Optional[int] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., providers: _Optional[_Iterable[str]] = ..., models: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class Document(_message.Message):
-    __slots__ = ("id", "title", "profile_key", "style_key", "outline_id", "section_ids", "status", "assembled_text", "coherence", "sections", "outline_text", "outline", "document_provenance", "created_at", "book_brief")
+    __slots__ = ("id", "title", "profile_key", "style_key", "outline_id", "section_ids", "status", "assembled_text", "coherence", "sections", "outline_text", "outline", "document_provenance", "created_at", "book_brief", "assets")
     ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     PROFILE_KEY_FIELD_NUMBER: _ClassVar[int]
@@ -604,6 +604,7 @@ class Document(_message.Message):
     DOCUMENT_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     BOOK_BRIEF_FIELD_NUMBER: _ClassVar[int]
+    ASSETS_FIELD_NUMBER: _ClassVar[int]
     id: str
     title: str
     profile_key: str
@@ -619,7 +620,58 @@ class Document(_message.Message):
     document_provenance: DocumentProvenance
     created_at: str
     book_brief: BookBrief
-    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., profile_key: _Optional[str] = ..., style_key: _Optional[str] = ..., outline_id: _Optional[str] = ..., section_ids: _Optional[_Iterable[str]] = ..., status: _Optional[str] = ..., assembled_text: _Optional[str] = ..., coherence: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., sections: _Optional[_Iterable[_Union[Section, _Mapping]]] = ..., outline_text: _Optional[str] = ..., outline: _Optional[_Iterable[_Union[OutlineSection, _Mapping]]] = ..., document_provenance: _Optional[_Union[DocumentProvenance, _Mapping]] = ..., created_at: _Optional[str] = ..., book_brief: _Optional[_Union[BookBrief, _Mapping]] = ...) -> None: ...
+    assets: _containers.RepeatedCompositeFieldContainer[DocumentAsset]
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., profile_key: _Optional[str] = ..., style_key: _Optional[str] = ..., outline_id: _Optional[str] = ..., section_ids: _Optional[_Iterable[str]] = ..., status: _Optional[str] = ..., assembled_text: _Optional[str] = ..., coherence: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., sections: _Optional[_Iterable[_Union[Section, _Mapping]]] = ..., outline_text: _Optional[str] = ..., outline: _Optional[_Iterable[_Union[OutlineSection, _Mapping]]] = ..., document_provenance: _Optional[_Union[DocumentProvenance, _Mapping]] = ..., created_at: _Optional[str] = ..., book_brief: _Optional[_Union[BookBrief, _Mapping]] = ..., assets: _Optional[_Iterable[_Union[DocumentAsset, _Mapping]]] = ...) -> None: ...
+
+class DocumentAsset(_message.Message):
+    __slots__ = ("id", "kind", "caption", "alt", "source", "chart", "content", "media_type", "sha256")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    CAPTION_FIELD_NUMBER: _ClassVar[int]
+    ALT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    CHART_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_FIELD_NUMBER: _ClassVar[int]
+    MEDIA_TYPE_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    kind: str
+    caption: str
+    alt: str
+    source: str
+    chart: DocumentChart
+    content: bytes
+    media_type: str
+    sha256: str
+    def __init__(self, id: _Optional[str] = ..., kind: _Optional[str] = ..., caption: _Optional[str] = ..., alt: _Optional[str] = ..., source: _Optional[str] = ..., chart: _Optional[_Union[DocumentChart, _Mapping]] = ..., content: _Optional[bytes] = ..., media_type: _Optional[str] = ..., sha256: _Optional[str] = ...) -> None: ...
+
+class DocumentChart(_message.Message):
+    __slots__ = ("title", "x_label", "y_label", "series")
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    X_LABEL_FIELD_NUMBER: _ClassVar[int]
+    Y_LABEL_FIELD_NUMBER: _ClassVar[int]
+    SERIES_FIELD_NUMBER: _ClassVar[int]
+    title: str
+    x_label: str
+    y_label: str
+    series: _containers.RepeatedCompositeFieldContainer[DocumentChartSeries]
+    def __init__(self, title: _Optional[str] = ..., x_label: _Optional[str] = ..., y_label: _Optional[str] = ..., series: _Optional[_Iterable[_Union[DocumentChartSeries, _Mapping]]] = ...) -> None: ...
+
+class DocumentChartSeries(_message.Message):
+    __slots__ = ("label", "points")
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    POINTS_FIELD_NUMBER: _ClassVar[int]
+    label: str
+    points: _containers.RepeatedCompositeFieldContainer[DocumentChartPoint]
+    def __init__(self, label: _Optional[str] = ..., points: _Optional[_Iterable[_Union[DocumentChartPoint, _Mapping]]] = ...) -> None: ...
+
+class DocumentChartPoint(_message.Message):
+    __slots__ = ("label", "value")
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    label: str
+    value: float
+    def __init__(self, label: _Optional[str] = ..., value: _Optional[float] = ...) -> None: ...
 
 class BookBrief(_message.Message):
     __slots__ = ("schema_version", "title", "creative_direction", "audience", "reader_promise", "structure", "chapter_intent", "front_matter_intent", "back_matter_intent", "additional_direction", "production_metadata", "evidence_boundary", "cpu_only")
@@ -768,7 +820,7 @@ class ManuscriptSource(_message.Message):
     def __init__(self, schema_version: _Optional[str] = ..., source_kind: _Optional[str] = ..., title: _Optional[str] = ..., brief: _Optional[_Union[BookBrief, _Mapping]] = ..., chapters: _Optional[_Iterable[_Union[ManuscriptPart, _Mapping]]] = ..., plain_text: _Optional[str] = ..., front_matter_intent: _Optional[_Iterable[str]] = ..., back_matter_intent: _Optional[_Iterable[str]] = ..., production_metadata: _Optional[_Union[BookProductionMetadata, _Mapping]] = ..., front_matter: _Optional[_Iterable[_Union[ManuscriptPart, _Mapping]]] = ..., back_matter: _Optional[_Iterable[_Union[ManuscriptPart, _Mapping]]] = ..., reading_order: _Optional[_Iterable[_Union[ManuscriptPart, _Mapping]]] = ...) -> None: ...
 
 class DocumentSummary(_message.Message):
-    __slots__ = ("id", "title", "profile_key", "status", "word_count", "section_count", "total_cost_micros", "created_at", "coherent")
+    __slots__ = ("id", "title", "profile_key", "status", "word_count", "section_count", "total_cost_micros", "created_at", "coherent", "asset_count")
     ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     PROFILE_KEY_FIELD_NUMBER: _ClassVar[int]
@@ -778,6 +830,7 @@ class DocumentSummary(_message.Message):
     TOTAL_COST_MICROS_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     COHERENT_FIELD_NUMBER: _ClassVar[int]
+    ASSET_COUNT_FIELD_NUMBER: _ClassVar[int]
     id: str
     title: str
     profile_key: str
@@ -787,7 +840,8 @@ class DocumentSummary(_message.Message):
     total_cost_micros: int
     created_at: str
     coherent: bool
-    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., profile_key: _Optional[str] = ..., status: _Optional[str] = ..., word_count: _Optional[int] = ..., section_count: _Optional[int] = ..., total_cost_micros: _Optional[int] = ..., created_at: _Optional[str] = ..., coherent: _Optional[bool] = ...) -> None: ...
+    asset_count: int
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., profile_key: _Optional[str] = ..., status: _Optional[str] = ..., word_count: _Optional[int] = ..., section_count: _Optional[int] = ..., total_cost_micros: _Optional[int] = ..., created_at: _Optional[str] = ..., coherent: _Optional[bool] = ..., asset_count: _Optional[int] = ...) -> None: ...
 
 class ListDocumentsRequest(_message.Message):
     __slots__ = ("limit", "status")
@@ -864,6 +918,72 @@ class ExportBookSourceResponse(_message.Message):
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     source: ManuscriptSource
     def __init__(self, source: _Optional[_Union[ManuscriptSource, _Mapping]] = ...) -> None: ...
+
+class AddDocumentAssetRequest(_message.Message):
+    __slots__ = ("document_id", "asset")
+    DOCUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    ASSET_FIELD_NUMBER: _ClassVar[int]
+    document_id: str
+    asset: DocumentAsset
+    def __init__(self, document_id: _Optional[str] = ..., asset: _Optional[_Union[DocumentAsset, _Mapping]] = ...) -> None: ...
+
+class AddDocumentAssetResponse(_message.Message):
+    __slots__ = ("document",)
+    DOCUMENT_FIELD_NUMBER: _ClassVar[int]
+    document: Document
+    def __init__(self, document: _Optional[_Union[Document, _Mapping]] = ...) -> None: ...
+
+class RemoveDocumentAssetRequest(_message.Message):
+    __slots__ = ("document_id", "asset_id")
+    DOCUMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    ASSET_ID_FIELD_NUMBER: _ClassVar[int]
+    document_id: str
+    asset_id: str
+    def __init__(self, document_id: _Optional[str] = ..., asset_id: _Optional[str] = ...) -> None: ...
+
+class RemoveDocumentAssetResponse(_message.Message):
+    __slots__ = ("document",)
+    DOCUMENT_FIELD_NUMBER: _ClassVar[int]
+    document: Document
+    def __init__(self, document: _Optional[_Union[Document, _Mapping]] = ...) -> None: ...
+
+class RenderDeliverableRequest(_message.Message):
+    __slots__ = ("id", "pdf", "title_override", "byline")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    PDF_FIELD_NUMBER: _ClassVar[int]
+    TITLE_OVERRIDE_FIELD_NUMBER: _ClassVar[int]
+    BYLINE_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    pdf: bool
+    title_override: str
+    byline: str
+    def __init__(self, id: _Optional[str] = ..., pdf: _Optional[bool] = ..., title_override: _Optional[str] = ..., byline: _Optional[str] = ...) -> None: ...
+
+class RenderDeliverableResponse(_message.Message):
+    __slots__ = ("deliverable",)
+    DELIVERABLE_FIELD_NUMBER: _ClassVar[int]
+    deliverable: Deliverable
+    def __init__(self, deliverable: _Optional[_Union[Deliverable, _Mapping]] = ...) -> None: ...
+
+class Deliverable(_message.Message):
+    __slots__ = ("deliverable_id", "title", "words", "html", "markdown", "pdf", "assets", "created_at")
+    DELIVERABLE_ID_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    WORDS_FIELD_NUMBER: _ClassVar[int]
+    HTML_FIELD_NUMBER: _ClassVar[int]
+    MARKDOWN_FIELD_NUMBER: _ClassVar[int]
+    PDF_FIELD_NUMBER: _ClassVar[int]
+    ASSETS_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    deliverable_id: str
+    title: str
+    words: int
+    html: str
+    markdown: str
+    pdf: str
+    assets: _containers.RepeatedScalarFieldContainer[str]
+    created_at: str
+    def __init__(self, deliverable_id: _Optional[str] = ..., title: _Optional[str] = ..., words: _Optional[int] = ..., html: _Optional[str] = ..., markdown: _Optional[str] = ..., pdf: _Optional[str] = ..., assets: _Optional[_Iterable[str]] = ..., created_at: _Optional[str] = ...) -> None: ...
 
 class ConformanceRequest(_message.Message):
     __slots__ = ("style_key", "text")

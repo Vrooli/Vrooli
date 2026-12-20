@@ -29,24 +29,18 @@ func (c ResourceStatusChecker) Check(ctx context.Context) (Status, string) {
 	return ScenarioStatusChecker{Scenario: resource, Resolve: c.Resolve, Client: c.Client}.Check(ctx)
 }
 
-// FindServiceManifest uses the canonical scenario directory supplied by the
-// lifecycle owner for retained releases. Source and standalone launches locate
-// their manifest by walking up from the working directory.
+// FindServiceManifest uses the deployment's read-only manifest. Only an
+// ordinary source launch may walk up the current working directory.
 func FindServiceManifest() (string, error) {
 	if os.Getenv("VROOLI_RUNTIME_RELEASE_ID") != "" {
-		source := os.Getenv("SCENARIO_PATH")
-		if !filepath.IsAbs(source) {
-			return "", fmt.Errorf("retained capability registry requires an absolute SCENARIO_PATH")
+		return installedManifest(os.Getenv("SCENARIO_PATH"))
+	}
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		root, owner := os.Getenv("VROOLI_RESOURCE_ROOT"), os.Getenv("VROOLI_SCENARIO")
+		if !filepath.IsAbs(root) || !filepath.IsLocal(owner) || owner == "." || strings.ContainsAny(owner, `/\:`) {
+			return "", fmt.Errorf("desktop capability registry requires an absolute catalog and scenario identity")
 		}
-		path := filepath.Join(source, ".vrooli", "service.json")
-		info, err := os.Stat(path)
-		if err != nil {
-			return "", fmt.Errorf("find retained scenario service manifest: %w", err)
-		}
-		if !info.Mode().IsRegular() {
-			return "", fmt.Errorf("retained scenario service manifest %s is not a file", path)
-		}
-		return path, nil
+		return installedManifest(filepath.Join(root, "scenarios", owner))
 	}
 	wd, err := os.Getwd()
 	if err != nil {
@@ -63,4 +57,19 @@ func FindServiceManifest() (string, error) {
 		}
 	}
 	return "", fmt.Errorf(".vrooli/service.json not found above %s", wd)
+}
+
+func installedManifest(root string) (string, error) {
+	if !filepath.IsAbs(root) {
+		return "", fmt.Errorf("installed capability registry requires an absolute scenario directory")
+	}
+	path := filepath.Join(root, ".vrooli", "service.json")
+	info, err := os.Lstat(path)
+	if err != nil {
+		return "", fmt.Errorf("find installed scenario service manifest: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("installed scenario service manifest %s is not a regular file", path)
+	}
+	return path, nil
 }

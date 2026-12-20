@@ -120,8 +120,22 @@ type Goal struct {
 	Measure              *GoalMeasure           `protobuf:"bytes,11,opt,name=measure,proto3" json:"measure,omitempty"`
 	TargetDate           string                 `protobuf:"bytes,12,opt,name=target_date,json=targetDate,proto3" json:"target_date,omitempty"`
 	ProgressState        string                 `protobuf:"bytes,13,opt,name=progress_state,json=progressState,proto3" json:"progress_state,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Planned pace for goal-linked work, in minutes a week; 0 when unset.
+	PaceMinutesPerWeek int64 `protobuf:"varint,14,opt,name=pace_minutes_per_week,json=paceMinutesPerWeek,proto3" json:"pace_minutes_per_week,omitempty"`
+	// Theme colour token for the goal (for example "src-tasks"); ” uses the default.
+	ColorToken string `protobuf:"bytes,15,opt,name=color_token,json=colorToken,proto3" json:"color_token,omitempty"`
+	// progress_method "hours": effective actual minutes recorded on goal-linked
+	// work, and the sum of that work's original estimates.
+	DoneMinutes   int64  `protobuf:"varint,16,opt,name=done_minutes,json=doneMinutes,proto3" json:"done_minutes,omitempty"`
+	TotalMinutes  int64  `protobuf:"varint,17,opt,name=total_minutes,json=totalMinutes,proto3" json:"total_minutes,omitempty"`
+	CompletedDate string `protobuf:"bytes,18,opt,name=completed_date,json=completedDate,proto3" json:"completed_date,omitempty"`
+	// Finished goals with a target: completed_date minus target_date in days
+	// (negative = early, positive = late).
+	FinishVarianceDays *int64 `protobuf:"varint,19,opt,name=finish_variance_days,json=finishVarianceDays,proto3,oneof" json:"finish_variance_days,omitempty"`
+	// What the owner learned, recorded when the goal was finished.
+	Lesson        string `protobuf:"bytes,20,opt,name=lesson,proto3" json:"lesson,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Goal) Reset() {
@@ -245,6 +259,464 @@ func (x *Goal) GetProgressState() string {
 	return ""
 }
 
+func (x *Goal) GetPaceMinutesPerWeek() int64 {
+	if x != nil {
+		return x.PaceMinutesPerWeek
+	}
+	return 0
+}
+
+func (x *Goal) GetColorToken() string {
+	if x != nil {
+		return x.ColorToken
+	}
+	return ""
+}
+
+func (x *Goal) GetDoneMinutes() int64 {
+	if x != nil {
+		return x.DoneMinutes
+	}
+	return 0
+}
+
+func (x *Goal) GetTotalMinutes() int64 {
+	if x != nil {
+		return x.TotalMinutes
+	}
+	return 0
+}
+
+func (x *Goal) GetCompletedDate() string {
+	if x != nil {
+		return x.CompletedDate
+	}
+	return ""
+}
+
+func (x *Goal) GetFinishVarianceDays() int64 {
+	if x != nil && x.FinishVarianceDays != nil {
+		return *x.FinishVarianceDays
+	}
+	return 0
+}
+
+func (x *Goal) GetLesson() string {
+	if x != nil {
+		return x.Lesson
+	}
+	return ""
+}
+
+// GoalOutlook is the server's landing forecast for one goal. Clients render
+// these figures and never recompute them.
+type GoalOutlook struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	GoalId string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	// hours (remaining linked work at a weekly pace), milestones (milestone
+	// completion rate), or none (no basis for a date).
+	Basis string `protobuf:"bytes,2,opt,name=basis,proto3" json:"basis,omitempty"`
+	// on_track, at_risk, no_target, unknown, or finished.
+	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// The pace this outlook assumes (the stored pace unless previewing).
+	PaceMinutesPerWeek int64 `protobuf:"varint,4,opt,name=pace_minutes_per_week,json=paceMinutesPerWeek,proto3" json:"pace_minutes_per_week,omitempty"`
+	RemainingMinutes   int64 `protobuf:"varint,5,opt,name=remaining_minutes,json=remainingMinutes,proto3" json:"remaining_minutes,omitempty"`
+	// Open linked work with no estimate; its effort is outside the dates.
+	UnestimatedWorkCount int64 `protobuf:"varint,6,opt,name=unestimated_work_count,json=unestimatedWorkCount,proto3" json:"unestimated_work_count,omitempty"`
+	// Weeks of work left at the pace, to one decimal place.
+	WeeksRemaining float64 `protobuf:"fixed64,7,opt,name=weeks_remaining,json=weeksRemaining,proto3" json:"weeks_remaining,omitempty"`
+	LikelyFinish   string  `protobuf:"bytes,8,opt,name=likely_finish,json=likelyFinish,proto3" json:"likely_finish,omitempty"`
+	// The finish if weeks deliver only cautious_pace_basis_points of the pace.
+	CautiousFinish string `protobuf:"bytes,9,opt,name=cautious_finish,json=cautiousFinish,proto3" json:"cautious_finish,omitempty"`
+	TargetDate     string `protobuf:"bytes,10,opt,name=target_date,json=targetDate,proto3" json:"target_date,omitempty"`
+	// target_date minus likely_finish in days (positive = early, negative = late).
+	DaysEarly               int64 `protobuf:"varint,11,opt,name=days_early,json=daysEarly,proto3" json:"days_early,omitempty"`
+	CautiousAfterTarget     bool  `protobuf:"varint,12,opt,name=cautious_after_target,json=cautiousAfterTarget,proto3" json:"cautious_after_target,omitempty"`
+	CautiousPaceBasisPoints int64 `protobuf:"varint,13,opt,name=cautious_pace_basis_points,json=cautiousPaceBasisPoints,proto3" json:"cautious_pace_basis_points,omitempty"`
+	// Effective actual minutes on linked work this workspace week.
+	WeekMinutes         int64  `protobuf:"varint,14,opt,name=week_minutes,json=weekMinutes,proto3" json:"week_minutes,omitempty"`
+	WeekFinishedCount   int64  `protobuf:"varint,15,opt,name=week_finished_count,json=weekFinishedCount,proto3" json:"week_finished_count,omitempty"`
+	WeekStartLocalDate  string `protobuf:"bytes,16,opt,name=week_start_local_date,json=weekStartLocalDate,proto3" json:"week_start_local_date,omitempty"`
+	RemainingMilestones int64  `protobuf:"varint,17,opt,name=remaining_milestones,json=remainingMilestones,proto3" json:"remaining_milestones,omitempty"`
+	// Why the likely finish moved, newest first (GetGoalOutlook only).
+	Moves []*GoalOutlookMove `protobuf:"bytes,18,rep,name=moves,proto3" json:"moves,omitempty"`
+	// The local date the outlook was computed for.
+	AsOfLocalDate string `protobuf:"bytes,19,opt,name=as_of_local_date,json=asOfLocalDate,proto3" json:"as_of_local_date,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GoalOutlook) Reset() {
+	*x = GoalOutlook{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoalOutlook) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoalOutlook) ProtoMessage() {}
+
+func (x *GoalOutlook) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoalOutlook.ProtoReflect.Descriptor instead.
+func (*GoalOutlook) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GoalOutlook) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *GoalOutlook) GetBasis() string {
+	if x != nil {
+		return x.Basis
+	}
+	return ""
+}
+
+func (x *GoalOutlook) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *GoalOutlook) GetPaceMinutesPerWeek() int64 {
+	if x != nil {
+		return x.PaceMinutesPerWeek
+	}
+	return 0
+}
+
+func (x *GoalOutlook) GetRemainingMinutes() int64 {
+	if x != nil {
+		return x.RemainingMinutes
+	}
+	return 0
+}
+
+func (x *GoalOutlook) GetUnestimatedWorkCount() int64 {
+	if x != nil {
+		return x.UnestimatedWorkCount
+	}
+	return 0
+}
+
+func (x *GoalOutlook) GetWeeksRemaining() float64 {
+	if x != nil {
+		return x.WeeksRemaining
+	}
+	return 0
+}
+
+func (x *GoalOutlook) GetLikelyFinish() string {
+	if x != nil {
+		return x.LikelyFinish
+	}
+	return ""
+}
+
+func (x *GoalOutlook) GetCautiousFinish() string {
+	if x != nil {
+		return x.CautiousFinish
+	}
+	return ""
+}
+
+func (x *GoalOutlook) GetTargetDate() string {
+	if x != nil {
+		return x.TargetDate
+	}
+	return ""
+}
+
+func (x *GoalOutlook) GetDaysEarly() int64 {
+	if x != nil {
+		return x.DaysEarly
+	}
+	return 0
+}
+
+func (x *GoalOutlook) GetCautiousAfterTarget() bool {
+	if x != nil {
+		return x.CautiousAfterTarget
+	}
+	return false
+}
+
+func (x *GoalOutlook) GetCautiousPaceBasisPoints() int64 {
+	if x != nil {
+		return x.CautiousPaceBasisPoints
+	}
+	return 0
+}
+
+func (x *GoalOutlook) GetWeekMinutes() int64 {
+	if x != nil {
+		return x.WeekMinutes
+	}
+	return 0
+}
+
+func (x *GoalOutlook) GetWeekFinishedCount() int64 {
+	if x != nil {
+		return x.WeekFinishedCount
+	}
+	return 0
+}
+
+func (x *GoalOutlook) GetWeekStartLocalDate() string {
+	if x != nil {
+		return x.WeekStartLocalDate
+	}
+	return ""
+}
+
+func (x *GoalOutlook) GetRemainingMilestones() int64 {
+	if x != nil {
+		return x.RemainingMilestones
+	}
+	return 0
+}
+
+func (x *GoalOutlook) GetMoves() []*GoalOutlookMove {
+	if x != nil {
+		return x.Moves
+	}
+	return nil
+}
+
+func (x *GoalOutlook) GetAsOfLocalDate() string {
+	if x != nil {
+		return x.AsOfLocalDate
+	}
+	return ""
+}
+
+// GoalOutlookMove explains one change to a goal's landing.
+type GoalOutlookMove struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	LocalDate string                 `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	// started, pace_changed, target_moved, scope_added, estimate_changed,
+	// finished_over, finished_under, slow_week, fast_week, milestone_late,
+	// or milestone_early.
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The work item or milestone title the move is about, when any.
+	Subject string `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
+	// Signed shift of the likely finish in days (positive = later).
+	ShiftDays      float64 `protobuf:"fixed64,4,opt,name=shift_days,json=shiftDays,proto3" json:"shift_days,omitempty"`
+	PreviousFinish string  `protobuf:"bytes,5,opt,name=previous_finish,json=previousFinish,proto3" json:"previous_finish,omitempty"`
+	Finish         string  `protobuf:"bytes,6,opt,name=finish,proto3" json:"finish,omitempty"`
+	// Minutes before and after, for pace, estimate, scope and week moves.
+	PreviousMinutes int64 `protobuf:"varint,7,opt,name=previous_minutes,json=previousMinutes,proto3" json:"previous_minutes,omitempty"`
+	Minutes         int64 `protobuf:"varint,8,opt,name=minutes,proto3" json:"minutes,omitempty"`
+	// Dates before and after, for target_moved.
+	PreviousTargetDate string `protobuf:"bytes,9,opt,name=previous_target_date,json=previousTargetDate,proto3" json:"previous_target_date,omitempty"`
+	TargetDate         string `protobuf:"bytes,10,opt,name=target_date,json=targetDate,proto3" json:"target_date,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GoalOutlookMove) Reset() {
+	*x = GoalOutlookMove{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoalOutlookMove) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoalOutlookMove) ProtoMessage() {}
+
+func (x *GoalOutlookMove) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoalOutlookMove.ProtoReflect.Descriptor instead.
+func (*GoalOutlookMove) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GoalOutlookMove) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+func (x *GoalOutlookMove) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *GoalOutlookMove) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *GoalOutlookMove) GetShiftDays() float64 {
+	if x != nil {
+		return x.ShiftDays
+	}
+	return 0
+}
+
+func (x *GoalOutlookMove) GetPreviousFinish() string {
+	if x != nil {
+		return x.PreviousFinish
+	}
+	return ""
+}
+
+func (x *GoalOutlookMove) GetFinish() string {
+	if x != nil {
+		return x.Finish
+	}
+	return ""
+}
+
+func (x *GoalOutlookMove) GetPreviousMinutes() int64 {
+	if x != nil {
+		return x.PreviousMinutes
+	}
+	return 0
+}
+
+func (x *GoalOutlookMove) GetMinutes() int64 {
+	if x != nil {
+		return x.Minutes
+	}
+	return 0
+}
+
+func (x *GoalOutlookMove) GetPreviousTargetDate() string {
+	if x != nil {
+		return x.PreviousTargetDate
+	}
+	return ""
+}
+
+func (x *GoalOutlookMove) GetTargetDate() string {
+	if x != nil {
+		return x.TargetDate
+	}
+	return ""
+}
+
+type GoalTargetDateChange struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	GoalId             string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	PreviousTargetDate string                 `protobuf:"bytes,2,opt,name=previous_target_date,json=previousTargetDate,proto3" json:"previous_target_date,omitempty"`
+	TargetDate         string                 `protobuf:"bytes,3,opt,name=target_date,json=targetDate,proto3" json:"target_date,omitempty"`
+	Reason             string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	ChangedAt          string                 `protobuf:"bytes,5,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	Revision           int64                  `protobuf:"varint,6,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GoalTargetDateChange) Reset() {
+	*x = GoalTargetDateChange{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoalTargetDateChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoalTargetDateChange) ProtoMessage() {}
+
+func (x *GoalTargetDateChange) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoalTargetDateChange.ProtoReflect.Descriptor instead.
+func (*GoalTargetDateChange) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GoalTargetDateChange) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *GoalTargetDateChange) GetPreviousTargetDate() string {
+	if x != nil {
+		return x.PreviousTargetDate
+	}
+	return ""
+}
+
+func (x *GoalTargetDateChange) GetTargetDate() string {
+	if x != nil {
+		return x.TargetDate
+	}
+	return ""
+}
+
+func (x *GoalTargetDateChange) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *GoalTargetDateChange) GetChangedAt() string {
+	if x != nil {
+		return x.ChangedAt
+	}
+	return ""
+}
+
+func (x *GoalTargetDateChange) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
 type Milestone struct {
 	state                    protoimpl.MessageState `protogen:"open.v1"`
 	Id                       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -264,7 +736,7 @@ type Milestone struct {
 
 func (x *Milestone) Reset() {
 	*x = Milestone{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -276,7 +748,7 @@ func (x *Milestone) String() string {
 func (*Milestone) ProtoMessage() {}
 
 func (x *Milestone) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -289,7 +761,7 @@ func (x *Milestone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Milestone.ProtoReflect.Descriptor instead.
 func (*Milestone) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{2}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Milestone) GetId() string {
@@ -377,7 +849,7 @@ type ListGoalsRequest struct {
 
 func (x *ListGoalsRequest) Reset() {
 	*x = ListGoalsRequest{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -389,7 +861,7 @@ func (x *ListGoalsRequest) String() string {
 func (*ListGoalsRequest) ProtoMessage() {}
 
 func (x *ListGoalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -402,7 +874,7 @@ func (x *ListGoalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGoalsRequest.ProtoReflect.Descriptor instead.
 func (*ListGoalsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{3}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{6}
 }
 
 type ListGoalsResponse struct {
@@ -414,7 +886,7 @@ type ListGoalsResponse struct {
 
 func (x *ListGoalsResponse) Reset() {
 	*x = ListGoalsResponse{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +898,7 @@ func (x *ListGoalsResponse) String() string {
 func (*ListGoalsResponse) ProtoMessage() {}
 
 func (x *ListGoalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,7 +911,7 @@ func (x *ListGoalsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGoalsResponse.ProtoReflect.Descriptor instead.
 func (*ListGoalsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{4}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListGoalsResponse) GetGoals() []*Goal {
@@ -450,20 +922,22 @@ func (x *ListGoalsResponse) GetGoals() []*Goal {
 }
 
 type CreateGoalRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Title             string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	Purpose           string                 `protobuf:"bytes,2,opt,name=purpose,proto3" json:"purpose,omitempty"`
-	ProgressMethod    string                 `protobuf:"bytes,3,opt,name=progress_method,json=progressMethod,proto3" json:"progress_method,omitempty"`
-	TargetBasisPoints int64                  `protobuf:"varint,4,opt,name=target_basis_points,json=targetBasisPoints,proto3" json:"target_basis_points,omitempty"`
-	Measure           *GoalMeasure           `protobuf:"bytes,5,opt,name=measure,proto3" json:"measure,omitempty"`
-	TargetDate        string                 `protobuf:"bytes,6,opt,name=target_date,json=targetDate,proto3" json:"target_date,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Title              string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Purpose            string                 `protobuf:"bytes,2,opt,name=purpose,proto3" json:"purpose,omitempty"`
+	ProgressMethod     string                 `protobuf:"bytes,3,opt,name=progress_method,json=progressMethod,proto3" json:"progress_method,omitempty"`
+	TargetBasisPoints  int64                  `protobuf:"varint,4,opt,name=target_basis_points,json=targetBasisPoints,proto3" json:"target_basis_points,omitempty"`
+	Measure            *GoalMeasure           `protobuf:"bytes,5,opt,name=measure,proto3" json:"measure,omitempty"`
+	TargetDate         string                 `protobuf:"bytes,6,opt,name=target_date,json=targetDate,proto3" json:"target_date,omitempty"`
+	PaceMinutesPerWeek int64                  `protobuf:"varint,7,opt,name=pace_minutes_per_week,json=paceMinutesPerWeek,proto3" json:"pace_minutes_per_week,omitempty"`
+	ColorToken         string                 `protobuf:"bytes,8,opt,name=color_token,json=colorToken,proto3" json:"color_token,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CreateGoalRequest) Reset() {
 	*x = CreateGoalRequest{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -475,7 +949,7 @@ func (x *CreateGoalRequest) String() string {
 func (*CreateGoalRequest) ProtoMessage() {}
 
 func (x *CreateGoalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -488,7 +962,7 @@ func (x *CreateGoalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGoalRequest.ProtoReflect.Descriptor instead.
 func (*CreateGoalRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{5}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateGoalRequest) GetTitle() string {
@@ -533,6 +1007,20 @@ func (x *CreateGoalRequest) GetTargetDate() string {
 	return ""
 }
 
+func (x *CreateGoalRequest) GetPaceMinutesPerWeek() int64 {
+	if x != nil {
+		return x.PaceMinutesPerWeek
+	}
+	return 0
+}
+
+func (x *CreateGoalRequest) GetColorToken() string {
+	if x != nil {
+		return x.ColorToken
+	}
+	return ""
+}
+
 type CreateGoalResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Goal          *Goal                  `protobuf:"bytes,1,opt,name=goal,proto3" json:"goal,omitempty"`
@@ -542,7 +1030,7 @@ type CreateGoalResponse struct {
 
 func (x *CreateGoalResponse) Reset() {
 	*x = CreateGoalResponse{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +1042,7 @@ func (x *CreateGoalResponse) String() string {
 func (*CreateGoalResponse) ProtoMessage() {}
 
 func (x *CreateGoalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,12 +1055,623 @@ func (x *CreateGoalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGoalResponse.ProtoReflect.Descriptor instead.
 func (*CreateGoalResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{6}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CreateGoalResponse) GetGoal() *Goal {
 	if x != nil {
 		return x.Goal
+	}
+	return nil
+}
+
+// UpdateGoal changes only the fields that are set.
+type UpdateGoalRequest struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ExpectedRevision   int64                  `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	Title              *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Purpose            *string                `protobuf:"bytes,4,opt,name=purpose,proto3,oneof" json:"purpose,omitempty"`
+	PaceMinutesPerWeek *int64                 `protobuf:"varint,5,opt,name=pace_minutes_per_week,json=paceMinutesPerWeek,proto3,oneof" json:"pace_minutes_per_week,omitempty"`
+	ColorToken         *string                `protobuf:"bytes,6,opt,name=color_token,json=colorToken,proto3,oneof" json:"color_token,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *UpdateGoalRequest) Reset() {
+	*x = UpdateGoalRequest{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateGoalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateGoalRequest) ProtoMessage() {}
+
+func (x *UpdateGoalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateGoalRequest.ProtoReflect.Descriptor instead.
+func (*UpdateGoalRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *UpdateGoalRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateGoalRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *UpdateGoalRequest) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *UpdateGoalRequest) GetPurpose() string {
+	if x != nil && x.Purpose != nil {
+		return *x.Purpose
+	}
+	return ""
+}
+
+func (x *UpdateGoalRequest) GetPaceMinutesPerWeek() int64 {
+	if x != nil && x.PaceMinutesPerWeek != nil {
+		return *x.PaceMinutesPerWeek
+	}
+	return 0
+}
+
+func (x *UpdateGoalRequest) GetColorToken() string {
+	if x != nil && x.ColorToken != nil {
+		return *x.ColorToken
+	}
+	return ""
+}
+
+type UpdateGoalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Goal          *Goal                  `protobuf:"bytes,1,opt,name=goal,proto3" json:"goal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateGoalResponse) Reset() {
+	*x = UpdateGoalResponse{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateGoalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateGoalResponse) ProtoMessage() {}
+
+func (x *UpdateGoalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateGoalResponse.ProtoReflect.Descriptor instead.
+func (*UpdateGoalResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *UpdateGoalResponse) GetGoal() *Goal {
+	if x != nil {
+		return x.Goal
+	}
+	return nil
+}
+
+type CompleteGoalRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ExpectedRevision int64                  `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	Lesson           string                 `protobuf:"bytes,3,opt,name=lesson,proto3" json:"lesson,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CompleteGoalRequest) Reset() {
+	*x = CompleteGoalRequest{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteGoalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteGoalRequest) ProtoMessage() {}
+
+func (x *CompleteGoalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteGoalRequest.ProtoReflect.Descriptor instead.
+func (*CompleteGoalRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CompleteGoalRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CompleteGoalRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *CompleteGoalRequest) GetLesson() string {
+	if x != nil {
+		return x.Lesson
+	}
+	return ""
+}
+
+type CompleteGoalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Goal          *Goal                  `protobuf:"bytes,1,opt,name=goal,proto3" json:"goal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteGoalResponse) Reset() {
+	*x = CompleteGoalResponse{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteGoalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteGoalResponse) ProtoMessage() {}
+
+func (x *CompleteGoalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteGoalResponse.ProtoReflect.Descriptor instead.
+func (*CompleteGoalResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *CompleteGoalResponse) GetGoal() *Goal {
+	if x != nil {
+		return x.Goal
+	}
+	return nil
+}
+
+type SetGoalTargetDateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// YYYY-MM-DD, or empty to clear the target.
+	TargetDate       string `protobuf:"bytes,2,opt,name=target_date,json=targetDate,proto3" json:"target_date,omitempty"`
+	Reason           string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	ExpectedRevision int64  `protobuf:"varint,4,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SetGoalTargetDateRequest) Reset() {
+	*x = SetGoalTargetDateRequest{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetGoalTargetDateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetGoalTargetDateRequest) ProtoMessage() {}
+
+func (x *SetGoalTargetDateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetGoalTargetDateRequest.ProtoReflect.Descriptor instead.
+func (*SetGoalTargetDateRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SetGoalTargetDateRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetGoalTargetDateRequest) GetTargetDate() string {
+	if x != nil {
+		return x.TargetDate
+	}
+	return ""
+}
+
+func (x *SetGoalTargetDateRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SetGoalTargetDateRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+type SetGoalTargetDateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Goal          *Goal                  `protobuf:"bytes,1,opt,name=goal,proto3" json:"goal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetGoalTargetDateResponse) Reset() {
+	*x = SetGoalTargetDateResponse{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetGoalTargetDateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetGoalTargetDateResponse) ProtoMessage() {}
+
+func (x *SetGoalTargetDateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetGoalTargetDateResponse.ProtoReflect.Descriptor instead.
+func (*SetGoalTargetDateResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SetGoalTargetDateResponse) GetGoal() *Goal {
+	if x != nil {
+		return x.Goal
+	}
+	return nil
+}
+
+type ListGoalTargetDateHistoryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GoalId        string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGoalTargetDateHistoryRequest) Reset() {
+	*x = ListGoalTargetDateHistoryRequest{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGoalTargetDateHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGoalTargetDateHistoryRequest) ProtoMessage() {}
+
+func (x *ListGoalTargetDateHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGoalTargetDateHistoryRequest.ProtoReflect.Descriptor instead.
+func (*ListGoalTargetDateHistoryRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListGoalTargetDateHistoryRequest) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+type ListGoalTargetDateHistoryResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Changes       []*GoalTargetDateChange `protobuf:"bytes,1,rep,name=changes,proto3" json:"changes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGoalTargetDateHistoryResponse) Reset() {
+	*x = ListGoalTargetDateHistoryResponse{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGoalTargetDateHistoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGoalTargetDateHistoryResponse) ProtoMessage() {}
+
+func (x *ListGoalTargetDateHistoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGoalTargetDateHistoryResponse.ProtoReflect.Descriptor instead.
+func (*ListGoalTargetDateHistoryResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ListGoalTargetDateHistoryResponse) GetChanges() []*GoalTargetDateChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+type ListGoalOutlooksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGoalOutlooksRequest) Reset() {
+	*x = ListGoalOutlooksRequest{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGoalOutlooksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGoalOutlooksRequest) ProtoMessage() {}
+
+func (x *ListGoalOutlooksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGoalOutlooksRequest.ProtoReflect.Descriptor instead.
+func (*ListGoalOutlooksRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{18}
+}
+
+type ListGoalOutlooksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Outlooks      []*GoalOutlook         `protobuf:"bytes,1,rep,name=outlooks,proto3" json:"outlooks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGoalOutlooksResponse) Reset() {
+	*x = ListGoalOutlooksResponse{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGoalOutlooksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGoalOutlooksResponse) ProtoMessage() {}
+
+func (x *ListGoalOutlooksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGoalOutlooksResponse.ProtoReflect.Descriptor instead.
+func (*ListGoalOutlooksResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListGoalOutlooksResponse) GetOutlooks() []*GoalOutlook {
+	if x != nil {
+		return x.Outlooks
+	}
+	return nil
+}
+
+type GetGoalOutlookRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	GoalId string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	// Preview a different pace without saving it ("Try a different pace").
+	PaceMinutesPerWeek *int64 `protobuf:"varint,2,opt,name=pace_minutes_per_week,json=paceMinutesPerWeek,proto3,oneof" json:"pace_minutes_per_week,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GetGoalOutlookRequest) Reset() {
+	*x = GetGoalOutlookRequest{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGoalOutlookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGoalOutlookRequest) ProtoMessage() {}
+
+func (x *GetGoalOutlookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGoalOutlookRequest.ProtoReflect.Descriptor instead.
+func (*GetGoalOutlookRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetGoalOutlookRequest) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *GetGoalOutlookRequest) GetPaceMinutesPerWeek() int64 {
+	if x != nil && x.PaceMinutesPerWeek != nil {
+		return *x.PaceMinutesPerWeek
+	}
+	return 0
+}
+
+type GetGoalOutlookResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Outlook       *GoalOutlook           `protobuf:"bytes,1,opt,name=outlook,proto3" json:"outlook,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGoalOutlookResponse) Reset() {
+	*x = GetGoalOutlookResponse{}
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGoalOutlookResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGoalOutlookResponse) ProtoMessage() {}
+
+func (x *GetGoalOutlookResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGoalOutlookResponse.ProtoReflect.Descriptor instead.
+func (*GetGoalOutlookResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetGoalOutlookResponse) GetOutlook() *GoalOutlook {
+	if x != nil {
+		return x.Outlook
 	}
 	return nil
 }
@@ -588,7 +1687,7 @@ type UpdateGoalProgressRequest struct {
 
 func (x *UpdateGoalProgressRequest) Reset() {
 	*x = UpdateGoalProgressRequest{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -600,7 +1699,7 @@ func (x *UpdateGoalProgressRequest) String() string {
 func (*UpdateGoalProgressRequest) ProtoMessage() {}
 
 func (x *UpdateGoalProgressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -613,7 +1712,7 @@ func (x *UpdateGoalProgressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateGoalProgressRequest.ProtoReflect.Descriptor instead.
 func (*UpdateGoalProgressRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{7}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *UpdateGoalProgressRequest) GetId() string {
@@ -646,7 +1745,7 @@ type UpdateGoalProgressResponse struct {
 
 func (x *UpdateGoalProgressResponse) Reset() {
 	*x = UpdateGoalProgressResponse{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +1757,7 @@ func (x *UpdateGoalProgressResponse) String() string {
 func (*UpdateGoalProgressResponse) ProtoMessage() {}
 
 func (x *UpdateGoalProgressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,7 +1770,7 @@ func (x *UpdateGoalProgressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateGoalProgressResponse.ProtoReflect.Descriptor instead.
 func (*UpdateGoalProgressResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{8}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpdateGoalProgressResponse) GetGoal() *Goal {
@@ -690,7 +1789,7 @@ type ListMilestonesRequest struct {
 
 func (x *ListMilestonesRequest) Reset() {
 	*x = ListMilestonesRequest{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -702,7 +1801,7 @@ func (x *ListMilestonesRequest) String() string {
 func (*ListMilestonesRequest) ProtoMessage() {}
 
 func (x *ListMilestonesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -715,7 +1814,7 @@ func (x *ListMilestonesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMilestonesRequest.ProtoReflect.Descriptor instead.
 func (*ListMilestonesRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{9}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListMilestonesRequest) GetGoalId() string {
@@ -734,7 +1833,7 @@ type ListMilestonesResponse struct {
 
 func (x *ListMilestonesResponse) Reset() {
 	*x = ListMilestonesResponse{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -746,7 +1845,7 @@ func (x *ListMilestonesResponse) String() string {
 func (*ListMilestonesResponse) ProtoMessage() {}
 
 func (x *ListMilestonesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -759,7 +1858,7 @@ func (x *ListMilestonesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMilestonesResponse.ProtoReflect.Descriptor instead.
 func (*ListMilestonesResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{10}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListMilestonesResponse) GetMilestones() []*Milestone {
@@ -783,7 +1882,7 @@ type CreateMilestoneRequest struct {
 
 func (x *CreateMilestoneRequest) Reset() {
 	*x = CreateMilestoneRequest{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +1894,7 @@ func (x *CreateMilestoneRequest) String() string {
 func (*CreateMilestoneRequest) ProtoMessage() {}
 
 func (x *CreateMilestoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +1907,7 @@ func (x *CreateMilestoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMilestoneRequest.ProtoReflect.Descriptor instead.
 func (*CreateMilestoneRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{11}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CreateMilestoneRequest) GetGoalId() string {
@@ -862,7 +1961,7 @@ type CreateMilestoneResponse struct {
 
 func (x *CreateMilestoneResponse) Reset() {
 	*x = CreateMilestoneResponse{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -874,7 +1973,7 @@ func (x *CreateMilestoneResponse) String() string {
 func (*CreateMilestoneResponse) ProtoMessage() {}
 
 func (x *CreateMilestoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -887,7 +1986,7 @@ func (x *CreateMilestoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMilestoneResponse.ProtoReflect.Descriptor instead.
 func (*CreateMilestoneResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{12}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CreateMilestoneResponse) GetMilestone() *Milestone {
@@ -908,7 +2007,7 @@ type UpdateMilestoneStatusRequest struct {
 
 func (x *UpdateMilestoneStatusRequest) Reset() {
 	*x = UpdateMilestoneStatusRequest{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -920,7 +2019,7 @@ func (x *UpdateMilestoneStatusRequest) String() string {
 func (*UpdateMilestoneStatusRequest) ProtoMessage() {}
 
 func (x *UpdateMilestoneStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -933,7 +2032,7 @@ func (x *UpdateMilestoneStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMilestoneStatusRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMilestoneStatusRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{13}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *UpdateMilestoneStatusRequest) GetId() string {
@@ -966,7 +2065,7 @@ type UpdateMilestoneStatusResponse struct {
 
 func (x *UpdateMilestoneStatusResponse) Reset() {
 	*x = UpdateMilestoneStatusResponse{}
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -978,7 +2077,7 @@ func (x *UpdateMilestoneStatusResponse) String() string {
 func (*UpdateMilestoneStatusResponse) ProtoMessage() {}
 
 func (x *UpdateMilestoneStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_goals_goals_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -991,7 +2090,7 @@ func (x *UpdateMilestoneStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMilestoneStatusResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMilestoneStatusResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{14}
+	return file_personal_planner_v1_goals_goals_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateMilestoneStatusResponse) GetMilestone() *Milestone {
@@ -1014,7 +2113,7 @@ const file_personal_planner_v1_goals_goals_proto_rawDesc = "" +
 	"\n" +
 	"recurrence\x18\x05 \x01(\tR\n" +
 	"recurrence\x12\x16\n" +
-	"\x06period\x18\x06 \x01(\tR\x06period\"\xa5\x04\n" +
+	"\x06period\x18\x06 \x01(\tR\x06period\"\xd0\x06\n" +
 	"\x04Goal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -1030,8 +2129,64 @@ const file_personal_planner_v1_goals_goals_proto_rawDesc = "" +
 	"\ameasure\x18\v \x01(\v2-.vrooli.personal_planner.v1.goals.GoalMeasureR\ameasure\x12\x1f\n" +
 	"\vtarget_date\x18\f \x01(\tR\n" +
 	"targetDate\x12%\n" +
-	"\x0eprogress_state\x18\r \x01(\tR\rprogressStateB\x18\n" +
-	"\x16_progress_basis_points\"\x90\x03\n" +
+	"\x0eprogress_state\x18\r \x01(\tR\rprogressState\x121\n" +
+	"\x15pace_minutes_per_week\x18\x0e \x01(\x03R\x12paceMinutesPerWeek\x12\x1f\n" +
+	"\vcolor_token\x18\x0f \x01(\tR\n" +
+	"colorToken\x12!\n" +
+	"\fdone_minutes\x18\x10 \x01(\x03R\vdoneMinutes\x12#\n" +
+	"\rtotal_minutes\x18\x11 \x01(\x03R\ftotalMinutes\x12%\n" +
+	"\x0ecompleted_date\x18\x12 \x01(\tR\rcompletedDate\x125\n" +
+	"\x14finish_variance_days\x18\x13 \x01(\x03H\x01R\x12finishVarianceDays\x88\x01\x01\x12\x16\n" +
+	"\x06lesson\x18\x14 \x01(\tR\x06lessonB\x18\n" +
+	"\x16_progress_basis_pointsB\x17\n" +
+	"\x15_finish_variance_days\"\xbb\x06\n" +
+	"\vGoalOutlook\x12\x17\n" +
+	"\agoal_id\x18\x01 \x01(\tR\x06goalId\x12\x14\n" +
+	"\x05basis\x18\x02 \x01(\tR\x05basis\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x121\n" +
+	"\x15pace_minutes_per_week\x18\x04 \x01(\x03R\x12paceMinutesPerWeek\x12+\n" +
+	"\x11remaining_minutes\x18\x05 \x01(\x03R\x10remainingMinutes\x124\n" +
+	"\x16unestimated_work_count\x18\x06 \x01(\x03R\x14unestimatedWorkCount\x12'\n" +
+	"\x0fweeks_remaining\x18\a \x01(\x01R\x0eweeksRemaining\x12#\n" +
+	"\rlikely_finish\x18\b \x01(\tR\flikelyFinish\x12'\n" +
+	"\x0fcautious_finish\x18\t \x01(\tR\x0ecautiousFinish\x12\x1f\n" +
+	"\vtarget_date\x18\n" +
+	" \x01(\tR\n" +
+	"targetDate\x12\x1d\n" +
+	"\n" +
+	"days_early\x18\v \x01(\x03R\tdaysEarly\x122\n" +
+	"\x15cautious_after_target\x18\f \x01(\bR\x13cautiousAfterTarget\x12;\n" +
+	"\x1acautious_pace_basis_points\x18\r \x01(\x03R\x17cautiousPaceBasisPoints\x12!\n" +
+	"\fweek_minutes\x18\x0e \x01(\x03R\vweekMinutes\x12.\n" +
+	"\x13week_finished_count\x18\x0f \x01(\x03R\x11weekFinishedCount\x121\n" +
+	"\x15week_start_local_date\x18\x10 \x01(\tR\x12weekStartLocalDate\x121\n" +
+	"\x14remaining_milestones\x18\x11 \x01(\x03R\x13remainingMilestones\x12G\n" +
+	"\x05moves\x18\x12 \x03(\v21.vrooli.personal_planner.v1.goals.GoalOutlookMoveR\x05moves\x12'\n" +
+	"\x10as_of_local_date\x18\x13 \x01(\tR\rasOfLocalDate\"\xda\x02\n" +
+	"\x0fGoalOutlookMove\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x18\n" +
+	"\asubject\x18\x03 \x01(\tR\asubject\x12\x1d\n" +
+	"\n" +
+	"shift_days\x18\x04 \x01(\x01R\tshiftDays\x12'\n" +
+	"\x0fprevious_finish\x18\x05 \x01(\tR\x0epreviousFinish\x12\x16\n" +
+	"\x06finish\x18\x06 \x01(\tR\x06finish\x12)\n" +
+	"\x10previous_minutes\x18\a \x01(\x03R\x0fpreviousMinutes\x12\x18\n" +
+	"\aminutes\x18\b \x01(\x03R\aminutes\x120\n" +
+	"\x14previous_target_date\x18\t \x01(\tR\x12previousTargetDate\x12\x1f\n" +
+	"\vtarget_date\x18\n" +
+	" \x01(\tR\n" +
+	"targetDate\"\xd5\x01\n" +
+	"\x14GoalTargetDateChange\x12\x17\n" +
+	"\agoal_id\x18\x01 \x01(\tR\x06goalId\x120\n" +
+	"\x14previous_target_date\x18\x02 \x01(\tR\x12previousTargetDate\x12\x1f\n" +
+	"\vtarget_date\x18\x03 \x01(\tR\n" +
+	"targetDate\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x1d\n" +
+	"\n" +
+	"changed_at\x18\x05 \x01(\tR\tchangedAt\x12\x1a\n" +
+	"\brevision\x18\x06 \x01(\x03R\brevision\"\x90\x03\n" +
 	"\tMilestone\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\agoal_id\x18\x02 \x01(\tR\x06goalId\x12\x14\n" +
@@ -1047,7 +2202,7 @@ const file_personal_planner_v1_goals_goals_proto_rawDesc = "" +
 	"\x1aprerequisite_milestone_ids\x18\v \x03(\tR\x18prerequisiteMilestoneIds\"\x12\n" +
 	"\x10ListGoalsRequest\"Q\n" +
 	"\x11ListGoalsResponse\x12<\n" +
-	"\x05goals\x18\x01 \x03(\v2&.vrooli.personal_planner.v1.goals.GoalR\x05goals\"\x86\x02\n" +
+	"\x05goals\x18\x01 \x03(\v2&.vrooli.personal_planner.v1.goals.GoalR\x05goals\"\xda\x02\n" +
 	"\x11CreateGoalRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
 	"\apurpose\x18\x02 \x01(\tR\apurpose\x12'\n" +
@@ -1055,9 +2210,54 @@ const file_personal_planner_v1_goals_goals_proto_rawDesc = "" +
 	"\x13target_basis_points\x18\x04 \x01(\x03R\x11targetBasisPoints\x12G\n" +
 	"\ameasure\x18\x05 \x01(\v2-.vrooli.personal_planner.v1.goals.GoalMeasureR\ameasure\x12\x1f\n" +
 	"\vtarget_date\x18\x06 \x01(\tR\n" +
-	"targetDate\"P\n" +
+	"targetDate\x121\n" +
+	"\x15pace_minutes_per_week\x18\a \x01(\x03R\x12paceMinutesPerWeek\x12\x1f\n" +
+	"\vcolor_token\x18\b \x01(\tR\n" +
+	"colorToken\"P\n" +
 	"\x12CreateGoalResponse\x12:\n" +
-	"\x04goal\x18\x01 \x01(\v2&.vrooli.personal_planner.v1.goals.GoalR\x04goal\"\x8c\x01\n" +
+	"\x04goal\x18\x01 \x01(\v2&.vrooli.personal_planner.v1.goals.GoalR\x04goal\"\xa8\x02\n" +
+	"\x11UpdateGoalRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12+\n" +
+	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\x12\x19\n" +
+	"\x05title\x18\x03 \x01(\tH\x00R\x05title\x88\x01\x01\x12\x1d\n" +
+	"\apurpose\x18\x04 \x01(\tH\x01R\apurpose\x88\x01\x01\x126\n" +
+	"\x15pace_minutes_per_week\x18\x05 \x01(\x03H\x02R\x12paceMinutesPerWeek\x88\x01\x01\x12$\n" +
+	"\vcolor_token\x18\x06 \x01(\tH\x03R\n" +
+	"colorToken\x88\x01\x01B\b\n" +
+	"\x06_titleB\n" +
+	"\n" +
+	"\b_purposeB\x18\n" +
+	"\x16_pace_minutes_per_weekB\x0e\n" +
+	"\f_color_token\"P\n" +
+	"\x12UpdateGoalResponse\x12:\n" +
+	"\x04goal\x18\x01 \x01(\v2&.vrooli.personal_planner.v1.goals.GoalR\x04goal\"j\n" +
+	"\x13CompleteGoalRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12+\n" +
+	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\x12\x16\n" +
+	"\x06lesson\x18\x03 \x01(\tR\x06lesson\"R\n" +
+	"\x14CompleteGoalResponse\x12:\n" +
+	"\x04goal\x18\x01 \x01(\v2&.vrooli.personal_planner.v1.goals.GoalR\x04goal\"\x90\x01\n" +
+	"\x18SetGoalTargetDateRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vtarget_date\x18\x02 \x01(\tR\n" +
+	"targetDate\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12+\n" +
+	"\x11expected_revision\x18\x04 \x01(\x03R\x10expectedRevision\"W\n" +
+	"\x19SetGoalTargetDateResponse\x12:\n" +
+	"\x04goal\x18\x01 \x01(\v2&.vrooli.personal_planner.v1.goals.GoalR\x04goal\";\n" +
+	" ListGoalTargetDateHistoryRequest\x12\x17\n" +
+	"\agoal_id\x18\x01 \x01(\tR\x06goalId\"u\n" +
+	"!ListGoalTargetDateHistoryResponse\x12P\n" +
+	"\achanges\x18\x01 \x03(\v26.vrooli.personal_planner.v1.goals.GoalTargetDateChangeR\achanges\"\x19\n" +
+	"\x17ListGoalOutlooksRequest\"e\n" +
+	"\x18ListGoalOutlooksResponse\x12I\n" +
+	"\boutlooks\x18\x01 \x03(\v2-.vrooli.personal_planner.v1.goals.GoalOutlookR\boutlooks\"\x82\x01\n" +
+	"\x15GetGoalOutlookRequest\x12\x17\n" +
+	"\agoal_id\x18\x01 \x01(\tR\x06goalId\x126\n" +
+	"\x15pace_minutes_per_week\x18\x02 \x01(\x03H\x00R\x12paceMinutesPerWeek\x88\x01\x01B\x18\n" +
+	"\x16_pace_minutes_per_week\"a\n" +
+	"\x16GetGoalOutlookResponse\x12G\n" +
+	"\aoutlook\x18\x01 \x01(\v2-.vrooli.personal_planner.v1.goals.GoalOutlookR\aoutlook\"\x8c\x01\n" +
 	"\x19UpdateGoalProgressRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
 	"\x15progress_basis_points\x18\x02 \x01(\x03R\x13progressBasisPoints\x12+\n" +
@@ -1084,7 +2284,7 @@ const file_personal_planner_v1_goals_goals_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12+\n" +
 	"\x11expected_revision\x18\x03 \x01(\x03R\x10expectedRevision\"j\n" +
 	"\x1dUpdateMilestoneStatusResponse\x12I\n" +
-	"\tmilestone\x18\x01 \x01(\v2+.vrooli.personal_planner.v1.goals.MilestoneR\tmilestone2\xb9\x06\n" +
+	"\tmilestone\x18\x01 \x01(\v2+.vrooli.personal_planner.v1.goals.MilestoneR\tmilestone2\x88\r\n" +
 	"\fGoalsService\x12t\n" +
 	"\tListGoals\x122.vrooli.personal_planner.v1.goals.ListGoalsRequest\x1a3.vrooli.personal_planner.v1.goals.ListGoalsResponse\x12w\n" +
 	"\n" +
@@ -1092,7 +2292,14 @@ const file_personal_planner_v1_goals_goals_proto_rawDesc = "" +
 	"\x12UpdateGoalProgress\x12;.vrooli.personal_planner.v1.goals.UpdateGoalProgressRequest\x1a<.vrooli.personal_planner.v1.goals.UpdateGoalProgressResponse\x12\x83\x01\n" +
 	"\x0eListMilestones\x127.vrooli.personal_planner.v1.goals.ListMilestonesRequest\x1a8.vrooli.personal_planner.v1.goals.ListMilestonesResponse\x12\x86\x01\n" +
 	"\x0fCreateMilestone\x128.vrooli.personal_planner.v1.goals.CreateMilestoneRequest\x1a9.vrooli.personal_planner.v1.goals.CreateMilestoneResponse\x12\x98\x01\n" +
-	"\x15UpdateMilestoneStatus\x12>.vrooli.personal_planner.v1.goals.UpdateMilestoneStatusRequest\x1a?.vrooli.personal_planner.v1.goals.UpdateMilestoneStatusResponseBSZQgithub.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/goals;goals_v1b\x06proto3"
+	"\x15UpdateMilestoneStatus\x12>.vrooli.personal_planner.v1.goals.UpdateMilestoneStatusRequest\x1a?.vrooli.personal_planner.v1.goals.UpdateMilestoneStatusResponse\x12w\n" +
+	"\n" +
+	"UpdateGoal\x123.vrooli.personal_planner.v1.goals.UpdateGoalRequest\x1a4.vrooli.personal_planner.v1.goals.UpdateGoalResponse\x12}\n" +
+	"\fCompleteGoal\x125.vrooli.personal_planner.v1.goals.CompleteGoalRequest\x1a6.vrooli.personal_planner.v1.goals.CompleteGoalResponse\x12\x8c\x01\n" +
+	"\x11SetGoalTargetDate\x12:.vrooli.personal_planner.v1.goals.SetGoalTargetDateRequest\x1a;.vrooli.personal_planner.v1.goals.SetGoalTargetDateResponse\x12\xa9\x01\n" +
+	"\x19ListGoalTargetDateHistory\x12B.vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryRequest\x1aC.vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryResponse\"\x03\x90\x02\x01\x12\x8e\x01\n" +
+	"\x10ListGoalOutlooks\x129.vrooli.personal_planner.v1.goals.ListGoalOutlooksRequest\x1a:.vrooli.personal_planner.v1.goals.ListGoalOutlooksResponse\"\x03\x90\x02\x01\x12\x88\x01\n" +
+	"\x0eGetGoalOutlook\x127.vrooli.personal_planner.v1.goals.GetGoalOutlookRequest\x1a8.vrooli.personal_planner.v1.goals.GetGoalOutlookResponse\"\x03\x90\x02\x01BSZQgithub.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/goals;goals_v1b\x06proto3"
 
 var (
 	file_personal_planner_v1_goals_goals_proto_rawDescOnce sync.Once
@@ -1106,50 +2313,84 @@ func file_personal_planner_v1_goals_goals_proto_rawDescGZIP() []byte {
 	return file_personal_planner_v1_goals_goals_proto_rawDescData
 }
 
-var file_personal_planner_v1_goals_goals_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_personal_planner_v1_goals_goals_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_personal_planner_v1_goals_goals_proto_goTypes = []any{
-	(*GoalMeasure)(nil),                   // 0: vrooli.personal_planner.v1.goals.GoalMeasure
-	(*Goal)(nil),                          // 1: vrooli.personal_planner.v1.goals.Goal
-	(*Milestone)(nil),                     // 2: vrooli.personal_planner.v1.goals.Milestone
-	(*ListGoalsRequest)(nil),              // 3: vrooli.personal_planner.v1.goals.ListGoalsRequest
-	(*ListGoalsResponse)(nil),             // 4: vrooli.personal_planner.v1.goals.ListGoalsResponse
-	(*CreateGoalRequest)(nil),             // 5: vrooli.personal_planner.v1.goals.CreateGoalRequest
-	(*CreateGoalResponse)(nil),            // 6: vrooli.personal_planner.v1.goals.CreateGoalResponse
-	(*UpdateGoalProgressRequest)(nil),     // 7: vrooli.personal_planner.v1.goals.UpdateGoalProgressRequest
-	(*UpdateGoalProgressResponse)(nil),    // 8: vrooli.personal_planner.v1.goals.UpdateGoalProgressResponse
-	(*ListMilestonesRequest)(nil),         // 9: vrooli.personal_planner.v1.goals.ListMilestonesRequest
-	(*ListMilestonesResponse)(nil),        // 10: vrooli.personal_planner.v1.goals.ListMilestonesResponse
-	(*CreateMilestoneRequest)(nil),        // 11: vrooli.personal_planner.v1.goals.CreateMilestoneRequest
-	(*CreateMilestoneResponse)(nil),       // 12: vrooli.personal_planner.v1.goals.CreateMilestoneResponse
-	(*UpdateMilestoneStatusRequest)(nil),  // 13: vrooli.personal_planner.v1.goals.UpdateMilestoneStatusRequest
-	(*UpdateMilestoneStatusResponse)(nil), // 14: vrooli.personal_planner.v1.goals.UpdateMilestoneStatusResponse
+	(*GoalMeasure)(nil),                       // 0: vrooli.personal_planner.v1.goals.GoalMeasure
+	(*Goal)(nil),                              // 1: vrooli.personal_planner.v1.goals.Goal
+	(*GoalOutlook)(nil),                       // 2: vrooli.personal_planner.v1.goals.GoalOutlook
+	(*GoalOutlookMove)(nil),                   // 3: vrooli.personal_planner.v1.goals.GoalOutlookMove
+	(*GoalTargetDateChange)(nil),              // 4: vrooli.personal_planner.v1.goals.GoalTargetDateChange
+	(*Milestone)(nil),                         // 5: vrooli.personal_planner.v1.goals.Milestone
+	(*ListGoalsRequest)(nil),                  // 6: vrooli.personal_planner.v1.goals.ListGoalsRequest
+	(*ListGoalsResponse)(nil),                 // 7: vrooli.personal_planner.v1.goals.ListGoalsResponse
+	(*CreateGoalRequest)(nil),                 // 8: vrooli.personal_planner.v1.goals.CreateGoalRequest
+	(*CreateGoalResponse)(nil),                // 9: vrooli.personal_planner.v1.goals.CreateGoalResponse
+	(*UpdateGoalRequest)(nil),                 // 10: vrooli.personal_planner.v1.goals.UpdateGoalRequest
+	(*UpdateGoalResponse)(nil),                // 11: vrooli.personal_planner.v1.goals.UpdateGoalResponse
+	(*CompleteGoalRequest)(nil),               // 12: vrooli.personal_planner.v1.goals.CompleteGoalRequest
+	(*CompleteGoalResponse)(nil),              // 13: vrooli.personal_planner.v1.goals.CompleteGoalResponse
+	(*SetGoalTargetDateRequest)(nil),          // 14: vrooli.personal_planner.v1.goals.SetGoalTargetDateRequest
+	(*SetGoalTargetDateResponse)(nil),         // 15: vrooli.personal_planner.v1.goals.SetGoalTargetDateResponse
+	(*ListGoalTargetDateHistoryRequest)(nil),  // 16: vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryRequest
+	(*ListGoalTargetDateHistoryResponse)(nil), // 17: vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryResponse
+	(*ListGoalOutlooksRequest)(nil),           // 18: vrooli.personal_planner.v1.goals.ListGoalOutlooksRequest
+	(*ListGoalOutlooksResponse)(nil),          // 19: vrooli.personal_planner.v1.goals.ListGoalOutlooksResponse
+	(*GetGoalOutlookRequest)(nil),             // 20: vrooli.personal_planner.v1.goals.GetGoalOutlookRequest
+	(*GetGoalOutlookResponse)(nil),            // 21: vrooli.personal_planner.v1.goals.GetGoalOutlookResponse
+	(*UpdateGoalProgressRequest)(nil),         // 22: vrooli.personal_planner.v1.goals.UpdateGoalProgressRequest
+	(*UpdateGoalProgressResponse)(nil),        // 23: vrooli.personal_planner.v1.goals.UpdateGoalProgressResponse
+	(*ListMilestonesRequest)(nil),             // 24: vrooli.personal_planner.v1.goals.ListMilestonesRequest
+	(*ListMilestonesResponse)(nil),            // 25: vrooli.personal_planner.v1.goals.ListMilestonesResponse
+	(*CreateMilestoneRequest)(nil),            // 26: vrooli.personal_planner.v1.goals.CreateMilestoneRequest
+	(*CreateMilestoneResponse)(nil),           // 27: vrooli.personal_planner.v1.goals.CreateMilestoneResponse
+	(*UpdateMilestoneStatusRequest)(nil),      // 28: vrooli.personal_planner.v1.goals.UpdateMilestoneStatusRequest
+	(*UpdateMilestoneStatusResponse)(nil),     // 29: vrooli.personal_planner.v1.goals.UpdateMilestoneStatusResponse
 }
 var file_personal_planner_v1_goals_goals_proto_depIdxs = []int32{
 	0,  // 0: vrooli.personal_planner.v1.goals.Goal.measure:type_name -> vrooli.personal_planner.v1.goals.GoalMeasure
-	1,  // 1: vrooli.personal_planner.v1.goals.ListGoalsResponse.goals:type_name -> vrooli.personal_planner.v1.goals.Goal
-	0,  // 2: vrooli.personal_planner.v1.goals.CreateGoalRequest.measure:type_name -> vrooli.personal_planner.v1.goals.GoalMeasure
-	1,  // 3: vrooli.personal_planner.v1.goals.CreateGoalResponse.goal:type_name -> vrooli.personal_planner.v1.goals.Goal
-	1,  // 4: vrooli.personal_planner.v1.goals.UpdateGoalProgressResponse.goal:type_name -> vrooli.personal_planner.v1.goals.Goal
-	2,  // 5: vrooli.personal_planner.v1.goals.ListMilestonesResponse.milestones:type_name -> vrooli.personal_planner.v1.goals.Milestone
-	2,  // 6: vrooli.personal_planner.v1.goals.CreateMilestoneResponse.milestone:type_name -> vrooli.personal_planner.v1.goals.Milestone
-	2,  // 7: vrooli.personal_planner.v1.goals.UpdateMilestoneStatusResponse.milestone:type_name -> vrooli.personal_planner.v1.goals.Milestone
-	3,  // 8: vrooli.personal_planner.v1.goals.GoalsService.ListGoals:input_type -> vrooli.personal_planner.v1.goals.ListGoalsRequest
-	5,  // 9: vrooli.personal_planner.v1.goals.GoalsService.CreateGoal:input_type -> vrooli.personal_planner.v1.goals.CreateGoalRequest
-	7,  // 10: vrooli.personal_planner.v1.goals.GoalsService.UpdateGoalProgress:input_type -> vrooli.personal_planner.v1.goals.UpdateGoalProgressRequest
-	9,  // 11: vrooli.personal_planner.v1.goals.GoalsService.ListMilestones:input_type -> vrooli.personal_planner.v1.goals.ListMilestonesRequest
-	11, // 12: vrooli.personal_planner.v1.goals.GoalsService.CreateMilestone:input_type -> vrooli.personal_planner.v1.goals.CreateMilestoneRequest
-	13, // 13: vrooli.personal_planner.v1.goals.GoalsService.UpdateMilestoneStatus:input_type -> vrooli.personal_planner.v1.goals.UpdateMilestoneStatusRequest
-	4,  // 14: vrooli.personal_planner.v1.goals.GoalsService.ListGoals:output_type -> vrooli.personal_planner.v1.goals.ListGoalsResponse
-	6,  // 15: vrooli.personal_planner.v1.goals.GoalsService.CreateGoal:output_type -> vrooli.personal_planner.v1.goals.CreateGoalResponse
-	8,  // 16: vrooli.personal_planner.v1.goals.GoalsService.UpdateGoalProgress:output_type -> vrooli.personal_planner.v1.goals.UpdateGoalProgressResponse
-	10, // 17: vrooli.personal_planner.v1.goals.GoalsService.ListMilestones:output_type -> vrooli.personal_planner.v1.goals.ListMilestonesResponse
-	12, // 18: vrooli.personal_planner.v1.goals.GoalsService.CreateMilestone:output_type -> vrooli.personal_planner.v1.goals.CreateMilestoneResponse
-	14, // 19: vrooli.personal_planner.v1.goals.GoalsService.UpdateMilestoneStatus:output_type -> vrooli.personal_planner.v1.goals.UpdateMilestoneStatusResponse
-	14, // [14:20] is the sub-list for method output_type
-	8,  // [8:14] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	3,  // 1: vrooli.personal_planner.v1.goals.GoalOutlook.moves:type_name -> vrooli.personal_planner.v1.goals.GoalOutlookMove
+	1,  // 2: vrooli.personal_planner.v1.goals.ListGoalsResponse.goals:type_name -> vrooli.personal_planner.v1.goals.Goal
+	0,  // 3: vrooli.personal_planner.v1.goals.CreateGoalRequest.measure:type_name -> vrooli.personal_planner.v1.goals.GoalMeasure
+	1,  // 4: vrooli.personal_planner.v1.goals.CreateGoalResponse.goal:type_name -> vrooli.personal_planner.v1.goals.Goal
+	1,  // 5: vrooli.personal_planner.v1.goals.UpdateGoalResponse.goal:type_name -> vrooli.personal_planner.v1.goals.Goal
+	1,  // 6: vrooli.personal_planner.v1.goals.CompleteGoalResponse.goal:type_name -> vrooli.personal_planner.v1.goals.Goal
+	1,  // 7: vrooli.personal_planner.v1.goals.SetGoalTargetDateResponse.goal:type_name -> vrooli.personal_planner.v1.goals.Goal
+	4,  // 8: vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryResponse.changes:type_name -> vrooli.personal_planner.v1.goals.GoalTargetDateChange
+	2,  // 9: vrooli.personal_planner.v1.goals.ListGoalOutlooksResponse.outlooks:type_name -> vrooli.personal_planner.v1.goals.GoalOutlook
+	2,  // 10: vrooli.personal_planner.v1.goals.GetGoalOutlookResponse.outlook:type_name -> vrooli.personal_planner.v1.goals.GoalOutlook
+	1,  // 11: vrooli.personal_planner.v1.goals.UpdateGoalProgressResponse.goal:type_name -> vrooli.personal_planner.v1.goals.Goal
+	5,  // 12: vrooli.personal_planner.v1.goals.ListMilestonesResponse.milestones:type_name -> vrooli.personal_planner.v1.goals.Milestone
+	5,  // 13: vrooli.personal_planner.v1.goals.CreateMilestoneResponse.milestone:type_name -> vrooli.personal_planner.v1.goals.Milestone
+	5,  // 14: vrooli.personal_planner.v1.goals.UpdateMilestoneStatusResponse.milestone:type_name -> vrooli.personal_planner.v1.goals.Milestone
+	6,  // 15: vrooli.personal_planner.v1.goals.GoalsService.ListGoals:input_type -> vrooli.personal_planner.v1.goals.ListGoalsRequest
+	8,  // 16: vrooli.personal_planner.v1.goals.GoalsService.CreateGoal:input_type -> vrooli.personal_planner.v1.goals.CreateGoalRequest
+	22, // 17: vrooli.personal_planner.v1.goals.GoalsService.UpdateGoalProgress:input_type -> vrooli.personal_planner.v1.goals.UpdateGoalProgressRequest
+	24, // 18: vrooli.personal_planner.v1.goals.GoalsService.ListMilestones:input_type -> vrooli.personal_planner.v1.goals.ListMilestonesRequest
+	26, // 19: vrooli.personal_planner.v1.goals.GoalsService.CreateMilestone:input_type -> vrooli.personal_planner.v1.goals.CreateMilestoneRequest
+	28, // 20: vrooli.personal_planner.v1.goals.GoalsService.UpdateMilestoneStatus:input_type -> vrooli.personal_planner.v1.goals.UpdateMilestoneStatusRequest
+	10, // 21: vrooli.personal_planner.v1.goals.GoalsService.UpdateGoal:input_type -> vrooli.personal_planner.v1.goals.UpdateGoalRequest
+	12, // 22: vrooli.personal_planner.v1.goals.GoalsService.CompleteGoal:input_type -> vrooli.personal_planner.v1.goals.CompleteGoalRequest
+	14, // 23: vrooli.personal_planner.v1.goals.GoalsService.SetGoalTargetDate:input_type -> vrooli.personal_planner.v1.goals.SetGoalTargetDateRequest
+	16, // 24: vrooli.personal_planner.v1.goals.GoalsService.ListGoalTargetDateHistory:input_type -> vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryRequest
+	18, // 25: vrooli.personal_planner.v1.goals.GoalsService.ListGoalOutlooks:input_type -> vrooli.personal_planner.v1.goals.ListGoalOutlooksRequest
+	20, // 26: vrooli.personal_planner.v1.goals.GoalsService.GetGoalOutlook:input_type -> vrooli.personal_planner.v1.goals.GetGoalOutlookRequest
+	7,  // 27: vrooli.personal_planner.v1.goals.GoalsService.ListGoals:output_type -> vrooli.personal_planner.v1.goals.ListGoalsResponse
+	9,  // 28: vrooli.personal_planner.v1.goals.GoalsService.CreateGoal:output_type -> vrooli.personal_planner.v1.goals.CreateGoalResponse
+	23, // 29: vrooli.personal_planner.v1.goals.GoalsService.UpdateGoalProgress:output_type -> vrooli.personal_planner.v1.goals.UpdateGoalProgressResponse
+	25, // 30: vrooli.personal_planner.v1.goals.GoalsService.ListMilestones:output_type -> vrooli.personal_planner.v1.goals.ListMilestonesResponse
+	27, // 31: vrooli.personal_planner.v1.goals.GoalsService.CreateMilestone:output_type -> vrooli.personal_planner.v1.goals.CreateMilestoneResponse
+	29, // 32: vrooli.personal_planner.v1.goals.GoalsService.UpdateMilestoneStatus:output_type -> vrooli.personal_planner.v1.goals.UpdateMilestoneStatusResponse
+	11, // 33: vrooli.personal_planner.v1.goals.GoalsService.UpdateGoal:output_type -> vrooli.personal_planner.v1.goals.UpdateGoalResponse
+	13, // 34: vrooli.personal_planner.v1.goals.GoalsService.CompleteGoal:output_type -> vrooli.personal_planner.v1.goals.CompleteGoalResponse
+	15, // 35: vrooli.personal_planner.v1.goals.GoalsService.SetGoalTargetDate:output_type -> vrooli.personal_planner.v1.goals.SetGoalTargetDateResponse
+	17, // 36: vrooli.personal_planner.v1.goals.GoalsService.ListGoalTargetDateHistory:output_type -> vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryResponse
+	19, // 37: vrooli.personal_planner.v1.goals.GoalsService.ListGoalOutlooks:output_type -> vrooli.personal_planner.v1.goals.ListGoalOutlooksResponse
+	21, // 38: vrooli.personal_planner.v1.goals.GoalsService.GetGoalOutlook:output_type -> vrooli.personal_planner.v1.goals.GetGoalOutlookResponse
+	27, // [27:39] is the sub-list for method output_type
+	15, // [15:27] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_personal_planner_v1_goals_goals_proto_init() }
@@ -1158,13 +2399,15 @@ func file_personal_planner_v1_goals_goals_proto_init() {
 		return
 	}
 	file_personal_planner_v1_goals_goals_proto_msgTypes[1].OneofWrappers = []any{}
+	file_personal_planner_v1_goals_goals_proto_msgTypes[10].OneofWrappers = []any{}
+	file_personal_planner_v1_goals_goals_proto_msgTypes[20].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_personal_planner_v1_goals_goals_proto_rawDesc), len(file_personal_planner_v1_goals_goals_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

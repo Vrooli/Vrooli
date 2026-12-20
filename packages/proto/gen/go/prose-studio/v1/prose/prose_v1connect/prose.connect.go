@@ -78,6 +78,15 @@ const (
 	// ProseStudioServiceExportBookSourceProcedure is the fully-qualified name of the
 	// ProseStudioService's ExportBookSource RPC.
 	ProseStudioServiceExportBookSourceProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/ExportBookSource"
+	// ProseStudioServiceAddDocumentAssetProcedure is the fully-qualified name of the
+	// ProseStudioService's AddDocumentAsset RPC.
+	ProseStudioServiceAddDocumentAssetProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/AddDocumentAsset"
+	// ProseStudioServiceRemoveDocumentAssetProcedure is the fully-qualified name of the
+	// ProseStudioService's RemoveDocumentAsset RPC.
+	ProseStudioServiceRemoveDocumentAssetProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/RemoveDocumentAsset"
+	// ProseStudioServiceRenderDeliverableProcedure is the fully-qualified name of the
+	// ProseStudioService's RenderDeliverable RPC.
+	ProseStudioServiceRenderDeliverableProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/RenderDeliverable"
 	// ProseStudioServiceConformanceProcedure is the fully-qualified name of the ProseStudioService's
 	// Conformance RPC.
 	ProseStudioServiceConformanceProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/Conformance"
@@ -101,6 +110,9 @@ type ProseStudioServiceClient interface {
 	AssembleDocument(context.Context, *connect.Request[prose.AssembleDocumentRequest]) (*connect.Response[prose.AssembleDocumentResponse], error)
 	ResumeDocument(context.Context, *connect.Request[prose.ResumeDocumentRequest]) (*connect.Response[prose.ResumeDocumentResponse], error)
 	ExportBookSource(context.Context, *connect.Request[prose.ExportBookSourceRequest]) (*connect.Response[prose.ExportBookSourceResponse], error)
+	AddDocumentAsset(context.Context, *connect.Request[prose.AddDocumentAssetRequest]) (*connect.Response[prose.AddDocumentAssetResponse], error)
+	RemoveDocumentAsset(context.Context, *connect.Request[prose.RemoveDocumentAssetRequest]) (*connect.Response[prose.RemoveDocumentAssetResponse], error)
+	RenderDeliverable(context.Context, *connect.Request[prose.RenderDeliverableRequest]) (*connect.Response[prose.RenderDeliverableResponse], error)
 	Conformance(context.Context, *connect.Request[prose.ConformanceRequest]) (*connect.Response[prose.ConformanceResponse], error)
 }
 
@@ -206,6 +218,24 @@ func NewProseStudioServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(proseStudioServiceMethods.ByName("ExportBookSource")),
 			connect.WithClientOptions(opts...),
 		),
+		addDocumentAsset: connect.NewClient[prose.AddDocumentAssetRequest, prose.AddDocumentAssetResponse](
+			httpClient,
+			baseURL+ProseStudioServiceAddDocumentAssetProcedure,
+			connect.WithSchema(proseStudioServiceMethods.ByName("AddDocumentAsset")),
+			connect.WithClientOptions(opts...),
+		),
+		removeDocumentAsset: connect.NewClient[prose.RemoveDocumentAssetRequest, prose.RemoveDocumentAssetResponse](
+			httpClient,
+			baseURL+ProseStudioServiceRemoveDocumentAssetProcedure,
+			connect.WithSchema(proseStudioServiceMethods.ByName("RemoveDocumentAsset")),
+			connect.WithClientOptions(opts...),
+		),
+		renderDeliverable: connect.NewClient[prose.RenderDeliverableRequest, prose.RenderDeliverableResponse](
+			httpClient,
+			baseURL+ProseStudioServiceRenderDeliverableProcedure,
+			connect.WithSchema(proseStudioServiceMethods.ByName("RenderDeliverable")),
+			connect.WithClientOptions(opts...),
+		),
 		conformance: connect.NewClient[prose.ConformanceRequest, prose.ConformanceResponse](
 			httpClient,
 			baseURL+ProseStudioServiceConformanceProcedure,
@@ -232,6 +262,9 @@ type proseStudioServiceClient struct {
 	assembleDocument            *connect.Client[prose.AssembleDocumentRequest, prose.AssembleDocumentResponse]
 	resumeDocument              *connect.Client[prose.ResumeDocumentRequest, prose.ResumeDocumentResponse]
 	exportBookSource            *connect.Client[prose.ExportBookSourceRequest, prose.ExportBookSourceResponse]
+	addDocumentAsset            *connect.Client[prose.AddDocumentAssetRequest, prose.AddDocumentAssetResponse]
+	removeDocumentAsset         *connect.Client[prose.RemoveDocumentAssetRequest, prose.RemoveDocumentAssetResponse]
+	renderDeliverable           *connect.Client[prose.RenderDeliverableRequest, prose.RenderDeliverableResponse]
 	conformance                 *connect.Client[prose.ConformanceRequest, prose.ConformanceResponse]
 }
 
@@ -311,6 +344,21 @@ func (c *proseStudioServiceClient) ExportBookSource(ctx context.Context, req *co
 	return c.exportBookSource.CallUnary(ctx, req)
 }
 
+// AddDocumentAsset calls vrooli.prose_studio.v1.prose.ProseStudioService.AddDocumentAsset.
+func (c *proseStudioServiceClient) AddDocumentAsset(ctx context.Context, req *connect.Request[prose.AddDocumentAssetRequest]) (*connect.Response[prose.AddDocumentAssetResponse], error) {
+	return c.addDocumentAsset.CallUnary(ctx, req)
+}
+
+// RemoveDocumentAsset calls vrooli.prose_studio.v1.prose.ProseStudioService.RemoveDocumentAsset.
+func (c *proseStudioServiceClient) RemoveDocumentAsset(ctx context.Context, req *connect.Request[prose.RemoveDocumentAssetRequest]) (*connect.Response[prose.RemoveDocumentAssetResponse], error) {
+	return c.removeDocumentAsset.CallUnary(ctx, req)
+}
+
+// RenderDeliverable calls vrooli.prose_studio.v1.prose.ProseStudioService.RenderDeliverable.
+func (c *proseStudioServiceClient) RenderDeliverable(ctx context.Context, req *connect.Request[prose.RenderDeliverableRequest]) (*connect.Response[prose.RenderDeliverableResponse], error) {
+	return c.renderDeliverable.CallUnary(ctx, req)
+}
+
 // Conformance calls vrooli.prose_studio.v1.prose.ProseStudioService.Conformance.
 func (c *proseStudioServiceClient) Conformance(ctx context.Context, req *connect.Request[prose.ConformanceRequest]) (*connect.Response[prose.ConformanceResponse], error) {
 	return c.conformance.CallUnary(ctx, req)
@@ -334,6 +382,9 @@ type ProseStudioServiceHandler interface {
 	AssembleDocument(context.Context, *connect.Request[prose.AssembleDocumentRequest]) (*connect.Response[prose.AssembleDocumentResponse], error)
 	ResumeDocument(context.Context, *connect.Request[prose.ResumeDocumentRequest]) (*connect.Response[prose.ResumeDocumentResponse], error)
 	ExportBookSource(context.Context, *connect.Request[prose.ExportBookSourceRequest]) (*connect.Response[prose.ExportBookSourceResponse], error)
+	AddDocumentAsset(context.Context, *connect.Request[prose.AddDocumentAssetRequest]) (*connect.Response[prose.AddDocumentAssetResponse], error)
+	RemoveDocumentAsset(context.Context, *connect.Request[prose.RemoveDocumentAssetRequest]) (*connect.Response[prose.RemoveDocumentAssetResponse], error)
+	RenderDeliverable(context.Context, *connect.Request[prose.RenderDeliverableRequest]) (*connect.Response[prose.RenderDeliverableResponse], error)
 	Conformance(context.Context, *connect.Request[prose.ConformanceRequest]) (*connect.Response[prose.ConformanceResponse], error)
 }
 
@@ -434,6 +485,24 @@ func NewProseStudioServiceHandler(svc ProseStudioServiceHandler, opts ...connect
 		connect.WithSchema(proseStudioServiceMethods.ByName("ExportBookSource")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proseStudioServiceAddDocumentAssetHandler := connect.NewUnaryHandler(
+		ProseStudioServiceAddDocumentAssetProcedure,
+		svc.AddDocumentAsset,
+		connect.WithSchema(proseStudioServiceMethods.ByName("AddDocumentAsset")),
+		connect.WithHandlerOptions(opts...),
+	)
+	proseStudioServiceRemoveDocumentAssetHandler := connect.NewUnaryHandler(
+		ProseStudioServiceRemoveDocumentAssetProcedure,
+		svc.RemoveDocumentAsset,
+		connect.WithSchema(proseStudioServiceMethods.ByName("RemoveDocumentAsset")),
+		connect.WithHandlerOptions(opts...),
+	)
+	proseStudioServiceRenderDeliverableHandler := connect.NewUnaryHandler(
+		ProseStudioServiceRenderDeliverableProcedure,
+		svc.RenderDeliverable,
+		connect.WithSchema(proseStudioServiceMethods.ByName("RenderDeliverable")),
+		connect.WithHandlerOptions(opts...),
+	)
 	proseStudioServiceConformanceHandler := connect.NewUnaryHandler(
 		ProseStudioServiceConformanceProcedure,
 		svc.Conformance,
@@ -472,6 +541,12 @@ func NewProseStudioServiceHandler(svc ProseStudioServiceHandler, opts ...connect
 			proseStudioServiceResumeDocumentHandler.ServeHTTP(w, r)
 		case ProseStudioServiceExportBookSourceProcedure:
 			proseStudioServiceExportBookSourceHandler.ServeHTTP(w, r)
+		case ProseStudioServiceAddDocumentAssetProcedure:
+			proseStudioServiceAddDocumentAssetHandler.ServeHTTP(w, r)
+		case ProseStudioServiceRemoveDocumentAssetProcedure:
+			proseStudioServiceRemoveDocumentAssetHandler.ServeHTTP(w, r)
+		case ProseStudioServiceRenderDeliverableProcedure:
+			proseStudioServiceRenderDeliverableHandler.ServeHTTP(w, r)
 		case ProseStudioServiceConformanceProcedure:
 			proseStudioServiceConformanceHandler.ServeHTTP(w, r)
 		default:
@@ -541,6 +616,18 @@ func (UnimplementedProseStudioServiceHandler) ResumeDocument(context.Context, *c
 
 func (UnimplementedProseStudioServiceHandler) ExportBookSource(context.Context, *connect.Request[prose.ExportBookSourceRequest]) (*connect.Response[prose.ExportBookSourceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prose_studio.v1.prose.ProseStudioService.ExportBookSource is not implemented"))
+}
+
+func (UnimplementedProseStudioServiceHandler) AddDocumentAsset(context.Context, *connect.Request[prose.AddDocumentAssetRequest]) (*connect.Response[prose.AddDocumentAssetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prose_studio.v1.prose.ProseStudioService.AddDocumentAsset is not implemented"))
+}
+
+func (UnimplementedProseStudioServiceHandler) RemoveDocumentAsset(context.Context, *connect.Request[prose.RemoveDocumentAssetRequest]) (*connect.Response[prose.RemoveDocumentAssetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prose_studio.v1.prose.ProseStudioService.RemoveDocumentAsset is not implemented"))
+}
+
+func (UnimplementedProseStudioServiceHandler) RenderDeliverable(context.Context, *connect.Request[prose.RenderDeliverableRequest]) (*connect.Response[prose.RenderDeliverableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prose_studio.v1.prose.ProseStudioService.RenderDeliverable is not implemented"))
 }
 
 func (UnimplementedProseStudioServiceHandler) Conformance(context.Context, *connect.Request[prose.ConformanceRequest]) (*connect.Response[prose.ConformanceResponse], error) {

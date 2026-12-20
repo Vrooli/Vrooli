@@ -47,7 +47,10 @@ func RequireProtoServiceCoverage(t *testing.T, raw []byte, fd protoreflect.FileD
 	}
 
 	bound := make(map[string]string) // method -> "<group>/<command>"
-	for _, g := range m.Groups {
+	pending := append([]ManifestGroup(nil), m.Groups...)
+	for len(pending) > 0 {
+		g := pending[0]
+		pending = append(pending[1:], g.Groups...)
 		for _, c := range g.Commands {
 			if c.Binding.Service != serviceName && c.Binding.Service != string(service.FullName()) && c.Binding.Service != string(service.Name()) {
 				continue

@@ -169,11 +169,17 @@ func (p *Provider) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		defer leave()
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), closingKey{}, closing)))
+		next.ServeHTTP(w, r.WithContext(WithClosing(r.Context(), closing)))
 	})
 }
 
 type closingKey struct{}
+
+// WithClosing binds a request to the admission period that accepted it.
+// Providers with a durable fence use the same signal as the in-memory owner.
+func WithClosing(ctx context.Context, closing <-chan struct{}) context.Context {
+	return context.WithValue(ctx, closingKey{}, closing)
+}
 
 // Closing returns a signal closed when maintenance closes admission for the
 // request's generation. Resumable long polls can return a normal partial result
@@ -182,6 +188,22 @@ type closingKey struct{}
 func Closing(ctx context.Context) <-chan struct{} {
 	closing, _ := ctx.Value(closingKey{}).(<-chan struct{})
 	return closing
+}
+
+// StreamContext scopes a resumable stream to both the request and its
+// admission period. Ordinary writes must finish under their original context.
+func StreamContext(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(parent)
+	if closing := Closing(parent); closing != nil {
+		go func() {
+			select {
+			case <-closing:
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+	}
+	return ctx, cancel
 }
 
 func isHealthPath(path string) bool {

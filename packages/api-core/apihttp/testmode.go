@@ -6,13 +6,18 @@
 package apihttp
 
 import (
+	"context"
+	"regexp"
+
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/projectmeta"
+	"github.com/vrooli/api-core/provenance"
 )
 
 // TestModeHeader is the single recognized request header that opts an
@@ -20,8 +25,10 @@ import (
 // "1" turns it on; any other value (including "true", "yes", empty, missing)
 // is ignored.
 const (
-	TestModeHeader = "X-Vrooli-Test-Mode"
-	TestModeValue  = "1"
+	TestModeHeader          = "X-Vrooli-Test-Mode"
+	TestModeValue           = "1"
+	TestLeaseHeader         = "X-Vrooli-Test-Lease-ID"
+	TestLeaseWebSocketQuery = "__vrooli_test_lease_id"
 	// TestModeWebSocketQuery carries the same development-only routing marker
 	// for browser WebSockets, whose constructor cannot set request headers.
 	TestModeWebSocketQuery = "__vrooli_test_mode"
@@ -33,28 +40,58 @@ const (
 // can't easily be flipped.
 const TestModeForceEnableEnv = "VROOLI_TEST_MODE_FORCE_ENABLE"
 
-// TestModeMiddleware wraps next so that requests carrying X-Vrooli-Test-Mode: 1
-// are marked as test-mode in the request context. RoutedDB picks up the mark
-// and routes the call to the installed test pool (if any).
-// This low-level marker does not pin a lease generation or refuse missing
-// storage. SQL/file APIs that retain work or notifications beyond a request
-// use the same devrouting.Service for routing RPCs and its
-// PinnedTestModeMiddleware to bind both storage legs before dispatch.
-//
-// In production mode, TestModeMiddleware is a no-op pass-through and adds
-// zero per-request overhead.
-//
-// The dev/prod decision is evaluated once at the time of wrapping and frozen
-// thereafter. A single per-process VROOLI_TEST_MODE_FORCE_ENABLE override is
-// honored for CI use.
+// The lease is a non-secret routing constraint. Neither the marker nor a
+// claimed lease ID authorizes a delegated caller to choose another data plane.
+// In particular, a forwarded agent cannot inherit the receiving server's trust.
+func MayRouteTestTraffic(ctx context.Context) bool {
+	if provenance.FromContext(ctx).IsVerifiedAgent() {
+		return false
+	}
+	principal, verified := identity.PrincipalFromContext(ctx)
+	return !verified || (principal.Kind != identity.ActorAgent && principal.Grant == nil)
+}
+
+var testLeasePattern = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,191}$")
+
+// TestModeMiddleware preserves the development-only marker. A marked request
+// with an explicit lease is never allowed to silently become an ordinary
+// primary request, including on a production endpoint or malformed upgrade.
 func TestModeMiddleware(next http.Handler) http.Handler {
 	enabled := projectmeta.IsDevelopment() || os.Getenv(TestModeForceEnableEnv) == "1"
-	if !enabled {
-		return next
-	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get(TestModeHeader) == TestModeValue || webSocketTestMode(r) {
-			r = r.WithContext(database.WithTestMode(r.Context()))
+		modes := r.Header.Values(TestModeHeader)
+		ids := r.Header.Values(TestLeaseHeader)
+		marked := len(modes) == 1 && modes[0] == TestModeValue
+		if r.URL != nil && strings.Contains(r.URL.RawQuery, "__vrooli_test_") {
+			query, err := url.ParseQuery(r.URL.RawQuery)
+			ws := webSocketTestMode(r)
+			if strings.Contains(r.URL.RawQuery, TestLeaseWebSocketQuery) && (err != nil || !ws) {
+				http.Error(w, "invalid test routing upgrade", http.StatusBadRequest)
+				return
+			}
+			if ws {
+				marked = true
+				ids = append(ids, query[TestLeaseWebSocketQuery]...)
+			}
+		}
+		if len(ids) > 1 || (len(ids) == 1 && (!marked || !testLeasePattern.MatchString(ids[0]))) {
+			http.Error(w, "invalid test routing headers", http.StatusBadRequest)
+			return
+		}
+		if len(ids) > 0 && !enabled {
+			http.Error(w, "test routing unavailable", http.StatusPreconditionFailed)
+			return
+		}
+		if enabled && marked {
+			if !MayRouteTestTraffic(r.Context()) {
+				http.Error(w, "test routing unavailable", http.StatusForbidden)
+				return
+			}
+			lease := ""
+			if len(ids) == 1 {
+				lease = ids[0]
+			}
+			r = r.WithContext(database.WithTestModeRequest(r.Context(), lease, MayRouteTestTraffic))
 		}
 		next.ServeHTTP(w, r)
 	})

@@ -46,20 +46,22 @@ class GetRoleModelChoicesRequest(_message.Message):
     def __init__(self, agent_id: _Optional[str] = ..., target_id: _Optional[str] = ..., launch_command: _Optional[str] = ..., business_account_id: _Optional[str] = ...) -> None: ...
 
 class ApplicableLimit(_message.Message):
-    __slots__ = ("kind", "max_value", "unit", "provenance", "options", "default_value")
+    __slots__ = ("kind", "max_value", "unit", "provenance", "options", "default_value", "display_multiplier")
     KIND_FIELD_NUMBER: _ClassVar[int]
     MAX_VALUE_FIELD_NUMBER: _ClassVar[int]
     UNIT_FIELD_NUMBER: _ClassVar[int]
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     OPTIONS_FIELD_NUMBER: _ClassVar[int]
     DEFAULT_VALUE_FIELD_NUMBER: _ClassVar[int]
+    DISPLAY_MULTIPLIER_FIELD_NUMBER: _ClassVar[int]
     kind: LimitKind
     max_value: int
     unit: str
     provenance: str
     options: _containers.RepeatedScalarFieldContainer[int]
     default_value: int
-    def __init__(self, kind: _Optional[_Union[LimitKind, str]] = ..., max_value: _Optional[int] = ..., unit: _Optional[str] = ..., provenance: _Optional[str] = ..., options: _Optional[_Iterable[int]] = ..., default_value: _Optional[int] = ...) -> None: ...
+    display_multiplier: float
+    def __init__(self, kind: _Optional[_Union[LimitKind, str]] = ..., max_value: _Optional[int] = ..., unit: _Optional[str] = ..., provenance: _Optional[str] = ..., options: _Optional[_Iterable[int]] = ..., default_value: _Optional[int] = ..., display_multiplier: _Optional[float] = ...) -> None: ...
 
 class ModelEconomics(_message.Message):
     __slots__ = ("input_price_per_million_usd", "output_price_per_million_usd", "cache_read_price_per_million_usd", "cache_write_price_per_million_usd", "price_source", "price_observed_at", "subscription_allowance_factor", "subscription_allowance_unit", "subscription_allowance_basis", "subscription_allowance_source", "subscription_allowance_observed_at", "quality_status", "quality_summary", "quality_source", "quality_observed_at", "quality_sample_count", "price_source_url", "subscription_allowance_source_url")

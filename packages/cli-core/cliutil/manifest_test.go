@@ -239,3 +239,31 @@ func TestEvaluateFreshnessVersionMismatch(t *testing.T) {
 		t.Fatal("version mismatch must be stale (bootstrap)")
 	}
 }
+
+// Local scenario variants can be staged under repo/tmp. The component's
+// source directory is the boundary for exclusions, even when the manifest
+// also tracks shared packages relative to the repository.
+func TestVariantSourceBelowTemporaryParent(t *testing.T) {
+	root := t.TempDir()
+	const component = "tmp/device-control/playwright-driver"
+	base := time.Now().Add(-2 * time.Hour)
+	filename := "src/tracing/observation.ts"
+	dir := filepath.Join(root, component)
+	writeFile(t, filepath.Join(dir, filename), "export const name = 'before'", base)
+	for _, folder := range []string{"tmp", "dist", "node_modules", ".git"} {
+		writeFile(t, filepath.Join(dir, "src", folder, "output.js"), "generated", base)
+	}
+	spec := FreshnessSpec{SourceRoot: dir, ContextRoot: root, Inputs: []string{component + "/src/**"}}
+	manifest, err := ComputeFreshnessManifest(spec, "node_bundle", nil, manifestWrittenAfter(base))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Files) != 1 || manifest.Files[0].Rel != component+"/"+filename {
+		t.Fatalf("expected only the nested variant source, got %v", manifest.Files)
+	}
+	writeFile(t, filepath.Join(dir, filename), "export const name = 'after'", time.Now())
+	result, err := EvaluateFreshness(spec, manifest, nil)
+	if err != nil || !result.Stale {
+		t.Fatalf("stale driver accepted: %+v, %v", result, err)
+	}
+}

@@ -55,12 +55,122 @@ const collectSourceFiles = (root) => {
   return out;
 };
 
-// Match every `strings.feature.key` accessor (and deeper) in source files.
-// The captured group is the dotted path *after* the `strings.` prefix.
-// Identifier rules: first char `[A-Za-z_$]`, subsequent `[\w$]`. Dots
-// separate segments. This is intentionally tight — segments cannot start
-// with a digit, so we don't match `strings.123` or other syntactic noise.
-const ACCESSOR_RE = /\bstrings\.([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)/g;
+// Usage signals beyond literal keys. A UI may reach a key through the
+// registry directly (`strings.feature.key`), through an alias
+// (`const copy = strings.feature; t(copy.key)`, also across files when the
+// alias is exported), or dynamically (`strings.feature[kind]`, `copy[kind]`).
+// Dynamic indexing marks the indexed subtree used, and so does a subtree that
+// escapes whole (passed to a function or stored), because its readers can no
+// longer be followed. Identifiers are matched only in code: comments and
+// literal text are blanked first, and imports, hook dependency lists and
+// object keys do not count as uses.
+const ID = "[A-Za-z_$][\\w$]*";
+const ALIAS_RE = new RegExp(`(export\\s+)?(?:const|let)\\s+(${ID})\\s*=\\s*(${ID})((?:\\.${ID})*)\\s*(?:as const\\s*)?;`, "g");
+const ACCESSOR_RE = /\bstrings((?:\.[A-Za-z_$][\w$]*)+)\s*(\[)?/g;
+const escapeId = (name) => name.replace(/\$/g, "\\$");
+
+// Source with comments and string/template text replaced by spaces (template
+// `${…}` code is kept), so identifier scans never match prose or paths.
+function codeOnly(src) {
+  let out = "";
+  let i = 0;
+  const stack = [];
+  while (i < src.length) {
+    const c = src[i];
+    const n = src[i + 1];
+    const top = stack[stack.length - 1];
+    if (top === "`") {
+      if (c === "\\") { out += "  "; i += 2; continue; }
+      if (c === "`") { stack.pop(); out += c; i++; continue; }
+      if (c === "$" && n === "{") { stack.push("${"); out += "${"; i += 2; continue; }
+      out += c === "\n" ? c : " ";
+      i++;
+      continue;
+    }
+    if (c === "/" && n === "/") {
+      while (i < src.length && src[i] !== "\n") { out += " "; i++; }
+      continue;
+    }
+    if (c === "/" && n === "*") {
+      const end = src.indexOf("*/", i + 2);
+      const stop = end < 0 ? src.length : end + 2;
+      out += src.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      let j = i + 1;
+      while (j < src.length && src[j] !== c && src[j] !== "\n") j += src[j] === "\\" ? 2 : 1;
+      out += c + " ".repeat(Math.max(0, j - i - 1)) + (j < src.length ? c : "");
+      i = j + 1;
+      continue;
+    }
+    if (c === "`") stack.push("`");
+    else if (c === "{") stack.push("{");
+    else if (c === "}") stack.pop();
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+// Returns the base keys and subtrees the sources reach. `bases` is the set of
+// catalog keys without plural suffixes; `sources` are [path, text] pairs.
+function collectUsage(sources, bases) {
+  const used = new Set();
+  const subtrees = new Set();
+  const prefixes = new Set();
+  for (const base of bases) {
+    const parts = base.split(".");
+    for (let i = 1; i < parts.length; i++) prefixes.add(parts.slice(0, i).join("."));
+  }
+  const mark = (path, indexed) => {
+    if (indexed && (bases.has(path) || prefixes.has(path))) subtrees.add(path);
+    else if (bases.has(path)) used.add(path);
+    else if (prefixes.has(path)) subtrees.add(path);
+  };
+  const files = sources.map(([file, text]) => ({ file, text, code: codeOnly(text), aliases: new Map() }));
+  const exported = new Map();
+  const add = (map, name, path) => map.set(name, new Set([...(map.get(name) ?? []), path]));
+  // Aliases of aliases resolve over a few passes.
+  for (let pass = 0; pass < 3; pass++) {
+    for (const entry of files) {
+      for (const [, isExported, name, head, rest] of entry.code.matchAll(ALIAS_RE)) {
+        const heads = head === "strings" ? [""] : [...(entry.aliases.get(head) ?? exported.get(head) ?? [])];
+        for (const root of heads) {
+          const path = head === "strings" ? rest.slice(1) : root + rest;
+          if (!prefixes.has(path)) continue;
+          add(entry.aliases, name, path);
+          if (isExported) add(exported, name, path);
+        }
+      }
+    }
+  }
+  for (const entry of files) {
+    const names = new Map(exported);
+    for (const [name, paths] of entry.aliases) for (const path of paths) add(names, name, path);
+    const code = entry.code
+      .replace(ALIAS_RE, (all, _exported, name) => (names.has(name) ? " ".repeat(all.length) : all))
+      .replace(/,\s*\[[^[\]]*\]\s*\)/g, (all) => " ".repeat(all.length))
+      .replace(/^\s*(?:import|export)\s[^;]*?\bfrom\s*["'][^"']*["'];?/gm, (all) => all.replace(/[^\n]/g, " "));
+    // A literal accessor anywhere (even in a comment or string) names its key,
+    // as it always has; only code can mark a whole subtree.
+    for (const match of entry.text.matchAll(ACCESSOR_RE)) if (bases.has(match[1].slice(1))) used.add(match[1].slice(1));
+    for (const match of code.matchAll(ACCESSOR_RE)) mark(match[1].slice(1), match[2]);
+    for (const [name, paths] of names) {
+      const use = new RegExp(`(?<![\\w$.])${escapeId(name)}(?![\\w$])((?:\\.${ID})*)\\s*(\\[)?`, "g");
+      for (const match of code.matchAll(use)) {
+        const [, rest, indexed] = match;
+        if (!rest && !indexed && /^\s*(=(?!=)|:)/.test(code.slice(match.index + match[0].length))) continue;
+        for (const path of paths) {
+          if (!rest && !indexed) subtrees.add(path);
+          else mark(path + rest, indexed);
+        }
+      }
+    }
+  }
+  return { used, subtrees };
+}
 
 // Match every quoted dotted-string literal (single or double quotes) that
 // looks like an i18next key (`"feature.key"`, `"a.b.c"`). The string must
@@ -101,29 +211,32 @@ const computeOrphans = (CATALOG_PATH, SRC_DIR, isSentinelKey) => {
   // is referenced anywhere. i18next resolves variants from the base call.
   const basesNeeded = new Set(allKeys.map((k) => k.replace(PLURAL_SUFFIX, "")));
 
-  // Extract every `strings.X.Y...` accessor and every quoted dotted-string
-  // literal from the source tree into Sets. Then `Set.has(base)` answers
-  // "is this key referenced?" exactly — no false positives from prefix
-  // overlaps (`strings.health.title` would NOT match `strings.health.titleBig`)
-  // and no false negatives. O(files+keys) instead of O(files×keys).
+  // Collect usage over the whole source tree in one pass: Set lookups keep
+  // this O(files+keys) and free of prefix false positives
+  // (`strings.health.title` does not use `strings.health.titleBig`).
   const sourceFiles = collectSourceFiles(SRC_DIR);
-  const usedAccessors = new Set();
   const usedDotted = new Set();
   const imports = new Set();
+  const sources = [];
   let hasProvider = false;
   for (const file of sourceFiles) {
     const src = readFileSync(file, "utf-8");
+    sources.push([file, src]);
     hasProvider ||= /<LibraryStringsProvider\b/.test(src);
     for (const match of src.matchAll(/\bfrom\s*["']@vrooli\/react-component-library\/([\w-]+(?:\/\d+)?)["']/g)) {
       imports.add(match[1]);
-    }
-    for (const match of src.matchAll(ACCESSOR_RE)) {
-      usedAccessors.add(match[1]);
     }
     for (const match of src.matchAll(DOTTED_RE)) {
       usedDotted.add(match[1]);
     }
   }
+  const { used: usedAccessors, subtrees } = collectUsage(sources, basesNeeded);
+  const inSubtree = (base) => {
+    for (let path = base; path; path = path.slice(0, Math.max(0, path.lastIndexOf(".")))) {
+      if (subtrees.has(path)) return true;
+    }
+    return false;
+  };
 
   if (hasProvider) collectLibraryKeys(SRC_DIR, imports, usedDotted);
 
@@ -134,11 +247,12 @@ const computeOrphans = (CATALOG_PATH, SRC_DIR, isSentinelKey) => {
     //      and the registry-emitted literal at `strings.feature.key`'s leaf
     //      (the registry produces strings, so any consumer of `strings.x.y`
     //      either reads it as a string or accesses it via the accessor form).
-    //   2. Accessor walk — `strings.feature.key` import-time reference, also
-    //      covers test files that import `strings` under any alias since the
-    //      regex anchors on the literal `strings.` token.
+    //   2. Code reach — `strings.feature.key`, an alias of a registry
+    //      subtree, or a subtree indexed dynamically or passed whole
+    //      (see collectUsage).
     if (usedDotted.has(base)) continue;
     if (usedAccessors.has(base)) continue;
+    if (inSubtree(base)) continue;
     orphans.push(base);
   }
   return { orphans, catalogMissing: false };

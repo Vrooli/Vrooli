@@ -183,17 +183,28 @@ func BuildPrimitiveEvidence(in EvidenceExportInput) (PrimitiveEvidenceArtifact, 
 	bindings := manifestBindingIndex(in.ManifestRaw)
 
 	var entries []CommandPrimitiveEvidence
-	for _, g := range in.Groups {
-		for _, binding := range g.OrphanBindings {
-			artifact.OrphanBindings = append(artifact.OrphanBindings, g.Name+" "+binding)
-		}
-		for _, c := range g.Subcommands {
-			entry, err := commandEvidence(g.Name, c, bindings)
-			if err != nil {
-				return PrimitiveEvidenceArtifact{}, err
+	var walk func(string, []SubcommandGroup) error
+	walk = func(parent string, groups []SubcommandGroup) error {
+		for _, g := range groups {
+			path := normalizeEvidencePath(parent + " " + g.Name)
+			for _, binding := range g.OrphanBindings {
+				artifact.OrphanBindings = append(artifact.OrphanBindings, path+" "+binding)
 			}
-			entries = append(entries, entry)
+			for _, c := range g.Subcommands {
+				entry, err := commandEvidence(path, c, bindings)
+				if err != nil {
+					return err
+				}
+				entries = append(entries, entry)
+			}
+			if err := walk(path, g.Groups); err != nil {
+				return err
+			}
 		}
+		return nil
+	}
+	if err := walk("", in.Groups); err != nil {
+		return PrimitiveEvidenceArtifact{}, err
 	}
 	for _, c := range in.TopLevel {
 		entry, err := commandEvidence("", c, bindings)
@@ -249,16 +260,9 @@ func manifestBindingIndex(raw []byte) map[string]string {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return out
 	}
-	for _, g := range m.Groups {
-		group := g.Name
-		if g.Flat {
-			group = ""
-		}
-		for _, c := range g.Commands {
-			path := normalizeEvidencePath(group + " " + c.Name)
-			out[path] = c.Binding.BindingKey()
-		}
-	}
+	m.WalkCommands(func(path string, c ManifestCommand) {
+		out[path] = c.Binding.BindingKey()
+	})
 	return out
 }
 

@@ -19,7 +19,18 @@ function Get-VrooliArchitecture {
 }
 
 function Invoke-VrooliDownload([string]$Uri, [string]$OutFile) {
-	Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $OutFile
+	$lastError = $null
+	for ($attempt = 1; $attempt -le 3; $attempt++) {
+		try {
+			Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $OutFile
+			return
+		}
+		catch {
+			$lastError = $_
+			if ($attempt -lt 3) { Start-Sleep -Seconds $attempt }
+		}
+	}
+	throw $lastError
 }
 
 function Get-VrooliExpectedChecksum([string]$Manifest, [string]$Asset) {

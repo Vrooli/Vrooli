@@ -68,6 +68,10 @@ func (s *FileService) InstallTestPool(_ context.Context, req *connect.Request[ro
 	}
 	ttl := time.Duration(req.Msg.GetLeaseTtlMs()) * time.Millisecond
 	if _, err := s.roots.InstallLeasedTestRoots(req.Msg.GetLeaseId(), ttl, req.Msg.GetEmptyConfig()); err != nil {
+		var conflict *database.ErrLeaseConflict
+		if errors.As(err, &conflict) {
+			return nil, connect.NewError(connect.CodeAlreadyExists, err)
+		}
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("install test file roots: %w", err))
 	}
 	return connect.NewResponse(&routingv1.InstallTestPoolResponse{ActiveLeaseId: req.Msg.GetLeaseId(), FileRootsInstalled: true}), nil
@@ -459,7 +463,14 @@ func RegisterWithFileRootsService(mux Mux, db *database.RoutedDB, roots *filerou
 	return true
 }
 
-func mountService(mux Mux, path string, handler http.Handler) {
+func mountService(mux Mux, path string, rpc http.Handler) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !apihttp.MayRouteTestTraffic(r.Context()) || database.IsTestMode(r.Context()) {
+			http.Error(w, "test routing control requires an independent owner", http.StatusForbidden)
+			return
+		}
+		rpc.ServeHTTP(w, r)
+	})
 	if subtree, ok := mux.(mounter); ok {
 		subtree.Mount(path, handler)
 		return

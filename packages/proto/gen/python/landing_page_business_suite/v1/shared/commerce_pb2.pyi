@@ -136,7 +136,7 @@ class Bundle(_message.Message):
     def __init__(self, bundle_key: _Optional[str] = ..., name: _Optional[str] = ..., stripe_product_id: _Optional[str] = ..., credits_per_usd: _Optional[int] = ..., display_credits_multiplier: _Optional[float] = ..., display_credits_label: _Optional[str] = ..., environment: _Optional[str] = ..., metadata: _Optional[_Mapping[str, _types_pb2.JsonValue]] = ...) -> None: ...
 
 class PlanOption(_message.Message):
-    __slots__ = ("plan_name", "plan_tier", "billing_interval", "amount_cents", "currency", "intro_enabled", "intro_type", "intro_amount_cents", "intro_periods", "intro_price_lookup_key", "stripe_price_id", "monthly_included_credits", "one_time_bonus_credits", "plan_rank", "bonus_type", "kind", "is_variable_amount", "display_enabled", "bundle_key", "display_weight", "metadata")
+    __slots__ = ("plan_name", "plan_tier", "billing_interval", "amount_cents", "currency", "intro_enabled", "intro_type", "intro_amount_cents", "intro_periods", "intro_price_lookup_key", "stripe_price_id", "monthly_included_credits", "one_time_bonus_credits", "plan_rank", "bonus_type", "kind", "is_variable_amount", "display_enabled", "bundle_key", "display_weight", "metadata", "variable_amount")
     class MetadataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -165,6 +165,7 @@ class PlanOption(_message.Message):
     BUNDLE_KEY_FIELD_NUMBER: _ClassVar[int]
     DISPLAY_WEIGHT_FIELD_NUMBER: _ClassVar[int]
     METADATA_FIELD_NUMBER: _ClassVar[int]
+    VARIABLE_AMOUNT_FIELD_NUMBER: _ClassVar[int]
     plan_name: str
     plan_tier: str
     billing_interval: BillingInterval
@@ -186,7 +187,20 @@ class PlanOption(_message.Message):
     bundle_key: str
     display_weight: int
     metadata: _containers.MessageMap[str, _types_pb2.JsonValue]
-    def __init__(self, plan_name: _Optional[str] = ..., plan_tier: _Optional[str] = ..., billing_interval: _Optional[_Union[BillingInterval, str]] = ..., amount_cents: _Optional[int] = ..., currency: _Optional[str] = ..., intro_enabled: _Optional[bool] = ..., intro_type: _Optional[_Union[IntroPricingType, str]] = ..., intro_amount_cents: _Optional[int] = ..., intro_periods: _Optional[int] = ..., intro_price_lookup_key: _Optional[str] = ..., stripe_price_id: _Optional[str] = ..., monthly_included_credits: _Optional[int] = ..., one_time_bonus_credits: _Optional[int] = ..., plan_rank: _Optional[int] = ..., bonus_type: _Optional[str] = ..., kind: _Optional[_Union[PlanKind, str]] = ..., is_variable_amount: _Optional[bool] = ..., display_enabled: _Optional[bool] = ..., bundle_key: _Optional[str] = ..., display_weight: _Optional[int] = ..., metadata: _Optional[_Mapping[str, _types_pb2.JsonValue]] = ...) -> None: ...
+    variable_amount: AmountRange
+    def __init__(self, plan_name: _Optional[str] = ..., plan_tier: _Optional[str] = ..., billing_interval: _Optional[_Union[BillingInterval, str]] = ..., amount_cents: _Optional[int] = ..., currency: _Optional[str] = ..., intro_enabled: _Optional[bool] = ..., intro_type: _Optional[_Union[IntroPricingType, str]] = ..., intro_amount_cents: _Optional[int] = ..., intro_periods: _Optional[int] = ..., intro_price_lookup_key: _Optional[str] = ..., stripe_price_id: _Optional[str] = ..., monthly_included_credits: _Optional[int] = ..., one_time_bonus_credits: _Optional[int] = ..., plan_rank: _Optional[int] = ..., bonus_type: _Optional[str] = ..., kind: _Optional[_Union[PlanKind, str]] = ..., is_variable_amount: _Optional[bool] = ..., display_enabled: _Optional[bool] = ..., bundle_key: _Optional[str] = ..., display_weight: _Optional[int] = ..., metadata: _Optional[_Mapping[str, _types_pb2.JsonValue]] = ..., variable_amount: _Optional[_Union[AmountRange, _Mapping]] = ...) -> None: ...
+
+class AmountRange(_message.Message):
+    __slots__ = ("min_cents", "max_cents", "step_cents", "default_cents")
+    MIN_CENTS_FIELD_NUMBER: _ClassVar[int]
+    MAX_CENTS_FIELD_NUMBER: _ClassVar[int]
+    STEP_CENTS_FIELD_NUMBER: _ClassVar[int]
+    DEFAULT_CENTS_FIELD_NUMBER: _ClassVar[int]
+    min_cents: int
+    max_cents: int
+    step_cents: int
+    default_cents: int
+    def __init__(self, min_cents: _Optional[int] = ..., max_cents: _Optional[int] = ..., step_cents: _Optional[int] = ..., default_cents: _Optional[int] = ...) -> None: ...
 
 class PricingOverview(_message.Message):
     __slots__ = ("bundle", "monthly", "yearly", "updated_at", "credit_topups", "supporter_contributions")

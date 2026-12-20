@@ -408,7 +408,7 @@ func walkFreshnessInputs(spec FreshnessSpec, visit func(root, abs string, info f
 				return err
 			}
 			if info.IsDir() {
-				if err := walkTreeInputs(contextRoot, match, skip, skipSuffixes, spec.observer, visit); err != nil {
+				if err := walkTreeInputs(contextRoot, sourceRoot, match, skip, skipSuffixes, spec.observer, visit); err != nil {
 					return err
 				}
 				continue
@@ -460,7 +460,14 @@ func explicitlySkippedFile(rel string, skips []string) bool {
 	return false
 }
 
-func walkTreeInputs(root, start string, skip, skipSuffixes []string, observer *freshnessObserver, visit func(root, abs string, info fs.FileInfo, isCompiled func() bool) error) error {
+func walkTreeInputs(root, sourceRoot, start string, skip, skipSuffixes []string, observer *freshnessObserver, visit func(root, abs string, info fs.FileInfo, isCompiled func() bool) error) error {
+	// A variant may itself be staged below tmp/. Apply output exclusions
+	// inside that component. Keep shared inputs and manifest paths relative
+	// to the original context root.
+	dirRoot := root
+	if sub, err := filepath.Rel(sourceRoot, start); err == nil && filepath.IsLocal(sub) {
+		dirRoot = sourceRoot
+	}
 	return filepath.WalkDir(start, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -473,10 +480,14 @@ func walkTreeInputs(root, start string, skip, skipSuffixes []string, observer *f
 		if d.Type()&os.ModeSymlink != 0 {
 			return nil
 		}
-		if rel != "." && buildinfoSkipDir(root, rel) && d.IsDir() {
-			return filepath.SkipDir
-		}
 		if d.IsDir() {
+			dir, err := filepath.Rel(dirRoot, path)
+			if err != nil {
+				return err
+			}
+			if buildinfoSkipDir(dirRoot, dir) {
+				return filepath.SkipDir
+			}
 			observer.listed(path)
 			return nil
 		}

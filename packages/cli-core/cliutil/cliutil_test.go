@@ -712,3 +712,30 @@ func TestPinnedExactCustomTransportRechecksCustodyBeforeWire(t *testing.T) {
 		t.Fatal("custom custody refusal reached wire", err, wires)
 	}
 }
+
+func TestAPIBaseResolutionAvoidsUnusedDiscovery(t *testing.T) {
+	calls := 0
+	opts := APIBaseOptions{Override: "http://127.0.0.1:15777/", PortDetector: func() string { calls++; return "18555" }}
+	if got := DetermineAPIBase(opts); got != "http://127.0.0.1:15777" {
+		t.Fatal(got)
+	}
+	if warning := APIBaseOverrideWarning(opts); warning != "" {
+		t.Fatal(warning)
+	}
+	if calls != 0 {
+		t.Errorf("explicit selection triggered %d discovery calls", calls)
+	}
+	calls = 0
+	resolution := ResolveAPIBase(opts)
+	if resolution.Detected != "http://localhost:18555" || resolution.Source != "override" || calls != 1 {
+		t.Fatalf("diagnostics lost live port: %+v calls=%d", resolution, calls)
+	}
+	opts.Override = ""
+	calls = 0
+	if warning := APIBaseOverrideWarning(opts); warning != "" {
+		t.Fatal(warning)
+	}
+	if got := DetermineAPIBase(opts); got != "http://localhost:18555" || calls != 1 {
+		t.Fatalf("fallback %q queried detector %d times", got, calls)
+	}
+}

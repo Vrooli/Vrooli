@@ -108,3 +108,22 @@ func TestBootstrapAndLeaseCannotBeRoutedByProxyHeaders(t *testing.T) {
 		t.Fatal("bootstrap link does not use a fragment")
 	}
 }
+
+func TestAdditionalRPCNamespaces(t *testing.T) {
+	l := newBrowserLease("localhost", "/vrooli.device_control.v1.", http.NotFoundHandler(), http.NotFoundHandler(), time.Now(), "/browser_automation_studio.v1.")
+	for _, path := range []string{"/api/v1/surfaces", "/vrooli.device_control.v1.Control/Status", "/browser_automation_studio.v1.WorkflowsService/ListWorkflows"} {
+		if !l.isAPI(path) {
+			t.Errorf("missing API namespace for %s", path)
+		}
+	}
+	for _, path := range []string{"/browser_automation_studio.v11.Other/List", "/unrelated.v1.Other/Call", "/apiary", "/index.html"} {
+		if l.isAPI(path) {
+			t.Errorf("unrelated path forwarded to private owner: %s", path)
+		}
+	}
+	for _, name := range []string{"/", "/api/", "/..", "/public", "/foo...", "/example.v1./"} {
+		if rpcNamespace.MatchString(name) {
+			t.Errorf("accepted namespace %q", name)
+		}
+	}
+}

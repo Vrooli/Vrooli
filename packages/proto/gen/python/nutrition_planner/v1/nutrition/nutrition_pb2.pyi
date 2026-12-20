@@ -350,21 +350,23 @@ class GetRecipeCoverageResponse(_message.Message):
     def __init__(self, coverage: _Optional[_Union[CoverageSlice, _Mapping]] = ...) -> None: ...
 
 class MealIntake(_message.Message):
-    __slots__ = ("slot_name", "recipe_id", "recipe_revision", "quantity", "remaining_quantity")
+    __slots__ = ("slot_name", "recipe_id", "recipe_revision", "quantity", "remaining_quantity", "eaten_minute")
     SLOT_NAME_FIELD_NUMBER: _ClassVar[int]
     RECIPE_ID_FIELD_NUMBER: _ClassVar[int]
     RECIPE_REVISION_FIELD_NUMBER: _ClassVar[int]
     QUANTITY_FIELD_NUMBER: _ClassVar[int]
     REMAINING_QUANTITY_FIELD_NUMBER: _ClassVar[int]
+    EATEN_MINUTE_FIELD_NUMBER: _ClassVar[int]
     slot_name: str
     recipe_id: str
     recipe_revision: int
     quantity: str
     remaining_quantity: str
-    def __init__(self, slot_name: _Optional[str] = ..., recipe_id: _Optional[str] = ..., recipe_revision: _Optional[int] = ..., quantity: _Optional[str] = ..., remaining_quantity: _Optional[str] = ...) -> None: ...
+    eaten_minute: int
+    def __init__(self, slot_name: _Optional[str] = ..., recipe_id: _Optional[str] = ..., recipe_revision: _Optional[int] = ..., quantity: _Optional[str] = ..., remaining_quantity: _Optional[str] = ..., eaten_minute: _Optional[int] = ...) -> None: ...
 
 class SetMealIntakeRequest(_message.Message):
-    __slots__ = ("workspace_id", "date", "slot_name", "expected_plan_revision", "recipe_id", "recipe_revision", "quantity", "remaining_quantity", "undo", "expected_intake")
+    __slots__ = ("workspace_id", "date", "slot_name", "expected_plan_revision", "recipe_id", "recipe_revision", "quantity", "remaining_quantity", "undo", "expected_intake", "eaten_minute", "logged_at")
     WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
     DATE_FIELD_NUMBER: _ClassVar[int]
     SLOT_NAME_FIELD_NUMBER: _ClassVar[int]
@@ -375,6 +377,8 @@ class SetMealIntakeRequest(_message.Message):
     REMAINING_QUANTITY_FIELD_NUMBER: _ClassVar[int]
     UNDO_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_INTAKE_FIELD_NUMBER: _ClassVar[int]
+    EATEN_MINUTE_FIELD_NUMBER: _ClassVar[int]
+    LOGGED_AT_FIELD_NUMBER: _ClassVar[int]
     workspace_id: str
     date: str
     slot_name: str
@@ -385,7 +389,9 @@ class SetMealIntakeRequest(_message.Message):
     remaining_quantity: str
     undo: bool
     expected_intake: MealIntake
-    def __init__(self, workspace_id: _Optional[str] = ..., date: _Optional[str] = ..., slot_name: _Optional[str] = ..., expected_plan_revision: _Optional[int] = ..., recipe_id: _Optional[str] = ..., recipe_revision: _Optional[int] = ..., quantity: _Optional[str] = ..., remaining_quantity: _Optional[str] = ..., undo: _Optional[bool] = ..., expected_intake: _Optional[_Union[MealIntake, _Mapping]] = ...) -> None: ...
+    eaten_minute: int
+    logged_at: str
+    def __init__(self, workspace_id: _Optional[str] = ..., date: _Optional[str] = ..., slot_name: _Optional[str] = ..., expected_plan_revision: _Optional[int] = ..., recipe_id: _Optional[str] = ..., recipe_revision: _Optional[int] = ..., quantity: _Optional[str] = ..., remaining_quantity: _Optional[str] = ..., undo: _Optional[bool] = ..., expected_intake: _Optional[_Union[MealIntake, _Mapping]] = ..., eaten_minute: _Optional[int] = ..., logged_at: _Optional[str] = ...) -> None: ...
 
 class SetMealIntakeResponse(_message.Message):
     __slots__ = ("intake",)
@@ -454,3 +460,63 @@ class PreparedIntakeResponse(_message.Message):
     RECEIPT_FIELD_NUMBER: _ClassVar[int]
     receipt: PreparedIntakeReceipt
     def __init__(self, receipt: _Optional[_Union[PreparedIntakeReceipt, _Mapping]] = ...) -> None: ...
+
+class Activity(_message.Message):
+    __slots__ = ("id", "date", "description", "energy_kcal")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    DATE_FIELD_NUMBER: _ClassVar[int]
+    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
+    ENERGY_KCAL_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    date: str
+    description: str
+    energy_kcal: str
+    def __init__(self, id: _Optional[str] = ..., date: _Optional[str] = ..., description: _Optional[str] = ..., energy_kcal: _Optional[str] = ...) -> None: ...
+
+class ListActivitiesRequest(_message.Message):
+    __slots__ = ("workspace_id", "date")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    DATE_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    date: str
+    def __init__(self, workspace_id: _Optional[str] = ..., date: _Optional[str] = ...) -> None: ...
+
+class ListActivitiesResponse(_message.Message):
+    __slots__ = ("activities",)
+    ACTIVITIES_FIELD_NUMBER: _ClassVar[int]
+    activities: _containers.RepeatedCompositeFieldContainer[Activity]
+    def __init__(self, activities: _Optional[_Iterable[_Union[Activity, _Mapping]]] = ...) -> None: ...
+
+class RecordActivityRequest(_message.Message):
+    __slots__ = ("workspace_id", "id", "date", "description", "energy_kcal")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    ID_FIELD_NUMBER: _ClassVar[int]
+    DATE_FIELD_NUMBER: _ClassVar[int]
+    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
+    ENERGY_KCAL_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    id: str
+    date: str
+    description: str
+    energy_kcal: str
+    def __init__(self, workspace_id: _Optional[str] = ..., id: _Optional[str] = ..., date: _Optional[str] = ..., description: _Optional[str] = ..., energy_kcal: _Optional[str] = ...) -> None: ...
+
+class RecordActivityResponse(_message.Message):
+    __slots__ = ("activity",)
+    ACTIVITY_FIELD_NUMBER: _ClassVar[int]
+    activity: Activity
+    def __init__(self, activity: _Optional[_Union[Activity, _Mapping]] = ...) -> None: ...
+
+class DeleteActivityRequest(_message.Message):
+    __slots__ = ("workspace_id", "id")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    ID_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    id: str
+    def __init__(self, workspace_id: _Optional[str] = ..., id: _Optional[str] = ...) -> None: ...
+
+class DeleteActivityResponse(_message.Message):
+    __slots__ = ("activity",)
+    ACTIVITY_FIELD_NUMBER: _ClassVar[int]
+    activity: Activity
+    def __init__(self, activity: _Optional[_Union[Activity, _Mapping]] = ...) -> None: ...

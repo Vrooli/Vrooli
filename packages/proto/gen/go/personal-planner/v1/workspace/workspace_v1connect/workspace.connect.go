@@ -45,6 +45,12 @@ const (
 	// WorkspaceServiceReplaceAvailabilityProcedure is the fully-qualified name of the
 	// WorkspaceService's ReplaceAvailability RPC.
 	WorkspaceServiceReplaceAvailabilityProcedure = "/vrooli.personal_planner.v1.workspace.WorkspaceService/ReplaceAvailability"
+	// WorkspaceServiceGetPreferencesProcedure is the fully-qualified name of the WorkspaceService's
+	// GetPreferences RPC.
+	WorkspaceServiceGetPreferencesProcedure = "/vrooli.personal_planner.v1.workspace.WorkspaceService/GetPreferences"
+	// WorkspaceServiceUpdatePreferencesProcedure is the fully-qualified name of the WorkspaceService's
+	// UpdatePreferences RPC.
+	WorkspaceServiceUpdatePreferencesProcedure = "/vrooli.personal_planner.v1.workspace.WorkspaceService/UpdatePreferences"
 )
 
 // WorkspaceServiceClient is a client for the vrooli.personal_planner.v1.workspace.WorkspaceService
@@ -54,6 +60,9 @@ type WorkspaceServiceClient interface {
 	UpdateProfile(context.Context, *connect.Request[workspace.UpdateProfileRequest]) (*connect.Response[workspace.UpdateProfileResponse], error)
 	ListAvailability(context.Context, *connect.Request[workspace.ListAvailabilityRequest]) (*connect.Response[workspace.ListAvailabilityResponse], error)
 	ReplaceAvailability(context.Context, *connect.Request[workspace.ReplaceAvailabilityRequest]) (*connect.Response[workspace.ReplaceAvailabilityResponse], error)
+	// View and appearance preferences, shared by every device of the workspace.
+	GetPreferences(context.Context, *connect.Request[workspace.GetPreferencesRequest]) (*connect.Response[workspace.GetPreferencesResponse], error)
+	UpdatePreferences(context.Context, *connect.Request[workspace.UpdatePreferencesRequest]) (*connect.Response[workspace.UpdatePreferencesResponse], error)
 }
 
 // NewWorkspaceServiceClient constructs a client for the
@@ -92,6 +101,18 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(workspaceServiceMethods.ByName("ReplaceAvailability")),
 			connect.WithClientOptions(opts...),
 		),
+		getPreferences: connect.NewClient[workspace.GetPreferencesRequest, workspace.GetPreferencesResponse](
+			httpClient,
+			baseURL+WorkspaceServiceGetPreferencesProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("GetPreferences")),
+			connect.WithClientOptions(opts...),
+		),
+		updatePreferences: connect.NewClient[workspace.UpdatePreferencesRequest, workspace.UpdatePreferencesResponse](
+			httpClient,
+			baseURL+WorkspaceServiceUpdatePreferencesProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("UpdatePreferences")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -101,6 +122,8 @@ type workspaceServiceClient struct {
 	updateProfile       *connect.Client[workspace.UpdateProfileRequest, workspace.UpdateProfileResponse]
 	listAvailability    *connect.Client[workspace.ListAvailabilityRequest, workspace.ListAvailabilityResponse]
 	replaceAvailability *connect.Client[workspace.ReplaceAvailabilityRequest, workspace.ReplaceAvailabilityResponse]
+	getPreferences      *connect.Client[workspace.GetPreferencesRequest, workspace.GetPreferencesResponse]
+	updatePreferences   *connect.Client[workspace.UpdatePreferencesRequest, workspace.UpdatePreferencesResponse]
 }
 
 // GetProfile calls vrooli.personal_planner.v1.workspace.WorkspaceService.GetProfile.
@@ -124,6 +147,16 @@ func (c *workspaceServiceClient) ReplaceAvailability(ctx context.Context, req *c
 	return c.replaceAvailability.CallUnary(ctx, req)
 }
 
+// GetPreferences calls vrooli.personal_planner.v1.workspace.WorkspaceService.GetPreferences.
+func (c *workspaceServiceClient) GetPreferences(ctx context.Context, req *connect.Request[workspace.GetPreferencesRequest]) (*connect.Response[workspace.GetPreferencesResponse], error) {
+	return c.getPreferences.CallUnary(ctx, req)
+}
+
+// UpdatePreferences calls vrooli.personal_planner.v1.workspace.WorkspaceService.UpdatePreferences.
+func (c *workspaceServiceClient) UpdatePreferences(ctx context.Context, req *connect.Request[workspace.UpdatePreferencesRequest]) (*connect.Response[workspace.UpdatePreferencesResponse], error) {
+	return c.updatePreferences.CallUnary(ctx, req)
+}
+
 // WorkspaceServiceHandler is an implementation of the
 // vrooli.personal_planner.v1.workspace.WorkspaceService service.
 type WorkspaceServiceHandler interface {
@@ -131,6 +164,9 @@ type WorkspaceServiceHandler interface {
 	UpdateProfile(context.Context, *connect.Request[workspace.UpdateProfileRequest]) (*connect.Response[workspace.UpdateProfileResponse], error)
 	ListAvailability(context.Context, *connect.Request[workspace.ListAvailabilityRequest]) (*connect.Response[workspace.ListAvailabilityResponse], error)
 	ReplaceAvailability(context.Context, *connect.Request[workspace.ReplaceAvailabilityRequest]) (*connect.Response[workspace.ReplaceAvailabilityResponse], error)
+	// View and appearance preferences, shared by every device of the workspace.
+	GetPreferences(context.Context, *connect.Request[workspace.GetPreferencesRequest]) (*connect.Response[workspace.GetPreferencesResponse], error)
+	UpdatePreferences(context.Context, *connect.Request[workspace.UpdatePreferencesRequest]) (*connect.Response[workspace.UpdatePreferencesResponse], error)
 }
 
 // NewWorkspaceServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -164,6 +200,18 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 		connect.WithSchema(workspaceServiceMethods.ByName("ReplaceAvailability")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workspaceServiceGetPreferencesHandler := connect.NewUnaryHandler(
+		WorkspaceServiceGetPreferencesProcedure,
+		svc.GetPreferences,
+		connect.WithSchema(workspaceServiceMethods.ByName("GetPreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceUpdatePreferencesHandler := connect.NewUnaryHandler(
+		WorkspaceServiceUpdatePreferencesProcedure,
+		svc.UpdatePreferences,
+		connect.WithSchema(workspaceServiceMethods.ByName("UpdatePreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.personal_planner.v1.workspace.WorkspaceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case WorkspaceServiceGetProfileProcedure:
@@ -174,6 +222,10 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 			workspaceServiceListAvailabilityHandler.ServeHTTP(w, r)
 		case WorkspaceServiceReplaceAvailabilityProcedure:
 			workspaceServiceReplaceAvailabilityHandler.ServeHTTP(w, r)
+		case WorkspaceServiceGetPreferencesProcedure:
+			workspaceServiceGetPreferencesHandler.ServeHTTP(w, r)
+		case WorkspaceServiceUpdatePreferencesProcedure:
+			workspaceServiceUpdatePreferencesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -197,4 +249,12 @@ func (UnimplementedWorkspaceServiceHandler) ListAvailability(context.Context, *c
 
 func (UnimplementedWorkspaceServiceHandler) ReplaceAvailability(context.Context, *connect.Request[workspace.ReplaceAvailabilityRequest]) (*connect.Response[workspace.ReplaceAvailabilityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.workspace.WorkspaceService.ReplaceAvailability is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) GetPreferences(context.Context, *connect.Request[workspace.GetPreferencesRequest]) (*connect.Response[workspace.GetPreferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.workspace.WorkspaceService.GetPreferences is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) UpdatePreferences(context.Context, *connect.Request[workspace.UpdatePreferencesRequest]) (*connect.Response[workspace.UpdatePreferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.workspace.WorkspaceService.UpdatePreferences is not implemented"))
 }

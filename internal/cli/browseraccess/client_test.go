@@ -46,7 +46,7 @@ func TestIsolatedScreenshotRelease(t *testing.T) {
 				}
 			}))
 			defer owner.Close()
-			client := brokerClient{owner.URL + "/api/v1", "actor", "lease", owner.Client()}
+			client := brokerClient{baseURL: owner.URL + "/api/v1", token: "actor", grant: "lease", client: owner.Client()}
 			data, err := client.screenshot(context.Background(), "https://fixture.example/", 390, 844)
 			if (err == nil) != (failure == "") || err != nil && strings.Contains(err.Error(), "private") {
 				t.Fatal("invalid error handling")

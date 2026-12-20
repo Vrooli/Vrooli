@@ -2,8 +2,8 @@
 // @generated from file personal-planner/v1/workspace/workspace.proto (package vrooli.personal_planner.v1.workspace, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file personal-planner/v1/workspace/workspace.proto.
  */
 export const file_personal_planner_v1_workspace_workspace: GenFile = /*@__PURE__*/
-  fileDesc("Ci1wZXJzb25hbC1wbGFubmVyL3YxL3dvcmtzcGFjZS93b3Jrc3BhY2UucHJvdG8SJHZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZSLdAQoPUGxhbm5pbmdQcm9maWxlEgoKAmlkGAEgASgJEhAKCHRpbWV6b25lGAIgASgJEhIKCndlZWtfc3RhcnQYAyABKAkSHgoWZGFpbHlfY2FwYWNpdHlfbWludXRlcxgEIAEoBRIXCg9yZXNlcnZlX21pbnV0ZXMYBSABKAUSHQoVZm9jdXNfc2Vzc2lvbl9taW51dGVzGAYgASgFEhAKCHJldmlzaW9uGAcgASgDEi4KCnVwZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhMKEUdldFByb2ZpbGVSZXF1ZXN0IlwKEkdldFByb2ZpbGVSZXNwb25zZRJGCgdwcm9maWxlGAEgASgLMjUudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLlBsYW5uaW5nUHJvZmlsZSKvAQoUVXBkYXRlUHJvZmlsZVJlcXVlc3QSEAoIdGltZXpvbmUYASABKAkSEgoKd2Vla19zdGFydBgCIAEoCRIeChZkYWlseV9jYXBhY2l0eV9taW51dGVzGAMgASgFEhcKD3Jlc2VydmVfbWludXRlcxgEIAEoBRIdChVmb2N1c19zZXNzaW9uX21pbnV0ZXMYBSABKAUSGQoRZXhwZWN0ZWRfcmV2aXNpb24YBiABKAMiXwoVVXBkYXRlUHJvZmlsZVJlc3BvbnNlEkYKB3Byb2ZpbGUYASABKAsyNS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuUGxhbm5pbmdQcm9maWxlIssBChJBdmFpbGFiaWxpdHlXaW5kb3cSCgoCaWQYASABKAkSDwoHd2Vla2RheRgCIAEoBRIUCgxzdGFydF9taW51dGUYAyABKAUSEgoKZW5kX21pbnV0ZRgEIAEoBRIQCgh0aW1lem9uZRgFIAEoCRIcChRlZmZlY3RpdmVfc3RhcnRfZGF0ZRgGIAEoCRIaChJlZmZlY3RpdmVfZW5kX2RhdGUYByABKAkSEAoIcHJpb3JpdHkYCCABKAUSEAoIcmV2aXNpb24YCSABKAMiiwEKFUF2YWlsYWJpbGl0eUV4Y2VwdGlvbhIKCgJpZBgBIAEoCRIMCgRkYXRlGAIgASgJEhQKDHN0YXJ0X21pbnV0ZRgDIAEoBRISCgplbmRfbWludXRlGAQgASgFEgwKBGtpbmQYBSABKAkSDgoGcmVhc29uGAYgASgJEhAKCHJldmlzaW9uGAcgASgDIhkKF0xpc3RBdmFpbGFiaWxpdHlSZXF1ZXN0IsgBChhMaXN0QXZhaWxhYmlsaXR5UmVzcG9uc2USSQoHd2luZG93cxgBIAMoCzI4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5BdmFpbGFiaWxpdHlXaW5kb3cSTwoKZXhjZXB0aW9ucxgCIAMoCzI7LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5BdmFpbGFiaWxpdHlFeGNlcHRpb24SEAoIcmV2aXNpb24YAyABKAMi0wEKGlJlcGxhY2VBdmFpbGFiaWxpdHlSZXF1ZXN0EkkKB3dpbmRvd3MYASADKAsyOC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuQXZhaWxhYmlsaXR5V2luZG93Ek8KCmV4Y2VwdGlvbnMYAiADKAsyOy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuQXZhaWxhYmlsaXR5RXhjZXB0aW9uEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDIssBChtSZXBsYWNlQXZhaWxhYmlsaXR5UmVzcG9uc2USSQoHd2luZG93cxgBIAMoCzI4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5BdmFpbGFiaWxpdHlXaW5kb3cSTwoKZXhjZXB0aW9ucxgCIAMoCzI7LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5BdmFpbGFiaWxpdHlFeGNlcHRpb24SEAoIcmV2aXNpb24YAyABKAMyzwQKEFdvcmtzcGFjZVNlcnZpY2USfwoKR2V0UHJvZmlsZRI3LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5HZXRQcm9maWxlUmVxdWVzdBo4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5HZXRQcm9maWxlUmVzcG9uc2USiAEKDVVwZGF0ZVByb2ZpbGUSOi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuVXBkYXRlUHJvZmlsZVJlcXVlc3QaOy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuVXBkYXRlUHJvZmlsZVJlc3BvbnNlEpEBChBMaXN0QXZhaWxhYmlsaXR5Ej0udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkxpc3RBdmFpbGFiaWxpdHlSZXF1ZXN0Gj4udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkxpc3RBdmFpbGFiaWxpdHlSZXNwb25zZRKaAQoTUmVwbGFjZUF2YWlsYWJpbGl0eRJALnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5SZXBsYWNlQXZhaWxhYmlsaXR5UmVxdWVzdBpBLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5SZXBsYWNlQXZhaWxhYmlsaXR5UmVzcG9uc2VCW1pZZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9wZXJzb25hbC1wbGFubmVyL3YxL3dvcmtzcGFjZTt3b3Jrc3BhY2VfdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Ci1wZXJzb25hbC1wbGFubmVyL3YxL3dvcmtzcGFjZS93b3Jrc3BhY2UucHJvdG8SJHZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZSL/AQoPUGxhbm5pbmdQcm9maWxlEgoKAmlkGAEgASgJEhAKCHRpbWV6b25lGAIgASgJEhIKCndlZWtfc3RhcnQYAyABKAkSHgoWZGFpbHlfY2FwYWNpdHlfbWludXRlcxgEIAEoBRIXCg9yZXNlcnZlX21pbnV0ZXMYBSABKAUSHQoVZm9jdXNfc2Vzc2lvbl9taW51dGVzGAYgASgFEhAKCHJldmlzaW9uGAcgASgDEi4KCnVwZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKGGRlZmF1bHRfZmxleGlibGVfbWludXRlcxgJIAEoBSITChFHZXRQcm9maWxlUmVxdWVzdCJcChJHZXRQcm9maWxlUmVzcG9uc2USRgoHcHJvZmlsZRgBIAEoCzI1LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5QbGFubmluZ1Byb2ZpbGUi1QEKFFVwZGF0ZVByb2ZpbGVSZXF1ZXN0EhAKCHRpbWV6b25lGAEgASgJEhIKCndlZWtfc3RhcnQYAiABKAkSIgoWZGFpbHlfY2FwYWNpdHlfbWludXRlcxgDIAEoBUICGAESFwoPcmVzZXJ2ZV9taW51dGVzGAQgASgFEh0KFWZvY3VzX3Nlc3Npb25fbWludXRlcxgFIAEoBRIZChFleHBlY3RlZF9yZXZpc2lvbhgGIAEoAxIgChhkZWZhdWx0X2ZsZXhpYmxlX21pbnV0ZXMYByABKAUiXwoVVXBkYXRlUHJvZmlsZVJlc3BvbnNlEkYKB3Byb2ZpbGUYASABKAsyNS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuUGxhbm5pbmdQcm9maWxlIssBChJBdmFpbGFiaWxpdHlXaW5kb3cSCgoCaWQYASABKAkSDwoHd2Vla2RheRgCIAEoBRIUCgxzdGFydF9taW51dGUYAyABKAUSEgoKZW5kX21pbnV0ZRgEIAEoBRIQCgh0aW1lem9uZRgFIAEoCRIcChRlZmZlY3RpdmVfc3RhcnRfZGF0ZRgGIAEoCRIaChJlZmZlY3RpdmVfZW5kX2RhdGUYByABKAkSEAoIcHJpb3JpdHkYCCABKAUSEAoIcmV2aXNpb24YCSABKAMiiwEKFUF2YWlsYWJpbGl0eUV4Y2VwdGlvbhIKCgJpZBgBIAEoCRIMCgRkYXRlGAIgASgJEhQKDHN0YXJ0X21pbnV0ZRgDIAEoBRISCgplbmRfbWludXRlGAQgASgFEgwKBGtpbmQYBSABKAkSDgoGcmVhc29uGAYgASgJEhAKCHJldmlzaW9uGAcgASgDIhkKF0xpc3RBdmFpbGFiaWxpdHlSZXF1ZXN0It8BChhMaXN0QXZhaWxhYmlsaXR5UmVzcG9uc2USSQoHd2luZG93cxgBIAMoCzI4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5BdmFpbGFiaWxpdHlXaW5kb3cSTwoKZXhjZXB0aW9ucxgCIAMoCzI7LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5BdmFpbGFiaWxpdHlFeGNlcHRpb24SEAoIcmV2aXNpb24YAyABKAMSFQoNZGVmYXVsdF9ob3VycxgEIAEoCCLTAQoaUmVwbGFjZUF2YWlsYWJpbGl0eVJlcXVlc3QSSQoHd2luZG93cxgBIAMoCzI4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5BdmFpbGFiaWxpdHlXaW5kb3cSTwoKZXhjZXB0aW9ucxgCIAMoCzI7LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5BdmFpbGFiaWxpdHlFeGNlcHRpb24SGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAMi4gEKG1JlcGxhY2VBdmFpbGFiaWxpdHlSZXNwb25zZRJJCgd3aW5kb3dzGAEgAygLMjgudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkF2YWlsYWJpbGl0eVdpbmRvdxJPCgpleGNlcHRpb25zGAIgAygLMjsudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkF2YWlsYWJpbGl0eUV4Y2VwdGlvbhIQCghyZXZpc2lvbhgDIAEoAxIVCg1kZWZhdWx0X2hvdXJzGAQgASgIIlIKCFNreVBsYWNlEgwKBG5hbWUYASABKAkSEAoIbGF0aXR1ZGUYAiABKAESEQoJbG9uZ2l0dWRlGAMgASgBEhMKC2Zyb21fZGV2aWNlGAQgASgIIv8BChVBcHBlYXJhbmNlUHJlZmVyZW5jZXMSPwoIc2t5X21vZGUYASABKA4yLS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuU2t5TW9kZRJBCglza3lfcGxhY2UYAiABKAsyLi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuU2t5UGxhY2USPgoHc2NlbmVyeRgDIAEoDjItLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5TY2VuZXJ5EhQKDGFtYmllbnRfbGlmZRgEIAEoCBIMCgRjYWxtGAUgASgIIrkCChVOYXZpZ2F0aW9uUHJlZmVyZW5jZXMSGwoOcmFpbF9jb2xsYXBzZWQYASABKAhIAIgBARJBCglpbmJveF90YWIYAiABKA4yLi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuSW5ib3hUYWISGwoTaW5ib3hfb25lX2F0X2FfdGltZRgDIAEoCBJFCgtyZXZpZXdfbW9kZRgEIAEoDjIwLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5SZXZpZXdNb2RlEkkKDXNldHRpbmdzX3BhbmUYBSABKA4yMi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuU2V0dGluZ3NQYW5lQhEKD19yYWlsX2NvbGxhcHNlZCLjAQoRU2F2ZWRDYWxlbmRhclZpZXcSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRJACgRsZW5zGAMgASgOMjIudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkNhbGVuZGFyTGVucxIZChFoaWRkZW5fc291cmNlX2lkcxgEIAMoCRJFCgtmeWlfZGlzcGxheRgFIAEoDjIwLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5GeWlEaXNwbGF5EhAKCGJ1aWx0X2luGAYgASgIIp8EChNDYWxlbmRhclByZWZlcmVuY2VzEkQKBHZpZXcYASABKA4yNi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuQ2FsZW5kYXJWaWV3TW9kZRJACgRsZW5zGAIgASgOMjIudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkNhbGVuZGFyTGVucxJGCgdkZW5zaXR5GAMgASgOMjUudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkNhbGVuZGFyRGVuc2l0eRJCCgVob3VycxgEIAEoDjIzLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5DYWxlbmRhckhvdXJzEhUKDXNob3dfd2Vla2VuZHMYBSABKAgSFQoNc2hvd19mdWxsbmVzcxgGIAEoCBJFCgtmeWlfZGlzcGxheRgHIAEoDjIwLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5GeWlEaXNwbGF5EhkKEWhpZGRlbl9zb3VyY2VfaWRzGAggAygJEkwKC3NhdmVkX3ZpZXdzGAkgAygLMjcudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLlNhdmVkQ2FsZW5kYXJWaWV3EhYKDmFjdGl2ZV92aWV3X2lkGAogASgJImMKE1BsYW5uaW5nUHJlZmVyZW5jZXMSGQoRZm9jdXNfY291bnRzX2Rvd24YASABKAgSHAoUYXNrX2FjdHVhbF9vbl9maW5pc2gYAiABKAhKBAgDEARSDXBhZF9lc3RpbWF0ZXMilAMKFFdvcmtzcGFjZVByZWZlcmVuY2VzEk8KCmFwcGVhcmFuY2UYASABKAsyOy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuQXBwZWFyYW5jZVByZWZlcmVuY2VzEk8KCm5hdmlnYXRpb24YAiABKAsyOy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuTmF2aWdhdGlvblByZWZlcmVuY2VzEksKCGNhbGVuZGFyGAMgASgLMjkudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkNhbGVuZGFyUHJlZmVyZW5jZXMSSwoIcGxhbm5pbmcYBCABKAsyOS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuUGxhbm5pbmdQcmVmZXJlbmNlcxIQCghyZXZpc2lvbhgFIAEoAxIuCgp1cGRhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIXChVHZXRQcmVmZXJlbmNlc1JlcXVlc3QiaQoWR2V0UHJlZmVyZW5jZXNSZXNwb25zZRJPCgtwcmVmZXJlbmNlcxgBIAEoCzI6LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5Xb3Jrc3BhY2VQcmVmZXJlbmNlcyKYAQoYVXBkYXRlUHJlZmVyZW5jZXNSZXF1ZXN0Ek8KC3ByZWZlcmVuY2VzGAEgASgLMjoudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLldvcmtzcGFjZVByZWZlcmVuY2VzEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgDEhAKCHNlY3Rpb25zGAMgAygJImwKGVVwZGF0ZVByZWZlcmVuY2VzUmVzcG9uc2USTwoLcHJlZmVyZW5jZXMYASABKAsyOi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuV29ya3NwYWNlUHJlZmVyZW5jZXMqXAoHU2t5TW9kZRIYChRTS1lfTU9ERV9VTlNQRUNJRklFRBAAEhEKDVNLWV9NT0RFX0FVVE8QARIQCgxTS1lfTU9ERV9EQVkQAhISCg5TS1lfTU9ERV9OSUdIVBADKloKB1NjZW5lcnkSFwoTU0NFTkVSWV9VTlNQRUNJRklFRBAAEhAKDFNDRU5FUllfRlVMTBABEhMKD1NDRU5FUllfUkVEVUNFRBACEg8KC1NDRU5FUllfT0ZGEAMqYAoISW5ib3hUYWISGQoVSU5CT1hfVEFCX1VOU1BFQ0lGSUVEEAASEQoNSU5CT1hfVEFCX0FMTBABEhIKDklOQk9YX1RBQl9NSU5FEAISEgoOSU5CT1hfVEFCX0FQUFMQAyp1CgpSZXZpZXdNb2RlEhsKF1JFVklFV19NT0RFX1VOU1BFQ0lGSUVEEAASGQoVUkVWSUVXX01PREVfQ0xPU0VfREFZEAESFAoQUkVWSUVXX01PREVfV0VFSxACEhkKFVJFVklFV19NT0RFX0VTVElNQVRFUxADKoYCCgxTZXR0aW5nc1BhbmUSHQoZU0VUVElOR1NfUEFORV9VTlNQRUNJRklFRBAAEhwKGFNFVFRJTkdTX1BBTkVfQVBQRUFSQU5DRRABEhcKE1NFVFRJTkdTX1BBTkVfSE9VUlMQAhIaChZTRVRUSU5HU19QQU5FX1BMQU5OSU5HEAMSGwoXU0VUVElOR1NfUEFORV9SRU1JTkRFUlMQBBIbChdTRVRUSU5HU19QQU5FX0NBTEVOREFSUxAFEhkKFVNFVFRJTkdTX1BBTkVfU0hBUklORxAGEhYKElNFVFRJTkdTX1BBTkVfREFUQRAHEhcKE1NFVFRJTkdTX1BBTkVfQUJPVVQQCCqNAQoQQ2FsZW5kYXJWaWV3TW9kZRIiCh5DQUxFTkRBUl9WSUVXX01PREVfVU5TUEVDSUZJRUQQABIaChZDQUxFTkRBUl9WSUVXX01PREVfREFZEAESGwoXQ0FMRU5EQVJfVklFV19NT0RFX1dFRUsQAhIcChhDQUxFTkRBUl9WSUVXX01PREVfTU9OVEgQAyqJAQoMQ2FsZW5kYXJMZW5zEh0KGUNBTEVOREFSX0xFTlNfVU5TUEVDSUZJRUQQABIcChhDQUxFTkRBUl9MRU5TX0VWRVJZVEhJTkcQARIaChZDQUxFTkRBUl9MRU5TX05FRURTX01FEAISIAocQ0FMRU5EQVJfTEVOU19KVVNUX1NPX0lfS05PVxADKnMKD0NhbGVuZGFyRGVuc2l0eRIgChxDQUxFTkRBUl9ERU5TSVRZX1VOU1BFQ0lGSUVEEAASHAoYQ0FMRU5EQVJfREVOU0lUWV9DT01QQUNUEAESIAocQ0FMRU5EQVJfREVOU0lUWV9DT01GT1JUQUJMRRACKmYKDUNhbGVuZGFySG91cnMSHgoaQ0FMRU5EQVJfSE9VUlNfVU5TUEVDSUZJRUQQABIYChRDQUxFTkRBUl9IT1VSU19ZT1VSUxABEhsKF0NBTEVOREFSX0hPVVJTX0ZVTExfREFZEAIqbwoKRnlpRGlzcGxheRIbChdGWUlfRElTUExBWV9VTlNQRUNJRklFRBAAEhQKEEZZSV9ESVNQTEFZX0xBTkUQARIWChJGWUlfRElTUExBWV9CTE9DS1MQAhIWChJGWUlfRElTUExBWV9ISURERU4QAzL0BgoQV29ya3NwYWNlU2VydmljZRJ/CgpHZXRQcm9maWxlEjcudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkdldFByb2ZpbGVSZXF1ZXN0GjgudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkdldFByb2ZpbGVSZXNwb25zZRKIAQoNVXBkYXRlUHJvZmlsZRI6LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5VcGRhdGVQcm9maWxlUmVxdWVzdBo7LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5VcGRhdGVQcm9maWxlUmVzcG9uc2USkQEKEExpc3RBdmFpbGFiaWxpdHkSPS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuTGlzdEF2YWlsYWJpbGl0eVJlcXVlc3QaPi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuTGlzdEF2YWlsYWJpbGl0eVJlc3BvbnNlEpoBChNSZXBsYWNlQXZhaWxhYmlsaXR5EkAudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLlJlcGxhY2VBdmFpbGFiaWxpdHlSZXF1ZXN0GkEudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLlJlcGxhY2VBdmFpbGFiaWxpdHlSZXNwb25zZRKLAQoOR2V0UHJlZmVyZW5jZXMSOy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS53b3Jrc3BhY2UuR2V0UHJlZmVyZW5jZXNSZXF1ZXN0GjwudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLkdldFByZWZlcmVuY2VzUmVzcG9uc2USlAEKEVVwZGF0ZVByZWZlcmVuY2VzEj4udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEud29ya3NwYWNlLlVwZGF0ZVByZWZlcmVuY2VzUmVxdWVzdBo/LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLndvcmtzcGFjZS5VcGRhdGVQcmVmZXJlbmNlc1Jlc3BvbnNlQltaWWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vcGVyc29uYWwtcGxhbm5lci92MS93b3Jrc3BhY2U7d29ya3NwYWNlX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.personal_planner.v1.workspace.PlanningProfile
@@ -34,11 +34,16 @@ export type PlanningProfile = Message<"vrooli.personal_planner.v1.workspace.Plan
   weekStart: string;
 
   /**
+   * Derived: the longest working day in the weekly hours (0 when every day
+   * is off). Capacity always follows each day's own hours.
+   *
    * @generated from field: int32 daily_capacity_minutes = 4;
    */
   dailyCapacityMinutes: number;
 
   /**
+   * Buffer kept free on each working day; at most the longest working day.
+   *
    * @generated from field: int32 reserve_minutes = 5;
    */
   reserveMinutes: number;
@@ -57,6 +62,14 @@ export type PlanningProfile = Message<"vrooli.personal_planner.v1.workspace.Plan
    * @generated from field: google.protobuf.Timestamp updated_at = 8;
    */
   updatedAt?: Timestamp | undefined;
+
+  /**
+   * Length the planner gives flexible work with no estimate (5-480; default
+   * 30). Settings > Planning.
+   *
+   * @generated from field: int32 default_flexible_minutes = 9;
+   */
+  defaultFlexibleMinutes: number;
 };
 
 /**
@@ -111,7 +124,11 @@ export type UpdateProfileRequest = Message<"vrooli.personal_planner.v1.workspace
   weekStart: string;
 
   /**
-   * @generated from field: int32 daily_capacity_minutes = 3;
+   * DEPRECATED: Capacity follows working hours.
+   * @deprecated Ignored; the profile derives it from availability.
+   *
+   * @generated from field: int32 daily_capacity_minutes = 3 [deprecated = true];
+   * @deprecated
    */
   dailyCapacityMinutes: number;
 
@@ -129,6 +146,13 @@ export type UpdateProfileRequest = Message<"vrooli.personal_planner.v1.workspace
    * @generated from field: int64 expected_revision = 6;
    */
   expectedRevision: bigint;
+
+  /**
+   * 0 keeps the current value.
+   *
+   * @generated from field: int32 default_flexible_minutes = 7;
+   */
+  defaultFlexibleMinutes: number;
 };
 
 /**
@@ -165,6 +189,8 @@ export type AvailabilityWindow = Message<"vrooli.personal_planner.v1.workspace.A
   id: string;
 
   /**
+   * ISO weekday, Monday = 1 through Sunday = 7.
+   *
    * @generated from field: int32 weekday = 2;
    */
   weekday: number;
@@ -290,6 +316,15 @@ export type ListAvailabilityResponse = Message<"vrooli.personal_planner.v1.works
    * @generated from field: int64 revision = 3;
    */
   revision: bigint;
+
+  /**
+   * True while the owner has never set hours: windows are the defaults
+   * (Monday to Friday 09:00-18:00, weekends off). Saving any hours, even
+   * every day off, makes it false.
+   *
+   * @generated from field: bool default_hours = 4;
+   */
+  defaultHours: boolean;
 };
 
 /**
@@ -300,6 +335,8 @@ export const ListAvailabilityResponseSchema: GenMessage<ListAvailabilityResponse
   messageDesc(file_personal_planner_v1_workspace_workspace, 8);
 
 /**
+ * Replaces the weekly hours. No windows means every day is off.
+ *
  * @generated from message vrooli.personal_planner.v1.workspace.ReplaceAvailabilityRequest
  */
 export type ReplaceAvailabilityRequest = Message<"vrooli.personal_planner.v1.workspace.ReplaceAvailabilityRequest"> & {
@@ -344,6 +381,15 @@ export type ReplaceAvailabilityResponse = Message<"vrooli.personal_planner.v1.wo
    * @generated from field: int64 revision = 3;
    */
   revision: bigint;
+
+  /**
+   * True while the owner has never set hours: windows are the defaults
+   * (Monday to Friday 09:00-18:00, weekends off). Saving any hours, even
+   * every day off, makes it false.
+   *
+   * @generated from field: bool default_hours = 4;
+   */
+  defaultHours: boolean;
 };
 
 /**
@@ -352,6 +398,760 @@ export type ReplaceAvailabilityResponse = Message<"vrooli.personal_planner.v1.wo
  */
 export const ReplaceAvailabilityResponseSchema: GenMessage<ReplaceAvailabilityResponse> = /*@__PURE__*/
   messageDesc(file_personal_planner_v1_workspace_workspace, 10);
+
+/**
+ * SkyPlace is where Auto looks for the sun. Absent means "from the time zone".
+ *
+ * @generated from message vrooli.personal_planner.v1.workspace.SkyPlace
+ */
+export type SkyPlace = Message<"vrooli.personal_planner.v1.workspace.SkyPlace"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: double latitude = 2;
+   */
+  latitude: number;
+
+  /**
+   * @generated from field: double longitude = 3;
+   */
+  longitude: number;
+
+  /**
+   * True when taken from the device location.
+   *
+   * @generated from field: bool from_device = 4;
+   */
+  fromDevice: boolean;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.SkyPlace.
+ * Use `create(SkyPlaceSchema)` to create a new message.
+ */
+export const SkyPlaceSchema: GenMessage<SkyPlace> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 11);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.workspace.AppearancePreferences
+ */
+export type AppearancePreferences = Message<"vrooli.personal_planner.v1.workspace.AppearancePreferences"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.SkyMode sky_mode = 1;
+   */
+  skyMode: SkyMode;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.SkyPlace sky_place = 2;
+   */
+  skyPlace?: SkyPlace | undefined;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.Scenery scenery = 3;
+   */
+  scenery: Scenery;
+
+  /**
+   * @generated from field: bool ambient_life = 4;
+   */
+  ambientLife: boolean;
+
+  /**
+   * Calm turns off transitions and ambient movement.
+   *
+   * @generated from field: bool calm = 5;
+   */
+  calm: boolean;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.AppearancePreferences.
+ * Use `create(AppearancePreferencesSchema)` to create a new message.
+ */
+export const AppearancePreferencesSchema: GenMessage<AppearancePreferences> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 12);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.workspace.NavigationPreferences
+ */
+export type NavigationPreferences = Message<"vrooli.personal_planner.v1.workspace.NavigationPreferences"> & {
+  /**
+   * Absent: collapse automatically on narrow windows.
+   *
+   * @generated from field: optional bool rail_collapsed = 1;
+   */
+  railCollapsed?: boolean | undefined;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.InboxTab inbox_tab = 2;
+   */
+  inboxTab: InboxTab;
+
+  /**
+   * Triage the Inbox one item at a time.
+   *
+   * @generated from field: bool inbox_one_at_a_time = 3;
+   */
+  inboxOneAtATime: boolean;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.ReviewMode review_mode = 4;
+   */
+  reviewMode: ReviewMode;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.SettingsPane settings_pane = 5;
+   */
+  settingsPane: SettingsPane;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.NavigationPreferences.
+ * Use `create(NavigationPreferencesSchema)` to create a new message.
+ */
+export const NavigationPreferencesSchema: GenMessage<NavigationPreferences> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 13);
+
+/**
+ * SavedCalendarView is a named filter: lens, hidden sources and FYI display.
+ *
+ * @generated from message vrooli.personal_planner.v1.workspace.SavedCalendarView
+ */
+export type SavedCalendarView = Message<"vrooli.personal_planner.v1.workspace.SavedCalendarView"> & {
+  /**
+   * Stable key. Built-in views use everything, my_time and just_so_i_know.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Owner-chosen name; empty for built-in views, which the UI labels.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.CalendarLens lens = 3;
+   */
+  lens: CalendarLens;
+
+  /**
+   * @generated from field: repeated string hidden_source_ids = 4;
+   */
+  hiddenSourceIds: string[];
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.FyiDisplay fyi_display = 5;
+   */
+  fyiDisplay: FyiDisplay;
+
+  /**
+   * @generated from field: bool built_in = 6;
+   */
+  builtIn: boolean;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.SavedCalendarView.
+ * Use `create(SavedCalendarViewSchema)` to create a new message.
+ */
+export const SavedCalendarViewSchema: GenMessage<SavedCalendarView> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 14);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.workspace.CalendarPreferences
+ */
+export type CalendarPreferences = Message<"vrooli.personal_planner.v1.workspace.CalendarPreferences"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.CalendarViewMode view = 1;
+   */
+  view: CalendarViewMode;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.CalendarLens lens = 2;
+   */
+  lens: CalendarLens;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.CalendarDensity density = 3;
+   */
+  density: CalendarDensity;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.CalendarHours hours = 4;
+   */
+  hours: CalendarHours;
+
+  /**
+   * @generated from field: bool show_weekends = 5;
+   */
+  showWeekends: boolean;
+
+  /**
+   * @generated from field: bool show_fullness = 6;
+   */
+  showFullness: boolean;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.FyiDisplay fyi_display = 7;
+   */
+  fyiDisplay: FyiDisplay;
+
+  /**
+   * CalendarSource ids currently filtered out. Locked sources cannot be hidden.
+   *
+   * @generated from field: repeated string hidden_source_ids = 8;
+   */
+  hiddenSourceIds: string[];
+
+  /**
+   * @generated from field: repeated vrooli.personal_planner.v1.workspace.SavedCalendarView saved_views = 9;
+   */
+  savedViews: SavedCalendarView[];
+
+  /**
+   * The applied saved view; empty after a manual change.
+   *
+   * @generated from field: string active_view_id = 10;
+   */
+  activeViewId: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.CalendarPreferences.
+ * Use `create(CalendarPreferencesSchema)` to create a new message.
+ */
+export const CalendarPreferencesSchema: GenMessage<CalendarPreferences> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 15);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.workspace.PlanningPreferences
+ */
+export type PlanningPreferences = Message<"vrooli.personal_planner.v1.workspace.PlanningPreferences"> & {
+  /**
+   * Focus counts down from the estimate, then into overtime.
+   *
+   * @generated from field: bool focus_counts_down = 1;
+   */
+  focusCountsDown: boolean;
+
+  /**
+   * Ask "how long did it take?" when finishing.
+   *
+   * @generated from field: bool ask_actual_on_finish = 2;
+   */
+  askActualOnFinish: boolean;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.PlanningPreferences.
+ * Use `create(PlanningPreferencesSchema)` to create a new message.
+ */
+export const PlanningPreferencesSchema: GenMessage<PlanningPreferences> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 16);
+
+/**
+ * WorkspacePreferences is one versioned document per workspace.
+ *
+ * @generated from message vrooli.personal_planner.v1.workspace.WorkspacePreferences
+ */
+export type WorkspacePreferences = Message<"vrooli.personal_planner.v1.workspace.WorkspacePreferences"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.AppearancePreferences appearance = 1;
+   */
+  appearance?: AppearancePreferences | undefined;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.NavigationPreferences navigation = 2;
+   */
+  navigation?: NavigationPreferences | undefined;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.CalendarPreferences calendar = 3;
+   */
+  calendar?: CalendarPreferences | undefined;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.PlanningPreferences planning = 4;
+   */
+  planning?: PlanningPreferences | undefined;
+
+  /**
+   * @generated from field: int64 revision = 5;
+   */
+  revision: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 6;
+   */
+  updatedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.WorkspacePreferences.
+ * Use `create(WorkspacePreferencesSchema)` to create a new message.
+ */
+export const WorkspacePreferencesSchema: GenMessage<WorkspacePreferences> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 17);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.workspace.GetPreferencesRequest
+ */
+export type GetPreferencesRequest = Message<"vrooli.personal_planner.v1.workspace.GetPreferencesRequest"> & {
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.GetPreferencesRequest.
+ * Use `create(GetPreferencesRequestSchema)` to create a new message.
+ */
+export const GetPreferencesRequestSchema: GenMessage<GetPreferencesRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 18);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.workspace.GetPreferencesResponse
+ */
+export type GetPreferencesResponse = Message<"vrooli.personal_planner.v1.workspace.GetPreferencesResponse"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.WorkspacePreferences preferences = 1;
+   */
+  preferences?: WorkspacePreferences | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.GetPreferencesResponse.
+ * Use `create(GetPreferencesResponseSchema)` to create a new message.
+ */
+export const GetPreferencesResponseSchema: GenMessage<GetPreferencesResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 19);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.workspace.UpdatePreferencesRequest
+ */
+export type UpdatePreferencesRequest = Message<"vrooli.personal_planner.v1.workspace.UpdatePreferencesRequest"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.WorkspacePreferences preferences = 1;
+   */
+  preferences?: WorkspacePreferences | undefined;
+
+  /**
+   * @generated from field: int64 expected_revision = 2;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * Sections to replace: appearance, navigation, calendar, planning.
+   * Empty replaces every section.
+   *
+   * @generated from field: repeated string sections = 3;
+   */
+  sections: string[];
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.UpdatePreferencesRequest.
+ * Use `create(UpdatePreferencesRequestSchema)` to create a new message.
+ */
+export const UpdatePreferencesRequestSchema: GenMessage<UpdatePreferencesRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 20);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.workspace.UpdatePreferencesResponse
+ */
+export type UpdatePreferencesResponse = Message<"vrooli.personal_planner.v1.workspace.UpdatePreferencesResponse"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.workspace.WorkspacePreferences preferences = 1;
+   */
+  preferences?: WorkspacePreferences | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.workspace.UpdatePreferencesResponse.
+ * Use `create(UpdatePreferencesResponseSchema)` to create a new message.
+ */
+export const UpdatePreferencesResponseSchema: GenMessage<UpdatePreferencesResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_workspace_workspace, 21);
+
+/**
+ * SkyMode chooses the sky behind every page.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.SkyMode
+ */
+export enum SkyMode {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: SKY_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Follows the sun at sky_place.
+   *
+   * @generated from enum value: SKY_MODE_AUTO = 1;
+   */
+  AUTO = 1,
+
+  /**
+   * @generated from enum value: SKY_MODE_DAY = 2;
+   */
+  DAY = 2,
+
+  /**
+   * @generated from enum value: SKY_MODE_NIGHT = 3;
+   */
+  NIGHT = 3,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.SkyMode.
+ */
+export const SkyModeSchema: GenEnum<SkyMode> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 0);
+
+/**
+ * Scenery sets how much page art is drawn.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.Scenery
+ */
+export enum Scenery {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: SCENERY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SCENERY_FULL = 1;
+   */
+  FULL = 1,
+
+  /**
+   * @generated from enum value: SCENERY_REDUCED = 2;
+   */
+  REDUCED = 2,
+
+  /**
+   * Plain colour.
+   *
+   * @generated from enum value: SCENERY_OFF = 3;
+   */
+  OFF = 3,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.Scenery.
+ */
+export const ScenerySchema: GenEnum<Scenery> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 1);
+
+/**
+ * InboxTab filters the Inbox.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.InboxTab
+ */
+export enum InboxTab {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: INBOX_TAB_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: INBOX_TAB_ALL = 1;
+   */
+  ALL = 1,
+
+  /**
+   * @generated from enum value: INBOX_TAB_MINE = 2;
+   */
+  MINE = 2,
+
+  /**
+   * @generated from enum value: INBOX_TAB_APPS = 3;
+   */
+  APPS = 3,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.InboxTab.
+ */
+export const InboxTabSchema: GenEnum<InboxTab> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 2);
+
+/**
+ * ReviewMode is the Review page's tab.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.ReviewMode
+ */
+export enum ReviewMode {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: REVIEW_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: REVIEW_MODE_CLOSE_DAY = 1;
+   */
+  CLOSE_DAY = 1,
+
+  /**
+   * @generated from enum value: REVIEW_MODE_WEEK = 2;
+   */
+  WEEK = 2,
+
+  /**
+   * @generated from enum value: REVIEW_MODE_ESTIMATES = 3;
+   */
+  ESTIMATES = 3,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.ReviewMode.
+ */
+export const ReviewModeSchema: GenEnum<ReviewMode> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 3);
+
+/**
+ * SettingsPane is the last open Settings pane.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.SettingsPane
+ */
+export enum SettingsPane {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: SETTINGS_PANE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SETTINGS_PANE_APPEARANCE = 1;
+   */
+  APPEARANCE = 1,
+
+  /**
+   * @generated from enum value: SETTINGS_PANE_HOURS = 2;
+   */
+  HOURS = 2,
+
+  /**
+   * @generated from enum value: SETTINGS_PANE_PLANNING = 3;
+   */
+  PLANNING = 3,
+
+  /**
+   * @generated from enum value: SETTINGS_PANE_REMINDERS = 4;
+   */
+  REMINDERS = 4,
+
+  /**
+   * @generated from enum value: SETTINGS_PANE_CALENDARS = 5;
+   */
+  CALENDARS = 5,
+
+  /**
+   * @generated from enum value: SETTINGS_PANE_SHARING = 6;
+   */
+  SHARING = 6,
+
+  /**
+   * @generated from enum value: SETTINGS_PANE_DATA = 7;
+   */
+  DATA = 7,
+
+  /**
+   * @generated from enum value: SETTINGS_PANE_ABOUT = 8;
+   */
+  ABOUT = 8,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.SettingsPane.
+ */
+export const SettingsPaneSchema: GenEnum<SettingsPane> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 4);
+
+/**
+ * CalendarViewMode is the calendar's span.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.CalendarViewMode
+ */
+export enum CalendarViewMode {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: CALENDAR_VIEW_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CALENDAR_VIEW_MODE_DAY = 1;
+   */
+  DAY = 1,
+
+  /**
+   * @generated from enum value: CALENDAR_VIEW_MODE_WEEK = 2;
+   */
+  WEEK = 2,
+
+  /**
+   * @generated from enum value: CALENDAR_VIEW_MODE_MONTH = 3;
+   */
+  MONTH = 3,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.CalendarViewMode.
+ */
+export const CalendarViewModeSchema: GenEnum<CalendarViewMode> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 5);
+
+/**
+ * CalendarLens filters items by source kind.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.CalendarLens
+ */
+export enum CalendarLens {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: CALENDAR_LENS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CALENDAR_LENS_EVERYTHING = 1;
+   */
+  EVERYTHING = 1,
+
+  /**
+   * Only sources that need me.
+   *
+   * @generated from enum value: CALENDAR_LENS_NEEDS_ME = 2;
+   */
+  NEEDS_ME = 2,
+
+  /**
+   * Only "just so I know" sources.
+   *
+   * @generated from enum value: CALENDAR_LENS_JUST_SO_I_KNOW = 3;
+   */
+  JUST_SO_I_KNOW = 3,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.CalendarLens.
+ */
+export const CalendarLensSchema: GenEnum<CalendarLens> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 6);
+
+/**
+ * CalendarDensity is the hour height.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.CalendarDensity
+ */
+export enum CalendarDensity {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: CALENDAR_DENSITY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CALENDAR_DENSITY_COMPACT = 1;
+   */
+  COMPACT = 1,
+
+  /**
+   * @generated from enum value: CALENDAR_DENSITY_COMFORTABLE = 2;
+   */
+  COMFORTABLE = 2,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.CalendarDensity.
+ */
+export const CalendarDensitySchema: GenEnum<CalendarDensity> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 7);
+
+/**
+ * CalendarHours is the visible clock range.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.CalendarHours
+ */
+export enum CalendarHours {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: CALENDAR_HOURS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Around your working hours.
+   *
+   * @generated from enum value: CALENDAR_HOURS_YOURS = 1;
+   */
+  YOURS = 1,
+
+  /**
+   * @generated from enum value: CALENDAR_HOURS_FULL_DAY = 2;
+   */
+  FULL_DAY = 2,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.CalendarHours.
+ */
+export const CalendarHoursSchema: GenEnum<CalendarHours> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 8);
+
+/**
+ * FyiDisplay is how "just so I know" items are drawn.
+ *
+ * @generated from enum vrooli.personal_planner.v1.workspace.FyiDisplay
+ */
+export enum FyiDisplay {
+  /**
+   * Not set; rejected on update.
+   *
+   * @generated from enum value: FYI_DISPLAY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * A thin side lane.
+   *
+   * @generated from enum value: FYI_DISPLAY_LANE = 1;
+   */
+  LANE = 1,
+
+  /**
+   * @generated from enum value: FYI_DISPLAY_BLOCKS = 2;
+   */
+  BLOCKS = 2,
+
+  /**
+   * @generated from enum value: FYI_DISPLAY_HIDDEN = 3;
+   */
+  HIDDEN = 3,
+}
+
+/**
+ * Describes the enum vrooli.personal_planner.v1.workspace.FyiDisplay.
+ */
+export const FyiDisplaySchema: GenEnum<FyiDisplay> = /*@__PURE__*/
+  enumDesc(file_personal_planner_v1_workspace_workspace, 9);
 
 /**
  * Workspace owns the private planning profile used by Settings and capacity.
@@ -392,6 +1192,24 @@ export const WorkspaceService: GenService<{
     methodKind: "unary";
     input: typeof ReplaceAvailabilityRequestSchema;
     output: typeof ReplaceAvailabilityResponseSchema;
+  },
+  /**
+   * View and appearance preferences, shared by every device of the workspace.
+   *
+   * @generated from rpc vrooli.personal_planner.v1.workspace.WorkspaceService.GetPreferences
+   */
+  getPreferences: {
+    methodKind: "unary";
+    input: typeof GetPreferencesRequestSchema;
+    output: typeof GetPreferencesResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.workspace.WorkspaceService.UpdatePreferences
+   */
+  updatePreferences: {
+    methodKind: "unary";
+    input: typeof UpdatePreferencesRequestSchema;
+    output: typeof UpdatePreferencesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_personal_planner_v1_workspace_workspace, 0);

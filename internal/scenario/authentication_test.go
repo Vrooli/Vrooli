@@ -2,16 +2,20 @@
 package scenario
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestAuthenticationProfileRuntimeEnvironmentResolvesOperatorIdentifiers(t *testing.T) {
 	profile := AuthenticationProfile{
-		Profile:    "hybrid",
-		TeamDomain: "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
-		Audience:   "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
-		Owner:      "tunnel-manager",
+		Profile:          "hybrid",
+		TeamDomain:       "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
+		Audience:         "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+		ScenarioAudience: "scenario-authenticator:demo",
+		Owner:            "tunnel-manager",
 	}
 
 	env, err := profile.RuntimeEnvironment(map[string]string{
@@ -45,6 +49,82 @@ func TestAuthenticationProfileRuntimeEnvironmentRejectsMissingOperatorIdentifier
 
 	if _, err := profile.RuntimeEnvironment(map[string]string{}); err == nil || !strings.Contains(err.Error(), "unresolved placeholder") {
 		t.Fatalf("RuntimeEnvironment error = %v, want unresolved placeholder", err)
+	}
+}
+
+func TestAuthenticationProfileRuntimeEnvironmentRequiresScenarioAudience(t *testing.T) {
+	for _, profile := range []AuthenticationProfile{
+		{Profile: "scenario_authenticator", Provider: "scenario-authenticator"},
+		{Profile: "hybrid", TeamDomain: "https://team.example.test", Audience: "cloudflare-audience", Owner: "tunnel-manager"},
+	} {
+		if _, err := profile.RuntimeEnvironment(nil); err == nil || !strings.Contains(err.Error(), "scenario_audience") {
+			t.Fatalf("profile %q error = %v, want missing scenario audience", profile.Profile, err)
+		}
+	}
+}
+
+// Every declared authenticator profile must resolve its own scenario audience,
+// and the authenticator's resource registry must be able to mint a local-owner
+// token for it. Missing values otherwise fall back to the default audience and
+// surface later as an unexplained "verified owner required" at the consumer.
+func TestDeclaredScenarioAuthenticatorProfilesAreRegistered(t *testing.T) {
+	type manifest struct {
+		Authentication *AuthenticationProfile `json:"authentication"`
+		Environment    map[string]string      `json:"environment"`
+	}
+	root := filepath.Join("..", "..", "scenarios")
+	manifestPath := func(slug string) string { return filepath.Join(root, slug, ".vrooli", "service.json") }
+	readManifest := func(path string) manifest {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		var value manifest
+		if err := json.Unmarshal(data, &value); err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+		return value
+	}
+	authenticator := readManifest(manifestPath("scenario-authenticator"))
+	registered := map[string]string{}
+	for _, entry := range strings.Split(authenticator.Environment["VROOLI_AUTH_RESOURCE_AUDIENCES"], ",") {
+		resource, audience, ok := strings.Cut(strings.TrimSpace(entry), "=")
+		if ok && strings.TrimSpace(resource) != "" && strings.TrimSpace(audience) != "" {
+			registered[strings.TrimSpace(resource)] = strings.TrimSpace(audience)
+		}
+	}
+	paths, err := filepath.Glob(filepath.Join(root, "*", ".vrooli", "service.json"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("scenario manifests unavailable: %v", err)
+	}
+	for _, path := range paths {
+		if filepath.Base(filepath.Dir(filepath.Dir(path))) == "scenario-authenticator" {
+			continue
+		}
+		value := readManifest(path)
+		profile := value.Authentication
+		if profile == nil {
+			continue
+		}
+		name := strings.ToLower(strings.TrimSpace(profile.Profile))
+		if name != "scenario_authenticator" && name != "hybrid" {
+			continue
+		}
+		audience := strings.TrimSpace(profile.ScenarioAudience)
+		if audience == "" && name == "scenario_authenticator" {
+			audience = strings.TrimSpace(profile.Audience)
+		}
+		resource := strings.TrimSpace(profile.Resource)
+		if audience == "" || strings.Contains(audience, "${") {
+			t.Fatalf("%s: profile %q has no concrete scenario audience", path, profile.Profile)
+		}
+		if resource == "" {
+			resource = filepath.Base(filepath.Dir(filepath.Dir(path)))
+		}
+		if registered[resource] != audience {
+			t.Fatalf("%s: resource %q audience %q is not registered in scenario-authenticator (got %q)", path, resource, audience, registered[resource])
+		}
 	}
 }
 

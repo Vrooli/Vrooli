@@ -5,14 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/vrooli/api-core/workspaceipc/desktop"
-	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"runtime"
-	"strings"
 	"time"
+
+	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/workspaceipc/desktop"
 )
 
 // LaunchEnv is supervisor-owned. Consume it before any service starts children.
@@ -45,9 +44,9 @@ func PrivateEnabled() bool {
 		return false
 	}
 	mode := os.Getenv("VROOLI_AUTH_MODE")
-	// The local BAS process has no human login mode. Its private listener
+	// The local Device Control process has no human login mode. Its private listener
 	// accepts only an API peer verified by the lifecycle and the kernel.
-	return mode == "personal_local" || (mode == "" && os.Getenv("VROOLI_SCENARIO") == "browser-automation-studio")
+	return mode == "personal_local" || (mode == "" && os.Getenv("VROOLI_SCENARIO") == "device-control")
 }
 
 func ServePrivate(ctx context.Context, provider, caller string, handler http.Handler) (func(), error) {
@@ -55,7 +54,7 @@ func ServePrivate(ctx context.Context, provider, caller string, handler http.Han
 		return nil, errUnavailable
 	}
 	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
-		return desktop.Serve(ctx, desktopLinks[caller], provider, caller, handler)
+		return serveDesktop(ctx, desktop.Link{Provider: provider, Caller: caller, Channel: desktop.Browser}, handler)
 	}
 	return servePair(ctx, provider, caller, handler)
 }
@@ -66,18 +65,7 @@ func PrivateClient(provider, caller string, timeout time.Duration) *http.Client 
 	if !PrivateEnabled() {
 		return nil
 	}
-	isDesktop := os.Getenv("VROOLI_DESKTOP_MODE") == "true"
-	owner := os.Getenv("VROOLI_SCENARIO")
-	return &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		Transport: &http.Transport{IdleConnTimeout: 30 * time.Second, DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
-			if addr != "workspace-provider.local:80" || owner != caller {
-				return nil, errUnavailable
-			}
-			if isDesktop {
-				return desktop.Dial(ctx, desktopLinks[provider], provider, caller)
-			}
-			return dialPair(ctx, provider, caller)
-		}}}
+	return transportClient(desktop.Link{Provider: provider, Caller: caller, Channel: desktop.Browser}, timeout)
 }
 
 // PostJSON uses the deployment-selected private transport or the existing
@@ -90,11 +78,11 @@ func PostJSON(ctx context.Context, private, public *http.Client, resolve func(co
 		if err != nil {
 			return nil, errUnavailable
 		}
-		parsed, err := url.Parse(strings.TrimSpace(endpoint))
-		if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		origin, err := discovery.ParseHTTPOrigin(endpoint)
+		if err != nil {
 			return nil, errUnavailable
 		}
-		base = strings.TrimRight(parsed.String(), "/")
+		base = origin.String()
 		bearer, err = token(ctx)
 		if err != nil || bearer == "" {
 			return nil, ErrServiceIdentity

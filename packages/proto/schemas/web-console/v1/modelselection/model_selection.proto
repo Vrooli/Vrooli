@@ -47,6 +47,10 @@ message ApplicableLimit {
   string provenance = 4;
   repeated int64 options = 5;
   int64 default_value = 6;
+  // Multiplies max_value, options and default_value into the units people
+  // see (for Vrooli credits, the LPBS bundle's display_credits_multiplier).
+  // Zero means the values are already display units.
+  double display_multiplier = 7;
 }
 
 // Provider-owned economics for one concrete model/source choice. Zero or an

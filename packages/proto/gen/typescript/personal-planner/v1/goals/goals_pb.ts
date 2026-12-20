@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file personal-planner/v1/goals/goals.proto.
  */
 export const file_personal_planner_v1_goals_goals: GenFile = /*@__PURE__*/
-  fileDesc("CiVwZXJzb25hbC1wbGFubmVyL3YxL2dvYWxzL2dvYWxzLnByb3RvEiB2cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2FscyKCAQoLR29hbE1lYXN1cmUSDAoEdW5pdBgBIAEoCRIbChN0YXJnZXRfYW1vdW50X21pbm9yGAIgASgDEhUKDWN1cnJlbmN5X2NvZGUYAyABKAkSDQoFYmFzaXMYBCABKAkSEgoKcmVjdXJyZW5jZRgFIAEoCRIOCgZwZXJpb2QYBiABKAki9wIKBEdvYWwSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHcHVycG9zZRgDIAEoCRIOCgZzdGF0dXMYBCABKAkSFwoPcHJvZ3Jlc3NfbWV0aG9kGAUgASgJEiIKFXByb2dyZXNzX2Jhc2lzX3BvaW50cxgGIAEoA0gAiAEBEhsKE3RhcmdldF9iYXNpc19wb2ludHMYByABKAMSHwoXY3JlYXRlZF9hdF91bml4X3NlY29uZHMYCCABKAMSHwoXdXBkYXRlZF9hdF91bml4X3NlY29uZHMYCSABKAMSEAoIcmV2aXNpb24YCiABKAMSPgoHbWVhc3VyZRgLIAEoCzItLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkdvYWxNZWFzdXJlEhMKC3RhcmdldF9kYXRlGAwgASgJEhYKDnByb2dyZXNzX3N0YXRlGA0gASgJQhgKFl9wcm9ncmVzc19iYXNpc19wb2ludHMigAIKCU1pbGVzdG9uZRIKCgJpZBgBIAEoCRIPCgdnb2FsX2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEhAKCGNyaXRlcmlhGAQgASgJEhAKCGR1ZV9kYXRlGAUgASgJEg4KBnN0YXR1cxgGIAEoCRIfChdjcmVhdGVkX2F0X3VuaXhfc2Vjb25kcxgHIAEoAxIfChd1cGRhdGVkX2F0X3VuaXhfc2Vjb25kcxgIIAEoAxIQCghyZXZpc2lvbhgJIAEoAxIbChNsaW5rZWRfd29ya19pdGVtX2lkGAogASgJEiIKGnByZXJlcXVpc2l0ZV9taWxlc3RvbmVfaWRzGAsgAygJIhIKEExpc3RHb2Fsc1JlcXVlc3QiSgoRTGlzdEdvYWxzUmVzcG9uc2USNQoFZ29hbHMYASADKAsyJi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5Hb2FsIr4BChFDcmVhdGVHb2FsUmVxdWVzdBINCgV0aXRsZRgBIAEoCRIPCgdwdXJwb3NlGAIgASgJEhcKD3Byb2dyZXNzX21ldGhvZBgDIAEoCRIbChN0YXJnZXRfYmFzaXNfcG9pbnRzGAQgASgDEj4KB21lYXN1cmUYBSABKAsyLS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5Hb2FsTWVhc3VyZRITCgt0YXJnZXRfZGF0ZRgGIAEoCSJKChJDcmVhdGVHb2FsUmVzcG9uc2USNAoEZ29hbBgBIAEoCzImLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkdvYWwiYQoZVXBkYXRlR29hbFByb2dyZXNzUmVxdWVzdBIKCgJpZBgBIAEoCRIdChVwcm9ncmVzc19iYXNpc19wb2ludHMYAiABKAMSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAMiUgoaVXBkYXRlR29hbFByb2dyZXNzUmVzcG9uc2USNAoEZ29hbBgBIAEoCzImLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkdvYWwiKAoVTGlzdE1pbGVzdG9uZXNSZXF1ZXN0Eg8KB2dvYWxfaWQYASABKAkiWQoWTGlzdE1pbGVzdG9uZXNSZXNwb25zZRI/CgptaWxlc3RvbmVzGAEgAygLMisudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuTWlsZXN0b25lIp0BChZDcmVhdGVNaWxlc3RvbmVSZXF1ZXN0Eg8KB2dvYWxfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEAoIY3JpdGVyaWEYAyABKAkSEAoIZHVlX2RhdGUYBCABKAkSGwoTbGlua2VkX3dvcmtfaXRlbV9pZBgFIAEoCRIiChpwcmVyZXF1aXNpdGVfbWlsZXN0b25lX2lkcxgGIAMoCSJZChdDcmVhdGVNaWxlc3RvbmVSZXNwb25zZRI+CgltaWxlc3RvbmUYASABKAsyKy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5NaWxlc3RvbmUiVQocVXBkYXRlTWlsZXN0b25lU3RhdHVzUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAMiXwodVXBkYXRlTWlsZXN0b25lU3RhdHVzUmVzcG9uc2USPgoJbWlsZXN0b25lGAEgASgLMisudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuTWlsZXN0b25lMrkGCgxHb2Fsc1NlcnZpY2USdAoJTGlzdEdvYWxzEjIudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuTGlzdEdvYWxzUmVxdWVzdBozLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkxpc3RHb2Fsc1Jlc3BvbnNlEncKCkNyZWF0ZUdvYWwSMy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5DcmVhdGVHb2FsUmVxdWVzdBo0LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkNyZWF0ZUdvYWxSZXNwb25zZRKPAQoSVXBkYXRlR29hbFByb2dyZXNzEjsudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuVXBkYXRlR29hbFByb2dyZXNzUmVxdWVzdBo8LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLlVwZGF0ZUdvYWxQcm9ncmVzc1Jlc3BvbnNlEoMBCg5MaXN0TWlsZXN0b25lcxI3LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkxpc3RNaWxlc3RvbmVzUmVxdWVzdBo4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkxpc3RNaWxlc3RvbmVzUmVzcG9uc2UShgEKD0NyZWF0ZU1pbGVzdG9uZRI4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkNyZWF0ZU1pbGVzdG9uZVJlcXVlc3QaOS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5DcmVhdGVNaWxlc3RvbmVSZXNwb25zZRKYAQoVVXBkYXRlTWlsZXN0b25lU3RhdHVzEj4udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuVXBkYXRlTWlsZXN0b25lU3RhdHVzUmVxdWVzdBo/LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLlVwZGF0ZU1pbGVzdG9uZVN0YXR1c1Jlc3BvbnNlQlNaUWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vcGVyc29uYWwtcGxhbm5lci92MS9nb2Fscztnb2Fsc192MWIGcHJvdG8z");
+  fileDesc("CiVwZXJzb25hbC1wbGFubmVyL3YxL2dvYWxzL2dvYWxzLnByb3RvEiB2cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2FscyKCAQoLR29hbE1lYXN1cmUSDAoEdW5pdBgBIAEoCRIbChN0YXJnZXRfYW1vdW50X21pbm9yGAIgASgDEhUKDWN1cnJlbmN5X2NvZGUYAyABKAkSDQoFYmFzaXMYBCABKAkSEgoKcmVjdXJyZW5jZRgFIAEoCRIOCgZwZXJpb2QYBiABKAkivAQKBEdvYWwSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHcHVycG9zZRgDIAEoCRIOCgZzdGF0dXMYBCABKAkSFwoPcHJvZ3Jlc3NfbWV0aG9kGAUgASgJEiIKFXByb2dyZXNzX2Jhc2lzX3BvaW50cxgGIAEoA0gAiAEBEhsKE3RhcmdldF9iYXNpc19wb2ludHMYByABKAMSHwoXY3JlYXRlZF9hdF91bml4X3NlY29uZHMYCCABKAMSHwoXdXBkYXRlZF9hdF91bml4X3NlY29uZHMYCSABKAMSEAoIcmV2aXNpb24YCiABKAMSPgoHbWVhc3VyZRgLIAEoCzItLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkdvYWxNZWFzdXJlEhMKC3RhcmdldF9kYXRlGAwgASgJEhYKDnByb2dyZXNzX3N0YXRlGA0gASgJEh0KFXBhY2VfbWludXRlc19wZXJfd2VlaxgOIAEoAxITCgtjb2xvcl90b2tlbhgPIAEoCRIUCgxkb25lX21pbnV0ZXMYECABKAMSFQoNdG90YWxfbWludXRlcxgRIAEoAxIWCg5jb21wbGV0ZWRfZGF0ZRgSIAEoCRIhChRmaW5pc2hfdmFyaWFuY2VfZGF5cxgTIAEoA0gBiAEBEg4KBmxlc3NvbhgUIAEoCUIYChZfcHJvZ3Jlc3NfYmFzaXNfcG9pbnRzQhcKFV9maW5pc2hfdmFyaWFuY2VfZGF5cyKXBAoLR29hbE91dGxvb2sSDwoHZ29hbF9pZBgBIAEoCRINCgViYXNpcxgCIAEoCRINCgVzdGF0ZRgDIAEoCRIdChVwYWNlX21pbnV0ZXNfcGVyX3dlZWsYBCABKAMSGQoRcmVtYWluaW5nX21pbnV0ZXMYBSABKAMSHgoWdW5lc3RpbWF0ZWRfd29ya19jb3VudBgGIAEoAxIXCg93ZWVrc19yZW1haW5pbmcYByABKAESFQoNbGlrZWx5X2ZpbmlzaBgIIAEoCRIXCg9jYXV0aW91c19maW5pc2gYCSABKAkSEwoLdGFyZ2V0X2RhdGUYCiABKAkSEgoKZGF5c19lYXJseRgLIAEoAxIdChVjYXV0aW91c19hZnRlcl90YXJnZXQYDCABKAgSIgoaY2F1dGlvdXNfcGFjZV9iYXNpc19wb2ludHMYDSABKAMSFAoMd2Vla19taW51dGVzGA4gASgDEhsKE3dlZWtfZmluaXNoZWRfY291bnQYDyABKAMSHQoVd2Vla19zdGFydF9sb2NhbF9kYXRlGBAgASgJEhwKFHJlbWFpbmluZ19taWxlc3RvbmVzGBEgASgDEkAKBW1vdmVzGBIgAygLMjEudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuR29hbE91dGxvb2tNb3ZlEhgKEGFzX29mX2xvY2FsX2RhdGUYEyABKAki4QEKD0dvYWxPdXRsb29rTW92ZRISCgpsb2NhbF9kYXRlGAEgASgJEg4KBnJlYXNvbhgCIAEoCRIPCgdzdWJqZWN0GAMgASgJEhIKCnNoaWZ0X2RheXMYBCABKAESFwoPcHJldmlvdXNfZmluaXNoGAUgASgJEg4KBmZpbmlzaBgGIAEoCRIYChBwcmV2aW91c19taW51dGVzGAcgASgDEg8KB21pbnV0ZXMYCCABKAMSHAoUcHJldmlvdXNfdGFyZ2V0X2RhdGUYCSABKAkSEwoLdGFyZ2V0X2RhdGUYCiABKAkikAEKFEdvYWxUYXJnZXREYXRlQ2hhbmdlEg8KB2dvYWxfaWQYASABKAkSHAoUcHJldmlvdXNfdGFyZ2V0X2RhdGUYAiABKAkSEwoLdGFyZ2V0X2RhdGUYAyABKAkSDgoGcmVhc29uGAQgASgJEhIKCmNoYW5nZWRfYXQYBSABKAkSEAoIcmV2aXNpb24YBiABKAMigAIKCU1pbGVzdG9uZRIKCgJpZBgBIAEoCRIPCgdnb2FsX2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEhAKCGNyaXRlcmlhGAQgASgJEhAKCGR1ZV9kYXRlGAUgASgJEg4KBnN0YXR1cxgGIAEoCRIfChdjcmVhdGVkX2F0X3VuaXhfc2Vjb25kcxgHIAEoAxIfChd1cGRhdGVkX2F0X3VuaXhfc2Vjb25kcxgIIAEoAxIQCghyZXZpc2lvbhgJIAEoAxIbChNsaW5rZWRfd29ya19pdGVtX2lkGAogASgJEiIKGnByZXJlcXVpc2l0ZV9taWxlc3RvbmVfaWRzGAsgAygJIhIKEExpc3RHb2Fsc1JlcXVlc3QiSgoRTGlzdEdvYWxzUmVzcG9uc2USNQoFZ29hbHMYASADKAsyJi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5Hb2FsIvIBChFDcmVhdGVHb2FsUmVxdWVzdBINCgV0aXRsZRgBIAEoCRIPCgdwdXJwb3NlGAIgASgJEhcKD3Byb2dyZXNzX21ldGhvZBgDIAEoCRIbChN0YXJnZXRfYmFzaXNfcG9pbnRzGAQgASgDEj4KB21lYXN1cmUYBSABKAsyLS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5Hb2FsTWVhc3VyZRITCgt0YXJnZXRfZGF0ZRgGIAEoCRIdChVwYWNlX21pbnV0ZXNfcGVyX3dlZWsYByABKAMSEwoLY29sb3JfdG9rZW4YCCABKAkiSgoSQ3JlYXRlR29hbFJlc3BvbnNlEjQKBGdvYWwYASABKAsyJi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5Hb2FsIuIBChFVcGRhdGVHb2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxISCgV0aXRsZRgDIAEoCUgAiAEBEhQKB3B1cnBvc2UYBCABKAlIAYgBARIiChVwYWNlX21pbnV0ZXNfcGVyX3dlZWsYBSABKANIAogBARIYCgtjb2xvcl90b2tlbhgGIAEoCUgDiAEBQggKBl90aXRsZUIKCghfcHVycG9zZUIYChZfcGFjZV9taW51dGVzX3Blcl93ZWVrQg4KDF9jb2xvcl90b2tlbiJKChJVcGRhdGVHb2FsUmVzcG9uc2USNAoEZ29hbBgBIAEoCzImLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkdvYWwiTAoTQ29tcGxldGVHb2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxIOCgZsZXNzb24YAyABKAkiTAoUQ29tcGxldGVHb2FsUmVzcG9uc2USNAoEZ29hbBgBIAEoCzImLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkdvYWwiZgoYU2V0R29hbFRhcmdldERhdGVSZXF1ZXN0EgoKAmlkGAEgASgJEhMKC3RhcmdldF9kYXRlGAIgASgJEg4KBnJlYXNvbhgDIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgEIAEoAyJRChlTZXRHb2FsVGFyZ2V0RGF0ZVJlc3BvbnNlEjQKBGdvYWwYASABKAsyJi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5Hb2FsIjMKIExpc3RHb2FsVGFyZ2V0RGF0ZUhpc3RvcnlSZXF1ZXN0Eg8KB2dvYWxfaWQYASABKAkibAohTGlzdEdvYWxUYXJnZXREYXRlSGlzdG9yeVJlc3BvbnNlEkcKB2NoYW5nZXMYASADKAsyNi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5Hb2FsVGFyZ2V0RGF0ZUNoYW5nZSIZChdMaXN0R29hbE91dGxvb2tzUmVxdWVzdCJbChhMaXN0R29hbE91dGxvb2tzUmVzcG9uc2USPwoIb3V0bG9va3MYASADKAsyLS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5Hb2FsT3V0bG9vayJmChVHZXRHb2FsT3V0bG9va1JlcXVlc3QSDwoHZ29hbF9pZBgBIAEoCRIiChVwYWNlX21pbnV0ZXNfcGVyX3dlZWsYAiABKANIAIgBAUIYChZfcGFjZV9taW51dGVzX3Blcl93ZWVrIlgKFkdldEdvYWxPdXRsb29rUmVzcG9uc2USPgoHb3V0bG9vaxgBIAEoCzItLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkdvYWxPdXRsb29rImEKGVVwZGF0ZUdvYWxQcm9ncmVzc1JlcXVlc3QSCgoCaWQYASABKAkSHQoVcHJvZ3Jlc3NfYmFzaXNfcG9pbnRzGAIgASgDEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDIlIKGlVwZGF0ZUdvYWxQcm9ncmVzc1Jlc3BvbnNlEjQKBGdvYWwYASABKAsyJi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5Hb2FsIigKFUxpc3RNaWxlc3RvbmVzUmVxdWVzdBIPCgdnb2FsX2lkGAEgASgJIlkKFkxpc3RNaWxlc3RvbmVzUmVzcG9uc2USPwoKbWlsZXN0b25lcxgBIAMoCzIrLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLk1pbGVzdG9uZSKdAQoWQ3JlYXRlTWlsZXN0b25lUmVxdWVzdBIPCgdnb2FsX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhAKCGNyaXRlcmlhGAMgASgJEhAKCGR1ZV9kYXRlGAQgASgJEhsKE2xpbmtlZF93b3JrX2l0ZW1faWQYBSABKAkSIgoacHJlcmVxdWlzaXRlX21pbGVzdG9uZV9pZHMYBiADKAkiWQoXQ3JlYXRlTWlsZXN0b25lUmVzcG9uc2USPgoJbWlsZXN0b25lGAEgASgLMisudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuTWlsZXN0b25lIlUKHFVwZGF0ZU1pbGVzdG9uZVN0YXR1c1JlcXVlc3QSCgoCaWQYASABKAkSDgoGc3RhdHVzGAIgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDIl8KHVVwZGF0ZU1pbGVzdG9uZVN0YXR1c1Jlc3BvbnNlEj4KCW1pbGVzdG9uZRgBIAEoCzIrLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLk1pbGVzdG9uZTKIDQoMR29hbHNTZXJ2aWNlEnQKCUxpc3RHb2FscxIyLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkxpc3RHb2Fsc1JlcXVlc3QaMy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5MaXN0R29hbHNSZXNwb25zZRJ3CgpDcmVhdGVHb2FsEjMudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuQ3JlYXRlR29hbFJlcXVlc3QaNC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5DcmVhdGVHb2FsUmVzcG9uc2USjwEKElVwZGF0ZUdvYWxQcm9ncmVzcxI7LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLlVwZGF0ZUdvYWxQcm9ncmVzc1JlcXVlc3QaPC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5VcGRhdGVHb2FsUHJvZ3Jlc3NSZXNwb25zZRKDAQoOTGlzdE1pbGVzdG9uZXMSNy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5MaXN0TWlsZXN0b25lc1JlcXVlc3QaOC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5MaXN0TWlsZXN0b25lc1Jlc3BvbnNlEoYBCg9DcmVhdGVNaWxlc3RvbmUSOC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5DcmVhdGVNaWxlc3RvbmVSZXF1ZXN0GjkudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuQ3JlYXRlTWlsZXN0b25lUmVzcG9uc2USmAEKFVVwZGF0ZU1pbGVzdG9uZVN0YXR1cxI+LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLlVwZGF0ZU1pbGVzdG9uZVN0YXR1c1JlcXVlc3QaPy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5VcGRhdGVNaWxlc3RvbmVTdGF0dXNSZXNwb25zZRJ3CgpVcGRhdGVHb2FsEjMudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuVXBkYXRlR29hbFJlcXVlc3QaNC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5VcGRhdGVHb2FsUmVzcG9uc2USfQoMQ29tcGxldGVHb2FsEjUudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuQ29tcGxldGVHb2FsUmVxdWVzdBo2LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkNvbXBsZXRlR29hbFJlc3BvbnNlEowBChFTZXRHb2FsVGFyZ2V0RGF0ZRI6LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLlNldEdvYWxUYXJnZXREYXRlUmVxdWVzdBo7LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLlNldEdvYWxUYXJnZXREYXRlUmVzcG9uc2USqQEKGUxpc3RHb2FsVGFyZ2V0RGF0ZUhpc3RvcnkSQi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5MaXN0R29hbFRhcmdldERhdGVIaXN0b3J5UmVxdWVzdBpDLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmdvYWxzLkxpc3RHb2FsVGFyZ2V0RGF0ZUhpc3RvcnlSZXNwb25zZSIDkAIBEo4BChBMaXN0R29hbE91dGxvb2tzEjkudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZ29hbHMuTGlzdEdvYWxPdXRsb29rc1JlcXVlc3QaOi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5MaXN0R29hbE91dGxvb2tzUmVzcG9uc2UiA5ACARKIAQoOR2V0R29hbE91dGxvb2sSNy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5HZXRHb2FsT3V0bG9va1JlcXVlc3QaOC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5nb2Fscy5HZXRHb2FsT3V0bG9va1Jlc3BvbnNlIgOQAgFCU1pRZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9wZXJzb25hbC1wbGFubmVyL3YxL2dvYWxzO2dvYWxzX3YxYgZwcm90bzM");
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.GoalMeasure
@@ -122,6 +122,53 @@ export type Goal = Message<"vrooli.personal_planner.v1.goals.Goal"> & {
    * @generated from field: string progress_state = 13;
    */
   progressState: string;
+
+  /**
+   * Planned pace for goal-linked work, in minutes a week; 0 when unset.
+   *
+   * @generated from field: int64 pace_minutes_per_week = 14;
+   */
+  paceMinutesPerWeek: bigint;
+
+  /**
+   * Theme colour token for the goal (for example "src-tasks"); '' uses the default.
+   *
+   * @generated from field: string color_token = 15;
+   */
+  colorToken: string;
+
+  /**
+   * progress_method "hours": effective actual minutes recorded on goal-linked
+   * work, and the sum of that work's original estimates.
+   *
+   * @generated from field: int64 done_minutes = 16;
+   */
+  doneMinutes: bigint;
+
+  /**
+   * @generated from field: int64 total_minutes = 17;
+   */
+  totalMinutes: bigint;
+
+  /**
+   * @generated from field: string completed_date = 18;
+   */
+  completedDate: string;
+
+  /**
+   * Finished goals with a target: completed_date minus target_date in days
+   * (negative = early, positive = late).
+   *
+   * @generated from field: optional int64 finish_variance_days = 19;
+   */
+  finishVarianceDays?: bigint | undefined;
+
+  /**
+   * What the owner learned, recorded when the goal was finished.
+   *
+   * @generated from field: string lesson = 20;
+   */
+  lesson: string;
 };
 
 /**
@@ -130,6 +177,255 @@ export type Goal = Message<"vrooli.personal_planner.v1.goals.Goal"> & {
  */
 export const GoalSchema: GenMessage<Goal> = /*@__PURE__*/
   messageDesc(file_personal_planner_v1_goals_goals, 1);
+
+/**
+ * GoalOutlook is the server's landing forecast for one goal. Clients render
+ * these figures and never recompute them.
+ *
+ * @generated from message vrooli.personal_planner.v1.goals.GoalOutlook
+ */
+export type GoalOutlook = Message<"vrooli.personal_planner.v1.goals.GoalOutlook"> & {
+  /**
+   * @generated from field: string goal_id = 1;
+   */
+  goalId: string;
+
+  /**
+   * hours (remaining linked work at a weekly pace), milestones (milestone
+   * completion rate), or none (no basis for a date).
+   *
+   * @generated from field: string basis = 2;
+   */
+  basis: string;
+
+  /**
+   * on_track, at_risk, no_target, unknown, or finished.
+   *
+   * @generated from field: string state = 3;
+   */
+  state: string;
+
+  /**
+   * The pace this outlook assumes (the stored pace unless previewing).
+   *
+   * @generated from field: int64 pace_minutes_per_week = 4;
+   */
+  paceMinutesPerWeek: bigint;
+
+  /**
+   * @generated from field: int64 remaining_minutes = 5;
+   */
+  remainingMinutes: bigint;
+
+  /**
+   * Open linked work with no estimate; its effort is outside the dates.
+   *
+   * @generated from field: int64 unestimated_work_count = 6;
+   */
+  unestimatedWorkCount: bigint;
+
+  /**
+   * Weeks of work left at the pace, to one decimal place.
+   *
+   * @generated from field: double weeks_remaining = 7;
+   */
+  weeksRemaining: number;
+
+  /**
+   * @generated from field: string likely_finish = 8;
+   */
+  likelyFinish: string;
+
+  /**
+   * The finish if weeks deliver only cautious_pace_basis_points of the pace.
+   *
+   * @generated from field: string cautious_finish = 9;
+   */
+  cautiousFinish: string;
+
+  /**
+   * @generated from field: string target_date = 10;
+   */
+  targetDate: string;
+
+  /**
+   * target_date minus likely_finish in days (positive = early, negative = late).
+   *
+   * @generated from field: int64 days_early = 11;
+   */
+  daysEarly: bigint;
+
+  /**
+   * @generated from field: bool cautious_after_target = 12;
+   */
+  cautiousAfterTarget: boolean;
+
+  /**
+   * @generated from field: int64 cautious_pace_basis_points = 13;
+   */
+  cautiousPaceBasisPoints: bigint;
+
+  /**
+   * Effective actual minutes on linked work this workspace week.
+   *
+   * @generated from field: int64 week_minutes = 14;
+   */
+  weekMinutes: bigint;
+
+  /**
+   * @generated from field: int64 week_finished_count = 15;
+   */
+  weekFinishedCount: bigint;
+
+  /**
+   * @generated from field: string week_start_local_date = 16;
+   */
+  weekStartLocalDate: string;
+
+  /**
+   * @generated from field: int64 remaining_milestones = 17;
+   */
+  remainingMilestones: bigint;
+
+  /**
+   * Why the likely finish moved, newest first (GetGoalOutlook only).
+   *
+   * @generated from field: repeated vrooli.personal_planner.v1.goals.GoalOutlookMove moves = 18;
+   */
+  moves: GoalOutlookMove[];
+
+  /**
+   * The local date the outlook was computed for.
+   *
+   * @generated from field: string as_of_local_date = 19;
+   */
+  asOfLocalDate: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.GoalOutlook.
+ * Use `create(GoalOutlookSchema)` to create a new message.
+ */
+export const GoalOutlookSchema: GenMessage<GoalOutlook> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 2);
+
+/**
+ * GoalOutlookMove explains one change to a goal's landing.
+ *
+ * @generated from message vrooli.personal_planner.v1.goals.GoalOutlookMove
+ */
+export type GoalOutlookMove = Message<"vrooli.personal_planner.v1.goals.GoalOutlookMove"> & {
+  /**
+   * @generated from field: string local_date = 1;
+   */
+  localDate: string;
+
+  /**
+   * started, pace_changed, target_moved, scope_added, estimate_changed,
+   * finished_over, finished_under, slow_week, fast_week, milestone_late,
+   * or milestone_early.
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+
+  /**
+   * The work item or milestone title the move is about, when any.
+   *
+   * @generated from field: string subject = 3;
+   */
+  subject: string;
+
+  /**
+   * Signed shift of the likely finish in days (positive = later).
+   *
+   * @generated from field: double shift_days = 4;
+   */
+  shiftDays: number;
+
+  /**
+   * @generated from field: string previous_finish = 5;
+   */
+  previousFinish: string;
+
+  /**
+   * @generated from field: string finish = 6;
+   */
+  finish: string;
+
+  /**
+   * Minutes before and after, for pace, estimate, scope and week moves.
+   *
+   * @generated from field: int64 previous_minutes = 7;
+   */
+  previousMinutes: bigint;
+
+  /**
+   * @generated from field: int64 minutes = 8;
+   */
+  minutes: bigint;
+
+  /**
+   * Dates before and after, for target_moved.
+   *
+   * @generated from field: string previous_target_date = 9;
+   */
+  previousTargetDate: string;
+
+  /**
+   * @generated from field: string target_date = 10;
+   */
+  targetDate: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.GoalOutlookMove.
+ * Use `create(GoalOutlookMoveSchema)` to create a new message.
+ */
+export const GoalOutlookMoveSchema: GenMessage<GoalOutlookMove> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 3);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.GoalTargetDateChange
+ */
+export type GoalTargetDateChange = Message<"vrooli.personal_planner.v1.goals.GoalTargetDateChange"> & {
+  /**
+   * @generated from field: string goal_id = 1;
+   */
+  goalId: string;
+
+  /**
+   * @generated from field: string previous_target_date = 2;
+   */
+  previousTargetDate: string;
+
+  /**
+   * @generated from field: string target_date = 3;
+   */
+  targetDate: string;
+
+  /**
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string changed_at = 5;
+   */
+  changedAt: string;
+
+  /**
+   * @generated from field: int64 revision = 6;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.GoalTargetDateChange.
+ * Use `create(GoalTargetDateChangeSchema)` to create a new message.
+ */
+export const GoalTargetDateChangeSchema: GenMessage<GoalTargetDateChange> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 4);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.Milestone
@@ -196,7 +492,7 @@ export type Milestone = Message<"vrooli.personal_planner.v1.goals.Milestone"> & 
  * Use `create(MilestoneSchema)` to create a new message.
  */
 export const MilestoneSchema: GenMessage<Milestone> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 2);
+  messageDesc(file_personal_planner_v1_goals_goals, 5);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.ListGoalsRequest
@@ -209,7 +505,7 @@ export type ListGoalsRequest = Message<"vrooli.personal_planner.v1.goals.ListGoa
  * Use `create(ListGoalsRequestSchema)` to create a new message.
  */
 export const ListGoalsRequestSchema: GenMessage<ListGoalsRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 3);
+  messageDesc(file_personal_planner_v1_goals_goals, 6);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.ListGoalsResponse
@@ -226,7 +522,7 @@ export type ListGoalsResponse = Message<"vrooli.personal_planner.v1.goals.ListGo
  * Use `create(ListGoalsResponseSchema)` to create a new message.
  */
 export const ListGoalsResponseSchema: GenMessage<ListGoalsResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 4);
+  messageDesc(file_personal_planner_v1_goals_goals, 7);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.CreateGoalRequest
@@ -261,6 +557,16 @@ export type CreateGoalRequest = Message<"vrooli.personal_planner.v1.goals.Create
    * @generated from field: string target_date = 6;
    */
   targetDate: string;
+
+  /**
+   * @generated from field: int64 pace_minutes_per_week = 7;
+   */
+  paceMinutesPerWeek: bigint;
+
+  /**
+   * @generated from field: string color_token = 8;
+   */
+  colorToken: string;
 };
 
 /**
@@ -268,7 +574,7 @@ export type CreateGoalRequest = Message<"vrooli.personal_planner.v1.goals.Create
  * Use `create(CreateGoalRequestSchema)` to create a new message.
  */
 export const CreateGoalRequestSchema: GenMessage<CreateGoalRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 5);
+  messageDesc(file_personal_planner_v1_goals_goals, 8);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.CreateGoalResponse
@@ -285,7 +591,268 @@ export type CreateGoalResponse = Message<"vrooli.personal_planner.v1.goals.Creat
  * Use `create(CreateGoalResponseSchema)` to create a new message.
  */
 export const CreateGoalResponseSchema: GenMessage<CreateGoalResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 6);
+  messageDesc(file_personal_planner_v1_goals_goals, 9);
+
+/**
+ * UpdateGoal changes only the fields that are set.
+ *
+ * @generated from message vrooli.personal_planner.v1.goals.UpdateGoalRequest
+ */
+export type UpdateGoalRequest = Message<"vrooli.personal_planner.v1.goals.UpdateGoalRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 2;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * @generated from field: optional string title = 3;
+   */
+  title?: string | undefined;
+
+  /**
+   * @generated from field: optional string purpose = 4;
+   */
+  purpose?: string | undefined;
+
+  /**
+   * @generated from field: optional int64 pace_minutes_per_week = 5;
+   */
+  paceMinutesPerWeek?: bigint | undefined;
+
+  /**
+   * @generated from field: optional string color_token = 6;
+   */
+  colorToken?: string | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.UpdateGoalRequest.
+ * Use `create(UpdateGoalRequestSchema)` to create a new message.
+ */
+export const UpdateGoalRequestSchema: GenMessage<UpdateGoalRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 10);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.UpdateGoalResponse
+ */
+export type UpdateGoalResponse = Message<"vrooli.personal_planner.v1.goals.UpdateGoalResponse"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.goals.Goal goal = 1;
+   */
+  goal?: Goal | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.UpdateGoalResponse.
+ * Use `create(UpdateGoalResponseSchema)` to create a new message.
+ */
+export const UpdateGoalResponseSchema: GenMessage<UpdateGoalResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 11);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.CompleteGoalRequest
+ */
+export type CompleteGoalRequest = Message<"vrooli.personal_planner.v1.goals.CompleteGoalRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 2;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * @generated from field: string lesson = 3;
+   */
+  lesson: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.CompleteGoalRequest.
+ * Use `create(CompleteGoalRequestSchema)` to create a new message.
+ */
+export const CompleteGoalRequestSchema: GenMessage<CompleteGoalRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 12);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.CompleteGoalResponse
+ */
+export type CompleteGoalResponse = Message<"vrooli.personal_planner.v1.goals.CompleteGoalResponse"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.goals.Goal goal = 1;
+   */
+  goal?: Goal | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.CompleteGoalResponse.
+ * Use `create(CompleteGoalResponseSchema)` to create a new message.
+ */
+export const CompleteGoalResponseSchema: GenMessage<CompleteGoalResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 13);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.SetGoalTargetDateRequest
+ */
+export type SetGoalTargetDateRequest = Message<"vrooli.personal_planner.v1.goals.SetGoalTargetDateRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * YYYY-MM-DD, or empty to clear the target.
+   *
+   * @generated from field: string target_date = 2;
+   */
+  targetDate: string;
+
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 4;
+   */
+  expectedRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.SetGoalTargetDateRequest.
+ * Use `create(SetGoalTargetDateRequestSchema)` to create a new message.
+ */
+export const SetGoalTargetDateRequestSchema: GenMessage<SetGoalTargetDateRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 14);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.SetGoalTargetDateResponse
+ */
+export type SetGoalTargetDateResponse = Message<"vrooli.personal_planner.v1.goals.SetGoalTargetDateResponse"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.goals.Goal goal = 1;
+   */
+  goal?: Goal | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.SetGoalTargetDateResponse.
+ * Use `create(SetGoalTargetDateResponseSchema)` to create a new message.
+ */
+export const SetGoalTargetDateResponseSchema: GenMessage<SetGoalTargetDateResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 15);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryRequest
+ */
+export type ListGoalTargetDateHistoryRequest = Message<"vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryRequest"> & {
+  /**
+   * @generated from field: string goal_id = 1;
+   */
+  goalId: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryRequest.
+ * Use `create(ListGoalTargetDateHistoryRequestSchema)` to create a new message.
+ */
+export const ListGoalTargetDateHistoryRequestSchema: GenMessage<ListGoalTargetDateHistoryRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 16);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryResponse
+ */
+export type ListGoalTargetDateHistoryResponse = Message<"vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.personal_planner.v1.goals.GoalTargetDateChange changes = 1;
+   */
+  changes: GoalTargetDateChange[];
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.ListGoalTargetDateHistoryResponse.
+ * Use `create(ListGoalTargetDateHistoryResponseSchema)` to create a new message.
+ */
+export const ListGoalTargetDateHistoryResponseSchema: GenMessage<ListGoalTargetDateHistoryResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 17);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.ListGoalOutlooksRequest
+ */
+export type ListGoalOutlooksRequest = Message<"vrooli.personal_planner.v1.goals.ListGoalOutlooksRequest"> & {
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.ListGoalOutlooksRequest.
+ * Use `create(ListGoalOutlooksRequestSchema)` to create a new message.
+ */
+export const ListGoalOutlooksRequestSchema: GenMessage<ListGoalOutlooksRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 18);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.ListGoalOutlooksResponse
+ */
+export type ListGoalOutlooksResponse = Message<"vrooli.personal_planner.v1.goals.ListGoalOutlooksResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.personal_planner.v1.goals.GoalOutlook outlooks = 1;
+   */
+  outlooks: GoalOutlook[];
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.ListGoalOutlooksResponse.
+ * Use `create(ListGoalOutlooksResponseSchema)` to create a new message.
+ */
+export const ListGoalOutlooksResponseSchema: GenMessage<ListGoalOutlooksResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 19);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.GetGoalOutlookRequest
+ */
+export type GetGoalOutlookRequest = Message<"vrooli.personal_planner.v1.goals.GetGoalOutlookRequest"> & {
+  /**
+   * @generated from field: string goal_id = 1;
+   */
+  goalId: string;
+
+  /**
+   * Preview a different pace without saving it ("Try a different pace").
+   *
+   * @generated from field: optional int64 pace_minutes_per_week = 2;
+   */
+  paceMinutesPerWeek?: bigint | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.GetGoalOutlookRequest.
+ * Use `create(GetGoalOutlookRequestSchema)` to create a new message.
+ */
+export const GetGoalOutlookRequestSchema: GenMessage<GetGoalOutlookRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 20);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.goals.GetGoalOutlookResponse
+ */
+export type GetGoalOutlookResponse = Message<"vrooli.personal_planner.v1.goals.GetGoalOutlookResponse"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.goals.GoalOutlook outlook = 1;
+   */
+  outlook?: GoalOutlook | undefined;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.goals.GetGoalOutlookResponse.
+ * Use `create(GetGoalOutlookResponseSchema)` to create a new message.
+ */
+export const GetGoalOutlookResponseSchema: GenMessage<GetGoalOutlookResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_goals_goals, 21);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.UpdateGoalProgressRequest
@@ -312,7 +879,7 @@ export type UpdateGoalProgressRequest = Message<"vrooli.personal_planner.v1.goal
  * Use `create(UpdateGoalProgressRequestSchema)` to create a new message.
  */
 export const UpdateGoalProgressRequestSchema: GenMessage<UpdateGoalProgressRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 7);
+  messageDesc(file_personal_planner_v1_goals_goals, 22);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.UpdateGoalProgressResponse
@@ -329,7 +896,7 @@ export type UpdateGoalProgressResponse = Message<"vrooli.personal_planner.v1.goa
  * Use `create(UpdateGoalProgressResponseSchema)` to create a new message.
  */
 export const UpdateGoalProgressResponseSchema: GenMessage<UpdateGoalProgressResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 8);
+  messageDesc(file_personal_planner_v1_goals_goals, 23);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.ListMilestonesRequest
@@ -346,7 +913,7 @@ export type ListMilestonesRequest = Message<"vrooli.personal_planner.v1.goals.Li
  * Use `create(ListMilestonesRequestSchema)` to create a new message.
  */
 export const ListMilestonesRequestSchema: GenMessage<ListMilestonesRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 9);
+  messageDesc(file_personal_planner_v1_goals_goals, 24);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.ListMilestonesResponse
@@ -363,7 +930,7 @@ export type ListMilestonesResponse = Message<"vrooli.personal_planner.v1.goals.L
  * Use `create(ListMilestonesResponseSchema)` to create a new message.
  */
 export const ListMilestonesResponseSchema: GenMessage<ListMilestonesResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 10);
+  messageDesc(file_personal_planner_v1_goals_goals, 25);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.CreateMilestoneRequest
@@ -405,7 +972,7 @@ export type CreateMilestoneRequest = Message<"vrooli.personal_planner.v1.goals.C
  * Use `create(CreateMilestoneRequestSchema)` to create a new message.
  */
 export const CreateMilestoneRequestSchema: GenMessage<CreateMilestoneRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 11);
+  messageDesc(file_personal_planner_v1_goals_goals, 26);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.CreateMilestoneResponse
@@ -422,7 +989,7 @@ export type CreateMilestoneResponse = Message<"vrooli.personal_planner.v1.goals.
  * Use `create(CreateMilestoneResponseSchema)` to create a new message.
  */
 export const CreateMilestoneResponseSchema: GenMessage<CreateMilestoneResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 12);
+  messageDesc(file_personal_planner_v1_goals_goals, 27);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.UpdateMilestoneStatusRequest
@@ -449,7 +1016,7 @@ export type UpdateMilestoneStatusRequest = Message<"vrooli.personal_planner.v1.g
  * Use `create(UpdateMilestoneStatusRequestSchema)` to create a new message.
  */
 export const UpdateMilestoneStatusRequestSchema: GenMessage<UpdateMilestoneStatusRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 13);
+  messageDesc(file_personal_planner_v1_goals_goals, 28);
 
 /**
  * @generated from message vrooli.personal_planner.v1.goals.UpdateMilestoneStatusResponse
@@ -466,7 +1033,7 @@ export type UpdateMilestoneStatusResponse = Message<"vrooli.personal_planner.v1.
  * Use `create(UpdateMilestoneStatusResponseSchema)` to create a new message.
  */
 export const UpdateMilestoneStatusResponseSchema: GenMessage<UpdateMilestoneStatusResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_goals_goals, 14);
+  messageDesc(file_personal_planner_v1_goals_goals, 29);
 
 /**
  * @generated from service vrooli.personal_planner.v1.goals.GoalsService
@@ -519,6 +1086,54 @@ export const GoalsService: GenService<{
     methodKind: "unary";
     input: typeof UpdateMilestoneStatusRequestSchema;
     output: typeof UpdateMilestoneStatusResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.goals.GoalsService.UpdateGoal
+   */
+  updateGoal: {
+    methodKind: "unary";
+    input: typeof UpdateGoalRequestSchema;
+    output: typeof UpdateGoalResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.goals.GoalsService.CompleteGoal
+   */
+  completeGoal: {
+    methodKind: "unary";
+    input: typeof CompleteGoalRequestSchema;
+    output: typeof CompleteGoalResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.goals.GoalsService.SetGoalTargetDate
+   */
+  setGoalTargetDate: {
+    methodKind: "unary";
+    input: typeof SetGoalTargetDateRequestSchema;
+    output: typeof SetGoalTargetDateResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.goals.GoalsService.ListGoalTargetDateHistory
+   */
+  listGoalTargetDateHistory: {
+    methodKind: "unary";
+    input: typeof ListGoalTargetDateHistoryRequestSchema;
+    output: typeof ListGoalTargetDateHistoryResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.goals.GoalsService.ListGoalOutlooks
+   */
+  listGoalOutlooks: {
+    methodKind: "unary";
+    input: typeof ListGoalOutlooksRequestSchema;
+    output: typeof ListGoalOutlooksResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.goals.GoalsService.GetGoalOutlook
+   */
+  getGoalOutlook: {
+    methodKind: "unary";
+    input: typeof GetGoalOutlookRequestSchema;
+    output: typeof GetGoalOutlookResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_personal_planner_v1_goals_goals, 0);

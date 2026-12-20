@@ -91,6 +91,7 @@
         ],
         "prefix_source": true
       },
+      "context_window_source": "opencode-models-cache/v1",
       "provider_selection": true,
       "resume": true,
       "goal_mode": false,

@@ -38,30 +38,27 @@ func renderHelp(prefix string, cmd Command, w io.Writer) error {
 		}
 	}
 
-	hasFlags := len(cmd.Args.Flags) > 0
-	if hasFlags {
-		fmt.Fprintln(w, "\nOptions:")
-		for _, f := range cmd.Args.Flags {
-			synopsis := flagSynopsis(f)
-			suffix := strings.TrimSpace(f.Description)
-			if f.Required {
-				suffix = strings.TrimSpace("(required) " + suffix)
-			}
-			if choices := flagChoices(f); choices != "" {
-				suffix = strings.TrimSpace(suffix + " " + choices)
-			}
-			if !f.Bool && f.Default != "" {
-				suffix = strings.TrimSpace(suffix + fmt.Sprintf(" (default: %s)", f.Default))
-			}
-			fmt.Fprintf(w, "  %-22s %s\n", synopsis, suffix)
+	fmt.Fprintln(w, "\nOptions:")
+	hasJSON := false
+	for _, f := range cmd.Args.Flags {
+		hasJSON = hasJSON || f.Name == "json"
+		synopsis := flagSynopsis(f)
+		suffix := strings.TrimSpace(f.Description)
+		if f.Required {
+			suffix = strings.TrimSpace("(required) " + suffix)
 		}
-		fmt.Fprintf(w, "  %-22s %s\n", "--json", "Emit JSON output instead of human format")
-		fmt.Fprintf(w, "  %-22s %s\n", "--help, -h", "Show help for this command")
-	} else {
-		fmt.Fprintln(w, "\nOptions:")
-		fmt.Fprintf(w, "  %-22s %s\n", "--json", "Emit JSON output instead of human format")
-		fmt.Fprintf(w, "  %-22s %s\n", "--help, -h", "Show help for this command")
+		if choices := flagChoices(f); choices != "" {
+			suffix = strings.TrimSpace(suffix + " " + choices)
+		}
+		if !f.Bool && f.Default != "" {
+			suffix = strings.TrimSpace(suffix + fmt.Sprintf(" (default: %s)", f.Default))
+		}
+		fmt.Fprintf(w, "  %-22s %s\n", synopsis, suffix)
 	}
+	if !hasJSON {
+		fmt.Fprintf(w, "  %-22s %s\n", "--json", "Emit JSON output instead of human format")
+	}
+	fmt.Fprintf(w, "  %-22s %s\n", "--help, -h", "Show help for this command")
 
 	if longText := strings.TrimSpace(cmd.LongDescription); longText != "" {
 		fmt.Fprintf(w, "\n%s\n", longText)

@@ -10,6 +10,88 @@ import (
 	"testing"
 )
 
+func TestChromeOpenAutoPrefersAvailableChrome(t *testing.T) {
+	var probe, connect, navigate, managed int
+	console := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Agent-Identity-Token") != "identity" {
+			t.Error("missing identity")
+		}
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/browser/hosts/agent":
+			probe++
+			io.WriteString(w, `{"available":true,"mode":"user_attached","reused":false}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/browser/hosts/agent":
+			connect++
+			io.WriteString(w, `{"session_id":"chrome-1","mode":"user_attached","reused":false}`)
+		default:
+			t.Errorf("unexpected console request %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer console.Close()
+	bas := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/browser/sessions/chrome-1/task":
+			navigate++
+			io.WriteString(w, `{"session_id":"chrome-1","outcome":{"success":true}}`)
+		case "/api/v1/browser/sessions":
+			managed++
+			io.WriteString(w, `{"session_id":"managed-1"}`)
+		default:
+			t.Errorf("unexpected Device Control request %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer bas.Close()
+	env := map[string]string{"VROOLI_AGENT_IDENTITY_TOKEN": "identity", "VROOLI_BROWSER_GRANT_RECEIPT": "grant", "DEVICE_CONTROL_API_BASE_URL": bas.URL}
+	var out strings.Builder
+	h := Handler(Config{Stdout: &out, Client: bas.Client(), LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }, ResolveConsole: func(context.Context) (string, error) { return console.URL, nil }})
+	if err := h(context.Background(), []string{"open", "--start-url", "https://example.org"}); err != nil {
+		t.Fatal(err)
+	}
+	if probe != 1 || connect != 1 || navigate != 1 || managed != 0 {
+		t.Fatalf("probe=%d connect=%d navigate=%d managed=%d", probe, connect, navigate, managed)
+	}
+	if !strings.Contains(out.String(), `"session_id":"chrome-1"`) {
+		t.Fatalf("output = %s", out.String())
+	}
+}
+
+func TestChromeOpenAutoFallsBackToManagedWhenChromeUnavailable(t *testing.T) {
+	var connect, managed int
+	console := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/browser/hosts/agent" {
+			t.Errorf("unexpected console request %s %s", r.Method, r.URL.Path)
+			return
+		}
+		io.WriteString(w, `{"available":false,"reason":"chrome_offline"}`)
+	}))
+	defer console.Close()
+	bas := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/browser/hosts/agent" {
+			connect++
+		}
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/browser/sessions" {
+			t.Errorf("unexpected Device Control request %s %s", r.Method, r.URL.Path)
+			return
+		}
+		var body map[string]any
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body["backend"] != nil || body["start_url"] != "https://example.org" {
+			t.Errorf("open body = %#v", body)
+		}
+		managed++
+		io.WriteString(w, `{"session_id":"managed-1"}`)
+	}))
+	defer bas.Close()
+	env := map[string]string{"VROOLI_AGENT_IDENTITY_TOKEN": "identity", "VROOLI_BROWSER_GRANT_RECEIPT": "grant", "DEVICE_CONTROL_API_BASE_URL": bas.URL}
+	var out strings.Builder
+	h := Handler(Config{Stdout: &out, Client: bas.Client(), LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }, ResolveConsole: func(context.Context) (string, error) { return console.URL, nil }})
+	if err := h(context.Background(), []string{"open", "--start-url", "https://example.org"}); err != nil {
+		t.Fatal(err)
+	}
+	if connect != 0 || managed != 1 {
+		t.Fatalf("connect=%d managed=%d", connect, managed)
+	}
+}
+
 func TestChromeOpenWithoutStartURL(t *testing.T) {
 	console := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/browser/hosts/agent" || r.Method != "POST" || r.Header.Get("X-Agent-Identity-Token") != "identity" {
@@ -104,5 +186,34 @@ func TestChromeOpen(t *testing.T) {
 				t.Fatalf("unexpected result %v %s", err, out.String())
 			}
 		})
+	}
+}
+
+func TestBrowserHandlerUsesCurrentResolvedIdentityToken(t *testing.T) {
+	var gotToken string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotToken = r.Header.Get("X-Agent-Identity-Token")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"granted_backend":"managed","required":["observe"],"modes":[]}`)
+	}))
+	defer server.Close()
+	env := map[string]string{
+		"VROOLI_AGENT_IDENTITY_TOKEN":  "stale-env-token",
+		"VROOLI_BROWSER_GRANT_RECEIPT": "grant",
+		"DEVICE_CONTROL_API_BASE_URL":  server.URL,
+	}
+	var out strings.Builder
+	h := Handler(Config{
+		Stdout: &out, Client: server.Client(),
+		LookupEnv: func(key string) (string, bool) { value, ok := env[key]; return value, ok },
+		ResolveToken: func(context.Context) (string, error) {
+			return "fresh-broker-token", nil
+		},
+	})
+	if err := h(context.Background(), []string{"capabilities"}); err != nil {
+		t.Fatal(err)
+	}
+	if gotToken != "fresh-broker-token" {
+		t.Fatalf("resolved token = %q, want fresh broker identity", gotToken)
 	}
 }

@@ -218,6 +218,10 @@ message CreateCheckoutSessionRequest {
   string variant_slug = 16;
   string landing_path = 17;
   string device_class = 18;
+  // Customer-chosen amount in the plan currency's minor units. Required for a
+  // variable-amount plan (within its AmountRange and on a step); must be 0 for
+  // fixed-price plans.
+  int64 amount_cents = 19;
 }
 
 // CreateCheckoutSessionResponse returns the created checkout session.

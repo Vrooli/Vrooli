@@ -54,6 +54,32 @@ const (
 	// ReviewServiceSaveReflectionProcedure is the fully-qualified name of the ReviewService's
 	// SaveReflection RPC.
 	ReviewServiceSaveReflectionProcedure = "/vrooli.personal_planner.v1.review.ReviewService/SaveReflection"
+	// ReviewServiceCloseDayProcedure is the fully-qualified name of the ReviewService's CloseDay RPC.
+	ReviewServiceCloseDayProcedure = "/vrooli.personal_planner.v1.review.ReviewService/CloseDay"
+	// ReviewServiceListEstimateRatiosProcedure is the fully-qualified name of the ReviewService's
+	// ListEstimateRatios RPC.
+	ReviewServiceListEstimateRatiosProcedure = "/vrooli.personal_planner.v1.review.ReviewService/ListEstimateRatios"
+	// ReviewServiceGetEstimatePaddingProcedure is the fully-qualified name of the ReviewService's
+	// GetEstimatePadding RPC.
+	ReviewServiceGetEstimatePaddingProcedure = "/vrooli.personal_planner.v1.review.ReviewService/GetEstimatePadding"
+	// ReviewServiceSetEstimatePaddingProcedure is the fully-qualified name of the ReviewService's
+	// SetEstimatePadding RPC.
+	ReviewServiceSetEstimatePaddingProcedure = "/vrooli.personal_planner.v1.review.ReviewService/SetEstimatePadding"
+	// ReviewServiceGetWeeklyPrioritiesProcedure is the fully-qualified name of the ReviewService's
+	// GetWeeklyPriorities RPC.
+	ReviewServiceGetWeeklyPrioritiesProcedure = "/vrooli.personal_planner.v1.review.ReviewService/GetWeeklyPriorities"
+	// ReviewServiceSetWeeklyPrioritiesProcedure is the fully-qualified name of the ReviewService's
+	// SetWeeklyPriorities RPC.
+	ReviewServiceSetWeeklyPrioritiesProcedure = "/vrooli.personal_planner.v1.review.ReviewService/SetWeeklyPriorities"
+	// ReviewServiceGetReminderSettingsProcedure is the fully-qualified name of the ReviewService's
+	// GetReminderSettings RPC.
+	ReviewServiceGetReminderSettingsProcedure = "/vrooli.personal_planner.v1.review.ReviewService/GetReminderSettings"
+	// ReviewServiceSetReminderSettingsProcedure is the fully-qualified name of the ReviewService's
+	// SetReminderSettings RPC.
+	ReviewServiceSetReminderSettingsProcedure = "/vrooli.personal_planner.v1.review.ReviewService/SetReminderSettings"
+	// ReviewServiceListDueRemindersProcedure is the fully-qualified name of the ReviewService's
+	// ListDueReminders RPC.
+	ReviewServiceListDueRemindersProcedure = "/vrooli.personal_planner.v1.review.ReviewService/ListDueReminders"
 )
 
 // ReviewServiceClient is a client for the vrooli.personal_planner.v1.review.ReviewService service.
@@ -65,6 +91,15 @@ type ReviewServiceClient interface {
 	GetWeeklySummary(context.Context, *connect.Request[review.GetWeeklySummaryRequest]) (*connect.Response[review.GetWeeklySummaryResponse], error)
 	GetReflection(context.Context, *connect.Request[review.GetReflectionRequest]) (*connect.Response[review.GetReflectionResponse], error)
 	SaveReflection(context.Context, *connect.Request[review.SaveReflectionRequest]) (*connect.Response[review.SaveReflectionResponse], error)
+	CloseDay(context.Context, *connect.Request[review.CloseDayRequest]) (*connect.Response[review.CloseDayResponse], error)
+	ListEstimateRatios(context.Context, *connect.Request[review.ListEstimateRatiosRequest]) (*connect.Response[review.ListEstimateRatiosResponse], error)
+	GetEstimatePadding(context.Context, *connect.Request[review.GetEstimatePaddingRequest]) (*connect.Response[review.GetEstimatePaddingResponse], error)
+	SetEstimatePadding(context.Context, *connect.Request[review.SetEstimatePaddingRequest]) (*connect.Response[review.SetEstimatePaddingResponse], error)
+	GetWeeklyPriorities(context.Context, *connect.Request[review.GetWeeklyPrioritiesRequest]) (*connect.Response[review.GetWeeklyPrioritiesResponse], error)
+	SetWeeklyPriorities(context.Context, *connect.Request[review.SetWeeklyPrioritiesRequest]) (*connect.Response[review.SetWeeklyPrioritiesResponse], error)
+	GetReminderSettings(context.Context, *connect.Request[review.GetReminderSettingsRequest]) (*connect.Response[review.GetReminderSettingsResponse], error)
+	SetReminderSettings(context.Context, *connect.Request[review.SetReminderSettingsRequest]) (*connect.Response[review.SetReminderSettingsResponse], error)
+	ListDueReminders(context.Context, *connect.Request[review.ListDueRemindersRequest]) (*connect.Response[review.ListDueRemindersResponse], error)
 }
 
 // NewReviewServiceClient constructs a client for the
@@ -121,6 +156,65 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(reviewServiceMethods.ByName("SaveReflection")),
 			connect.WithClientOptions(opts...),
 		),
+		closeDay: connect.NewClient[review.CloseDayRequest, review.CloseDayResponse](
+			httpClient,
+			baseURL+ReviewServiceCloseDayProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("CloseDay")),
+			connect.WithClientOptions(opts...),
+		),
+		listEstimateRatios: connect.NewClient[review.ListEstimateRatiosRequest, review.ListEstimateRatiosResponse](
+			httpClient,
+			baseURL+ReviewServiceListEstimateRatiosProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("ListEstimateRatios")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getEstimatePadding: connect.NewClient[review.GetEstimatePaddingRequest, review.GetEstimatePaddingResponse](
+			httpClient,
+			baseURL+ReviewServiceGetEstimatePaddingProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("GetEstimatePadding")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		setEstimatePadding: connect.NewClient[review.SetEstimatePaddingRequest, review.SetEstimatePaddingResponse](
+			httpClient,
+			baseURL+ReviewServiceSetEstimatePaddingProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("SetEstimatePadding")),
+			connect.WithClientOptions(opts...),
+		),
+		getWeeklyPriorities: connect.NewClient[review.GetWeeklyPrioritiesRequest, review.GetWeeklyPrioritiesResponse](
+			httpClient,
+			baseURL+ReviewServiceGetWeeklyPrioritiesProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("GetWeeklyPriorities")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		setWeeklyPriorities: connect.NewClient[review.SetWeeklyPrioritiesRequest, review.SetWeeklyPrioritiesResponse](
+			httpClient,
+			baseURL+ReviewServiceSetWeeklyPrioritiesProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("SetWeeklyPriorities")),
+			connect.WithClientOptions(opts...),
+		),
+		getReminderSettings: connect.NewClient[review.GetReminderSettingsRequest, review.GetReminderSettingsResponse](
+			httpClient,
+			baseURL+ReviewServiceGetReminderSettingsProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("GetReminderSettings")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		setReminderSettings: connect.NewClient[review.SetReminderSettingsRequest, review.SetReminderSettingsResponse](
+			httpClient,
+			baseURL+ReviewServiceSetReminderSettingsProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("SetReminderSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		listDueReminders: connect.NewClient[review.ListDueRemindersRequest, review.ListDueRemindersResponse](
+			httpClient,
+			baseURL+ReviewServiceListDueRemindersProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("ListDueReminders")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -133,6 +227,15 @@ type reviewServiceClient struct {
 	getWeeklySummary         *connect.Client[review.GetWeeklySummaryRequest, review.GetWeeklySummaryResponse]
 	getReflection            *connect.Client[review.GetReflectionRequest, review.GetReflectionResponse]
 	saveReflection           *connect.Client[review.SaveReflectionRequest, review.SaveReflectionResponse]
+	closeDay                 *connect.Client[review.CloseDayRequest, review.CloseDayResponse]
+	listEstimateRatios       *connect.Client[review.ListEstimateRatiosRequest, review.ListEstimateRatiosResponse]
+	getEstimatePadding       *connect.Client[review.GetEstimatePaddingRequest, review.GetEstimatePaddingResponse]
+	setEstimatePadding       *connect.Client[review.SetEstimatePaddingRequest, review.SetEstimatePaddingResponse]
+	getWeeklyPriorities      *connect.Client[review.GetWeeklyPrioritiesRequest, review.GetWeeklyPrioritiesResponse]
+	setWeeklyPriorities      *connect.Client[review.SetWeeklyPrioritiesRequest, review.SetWeeklyPrioritiesResponse]
+	getReminderSettings      *connect.Client[review.GetReminderSettingsRequest, review.GetReminderSettingsResponse]
+	setReminderSettings      *connect.Client[review.SetReminderSettingsRequest, review.SetReminderSettingsResponse]
+	listDueReminders         *connect.Client[review.ListDueRemindersRequest, review.ListDueRemindersResponse]
 }
 
 // GetLearningReview calls vrooli.personal_planner.v1.review.ReviewService.GetLearningReview.
@@ -172,6 +275,51 @@ func (c *reviewServiceClient) SaveReflection(ctx context.Context, req *connect.R
 	return c.saveReflection.CallUnary(ctx, req)
 }
 
+// CloseDay calls vrooli.personal_planner.v1.review.ReviewService.CloseDay.
+func (c *reviewServiceClient) CloseDay(ctx context.Context, req *connect.Request[review.CloseDayRequest]) (*connect.Response[review.CloseDayResponse], error) {
+	return c.closeDay.CallUnary(ctx, req)
+}
+
+// ListEstimateRatios calls vrooli.personal_planner.v1.review.ReviewService.ListEstimateRatios.
+func (c *reviewServiceClient) ListEstimateRatios(ctx context.Context, req *connect.Request[review.ListEstimateRatiosRequest]) (*connect.Response[review.ListEstimateRatiosResponse], error) {
+	return c.listEstimateRatios.CallUnary(ctx, req)
+}
+
+// GetEstimatePadding calls vrooli.personal_planner.v1.review.ReviewService.GetEstimatePadding.
+func (c *reviewServiceClient) GetEstimatePadding(ctx context.Context, req *connect.Request[review.GetEstimatePaddingRequest]) (*connect.Response[review.GetEstimatePaddingResponse], error) {
+	return c.getEstimatePadding.CallUnary(ctx, req)
+}
+
+// SetEstimatePadding calls vrooli.personal_planner.v1.review.ReviewService.SetEstimatePadding.
+func (c *reviewServiceClient) SetEstimatePadding(ctx context.Context, req *connect.Request[review.SetEstimatePaddingRequest]) (*connect.Response[review.SetEstimatePaddingResponse], error) {
+	return c.setEstimatePadding.CallUnary(ctx, req)
+}
+
+// GetWeeklyPriorities calls vrooli.personal_planner.v1.review.ReviewService.GetWeeklyPriorities.
+func (c *reviewServiceClient) GetWeeklyPriorities(ctx context.Context, req *connect.Request[review.GetWeeklyPrioritiesRequest]) (*connect.Response[review.GetWeeklyPrioritiesResponse], error) {
+	return c.getWeeklyPriorities.CallUnary(ctx, req)
+}
+
+// SetWeeklyPriorities calls vrooli.personal_planner.v1.review.ReviewService.SetWeeklyPriorities.
+func (c *reviewServiceClient) SetWeeklyPriorities(ctx context.Context, req *connect.Request[review.SetWeeklyPrioritiesRequest]) (*connect.Response[review.SetWeeklyPrioritiesResponse], error) {
+	return c.setWeeklyPriorities.CallUnary(ctx, req)
+}
+
+// GetReminderSettings calls vrooli.personal_planner.v1.review.ReviewService.GetReminderSettings.
+func (c *reviewServiceClient) GetReminderSettings(ctx context.Context, req *connect.Request[review.GetReminderSettingsRequest]) (*connect.Response[review.GetReminderSettingsResponse], error) {
+	return c.getReminderSettings.CallUnary(ctx, req)
+}
+
+// SetReminderSettings calls vrooli.personal_planner.v1.review.ReviewService.SetReminderSettings.
+func (c *reviewServiceClient) SetReminderSettings(ctx context.Context, req *connect.Request[review.SetReminderSettingsRequest]) (*connect.Response[review.SetReminderSettingsResponse], error) {
+	return c.setReminderSettings.CallUnary(ctx, req)
+}
+
+// ListDueReminders calls vrooli.personal_planner.v1.review.ReviewService.ListDueReminders.
+func (c *reviewServiceClient) ListDueReminders(ctx context.Context, req *connect.Request[review.ListDueRemindersRequest]) (*connect.Response[review.ListDueRemindersResponse], error) {
+	return c.listDueReminders.CallUnary(ctx, req)
+}
+
 // ReviewServiceHandler is an implementation of the vrooli.personal_planner.v1.review.ReviewService
 // service.
 type ReviewServiceHandler interface {
@@ -182,6 +330,15 @@ type ReviewServiceHandler interface {
 	GetWeeklySummary(context.Context, *connect.Request[review.GetWeeklySummaryRequest]) (*connect.Response[review.GetWeeklySummaryResponse], error)
 	GetReflection(context.Context, *connect.Request[review.GetReflectionRequest]) (*connect.Response[review.GetReflectionResponse], error)
 	SaveReflection(context.Context, *connect.Request[review.SaveReflectionRequest]) (*connect.Response[review.SaveReflectionResponse], error)
+	CloseDay(context.Context, *connect.Request[review.CloseDayRequest]) (*connect.Response[review.CloseDayResponse], error)
+	ListEstimateRatios(context.Context, *connect.Request[review.ListEstimateRatiosRequest]) (*connect.Response[review.ListEstimateRatiosResponse], error)
+	GetEstimatePadding(context.Context, *connect.Request[review.GetEstimatePaddingRequest]) (*connect.Response[review.GetEstimatePaddingResponse], error)
+	SetEstimatePadding(context.Context, *connect.Request[review.SetEstimatePaddingRequest]) (*connect.Response[review.SetEstimatePaddingResponse], error)
+	GetWeeklyPriorities(context.Context, *connect.Request[review.GetWeeklyPrioritiesRequest]) (*connect.Response[review.GetWeeklyPrioritiesResponse], error)
+	SetWeeklyPriorities(context.Context, *connect.Request[review.SetWeeklyPrioritiesRequest]) (*connect.Response[review.SetWeeklyPrioritiesResponse], error)
+	GetReminderSettings(context.Context, *connect.Request[review.GetReminderSettingsRequest]) (*connect.Response[review.GetReminderSettingsResponse], error)
+	SetReminderSettings(context.Context, *connect.Request[review.SetReminderSettingsRequest]) (*connect.Response[review.SetReminderSettingsResponse], error)
+	ListDueReminders(context.Context, *connect.Request[review.ListDueRemindersRequest]) (*connect.Response[review.ListDueRemindersResponse], error)
 }
 
 // NewReviewServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -233,6 +390,65 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(reviewServiceMethods.ByName("SaveReflection")),
 		connect.WithHandlerOptions(opts...),
 	)
+	reviewServiceCloseDayHandler := connect.NewUnaryHandler(
+		ReviewServiceCloseDayProcedure,
+		svc.CloseDay,
+		connect.WithSchema(reviewServiceMethods.ByName("CloseDay")),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceListEstimateRatiosHandler := connect.NewUnaryHandler(
+		ReviewServiceListEstimateRatiosProcedure,
+		svc.ListEstimateRatios,
+		connect.WithSchema(reviewServiceMethods.ByName("ListEstimateRatios")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceGetEstimatePaddingHandler := connect.NewUnaryHandler(
+		ReviewServiceGetEstimatePaddingProcedure,
+		svc.GetEstimatePadding,
+		connect.WithSchema(reviewServiceMethods.ByName("GetEstimatePadding")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceSetEstimatePaddingHandler := connect.NewUnaryHandler(
+		ReviewServiceSetEstimatePaddingProcedure,
+		svc.SetEstimatePadding,
+		connect.WithSchema(reviewServiceMethods.ByName("SetEstimatePadding")),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceGetWeeklyPrioritiesHandler := connect.NewUnaryHandler(
+		ReviewServiceGetWeeklyPrioritiesProcedure,
+		svc.GetWeeklyPriorities,
+		connect.WithSchema(reviewServiceMethods.ByName("GetWeeklyPriorities")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceSetWeeklyPrioritiesHandler := connect.NewUnaryHandler(
+		ReviewServiceSetWeeklyPrioritiesProcedure,
+		svc.SetWeeklyPriorities,
+		connect.WithSchema(reviewServiceMethods.ByName("SetWeeklyPriorities")),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceGetReminderSettingsHandler := connect.NewUnaryHandler(
+		ReviewServiceGetReminderSettingsProcedure,
+		svc.GetReminderSettings,
+		connect.WithSchema(reviewServiceMethods.ByName("GetReminderSettings")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceSetReminderSettingsHandler := connect.NewUnaryHandler(
+		ReviewServiceSetReminderSettingsProcedure,
+		svc.SetReminderSettings,
+		connect.WithSchema(reviewServiceMethods.ByName("SetReminderSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceListDueRemindersHandler := connect.NewUnaryHandler(
+		ReviewServiceListDueRemindersProcedure,
+		svc.ListDueReminders,
+		connect.WithSchema(reviewServiceMethods.ByName("ListDueReminders")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.personal_planner.v1.review.ReviewService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ReviewServiceGetLearningReviewProcedure:
@@ -249,6 +465,24 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 			reviewServiceGetReflectionHandler.ServeHTTP(w, r)
 		case ReviewServiceSaveReflectionProcedure:
 			reviewServiceSaveReflectionHandler.ServeHTTP(w, r)
+		case ReviewServiceCloseDayProcedure:
+			reviewServiceCloseDayHandler.ServeHTTP(w, r)
+		case ReviewServiceListEstimateRatiosProcedure:
+			reviewServiceListEstimateRatiosHandler.ServeHTTP(w, r)
+		case ReviewServiceGetEstimatePaddingProcedure:
+			reviewServiceGetEstimatePaddingHandler.ServeHTTP(w, r)
+		case ReviewServiceSetEstimatePaddingProcedure:
+			reviewServiceSetEstimatePaddingHandler.ServeHTTP(w, r)
+		case ReviewServiceGetWeeklyPrioritiesProcedure:
+			reviewServiceGetWeeklyPrioritiesHandler.ServeHTTP(w, r)
+		case ReviewServiceSetWeeklyPrioritiesProcedure:
+			reviewServiceSetWeeklyPrioritiesHandler.ServeHTTP(w, r)
+		case ReviewServiceGetReminderSettingsProcedure:
+			reviewServiceGetReminderSettingsHandler.ServeHTTP(w, r)
+		case ReviewServiceSetReminderSettingsProcedure:
+			reviewServiceSetReminderSettingsHandler.ServeHTTP(w, r)
+		case ReviewServiceListDueRemindersProcedure:
+			reviewServiceListDueRemindersHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -284,4 +518,40 @@ func (UnimplementedReviewServiceHandler) GetReflection(context.Context, *connect
 
 func (UnimplementedReviewServiceHandler) SaveReflection(context.Context, *connect.Request[review.SaveReflectionRequest]) (*connect.Response[review.SaveReflectionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.SaveReflection is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) CloseDay(context.Context, *connect.Request[review.CloseDayRequest]) (*connect.Response[review.CloseDayResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.CloseDay is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) ListEstimateRatios(context.Context, *connect.Request[review.ListEstimateRatiosRequest]) (*connect.Response[review.ListEstimateRatiosResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.ListEstimateRatios is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) GetEstimatePadding(context.Context, *connect.Request[review.GetEstimatePaddingRequest]) (*connect.Response[review.GetEstimatePaddingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.GetEstimatePadding is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) SetEstimatePadding(context.Context, *connect.Request[review.SetEstimatePaddingRequest]) (*connect.Response[review.SetEstimatePaddingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.SetEstimatePadding is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) GetWeeklyPriorities(context.Context, *connect.Request[review.GetWeeklyPrioritiesRequest]) (*connect.Response[review.GetWeeklyPrioritiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.GetWeeklyPriorities is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) SetWeeklyPriorities(context.Context, *connect.Request[review.SetWeeklyPrioritiesRequest]) (*connect.Response[review.SetWeeklyPrioritiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.SetWeeklyPriorities is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) GetReminderSettings(context.Context, *connect.Request[review.GetReminderSettingsRequest]) (*connect.Response[review.GetReminderSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.GetReminderSettings is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) SetReminderSettings(context.Context, *connect.Request[review.SetReminderSettingsRequest]) (*connect.Response[review.SetReminderSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.SetReminderSettings is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) ListDueReminders(context.Context, *connect.Request[review.ListDueRemindersRequest]) (*connect.Response[review.ListDueRemindersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.ListDueReminders is not implemented"))
 }

@@ -3,6 +3,7 @@ syntax = "proto3";
 package vrooli.personal_planner.v1.calendar;
 
 import "google/protobuf/timestamp.proto";
+import "personal-planner/v1/shared/portfolio.proto";
 import "personal-planner/v1/work/work.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar;calendar_v1";
@@ -28,12 +29,28 @@ service CalendarService {
   rpc ListRoutineOccurrences(ListRoutineOccurrencesRequest) returns (ListRoutineOccurrencesResponse);
   rpc SkipRoutineOccurrence(SkipRoutineOccurrenceRequest) returns (SkipRoutineOccurrenceResponse);
   rpc RescheduleRoutineOccurrence(RescheduleRoutineOccurrenceRequest) returns (RescheduleRoutineOccurrenceResponse);
+  rpc UpdateRoutine(UpdateRoutineRequest) returns (UpdateRoutineResponse);
+  rpc EndRoutine(EndRoutineRequest) returns (EndRoutineResponse);
+  rpc DeleteRoutine(DeleteRoutineRequest) returns (DeleteRoutineResponse);
+  // Restores a deleted routine from its single-use undo token.
+  rpc UndoDeleteRoutine(UndoDeleteRoutineRequest) returns (UndoDeleteRoutineResponse);
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
   rpc GetEvent(GetEventRequest) returns (GetEventResponse);
   rpc GetEventCommandStatus(GetEventCommandStatusRequest) returns (GetEventCommandStatusResponse);
   rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
   rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse);
   rpc SetEventCanceled(SetEventCanceledRequest) returns (SetEventCanceledResponse);
+  // Every calendar source (Planner, connected calendars, registered apps)
+  // with its kind and colour. Rows derive from live registries.
+  rpc ListCalendarSources(ListCalendarSourcesRequest) returns (ListCalendarSourcesResponse);
+  rpc UpdateCalendarSource(UpdateCalendarSourceRequest) returns (UpdateCalendarSourceResponse);
+  // One typed feed of everything on the calendar over a civil-date range.
+  rpc ListCalendarFeed(ListCalendarFeedRequest) returns (ListCalendarFeedResponse);
+  // Capacity, working windows and free intervals for every day in a range.
+  rpc ListDayCapacity(ListDayCapacityRequest) returns (ListDayCapacityResponse);
+  // Ranked placements for one or more tasks. Read-only; accept through
+  // CreateAllocation or PreviewAllocation/ApplyAllocationProposal.
+  rpc SuggestSlots(SuggestSlotsRequest) returns (SuggestSlotsResponse);
 }
 
 // CalendarEvent is a native event with stable identity and an optimistic
@@ -59,6 +76,8 @@ message CalendarEvent {
   google.protobuf.Timestamp created_at = 17;
   google.protobuf.Timestamp updated_at = 18;
   bool canceled = 19;
+  // Free-text place ("Café Lune", "Phone", a meeting link).
+  string location = 20;
 }
 
 message ListEventsRequest {
@@ -109,6 +128,9 @@ message Allocation {
   // The associated task is complete. Accepted blocks remain part of the schedule.
   bool work_completed = 15;
   bool locked = 16;
+  // The planner placed this block and may move it when the day changes.
+  // False for a block the owner placed or moved by hand (pinned).
+  bool flexible = 17;
 }
 
 message ListTodayAllocationsRequest {
@@ -117,26 +139,6 @@ message ListTodayAllocationsRequest {
 }
 
 message ListTodayAllocationsResponse {
-  message CapacityTotals {
-    int32 availability_minutes = 1;
-    // Protected exclusions clipped to availability windows.
-    int32 protected_minutes = 2;
-    // Fixed exclusions within availability after protected time is removed.
-    int32 fixed_busy_minutes = 3;
-    int32 potential_capacity_minutes = 4;
-    int32 reserve_minutes = 5;
-    int32 allocatable_budget_minutes = 6;
-    int32 planned_occupancy_minutes = 7;
-    // Only this portion can be committed without spending the reserve.
-    int32 safe_spare_minutes = 8;
-    int32 unallocated_room_minutes = 9;
-    int32 timed_occupancy_minutes = 10;
-    int32 dated_demand_minutes = 11;
-    // Earlier accepted timed occupancy debited from today's cap.
-    int32 elapsed_occupancy_minutes = 12;
-    int32 daily_cap_minutes = 13;
-  }
-
   repeated Allocation allocations = 1;
   int32 planned_minutes = 2;
   // Legacy daily capacity fields. Prefer the scoped totals below.
@@ -151,13 +153,36 @@ message ListTodayAllocationsResponse {
   // Present only for the current day in the workspace timezone.
   CapacityTotals remaining_today = 11;
   // Fixed obligations and protected time in the same civil-day coordinates
-  // as allocations. Details of imported calendar entries are not exposed.
+  // as allocations. Imported entries carry their titles for the owner only.
   repeated DayHold holds = 12;
   string local_date = 13;
   string timezone = 14;
   // Start restrictions keyed by work item ID. Allocations remain visible
   // and continue to account for accepted time while work is blocked.
   map<string, vrooli.personal_planner.v1.work.WorkReadiness> work_readiness = 15;
+}
+
+// CapacityTotals is one civil day's fit: hours - meetings - planned - buffer.
+// Capacity follows the day's working hours; there is no separate daily cap.
+// Busy time from "just so I know" sources never reduces it.
+message CapacityTotals {
+  int32 availability_minutes = 1;
+  // Protected exclusions clipped to availability windows.
+  int32 protected_minutes = 2;
+  // Fixed exclusions within availability after protected time is removed.
+  int32 fixed_busy_minutes = 3;
+  int32 potential_capacity_minutes = 4;
+  int32 reserve_minutes = 5;
+  int32 allocatable_budget_minutes = 6;
+  int32 planned_occupancy_minutes = 7;
+  // Only this portion can be committed without spending the reserve.
+  int32 safe_spare_minutes = 8;
+  int32 unallocated_room_minutes = 9;
+  int32 timed_occupancy_minutes = 10;
+  int32 dated_demand_minutes = 11;
+  // Earlier accepted timed occupancy debited from today's cap.
+  int32 elapsed_occupancy_minutes = 12;
+  int32 daily_cap_minutes = 13;
 }
 
 message DayHold {
@@ -303,6 +328,9 @@ message SplitAllocation {
 }
 message CancelAllocation {}
 message SetAllocationLock { bool locked = 1; }
+// Hands a block the owner placed or moved back to the planner, which may then
+// move it into free time.
+message UnpinAllocation {}
 
 message ChangeAllocationRequest {
   string allocation_id = 1;
@@ -313,6 +341,7 @@ message ChangeAllocationRequest {
     SplitAllocation split = 5;
     CancelAllocation cancel = 6;
     SetAllocationLock set_lock = 7;
+    UnpinAllocation unpin = 8;
   }
 }
 message ChangeAllocationResponse { repeated Allocation allocations = 1; }
@@ -329,7 +358,12 @@ message UndoProposalResponse {
 message CarryForwardAllocationRequest {
   string allocation_id = 1;
   string target_local_date = 2;
-  int32 start_minutes = 3;
+  // The new start. Unset: the first open slot on the target day, ranked as
+  // SuggestSlots ranks it. Ignored for a date-only reservation, which stays
+  // date-only.
+  optional int32 start_minutes = 3;
+  // interrupted, underestimated, blocked, deprioritized (default) or external.
+  string reason_code = 4;
 }
 message CarryForwardAllocationResponse { Allocation allocation = 1; }
 
@@ -397,3 +431,303 @@ message RescheduleRoutineOccurrenceRequest {
   int64 expected_revision = 4;
 }
 message RescheduleRoutineOccurrenceResponse { bool rescheduled = 1; }
+
+message UpdateRoutineRequest {
+  string routine_id = 1;
+  int64 expected_revision = 2;
+  // The full new definition. Kind and timezone follow CreateRoutine rules.
+  string title = 3;
+  string kind = 4;
+  string timezone = 5;
+  string start_date = 6;
+  string end_date = 7;
+  // ISO weekdays, Monday = 1 through Sunday = 7.
+  repeated int32 weekdays = 8;
+  int32 start_minute = 9;
+  int32 duration_minutes = 10;
+  int32 frequency_per_week = 11;
+}
+message UpdateRoutineResponse { Routine routine = 1; }
+
+// EndRoutine keeps past occurrences and stops the series after last_date.
+message EndRoutineRequest {
+  string routine_id = 1;
+  int64 expected_revision = 2;
+  // Inclusive final civil date; must not precede the routine's start date.
+  string last_date = 3;
+}
+message EndRoutineResponse { Routine routine = 1; }
+
+// DeleteRoutine removes the series and its occurrences everywhere.
+message DeleteRoutineRequest {
+  string routine_id = 1;
+  int64 expected_revision = 2;
+}
+message DeleteRoutineResponse {
+  // Single use: UndoDeleteRoutine restores the routine with the same id,
+  // its revision lineage and its occurrence changes.
+  string undo_token = 1;
+}
+
+message UndoDeleteRoutineRequest {
+  string undo_token = 1;
+}
+// FailedPrecondition when the token was already used or the routine changed
+// after it was deleted; NotFound for an unknown token.
+message UndoDeleteRoutineResponse { Routine routine = 1; }
+
+// CalendarSourceGroup is the family a source belongs to.
+enum CalendarSourceGroup {
+  // Not set.
+  CALENDAR_SOURCE_GROUP_UNSPECIFIED = 0;
+  // Planner's own tasks, blocks and routines.
+  CALENDAR_SOURCE_GROUP_PLANNER = 1;
+  // One calendar under a connected provider account.
+  CALENDAR_SOURCE_GROUP_CONNECTED_CALENDAR = 2;
+  // A registered app that sends work, dates or events.
+  CALENDAR_SOURCE_GROUP_APP = 3;
+  // Machine activity on this host (training runs, backups, deploys).
+  CALENDAR_SOURCE_GROUP_MACHINE = 4;
+}
+
+// CalendarSourceKind decides whether a source's time counts against the day.
+enum CalendarSourceKind {
+  // Not set; never stored.
+  CALENDAR_SOURCE_KIND_UNSPECIFIED = 0;
+  // "Needs me": takes your time and counts against the day.
+  CALENDAR_SOURCE_KIND_ME = 1;
+  // "Just so I know": shown, never counts against the day.
+  CALENDAR_SOURCE_KIND_FYI = 2;
+}
+
+message CalendarSource {
+  // Stable identity: planner.tasks, planner.routines,
+  // calendar:<connection_id>:<calendar_id>, app:<app_id>, machine:<group>.
+  string id = 1;
+  CalendarSourceGroup group = 2;
+  // Connection name for connected calendars; empty for fixed groups, which
+  // the UI labels itself.
+  string group_label = 3;
+  // Source name. Empty for Planner's own sources, which the UI labels itself.
+  string name = 4;
+  CalendarSourceKind kind = 5;
+  // Colour token name without the CSS prefix, one of ListCalendarSourcesResponse.color_tokens.
+  string color_token = 6;
+  // Always shown and always "needs me" (Planner tasks).
+  bool locked = 7;
+  // Items from this source stay out of the Inbox.
+  bool muted = 8;
+  // Items cannot be edited in Planner (connected calendars, apps).
+  bool read_only = 9;
+  // Shared with you rather than owned (connected calendars).
+  bool shared = 10;
+  // Primary calendar of its connection.
+  bool primary = 11;
+  string connection_id = 12;
+  // Connection status for connected calendars (synced, stale, reauth_required, disconnected).
+  string sync_status = 13;
+  google.protobuf.Timestamp last_sync_at = 14;
+  // Revision of the saved settings; 0 until the owner changes a setting.
+  int64 revision = 15;
+}
+
+message ListCalendarSourcesRequest {}
+message ListCalendarSourcesResponse {
+  repeated CalendarSource sources = 1;
+  // Colour tokens a source may use, in palette order.
+  repeated string color_tokens = 2;
+}
+
+message UpdateCalendarSourceRequest {
+  string id = 1;
+  // 0 when the source has never been changed.
+  int64 expected_revision = 2;
+  optional CalendarSourceKind kind = 3;
+  optional string color_token = 4;
+  optional bool muted = 5;
+}
+message UpdateCalendarSourceResponse { CalendarSource source = 1; }
+
+// CalendarFeedItemKind identifies the record behind a feed item.
+enum CalendarFeedItemKind {
+  // Not set.
+  CALENDAR_FEED_ITEM_KIND_UNSPECIFIED = 0;
+  // A Planner event (ref_id = CalendarEvent.id).
+  CALENDAR_FEED_ITEM_KIND_NATIVE_EVENT = 1;
+  // An event imported from a connected calendar (read-only).
+  CALENDAR_FEED_ITEM_KIND_IMPORTED_EVENT = 2;
+  // A routine occurrence (ref_id = Routine.id).
+  CALENDAR_FEED_ITEM_KIND_ROUTINE = 3;
+  // Accepted planned work (ref_id = Allocation.id).
+  CALENDAR_FEED_ITEM_KIND_ALLOCATION = 4;
+  // A date without a time from an app (Portfolio dates, dated app requests).
+  CALENDAR_FEED_ITEM_KIND_DATE_TAG = 5;
+  // Machine activity reported by an app; never counts.
+  CALENDAR_FEED_ITEM_KIND_ACTIVITY = 6;
+  // An app's time request placed by the planner that does not need the
+  // owner (needs_me false); never counts. ref_id is the time request id.
+  CALENDAR_FEED_ITEM_KIND_TIME_REQUEST = 7;
+}
+
+// CalendarFeedItem places one item in the workspace's civil time. Timed
+// items run from (start_local_date, start_minute) to the exclusive
+// (end_local_date, end_minute); an overnight item ends on a later date.
+// Date-only items have zero minutes and an exclusive end date.
+message CalendarFeedItem {
+  // Unique within the response.
+  string id = 1;
+  CalendarFeedItemKind kind = 2;
+  // CalendarSource.id.
+  string source_id = 3;
+  string title = 4;
+  string location = 5;
+  string start_local_date = 6;
+  int32 start_minute = 7;
+  string end_local_date = 8;
+  int32 end_minute = 9;
+  bool date_only = 10;
+  // Takes the owner's time (busy, and the source needs me).
+  bool counts = 11;
+  bool read_only = 12;
+  // Identity of the underlying record (event, allocation, routine, intent).
+  string ref_id = 13;
+  string work_item_id = 14;
+  // Allocations: the task is complete.
+  bool completed = 15;
+  // Provider page for imported events, owner route for app items.
+  string link = 16;
+  // Activity status or allocation state.
+  string status = 17;
+  // Revision of the underlying record when it is editable.
+  int64 revision = 18;
+  // Allocations: dated without a clock time ("any time that day").
+  bool any_time = 19;
+  // App items: the absolute address of link in the owning app, resolved by
+  // the server for the browser asking; empty when it cannot be resolved.
+  string open_url = 20;
+  // Flexible work the planner placed in free time and may move again
+  // (allocations and time requests). False once the owner pins it.
+  bool flexible = 21;
+  // Flexible work: the YYYY-MM-DD it is due by; empty when it has no due day.
+  string due_local_date = 22;
+  // Flexible work placed after due_local_date because nothing fit before it
+  // ("Won't fit by Dec 22").
+  bool misses_due = 23;
+}
+
+message ListCalendarFeedRequest {
+  // Inclusive civil-date range, at most 62 days.
+  string start_local_date = 1;
+  string end_local_date = 2;
+}
+message ListCalendarFeedResponse {
+  repeated CalendarFeedItem items = 1;
+  string timezone = 2;
+  // fresh, stale or disconnected; empty when no calendar is connected.
+  string external_freshness = 3;
+  // How current the Portfolio date tags are.
+  vrooli.personal_planner.v1.shared.PortfolioSync portfolio = 4;
+}
+
+message MinuteInterval {
+  int32 start_minute = 1;
+  int32 end_minute = 2;
+}
+
+message DayCapacity {
+  string local_date = 1;
+  CapacityTotals whole_day = 2;
+  // Present only for the current day in the workspace timezone.
+  CapacityTotals remaining_today = 3;
+  // Working hours after protected time.
+  repeated MinuteInterval working_windows = 4;
+  // Busy minutes inside working hours that count against the day.
+  int32 counted_busy_minutes = 5;
+  // Busy minutes inside working hours from "just so I know" sources.
+  int32 uncounted_busy_minutes = 6;
+  // Open intervals of at least 15 minutes inside working hours.
+  repeated MinuteInterval free_intervals = 7;
+  // Planned beyond what fits after the buffer; 0 when the day fits.
+  int32 over_by_minutes = 8;
+  // No working hours this day.
+  bool day_off = 9;
+}
+
+message ListDayCapacityRequest {
+  // Inclusive civil-date range, at most 62 days.
+  string start_local_date = 1;
+  string end_local_date = 2;
+}
+message ListDayCapacityResponse {
+  repeated DayCapacity days = 1;
+  string timezone = 2;
+  string external_freshness = 3;
+}
+
+// SlotReason is a machine reason a suggested slot was chosen.
+enum SlotReason {
+  // Not set.
+  SLOT_REASON_UNSPECIFIED = 0;
+  // The earliest open time that fits.
+  SLOT_REASON_EARLIEST_FIT = 1;
+  // Starts right after another block (anchor_title).
+  SLOT_REASON_AFTER_BLOCK = 2;
+  // Starts when your hours start.
+  SLOT_REASON_START_OF_HOURS = 3;
+  // Fills a gap with less than 15 minutes left over.
+  SLOT_REASON_SNUG_FIT = 4;
+  // The day keeps at least half its hours free afterwards.
+  SLOT_REASON_ROOMY_DAY = 5;
+  // Lands on or before the requested date.
+  SLOT_REASON_BEFORE_DUE = 6;
+}
+
+message SuggestedSlot {
+  string local_date = 1;
+  int32 start_minutes = 2;
+  int32 duration_minutes = 3;
+  // Primary reason first.
+  repeated SlotReason reasons = 4;
+  // The block this slot follows, when SLOT_REASON_AFTER_BLOCK applies.
+  string anchor_title = 5;
+  // Free minutes left in the day after accepting this slot.
+  int32 free_after_minutes = 6;
+  // English summary for clients without their own phrasing.
+  string reason = 7;
+  bool best = 8;
+}
+
+message SlotRequest {
+  // Work to place. Either work_item_id or duration_minutes is required.
+  string work_item_id = 1;
+  // Overrides the remaining unplaced estimate; required without a work item.
+  int32 duration_minutes = 2;
+  // Optional latest acceptable civil date.
+  string not_after_date = 3;
+}
+
+message SlotSuggestions {
+  string work_item_id = 1;
+  int32 duration_minutes = 2;
+  // Best first, then alternatives on other days.
+  repeated SuggestedSlot slots = 3;
+  // Set when nothing fits within the horizon.
+  string blocked_reason = 4;
+}
+
+message SuggestSlotsRequest {
+  // One item, or several placed in order without overlapping each other.
+  repeated SlotRequest items = 1;
+  // First civil date; empty means today in the workspace timezone.
+  string from_local_date = 2;
+  // Earliest minute on from_local_date; today never suggests the past.
+  int32 start_minutes = 3;
+  // 1-28 days; 0 means 14.
+  int32 horizon_days = 4;
+  // Slots per item, 1-5; 0 means 3.
+  int32 limit = 5;
+}
+message SuggestSlotsResponse {
+  repeated SlotSuggestions suggestions = 1;
+  int64 base_revision = 2;
+}

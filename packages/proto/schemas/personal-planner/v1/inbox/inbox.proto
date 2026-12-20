@@ -1,0 +1,266 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.inbox;
+
+import "google/protobuf/timestamp.proto";
+import "personal-planner/v1/shared/portfolio.proto";
+import "personal-planner/v1/work/work.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/inbox;inbox_v1";
+
+// Inbox is the one place where everything that needs the owner's decision
+// waits: work captured without a day, requests from every registered source
+// app, open Content Desk owner work, actionable Portfolio rows, booked source
+// time whose request changed, and Portfolio changes to what the plan follows.
+// The server composes each item with the decisions it allows; clients render
+// them. Nothing here takes calendar time until the owner decides.
+service InboxService {
+  rpc ListInbox(ListInboxRequest) returns (ListInboxResponse);
+  // The badge count; the same membership as ListInbox without the items.
+  rpc CountInbox(CountInboxRequest) returns (CountInboxResponse);
+  rpc TriageInboxItem(TriageInboxItemRequest) returns (TriageInboxItemResponse);
+  // Reverses one triage decision by its undo token.
+  rpc UndoTriage(UndoTriageRequest) returns (UndoTriageResponse);
+  // Checks moving one block a Portfolio change affects. Nothing changes until
+  // the owner triages the change with MOVE and the returned proposal.
+  rpc PreviewInboxMove(PreviewInboxMoveRequest) returns (PreviewInboxMoveResponse);
+}
+
+enum InboxItemKind {
+  INBOX_ITEM_KIND_UNSPECIFIED = 0;
+  // Work captured in Planner. ref.id is the work item id.
+  INBOX_ITEM_KIND_WORK = 1;
+  // An app's time request waiting for the owner ("Ask me first"). ref.id is
+  // the time request id (TimeRequestView.id).
+  INBOX_ITEM_KIND_SOURCE_REQUEST = 2;
+  // An operator action on the Portfolio schedule. ref.id is the event id.
+  INBOX_ITEM_KIND_PORTFOLIO_ACTION = 3;
+  // Open Content Desk owner work Planner has not taken in. Scheduling it or
+  // giving its estimate takes it in as a Content Desk request. ref.id is
+  // Content Desk's work id.
+  INBOX_ITEM_KIND_OWNER_WORK = 4;
+  // Held source time whose request changed, was withdrawn or expired after
+  // the owner booked it. ref.id is the source intent id. See review.
+  INBOX_ITEM_KIND_RESERVATION_REVIEW = 5;
+  // Portfolio moved or withdrew something the plan follows (an accepted
+  // baseline or promises). ref.id is the Portfolio ref. See portfolio_change.
+  INBOX_ITEM_KIND_PORTFOLIO_CHANGE = 6;
+}
+
+message InboxItemRef {
+  InboxItemKind kind = 1;
+  string id = 2;
+}
+
+enum InboxView {
+  // Undecided items.
+  INBOX_VIEW_UNSPECIFIED = 0;
+  // Items the owner put off to Someday.
+  INBOX_VIEW_SOMEDAY = 1;
+}
+
+message PortfolioRef {
+  string line = 1;
+  string milestone = 2;
+}
+
+message InboxItem {
+  InboxItemRef ref = 1;
+  string title = 2;
+  // "planner" for captured work, the registered source id for app requests,
+  // "portfolio" for Portfolio actions. Stable; use it for colour and grouping.
+  string source_id = 3;
+  // Display name of the source.
+  string source_label = 4;
+  // Secondary context: the Portfolio line, or the display label of the
+  // source's object type ("Meal prep").
+  string line = 5;
+  // Captured work notes, the Portfolio operator action, or what finishing a
+  // source request means.
+  string note = 6;
+  // Absent when the effort is unknown.
+  optional int32 estimate_minutes = 7;
+  // YYYY-MM-DD the request is for (date only), or empty.
+  string date = 8;
+  // True when date is before today.
+  bool late = 9;
+  // Set when the request already names a time on date.
+  optional int32 start_minutes = 10;
+  // Where the request is owned; open it in that app.
+  string owner_route = 11;
+  PortfolioRef portfolio_ref = 12;
+  google.protobuf.Timestamp received_at = 13;
+  // Captured work only.
+  vrooli.personal_planner.v1.work.WorkKind work_kind = 14;
+  string goal_id = 15;
+  string due_date = 16;
+  // Source requests: pending, ready or stale. Reservation reviews: needs_review.
+  string source_state = 17;
+  // The decisions this item accepts.
+  repeated TriageAction allowed_actions = 18;
+  // The absolute address of owner_route in the owning app, resolved by the
+  // server for the browser asking; empty when it cannot be resolved.
+  string open_url = 19;
+  // RESERVATION_REVIEW only.
+  ReservationReview review = 20;
+  // PORTFOLIO_CHANGE only.
+  PortfolioChange portfolio_change = 21;
+  // The ListCalendarSources row this item belongs to (planner.tasks or
+  // app:<id>): its colour, mute and kind. Use it instead of source_id.
+  string calendar_source_id = 22;
+}
+
+message ReservationReview {
+  // changed, withdrawn or expired.
+  string reason = 1;
+  // The held time.
+  string local_date = 2;
+  int32 start_minutes = 3;
+  int32 duration_minutes = 4;
+}
+
+message PortfolioChange {
+  // changed, withdrawn or omitted (Portfolio stopped listing it).
+  string kind = 1;
+  // The target the plan follows (accepted or promised) and Portfolio's
+  // current one (empty unless changed).
+  string before_target_date = 2;
+  string after_target_date = 3;
+  // Portfolio's reason for the move, when given.
+  string reason = 4;
+  // The owner accepted Portfolio's facts for this ref and they changed since.
+  bool baseline_accepted = 5;
+  // Promises that follow the ref and have not answered this change. ACCEPT
+  // revises them to Portfolio's date; KEEP keeps their dates.
+  repeated FollowingPromise promises = 6;
+  // Booked blocks of the promises' work that land after Portfolio's target,
+  // or anywhere from today when the work was withdrawn. MOVE moves one.
+  repeated AffectedBlock affected = 7;
+}
+
+message FollowingPromise {
+  string id = 1;
+  string result = 2;
+  string promised_date = 3;
+}
+
+message AffectedBlock {
+  string allocation_id = 1;
+  string work_item_id = 2;
+  string title = 3;
+  string local_date = 4;
+  int32 start_minutes = 5;
+  int32 duration_minutes = 6;
+}
+
+message ListInboxRequest {
+  InboxView view = 1;
+}
+
+message ListInboxResponse {
+  // Grouped by source, then oldest first.
+  repeated InboxItem items = 1;
+  reserved 2;
+  reserved "portfolio_state";
+  // How current the Portfolio rows are.
+  vrooli.personal_planner.v1.shared.PortfolioSync portfolio = 3;
+}
+
+message CountInboxRequest {}
+
+message CountInboxResponse {
+  int32 count = 1;
+}
+
+enum TriageAction {
+  TRIAGE_ACTION_UNSPECIFIED = 0;
+  TRIAGE_ACTION_TODAY = 1;
+  TRIAGE_ACTION_SCHEDULE = 2;
+  TRIAGE_ACTION_GOAL = 3;
+  TRIAGE_ACTION_SOMEDAY = 4;
+  TRIAGE_ACTION_DROP = 5;
+  // Source requests and owner work of unknown length: estimate_minutes says
+  // how long it takes (1-480).
+  TRIAGE_ACTION_ESTIMATE = 6;
+  // Reservation review: keep the held time as it is. Portfolio change: keep
+  // the promises' dates (Portfolio's facts are still accepted).
+  TRIAGE_ACTION_KEEP = 7;
+  // Reservation review: free the held time (undoable only when the request
+  // changed; withdrawn or expired time cannot be held again). Portfolio change (withdrawn or
+  // omitted): stop following it; promises keep their dates.
+  TRIAGE_ACTION_RELEASE = 8;
+  // Portfolio change: adopt Portfolio's new facts and revise following
+  // promises to its date.
+  TRIAGE_ACTION_ACCEPT = 9;
+  // Portfolio change: apply a PreviewInboxMove proposal (proposal_id,
+  // expected_schedule_revision).
+  TRIAGE_ACTION_MOVE = 10;
+  // App requests waiting for the owner and Someday work: let the planner fit
+  // it into free time.
+  TRIAGE_ACTION_PLACE = 11;
+}
+
+message TriageInboxItemRequest {
+  InboxItemRef ref = 1;
+  TriageAction action = 2;
+  // SCHEDULE: the day, YYYY-MM-DD.
+  string local_date = 3;
+  // SCHEDULE: the start. Absent reserves captured work date-only, and places
+  // a source request at the day's first free time.
+  optional int32 start_minutes = 4;
+  // GOAL: the goal to file the work under.
+  string goal_id = 5;
+  // Required. Retrying with the same key and input returns the first result.
+  string idempotency_key = 6;
+  // TODAY, SCHEDULE and GOAL on a Portfolio action: the estimate for the new
+  // task when Portfolio published none (default 30 minutes). ESTIMATE: the
+  // owner's estimate.
+  optional int32 estimate_minutes = 7;
+  // MOVE: the previewed proposal and the schedule revision it was made at.
+  string proposal_id = 8;
+  int64 expected_schedule_revision = 9;
+}
+
+message TriageInboxItemResponse {
+  // Pass to UndoTriage to put the item back. Empty when the decision cannot
+  // be undone here: answering a promise revises it, and the promise keeps
+  // that history; released time of a withdrawn or expired request cannot be
+  // held again.
+  string undo_token = 1;
+  // The Planner work item the decision created or changed, when any.
+  string work_item_id = 2;
+  // The reservation the decision created, when any.
+  vrooli.personal_planner.v1.work.WorkReservation reservation = 3;
+}
+
+message UndoTriageRequest {
+  string undo_token = 1;
+}
+
+message UndoTriageResponse {
+  InboxItemRef ref = 1;
+}
+
+message PreviewInboxMoveRequest {
+  // A PORTFOLIO_CHANGE item.
+  InboxItemRef ref = 1;
+  // One of the item's affected blocks.
+  string allocation_id = 2;
+  // The destination day, YYYY-MM-DD, and start.
+  string local_date = 3;
+  int32 start_minutes = 4;
+}
+
+message PreviewInboxMoveResponse {
+  // Pass with expected_schedule_revision to TriageInboxItem MOVE.
+  string proposal_id = 1;
+  int64 expected_schedule_revision = 2;
+  // False when the destination is taken or outside the owner's hours; reason
+  // says why.
+  bool feasible = 3;
+  string reason = 4;
+  AffectedBlock before = 5;
+  string local_date = 6;
+  int32 start_minutes = 7;
+  int32 duration_minutes = 8;
+}

@@ -15,6 +15,10 @@ service PermissionPolicyService {
   rpc RequestChange(RequestPermissionChangeRequest) returns (RequestPermissionChangeResponse);
   // ApplyApprovedChange applies only the exact policy proposal approved by the owner.
   rpc ApplyApprovedChange(ApplyApprovedPermissionChangeRequest) returns (ApplyApprovedPermissionChangeResponse);
+  // SetProtectionSuspension opens or clears one bounded, audited window during
+  // which the catalog's actor checks are suspended (for testing). Authentication
+  // and capability are never suspended; the window always expires.
+  rpc SetProtectionSuspension(SetProtectionSuspensionRequest) returns (SetProtectionSuspensionResponse);
 }
 
 message GetPolicyRequest {}
@@ -41,12 +45,26 @@ message PermissionPolicy {
   int64 revision = 1;
   string updated_at = 2;
   string updated_by = 3;
-  string steward_change_permission_disabled_until = 4;
+  // Field 4 (steward_change_permission_disabled_until) was redundant with the
+  // portfolio-steward proposal permission's own disabled_until; removed so the
+  // catalog is the single source of truth.
+  reserved 4;
+  reserved "steward_change_permission_disabled_until";
   repeated Permission permissions = 5;
   string catalog_digest = 6;
   string status = 7;
   string diagnostic = 8;
   repeated PermissionChange history = 9;
+  // Protection suspension: while this RFC3339 instant is in the future, the
+  // catalog's actor checks are suspended, so every catalogued action is allowed.
+  // Authentication and coarse capability are separate and are never suspended.
+  string protections_suspended_until = 10;
+  string protections_suspended_by = 11;
+  string protections_suspended_reason = 12;
+  // The effective ceiling for one suspension window, derived from the host's
+  // configuration (NOTIFICATION_HUB_MAX_PROTECTION_SUSPENSION, 30 days by
+  // default). Queryable so a caller can size a repair window.
+  int64 max_suspension_seconds = 13;
 }
 
 message PermissionChange {
@@ -78,6 +96,9 @@ message RequestPermissionChangeRequest {
   string reason = 3;
   // Required stable UUID used to make ask creation safe to retry.
   string request_id = 4;
+  // When non-zero, the proposal suspends the catalog's actor checks for this
+  // many seconds; `changes` must then be empty. Applied only after approval.
+  uint32 suspended_for_seconds = 5;
 }
 
 message RequestPermissionChangeResponse {
@@ -88,3 +109,14 @@ message RequestPermissionChangeResponse {
 message ApplyApprovedPermissionChangeRequest { string ask_id = 1; }
 
 message ApplyApprovedPermissionChangeResponse { PermissionPolicy policy = 1; }
+
+message SetProtectionSuspensionRequest {
+  int64 expected_revision = 1;
+  // Seconds to suspend the catalog's actor checks; 0 clears any active window.
+  // The server caps this at its configured maximum.
+  uint32 suspended_for_seconds = 2;
+  // Required when suspending; recorded in the audit history.
+  string reason = 3;
+}
+
+message SetProtectionSuspensionResponse { PermissionPolicy policy = 1; }

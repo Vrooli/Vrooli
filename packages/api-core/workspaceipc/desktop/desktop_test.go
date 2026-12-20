@@ -12,8 +12,9 @@ import (
 
 func TestDesktopPairIsolation(t *testing.T) {
 	const provider, caller = "agent-manager", "web-console"
+	link := Link{Provider: provider, Caller: caller, Channel: Browser}
 	pair := func() (string, string) {
-		s, c, err := NewPair(provider, caller)
+		s, c, err := link.Pair()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -22,7 +23,7 @@ func TestDesktopPairIsolation(t *testing.T) {
 	_, old := pair()
 	server, client := pair()
 	var calls atomic.Int32
-	stop, err := Serve(t.Context(), server, provider, caller, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	stop, err := link.Serve(t.Context(), server, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -32,7 +33,7 @@ func TestDesktopPairIsolation(t *testing.T) {
 	defer stop()
 	request := func(record string) error {
 		transport := &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return Dial(ctx, record, provider, caller)
+			return link.Dial(ctx, record)
 		}}
 		c := http.Client{Transport: transport, Timeout: 3 * time.Second}
 		resp, err := c.Get(BaseURL)
@@ -65,8 +66,10 @@ func TestDesktopPairIsolation(t *testing.T) {
 	if request(server) == nil {
 		t.Error("server record used as caller")
 	}
-	if _, err := Dial(t.Context(), client, provider, "other"); err == nil {
-		t.Error("wrong caller accepted")
+	for _, wrong := range []Link{{provider, "other", Browser}, {caller, provider, Browser}, {provider, caller, Workspace}} {
+		if _, err := wrong.Dial(t.Context(), client); err == nil {
+			t.Error("wrong authority accepted")
+		}
 	}
 	if err := request(client); err != nil {
 		t.Fatal(err)

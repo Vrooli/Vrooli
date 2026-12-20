@@ -92,22 +92,29 @@ func ValidateAPIBase(opts APIBaseOptions) (string, error) {
 // DetermineAPIBase resolves the API base URL from override flags, environment,
 // config, port hints, and a default.
 func DetermineAPIBase(opts APIBaseOptions) string {
-	return ResolveAPIBase(opts).Base
+	if selected := configuredAPIBase(opts); selected.Source != "" {
+		return selected.Base
+	}
+	return discoveredAPIBase(opts).Base
 }
 
 // ResolveAPIBase applies the API-base precedence and retains its source for
 // diagnostics. The generic port variable remains deliberately out of scope;
 // only scenario-specific port variables are considered below.
 func ResolveAPIBase(opts APIBaseOptions) APIBaseResolution {
+	if selected := configuredAPIBase(opts); selected.Source != "" {
+		selected.Detected = detectedAPIBase(opts)
+		return selected
+	}
+	return discoveredAPIBase(opts)
+}
+
+// Configuration takes precedence over discovery. Keep selection free of
+// subprocess calls so explicit destinations work without a local runtime.
+func configuredAPIBase(opts APIBaseOptions) APIBaseResolution {
 	trim := normalizeAPIBase
 	resolve := func(base, source, key string) APIBaseResolution {
-		result := APIBaseResolution{Base: base, Source: source, SourceKey: key}
-		if opts.PortDetector != nil {
-			if port := strings.TrimSpace(opts.PortDetector()); port != "" {
-				result.Detected = "http://localhost:" + port
-			}
-		}
-		return result
+		return APIBaseResolution{Base: base, Source: source, SourceKey: key}
 	}
 
 	if base := trim(opts.Override); base != "" {
@@ -129,12 +136,23 @@ func ResolveAPIBase(opts APIBaseOptions) APIBaseResolution {
 			return resolve(fmt.Sprintf("http://localhost:%s", port), "port-environment", env)
 		}
 	}
+	return APIBaseResolution{}
+}
+
+func detectedAPIBase(opts APIBaseOptions) string {
 	if opts.PortDetector != nil {
 		if port := strings.TrimSpace(opts.PortDetector()); port != "" {
-			return resolve(fmt.Sprintf("http://localhost:%s", port), "detector", "")
+			return "http://localhost:" + port
 		}
 	}
-	return resolve(trim(opts.DefaultBase), "default", "")
+	return ""
+}
+
+func discoveredAPIBase(opts APIBaseOptions) APIBaseResolution {
+	if base := detectedAPIBase(opts); base != "" {
+		return APIBaseResolution{Source: "detector", Base: base, Detected: base}
+	}
+	return APIBaseResolution{Source: "default", Base: normalizeAPIBase(opts.DefaultBase)}
 }
 
 func normalizeAPIBase(value string) string {
@@ -155,14 +173,15 @@ func normalizeAPIBase(value string) string {
 // APIBaseOverrideWarning explains when a generic base variable silently wins
 // over a disagreeing live detector. Empty means no warning is warranted.
 func APIBaseOverrideWarning(opts APIBaseOptions) string {
-	resolution := ResolveAPIBase(opts)
-	if resolution.Source != "environment" || resolution.Detected == "" {
+	selected := configuredAPIBase(opts)
+	if _, generic := genericAPIBaseEnvVars[strings.TrimSpace(selected.SourceKey)]; selected.Source != "environment" || !generic {
 		return ""
 	}
-	if _, generic := genericAPIBaseEnvVars[strings.TrimSpace(resolution.SourceKey)]; !generic || resolution.Base == resolution.Detected {
+	detected := detectedAPIBase(opts)
+	if detected == "" || selected.Base == detected {
 		return ""
 	}
-	return fmt.Sprintf("generic API base variable %s=%q overrides detected base %q", resolution.SourceKey, resolution.Base, resolution.Detected)
+	return fmt.Sprintf("generic API base variable %s=%q overrides detected base %q", selected.SourceKey, selected.Base, detected)
 }
 
 func shouldIgnoreAPIBaseEnvVar(env string) bool {

@@ -83,6 +83,7 @@ type RoutedDB struct {
 	lease              leaseState
 	cfg                Config
 	primaryFingerprint string
+	primaryFile        os.FileInfo
 	clock              Clock
 	// testPoolInitializer prepares each newly installed pool before it becomes
 	// visible to test-mode requests (for example, by applying scenario schemas).
@@ -126,7 +127,7 @@ type testPoolPin struct {
 	pool    *sql.DB
 }
 
-var errForeignTestPoolPin = errors.New("database.RoutedDB: test pool pin belongs to another owner")
+var errForeignTestPoolPin = errors.New("database.RoutedDB: test route does not match the active lease or owner")
 
 type foreignPinConnector struct{}
 
@@ -213,7 +214,7 @@ func openWithClock(ctx context.Context, cfg Config, clock Clock) (*RoutedDB, err
 		_ = primary.Close()
 		return nil, err
 	}
-	return &RoutedDB{primary: primary, reader: reader, cfg: cfg, primaryFingerprint: primaryFingerprintForConfig(cfg), clock: clock}, nil
+	return &RoutedDB{primary: primary, reader: reader, cfg: cfg, primaryFingerprint: primaryFingerprintForConfig(cfg), primaryFile: sqliteFile(cfg.Driver, cfg.DSN), clock: clock}, nil
 }
 
 func resolvePrimaryDSN(cfg Config) (Config, error) {
@@ -285,7 +286,7 @@ func (r *RoutedDB) hasDifferentLiveLeaseLocked(leaseID string) bool {
 // expired lease behaves as if no pool were installed.
 func (r *RoutedDB) pick(ctx context.Context) *sql.DB {
 	if pin, ok := ctx.Value(testPoolPinKey{}).(testPoolPin); ok {
-		if pin.owner != r {
+		if pin.owner != r || !TestRouteMatches(ctx, pin.leaseID) {
 			return foreignPinPool
 		}
 		r.mu.RLock()
@@ -312,7 +313,13 @@ func (r *RoutedDB) pick(ctx context.Context) *sql.DB {
 	clock := r.clock
 	r.mu.RUnlock()
 
+	if testMode && !TestRouteMatches(ctx, leaseID) {
+		return foreignPinPool
+	}
 	if test == nil {
+		if testMode && TestLeaseID(ctx) != "" {
+			return foreignPinPool
+		}
 		if testMode {
 			r.stats.primaryDuringTestModeRequest.Add(1)
 		}
@@ -322,6 +329,9 @@ func (r *RoutedDB) pick(ctx context.Context) *sql.DB {
 	// Expired lease — revert to primary and (best-effort) clear once.
 	if !expiresAt.IsZero() && clock.Now().After(expiresAt) {
 		r.expireLeaseIfStale(leaseID, test)
+		if testMode && TestLeaseID(ctx) != "" {
+			return foreignPinPool
+		}
 		if testMode {
 			r.stats.primaryDuringTestModeRequest.Add(1)
 		}
@@ -378,7 +388,7 @@ func (r *RoutedDB) Primary() *sql.DB {
 func (r *RoutedDB) PoolForContext(ctx context.Context) (*sql.DB, error) {
 	if ctx != nil {
 		if pin, ok := ctx.Value(testPoolPinKey{}).(testPoolPin); ok {
-			if pin.owner != r {
+			if pin.owner != r || !TestRouteMatches(ctx, pin.leaseID) {
 				return nil, errForeignTestPoolPin
 			}
 			r.mu.RLock()
@@ -392,6 +402,7 @@ func (r *RoutedDB) PoolForContext(ctx context.Context) (*sql.DB, error) {
 			if !valid {
 				return nil, &ErrLeaseMismatch{ActiveLeaseID: r.ActiveLeaseID()}
 			}
+			r.stats.testPoolRequests.Add(1)
 			return pin.pool, nil
 		}
 	}
@@ -400,9 +411,10 @@ func (r *RoutedDB) PoolForContext(ctx context.Context) (*sql.DB, error) {
 	if !IsTestMode(ctx) {
 		return r.primary, nil
 	}
-	if r.test == nil || (!r.lease.expiresAt.IsZero() && r.clock.Now().After(r.lease.expiresAt)) {
+	if r.test == nil || !TestRouteMatches(ctx, r.lease.id) || (!r.lease.expiresAt.IsZero() && r.clock.Now().After(r.lease.expiresAt)) {
 		return nil, fmt.Errorf("test database lease is missing or expired")
 	}
+	r.stats.testPoolRequests.Add(1)
 	return r.test, nil
 }
 
@@ -417,7 +429,7 @@ func (r *RoutedDB) PinTestPool(ctx context.Context, expectedLeaseID string) (con
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if expectedLeaseID == "" {
+	if expectedLeaseID == "" || !TestRouteMatches(ctx, expectedLeaseID) {
 		return nil, &ErrLeaseMismatch{}
 	}
 	if pin, ok := ctx.Value(testPoolPinKey{}).(testPoolPin); ok {
@@ -482,6 +494,9 @@ func (r *RoutedDB) InstallTestPool(ctx context.Context, dsn, leaseID string, ttl
 	}
 	if err := validateDSNMatchesDriver(testDriver, dsn); err != nil {
 		return fmt.Errorf("install test pool: %w", err)
+	}
+	if r.targetsPrimary(testDriver, dsn) {
+		return errors.New("test database must be isolated from primary storage")
 	}
 	if ttl <= 0 {
 		ttl = DefaultLeaseTTL
@@ -610,7 +625,7 @@ func (r *RoutedDB) ResumeTestPool(ctx context.Context, state TestPoolRestartStat
 	if testDriver == "" {
 		testDriver = r.cfg.Driver
 	}
-	if err := validateDSNMatchesDriver(testDriver, state.DSN); err != nil {
+	if err := validateDSNMatchesDriver(testDriver, state.DSN); err != nil || r.targetsPrimary(testDriver, state.DSN) {
 		return errors.New("database.RoutedDB: retained restart binding does not match configured driver")
 	}
 	testCfg := r.cfg
@@ -656,6 +671,35 @@ func (r *RoutedDB) ResumeTestPool(ctx context.Context, state TestPoolRestartStat
 		_ = old.Close()
 	}
 	return nil
+}
+
+// Compare file identities before opening a pool or running its initializer.
+// Query options, hard links and symlinks do not create separate storage.
+func (r *RoutedDB) targetsPrimary(driver, dsn string) bool {
+	if driver == r.cfg.Driver && dsn == r.cfg.DSN && dsn != ":memory:" {
+		return true
+	}
+	if r.primaryFile == nil {
+		return false
+	}
+	file := sqliteFile(driver, dsn)
+	return file != nil && os.SameFile(r.primaryFile, file)
+}
+
+func sqliteFile(driver, dsn string) os.FileInfo {
+	if driver != DriverSQLite && driver != DriverSQLiteLegacy {
+		return nil
+	}
+	canonical, err := nonCreatingSQLiteDSN(driver, dsn)
+	if err != nil {
+		return nil
+	}
+	u, err := url.Parse(canonical)
+	if err != nil {
+		return nil
+	}
+	info, _ := os.Stat(filepath.FromSlash(u.Path))
+	return info
 }
 
 // nonCreatingSQLiteDSN verifies the retained database exists, then forces

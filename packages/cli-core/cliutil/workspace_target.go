@@ -129,7 +129,7 @@ func ValidateWorkspaceTargetRequest(req *http.Request) error {
 	device := len(parts) == 7 && parts[0] == "api" && parts[1] == "v1" && parts[2] == "device" &&
 		parts[3] == "targets" && workspaceDeviceTarget.MatchString(parts[4]) && parts[5] == "agent" &&
 		(req.Method == http.MethodGet && parts[6] == "frame" ||
-			req.Method == http.MethodPost && (parts[6] == "attach" || parts[6] == "tap" || parts[6] == "release"))
+			req.Method == http.MethodPost && (parts[6] == "attach" || parts[6] == "input" || parts[6] == "release"))
 	browser := len(parts) == 6 && parts[0] == "api" && parts[1] == "v1" && parts[2] == "browser" &&
 		parts[3] == "workspace-targets" && req.Method == http.MethodPost && browserWorkspaceTargetPath(parts[4], parts[5])
 	if !device && !browser {

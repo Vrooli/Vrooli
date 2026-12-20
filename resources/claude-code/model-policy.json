@@ -281,6 +281,41 @@
           "effort": null
         }
       ]
+    },
+    "code.research": {
+      "model": "fable",
+      "canonical_model": "anthropic/claude-fable-5-2",
+      "fallbacks": [
+        "claude-opus-5-5"
+      ],
+      "description": "Research and investigation that writes no code, on the Claude subscription with the OpenCode Go and OpenRouter DeepSeek fallbacks.",
+      "capabilities": [
+        "code",
+        "tools",
+        "reasoning"
+      ],
+      "models": [
+        {
+          "model": "fable",
+          "source": "claude-subscription",
+          "effort": "high"
+        },
+        {
+          "model": "opus",
+          "source": "claude-subscription",
+          "effort": "xhigh"
+        },
+        {
+          "model": "opencode-go/deepseek-v4.1-flash",
+          "source": "opencode-go",
+          "effort": null
+        },
+        {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash",
+          "source": "openrouter",
+          "effort": null
+        }
+      ]
     }
   },
   "excluded_models": [

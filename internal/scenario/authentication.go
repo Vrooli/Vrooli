@@ -154,12 +154,13 @@ func (profile AuthenticationProfile) RuntimeEnvironment(environment map[string]s
 	}
 	if useScenario {
 		audience := strings.TrimSpace(profile.ScenarioAudience)
-		if audience == "" {
+		if audience == "" && name == authenticationProfileScenarioAuthenticator {
 			audience = strings.TrimSpace(profile.Audience)
 		}
-		if audience != "" {
-			result["VROOLI_AUTH_SCENARIO_AUDIENCE"] = audience
+		if audience == "" {
+			return nil, fmt.Errorf("authentication profile %q requires scenario_audience or audience", name)
 		}
+		result["VROOLI_AUTH_SCENARIO_AUDIENCE"] = audience
 	}
 	if useScenario && strings.TrimSpace(profile.Provider) == "scenario-authenticator" {
 		result["VROOLI_AUTH_SCENARIO_ISSUER"] = "scenario-authenticator"

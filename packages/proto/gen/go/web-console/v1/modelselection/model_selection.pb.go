@@ -208,15 +208,19 @@ func (x *GetRoleModelChoicesRequest) GetBusinessAccountId() string {
 }
 
 type ApplicableLimit struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          LimitKind              `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.web_console.v1.modelselection.LimitKind" json:"kind,omitempty"`
-	MaxValue      int64                  `protobuf:"varint,2,opt,name=max_value,json=maxValue,proto3" json:"max_value,omitempty"`
-	Unit          string                 `protobuf:"bytes,3,opt,name=unit,proto3" json:"unit,omitempty"`
-	Provenance    string                 `protobuf:"bytes,4,opt,name=provenance,proto3" json:"provenance,omitempty"`
-	Options       []int64                `protobuf:"varint,5,rep,packed,name=options,proto3" json:"options,omitempty"`
-	DefaultValue  int64                  `protobuf:"varint,6,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Kind         LimitKind              `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.web_console.v1.modelselection.LimitKind" json:"kind,omitempty"`
+	MaxValue     int64                  `protobuf:"varint,2,opt,name=max_value,json=maxValue,proto3" json:"max_value,omitempty"`
+	Unit         string                 `protobuf:"bytes,3,opt,name=unit,proto3" json:"unit,omitempty"`
+	Provenance   string                 `protobuf:"bytes,4,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	Options      []int64                `protobuf:"varint,5,rep,packed,name=options,proto3" json:"options,omitempty"`
+	DefaultValue int64                  `protobuf:"varint,6,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
+	// Multiplies max_value, options and default_value into the units people
+	// see (for Vrooli credits, the LPBS bundle's display_credits_multiplier).
+	// Zero means the values are already display units.
+	DisplayMultiplier float64 `protobuf:"fixed64,7,opt,name=display_multiplier,json=displayMultiplier,proto3" json:"display_multiplier,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ApplicableLimit) Reset() {
@@ -287,6 +291,13 @@ func (x *ApplicableLimit) GetOptions() []int64 {
 func (x *ApplicableLimit) GetDefaultValue() int64 {
 	if x != nil {
 		return x.DefaultValue
+	}
+	return 0
+}
+
+func (x *ApplicableLimit) GetDisplayMultiplier() float64 {
+	if x != nil {
+		return x.DisplayMultiplier
 	}
 	return 0
 }
@@ -821,7 +832,7 @@ const file_web_console_v1_modelselection_model_selection_proto_rawDesc = "" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1b\n" +
 	"\ttarget_id\x18\x02 \x01(\tR\btargetId\x12%\n" +
 	"\x0elaunch_command\x18\x03 \x01(\tR\rlaunchCommand\x12.\n" +
-	"\x13business_account_id\x18\x04 \x01(\tR\x11businessAccountId\"\xe6\x01\n" +
+	"\x13business_account_id\x18\x04 \x01(\tR\x11businessAccountId\"\x95\x02\n" +
 	"\x0fApplicableLimit\x12C\n" +
 	"\x04kind\x18\x01 \x01(\x0e2/.vrooli.web_console.v1.modelselection.LimitKindR\x04kind\x12\x1b\n" +
 	"\tmax_value\x18\x02 \x01(\x03R\bmaxValue\x12\x12\n" +
@@ -830,7 +841,8 @@ const file_web_console_v1_modelselection_model_selection_proto_rawDesc = "" +
 	"provenance\x18\x04 \x01(\tR\n" +
 	"provenance\x12\x18\n" +
 	"\aoptions\x18\x05 \x03(\x03R\aoptions\x12#\n" +
-	"\rdefault_value\x18\x06 \x01(\x03R\fdefaultValue\"\x92\b\n" +
+	"\rdefault_value\x18\x06 \x01(\x03R\fdefaultValue\x12-\n" +
+	"\x12display_multiplier\x18\a \x01(\x01R\x11displayMultiplier\"\x92\b\n" +
 	"\x0eModelEconomics\x12<\n" +
 	"\x1binput_price_per_million_usd\x18\x01 \x01(\x01R\x17inputPricePerMillionUsd\x12>\n" +
 	"\x1coutput_price_per_million_usd\x18\x02 \x01(\x01R\x18outputPricePerMillionUsd\x12E\n" +

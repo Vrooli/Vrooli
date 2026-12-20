@@ -42,6 +42,9 @@ const (
 	// DispatchServiceReleaseDeviceLeaseProcedure is the fully-qualified name of the DispatchService's
 	// ReleaseDeviceLease RPC.
 	DispatchServiceReleaseDeviceLeaseProcedure = "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/ReleaseDeviceLease"
+	// DispatchServiceGetDeviceLeaseProcedure is the fully-qualified name of the DispatchService's
+	// GetDeviceLease RPC.
+	DispatchServiceGetDeviceLeaseProcedure = "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/GetDeviceLease"
 )
 
 // DispatchServiceClient is a client for the vrooli.vrooli_bridge.v1.dispatch.DispatchService
@@ -64,6 +67,11 @@ type DispatchServiceClient interface {
 	// idempotent: a token that does not match the held lease (or no held lease)
 	// is a no-op so a control plane can always release on teardown. Owner-gated.
 	ReleaseDeviceLease(context.Context, *connect.Request[dispatch.ReleaseDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error)
+	// GetDeviceLease answers whether a token is currently held for a device. A
+	// node uses it to authorize a dispatched actuation against Bridge's reach
+	// record rather than a session the node itself holds, so a routed input is
+	// never run on an unverifiable assertion (D-034). Owner-gated.
+	GetDeviceLease(context.Context, *connect.Request[dispatch.GetDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error)
 }
 
 // NewDispatchServiceClient constructs a client for the
@@ -96,6 +104,12 @@ func NewDispatchServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(dispatchServiceMethods.ByName("ReleaseDeviceLease")),
 			connect.WithClientOptions(opts...),
 		),
+		getDeviceLease: connect.NewClient[dispatch.GetDeviceLeaseRequest, dispatch.DeviceLeaseResponse](
+			httpClient,
+			baseURL+DispatchServiceGetDeviceLeaseProcedure,
+			connect.WithSchema(dispatchServiceMethods.ByName("GetDeviceLease")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -104,6 +118,7 @@ type dispatchServiceClient struct {
 	dispatchJob        *connect.Client[dispatch.DispatchJobRequest, dispatch.DispatchJobResponse]
 	holdDeviceLease    *connect.Client[dispatch.HoldDeviceLeaseRequest, dispatch.DeviceLeaseResponse]
 	releaseDeviceLease *connect.Client[dispatch.ReleaseDeviceLeaseRequest, dispatch.DeviceLeaseResponse]
+	getDeviceLease     *connect.Client[dispatch.GetDeviceLeaseRequest, dispatch.DeviceLeaseResponse]
 }
 
 // DispatchJob calls vrooli.vrooli_bridge.v1.dispatch.DispatchService.DispatchJob.
@@ -119,6 +134,11 @@ func (c *dispatchServiceClient) HoldDeviceLease(ctx context.Context, req *connec
 // ReleaseDeviceLease calls vrooli.vrooli_bridge.v1.dispatch.DispatchService.ReleaseDeviceLease.
 func (c *dispatchServiceClient) ReleaseDeviceLease(ctx context.Context, req *connect.Request[dispatch.ReleaseDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error) {
 	return c.releaseDeviceLease.CallUnary(ctx, req)
+}
+
+// GetDeviceLease calls vrooli.vrooli_bridge.v1.dispatch.DispatchService.GetDeviceLease.
+func (c *dispatchServiceClient) GetDeviceLease(ctx context.Context, req *connect.Request[dispatch.GetDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error) {
+	return c.getDeviceLease.CallUnary(ctx, req)
 }
 
 // DispatchServiceHandler is an implementation of the
@@ -141,6 +161,11 @@ type DispatchServiceHandler interface {
 	// idempotent: a token that does not match the held lease (or no held lease)
 	// is a no-op so a control plane can always release on teardown. Owner-gated.
 	ReleaseDeviceLease(context.Context, *connect.Request[dispatch.ReleaseDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error)
+	// GetDeviceLease answers whether a token is currently held for a device. A
+	// node uses it to authorize a dispatched actuation against Bridge's reach
+	// record rather than a session the node itself holds, so a routed input is
+	// never run on an unverifiable assertion (D-034). Owner-gated.
+	GetDeviceLease(context.Context, *connect.Request[dispatch.GetDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error)
 }
 
 // NewDispatchServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -168,6 +193,12 @@ func NewDispatchServiceHandler(svc DispatchServiceHandler, opts ...connect.Handl
 		connect.WithSchema(dispatchServiceMethods.ByName("ReleaseDeviceLease")),
 		connect.WithHandlerOptions(opts...),
 	)
+	dispatchServiceGetDeviceLeaseHandler := connect.NewUnaryHandler(
+		DispatchServiceGetDeviceLeaseProcedure,
+		svc.GetDeviceLease,
+		connect.WithSchema(dispatchServiceMethods.ByName("GetDeviceLease")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DispatchServiceDispatchJobProcedure:
@@ -176,6 +207,8 @@ func NewDispatchServiceHandler(svc DispatchServiceHandler, opts ...connect.Handl
 			dispatchServiceHoldDeviceLeaseHandler.ServeHTTP(w, r)
 		case DispatchServiceReleaseDeviceLeaseProcedure:
 			dispatchServiceReleaseDeviceLeaseHandler.ServeHTTP(w, r)
+		case DispatchServiceGetDeviceLeaseProcedure:
+			dispatchServiceGetDeviceLeaseHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -195,4 +228,8 @@ func (UnimplementedDispatchServiceHandler) HoldDeviceLease(context.Context, *con
 
 func (UnimplementedDispatchServiceHandler) ReleaseDeviceLease(context.Context, *connect.Request[dispatch.ReleaseDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.dispatch.DispatchService.ReleaseDeviceLease is not implemented"))
+}
+
+func (UnimplementedDispatchServiceHandler) GetDeviceLease(context.Context, *connect.Request[dispatch.GetDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.dispatch.DispatchService.GetDeviceLease is not implemented"))
 }

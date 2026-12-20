@@ -49,6 +49,23 @@ const (
 	// GoalsServiceUpdateMilestoneStatusProcedure is the fully-qualified name of the GoalsService's
 	// UpdateMilestoneStatus RPC.
 	GoalsServiceUpdateMilestoneStatusProcedure = "/vrooli.personal_planner.v1.goals.GoalsService/UpdateMilestoneStatus"
+	// GoalsServiceUpdateGoalProcedure is the fully-qualified name of the GoalsService's UpdateGoal RPC.
+	GoalsServiceUpdateGoalProcedure = "/vrooli.personal_planner.v1.goals.GoalsService/UpdateGoal"
+	// GoalsServiceCompleteGoalProcedure is the fully-qualified name of the GoalsService's CompleteGoal
+	// RPC.
+	GoalsServiceCompleteGoalProcedure = "/vrooli.personal_planner.v1.goals.GoalsService/CompleteGoal"
+	// GoalsServiceSetGoalTargetDateProcedure is the fully-qualified name of the GoalsService's
+	// SetGoalTargetDate RPC.
+	GoalsServiceSetGoalTargetDateProcedure = "/vrooli.personal_planner.v1.goals.GoalsService/SetGoalTargetDate"
+	// GoalsServiceListGoalTargetDateHistoryProcedure is the fully-qualified name of the GoalsService's
+	// ListGoalTargetDateHistory RPC.
+	GoalsServiceListGoalTargetDateHistoryProcedure = "/vrooli.personal_planner.v1.goals.GoalsService/ListGoalTargetDateHistory"
+	// GoalsServiceListGoalOutlooksProcedure is the fully-qualified name of the GoalsService's
+	// ListGoalOutlooks RPC.
+	GoalsServiceListGoalOutlooksProcedure = "/vrooli.personal_planner.v1.goals.GoalsService/ListGoalOutlooks"
+	// GoalsServiceGetGoalOutlookProcedure is the fully-qualified name of the GoalsService's
+	// GetGoalOutlook RPC.
+	GoalsServiceGetGoalOutlookProcedure = "/vrooli.personal_planner.v1.goals.GoalsService/GetGoalOutlook"
 )
 
 // GoalsServiceClient is a client for the vrooli.personal_planner.v1.goals.GoalsService service.
@@ -59,6 +76,12 @@ type GoalsServiceClient interface {
 	ListMilestones(context.Context, *connect.Request[goals.ListMilestonesRequest]) (*connect.Response[goals.ListMilestonesResponse], error)
 	CreateMilestone(context.Context, *connect.Request[goals.CreateMilestoneRequest]) (*connect.Response[goals.CreateMilestoneResponse], error)
 	UpdateMilestoneStatus(context.Context, *connect.Request[goals.UpdateMilestoneStatusRequest]) (*connect.Response[goals.UpdateMilestoneStatusResponse], error)
+	UpdateGoal(context.Context, *connect.Request[goals.UpdateGoalRequest]) (*connect.Response[goals.UpdateGoalResponse], error)
+	CompleteGoal(context.Context, *connect.Request[goals.CompleteGoalRequest]) (*connect.Response[goals.CompleteGoalResponse], error)
+	SetGoalTargetDate(context.Context, *connect.Request[goals.SetGoalTargetDateRequest]) (*connect.Response[goals.SetGoalTargetDateResponse], error)
+	ListGoalTargetDateHistory(context.Context, *connect.Request[goals.ListGoalTargetDateHistoryRequest]) (*connect.Response[goals.ListGoalTargetDateHistoryResponse], error)
+	ListGoalOutlooks(context.Context, *connect.Request[goals.ListGoalOutlooksRequest]) (*connect.Response[goals.ListGoalOutlooksResponse], error)
+	GetGoalOutlook(context.Context, *connect.Request[goals.GetGoalOutlookRequest]) (*connect.Response[goals.GetGoalOutlookResponse], error)
 }
 
 // NewGoalsServiceClient constructs a client for the vrooli.personal_planner.v1.goals.GoalsService
@@ -108,17 +131,62 @@ func NewGoalsServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(goalsServiceMethods.ByName("UpdateMilestoneStatus")),
 			connect.WithClientOptions(opts...),
 		),
+		updateGoal: connect.NewClient[goals.UpdateGoalRequest, goals.UpdateGoalResponse](
+			httpClient,
+			baseURL+GoalsServiceUpdateGoalProcedure,
+			connect.WithSchema(goalsServiceMethods.ByName("UpdateGoal")),
+			connect.WithClientOptions(opts...),
+		),
+		completeGoal: connect.NewClient[goals.CompleteGoalRequest, goals.CompleteGoalResponse](
+			httpClient,
+			baseURL+GoalsServiceCompleteGoalProcedure,
+			connect.WithSchema(goalsServiceMethods.ByName("CompleteGoal")),
+			connect.WithClientOptions(opts...),
+		),
+		setGoalTargetDate: connect.NewClient[goals.SetGoalTargetDateRequest, goals.SetGoalTargetDateResponse](
+			httpClient,
+			baseURL+GoalsServiceSetGoalTargetDateProcedure,
+			connect.WithSchema(goalsServiceMethods.ByName("SetGoalTargetDate")),
+			connect.WithClientOptions(opts...),
+		),
+		listGoalTargetDateHistory: connect.NewClient[goals.ListGoalTargetDateHistoryRequest, goals.ListGoalTargetDateHistoryResponse](
+			httpClient,
+			baseURL+GoalsServiceListGoalTargetDateHistoryProcedure,
+			connect.WithSchema(goalsServiceMethods.ByName("ListGoalTargetDateHistory")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listGoalOutlooks: connect.NewClient[goals.ListGoalOutlooksRequest, goals.ListGoalOutlooksResponse](
+			httpClient,
+			baseURL+GoalsServiceListGoalOutlooksProcedure,
+			connect.WithSchema(goalsServiceMethods.ByName("ListGoalOutlooks")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getGoalOutlook: connect.NewClient[goals.GetGoalOutlookRequest, goals.GetGoalOutlookResponse](
+			httpClient,
+			baseURL+GoalsServiceGetGoalOutlookProcedure,
+			connect.WithSchema(goalsServiceMethods.ByName("GetGoalOutlook")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // goalsServiceClient implements GoalsServiceClient.
 type goalsServiceClient struct {
-	listGoals             *connect.Client[goals.ListGoalsRequest, goals.ListGoalsResponse]
-	createGoal            *connect.Client[goals.CreateGoalRequest, goals.CreateGoalResponse]
-	updateGoalProgress    *connect.Client[goals.UpdateGoalProgressRequest, goals.UpdateGoalProgressResponse]
-	listMilestones        *connect.Client[goals.ListMilestonesRequest, goals.ListMilestonesResponse]
-	createMilestone       *connect.Client[goals.CreateMilestoneRequest, goals.CreateMilestoneResponse]
-	updateMilestoneStatus *connect.Client[goals.UpdateMilestoneStatusRequest, goals.UpdateMilestoneStatusResponse]
+	listGoals                 *connect.Client[goals.ListGoalsRequest, goals.ListGoalsResponse]
+	createGoal                *connect.Client[goals.CreateGoalRequest, goals.CreateGoalResponse]
+	updateGoalProgress        *connect.Client[goals.UpdateGoalProgressRequest, goals.UpdateGoalProgressResponse]
+	listMilestones            *connect.Client[goals.ListMilestonesRequest, goals.ListMilestonesResponse]
+	createMilestone           *connect.Client[goals.CreateMilestoneRequest, goals.CreateMilestoneResponse]
+	updateMilestoneStatus     *connect.Client[goals.UpdateMilestoneStatusRequest, goals.UpdateMilestoneStatusResponse]
+	updateGoal                *connect.Client[goals.UpdateGoalRequest, goals.UpdateGoalResponse]
+	completeGoal              *connect.Client[goals.CompleteGoalRequest, goals.CompleteGoalResponse]
+	setGoalTargetDate         *connect.Client[goals.SetGoalTargetDateRequest, goals.SetGoalTargetDateResponse]
+	listGoalTargetDateHistory *connect.Client[goals.ListGoalTargetDateHistoryRequest, goals.ListGoalTargetDateHistoryResponse]
+	listGoalOutlooks          *connect.Client[goals.ListGoalOutlooksRequest, goals.ListGoalOutlooksResponse]
+	getGoalOutlook            *connect.Client[goals.GetGoalOutlookRequest, goals.GetGoalOutlookResponse]
 }
 
 // ListGoals calls vrooli.personal_planner.v1.goals.GoalsService.ListGoals.
@@ -151,6 +219,37 @@ func (c *goalsServiceClient) UpdateMilestoneStatus(ctx context.Context, req *con
 	return c.updateMilestoneStatus.CallUnary(ctx, req)
 }
 
+// UpdateGoal calls vrooli.personal_planner.v1.goals.GoalsService.UpdateGoal.
+func (c *goalsServiceClient) UpdateGoal(ctx context.Context, req *connect.Request[goals.UpdateGoalRequest]) (*connect.Response[goals.UpdateGoalResponse], error) {
+	return c.updateGoal.CallUnary(ctx, req)
+}
+
+// CompleteGoal calls vrooli.personal_planner.v1.goals.GoalsService.CompleteGoal.
+func (c *goalsServiceClient) CompleteGoal(ctx context.Context, req *connect.Request[goals.CompleteGoalRequest]) (*connect.Response[goals.CompleteGoalResponse], error) {
+	return c.completeGoal.CallUnary(ctx, req)
+}
+
+// SetGoalTargetDate calls vrooli.personal_planner.v1.goals.GoalsService.SetGoalTargetDate.
+func (c *goalsServiceClient) SetGoalTargetDate(ctx context.Context, req *connect.Request[goals.SetGoalTargetDateRequest]) (*connect.Response[goals.SetGoalTargetDateResponse], error) {
+	return c.setGoalTargetDate.CallUnary(ctx, req)
+}
+
+// ListGoalTargetDateHistory calls
+// vrooli.personal_planner.v1.goals.GoalsService.ListGoalTargetDateHistory.
+func (c *goalsServiceClient) ListGoalTargetDateHistory(ctx context.Context, req *connect.Request[goals.ListGoalTargetDateHistoryRequest]) (*connect.Response[goals.ListGoalTargetDateHistoryResponse], error) {
+	return c.listGoalTargetDateHistory.CallUnary(ctx, req)
+}
+
+// ListGoalOutlooks calls vrooli.personal_planner.v1.goals.GoalsService.ListGoalOutlooks.
+func (c *goalsServiceClient) ListGoalOutlooks(ctx context.Context, req *connect.Request[goals.ListGoalOutlooksRequest]) (*connect.Response[goals.ListGoalOutlooksResponse], error) {
+	return c.listGoalOutlooks.CallUnary(ctx, req)
+}
+
+// GetGoalOutlook calls vrooli.personal_planner.v1.goals.GoalsService.GetGoalOutlook.
+func (c *goalsServiceClient) GetGoalOutlook(ctx context.Context, req *connect.Request[goals.GetGoalOutlookRequest]) (*connect.Response[goals.GetGoalOutlookResponse], error) {
+	return c.getGoalOutlook.CallUnary(ctx, req)
+}
+
 // GoalsServiceHandler is an implementation of the vrooli.personal_planner.v1.goals.GoalsService
 // service.
 type GoalsServiceHandler interface {
@@ -160,6 +259,12 @@ type GoalsServiceHandler interface {
 	ListMilestones(context.Context, *connect.Request[goals.ListMilestonesRequest]) (*connect.Response[goals.ListMilestonesResponse], error)
 	CreateMilestone(context.Context, *connect.Request[goals.CreateMilestoneRequest]) (*connect.Response[goals.CreateMilestoneResponse], error)
 	UpdateMilestoneStatus(context.Context, *connect.Request[goals.UpdateMilestoneStatusRequest]) (*connect.Response[goals.UpdateMilestoneStatusResponse], error)
+	UpdateGoal(context.Context, *connect.Request[goals.UpdateGoalRequest]) (*connect.Response[goals.UpdateGoalResponse], error)
+	CompleteGoal(context.Context, *connect.Request[goals.CompleteGoalRequest]) (*connect.Response[goals.CompleteGoalResponse], error)
+	SetGoalTargetDate(context.Context, *connect.Request[goals.SetGoalTargetDateRequest]) (*connect.Response[goals.SetGoalTargetDateResponse], error)
+	ListGoalTargetDateHistory(context.Context, *connect.Request[goals.ListGoalTargetDateHistoryRequest]) (*connect.Response[goals.ListGoalTargetDateHistoryResponse], error)
+	ListGoalOutlooks(context.Context, *connect.Request[goals.ListGoalOutlooksRequest]) (*connect.Response[goals.ListGoalOutlooksResponse], error)
+	GetGoalOutlook(context.Context, *connect.Request[goals.GetGoalOutlookRequest]) (*connect.Response[goals.GetGoalOutlookResponse], error)
 }
 
 // NewGoalsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -205,6 +310,45 @@ func NewGoalsServiceHandler(svc GoalsServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(goalsServiceMethods.ByName("UpdateMilestoneStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	goalsServiceUpdateGoalHandler := connect.NewUnaryHandler(
+		GoalsServiceUpdateGoalProcedure,
+		svc.UpdateGoal,
+		connect.WithSchema(goalsServiceMethods.ByName("UpdateGoal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	goalsServiceCompleteGoalHandler := connect.NewUnaryHandler(
+		GoalsServiceCompleteGoalProcedure,
+		svc.CompleteGoal,
+		connect.WithSchema(goalsServiceMethods.ByName("CompleteGoal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	goalsServiceSetGoalTargetDateHandler := connect.NewUnaryHandler(
+		GoalsServiceSetGoalTargetDateProcedure,
+		svc.SetGoalTargetDate,
+		connect.WithSchema(goalsServiceMethods.ByName("SetGoalTargetDate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	goalsServiceListGoalTargetDateHistoryHandler := connect.NewUnaryHandler(
+		GoalsServiceListGoalTargetDateHistoryProcedure,
+		svc.ListGoalTargetDateHistory,
+		connect.WithSchema(goalsServiceMethods.ByName("ListGoalTargetDateHistory")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	goalsServiceListGoalOutlooksHandler := connect.NewUnaryHandler(
+		GoalsServiceListGoalOutlooksProcedure,
+		svc.ListGoalOutlooks,
+		connect.WithSchema(goalsServiceMethods.ByName("ListGoalOutlooks")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	goalsServiceGetGoalOutlookHandler := connect.NewUnaryHandler(
+		GoalsServiceGetGoalOutlookProcedure,
+		svc.GetGoalOutlook,
+		connect.WithSchema(goalsServiceMethods.ByName("GetGoalOutlook")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.personal_planner.v1.goals.GoalsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case GoalsServiceListGoalsProcedure:
@@ -219,6 +363,18 @@ func NewGoalsServiceHandler(svc GoalsServiceHandler, opts ...connect.HandlerOpti
 			goalsServiceCreateMilestoneHandler.ServeHTTP(w, r)
 		case GoalsServiceUpdateMilestoneStatusProcedure:
 			goalsServiceUpdateMilestoneStatusHandler.ServeHTTP(w, r)
+		case GoalsServiceUpdateGoalProcedure:
+			goalsServiceUpdateGoalHandler.ServeHTTP(w, r)
+		case GoalsServiceCompleteGoalProcedure:
+			goalsServiceCompleteGoalHandler.ServeHTTP(w, r)
+		case GoalsServiceSetGoalTargetDateProcedure:
+			goalsServiceSetGoalTargetDateHandler.ServeHTTP(w, r)
+		case GoalsServiceListGoalTargetDateHistoryProcedure:
+			goalsServiceListGoalTargetDateHistoryHandler.ServeHTTP(w, r)
+		case GoalsServiceListGoalOutlooksProcedure:
+			goalsServiceListGoalOutlooksHandler.ServeHTTP(w, r)
+		case GoalsServiceGetGoalOutlookProcedure:
+			goalsServiceGetGoalOutlookHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -250,4 +406,28 @@ func (UnimplementedGoalsServiceHandler) CreateMilestone(context.Context, *connec
 
 func (UnimplementedGoalsServiceHandler) UpdateMilestoneStatus(context.Context, *connect.Request[goals.UpdateMilestoneStatusRequest]) (*connect.Response[goals.UpdateMilestoneStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.goals.GoalsService.UpdateMilestoneStatus is not implemented"))
+}
+
+func (UnimplementedGoalsServiceHandler) UpdateGoal(context.Context, *connect.Request[goals.UpdateGoalRequest]) (*connect.Response[goals.UpdateGoalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.goals.GoalsService.UpdateGoal is not implemented"))
+}
+
+func (UnimplementedGoalsServiceHandler) CompleteGoal(context.Context, *connect.Request[goals.CompleteGoalRequest]) (*connect.Response[goals.CompleteGoalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.goals.GoalsService.CompleteGoal is not implemented"))
+}
+
+func (UnimplementedGoalsServiceHandler) SetGoalTargetDate(context.Context, *connect.Request[goals.SetGoalTargetDateRequest]) (*connect.Response[goals.SetGoalTargetDateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.goals.GoalsService.SetGoalTargetDate is not implemented"))
+}
+
+func (UnimplementedGoalsServiceHandler) ListGoalTargetDateHistory(context.Context, *connect.Request[goals.ListGoalTargetDateHistoryRequest]) (*connect.Response[goals.ListGoalTargetDateHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.goals.GoalsService.ListGoalTargetDateHistory is not implemented"))
+}
+
+func (UnimplementedGoalsServiceHandler) ListGoalOutlooks(context.Context, *connect.Request[goals.ListGoalOutlooksRequest]) (*connect.Response[goals.ListGoalOutlooksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.goals.GoalsService.ListGoalOutlooks is not implemented"))
+}
+
+func (UnimplementedGoalsServiceHandler) GetGoalOutlook(context.Context, *connect.Request[goals.GetGoalOutlookRequest]) (*connect.Response[goals.GetGoalOutlookResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.goals.GoalsService.GetGoalOutlook is not implemented"))
 }

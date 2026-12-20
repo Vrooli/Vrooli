@@ -321,22 +321,37 @@ func (b ManifestBinding) BindingKey() string {
 // (see RequireProtoServiceCoverage); broken manifests still fail loudly at
 // startup via ParseManifest.
 func LoadFromManifest(raw []byte, groupName string, bindings map[string]func(RunContext) error) (SubcommandGroup, error) {
+	m, err := ParseManifest(raw)
+	if err != nil {
+		return SubcommandGroup{}, err
+	}
+	return m.BindGroup(groupName, bindings)
+}
+
+// BindGroup binds one group from an already parsed manifest. Multi-group
+// callers can reuse the manifest across registrations. Each binding creates
+// a separate command tree scoped to its caller.
+func (m *Manifest) BindGroup(groupName string, bindings map[string]func(RunContext) error) (SubcommandGroup, error) {
+	return m.bindGroup(groupName, runHandlers(bindings), nil, nil)
+}
+
+func runHandlers(bindings map[string]func(RunContext) error) map[string]boundHandler {
 	bound := make(map[string]boundHandler, len(bindings))
 	for k, h := range bindings {
 		bound[k] = boundHandler{run: h}
 	}
-	return loadFromManifest(raw, groupName, bound, nil, nil)
+	return bound
 }
 
 // LoadFromManifestWithHandlerFamilies is LoadFromManifest with reusable
 // generated-handler families. A manifest command names its family and
 // operation; its arguments and governance still come from the manifest.
 func LoadFromManifestWithHandlerFamilies(raw []byte, groupName string, bindings map[string]func(RunContext) error, families map[string]ManifestHandlerFamily) (SubcommandGroup, error) {
-	bound := make(map[string]boundHandler, len(bindings))
-	for k, h := range bindings {
-		bound[k] = boundHandler{run: h}
+	m, err := ParseManifest(raw)
+	if err != nil {
+		return SubcommandGroup{}, err
 	}
-	return loadFromManifest(raw, groupName, bound, families, nil)
+	return m.bindGroup(groupName, runHandlers(bindings), families, nil)
 }
 
 // LoadFromManifestPrimitives is the evidence-carrying variant of LoadFromManifest:
@@ -351,6 +366,15 @@ func LoadFromManifestWithHandlerFamilies(raw []byte, groupName string, bindings 
 // (handler has evidence, manifest declares nothing) is allowed and left for CLI
 // Health to classify as observed-only.
 func LoadFromManifestPrimitives(raw []byte, groupName string, bindings map[string]PrimitiveHandler) (SubcommandGroup, error) {
+	m, err := ParseManifest(raw)
+	if err != nil {
+		return SubcommandGroup{}, err
+	}
+	return m.BindPrimitiveGroup(groupName, bindings)
+}
+
+// BindPrimitiveGroup retains primitive evidence when reusing a parsed manifest.
+func (m *Manifest) BindPrimitiveGroup(groupName string, bindings map[string]PrimitiveHandler) (SubcommandGroup, error) {
 	bound := make(map[string]boundHandler, len(bindings))
 	for k, h := range bindings {
 		if h.Run == nil {
@@ -358,7 +382,7 @@ func LoadFromManifestPrimitives(raw []byte, groupName string, bindings map[strin
 		}
 		bound[k] = boundHandler{run: h.Run, evidence: h.primitive}
 	}
-	return loadFromManifest(raw, groupName, bound, nil, nil)
+	return m.bindGroup(groupName, bound, nil, nil)
 }
 
 // boundHandler is the internal binding shape shared by LoadFromManifest (no
@@ -375,14 +399,14 @@ func LoadFromManifestByName(raw []byte, groupName string, resolve func(name stri
 	if resolve == nil {
 		return SubcommandGroup{}, fmt.Errorf("cli manifest: missing command resolver for %q", groupName)
 	}
-	return loadFromManifest(raw, groupName, nil, nil, resolve)
-}
-
-func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHandler, families map[string]ManifestHandlerFamily, resolve func(name string) func(RunContext) error) (SubcommandGroup, error) {
 	m, err := ParseManifest(raw)
 	if err != nil {
 		return SubcommandGroup{}, err
 	}
+	return m.bindGroup(groupName, nil, nil, resolve)
+}
+
+func (m *Manifest) bindGroup(groupName string, bindings map[string]boundHandler, families map[string]ManifestHandlerFamily, resolve func(name string) func(RunContext) error) (SubcommandGroup, error) {
 	group := m.FindGroup(groupName)
 	if group == nil {
 		return SubcommandGroup{}, fmt.Errorf("cli manifest %q: group %q not found (have: %s)", m.Name, groupName, listGroupNames(m))
@@ -569,4 +593,23 @@ func (e *UnavailableCommandError) Error() string {
 
 func unavailableHandler(err *UnavailableCommandError) func(RunContext) error {
 	return func(RunContext) error { return err }
+}
+
+// WalkCommands visits manifest commands in declaration order. A flat group
+// contributes its commands to its parent, including inside a namespace.
+func (m *Manifest) WalkCommands(visit func(path string, command ManifestCommand)) {
+	var walk func(string, []ManifestGroup)
+	walk = func(parent string, groups []ManifestGroup) {
+		for _, g := range groups {
+			prefix := parent
+			if !g.Flat {
+				prefix = normalizeEvidencePath(parent + " " + g.Name)
+			}
+			for _, c := range g.Commands {
+				visit(normalizeEvidencePath(prefix+" "+c.Name), c)
+			}
+			walk(prefix, g.Groups)
+		}
+	}
+	walk("", m.Groups)
 }

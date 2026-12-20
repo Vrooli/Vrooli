@@ -1,5 +1,5 @@
 // Package readinessprofile reads the compiled Experience Manager profile
-// through Browser Automation Studio's shared readiness boundary.
+// through Device Control's shared readiness boundary.
 package readinessprofile
 
 import (
@@ -11,23 +11,22 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/localhttp"
 	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/readiness"
 	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/readiness/readinessconnect"
 )
 
-// Client reads the one BAS-owned profile projection shared by UX evaluators.
+// Client reads the Device Control profile projection shared by UX evaluators.
 type Client struct {
 	resolve func(context.Context) (string, error)
 	http    *http.Client
 }
 
-// NewClient constructs a client using scenario discovery.
+// NewClient reads the profile over Device Control's private local listener.
 func NewClient() *Client {
-	resolver := discovery.NewResolver(discovery.ResolverConfig{})
-	return NewClientWithResolver(func(ctx context.Context) (string, error) {
-		return resolver.ResolveScenarioURLDefault(ctx, "browser-automation-studio")
-	}, &http.Client{Timeout: 15 * time.Second})
+	return NewClientWithResolver(func(context.Context) (string, error) {
+		return localhttp.BaseURL, nil
+	}, &http.Client{Transport: localhttp.NewScenarioTransport("device-control", false), Timeout: 15 * time.Second})
 }
 
 // NewClientWithResolver creates a client with an explicit resolver and HTTP
@@ -40,7 +39,7 @@ func NewClientWithResolver(resolve func(context.Context) (string, error), client
 }
 
 // GetReadinessProfile returns the shared typed projection for a scenario and
-// optional path. The BAS response remains the provenance boundary; consumers
+// optional path. The Device Control response remains the provenance boundary; consumers
 // no longer own duplicate Connect and JSON decoding adapters.
 func (c *Client) GetReadinessProfile(ctx context.Context, scenario, path string) (*Profile, error) {
 	if c == nil || c.resolve == nil {
@@ -48,10 +47,10 @@ func (c *Client) GetReadinessProfile(ctx context.Context, scenario, path string)
 	}
 	base, err := c.resolve(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("resolve browser-automation-studio readiness endpoint: %w", err)
+		return nil, fmt.Errorf("resolve device-control readiness endpoint: %w", err)
 	}
 	if strings.TrimSpace(base) == "" {
-		return nil, fmt.Errorf("resolve browser-automation-studio readiness endpoint: empty base URL")
+		return nil, fmt.Errorf("resolve device-control readiness endpoint: empty base URL")
 	}
 	httpClient := c.http
 	if httpClient == nil {
@@ -59,7 +58,7 @@ func (c *Client) GetReadinessProfile(ctx context.Context, scenario, path string)
 	}
 	resp, err := readinessconnect.NewReadinessServiceClient(httpClient, base).GetReadinessProfile(ctx, connect.NewRequest(&readinessv1.GetReadinessProfileRequest{Scenario: scenario, Path: path}))
 	if err != nil {
-		return nil, fmt.Errorf("read browser-automation-studio readiness profile: %w", err)
+		return nil, fmt.Errorf("read device-control readiness profile: %w", err)
 	}
 	var profile Profile
 	if err := json.Unmarshal([]byte(resp.Msg.GetProfileJson()), &profile); err != nil {

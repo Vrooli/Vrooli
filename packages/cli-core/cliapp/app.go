@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -208,6 +209,8 @@ type CommandGroup struct {
 // SubcommandGroup provides hierarchical command support (e.g., "pipeline run", "pipeline status").
 // Each group automatically gets a "help" subcommand.
 type SubcommandGroup struct {
+	// Groups are nested command namespaces. Dispatch preserves the invocation's global flags.
+	Groups []SubcommandGroup
 	// Name is the group command (e.g., "pipeline", "telemetry")
 	Name string
 	// Aliases are owner-declared alternative group names ("lease" for a
@@ -411,6 +414,13 @@ func (a *App) runSubcommand(group *SubcommandGroup, args []string, originalArgs 
 		return nil
 	}
 
+	for _, child := range group.Groups {
+		if args[0] == child.Name || slices.Contains(child.Aliases, args[0]) {
+			child.Name = group.Name + " " + child.Name
+			child.NeedsAPI = child.NeedsAPI || group.NeedsAPI
+			return a.runSubcommand(&child, args[1:], originalArgs)
+		}
+	}
 	// Find the subcommand: exact name or alias, then a singular/plural form.
 	cmd := findSubcommand(group, args[0])
 
@@ -529,6 +539,13 @@ func (a *App) printSubcommandHelp(group *SubcommandGroup) {
 	w := a.stdoutWriter()
 	fmt.Fprintf(w, "%s %s - %s\n\n", a.opts.Name, group.Name, group.Description)
 	fmt.Fprintf(w, "Usage:\n  %s %s <subcommand> [options]\n\n", a.opts.Name, group.Name)
+	if len(group.Groups) > 0 {
+		fmt.Fprintln(w, "Command groups:")
+		for _, child := range group.Groups {
+			fmt.Fprintf(w, "  %-20s %s\n", child.Name, child.Description)
+		}
+		fmt.Fprintln(w)
+	}
 	fmt.Fprintln(w, "Subcommands:")
 	for _, cmd := range group.Subcommands {
 		fmt.Fprintf(w, "  %-20s %s\n", strings.Join(commandNames(cmd), ", "), cmd.Description)

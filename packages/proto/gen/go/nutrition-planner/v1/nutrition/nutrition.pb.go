@@ -1919,8 +1919,10 @@ type MealIntake struct {
 	RecipeRevision    int64                  `protobuf:"varint,3,opt,name=recipe_revision,json=recipeRevision,proto3" json:"recipe_revision,omitempty"`
 	Quantity          string                 `protobuf:"bytes,4,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	RemainingQuantity string                 `protobuf:"bytes,5,opt,name=remaining_quantity,json=remainingQuantity,proto3" json:"remaining_quantity,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Local minute after midnight when the meal was eaten; unset when unknown.
+	EatenMinute   *int32 `protobuf:"varint,6,opt,name=eaten_minute,json=eatenMinute,proto3,oneof" json:"eaten_minute,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MealIntake) Reset() {
@@ -1988,6 +1990,13 @@ func (x *MealIntake) GetRemainingQuantity() string {
 	return ""
 }
 
+func (x *MealIntake) GetEatenMinute() int32 {
+	if x != nil && x.EatenMinute != nil {
+		return *x.EatenMinute
+	}
+	return 0
+}
+
 type SetMealIntakeRequest struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId          string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -2002,8 +2011,14 @@ type SetMealIntakeRequest struct {
 	// Presence requires the recorded portion to still match this review.
 	// An empty meal intake means the slot had no recorded portion.
 	ExpectedIntake *MealIntake `protobuf:"bytes,10,opt,name=expected_intake,json=expectedIntake,proto3" json:"expected_intake,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The stated local minute the meal was eaten. When unset, a log made on
+	// the meal's day near its usual time uses logged_at.
+	EatenMinute *int32 `protobuf:"varint,11,opt,name=eaten_minute,json=eatenMinute,proto3,oneof" json:"eaten_minute,omitempty"`
+	// RFC 3339 instant with the device's UTC offset, captured when the person
+	// logged the meal (an offline log keeps its original capture time).
+	LoggedAt      string `protobuf:"bytes,12,opt,name=logged_at,json=loggedAt,proto3" json:"logged_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetMealIntakeRequest) Reset() {
@@ -2104,6 +2119,20 @@ func (x *SetMealIntakeRequest) GetExpectedIntake() *MealIntake {
 		return x.ExpectedIntake
 	}
 	return nil
+}
+
+func (x *SetMealIntakeRequest) GetEatenMinute() int32 {
+	if x != nil && x.EatenMinute != nil {
+		return *x.EatenMinute
+	}
+	return 0
+}
+
+func (x *SetMealIntakeRequest) GetLoggedAt() string {
+	if x != nil {
+		return x.LoggedAt
+	}
+	return ""
 }
 
 type SetMealIntakeResponse struct {
@@ -2478,6 +2507,387 @@ func (x *PreparedIntakeResponse) GetReceipt() *PreparedIntakeReceipt {
 	return nil
 }
 
+// User-reported movement is independent of food intake and nutrition targets.
+type Activity struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Date          string                 `protobuf:"bytes,2,opt,name=date,proto3" json:"date,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	EnergyKcal    *string                `protobuf:"bytes,4,opt,name=energy_kcal,json=energyKcal,proto3,oneof" json:"energy_kcal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Activity) Reset() {
+	*x = Activity{}
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Activity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Activity) ProtoMessage() {}
+
+func (x *Activity) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Activity.ProtoReflect.Descriptor instead.
+func (*Activity) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_nutrition_nutrition_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *Activity) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Activity) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *Activity) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *Activity) GetEnergyKcal() string {
+	if x != nil && x.EnergyKcal != nil {
+		return *x.EnergyKcal
+	}
+	return ""
+}
+
+type ListActivitiesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Date          string                 `protobuf:"bytes,2,opt,name=date,proto3" json:"date,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListActivitiesRequest) Reset() {
+	*x = ListActivitiesRequest{}
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListActivitiesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListActivitiesRequest) ProtoMessage() {}
+
+func (x *ListActivitiesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListActivitiesRequest.ProtoReflect.Descriptor instead.
+func (*ListActivitiesRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_nutrition_nutrition_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ListActivitiesRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ListActivitiesRequest) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+type ListActivitiesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Activities    []*Activity            `protobuf:"bytes,1,rep,name=activities,proto3" json:"activities,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListActivitiesResponse) Reset() {
+	*x = ListActivitiesResponse{}
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListActivitiesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListActivitiesResponse) ProtoMessage() {}
+
+func (x *ListActivitiesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListActivitiesResponse.ProtoReflect.Descriptor instead.
+func (*ListActivitiesResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_nutrition_nutrition_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ListActivitiesResponse) GetActivities() []*Activity {
+	if x != nil {
+		return x.Activities
+	}
+	return nil
+}
+
+type RecordActivityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Date          string                 `protobuf:"bytes,3,opt,name=date,proto3" json:"date,omitempty"`
+	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	EnergyKcal    *string                `protobuf:"bytes,5,opt,name=energy_kcal,json=energyKcal,proto3,oneof" json:"energy_kcal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordActivityRequest) Reset() {
+	*x = RecordActivityRequest{}
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordActivityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordActivityRequest) ProtoMessage() {}
+
+func (x *RecordActivityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordActivityRequest.ProtoReflect.Descriptor instead.
+func (*RecordActivityRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_nutrition_nutrition_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *RecordActivityRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *RecordActivityRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RecordActivityRequest) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *RecordActivityRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *RecordActivityRequest) GetEnergyKcal() string {
+	if x != nil && x.EnergyKcal != nil {
+		return *x.EnergyKcal
+	}
+	return ""
+}
+
+type RecordActivityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Activity      *Activity              `protobuf:"bytes,1,opt,name=activity,proto3" json:"activity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordActivityResponse) Reset() {
+	*x = RecordActivityResponse{}
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordActivityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordActivityResponse) ProtoMessage() {}
+
+func (x *RecordActivityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordActivityResponse.ProtoReflect.Descriptor instead.
+func (*RecordActivityResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_nutrition_nutrition_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *RecordActivityResponse) GetActivity() *Activity {
+	if x != nil {
+		return x.Activity
+	}
+	return nil
+}
+
+type DeleteActivityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteActivityRequest) Reset() {
+	*x = DeleteActivityRequest{}
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteActivityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteActivityRequest) ProtoMessage() {}
+
+func (x *DeleteActivityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteActivityRequest.ProtoReflect.Descriptor instead.
+func (*DeleteActivityRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_nutrition_nutrition_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *DeleteActivityRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *DeleteActivityRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteActivityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Activity      *Activity              `protobuf:"bytes,1,opt,name=activity,proto3" json:"activity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteActivityResponse) Reset() {
+	*x = DeleteActivityResponse{}
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteActivityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteActivityResponse) ProtoMessage() {}
+
+func (x *DeleteActivityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteActivityResponse.ProtoReflect.Descriptor instead.
+func (*DeleteActivityResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_nutrition_nutrition_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *DeleteActivityResponse) GetActivity() *Activity {
+	if x != nil {
+		return x.Activity
+	}
+	return nil
+}
+
 var File_nutrition_planner_v1_nutrition_nutrition_proto protoreflect.FileDescriptor
 
 const file_nutrition_planner_v1_nutrition_nutrition_proto_rawDesc = "" +
@@ -2656,14 +3066,16 @@ const file_nutrition_planner_v1_nutrition_nutrition_proto_rawDesc = "" +
 	"\x0frecipe_revision\x18\x03 \x01(\x03R\x0erecipeRevision\x12\x1a\n" +
 	"\bquantity\x18\x04 \x01(\tR\bquantity\"m\n" +
 	"\x19GetRecipeCoverageResponse\x12P\n" +
-	"\bcoverage\x18\x01 \x01(\v24.vrooli.nutrition_planner.v1.nutrition.CoverageSliceR\bcoverage\"\xba\x01\n" +
+	"\bcoverage\x18\x01 \x01(\v24.vrooli.nutrition_planner.v1.nutrition.CoverageSliceR\bcoverage\"\xf3\x01\n" +
 	"\n" +
 	"MealIntake\x12\x1b\n" +
 	"\tslot_name\x18\x01 \x01(\tR\bslotName\x12\x1b\n" +
 	"\trecipe_id\x18\x02 \x01(\tR\brecipeId\x12'\n" +
 	"\x0frecipe_revision\x18\x03 \x01(\x03R\x0erecipeRevision\x12\x1a\n" +
 	"\bquantity\x18\x04 \x01(\tR\bquantity\x12-\n" +
-	"\x12remaining_quantity\x18\x05 \x01(\tR\x11remainingQuantity\"\xa1\x03\n" +
+	"\x12remaining_quantity\x18\x05 \x01(\tR\x11remainingQuantity\x12&\n" +
+	"\featen_minute\x18\x06 \x01(\x05H\x00R\veatenMinute\x88\x01\x01B\x0f\n" +
+	"\r_eaten_minute\"\xf7\x03\n" +
 	"\x14SetMealIntakeRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x12\n" +
 	"\x04date\x18\x02 \x01(\tR\x04date\x12\x1b\n" +
@@ -2675,7 +3087,10 @@ const file_nutrition_planner_v1_nutrition_nutrition_proto_rawDesc = "" +
 	"\x12remaining_quantity\x18\b \x01(\tR\x11remainingQuantity\x12\x12\n" +
 	"\x04undo\x18\t \x01(\bR\x04undo\x12Z\n" +
 	"\x0fexpected_intake\x18\n" +
-	" \x01(\v21.vrooli.nutrition_planner.v1.nutrition.MealIntakeR\x0eexpectedIntake\"b\n" +
+	" \x01(\v21.vrooli.nutrition_planner.v1.nutrition.MealIntakeR\x0eexpectedIntake\x12&\n" +
+	"\featen_minute\x18\v \x01(\x05H\x00R\veatenMinute\x88\x01\x01\x12\x1b\n" +
+	"\tlogged_at\x18\f \x01(\tR\bloggedAtB\x0f\n" +
+	"\r_eaten_minute\"b\n" +
 	"\x15SetMealIntakeResponse\x12I\n" +
 	"\x06intake\x18\x01 \x01(\v21.vrooli.nutrition_planner.v1.nutrition.MealIntakeR\x06intake\"\xfe\x02\n" +
 	"\x15PreparedIntakeReceipt\x12\x0e\n" +
@@ -2706,8 +3121,40 @@ const file_nutrition_planner_v1_nutrition_nutrition_proto_rawDesc = "" +
 	"\foperation_id\x18\x02 \x01(\tR\voperationId\x12\x1b\n" +
 	"\tintake_id\x18\x03 \x01(\tR\bintakeId\"p\n" +
 	"\x16PreparedIntakeResponse\x12V\n" +
-	"\areceipt\x18\x01 \x01(\v2<.vrooli.nutrition_planner.v1.nutrition.PreparedIntakeReceiptR\areceipt2\xa2\f\n" +
-	"\x10NutritionService\x12\x84\x01\n" +
+	"\areceipt\x18\x01 \x01(\v2<.vrooli.nutrition_planner.v1.nutrition.PreparedIntakeReceiptR\areceipt\"\x86\x01\n" +
+	"\bActivity\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04date\x18\x02 \x01(\tR\x04date\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12$\n" +
+	"\venergy_kcal\x18\x04 \x01(\tH\x00R\n" +
+	"energyKcal\x88\x01\x01B\x0e\n" +
+	"\f_energy_kcal\"N\n" +
+	"\x15ListActivitiesRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x12\n" +
+	"\x04date\x18\x02 \x01(\tR\x04date\"i\n" +
+	"\x16ListActivitiesResponse\x12O\n" +
+	"\n" +
+	"activities\x18\x01 \x03(\v2/.vrooli.nutrition_planner.v1.nutrition.ActivityR\n" +
+	"activities\"\xb6\x01\n" +
+	"\x15RecordActivityRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
+	"\x04date\x18\x03 \x01(\tR\x04date\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12$\n" +
+	"\venergy_kcal\x18\x05 \x01(\tH\x00R\n" +
+	"energyKcal\x88\x01\x01B\x0e\n" +
+	"\f_energy_kcal\"e\n" +
+	"\x16RecordActivityResponse\x12K\n" +
+	"\bactivity\x18\x01 \x01(\v2/.vrooli.nutrition_planner.v1.nutrition.ActivityR\bactivity\"J\n" +
+	"\x15DeleteActivityRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"e\n" +
+	"\x16DeleteActivityResponse\x12K\n" +
+	"\bactivity\x18\x01 \x01(\v2/.vrooli.nutrition_planner.v1.nutrition.ActivityR\bactivity2\xd2\x0f\n" +
+	"\x10NutritionService\x12\x8d\x01\n" +
+	"\x0eListActivities\x12<.vrooli.nutrition_planner.v1.nutrition.ListActivitiesRequest\x1a=.vrooli.nutrition_planner.v1.nutrition.ListActivitiesResponse\x12\x8d\x01\n" +
+	"\x0eRecordActivity\x12<.vrooli.nutrition_planner.v1.nutrition.RecordActivityRequest\x1a=.vrooli.nutrition_planner.v1.nutrition.RecordActivityResponse\x12\x8d\x01\n" +
+	"\x0eDeleteActivity\x12<.vrooli.nutrition_planner.v1.nutrition.DeleteActivityRequest\x1a=.vrooli.nutrition_planner.v1.nutrition.DeleteActivityResponse\x12\x84\x01\n" +
 	"\vListTargets\x129.vrooli.nutrition_planner.v1.nutrition.ListTargetsRequest\x1a:.vrooli.nutrition_planner.v1.nutrition.ListTargetsResponse\x12\x87\x01\n" +
 	"\fCreateTarget\x12:.vrooli.nutrition_planner.v1.nutrition.CreateTargetRequest\x1a;.vrooli.nutrition_planner.v1.nutrition.CreateTargetResponse\x12~\n" +
 	"\tGetTarget\x127.vrooli.nutrition_planner.v1.nutrition.GetTargetRequest\x1a8.vrooli.nutrition_planner.v1.nutrition.GetTargetResponse\x12\x8a\x01\n" +
@@ -2732,7 +3179,7 @@ func file_nutrition_planner_v1_nutrition_nutrition_proto_rawDescGZIP() []byte {
 	return file_nutrition_planner_v1_nutrition_nutrition_proto_rawDescData
 }
 
-var file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_nutrition_planner_v1_nutrition_nutrition_proto_goTypes = []any{
 	(*Target)(nil),                      // 0: vrooli.nutrition_planner.v1.nutrition.Target
 	(*ListTargetsRequest)(nil),          // 1: vrooli.nutrition_planner.v1.nutrition.ListTargetsRequest
@@ -2767,7 +3214,14 @@ var file_nutrition_planner_v1_nutrition_nutrition_proto_goTypes = []any{
 	(*RecordPreparedIntakeRequest)(nil), // 30: vrooli.nutrition_planner.v1.nutrition.RecordPreparedIntakeRequest
 	(*UndoPreparedIntakeRequest)(nil),   // 31: vrooli.nutrition_planner.v1.nutrition.UndoPreparedIntakeRequest
 	(*PreparedIntakeResponse)(nil),      // 32: vrooli.nutrition_planner.v1.nutrition.PreparedIntakeResponse
-	(*inventory.PreparationCost)(nil),   // 33: vrooli.nutrition_planner.v1.inventory.PreparationCost
+	(*Activity)(nil),                    // 33: vrooli.nutrition_planner.v1.nutrition.Activity
+	(*ListActivitiesRequest)(nil),       // 34: vrooli.nutrition_planner.v1.nutrition.ListActivitiesRequest
+	(*ListActivitiesResponse)(nil),      // 35: vrooli.nutrition_planner.v1.nutrition.ListActivitiesResponse
+	(*RecordActivityRequest)(nil),       // 36: vrooli.nutrition_planner.v1.nutrition.RecordActivityRequest
+	(*RecordActivityResponse)(nil),      // 37: vrooli.nutrition_planner.v1.nutrition.RecordActivityResponse
+	(*DeleteActivityRequest)(nil),       // 38: vrooli.nutrition_planner.v1.nutrition.DeleteActivityRequest
+	(*DeleteActivityResponse)(nil),      // 39: vrooli.nutrition_planner.v1.nutrition.DeleteActivityResponse
+	(*inventory.PreparationCost)(nil),   // 40: vrooli.nutrition_planner.v1.inventory.PreparationCost
 }
 var file_nutrition_planner_v1_nutrition_nutrition_proto_depIdxs = []int32{
 	0,  // 0: vrooli.nutrition_planner.v1.nutrition.ListTargetsResponse.targets:type_name -> vrooli.nutrition_planner.v1.nutrition.Target
@@ -2791,35 +3245,44 @@ var file_nutrition_planner_v1_nutrition_nutrition_proto_depIdxs = []int32{
 	18, // 18: vrooli.nutrition_planner.v1.nutrition.GetRecipeCoverageResponse.coverage:type_name -> vrooli.nutrition_planner.v1.nutrition.CoverageSlice
 	26, // 19: vrooli.nutrition_planner.v1.nutrition.SetMealIntakeRequest.expected_intake:type_name -> vrooli.nutrition_planner.v1.nutrition.MealIntake
 	26, // 20: vrooli.nutrition_planner.v1.nutrition.SetMealIntakeResponse.intake:type_name -> vrooli.nutrition_planner.v1.nutrition.MealIntake
-	33, // 21: vrooli.nutrition_planner.v1.nutrition.PreparedIntakeReceipt.preparation_cost:type_name -> vrooli.nutrition_planner.v1.inventory.PreparationCost
+	40, // 21: vrooli.nutrition_planner.v1.nutrition.PreparedIntakeReceipt.preparation_cost:type_name -> vrooli.nutrition_planner.v1.inventory.PreparationCost
 	29, // 22: vrooli.nutrition_planner.v1.nutrition.PreparedIntakeResponse.receipt:type_name -> vrooli.nutrition_planner.v1.nutrition.PreparedIntakeReceipt
-	1,  // 23: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListTargets:input_type -> vrooli.nutrition_planner.v1.nutrition.ListTargetsRequest
-	3,  // 24: vrooli.nutrition_planner.v1.nutrition.NutritionService.CreateTarget:input_type -> vrooli.nutrition_planner.v1.nutrition.CreateTargetRequest
-	5,  // 25: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetTarget:input_type -> vrooli.nutrition_planner.v1.nutrition.GetTargetRequest
-	8,  // 26: vrooli.nutrition_planner.v1.nutrition.NutritionService.EvaluateScope:input_type -> vrooli.nutrition_planner.v1.nutrition.EvaluateScopeRequest
-	11, // 27: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListIntakes:input_type -> vrooli.nutrition_planner.v1.nutrition.ListIntakesRequest
-	13, // 28: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordIntake:input_type -> vrooli.nutrition_planner.v1.nutrition.RecordIntakeRequest
-	15, // 29: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetCoverage:input_type -> vrooli.nutrition_planner.v1.nutrition.GetCoverageRequest
-	24, // 30: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetRecipeCoverage:input_type -> vrooli.nutrition_planner.v1.nutrition.GetRecipeCoverageRequest
-	27, // 31: vrooli.nutrition_planner.v1.nutrition.NutritionService.SetMealIntake:input_type -> vrooli.nutrition_planner.v1.nutrition.SetMealIntakeRequest
-	30, // 32: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordPreparedIntake:input_type -> vrooli.nutrition_planner.v1.nutrition.RecordPreparedIntakeRequest
-	31, // 33: vrooli.nutrition_planner.v1.nutrition.NutritionService.UndoPreparedIntake:input_type -> vrooli.nutrition_planner.v1.nutrition.UndoPreparedIntakeRequest
-	2,  // 34: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListTargets:output_type -> vrooli.nutrition_planner.v1.nutrition.ListTargetsResponse
-	4,  // 35: vrooli.nutrition_planner.v1.nutrition.NutritionService.CreateTarget:output_type -> vrooli.nutrition_planner.v1.nutrition.CreateTargetResponse
-	6,  // 36: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetTarget:output_type -> vrooli.nutrition_planner.v1.nutrition.GetTargetResponse
-	9,  // 37: vrooli.nutrition_planner.v1.nutrition.NutritionService.EvaluateScope:output_type -> vrooli.nutrition_planner.v1.nutrition.EvaluateScopeResponse
-	12, // 38: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListIntakes:output_type -> vrooli.nutrition_planner.v1.nutrition.ListIntakesResponse
-	14, // 39: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordIntake:output_type -> vrooli.nutrition_planner.v1.nutrition.RecordIntakeResponse
-	16, // 40: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetCoverage:output_type -> vrooli.nutrition_planner.v1.nutrition.GetCoverageResponse
-	25, // 41: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetRecipeCoverage:output_type -> vrooli.nutrition_planner.v1.nutrition.GetRecipeCoverageResponse
-	28, // 42: vrooli.nutrition_planner.v1.nutrition.NutritionService.SetMealIntake:output_type -> vrooli.nutrition_planner.v1.nutrition.SetMealIntakeResponse
-	32, // 43: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordPreparedIntake:output_type -> vrooli.nutrition_planner.v1.nutrition.PreparedIntakeResponse
-	32, // 44: vrooli.nutrition_planner.v1.nutrition.NutritionService.UndoPreparedIntake:output_type -> vrooli.nutrition_planner.v1.nutrition.PreparedIntakeResponse
-	34, // [34:45] is the sub-list for method output_type
-	23, // [23:34] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	33, // 23: vrooli.nutrition_planner.v1.nutrition.ListActivitiesResponse.activities:type_name -> vrooli.nutrition_planner.v1.nutrition.Activity
+	33, // 24: vrooli.nutrition_planner.v1.nutrition.RecordActivityResponse.activity:type_name -> vrooli.nutrition_planner.v1.nutrition.Activity
+	33, // 25: vrooli.nutrition_planner.v1.nutrition.DeleteActivityResponse.activity:type_name -> vrooli.nutrition_planner.v1.nutrition.Activity
+	34, // 26: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListActivities:input_type -> vrooli.nutrition_planner.v1.nutrition.ListActivitiesRequest
+	36, // 27: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordActivity:input_type -> vrooli.nutrition_planner.v1.nutrition.RecordActivityRequest
+	38, // 28: vrooli.nutrition_planner.v1.nutrition.NutritionService.DeleteActivity:input_type -> vrooli.nutrition_planner.v1.nutrition.DeleteActivityRequest
+	1,  // 29: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListTargets:input_type -> vrooli.nutrition_planner.v1.nutrition.ListTargetsRequest
+	3,  // 30: vrooli.nutrition_planner.v1.nutrition.NutritionService.CreateTarget:input_type -> vrooli.nutrition_planner.v1.nutrition.CreateTargetRequest
+	5,  // 31: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetTarget:input_type -> vrooli.nutrition_planner.v1.nutrition.GetTargetRequest
+	8,  // 32: vrooli.nutrition_planner.v1.nutrition.NutritionService.EvaluateScope:input_type -> vrooli.nutrition_planner.v1.nutrition.EvaluateScopeRequest
+	11, // 33: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListIntakes:input_type -> vrooli.nutrition_planner.v1.nutrition.ListIntakesRequest
+	13, // 34: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordIntake:input_type -> vrooli.nutrition_planner.v1.nutrition.RecordIntakeRequest
+	15, // 35: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetCoverage:input_type -> vrooli.nutrition_planner.v1.nutrition.GetCoverageRequest
+	24, // 36: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetRecipeCoverage:input_type -> vrooli.nutrition_planner.v1.nutrition.GetRecipeCoverageRequest
+	27, // 37: vrooli.nutrition_planner.v1.nutrition.NutritionService.SetMealIntake:input_type -> vrooli.nutrition_planner.v1.nutrition.SetMealIntakeRequest
+	30, // 38: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordPreparedIntake:input_type -> vrooli.nutrition_planner.v1.nutrition.RecordPreparedIntakeRequest
+	31, // 39: vrooli.nutrition_planner.v1.nutrition.NutritionService.UndoPreparedIntake:input_type -> vrooli.nutrition_planner.v1.nutrition.UndoPreparedIntakeRequest
+	35, // 40: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListActivities:output_type -> vrooli.nutrition_planner.v1.nutrition.ListActivitiesResponse
+	37, // 41: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordActivity:output_type -> vrooli.nutrition_planner.v1.nutrition.RecordActivityResponse
+	39, // 42: vrooli.nutrition_planner.v1.nutrition.NutritionService.DeleteActivity:output_type -> vrooli.nutrition_planner.v1.nutrition.DeleteActivityResponse
+	2,  // 43: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListTargets:output_type -> vrooli.nutrition_planner.v1.nutrition.ListTargetsResponse
+	4,  // 44: vrooli.nutrition_planner.v1.nutrition.NutritionService.CreateTarget:output_type -> vrooli.nutrition_planner.v1.nutrition.CreateTargetResponse
+	6,  // 45: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetTarget:output_type -> vrooli.nutrition_planner.v1.nutrition.GetTargetResponse
+	9,  // 46: vrooli.nutrition_planner.v1.nutrition.NutritionService.EvaluateScope:output_type -> vrooli.nutrition_planner.v1.nutrition.EvaluateScopeResponse
+	12, // 47: vrooli.nutrition_planner.v1.nutrition.NutritionService.ListIntakes:output_type -> vrooli.nutrition_planner.v1.nutrition.ListIntakesResponse
+	14, // 48: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordIntake:output_type -> vrooli.nutrition_planner.v1.nutrition.RecordIntakeResponse
+	16, // 49: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetCoverage:output_type -> vrooli.nutrition_planner.v1.nutrition.GetCoverageResponse
+	25, // 50: vrooli.nutrition_planner.v1.nutrition.NutritionService.GetRecipeCoverage:output_type -> vrooli.nutrition_planner.v1.nutrition.GetRecipeCoverageResponse
+	28, // 51: vrooli.nutrition_planner.v1.nutrition.NutritionService.SetMealIntake:output_type -> vrooli.nutrition_planner.v1.nutrition.SetMealIntakeResponse
+	32, // 52: vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordPreparedIntake:output_type -> vrooli.nutrition_planner.v1.nutrition.PreparedIntakeResponse
+	32, // 53: vrooli.nutrition_planner.v1.nutrition.NutritionService.UndoPreparedIntake:output_type -> vrooli.nutrition_planner.v1.nutrition.PreparedIntakeResponse
+	40, // [40:54] is the sub-list for method output_type
+	26, // [26:40] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_nutrition_planner_v1_nutrition_nutrition_proto_init() }
@@ -2828,13 +3291,17 @@ func file_nutrition_planner_v1_nutrition_nutrition_proto_init() {
 		return
 	}
 	file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[15].OneofWrappers = []any{}
+	file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[26].OneofWrappers = []any{}
+	file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[27].OneofWrappers = []any{}
+	file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[33].OneofWrappers = []any{}
+	file_nutrition_planner_v1_nutrition_nutrition_proto_msgTypes[36].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nutrition_planner_v1_nutrition_nutrition_proto_rawDesc), len(file_nutrition_planner_v1_nutrition_nutrition_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   33,
+			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -6,6 +6,9 @@ import "nutrition-planner/v1/inventory/inventory.proto";
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/nutrition;nutrition_v1";
 
 service NutritionService {
+  rpc ListActivities(ListActivitiesRequest) returns (ListActivitiesResponse);
+  rpc RecordActivity(RecordActivityRequest) returns (RecordActivityResponse);
+  rpc DeleteActivity(DeleteActivityRequest) returns (DeleteActivityResponse);
   rpc ListTargets(ListTargetsRequest) returns (ListTargetsResponse);
   rpc CreateTarget(CreateTargetRequest) returns (CreateTargetResponse);
   rpc GetTarget(GetTargetRequest) returns (GetTargetResponse);
@@ -130,6 +133,8 @@ message MealIntake {
   int64 recipe_revision = 3;
   string quantity = 4;
   string remaining_quantity = 5;
+  // Local minute after midnight when the meal was eaten; unset when unknown.
+  optional int32 eaten_minute = 6;
 }
 message SetMealIntakeRequest {
   string workspace_id = 1;
@@ -144,6 +149,12 @@ message SetMealIntakeRequest {
   // Presence requires the recorded portion to still match this review.
   // An empty meal intake means the slot had no recorded portion.
   MealIntake expected_intake = 10;
+  // The stated local minute the meal was eaten. When unset, a log made on
+  // the meal's day near its usual time uses logged_at.
+  optional int32 eaten_minute = 11;
+  // RFC 3339 instant with the device's UTC offset, captured when the person
+  // logged the meal (an offline log keeps its original capture time).
+  string logged_at = 12;
 }
 message SetMealIntakeResponse { MealIntake intake = 1; }
 
@@ -176,3 +187,23 @@ message UndoPreparedIntakeRequest {
   string intake_id = 3;
 }
 message PreparedIntakeResponse { PreparedIntakeReceipt receipt = 1; }
+
+// User-reported movement is independent of food intake and nutrition targets.
+message Activity {
+  string id = 1;
+  string date = 2;
+  string description = 3;
+  optional string energy_kcal = 4;
+}
+message ListActivitiesRequest { string workspace_id = 1; string date = 2; }
+message ListActivitiesResponse { repeated Activity activities = 1; }
+message RecordActivityRequest {
+  string workspace_id = 1;
+  string id = 2;
+  string date = 3;
+  string description = 4;
+  optional string energy_kcal = 5;
+}
+message RecordActivityResponse { Activity activity = 1; }
+message DeleteActivityRequest { string workspace_id = 1; string id = 2; }
+message DeleteActivityResponse { Activity activity = 1; }
