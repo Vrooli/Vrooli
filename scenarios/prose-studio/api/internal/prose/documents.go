@@ -221,6 +221,7 @@ func summarizeDocument(doc Document) DocumentSummary {
 		TotalCostMicros: doc.Provenance.TotalCostMicros,
 		CreatedAt:       doc.CreatedAt,
 		Coherent:        coherenceVerdictPassed(doc.Coherence),
+		AssetCount:      len(doc.Assets),
 	}
 }
 

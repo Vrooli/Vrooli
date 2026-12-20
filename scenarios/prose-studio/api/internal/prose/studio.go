@@ -63,18 +63,21 @@ type Run struct {
 	Timing        *NarrationTiming      `json:"timing,omitempty"`
 	Material      *jobs.WritingMaterial `json:"material,omitempty"`
 	Claims        [][]jobs.ClaimReview  `json:"claims,omitempty"`
-	ID            string                `json:"id"`
-	Status        string                `json:"status"`
-	Request       Brief                 `json:"request"`
-	Situation     *Situation            `json:"situation,omitempty"`
-	Guidance      []string              `json:"guidance,omitempty"`
-	Evidence      *ResearchEvidence     `json:"evidence,omitempty"`
-	Sources       []string              `json:"sources,omitempty"`
-	Drafts        []string              `json:"drafts,omitempty"`
-	Error         string                `json:"error,omitempty"`
-	CreatedAt     string                `json:"createdAt"`
-	Model         string                `json:"model,omitempty"`
-	Steps         []WritingStep         `json:"steps,omitempty"`
+	// Grounding is one finding list per draft: which concrete sentences a
+	// supplied research source supports. It is present only for research runs.
+	Grounding [][]GroundingFinding `json:"grounding,omitempty"`
+	ID        string               `json:"id"`
+	Status    string               `json:"status"`
+	Request   Brief                `json:"request"`
+	Situation *Situation           `json:"situation,omitempty"`
+	Guidance  []string             `json:"guidance,omitempty"`
+	Evidence  *ResearchEvidence    `json:"evidence,omitempty"`
+	Sources   []string             `json:"sources,omitempty"`
+	Drafts    []string             `json:"drafts,omitempty"`
+	Error     string               `json:"error,omitempty"`
+	CreatedAt string               `json:"createdAt"`
+	Model     string               `json:"model,omitempty"`
+	Steps     []WritingStep        `json:"steps,omitempty"`
 }
 type Studio struct {
 	service  *Service
@@ -405,11 +408,16 @@ func (s *Studio) next(ctx context.Context) error {
 }
 
 func (r *Run) reviewClaims() {
-	if r.Material == nil {
-		return
+	if r.Material != nil {
+		r.Claims = nil
+		for _, draft := range r.Drafts {
+			r.Claims = append(r.Claims, jobs.ReviewClaims(draft, r.Material.Facts))
+		}
 	}
-	r.Claims = nil
-	for _, draft := range r.Drafts {
-		r.Claims = append(r.Claims, jobs.ReviewClaims(draft, r.Material.Facts))
+	if r.Evidence != nil && len(r.Evidence.Citations) > 0 {
+		r.Grounding = nil
+		for _, draft := range r.Drafts {
+			r.Grounding = append(r.Grounding, GroundDraft(draft, r.Evidence.Citations))
+		}
 	}
 }

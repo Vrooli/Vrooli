@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -184,6 +185,66 @@ func (h *handlers) conformanceCall(ctx cliapp.OperationContext) (*v1.Conformance
 	return responseMessage(response)
 }
 
+// addDocumentAssetCall attaches a figure to a document. The figure is given as
+// JSON, inline or from a file, so a chart spec or a generated image can be piped
+// in without hand-editing the document record.
+func (h *handlers) addDocumentAssetCall(ctx cliapp.OperationContext) (*v1.AddDocumentAssetResponse, error) {
+	id := strings.TrimSpace(ctx.Flag("id"))
+	if id == "" {
+		return nil, fmt.Errorf("--id is required; run 'prose-studio prose document-list' to find one")
+	}
+	payload := strings.TrimSpace(ctx.Flag("asset-json"))
+	if file := strings.TrimSpace(ctx.Flag("asset-file")); file != "" {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return nil, fmt.Errorf("read --asset-file: %w", err)
+		}
+		payload = string(data)
+	}
+	if payload == "" {
+		return nil, fmt.Errorf("--asset-json or --asset-file is required")
+	}
+	asset := &v1.DocumentAsset{}
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: false}).Unmarshal([]byte(payload), asset); err != nil {
+		return nil, fmt.Errorf("decode figure JSON: %w", err)
+	}
+	response, err := h.client.AddDocumentAsset(context.Background(), connect.NewRequest(&v1.AddDocumentAssetRequest{DocumentId: id, Asset: asset}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("prose AddDocumentAsset", err, nil)
+	}
+	return responseMessage(response)
+}
+
+func (h *handlers) removeDocumentAssetCall(ctx cliapp.OperationContext) (*v1.RemoveDocumentAssetResponse, error) {
+	id := strings.TrimSpace(ctx.Flag("id"))
+	assetID := strings.TrimSpace(ctx.Flag("asset-id"))
+	if id == "" || assetID == "" {
+		return nil, fmt.Errorf("--id and --asset-id are required; run 'prose-studio prose document-show --id <ID>' to list figures")
+	}
+	response, err := h.client.RemoveDocumentAsset(context.Background(), connect.NewRequest(&v1.RemoveDocumentAssetRequest{DocumentId: id, AssetId: assetID}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("prose RemoveDocumentAsset", err, nil)
+	}
+	return responseMessage(response)
+}
+
+func (h *handlers) renderDeliverableCall(ctx cliapp.OperationContext) (*v1.RenderDeliverableResponse, error) {
+	id := strings.TrimSpace(ctx.Flag("id"))
+	if id == "" {
+		return nil, fmt.Errorf("--id is required; run 'prose-studio prose document-list' to find one")
+	}
+	response, err := h.client.RenderDeliverable(context.Background(), connect.NewRequest(&v1.RenderDeliverableRequest{
+		Id:            id,
+		Pdf:           ctx.BoolFlag("pdf"),
+		TitleOverride: strings.TrimSpace(ctx.Flag("title")),
+		Byline:        strings.TrimSpace(ctx.Flag("byline")),
+	}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("prose RenderDeliverable", err, nil)
+	}
+	return responseMessage(response)
+}
+
 func responseMessage[T any](response *connect.Response[T]) (*T, error) {
 	var zero *T
 	if response == nil || response.Msg == nil {
@@ -360,6 +421,13 @@ func documentShowReport(ctx cliapp.OperationContext, message *v1.GetDocumentResp
 		}
 		results = append(results, "")
 	}
+	if assets := doc.GetAssets(); len(assets) > 0 {
+		results = append(results, "Figures")
+		for _, asset := range assets {
+			results = append(results, fmt.Sprintf("  %s  [%s] %s", asset.GetId(), asset.GetKind(), truncate(asset.GetCaption(), 70)))
+		}
+		results = append(results, "")
+	}
 	if doc.GetBookBrief() != nil {
 		results = append(results, "Manuscript source", "")
 	} else {
@@ -371,6 +439,72 @@ func documentShowReport(ctx cliapp.OperationContext, message *v1.GetDocumentResp
 		ResultsHeading: "Document",
 		Results:        results,
 		RetrievalHints: []string{"Print the prose alone with --text-only."},
+	}
+}
+
+// documentAssetsReport shows a document's identity and its figures, without
+// dumping image bytes into the terminal. It is what the asset add/remove
+// commands print so the operator sees the figure set after a change.
+func documentAssetsReport(label string) func(cliapp.OperationContext, *v1.Document) cliapp.ListReport {
+	return func(_ cliapp.OperationContext, doc *v1.Document) cliapp.ListReport {
+		if doc == nil {
+			return cliapp.ListReport{Summary: []string{"No document returned."}}
+		}
+		summary := []string{
+			truncate(doc.GetTitle(), 100),
+			fmt.Sprintf("%s · %d figure(s)", doc.GetId(), len(doc.GetAssets())),
+		}
+		var rows []string
+		for _, asset := range doc.GetAssets() {
+			kind := asset.GetKind()
+			detail := ""
+			switch kind {
+			case "chart":
+				if chart := asset.GetChart(); chart != nil {
+					points := 0
+					for _, series := range chart.GetSeries() {
+						points += len(series.GetPoints())
+					}
+					detail = fmt.Sprintf("%d series, %d point(s)", len(chart.GetSeries()), points)
+				}
+			case "image":
+				detail = fmt.Sprintf("%s, %d bytes", asset.GetMediaType(), len(asset.GetContent()))
+			}
+			rows = append(rows, fmt.Sprintf("%-20s  %-8s  %-32s  %s", asset.GetId(), kind, truncate(asset.GetCaption(), 32), detail))
+		}
+		return cliapp.ListReport{Summary: summary, ResultsHeading: label, Results: rows}
+	}
+}
+
+func addDocumentAssetReport(ctx cliapp.OperationContext, message *v1.AddDocumentAssetResponse) cliapp.ListReport {
+	return documentAssetsReport("Figures")(ctx, message.GetDocument())
+}
+
+func removeDocumentAssetReport(ctx cliapp.OperationContext, message *v1.RemoveDocumentAssetResponse) cliapp.ListReport {
+	return documentAssetsReport("Figures")(ctx, message.GetDocument())
+}
+
+// renderDeliverableReport names the durable files a render produced, so the
+// operator can open the exact bytes rather than guess a location.
+func renderDeliverableReport(_ cliapp.OperationContext, message *v1.RenderDeliverableResponse) cliapp.ListReport {
+	d := message.GetDeliverable()
+	if d == nil {
+		return cliapp.ListReport{Summary: []string{"No deliverable returned."}}
+	}
+	rows := []string{
+		"html:     " + d.GetHtml(),
+		"markdown: " + d.GetMarkdown(),
+	}
+	if d.GetPdf() != "" {
+		rows = append(rows, "pdf:      "+d.GetPdf())
+	}
+	for _, asset := range d.GetAssets() {
+		rows = append(rows, "asset:    "+asset)
+	}
+	return cliapp.ListReport{
+		Summary:        []string{truncate(d.GetTitle(), 100), fmt.Sprintf("%d words · rendered %s", d.GetWords(), shortStamp(d.GetCreatedAt()))},
+		ResultsHeading: "Deliverable",
+		Results:        rows,
 	}
 }
 

@@ -31,6 +31,8 @@ var (
 	ErrDocumentNotFound         = errors.New("document_not_found")
 	ErrDocumentExists           = errors.New("document_already_exists")
 	ErrDocumentBusy             = errors.New("document_busy")
+	ErrDocumentNotAssembled     = errors.New("document_not_assembled")
+	ErrDeliverablesUnavailable  = errors.New("deliverables_storage_unavailable")
 	ErrPromptContainsIdentifier = errors.New("prompt_contains_record_identifier")
 	ErrArtifactsRequired        = errors.New("source_artifacts_required")
 	ErrSupportedClaimsRequired  = errors.New("supported_claim_phrases_required")
@@ -60,6 +62,17 @@ type Service struct {
 
 	documentMu      sync.Mutex
 	activeDocuments map[string]struct{}
+
+	// deliverablesDir is the scenario's declared deliverables storage root. It
+	// is set at startup from the resolved data class, not hardcoded, so a
+	// rendered deliverable lands in the owner's storage and nowhere else.
+	deliverablesDir string
+}
+
+// SetDeliverablesDir points the renderer at the scenario's deliverables storage
+// root. It is the owner's declared storage class, resolved at startup.
+func (s *Service) SetDeliverablesDir(dir string) {
+	s.deliverablesDir = dir
 }
 
 func New(db *sql.DB) *Service {

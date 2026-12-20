@@ -172,10 +172,32 @@ func decodeCandidates(req GatewayRequest, valueJSON string) ([]string, []int, er
 	if len(texts) == 0 {
 		return nil, nil, errors.New("ai-gateway returned no prose candidates")
 	}
+	for i, text := range texts {
+		texts[i] = unquoteModelText(text)
+	}
 	// A strategy that elicits no probability carries no ordering signal. Zero
 	// says that, where a positional index would have claimed a signal that the
 	// model never gave.
 	return texts, make([]int, len(texts)), nil
+}
+
+// unquoteModelText unwraps one JSON-string layer when a model answers a string
+// request with a *string literal* — the whole answer quoted, its newlines left
+// escaped as \n — instead of the bare string. The gateway passes a validated
+// string through verbatim, so without this the enclosing quotes and literal
+// "\n" leak into the prose and the piece reads as a JSON dump. Correct prose
+// never starts and ends with a bare quote and parses as a JSON string, so the
+// rewrite is safe to attempt on every candidate.
+func unquoteModelText(text string) string {
+	trimmed := strings.TrimSpace(text)
+	if len(trimmed) < 2 || trimmed[0] != '"' || trimmed[len(trimmed)-1] != '"' {
+		return text
+	}
+	var inner string
+	if err := json.Unmarshal([]byte(trimmed), &inner); err != nil || strings.TrimSpace(inner) == "" {
+		return text
+	}
+	return inner
 }
 
 // verbalizedOrdinals ranks entries by descending verbalized probability, 1 being

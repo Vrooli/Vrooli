@@ -25,9 +25,21 @@
           "max_bytes": "5GiB",
           "rationale": "Alert on unusually large document history without deleting original writing."
         }
+      },
+      "deliverables": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "deliverables",
+        "regenerable": false,
+        "rationale": "Rendered deliverables of a document: a self-contained HTML, its Markdown source, an optional PDF, and the embedded image/chart assets. A retained deliverable is a durable output, not a cache, so it is not regenerable.",
+        "budget": {
+          "max_bytes": "2GiB",
+          "rationale": "Rendered HTML/Markdown/PDF plus embedded images for the retained documents."
+        }
       }
     },
-    "rationale": "Prose Studio owns its employer board configuration and SQLite data directory. Model Forge owns training corpora and jobs."
+    "rationale": "Prose Studio owns its employer board configuration, SQLite data directory, and rendered deliverables. Model Forge owns training corpora and jobs."
   },
   "service": {
     "parent": "vrooli",
@@ -57,7 +69,8 @@
     "content_sha": "a8b2a3025441b1e658f96935a24e446e45a3524fa138824c99d642e5d51506e9"
   },
   "skills": {
-    "usage": { "source": "skills/prose-studio/SKILL.md", "programs": [] }
+    "usage": { "source": "skills/prose-studio/SKILL.md", "programs": [] },
+    "improve": { "source": "skills/prose-studio-improve/SKILL.md", "programs": [] }
   },
   "cli": {
     "enabled": true,
@@ -98,6 +111,18 @@
   },
   "lifecycle": {
     "version": "2.0.0",
+    "setup": {
+      "description": "Provision the optional offline grammar engine.",
+      "steps": [
+        {
+          "name": "install-harper",
+          "exec": ["bash", "scripts/install-harper.sh"],
+          "timeout": 180000,
+          "on_error": "continue",
+          "description": "Install the pinned local Harper CLI; inspection reports unavailable if it cannot run."
+        }
+      ]
+    },
     "health": {
       "description": "Standard API/UI health checks",
       "endpoints": {
@@ -173,6 +198,8 @@
       },
       "run": {
         "argv": [
+          "bash",
+          "../scripts/run-api.sh",
           "{{bin.api}}"
         ],
         "port": "api",

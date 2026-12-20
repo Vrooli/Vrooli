@@ -12,10 +12,12 @@ import (
 
 	jobsH "prose-studio/handlers/jobs"
 	proseH "prose-studio/handlers/prose"
+	reviewH "prose-studio/handlers/review"
 	studioH "prose-studio/handlers/studio"
 	jobs "prose-studio/internal/jobs"
 	"prose-studio/internal/modules"
 	prose "prose-studio/internal/prose"
+	review "prose-studio/internal/review"
 	"prose-studio/internal/server"
 
 	"github.com/vrooli/api-core/schedule"
@@ -87,6 +89,10 @@ func main() {
 		resolveCancel()
 	}
 	proseService := prose.New(db.Primary())
+	// Rendered deliverables are the document's presentation, and they are the
+	// owner's durable output. The path is the scenario's declared deliverables
+	// storage entry, resolved here, never a source-tree or temporary location.
+	proseService.SetDeliverablesDir(filepath.Join(primaryFileRoots.DataDir, "deliverables"))
 	studio := prose.NewStudio(proseService)
 	if err := studio.Start(context.Background()); err != nil {
 		log.Fatalf("start writing queue: %v", err)
@@ -124,6 +130,10 @@ func main() {
 		healthH.Module(db, "prose-studio-api", "1.0.0"),
 		proseH.Module(proseService),
 		studioH.Module(studio),
+		reviewH.Module(&reviewH.Support{
+			Worker: review.NewWorker(findDeclarationsRoot()),
+			Owner:  reviewH.OwnerFromDataDir(primaryFileRoots.DataDir),
+		}),
 		jobsH.Module(jobs.New(
 			db.Primary(),
 			jobs.ConfiguredSourcesFromEnv(),

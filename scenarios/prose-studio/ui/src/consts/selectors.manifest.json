@@ -89,6 +89,10 @@
       "testId": "page-jobs",
       "selector": "[data-testid=\"page-jobs\"]"
     },
+    "pages.review": {
+      "testId": "page-review",
+      "selector": "[data-testid=\"page-review\"]"
+    },
     "errorBoundary.root": {
       "testId": "error-boundary-root",
       "selector": "[data-testid=\"error-boundary-root\"]"
@@ -170,6 +174,7 @@
           "values": [
             "dashboard",
             "jobs",
+            "review",
             "settings"
           ]
         }
@@ -210,7 +215,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "82dcb76a0ac8cd7a85dcd37f63c4b3cf67e17b0d5f5a110351a377e81d3df8ec",
-    "ui/src/consts/selectors.ts": "284a96c46653ead2fdfd2d749f7cb7e0b7e6ec9cf597454bb9b8f24144924f6f",
+    "ui/src/consts/selectors.ts": "229e1b3c33663bb2fdb4b683894ec0701452a40eab109d04180243c0302c34ed",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

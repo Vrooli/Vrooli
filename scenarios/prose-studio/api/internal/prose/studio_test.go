@@ -17,15 +17,21 @@ type storyGateway struct{ calls []GatewayRequest }
 
 func (g *storyGateway) Generate(_ context.Context, q GatewayRequest) ([]GatewayCandidate, error) {
 	g.calls = append(g.calls, q)
-	var result []GatewayCandidate
-	texts := []string{"Outcome first", "Risk first"}
 	if q.Role == "classify.fast" {
-		texts[0] = `"email"`
+		return []GatewayCandidate{{Text: `"email"`, Model: "verified-model", Provider: "test"}}, nil
 	}
-	for _, v := range texts[:q.K] {
-		result = append(result, GatewayCandidate{Text: v, Model: "verified-model", Provider: "test"})
+	if q.K > 1 {
+		result := make([]GatewayCandidate, 0, q.K)
+		for _, text := range []string{"Outcome first", "Risk first"}[:q.K] {
+			result = append(result, GatewayCandidate{Text: text, Model: "verified-model", Provider: "test"})
+		}
+		return result, nil
 	}
-	return result, nil
+	text := "Outcome first"
+	if strings.Contains(q.Instruction, "second complete alternative") || strings.Contains(q.Query, `"Risk first"`) {
+		text = "Risk first"
+	}
+	return []GatewayCandidate{{Text: text, Model: "verified-model", Provider: "test"}}, nil
 }
 func TestStudioDraftLifecycle(t *testing.T) {
 	ctx := context.Background()
@@ -49,8 +55,9 @@ func TestStudioDraftLifecycle(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "done", got.Status, got.Error)
 	require.Equal(t, "email", got.Situation.ID)
-	require.Len(t, got.Steps, 4)
+	require.Len(t, got.Steps, 6)
 	require.Len(t, got.Drafts, 2)
+	require.Equal(t, []string{"Outcome first", "Risk first"}, got.Drafts)
 	require.Equal(t, "verified-model", got.Model)
 	require.Contains(t, gateway.calls[2].Instruction, "active writing-standards")
 	require.Contains(t, gateway.calls[2].Query, "Prior version")
@@ -60,8 +67,13 @@ func TestStudioDraftLifecycle(t *testing.T) {
 	require.Contains(t, gateway.calls[2].Instruction, "verify every factual claim against the original request and supplied evidence")
 	require.Contains(t, gateway.calls[2].Instruction, "preserve its qualifications, dates and uncertainty")
 	require.Contains(t, gateway.calls[2].Instruction, "omit it or briefly identify the gap rather than guessing")
-	require.Contains(t, gateway.calls[3].Query, "Risk first")
-	require.Contains(t, gateway.calls[3].Instruction, "Candidates are generated drafts, not independent evidence")
+	require.Contains(t, gateway.calls[3].Instruction, "second complete alternative")
+	require.Contains(t, gateway.calls[3].Instruction, "Each draft is a complete standalone deliverable")
+	require.Contains(t, gateway.calls[4].Query, "Candidate:")
+	require.Contains(t, gateway.calls[4].Query, `"Outcome first"`)
+	require.Contains(t, gateway.calls[5].Query, "Candidate:")
+	require.Contains(t, gateway.calls[5].Query, `"Risk first"`)
+	require.Contains(t, gateway.calls[4].Instruction, "The candidate is a generated draft, not independent evidence")
 	require.NotContains(t, gateway.calls[0].Query, "Private notes")
 }
 func TestStudioManualPreviewAndFailure(t *testing.T) {
@@ -369,7 +381,65 @@ func TestLocalAudienceSkillRecovery(t *testing.T) {
 	require.Len(t, out, 2)
 	require.Contains(t, out[0], "Opening and payoff")
 	require.NotContains(t, out[0], "Choose the next step")
-	require.Contains(t, out[1], "Output expectations and gates")
+	require.Contains(t, out[1], "Output expectations")
 	_, err = checkoutGuidance("../..", []string{"prose-studio", "custom"}, cause)
 	require.ErrorIs(t, err, cause)
+}
+
+type twoDraftGateway struct{ calls []GatewayRequest }
+
+func (g *twoDraftGateway) Generate(_ context.Context, q GatewayRequest) ([]GatewayCandidate, error) {
+	g.calls = append(g.calls, q)
+	text := "First complete draft."
+	if strings.Contains(q.Instruction, "second complete alternative") {
+		text = "Second complete draft."
+	}
+	return []GatewayCandidate{{Text: text, Model: "local-writer", Provider: "ollama"}}, nil
+}
+
+func TestTwoDraftGenerationUsesOneCompleteDraftPerCall(t *testing.T) {
+	service, _ := newTestService(t)
+	gateway := &twoDraftGateway{}
+	service.gateway = gateway
+	studio := NewStudio(service)
+	run := &Run{Request: Brief{Message: "Write a note", Count: 2}, Situation: &Situation{ID: "custom", Title: "Note", Instructions: "Be direct"}}
+	require.NoError(t, studio.compose(t.Context(), run))
+	require.Equal(t, []string{"First complete draft.", "Second complete draft."}, run.Drafts)
+	require.Len(t, gateway.calls, 2)
+	for _, call := range gateway.calls {
+		require.Equal(t, 1, call.K)
+		require.Equal(t, samplerDirect, call.Strategy)
+		require.Empty(t, call.SchemaJSON)
+	}
+	require.Contains(t, gateway.calls[0].Instruction, "Include every requested part")
+	require.Contains(t, gateway.calls[1].Instruction, "second complete alternative")
+}
+
+type namedDraftGateway struct{ calls []GatewayRequest }
+
+func (g *namedDraftGateway) Generate(_ context.Context, q GatewayRequest) ([]GatewayCandidate, error) {
+	g.calls = append(g.calls, q)
+	text := "First complete draft."
+	if strings.Contains(q.Instruction, "second complete alternative") {
+		text = "Second complete draft."
+	}
+	raw, _ := json.Marshal(map[string]string{"completeDraft": text})
+	return []GatewayCandidate{{Text: string(raw), Model: "local-writer", Provider: "ollama"}}, nil
+}
+
+func TestNamedTwoDraftUsesSingleCompleteFieldPerCall(t *testing.T) {
+	service, _ := newTestService(t)
+	gateway := &namedDraftGateway{}
+	service.gateway = gateway
+	studio := NewStudio(service)
+	run := &Run{Request: Brief{Message: "Write a note", Count: 2}, Situation: &Situation{ID: "custom-named", Title: "Named", Instructions: "Be direct", NamedDraft: true}}
+	require.NoError(t, studio.compose(t.Context(), run))
+	require.Equal(t, []string{"First complete draft.", "Second complete draft."}, run.Drafts)
+	require.Len(t, gateway.calls, 2)
+	for _, call := range gateway.calls {
+		require.Equal(t, 1, call.K)
+		require.Equal(t, samplerDirect, call.Strategy)
+		require.Contains(t, call.SchemaJSON, `"completeDraft"`)
+		require.NotContains(t, call.SchemaJSON, "alternativeDraft")
+	}
 }

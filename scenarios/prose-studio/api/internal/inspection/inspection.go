@@ -44,6 +44,7 @@ type DetectorResult struct {
 	Status  string `json:"status"`
 	Summary string `json:"summary,omitempty"`
 	Detail  string `json:"detail,omitempty"`
+	TaskID  string `json:"taskId,omitempty"`
 }
 
 // Detector is intentionally small so additional organization-approved detectors can be registered.
@@ -63,11 +64,7 @@ func (p Pangram) Detect(ctx context.Context, text string) DetectorResult {
 		return DetectorResult{Name: p.Name(), Status: "unavailable", Detail: "PANGRAM_API_KEY is not configured; no text was sent."}
 	}
 	c := detectorClient(p.Client)
-	model, err := p.availableModel(ctx, c)
-	if err != nil {
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram model availability could not be verified."}
-	}
-	body, _ := json.Marshal(map[string]any{"text": text, "model": model, "public_dashboard_link": false})
+	body, _ := json.Marshal(map[string]any{"text": text, "public_dashboard_link": false})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, pangramBaseURL+"/task", bytes.NewReader(body))
 	if err != nil {
 		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Could not prepare request."}
@@ -89,55 +86,29 @@ func (p Pangram) Detect(ctx context.Context, text string) DetectorResult {
 		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram response was not understood."}
 	}
 	if accepted.TaskID != "" {
+		if !validPangramTaskID(accepted.TaskID) {
+			return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram response contained an invalid task ID."}
+		}
 		deadline := time.NewTimer(8 * time.Second)
 		defer deadline.Stop()
 		ticker := time.NewTicker(500 * time.Millisecond)
 		defer ticker.Stop()
 		for {
 			result, status := p.readTask(ctx, c, accepted.TaskID)
+			result.TaskID = accepted.TaskID
 			if status != "running" {
 				return result
 			}
 			select {
 			case <-ctx.Done():
-				return DetectorResult{Name: p.Name(), Status: "pending", Detail: "Pangram accepted the scan, but the request ended before a result was ready. Task " + accepted.TaskID}
+				return DetectorResult{Name: p.Name(), Status: "pending", TaskID: accepted.TaskID, Detail: "Pangram accepted the scan, but the request ended before a result was ready. Task " + accepted.TaskID}
 			case <-deadline.C:
-				return DetectorResult{Name: p.Name(), Status: "pending", Detail: "Pangram scan is still processing. Task " + accepted.TaskID}
+				return DetectorResult{Name: p.Name(), Status: "pending", TaskID: accepted.TaskID, Detail: "Pangram scan is still processing. Task " + accepted.TaskID}
 			case <-ticker.C:
 			}
 		}
 	}
 	return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram response contained no task ID."}
-}
-
-func (p Pangram) availableModel(ctx context.Context, c *http.Client) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pangramBaseURL+"/models", nil)
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("x-api-key", p.APIKey)
-	resp, err := c.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", io.ErrUnexpectedEOF
-	}
-	var available struct {
-		Models []string `json:"models"`
-	}
-	if err = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&available); err != nil {
-		return "", err
-	}
-	for _, preferred := range []string{"pangram-4", "default"} {
-		for _, model := range available.Models {
-			if model == preferred {
-				return model, nil
-			}
-		}
-	}
-	return "", io.ErrUnexpectedEOF
 }
 
 func (p Pangram) readTask(ctx context.Context, c *http.Client, taskID string) (DetectorResult, string) {
@@ -167,6 +138,11 @@ func (p Pangram) readTask(ctx context.Context, c *http.Client, taskID string) (D
 	}
 	switch result.Stage {
 	case "STAGE_SUCCESS":
+		if (result.FractionAI != nil && (*result.FractionAI < 0 || *result.FractionAI > 1)) ||
+			(result.FractionAssisted != nil && (*result.FractionAssisted < 0 || *result.FractionAssisted > 1)) ||
+			(strings.TrimSpace(result.Headline) == "" && strings.TrimSpace(result.Prediction) == "" && result.FractionAI == nil && result.FractionAssisted == nil) {
+			return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram returned an incomplete or invalid result. Check the task again."}, "error"
+		}
 		detail := result.Headline
 		if detail == "" {
 			detail = result.Prediction
@@ -180,6 +156,8 @@ func (p Pangram) readTask(ctx context.Context, c *http.Client, taskID string) (D
 		return DetectorResult{Name: p.Name(), Status: "complete", Summary: "Pangram result", Detail: detail}, "complete"
 	case "STAGE_FAILED":
 		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram could not complete the scan."}, "error"
+	case "":
+		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram returned no task stage. Check the task again."}, "error"
 	default:
 		return DetectorResult{Name: p.Name(), Status: "pending", Detail: "Pangram is processing the scan."}, "running"
 	}
@@ -210,7 +188,9 @@ func Register(mux *http.ServeMux) {
 // RegisterConfigured accepts multiple detector implementations; every configured detector
 // requires explicit per-request consent before receiving document text.
 func RegisterConfigured(mux *http.ServeMux, config Config) {
-	mux.Handle("/api/v1/inspection/", New(config.Detectors...))
+	h := New(config.Detectors...)
+	mux.Handle("/api/v1/inspection/pangram/task", http.HandlerFunc(h.pangramTask))
+	mux.Handle("/api/v1/inspection/", h)
 }
 
 // Do not follow redirects carrying a private document or API key.
@@ -278,6 +258,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out := Analyze(in.Text, in.Situation)
+		out.Findings = append(out.Findings, spellingFindings(r.Context(), in.Text)...)
+		out.Findings = append(out.Findings, grammarFindings(r.Context(), in.Text)...)
+		// The local detector is consent-free: it runs on the host and sends
+		// nothing. External detectors below stay behind explicit consent.
+		out.Detectors = append(out.Detectors, LocalDetect(r.Context(), in.Text))
 		available := map[string]bool{}
 		out.Providers = []Provider{}
 		for _, d := range h.detectors {
@@ -339,6 +324,12 @@ func Analyze(text, situation string) Analysis {
 	}
 	if strings.Contains(strings.ToLower(situation), "resume") || situation == "cover-letter" {
 		findings = append(findings, Finding{ID: "recipient-context", Label: "Hiring review", Detail: "A recruiter may skim for role fit, specific evidence, dates, and readable structure.", Severity: "info"})
+	}
+	if situation == "resume" {
+		findings = append(findings, employmentGapFindings(text)...)
+	}
+	if situation == "resume" || situation == "cover-letter" {
+		findings = append(findings, employerFindings(text, situation)...)
 	}
 	findings = append(findings, reviewLines(text)...)
 	findings = append(findings, openingContextFinding(text)...)

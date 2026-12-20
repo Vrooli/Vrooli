@@ -141,7 +141,7 @@ func TestPassageEditKeepsRestOfDraftOutsideGeneration(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "done", result.Status, result.Error)
 	require.Equal(t, []string{strings.Replace(source, phrase, "Outcome first", 1), strings.Replace(source, phrase, "Risk first", 1)}, result.Drafts)
-	require.Len(t, g.calls, 3)
+	require.Len(t, g.calls, 4)
 	for _, call := range g.calls {
 		require.Equal(t, "local_only", call.Locality)
 		require.Contains(t, call.Query, phrase)

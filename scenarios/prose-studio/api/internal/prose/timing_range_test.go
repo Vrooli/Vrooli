@@ -15,8 +15,9 @@ type timingRangeGateway struct {
 
 func (g *timingRangeGateway) Generate(_ context.Context, q GatewayRequest) ([]GatewayCandidate, error) {
 	g.calls = append(g.calls, q)
-	var result []GatewayCandidate
-	for _, length := range g.lengths[:q.K] {
+	result := make([]GatewayCandidate, 0, q.K)
+	for i := 0; i < q.K; i++ {
+		length := g.lengths[(len(g.calls)-1+i)%len(g.lengths)]
 		result = append(result, GatewayCandidate{Text: strings.Repeat("spoken ", length), Model: "test", Provider: "test"})
 	}
 	return result, nil

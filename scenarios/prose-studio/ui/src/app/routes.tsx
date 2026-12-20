@@ -16,6 +16,7 @@ import { DocumentPage } from "../pages/DocumentPage";
 import { StylesPage } from "../pages/StylesPage";
 import { VariationPage } from "../pages/VariationPage";
 import { JobReadinessPage } from "../pages/JobReadinessPage";
+import { ReviewPage } from "../pages/ReviewPage";
 import { WritingStudioPage } from "../pages/WritingStudioPage";
 
 /**
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: "overview", element: <DashboardPage /> },
       { path: "variation", element: <VariationPage /> },
+      { path: "review", element: <ReviewPage /> },
       { path: "jobs", element: <JobReadinessPage /> },
       { path: "styles", element: <StylesPage /> },
       { path: "styles/:styleId", element: <StylesPage /> },

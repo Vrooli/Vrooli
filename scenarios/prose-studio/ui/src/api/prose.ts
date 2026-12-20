@@ -28,11 +28,24 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
+export type Deliverable = {
+  deliverable_id: string;
+  title: string;
+  words: number;
+  html: string;
+  markdown: string;
+  pdf?: string;
+  assets?: string[];
+  created_at: string;
+};
+
 export const proseApi = {
   generate: (profileKey: string, query: string) => post<Generation>("/api/v1/prose/generate", { profile_key: profileKey, query, include_candidates: true }),
   reroll: (sessionId: string) => post<Generation>("/api/v1/prose/sessions/reroll", { session_id: sessionId, include_candidates: true }),
   sessionAction: (action: "pin" | "unpin" | "reject" | "commit", sessionId: string, candidateId: string) => post<Session>("/api/v1/prose/sessions/action", { action, session_id: sessionId, candidate_id: candidateId }),
   createDocument: (title: string, profileKey: string) => post<{ document: Record<string, unknown> }>("/api/v1/prose/documents", { document: { title, profile_key: profileKey } }),
   assemble: (id: string) => post<{ document: Record<string, unknown> }>("/api/v1/prose/documents/assemble", { id }),
+  renderDeliverable: (id: string, options: { pdf?: boolean; byline?: string; title?: string } = {}) =>
+    post<{ deliverable: Deliverable }>("/api/v1/prose/documents/render", { id, pdf: options.pdf ?? false, byline: options.byline ?? "", title_override: options.title ?? "" }),
   registry: () => post<Record<string, unknown>>("/api/v1/prose/registry", {}),
 };

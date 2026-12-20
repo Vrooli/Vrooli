@@ -20,6 +20,7 @@
     "nav": {
       "dashboard": "ダッシュボード",
       "jobs": "求人準備",
+      "review": "レビュー",
       "settings": "設定"
     }
   },
@@ -148,6 +149,9 @@
     "restorePosting": "保存済みの募集要項に戻す",
     "jobDescription": "求人内容",
     "compareWithJob": "求人内容と比較",
+    "comparingResume": "履歴書と求人内容を比較しています…",
+    "recognizedJobSkillsMentioned": "履歴書に記載された認識可能な求人スキル:",
+    "noRecognizedJobSkills": "求人内容から認識可能なスキルが見つかりませんでした。",
     "parseResumeText": "履歴書のテキストを解析",
     "extractPlainTextFirstTheseChecksUse": "まずプレーンテキストを抽出してください。このチェックではセクション名とキーワードの一致率を確認します。商用ATSのスコアではありません。",
     "resumeParsingAndJobMatch": "履歴書の解析と求人との照合",
@@ -156,6 +160,13 @@
     "noLocalReviewNotes": "ローカルのレビュー記録はありません。",
     "reviewNotes": "レビュー記録",
     "words": "語 ·",
+    "inspectionAvailable": "利用できる分析",
+    "inspectionLocalDescription": "受信者向けのテキストを確認して、単語数、読みやすさ、レビューの指摘を確認します。ローカルの指標は経験則に基づくもので、著者を特定するものではありません。",
+    "inspectionDetectorDescription": "AI検出を行うには、まずテキストを確認して設定済みの外部検出サービスを表示します。次に利用可能なサービスを選び、別の検査にテキストを送信します。検査のたびに選択が必要です。",
+    "inspectionResumeDescription": "履歴書の解析と求人との比較は以下から利用できます。",
+    "inspectionNoProviders": "この検査に設定された外部検出サービスはありません。",
+    "checkScanResult": "スキャン結果を確認",
+    "checkingScanResult": "スキャン結果を確認しています…",
     "externalChecks": "今回使用する外部検出サービス",
     "sendThisTextToConfiguredExternalDetectors": "選択した各サービスに上記の全文が送信されます。料金が発生する場合があります。すべて未選択ならローカルで確認します。",
     "providerUnavailable": "利用不可・サーバー設定を確認",

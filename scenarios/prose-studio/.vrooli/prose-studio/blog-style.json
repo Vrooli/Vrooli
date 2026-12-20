@@ -4,9 +4,15 @@
   "key": "prose-studio/blog",
   "created_by": "prose-studio",
   "record": {
-    "directives": ["Use concrete verbs.", "Make the reader's next action clear.", "Prefer short paragraphs with one idea each."],
-    "anti_patterns": ["hollow claims", "unbounded superlatives"],
-    "lexicon": ["evidence", "builder"],
-    "targets": {"mattr": 0.42}
+    "directives": [
+      "Write one idea per paragraph, in plain declarative sentences with a concrete subject and verb.",
+      "Prefer specific nouns and verbs; cut adjectives that only add emphasis.",
+      "Do not invent statistics, dates, names, quotations, or mechanisms. State plainly what is not known rather than smoothing it over.",
+      "Do not output standalone numbers, identifiers, template tokens, or repeated sentences.",
+      "End on the reader's next action or the specific question that is still open, not a motivational summary."
+    ],
+    "anti_patterns": ["hollow claims", "unbounded superlatives", "hype nouns", "filler transitions", "restating the previous sentence"],
+    "lexicon": ["evidence", "concrete"],
+    "targets": {"mattr": 0.44}
   }
 }

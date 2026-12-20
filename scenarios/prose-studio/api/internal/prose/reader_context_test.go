@@ -53,7 +53,7 @@ func TestSocialCompletionIncludesReaderReview(t *testing.T) {
 		}
 	}
 	require.NotNil(t, review, "normal social completion must receive the reader review")
-	require.Contains(t, review.Instruction, "Read each standalone candidate without the brief")
+	require.Contains(t, review.Instruction, "Read the standalone candidate without the brief")
 	require.Contains(t, review.Instruction, "equal counts or nearby observations do not establish that two things are the same")
 	require.Contains(t, review.Instruction, "a single check does not prove a general outcome")
 	require.Contains(t, review.Query, "A field app works offline")

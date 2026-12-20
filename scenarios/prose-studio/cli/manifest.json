@@ -439,6 +439,124 @@
           }
         },
         {
+          "name": "document-asset-add",
+          "description": "Attach or replace a supplemental figure (a chart or an image) on a document",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Document identifier from document-list",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "asset-json",
+              "description": "The figure as a JSON object: {\"kind\":\"chart\",\"caption\":\"...\",\"chart\":{\"title\":\"...\",\"series\":[{\"label\":\"...\",\"points\":[{\"label\":\"...\",\"value\":1.0}]}]}} or {\"kind\":\"image\",\"media_type\":\"image/png\",\"content\":\"<base64>\"}",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "asset-file",
+              "description": "Path to a file containing the figure JSON, as an alternative to --asset-json",
+              "local_only": true,
+              "bind_waiver": "The command's handler reads this file into the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "AddDocumentAsset"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-asset-remove",
+          "description": "Remove a supplemental figure from a document",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Document identifier from document-list",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "asset-id",
+              "description": "Figure identifier from document-show",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "RemoveDocumentAsset"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-render",
+          "description": "Render a document and its figures into a durable HTML/Markdown/PDF deliverable",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Document identifier from document-list",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "pdf",
+              "description": "Also write a PDF when a headless browser is available",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher.",
+              "bool": true
+            },
+            {
+              "name": "title",
+              "description": "Replace the document title on the cover",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "byline",
+              "description": "A byline to print under the title",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "RenderDeliverable"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
           "name": "conformance",
           "description": "Report style targets and lexicon spans",
           "flags": [

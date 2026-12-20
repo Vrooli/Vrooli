@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -446,12 +446,147 @@
       "category": "documents"
     },
     {
+      "id": "prose_add_document_asset",
+      "path": "/vrooli.prose_studio.v1.prose.ProseStudioService/AddDocumentAsset",
+      "method": "POST",
+      "summary": "Attach or replace a supplemental figure (a chart or an image) on a document",
+      "description": "",
+      "category": "documents"
+    },
+    {
+      "id": "prose_remove_document_asset",
+      "path": "/vrooli.prose_studio.v1.prose.ProseStudioService/RemoveDocumentAsset",
+      "method": "POST",
+      "summary": "Remove a supplemental figure from a document",
+      "description": "",
+      "category": "documents"
+    },
+    {
+      "id": "prose_render_deliverable",
+      "path": "/vrooli.prose_studio.v1.prose.ProseStudioService/RenderDeliverable",
+      "method": "POST",
+      "summary": "Render a document and its figures into a durable HTML/Markdown/PDF deliverable",
+      "description": "",
+      "category": "documents"
+    },
+    {
       "id": "prose_conformance",
       "path": "/vrooli.prose_studio.v1.prose.ProseStudioService/Conformance",
       "method": "POST",
       "summary": "Report style targets and lexicon spans",
       "description": "",
       "category": "styles"
+    },
+    {
+      "id": "review_items",
+      "path": "/api/v1/review/items",
+      "method": "GET",
+      "summary": "List the copy waiting for review with its number and open findings",
+      "description": "Prose Studio's review ledger: every copy deliverable it owns, each version's number and who decided it, and what is still open. Read from the shared deliverable records.",
+      "category": "review",
+      "response": {
+        "type": "ReviewList",
+        "properties": {
+          "count": "integer",
+          "items": "array",
+          "owner": "string",
+          "trust": "object"
+        }
+      },
+      "examples": [
+        {
+          "name": "List review items",
+          "curl": "curl http://localhost:${API_PORT}/api/v1/review/items"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Read by the in-browser review surface, which cannot use a generated Connect client."
+      }
+    },
+    {
+      "id": "review_item",
+      "path": "/api/v1/review/items/{id}",
+      "method": "GET",
+      "summary": "Read one copy deliverable with its exact text and judgements",
+      "description": "One review item: the exact reader-facing copy, its parts, and every recorded verdict and critique.",
+      "category": "review",
+      "response": {
+        "type": "ReviewItem",
+        "properties": {
+          "copy": "string",
+          "deliverable_id": "string",
+          "number": "object",
+          "open": "array",
+          "version": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Read by the in-browser review surface."
+      }
+    },
+    {
+      "id": "review_verdict",
+      "path": "/api/v1/review/items/{id}/verdict",
+      "method": "POST",
+      "summary": "Record a verified operator verdict on one copy version",
+      "description": "Records the operator's rating, decision and words for one exact version through the shared deliverable-records writer.",
+      "category": "review",
+      "response": {
+        "type": "Verdict",
+        "properties": {
+          "decision": "string",
+          "deliverable_id": "string",
+          "version": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Posted by the in-browser review surface; the shared writer validates the verdict."
+      }
+    },
+    {
+      "id": "review_owners",
+      "path": "/api/v1/review/owners",
+      "method": "GET",
+      "summary": "List the improvable owners a process-level finding may name",
+      "description": "The declared improvable owners (skills, tools, scenarios, processes) a process-level finding names, so a verdict about the process routes to the owner's own home instead of the draft.",
+      "category": "review",
+      "response": {
+        "type": "ReviewOwners",
+        "properties": {
+          "owners": "array"
+        }
+      },
+      "examples": [
+        {
+          "name": "List owners",
+          "curl": "curl http://localhost:${API_PORT}/api/v1/review/owners"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Read by the in-browser review surface."
+      }
+    },
+    {
+      "id": "review_flag",
+      "path": "/api/v1/review/items/{id}/flag",
+      "method": "POST",
+      "summary": "Flag related drafts from a finding on one version",
+      "description": "Records a related-work flag: a finding on this version also concerns the named drafts' aspect. It carries no score; it opens work on the targets until each is independently assessed or dismissed.",
+      "category": "review",
+      "response": {
+        "type": "ReviewFlags",
+        "properties": {
+          "flags": "array"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Posted by the in-browser review surface; the shared writer validates the flag."
+      }
     },
     {
       "id": "studio_prepare_training",

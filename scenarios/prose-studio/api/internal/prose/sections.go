@@ -122,6 +122,12 @@ func sectionRetryDirective(candidates []Candidate, minWords int) string {
 			return "The previous attempt was rejected: it restated the preceding section instead of advancing past it. Most of what it said was already established. Write this section about what only it carries -- the next step, the consequence, the case the previous section does not cover -- and do not re-explain, re-introduce, or re-summarise any point the reader has already been given."
 		case strings.HasPrefix(candidate.Eligibility.Reason, "min_artifacts:"):
 			return "The previous attempt was rejected: it described the mechanism without ever showing it. Quote the specific commands, paths, or identifiers from the artifact list verbatim, in the sentences that explain what they do, rather than referring to them in general terms."
+		case strings.HasPrefix(candidate.Eligibility.Reason, "output_integrity:"):
+			return "The previous attempt was rejected: it contained output that is not prose -- a leaked placeholder or identifier, a bare number no source supplied, or a repeated line. Write the section again as connected prose: no standalone numbers or identifiers, no template tokens, no repeated sentences, and no invented figures."
+		case strings.HasPrefix(candidate.Eligibility.Reason, "banned_lexicon:"):
+			return "The previous attempt used a banned cliché. Rewrite it without the flagged word or any near-equivalent hype; name the concrete thing it stood in for instead."
+		case strings.HasPrefix(candidate.Eligibility.Reason, "demonstrative_openers:"):
+			return "The previous attempt opened too many sentences with This/That/These. Rewrite it: name the actual subject of each sentence instead of pointing at it (say 'the machine-checked proof', not 'this'), and vary the sentence openers."
 		}
 	}
 	return fmt.Sprintf("The previous attempt was rejected: it produced %d words against a floor of %d. Write a longer section by developing the point with a concrete example and its consequence, not by adding adjectives or restating the same sentence.", closestMiss(candidates), minWords)

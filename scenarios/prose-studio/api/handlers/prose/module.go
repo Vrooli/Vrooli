@@ -27,7 +27,7 @@ func Module(service *internal.Service) module.Module {
 	return module.Module{Name: "prose", Mount: func(r *mux.Router) {
 		path, connectHandler := connectv1.NewProseStudioServiceHandler(h)
 		r.PathPrefix(path).Handler(connectHandler)
-		for _, op := range []string{"registry", "styles", "profiles/resolve", "generate", "generate/application-document", "sessions/reroll", "sessions/action", "declarations/reindex", "declarations/validate", "documents", "documents/list", "documents/get", "documents/assemble", "documents/resume", "conformance"} {
+		for _, op := range []string{"registry", "styles", "profiles/resolve", "generate", "generate/application-document", "sessions/reroll", "sessions/action", "declarations/reindex", "declarations/validate", "documents", "documents/list", "documents/get", "documents/assemble", "documents/resume", "documents/assets/add", "documents/assets/remove", "documents/render", "conformance"} {
 			r.HandleFunc("/api/v1/prose/"+op, h.rest).Methods(http.MethodPost)
 		}
 	}, Endpoints: Endpoints}
@@ -251,6 +251,62 @@ func (h *handler) CreateDocument(ctx context.Context, req *connect.Request[v1.Cr
 	return connect.NewResponse(&response), nil
 }
 
+type addDocumentAssetInput struct {
+	DocumentID string         `json:"document_id"`
+	Asset      internal.Asset `json:"asset"`
+}
+
+func (h *handler) AddDocumentAsset(ctx context.Context, req *connect.Request[v1.AddDocumentAssetRequest]) (*connect.Response[v1.AddDocumentAssetResponse], error) {
+	var in addDocumentAssetInput
+	if err := decodeMessage(req.Msg, &in); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	out, err := h.service.AddDocumentAsset(ctx, in.DocumentID, in.Asset)
+	if err != nil {
+		return nil, connect.NewError(codeFor(err), err)
+	}
+	var response v1.AddDocumentAssetResponse
+	if err := encodeResponse(map[string]any{"document": out}, &response); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&response), nil
+}
+
+func (h *handler) RemoveDocumentAsset(ctx context.Context, req *connect.Request[v1.RemoveDocumentAssetRequest]) (*connect.Response[v1.RemoveDocumentAssetResponse], error) {
+	out, err := h.service.RemoveDocumentAsset(ctx, req.Msg.GetDocumentId(), req.Msg.GetAssetId())
+	if err != nil {
+		return nil, connect.NewError(codeFor(err), err)
+	}
+	var response v1.RemoveDocumentAssetResponse
+	if err := encodeResponse(map[string]any{"document": out}, &response); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&response), nil
+}
+
+type renderDeliverableInput struct {
+	ID            string `json:"id"`
+	PDF           bool   `json:"pdf"`
+	TitleOverride string `json:"title_override"`
+	Byline        string `json:"byline"`
+}
+
+func (h *handler) RenderDeliverable(ctx context.Context, req *connect.Request[v1.RenderDeliverableRequest]) (*connect.Response[v1.RenderDeliverableResponse], error) {
+	var in renderDeliverableInput
+	if err := decodeMessage(req.Msg, &in); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	out, err := h.service.RenderDeliverable(ctx, in.ID, internal.RenderOptions{PDF: in.PDF, TitleOverride: in.TitleOverride, Byline: in.Byline})
+	if err != nil {
+		return nil, connect.NewError(codeFor(err), err)
+	}
+	var response v1.RenderDeliverableResponse
+	if err := encodeResponse(map[string]any{"deliverable": out}, &response); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&response), nil
+}
+
 func (h *handler) AssembleDocument(ctx context.Context, req *connect.Request[v1.AssembleDocumentRequest]) (*connect.Response[v1.AssembleDocumentResponse], error) {
 	out, err := h.service.AssembleDocument(ctx, req.Msg.GetId())
 	if err != nil {
@@ -311,7 +367,7 @@ func encodeResponse(value any, message proto.Message) error {
 
 func (h *handler) rest(w http.ResponseWriter, r *http.Request) {
 	op := strings.TrimPrefix(r.URL.Path, "/api/v1/prose/")
-	op = map[string]string{"registry": "registry", "styles": "create_style", "profiles/resolve": "resolve_profile", "generate": "generate", "generate/application-document": "generate_application_document", "sessions/reroll": "reroll", "sessions/action": "session_action", "declarations/reindex": "reindex", "declarations/validate": "validate", "documents": "create_document", "documents/list": "list_documents", "documents/get": "get_document", "documents/assemble": "assemble", "documents/resume": "resume", "conformance": "conformance"}[op]
+	op = map[string]string{"registry": "registry", "styles": "create_style", "profiles/resolve": "resolve_profile", "generate": "generate", "generate/application-document": "generate_application_document", "sessions/reroll": "reroll", "sessions/action": "session_action", "declarations/reindex": "reindex", "declarations/validate": "validate", "documents": "create_document", "documents/list": "list_documents", "documents/get": "get_document", "documents/assemble": "assemble", "documents/resume": "resume", "documents/assets/add": "add_document_asset", "documents/assets/remove": "remove_document_asset", "documents/render": "render_deliverable", "conformance": "conformance"}[op]
 	var raw json.RawMessage
 	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
 		writeError(w, connect.CodeInvalidArgument, err)
@@ -501,6 +557,39 @@ func (h *handler) dispatch(ctx context.Context, op string, raw json.RawMessage) 
 			return nil, err
 		}
 		value = out
+	case "add_document_asset":
+		var in addDocumentAssetInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, err
+		}
+		out, err := h.service.AddDocumentAsset(ctx, in.DocumentID, in.Asset)
+		if err != nil {
+			return nil, err
+		}
+		value = out
+	case "remove_document_asset":
+		var in struct {
+			DocumentID string `json:"document_id"`
+			AssetID    string `json:"asset_id"`
+		}
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, err
+		}
+		out, err := h.service.RemoveDocumentAsset(ctx, in.DocumentID, in.AssetID)
+		if err != nil {
+			return nil, err
+		}
+		value = out
+	case "render_deliverable":
+		var in renderDeliverableInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, err
+		}
+		out, err := h.service.RenderDeliverable(ctx, in.ID, internal.RenderOptions{PDF: in.PDF, TitleOverride: in.TitleOverride, Byline: in.Byline})
+		if err != nil {
+			return nil, err
+		}
+		value = map[string]any{"deliverable": out}
 	default:
 		return nil, errors.New("unknown prose operation: " + op)
 	}
@@ -515,9 +604,11 @@ func codeFor(err error) connect.Code {
 		return connect.CodeFailedPrecondition
 	case errors.Is(err, internal.ErrDocumentBusy):
 		return connect.CodeAborted
+	case errors.Is(err, internal.ErrDocumentNotAssembled), errors.Is(err, internal.ErrDeliverablesUnavailable):
+		return connect.CodeFailedPrecondition
 	case errors.Is(err, internal.ErrDocumentExists):
 		return connect.CodeAlreadyExists
-	case errors.Is(err, internal.ErrDocumentNotFound):
+	case errors.Is(err, internal.ErrDocumentNotFound), errors.Is(err, internal.ErrAssetNotFound):
 		return connect.CodeNotFound
 	default:
 		return connect.CodeInvalidArgument
@@ -550,5 +641,8 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "prose_export_book_source", Path: connectv1.ProseStudioServiceExportBookSourceProcedure, Method: http.MethodPost, Summary: "Export committed document source as manuscript-source/v1", Category: "documents"},
 	{ID: "prose_assemble_document", Path: connectv1.ProseStudioServiceAssembleDocumentProcedure, Method: http.MethodPost, Summary: "Assemble committed sections to ordered text", Category: "documents"},
 	{ID: "prose_resume_document", Path: connectv1.ProseStudioServiceResumeDocumentProcedure, Method: http.MethodPost, Summary: "Resume a partially committed document", Category: "documents"},
+	{ID: "prose_add_document_asset", Path: connectv1.ProseStudioServiceAddDocumentAssetProcedure, Method: http.MethodPost, Summary: "Attach or replace a supplemental figure (a chart or an image) on a document", Category: "documents"},
+	{ID: "prose_remove_document_asset", Path: connectv1.ProseStudioServiceRemoveDocumentAssetProcedure, Method: http.MethodPost, Summary: "Remove a supplemental figure from a document", Category: "documents"},
+	{ID: "prose_render_deliverable", Path: connectv1.ProseStudioServiceRenderDeliverableProcedure, Method: http.MethodPost, Summary: "Render a document and its figures into a durable HTML/Markdown/PDF deliverable", Category: "documents"},
 	{ID: "prose_conformance", Path: connectv1.ProseStudioServiceConformanceProcedure, Method: http.MethodPost, Summary: "Report style targets and lexicon spans", Category: "styles"},
 }

@@ -171,6 +171,7 @@ func sectionRequestQuery(doc Document, planned OutlineSection, contextText strin
 	}
 	parts = append(parts,
 		"AUTHOR THIS SECTION NOW: return the complete, developed prose for this one section. Do not return a heading alone, a one-word answer, an outline, a summary, or commentary about the request. Preserve the section kind and intent above.",
+		"Write connected prose paragraphs. Do not output standalone numbers, identifiers, template tokens, or placeholders, and do not invent statistics, figures, dates, names, or quotations that the material above does not give. Keep concrete detail tied to what is supplied; where it is not supplied, write plainly without inventing it. Vary the sentence openers: name the subject instead of starting many sentences with This or That. Return only the prose.",
 		fmt.Sprintf("HARD SECTION LENGTH: write between %d and %d words; aim for approximately %d words. A section materially shorter than the floor is rejected.", minWords, maxWords, targetWords),
 	)
 	return strings.Join(parts, "\n\n")

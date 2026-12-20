@@ -59,6 +59,11 @@ func (s *Service) assembleDocument(ctx context.Context, documentID string) (Docu
 	provenance.SectionCount = len(structure)
 	provenance.WordCount = textmetrics.Analyze(doc.AssembledText, nil).WordCount
 	doc.Provenance = provenance
+	// Ground the assembled text against the caller's sources, so a long-form
+	// document is fact-checkable even though it does not run web research.
+	if len(doc.Artifacts) > 0 {
+		doc.Grounding = GroundDraft(doc.AssembledText, artifactCitations(doc.Artifacts))
+	}
 	profile, err := s.latestProfile(ctx, doc.ProfileKey)
 	if err != nil {
 		return Document{}, err

@@ -15,7 +15,7 @@
     },
     "selection_policy": "take_first",
     "gateway_role": "write.human",
-    "locality": "remote_only",
+    "locality": "local_first",
     "privacy_class": "INTERNAL",
     "budget": {
       "max_output_tokens": 1024,

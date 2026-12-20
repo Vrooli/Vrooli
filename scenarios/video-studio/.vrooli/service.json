@@ -134,6 +134,12 @@
       "startup_grace_period": 15000
     }
   },
+  "skills": {
+    "improve": {
+      "source": "skills/video-studio-improve/SKILL.md",
+      "programs": []
+    }
+  },
   "dependencies": {
     "resources": {},
     "scenarios": {

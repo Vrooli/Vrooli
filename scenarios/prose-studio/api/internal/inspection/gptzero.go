@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 )
 
 // GPTZero reports document-class probabilities, not fractions of the text.
@@ -22,6 +23,9 @@ func (g GPTZero) Detect(ctx context.Context, text string) DetectorResult {
 	result := DetectorResult{Name: g.Name(), Status: "unavailable", Detail: "GPTZERO_API_KEY is not configured. No text sent."}
 	if !g.Available() {
 		return result
+	}
+	if utf8.RuneCountInString(text) > 150000 {
+		return DetectorResult{Name: g.Name(), Status: "error", Detail: "GPTZero accepts at most 150,000 characters per request. No text was sent; shorten the document and retry."}
 	}
 	result.Status = "error"
 	result.Detail = "GPTZero request failed."

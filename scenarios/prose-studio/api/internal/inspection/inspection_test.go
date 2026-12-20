@@ -25,7 +25,7 @@ func TestResumeParseAndMatchAreExplicitlyHeuristic(t *testing.T) {
 		t.Fatalf("unexpected parse: %#v", parsed)
 	}
 	matched := MatchResume("Built Go services", "Go React engineering")
-	if matched.Score != 33 || len(matched.Matched) != 1 || len(matched.Missing) != 2 || len(matched.Limitations) == 0 {
+	if matched.Score != 50 || len(matched.Matched) != 1 || len(matched.Missing) != 1 || len(matched.Limitations) == 0 {
 		t.Fatalf("unexpected match: %#v", matched)
 	}
 }
@@ -49,13 +49,10 @@ func TestPangramRequestAndResult(t *testing.T) {
 				t.Fatalf("bad submit URL %s", r.URL)
 			}
 			b, _ := io.ReadAll(r.Body)
-			if !strings.Contains(string(b), `"public_dashboard_link":false`) || !strings.Contains(string(b), `"model":"pangram-4"`) {
+			if !strings.Contains(string(b), `"public_dashboard_link":false`) || strings.Contains(string(b), `"model"`) {
 				t.Fatalf("unexpected submit body: %s", b)
 			}
 			return &http.Response{StatusCode: 200, Status: "200 OK", Body: io.NopCloser(strings.NewReader(`{"task_id":"task-1"}`)), Header: make(http.Header)}, nil
-		}
-		if r.Method == http.MethodGet && r.URL.String() == pangramBaseURL+"/models" {
-			return &http.Response{StatusCode: 200, Status: "200 OK", Body: io.NopCloser(strings.NewReader(`{"models":["default","pangram-4"]}`)), Header: make(http.Header)}, nil
 		}
 		if r.Method != http.MethodGet || r.URL.String() != pangramBaseURL+"/task/task-1" {
 			t.Fatalf("bad poll request %#v", r)
@@ -63,7 +60,7 @@ func TestPangramRequestAndResult(t *testing.T) {
 		return &http.Response{StatusCode: 200, Status: "200 OK", Body: io.NopCloser(strings.NewReader(`{"stage":"STAGE_SUCCESS","headline":"AI Detected","fraction_ai":0.42,"fraction_ai_assisted":0.1}`)), Header: make(http.Header)}, nil
 	})}}
 	got := p.Detect(context.Background(), "sample")
-	if got.Status != "complete" || !strings.Contains(got.Detail, "42.0%") || requests != 3 {
+	if got.Status != "complete" || !strings.Contains(got.Detail, "42.0%") || requests != 2 {
 		t.Fatalf("unexpected result %#v", got)
 	}
 }

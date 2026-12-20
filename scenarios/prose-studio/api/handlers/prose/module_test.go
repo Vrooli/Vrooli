@@ -141,6 +141,37 @@ func TestCreateDocumentProtoPreservesBookBrief(t *testing.T) {
 	require.Equal(t, "Synthetic subtitle", in.Document.BookBrief.ProductionMetadata.Subtitle)
 }
 
+func TestDocumentAssetProtoRoundTripsChartAndImage(t *testing.T) {
+	doc := internal.Document{ID: "d", Title: "T", Assets: []internal.Asset{
+		{ID: "c", Kind: "chart", Caption: "cap", Chart: &internal.Chart{
+			Title: "chart", XLabel: "x", YLabel: "y",
+			Series: []internal.ChartSeries{{Label: "s", Points: []internal.ChartPoint{{Label: "a", Value: 1.5}}}},
+		}},
+		{ID: "i", Kind: "image", MediaType: "image/png", Content: []byte("bytes"), SHA256: "deadbeef"},
+	}}
+	var encoded v1.GetDocumentResponse
+	require.NoError(t, encodeResponse(map[string]any{"document": doc}, &encoded))
+	assets := encoded.GetDocument().GetAssets()
+	require.Len(t, assets, 2)
+	require.Equal(t, "chart", assets[0].GetKind())
+	require.Equal(t, 1.5, assets[0].GetChart().GetSeries()[0].GetPoints()[0].GetValue())
+	require.Equal(t, []byte("bytes"), assets[1].GetContent())
+}
+
+func TestAddDocumentAssetRequestDecodesChartSpec(t *testing.T) {
+	req := &v1.AddDocumentAssetRequest{DocumentId: "d", Asset: &v1.DocumentAsset{
+		Kind: "chart", Caption: "c",
+		Chart: &v1.DocumentChart{Title: "t", Series: []*v1.DocumentChartSeries{
+			{Label: "s", Points: []*v1.DocumentChartPoint{{Label: "a", Value: 2}}},
+		}},
+	}}
+	var in addDocumentAssetInput
+	require.NoError(t, decodeMessage(req, &in))
+	require.Equal(t, "d", in.DocumentID)
+	require.Equal(t, "chart", in.Asset.Kind)
+	require.Equal(t, 2.0, in.Asset.Chart.Series[0].Points[0].Value)
+}
+
 func TestGenerationProtoPreservesPromptAndLocalityEvidence(t *testing.T) {
 	promptHash := strings.Repeat("a", 64)
 	artifactDigest := strings.Repeat("b", 64)

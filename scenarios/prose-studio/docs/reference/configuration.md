@@ -9,6 +9,12 @@ running a binary by hand or when a scenario adds a new variable.
 
 ## Environment variables
 
+### Offline grammar engine
+
+Scenario setup downloads Harper CLI 3.4.0 from the [upstream release](https://github.com/Automattic/harper/releases/tag/v3.4.0), verifies its pinned SHA-256, and installs it under `${XDG_DATA_HOME:-~/.local/share}/prose-studio/harper/3.4.0/<platform>/`. The API launch adds that directory to its PATH, so the installation survives scenario restarts without a shell PATH change. Run `vrooli scenario setup prose-studio` to provision or repair it; setup logs report failures, and the scenario remains usable with grammar inspection unavailable. A separately installed `harper-cli` on the API PATH is a fallback when the managed copy is absent.
+
+The installer supports x86-64 and ARM64 Linux (musl binaries) and macOS. Installation needs HTTPS access to GitHub, curl, tar and SHA-256 tooling; checks themselves run locally without network access or cloud charges. A new host or service account must run setup with its own HOME/XDG_DATA_HOME, or receive a compatible installed artifact at the same location. Changing XDG_DATA_HOME between setup and launch changes the lookup location. Other platforms require a compatible `harper-cli` on PATH. The managed binary is host-specific and is not included in deployment bundles; provision it separately on deployed hosts. Harper checks English and can miss or misidentify issues.
+
 ### Required at runtime (set by the lifecycle)
 
 See the [canonical port allocation reference](../../../../docs/reference/port-allocation.md) for API and UI ranges and the full listener policy.

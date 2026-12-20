@@ -31,7 +31,48 @@ locally. Use the legacy private ephemeral API when persistence is inappropriate.
 
 [Writing desk operations](docs/guides/writing-desk.md) covers reusable
 situations, sources, inspection, documents, training and verification.
+[Local writing models](docs/guides/local-writing-models.md) covers the local
+human-voice lane, model rights and capacity fallbacks.
 The existing dashboard remains at `/overview`.
+
+## Review what Vrooli wrote
+
+Every copy Vrooli owns is a managed deliverable with one ledger, and the studio
+reviews it in one place. Open **Review** in the app (`/review`), or read the same
+records from an agent:
+
+```bash
+python3 scripts/copy_deliverables.py sync          # register the waiting Content Desk copy
+python3 scripts/review_ledger.py list --json        # each version's number, who decided it, what is open
+python3 scripts/review_ledger.py show <id> --json   # the exact text, its parts and its judgements
+python3 tools/assessment/assessment.py --runtime-home ~/.vrooli run   # score every waiting draft with the checks
+python3 tools/assessment/assessment.py --runtime-home ~/.vrooli worklist --json
+```
+
+The Review surface lists each draft with its number and what is still open,
+shows the exact reader-facing text and the thread of every reading of it (checks,
+AI critics and your verdicts, each marked by who gave it), and takes a rating, a
+decision, a note or a quoted passage in one message. It also lets you:
+
+- **Name a process owner.** Say "prose in general is weak" by routing the finding
+  to a skill, tool or scenario instead of the draft: pick an owner from
+  `scripts/review_ledger.py owners`, and the fix travels to that owner's home.
+- **Quote a passage.** Select words in the copy to attach them to the review as a
+  part finding, so a note is about the exact line, not the whole draft.
+- **Flag related drafts.** A finding on one draft often concerns others that
+  share a style or situation; flagging opens work on them for one aspect until
+  each is independently assessed. It carries no score.
+
+A rating you give is recorded once in `tools/deliverable-records`
+and read back by `tools/assessment`, which routes each open finding to the owner
+that can change it — so the same surface that lets you rate a draft also lets an
+agent improve it without you in the loop. The `prose-studio-improve` skill runs
+that loop.
+
+A finding on one draft can flag a related draft that shares a template, so it is
+reviewed too: `scripts/review_ledger.py flag --from <id> --aspect <aspect> --to
+<id>`. A flag opens work on the target and carries no score; it stays open until
+the target is independently assessed for that aspect or dismissed.
 
 ## Profile and document workflows
 

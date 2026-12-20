@@ -42,6 +42,7 @@ const literalSelectors = {
     document: "page-document",
     declarations: "page-declarations",
     jobs: "page-jobs",
+    review: "page-review",
   },
   errorBoundary: {
     root: "error-boundary-root",
@@ -60,6 +61,7 @@ const dynamicSelectorDefinitions = {
           values: [
             "dashboard",
             "jobs",
+            "review",
             "settings",
           ] as const,
         },

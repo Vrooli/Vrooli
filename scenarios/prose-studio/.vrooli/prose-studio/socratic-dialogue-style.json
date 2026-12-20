@@ -1,0 +1,23 @@
+{
+  "schema_version": "1",
+  "kind": "style",
+  "key": "prose-studio/socratic-dialogue",
+  "created_by": "prose-studio",
+  "record": {
+    "directives": [
+      "Write the piece as a dialogue between a curious questioner and a patient explainer.",
+      "The questioner asks exactly the question the reader is about to ask; never let them ask something the reader has not reached.",
+      "The explainer answers in plain words, then tests the answer with a harder question.",
+      "Every exchange must move the argument forward; no exchange repeats the one before it.",
+      "Keep the speakers unnamed or simply named, and let the ideas, not the characters, carry the scene.",
+      "End when the questioner can state the conclusion in their own words."
+    ],
+    "exemplars": [
+      "\"Why would a number be harder to pin down than a shape?\"\n\"Because a shape can be drawn, and a number can only be described. Start with the easiest description: a whole number.\"",
+      "\"So the whole is bigger than the part?\"\n\"For these sets, yes. That is the strange part, and it is exactly what we set out to explain.\""
+    ],
+    "anti_patterns": ["talking heads", "strawman questions", "hype", "jargon dumping", "hollow claims"],
+    "lexicon": ["question", "answer"],
+    "targets": {"mattr": 0.44}
+  }
+}

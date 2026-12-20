@@ -1,5 +1,6 @@
 import {
   BriefcaseBusiness,
+  FileCheck2,
   Home,
   Settings,
 } from "lucide-react";
@@ -16,6 +17,7 @@ export interface NavItem {
   key:
     | "dashboard"
     | "jobs"
+    | "review"
     | "settings";
   /** Router path. */
   path: string;
@@ -28,6 +30,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "dashboard", path: "/", end: true, labelKey: strings.layout.nav.dashboard },
   { key: "jobs", path: "/jobs", labelKey: strings.layout.nav.jobs },
+  { key: "review", path: "/review", labelKey: strings.layout.nav.review },
   { key: "settings", path: "/settings", labelKey: strings.layout.nav.settings },
 ];
 
@@ -36,6 +39,8 @@ export function iconForItem(item: NavItem) {
   switch (item.key) {
     case "jobs":
       return <BriefcaseBusiness aria-hidden className={iconClass} />;
+    case "review":
+      return <FileCheck2 aria-hidden className={iconClass} />;
     case "settings":
       return <Settings aria-hidden className={iconClass} />;
     case "dashboard":

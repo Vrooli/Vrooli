@@ -281,6 +281,25 @@ Review the numbered examples of repeated lines, template remnants and vague
 wording. English phrase groups live in `api/internal/inspection/review.json`.
 Each group shows up to four examples.
 
+The local review also attempts an English spelling check using the host's
+`aspell` and `en_US` dictionary. It identifies up to 20 distinct words with
+their first line; names, abbreviations, and technical terms may be valid even
+when absent from the dictionary. If the executable or dictionary is missing,
+the review explicitly reports that spelling was unavailable. This is not a
+grammar checker, and a clean spelling result does not establish correctness.
+
+Inspection also attempts a separate local English grammar and style check using
+`harper-cli` on the server PATH. It sends reader text to the local process via
+standard input, shows up to 20 suggestions with line numbers, and reports
+when the checker cannot run. Install the free [Harper CLI](https://github.com/Automattic/harper)
+on the host to enable it; it is not bundled with Prose Studio. Suggestions may
+be wrong, and a clean result does not guarantee correct grammar.
+For résumés, recognizable date ranges inside an Experience section can also
+surface possible gaps of at least six months. Dates and section headings may
+be missed or misread; a gap is not necessarily a problem, and this check does
+not know the person's complete history. Résumé and cover-letter figures are
+flagged for evidence review rather than verified automatically.
+
 For an external comparison, select each destination and choose **Send to
 selected detectors**. Each receives the full reader text and may charge for
 the scan. Approval resets after each request and when the draft changes.
@@ -595,6 +614,10 @@ A login page can pass a 200 check.
 I’d start with the second version for developers writing a probe. Its numbered questions can go straight into a code review. Test the longer opening for incident retrospectives. Compare detail opens per impression where available, then check saves per impression over equal windows. Both predictions need audience data.
 
 The prose-studio skill owns the shared opening library. The situation sources link to the original references. For a filmed launch, hand the selected script and genuine captures to the launch-video skill. The post and script tools do not publish, create a directory site or render a film.
+
+### Local human-voice writing
+
+The default **Human voice** role (`write.human`) uses a local-first profile. On a host with capacity, it prefers the measured stronger local writer (Gemma 4 12B through `write.default`), then keeps the specialized AMKemma 3.3 Write local fallback, and finally walks its ordered hosted fallbacks. Run `prose-studio write models --json` or inspect the run's `steps`/receipt to see the exact provider and model that served a draft. See [Local writing models](local-writing-models.md) for model rights, capacity, review evidence and fallback details.
 
 ### Optional personal experiments
 

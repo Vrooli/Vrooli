@@ -23,13 +23,17 @@ type Document struct {
 	Artifacts             []string `json:"artifacts,omitempty"`
 	OutlineProfileVersion string   `json:"outline_profile_version,omitempty"`
 	// SectionCount overrides the profile's composition policy for this document.
-	SectionCount          int       `json:"section_count,omitempty"`
-	SectionProfileVersion string    `json:"section_profile_version,omitempty"`
-	SectionIDs            []string  `json:"section_ids"`
-	Status                string    `json:"status"`
-	AssembledText         string    `json:"assembled_text,omitempty"`
-	Coherence             any       `json:"coherence,omitempty"`
-	Sections              []Section `json:"sections,omitempty"`
+	SectionCount          int      `json:"section_count,omitempty"`
+	SectionProfileVersion string   `json:"section_profile_version,omitempty"`
+	SectionIDs            []string `json:"section_ids"`
+	Status                string   `json:"status"`
+	AssembledText         string   `json:"assembled_text,omitempty"`
+	// Grounding is per-sentence support for the assembled text against the
+	// document's supplied artifacts. It is present only when the caller gave a
+	// source to check against; documents do not run web research.
+	Grounding []GroundingFinding `json:"grounding,omitempty"`
+	Coherence any                `json:"coherence,omitempty"`
+	Sections  []Section          `json:"sections,omitempty"`
 	// CreatedAt exists so a reader can ask for the most recent documents without
 	// already knowing an identifier nobody told them.
 	CreatedAt time.Time `json:"created_at,omitempty"`
@@ -38,6 +42,49 @@ type Document struct {
 	// visible in a single round's accounting; a caller reading a standalone
 	// generate call's cost was reading a different request entirely.
 	Provenance DocumentProvenance `json:"document_provenance,omitempty"`
+	// Assets are the supplemental figures the document carries. A document is
+	// text and presentation, not text alone, and it owns its figures so a
+	// re-render reproduces them instead of asking the caller to hand them back.
+	Assets []Asset `json:"assets,omitempty"`
+}
+
+// Asset is one supplemental figure a document carries. A chart is drawn from
+// data (Chart); an image carries its bytes (Content). The two are separate
+// payloads because they are separate truths: the same numbers always draw the
+// same chart on any renderer, while an image is opaque bytes someone supplied.
+type Asset struct {
+	// ID is stable within a document. Adding an asset that repeats an ID
+	// replaces the earlier one, so a corrected chart does not accumulate.
+	ID string `json:"id"`
+	// Kind selects the payload: "chart" reads Chart, "image" reads Content.
+	Kind      string `json:"kind"`
+	Caption   string `json:"caption,omitempty"`
+	Alt       string `json:"alt,omitempty"`
+	Source    string `json:"source,omitempty"`
+	Chart     *Chart `json:"chart,omitempty"`
+	Content   []byte `json:"content,omitempty"`
+	MediaType string `json:"media_type,omitempty"`
+	SHA256    string `json:"sha256,omitempty"`
+}
+
+// Chart is a chart spec: a title and one or more labelled series. It is
+// deliberately data, not drawing, so the same numbers always draw the same
+// figure and any renderer can reproduce it.
+type Chart struct {
+	Title  string        `json:"title,omitempty"`
+	XLabel string        `json:"x_label,omitempty"`
+	YLabel string        `json:"y_label,omitempty"`
+	Series []ChartSeries `json:"series,omitempty"`
+}
+
+type ChartSeries struct {
+	Label  string       `json:"label"`
+	Points []ChartPoint `json:"points,omitempty"`
+}
+
+type ChartPoint struct {
+	Label string  `json:"label"`
+	Value float64 `json:"value"`
 }
 
 // DocumentSummary is the listing shape: enough to choose which document to
@@ -52,6 +99,9 @@ type DocumentSummary struct {
 	TotalCostMicros int64     `json:"total_cost_micros"`
 	CreatedAt       time.Time `json:"created_at,omitempty"`
 	Coherent        bool      `json:"coherent"`
+	// AssetCount is how many supplemental figures the document carries, so a
+	// listing shows a document with presentation, not text alone.
+	AssetCount int `json:"asset_count,omitempty"`
 }
 
 // DocumentProvenance aggregates what an assembled document actually consumed.

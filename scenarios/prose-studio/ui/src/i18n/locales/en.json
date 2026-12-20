@@ -53,6 +53,7 @@
     "nav": {
       "dashboard": "Dashboard",
       "jobs": "Job readiness",
+      "review": "Review",
       "settings": "Settings"
     },
     "sidebarLabel": "Primary navigation"
@@ -151,6 +152,9 @@
     "restorePosting": "Restore saved posting",
     "jobDescription": "Job description",
     "compareWithJob": "Compare with job",
+    "comparingResume": "Comparing résumé with job description…",
+    "recognizedJobSkillsMentioned": "Recognized job skills mentioned in the résumé:",
+    "noRecognizedJobSkills": "No recognized skills found in the job description.",
     "parseResumeText": "Parse resume text",
     "extractPlainTextFirstTheseChecksUse": "Extract plain text first. These checks use section labels and keyword overlap; they are not a commercial ATS score.",
     "resumeParsingAndJobMatch": "Resume parsing and job match",
@@ -159,6 +163,13 @@
     "noLocalReviewNotes": "No local review notes.",
     "reviewNotes": "Review notes",
     "words": "words ·",
+    "inspectionAvailable": "Available analysis",
+    "inspectionLocalDescription": "Inspect the reader view for word count, readability and review notes. Local signals are heuristic and do not determine authorship.",
+    "inspectionDetectorDescription": "For AI detection, first inspect the text to find configured external detectors. Then select an available detector and send the text for a separate scan. Each scan requires a new selection.",
+    "inspectionResumeDescription": "Resume parsing and job comparison are available below.",
+    "inspectionNoProviders": "No external detectors are configured for this inspection.",
+    "checkScanResult": "Check scan result",
+    "checkingScanResult": "Checking scan result…",
     "externalChecks": "Choose external detectors for this scan",
     "sendThisTextToConfiguredExternalDetectors": "Each selected provider receives the full text shown above and may charge for the scan. Leave all unchecked to keep the review local.",
     "providerUnavailable": "Unavailable · check server configuration",

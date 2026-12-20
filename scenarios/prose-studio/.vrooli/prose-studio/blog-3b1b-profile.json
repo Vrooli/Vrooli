@@ -1,0 +1,60 @@
+{
+  "schema_version": "1",
+  "kind": "profile",
+  "key": "prose-studio/blog-3b1b",
+  "created_by": "prose-studio",
+  "record": {
+    "style_refs": [
+      "prose-studio/three-blue-one-brown"
+    ],
+    "sampler": {
+      "kind": "direct",
+      "k": 1,
+      "temperature_stance": "ignored",
+      "max_output_tokens": 1024
+    },
+    "selection_policy": "take_first",
+    "gateway_role": "write.default",
+    "locality": "quality_first",
+    "privacy_class": "INTERNAL",
+    "budget": {
+      "max_output_tokens": 1024,
+      "max_session_cost_micros": 2000000
+    },
+    "context_policy": {
+      "full_text_token_budget": 4096,
+      "summarize_beyond": 4096,
+      "always_full_previous": true
+    },
+    "constraints": {
+      "required_format": "essay",
+      "max_demonstrative_opener_rate": 0.3,
+      "banned_lexicon": [
+        "cornerstone",
+        "game-changer",
+        "blueprint",
+        "synergy",
+        "delve",
+        "tapestry",
+        "testament",
+        "unlock",
+        "revolutionary"
+      ],
+      "max_words": 2400
+    },
+    "coherence_thresholds": {
+      "max_cross_section_repetition": 0.55,
+      "max_style_drift": 0.4,
+      "max_semantic_section_repetition": 0.86
+    },
+    "composition": {
+      "target_section_words": 300,
+      "min_sections": 4,
+      "max_sections": 7,
+      "section_word_tolerance": 0.35,
+      "section_format": "rich_prose",
+      "max_repair_rounds": 2,
+      "min_section_novelty": 0.4
+    }
+  }
+}

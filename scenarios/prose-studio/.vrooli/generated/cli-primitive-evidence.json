@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "prose-studio",
   "generator": "v1.0.0",
-  "manifest_hash": "08772cd56949dbf99f3a2fab236305227eb68831b9dfeb80a7d9e63a349f3b70",
+  "manifest_hash": "81c6a075e080612cb52d9315809b34e0429753b9ad1bdcb8efb4fa1cfd69ba69",
   "commands": [
     {
       "path": "prose conformance",
@@ -39,6 +39,22 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "prose document-asset-add",
+      "group": "prose",
+      "command": "document-asset-add",
+      "binding": "ProseStudioService.AddDocumentAsset",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "prose document-asset-remove",
+      "group": "prose",
+      "command": "document-asset-remove",
+      "binding": "ProseStudioService.RemoveDocumentAsset",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "prose document-create",
       "group": "prose",
       "command": "document-create",
@@ -59,6 +75,14 @@
       "group": "prose",
       "command": "document-list",
       "binding": "ProseStudioService.ListDocuments",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "prose document-render",
+      "group": "prose",
+      "command": "document-render",
+      "binding": "ProseStudioService.RenderDeliverable",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },

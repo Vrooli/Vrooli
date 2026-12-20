@@ -78,11 +78,16 @@ type Constraints struct {
 	// MaxCodePoints is a caller-supplied Unicode code-point ceiling. It is a
 	// generic output bound, not a platform character-count guarantee; platforms
 	// may count URLs, grapheme clusters, or media differently.
-	MaxCodePoints  int      `json:"max_code_points,omitempty"`
-	MinGrade       float64  `json:"min_grade,omitempty"`
-	MaxGrade       float64  `json:"max_grade,omitempty"`
-	BannedLexicon  []string `json:"banned_lexicon,omitempty"`
-	RequiredFormat string   `json:"required_format,omitempty"`
+	MaxCodePoints int     `json:"max_code_points,omitempty"`
+	MinGrade      float64 `json:"min_grade,omitempty"`
+	MaxGrade      float64 `json:"max_grade,omitempty"`
+	// MaxDemonstrativeOpenerRate bounds the share of sentences that begin with a
+	// demonstrative (This/That/These/Those). It targets a specific slop tic -- a
+	// run of "This ... This ... This ..." sentences that name nothing -- which
+	// length, grade and novelty checks all pass. Zero disables it.
+	MaxDemonstrativeOpenerRate float64  `json:"max_demonstrative_opener_rate,omitempty"`
+	BannedLexicon              []string `json:"banned_lexicon,omitempty"`
+	RequiredFormat             string   `json:"required_format,omitempty"`
 	// RequireArtifacts refuses generation when the caller supplies no source
 	// artifacts. Prose Studio cannot verify caller approval. MinArtifacts
 	// controls how many supplied facts a candidate must quote when a

@@ -14,6 +14,7 @@ export type InspectionDetector = {
   status: string;
   summary?: string;
   detail?: string;
+  taskId?: string;
 };
 export type InspectionResult = {
   readerText: string;
@@ -64,6 +65,8 @@ export const inspectionApi = {
     post<ResumeParse>("/api/v1/inspection/resume/parse", { text }),
   matchResume: (resume: string, job: string) =>
     post<ResumeMatch>("/api/v1/inspection/resume/match", { resume, job }),
+  checkPangramTask: (taskId: string) =>
+    post<InspectionDetector>("/api/v1/inspection/pangram/task", { taskId }),
 };
 
 export type ReaderDocument = {

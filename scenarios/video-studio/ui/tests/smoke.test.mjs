@@ -21,3 +21,14 @@ test("UI server refuses to start without lifecycle ports", () => {
   assert.match(serverSource, /\/api\/v1\//);
   assert.match(serverSource, /\/kits\//);
 });
+
+test("built UI bundle includes the review desk controls, evidence and inputs panel", () => {
+  const assetsDir = path.join(uiDir, "dist", "assets");
+  const bundle = fs.readdirSync(assetsDir).filter((name) => name.endsWith(".js")).map((name) => fs.readFileSync(path.join(assetsDir, name), "utf8")).join("\n");
+  assert.match(bundle, /What went into this version/);
+  assert.match(bundle, /Mark in/);
+  assert.match(bundle, /Verdict/);
+  assert.match(bundle, /video-markup/);
+  assert.match(bundle, /Attached to this feedback|attached to this feedback/);
+  assert.match(bundle, /Send feedback/);
+});

@@ -31,7 +31,7 @@ type localModel struct {
 // Look up current models only for display, never to select or dispatch inference.
 var modelRoles = []writingRole{
 	{ID: "write.default", Label: "Default writing", Description: "General drafting, revision and long-form scripts."},
-	{ID: "write.human", Label: "Human voice", Description: "Natural phrasing and tone. A personal voice is selected separately."},
+	{ID: "write.human", Label: "Human voice", Description: "Natural phrasing and tone. On a local-first host, prefers the measured stronger installed local writer when capacity fits, then Prose or hosted prose. A personal voice is selected separately."},
 	{ID: "write.diverse", Label: "Style exploration", Description: "Explore different approaches to the same brief."},
 	{ID: "write.cadence", Label: "Cadence-9B · noncommercial only", Description: "Local personal experiments only. Cadence-9B by abhisheke203 (CC BY-NC 4.0). Exclude client work, marketing and monetized projects."},
 }

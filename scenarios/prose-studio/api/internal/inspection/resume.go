@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 )
 
 //go:embed resume.json
@@ -147,20 +146,37 @@ type MatchEvidence struct {
 }
 
 func MatchResume(resume, job string) Match {
-	stop := map[string]bool{}
-	for _, w := range lexicon.Ignore {
-		stop[w] = true
+	// Only compare terms from the maintained vocabulary. Arbitrary job prose is
+	// not a reliable source of requirements and produces misleading scores.
+	skills := make(map[string]bool, len(lexicon.Skills))
+	for _, skill := range lexicon.Skills {
+		skills[skill] = true
+	}
+	matchTokens := func(text string) []string {
+		var result []string
+		for _, raw := range skillToken.FindAllString(text, -1) {
+			word := strings.ToLower(raw)
+			// Lowercase "go" is commonly a verb, not the programming language.
+			if word == "go" && raw == "go" {
+				continue
+			}
+			if canonical := lexicon.Aliases[word]; canonical != "" {
+				word = canonical
+			}
+			if skills[word] {
+				result = append(result, word)
+			}
+		}
+		return result
 	}
 	targets := map[string]bool{}
-	for _, w := range tokens(job) {
-		if (utf8.RuneCountInString(w) > 2 || w == "go" || w == "c#") && !stop[w] {
-			targets[w] = false
-		}
+	for _, w := range matchTokens(job) {
+		targets[w] = false
 	}
-	m := Match{Matched: []string{}, Missing: []string{}, Evidence: []MatchEvidence{}, Limitations: []string{"Keyword overlap is not an ATS score or prediction of hiring outcomes.", "Matches show words in the extracted text. Check the lines for proof of the requested experience."}}
+	m := Match{Matched: []string{}, Missing: []string{}, Evidence: []MatchEvidence{}, Limitations: []string{"The score is the share of recognized skills in the job text also mentioned in the resume; it is not an ATS score or prediction of hiring outcomes.", "Only skills in the built-in vocabulary and their aliases are compared; other requirements may be missed. Lowercase 'go' is ignored because it may be a verb.", "Mentions can be ambiguous or negated and do not establish experience or proficiency. Check the evidence lines."}}
 	for i, line := range strings.Split(resume, "\n") {
 		var matched []string
-		for _, w := range tokens(line) {
+		for _, w := range matchTokens(line) {
 			if found, wanted := targets[w]; wanted && !found {
 				targets[w] = true
 				matched = append(matched, w)
@@ -181,7 +197,7 @@ func MatchResume(resume, job string) Match {
 	if len(targets) > 0 {
 		m.Score = len(m.Matched) * 100 / len(targets)
 	} else {
-		m.Limitations = append(m.Limitations, "No specific terms were found in the job description.")
+		m.Limitations = append(m.Limitations, "No recognized skills were found in the job description; the zero score does not indicate a lack of fit.")
 	}
 	return m
 }

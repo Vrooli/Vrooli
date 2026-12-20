@@ -1,9 +1,10 @@
 import { renderWithProviders } from "../../test-utils";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "../../i18n";
 import en from "../../i18n/locales/en.json";
 import { Inspection } from "./index";
+import { JobComparison, useJobComparison } from "./jobComparison";
 
 beforeEach(async () => {
   requestPaths.length = 0;
@@ -95,6 +96,9 @@ describe("Inspection", () => {
     });
     renderWithProviders(<Inspection text="Draft text" situation="email" />);
 
+    expect(screen.getByText(en.workspace.inspectionAvailable)).toBeVisible();
+    expect(screen.getByText(en.workspace.sendThisTextToConfiguredExternalDetectors)).toBeVisible();
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByLabelText(en.workspace.readerView)).toHaveTextContent(
       "Draft text",
     );
@@ -129,6 +133,15 @@ describe("Inspection", () => {
     expect(screen.getByText(/local-signals/)).toBeInTheDocument();
   });
 
+  it("explains when no external detectors are configured", async () => {
+    mockFetch(() => ({ ...analyzeResult, providers: [] }));
+    renderWithProviders(<Inspection text="Draft text" situation="email" />);
+    fireEvent.click(screen.getByRole("button", { name: en.workspace.inspectRecipient }));
+    expect(await screen.findByText(en.workspace.inspectionNoProviders)).toBeVisible();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByText(en.workspace.reviewNotes)).toBeVisible();
+  });
+
   it("parses resume signals and matches keywords against a job description", async () => {
     mockFetch((path) => {
       if (path.endsWith("/resume/parse")) {
@@ -151,7 +164,6 @@ describe("Inspection", () => {
         situation="resume"
       />,
     );
-    fireEvent.click(screen.getByText(en.workspace.resumeParsingAndJobMatch));
     const parseButton = screen.getByRole("button", {
       name: en.workspace.parseResumeText,
     });
@@ -184,6 +196,7 @@ describe("Inspection", () => {
     expect(matchButton).toBeEnabled();
     fireEvent.click(matchButton);
     expect(await screen.findByText(/50%/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${en.workspace.recognizedJobSkillsMentioned} 50%`))).toBeVisible();
     expect(
       screen.getByText(
         (content, element) =>
@@ -216,7 +229,6 @@ describe("Inspection", () => {
       "Unavailable: analyze",
     );
 
-    fireEvent.click(screen.getByText(en.workspace.resumeParsingAndJobMatch));
     fireEvent.click(
       screen.getByRole("button", { name: en.workspace.parseResumeText }),
     );
@@ -257,6 +269,132 @@ describe("Inspection", () => {
       }),
     ).toBeDisabled();
   });
+});
+
+it("debounces edits, ignores stale responses, and automatically parses resumes without external consent", async () => {
+  vi.useFakeTimers();
+  const pending: { text: string; path: string; resolve: (response: Response) => void }[] = [];
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const path = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+    if (path.includes("/analyze")) {
+      expect(body.consentExternal).toBe(false);
+      expect(body.detectors).toEqual([]);
+    }
+    return new Promise<Response>((resolve) => pending.push({ text: String(body.text), path, resolve }));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  try {
+    const { rerender, unmount } = renderWithProviders(<Inspection text="First" situation="resume" />);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(pending).toHaveLength(2);
+    rerender(<Inspection text="Intermediate" situation="resume" />);
+    act(() => { vi.advanceTimersByTime(200); });
+    rerender(<Inspection text="Final" situation="resume" />);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(pending.map((p) => p.text)).toEqual(["First", "First", "Final", "Final"]);
+    await act(async () => {
+      for (const request of pending.filter((p) => p.text === "Final"))
+        request.resolve(Response.json(request.path.includes("/parse") ? { ...parsedResume, name: "Final Person" } : { ...analyzeResult, wordCount: 42 }));
+      await Promise.resolve();
+    });
+    expect(screen.getByText(/Final Person/)).toBeVisible();
+    expect(screen.getByText(/42 words/)).toBeVisible();
+    await act(async () => {
+      for (const request of pending.filter((p) => p.text === "First"))
+        request.resolve(Response.json(request.path.includes("/parse") ? parsedResume : analyzeResult));
+      await Promise.resolve();
+    });
+    expect(screen.getByText(/Final Person/)).toBeVisible();
+    expect(screen.getByText(/42 words/)).toBeVisible();
+    unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("checks a pending Pangram task without sending text and preserves the task on errors and success", async () => {
+  let attempts = 0;
+  const fetchMock = mockFetch((path, body) => {
+    if (path.endsWith("/pangram/task")) {
+      expect(body).toEqual({ taskId: "task-123" });
+      if (++attempts === 1) return new Error("Lookup unavailable");
+      return { name: "pangram", status: "complete", summary: "Scan complete" };
+    }
+    return { ...analyzeResult, detectors: [{ name: "pangram", status: "pending", taskId: "task-123" }] };
+  });
+  renderWithProviders(<Inspection text="Private draft" situation="email" />);
+  fireEvent.click(await screen.findByRole("button", { name: /Check scan result/ }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Lookup unavailable");
+  expect(screen.getByText(/task-123/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Check scan result/ }));
+  expect(await screen.findByText(/Scan complete/)).toBeVisible();
+  expect(screen.getByText(/task-123/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Check scan result/ })).toBeNull();
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
+it("allows retry when a Pangram task reports an error", async () => {
+  mockFetch((path) => path.endsWith("/pangram/task")
+    ? { name: "pangram", status: "complete", summary: "Recovered" }
+    : { ...analyzeResult, detectors: [{ name: "pangram", status: "error", taskId: "task-123" }] });
+  renderWithProviders(<Inspection text="Draft" situation="email" />);
+  fireEvent.click(await screen.findByRole("button", { name: /Check scan result/ }));
+  expect(await screen.findByText("Recovered")).toBeVisible();
+});
+
+it("automatically compares a supplied job and ignores results from older edits", async () => {
+  vi.useFakeTimers();
+  const pending: { job: string; resolve: (response: Response) => void }[] = [];
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+    if (path.includes("/resume/match"))
+      return new Promise<Response>((resolve) => pending.push({ job: String(body.job), resolve }));
+    if (path.includes("/analyze")) {
+      expect(body.consentExternal).toBe(false);
+      expect(body.detectors).toEqual([]);
+      return Promise.resolve(Response.json(analyzeResult));
+    }
+    return Promise.resolve(Response.json(parsedResume));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  function Review() {
+    const job = useJobComparison({ id: "job-1", title: "Engineer", company: "Acme", description: "Go" } as Parameters<typeof useJobComparison>[0]);
+    return <JobComparison.Provider value={job}><Inspection text="Go developer" situation="resume" /></JobComparison.Provider>;
+  }
+  try {
+    const { unmount } = renderWithProviders(<Review />);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(pending.map((p) => p.job)).toEqual(["Go"]);
+    fireEvent.change(screen.getByLabelText(en.workspace.jobDescription), { target: { value: "React" } });
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(pending.map((p) => p.job)).toEqual(["Go", "React"]);
+    const match = (score: number) => Response.json({ score, matched: ["react"], missing: [], limitations: [] });
+    await act(async () => { pending[1]?.resolve(match(75)); });
+    expect(screen.getByText(/75%/)).toBeVisible();
+    await act(async () => { pending[0]?.resolve(match(25)); });
+    expect(screen.queryByText(/25%/)).toBeNull();
+    expect(screen.getByText(/75%/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText(en.workspace.jobDescription), { target: { value: "" } });
+    expect(screen.queryByText(/75%/)).toBeNull();
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(pending).toHaveLength(2);
+    unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("shows an unknown score when no job skills are recognized", async () => {
+  mockFetch((path) => path.endsWith("/resume/match")
+    ? { score: 0, matched: [], missing: [], limitations: [] }
+    : path.endsWith("/resume/parse") ? parsedResume : analyzeResult);
+  renderWithProviders(<Inspection text="A resume" situation="resume" />);
+  fireEvent.change(screen.getByLabelText(en.workspace.jobDescription), { target: { value: "A vague role" } });
+  expect(await screen.findByText(new RegExp(`${en.workspace.recognizedJobSkillsMentioned} unknown`))).toBeVisible();
+  expect(screen.getByText(en.workspace.noRecognizedJobSkills)).toBeVisible();
+  expect(screen.queryByRole("heading", { name: /recognized job skills.*0%/i })).toBeNull();
 });
 
 it("reviews a local file without replacing the original draft or transferring detector consent", async () => {

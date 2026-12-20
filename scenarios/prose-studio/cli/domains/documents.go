@@ -372,11 +372,19 @@ func (report documentReport) print(w io.Writer) error {
 		var match struct {
 			Score            int
 			Matched, Missing []string
+			Limitations      []string
 		}
 		if err := json.Unmarshal(report.Match, &match); err != nil {
 			return err
 		}
-		fmt.Fprintf(w, "Keyword overlap %d%% · matched %q · missing %q\n", match.Score, match.Matched, match.Missing)
+		if len(match.Matched)+len(match.Missing) == 0 {
+			fmt.Fprintln(w, "Recognized skills: none found in the job description; fit is unknown.")
+		} else {
+			fmt.Fprintf(w, "Recognized job skills mentioned %d%% · mentioned %q · not found %q\n", match.Score, match.Matched, match.Missing)
+		}
+		for _, note := range match.Limitations {
+			fmt.Fprintln(w, note)
+		}
 	}
 	return nil
 }

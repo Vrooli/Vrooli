@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -90,6 +91,67 @@ func splitClaimSentences(text string) []string {
 	return sentences
 }
 
+var (
+	integrityPlaceholder = regexp.MustCompile(`(?i)\{\{[^{}]{0,80}\}\}|<\|[^|]{0,40}\|>|\[\[[^\[\]]{0,80}\]\]|__[A-Z0-9_]{3,}__|\bTODO\b|\bFIXME\b|\blorem ipsum\b|\[(?:redacted|placeholder|insert|your|tbd|company|topic|link|url|here)[^\]\n]{0,48}\]`)
+	integritySentence    = regexp.MustCompile(`[.!?]+(?:\s+|$)|\n+`)
+	integrityDigits      = regexp.MustCompile(`^\d{7,}$`)
+	demonstrativeWord    = regexp.MustCompile(`[A-Za-z]+`)
+)
+
+// demonstrativeOpenerRate is the share of sentences whose first word is a bare
+// demonstrative (This/That/These/Those). A few are fine; a run of them is the
+// "This ... This ..." tic that reads machine-written.
+func demonstrativeOpenerRate(text string) float64 {
+	total, demonstrative := 0, 0
+	for _, sentence := range integritySentence.Split(text, -1) {
+		if strings.TrimSpace(sentence) == "" {
+			continue
+		}
+		first := strings.ToLower(demonstrativeWord.FindString(sentence))
+		if first == "" {
+			continue
+		}
+		total++
+		switch first {
+		case "this", "that", "these", "those":
+			demonstrative++
+		}
+	}
+	if total == 0 {
+		return 0
+	}
+	return float64(demonstrative) / float64(total)
+}
+
+// outputIntegrityProblem names the first output-hygiene fault in a candidate: a
+// leaked placeholder or control token, a standalone long digit run the context
+// never supplied (the "134209568." class), or a line repeated so often it is a
+// degenerate loop. It is a floor on every generation, not a style opinion: it
+// refuses text a reader would instantly distrust, whatever the profile asked
+// for.
+func outputIntegrityProblem(text string, artifacts []string) string {
+	if match := integrityPlaceholder.FindString(text); match != "" {
+		return "placeholder:" + strings.TrimSpace(match)
+	}
+	allowed := map[string]bool{}
+	for _, artifact := range artifacts {
+		for _, digits := range integrityDigits.FindAllString(strings.TrimRight(artifact, ".!? "), -1) {
+			allowed[digits] = true
+		}
+	}
+	for _, sentence := range integritySentence.Split(text, -1) {
+		trimmed := strings.TrimRight(strings.TrimSpace(sentence), ".!? ")
+		if integrityDigits.MatchString(trimmed) && !allowed[trimmed] {
+			return "unsupplied_number:" + trimmed
+		}
+	}
+	// Intra-text repetition is left to the profile's novelty and coherence
+	// measures, which are scoped to prose. A blunt repeated-line test here
+	// rejected bound structured output (an outline's repeated shape) as if it
+	// were a degenerate loop.
+	return ""
+}
+
 // gate evaluates the deterministic constraints.
 func gate(measurement any, c Constraints, text string, in gateInputs) Eligibility {
 	raw, _ := json.Marshal(measurement)
@@ -131,6 +193,11 @@ func gate(measurement any, c Constraints, text string, in gateInputs) Eligibilit
 	if c.RequiredFormat != "" && !matchesRequiredFormat(c.RequiredFormat, m, text) {
 		return Eligibility{false, "required_format:" + c.RequiredFormat}
 	}
+	if c.MaxDemonstrativeOpenerRate > 0 {
+		if rate := demonstrativeOpenerRate(text); rate > c.MaxDemonstrativeOpenerRate {
+			return Eligibility{false, fmt.Sprintf("demonstrative_openers:%.2f", rate)}
+		}
+	}
 	// An opening section has nothing to be redundant against, so the absence of
 	// prior text is not a pass to record: the constraint simply does not apply.
 	if c.MinSectionNovelty > 0 && in.Selection != nil && len(in.Selection.PriorText) > 0 {
@@ -153,6 +220,9 @@ func gate(measurement any, c Constraints, text string, in gateInputs) Eligibilit
 		if !eligibility.Eligible {
 			return eligibility
 		}
+	}
+	if problem := outputIntegrityProblem(text, in.Artifacts); problem != "" {
+		return Eligibility{false, "output_integrity:" + problem}
 	}
 	return Eligibility{Eligible: true}
 }

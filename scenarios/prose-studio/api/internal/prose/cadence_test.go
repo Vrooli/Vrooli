@@ -6,17 +6,13 @@ import (
 	"testing"
 )
 
-func TestCadenceDraftFields(t *testing.T) {
+func TestCadenceDraftField(t *testing.T) {
 	service, _ := newTestService(t)
 	studio := NewStudio(service)
 	service.gateway = longPostGateway{`{"completeDraft":"Only one."}`}
 	text, err := studio.infer(t.Context(), &Run{}, "draft", "write.cadence", "Write", "Brief", 1)
 	require.NoError(t, err)
 	require.Equal(t, []string{"Only one."}, text)
-	service.gateway = longPostGateway{`{"completeDraft":"First.","alternativeDraft":"Other."}`}
-	text, err = studio.infer(t.Context(), &Run{}, "draft", "write.cadence", "Write", "Brief", 2)
-	require.NoError(t, err)
-	require.Equal(t, []string{"First.", "Other."}, text)
 	service.gateway = longPostGateway{`{"completeDraft":","}`}
 	_, err = studio.infer(t.Context(), &Run{}, "draft", "write.cadence", "Write", "Brief", 1)
 	require.ErrorContains(t, err, "no usable prose")
