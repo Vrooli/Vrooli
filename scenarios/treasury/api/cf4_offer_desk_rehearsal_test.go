@@ -93,6 +93,7 @@ func TestCF4OfferDeskPinnedFacilitatorLocalFork(t *testing.T) {
 		"TREASURY_REHEARSAL_DIR":  custodyDir,
 		"TREASURY_BASE_RPC_URL":   fork.URL,
 		"TREASURY_BASE_USDC_MODE": "local-fork",
+		"X402_RUNTIME_MODE":       "local-fork",
 		"MONEY_LEDGER_API_URL":    "http://127.0.0.1:1", "SCENARIO_AUTHENTICATOR_API_URL": "http://127.0.0.1:1",
 		"OFFER_DESK_BASE_URL":  offerDeskURL,
 		"X402_FACILITATOR_URL": "http://127.0.0.1:14021",

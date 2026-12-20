@@ -23,3 +23,7 @@ is display/local-capacity data only; `Gate` and LPBS own authorization and
 Class A metering.
 
 Governed by `.vrooli/package.json`; see [package governance](../../docs/package-governance.md).
+
+## Delivery incidents
+
+Use the [offline outbox recovery runbook](docs/OUTBOX-RECOVERY.md) to count pending events and inspect retry timing without disclosing payloads or contacting a billing authority.

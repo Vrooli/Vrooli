@@ -27,7 +27,7 @@ func testUsage() Usage {
 		OperationID:  "operation-1",
 		UserIdentity: "user@example.com",
 		BundleKey:    "business_suite",
-		AppKey:       "browser-automation-studio",
+		AppKey:       "device-control",
 		MeterKey:     "workflow_executions",
 		Units:        1,
 		OccurredAt:   time.Unix(100, 0).UTC(),

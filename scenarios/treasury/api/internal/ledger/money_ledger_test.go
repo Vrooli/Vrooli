@@ -12,6 +12,7 @@ import (
 	ingestpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest"
 	ingestconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest/ingest_v1connect"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"treasury/internal/ledger"
 )
@@ -22,6 +23,7 @@ type ingestContract struct {
 	event   *sharedpb.MoneyEvent
 	// authorization is what each call presented, in order.
 	authorization []string
+	mismatch      bool
 }
 
 func (s *ingestContract) RegisterAdapter(_ context.Context, request *connect.Request[ingestpb.RegisterAdapterRequest]) (*connect.Response[ingestpb.RegisterAdapterResponse], error) {
@@ -33,7 +35,11 @@ func (s *ingestContract) RegisterAdapter(_ context.Context, request *connect.Req
 func (s *ingestContract) IngestEvent(_ context.Context, request *connect.Request[ingestpb.IngestEventRequest]) (*connect.Response[ingestpb.IngestEventResponse], error) {
 	s.authorization = append(s.authorization, request.Header().Get("Authorization"))
 	s.event = request.Msg.Event
-	return connect.NewResponse(&ingestpb.IngestEventResponse{Posting: &sharedpb.Posting{Id: "posting-1", Event: request.Msg.Event}, Duplicate: true, Receipt: &ingestpb.Receipt{Id: "receipt-1", Status: "succeeded"}}), nil
+	s.event.Id = "posting-1"
+	if s.mismatch {
+		s.event.AmountMinor++
+	}
+	return connect.NewResponse(&ingestpb.IngestEventResponse{Posting: &sharedpb.Posting{Id: "posting-1", Actor: "treasury", Event: request.Msg.Event}, Duplicate: true, Receipt: &ingestpb.Receipt{Id: "receipt-1", Status: "succeeded", AdapterId: s.event.AdapterId, Read: 1, Written: 1, CreatedAt: timestamppb.Now()}}), nil
 }
 
 type staticToken string
@@ -143,4 +149,22 @@ func TestNewMoneyLedgerEmitterNamesWhatIsMissing(t *testing.T) {
 	require.ErrorContains(t, err, "destination")
 	_, err = ledger.NewMoneyLedgerEmitter("http://127.0.0.1:1", fixedDestination{}, nil, nil)
 	require.ErrorContains(t, err, "service identity")
+}
+
+func TestEmitterRefusesNativeUnitsAndMismatchedReceipt(t *testing.T) {
+	contract := &ingestContract{mismatch: true}
+	_, handler := ingestconnect.NewIngestServiceHandler(contract)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	dest := usdDestination
+	dest.Currency = ""
+	emitter, err := ledger.NewMoneyLedgerEmitter(server.URL, fixedDestination{value: dest}, staticToken("test"), server.Client())
+	require.NoError(t, err)
+	entry := ledger.Emission{ID: "s:ledger", ExternalID: "treasury:s", AmountMinor: -750, Currency: "OUSD", OccurredAt: time.Now(), FetchedAt: time.Now()}
+	_, err = emitter.Emit(t.Context(), entry)
+	require.ErrorContains(t, err, "valuation")
+	require.Empty(t, contract.authorization)
+	entry.Currency = "USD"
+	_, err = emitter.Emit(t.Context(), entry)
+	require.ErrorContains(t, err, "mismatched amount")
 }

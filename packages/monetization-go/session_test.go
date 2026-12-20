@@ -85,3 +85,23 @@ func TestSessionModuleRemoveRunsCleanupAfterCredentialDeletion(t *testing.T) {
 		t.Fatal("cleanup callback was not called")
 	}
 }
+
+func TestSessionConnectNeverReplacesExistingAccount(t *testing.T) {
+	module := NewSessionModule(&sessionClient{}, credentialclient.SubscriptionIdentity, credentialclient.SubscriptionField)
+	module.Resolver = &credentialclient.ConsumerSessionResolver{Credentials: module.Client}
+	ctx := context.Background()
+	results := make(chan error, 2)
+	for _, token := range []string{"first", "second"} {
+		go func() { results <- module.Connect(ctx, token) }()
+	}
+	a, b := <-results, <-results
+	if (a == nil && b != ErrSessionConfigured) || (b == nil && a != ErrSessionConfigured) || a == b {
+		t.Fatalf("concurrent sign-ins got %v and %v", a, b)
+	}
+	if err := module.Remove(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := module.Connect(ctx, "replacement"); err != nil {
+		t.Fatal(err)
+	}
+}

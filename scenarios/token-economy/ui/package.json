@@ -23,6 +23,7 @@
   },
   "description": "React + Vite front-end for Token Economy",
   "devDependencies": {
+    "@vrooli/string-registry": "file:../../../packages/string-registry",
     "@eslint/js": "^9.39.2",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "16.1.0",

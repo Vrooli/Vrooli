@@ -1127,6 +1127,73 @@
       ]
     },
     {
+      "id": "treasury_ledger_destination_get",
+      "path": "/vrooli.treasury.v1.ledger.LedgerService/GetLedgerDestination",
+      "method": "POST",
+      "summary": "Read where settlements are delivered and how many are waiting",
+      "description": "",
+      "category": "ledger",
+      "request": {
+        "type": "GetLedgerDestinationRequest"
+      },
+      "response": {
+        "type": "GetLedgerDestinationResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Operator identity is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Caller is not in the operator realm"
+        },
+        {
+          "status": 503,
+          "code": "failed_precondition",
+          "description": "Operator auth or readback is unavailable"
+        }
+      ]
+    },
+    {
+      "id": "treasury_ledger_destination_set",
+      "path": "/vrooli.treasury.v1.ledger.LedgerService/SetLedgerDestination",
+      "method": "POST",
+      "summary": "Choose the Money Ledger book and account settlements post to, after checking them against Money Ledger",
+      "description": "",
+      "category": "ledger",
+      "request": {
+        "type": "SetLedgerDestinationRequest"
+      },
+      "response": {
+        "type": "SetLedgerDestinationResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Operator identity is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Caller is not in the operator realm"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Money Ledger shows the book or account unusable: missing, archived, not in that book, or not USD"
+        },
+        {
+          "status": 503,
+          "code": "failed_precondition",
+          "description": "Operator auth is unavailable, or the Money Ledger origin cannot be resolved so the choice cannot be checked"
+        }
+      ]
+    },
+    {
       "id": "treasury_mandate_create",
       "path": "/vrooli.treasury.v1.mandate.MandateAdminService/CreateMandate",
       "method": "POST",
@@ -1338,6 +1405,37 @@
       ]
     },
     {
+      "id": "treasury_wallet_rotate",
+      "path": "/vrooli.treasury.v1.wallet.WalletAdminService/RotateResearchWallet",
+      "method": "POST",
+      "summary": "Deprecated one-shot wallet rotation; fails closed and directs callers to receipt-validated portable rotation",
+      "description": "",
+      "category": "wallet",
+      "request": {
+        "type": "RotateResearchWalletRequest"
+      },
+      "response": {
+        "type": "ResearchWalletResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Operator identity is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Agent-realm or another operator's wallet"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "Operator realm or wallet service is unavailable"
+        }
+      ]
+    },
+    {
       "id": "treasury_wallet_get",
       "path": "/vrooli.treasury.v1.wallet.WalletAdminService/GetResearchWallet",
       "method": "POST",
@@ -1442,6 +1540,68 @@
       },
       "response": {
         "type": "ResearchWalletResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Operator identity is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Agent-realm or another operator's wallet"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "Operator realm or wallet service is unavailable"
+        }
+      ]
+    },
+    {
+      "id": "treasury_wallet_rotation_prepare",
+      "path": "/vrooli.treasury.v1.wallet.WalletAdminService/PreparePortableResearchWalletRotation",
+      "method": "POST",
+      "summary": "Prepare a signed rotation tombstone and retain the old scalar pending off-host verification",
+      "description": "",
+      "category": "wallet",
+      "request": {
+        "type": "PreparePortableResearchWalletRotationRequest"
+      },
+      "response": {
+        "type": "PreparePortableResearchWalletRotationResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Operator identity is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Agent-realm or another operator's wallet"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "Operator realm or wallet service is unavailable"
+        }
+      ]
+    },
+    {
+      "id": "treasury_wallet_rotation_commit",
+      "path": "/vrooli.treasury.v1.wallet.WalletAdminService/CommitPortableResearchWalletRotation",
+      "method": "POST",
+      "summary": "Commit wallet rotation after validating the newest off-host tombstone receipt",
+      "description": "",
+      "category": "wallet",
+      "request": {
+        "type": "CommitPortableResearchWalletRotationRequest"
+      },
+      "response": {
+        "type": "CommitPortableResearchWalletRotationResponse"
       },
       "errors": [
         {
@@ -1770,7 +1930,7 @@
       "id": "x402_offer_desk_price_declare",
       "path": "/api/v1/x402/prices/offer-desk",
       "method": "POST",
-      "summary": "Declare x402 price terms from an Offer Desk sells_at edge",
+      "summary": "Declare price terms from an Offer Desk variant or staged service order",
       "description": "",
       "category": "x402",
       "rest_exception": {
@@ -1854,6 +2014,8 @@
       "request": {
         "type": "TreasuryX402ResourceAuthorization",
         "properties": {
+          "amount_minor": "integer",
+          "currency": "string",
           "job_id": "string",
           "order_id": "string",
           "payment_signature": "string",
@@ -1876,6 +2038,11 @@
         }
       },
       "errors": [
+        {
+          "status": 402,
+          "code": "payment_required",
+          "description": "Payment-Required header for a matching sandbox quote"
+        },
         {
           "status": 401,
           "code": "unauthenticated",
@@ -1900,6 +2067,77 @@
       "rest_exception": {
         "reason": "ops_probe",
         "note": "Private service-to-service verification. Successful verification creates a durable resource-scoped authorization but does not settle payment.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "x402_resource_payment_status",
+      "path": "/api/v1/x402/authorizations/{admission_id}/status",
+      "method": "POST",
+      "summary": "Read a resource-bound payment without dispatch or recovery",
+      "description": "",
+      "category": "x402",
+      "request": {
+        "type": "TreasuryX402ResourceStatus",
+        "properties": {
+          "job_id": "string",
+          "order_id": "string",
+          "resource_id": "string"
+        }
+      },
+      "response": {
+        "type": "TreasuryX402ResourceAdmission",
+        "properties": {
+          "admission_id": "string",
+          "job_id": "string",
+          "mode": "production|local-fork",
+          "network": "string",
+          "order_id": "string",
+          "payer": "string",
+          "price_id": "string",
+          "resource_id": "string",
+          "status": "authorized|settling|recovering|unknown|settled|failed|cancelled",
+          "transaction_id": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A verified service principal is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The treasury:x402-settle capability is required"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "The resource admission was not found"
+        },
+        {
+          "status": 409,
+          "code": "failed_precondition",
+          "description": "The admission binding does not match"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Private receipt lookup by the settlement owner. Reads the original admission without accessing the protected signature or calling a facilitator.",
         "proto_payloads": {
           "request": {
             "transport": "json",

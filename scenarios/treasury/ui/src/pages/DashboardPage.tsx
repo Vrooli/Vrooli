@@ -14,6 +14,8 @@ import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { formatMoney } from "../i18n/money";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 export function DashboardPage() {
   const { t, i18n } = useTranslation();
@@ -128,15 +130,13 @@ export function DashboardPage() {
               <label htmlFor="approval-book" className="text-sm font-medium">
                 {t(strings.approvals.bookLabel)}
               </label>
-              <select
+              <RclSelect options={[...books.map((book) => ({ value: String(book), label: String(book) }))]}
                 id="approval-book"
                 data-testid={selectors.approvals.bookSelect}
                 className="min-h-11 w-full rounded-md border border-app-border bg-app-card px-3 text-app-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-ring"
                 value={bookId}
-                onChange={(event) => setBookId(event.target.value)}
-              >
-                {books.map((book) => <option key={book} value={book}>{book}</option>)}
-              </select>
+                onValueChange={(selectedValue) => setBookId(selectedValue)}
+              ></RclSelect>
             </div>
           ) : null}
           <div className="flex items-center justify-between gap-3">
@@ -216,9 +216,6 @@ function ApprovalDetail({ label, value }: { label: string; value: string }) {
   return <div><dt className="text-app-muted-foreground">{label}</dt><dd className="mt-1 break-all font-medium">{value || "—"}</dd></div>;
 }
 
-function formatMoney(amountMinor: bigint, currency: string, locale: string): string {
-  return new Intl.NumberFormat(locale, { style: "currency", currency: currency || "USD" }).format(Number(amountMinor) / 100);
-}
 
 function formatTimestamp(value: { seconds: bigint } | undefined, locale: string): string {
   if (!value) return "—";

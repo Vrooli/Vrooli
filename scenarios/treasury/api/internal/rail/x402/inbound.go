@@ -1,12 +1,9 @@
 package x402
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +11,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/scenarios/treasury/x402order"
 )
 
 var (
@@ -26,6 +25,7 @@ var (
 )
 
 type Price struct {
+	deferredResource  string
 	ID                string    `json:"id"`
 	ResourceURL       string    `json:"resource_url"`
 	Description       string    `json:"description"`
@@ -44,6 +44,7 @@ type Price struct {
 }
 
 type Admission struct {
+	nonceClaim        string
 	ID                string    `json:"id"`
 	PriceID           string    `json:"price_id"`
 	PayloadDigest     string    `json:"payload_digest"`
@@ -112,6 +113,7 @@ type Gate struct {
 	now           func() time.Time
 	mode          string
 	recoveryVault RecoveryVault
+	broadcast     BroadcastVerifier
 }
 
 func (g *Gate) SetRecoveryVault(vault RecoveryVault) { g.recoveryVault = vault }
@@ -163,6 +165,20 @@ func (g *Gate) Declare(ctx context.Context, price Price) (Price, error) {
 	return g.repository.CreatePrice(ctx, price)
 }
 
+// A stored service price can never move between fork and real settlement.
+// An ordinary facilitator, wallet or immediate price cannot select this route.
+func (g *Gate) serviceResource(p Price) bool {
+	if g.mode == "local-fork" {
+		return x402order.ValidResource(p.ResourceURL)
+	}
+	f, ok := g.facilitator.(*HTTPFacilitator)
+	return g.mode == "production" && ok && f != nil && f.base.Scheme == "https" && !f.LocalOnly() &&
+		x402order.HostedResource(p.ResourceURL) && strings.EqualFold(p.Asset, x402order.BaseUSDC) &&
+		(p.deferredResource == "" || p.deferredResource == "website-verification:v1")
+}
+
+func (g *Gate) OrderMode() string { return g.mode }
+
 // PaymentRequired returns the exact base64 value for the x402 v2
 // Payment-Required response header.
 func (g *Gate) PaymentRequired(ctx context.Context, priceID string) (string, error) {
@@ -170,23 +186,52 @@ func (g *Gate) PaymentRequired(ctx context.Context, priceID string) (string, err
 	if err != nil {
 		return "", err
 	}
+	if price.deferredResource != "" && !g.serviceResource(price) {
+		return "", ErrBindingConflict
+	}
+	return paymentChallenge(price)
+}
+
+func paymentChallenge(price Price) (string, error) {
 	requirement, err := priceRequirement(price)
 	if err != nil {
-		return "", err
-	}
-	var accepted any
-	if err := json.Unmarshal(requirement, &accepted); err != nil {
 		return "", err
 	}
 	body, err := json.Marshal(map[string]any{
 		"x402Version": 2,
 		"resource":    map[string]any{"url": price.ResourceURL, "description": price.Description, "mimeType": price.MIMEType},
-		"accepts":     []any{accepted}, "extensions": map[string]any{},
+		"accepts":     []json.RawMessage{requirement}, "extensions": map[string]any{},
 	})
 	if err != nil {
 		return "", err
 	}
-	return base64.StdEncoding.EncodeToString(body), nil
+	header := base64.StdEncoding.EncodeToString(body)
+	if price.deferredResource != "" {
+		var err error
+		if x402order.HostedResource(price.ResourceURL) {
+			err = x402order.ValidateHostedChallenge(header, price.AmountMinor, price.Currency, price.ResourceURL)
+		} else {
+			err = x402order.ValidateChallenge(header, price.AmountMinor, price.Currency)
+		}
+		if err != nil {
+			return "", fmt.Errorf("%w: %w", ErrInvalid, err)
+		}
+	}
+	return header, nil
+}
+
+// CheckOrderQuote rejects stale prices before verifying a payment or
+// dispatching work. Price terms are immutable once declared.
+func (g *Gate) CheckOrderQuote(ctx context.Context, priceID, resourceID string, amountMinor int64, currency string) error {
+	price, err := g.repository.GetPrice(ctx, priceID)
+	if err != nil {
+		return err
+	}
+	if !g.serviceResource(price) || resourceID == "" || price.ID != priceID || price.AmountMinor != amountMinor || price.Currency != currency ||
+		price.deferredResource != resourceID {
+		return fmt.Errorf("%w: order quote does not match the declared price", ErrBindingConflict)
+	}
+	return nil
 }
 
 // Admit verifies and settles one signed payment. A durable payload claim is
@@ -197,18 +242,18 @@ func (g *Gate) Admit(ctx context.Context, priceID, paymentHeader string) (Admiss
 	if err != nil {
 		return Admission{}, err
 	}
-	payload, accepted, digest, err := decodeInboundPayment(paymentHeader)
+	if price.deferredResource != "" {
+		return Admission{}, fmt.Errorf("%w: service-order prices require delivery verification before settlement", ErrBindingConflict)
+	}
+	payment, err := decodeInboundPayment(paymentHeader, price)
 	if err != nil {
 		return Admission{}, err
 	}
-	expected, err := priceRequirement(price)
-	if err != nil {
-		return Admission{}, err
-	}
-	if !jsonEqual(accepted, expected) {
-		return Admission{}, fmt.Errorf("%w: signed accepted requirements do not match the declared price", ErrInvalid)
-	}
+	payload, expected, digest := payment.payload, payment.expected, payment.digest
 	if existing, getErr := g.repository.GetAdmissionByDigest(ctx, digest); getErr == nil {
+		if existing.Mode != g.mode {
+			return Admission{}, ErrBindingConflict
+		}
 		return replayAdmission(existing, price.ID)
 	} else if !errors.Is(getErr, ErrNotFound) {
 		return Admission{}, getErr
@@ -220,39 +265,27 @@ func (g *Gate) Admit(ctx context.Context, priceID, paymentHeader string) (Admiss
 	if !verified.Valid || strings.TrimSpace(verified.Payer) == "" {
 		return Admission{}, fmt.Errorf("%w: facilitator verification refused payment: %s", ErrInvalid, verified.Reason)
 	}
+	nonceClaim, err := payment.nonceClaim(price, verified.Payer)
+	if err != nil {
+		return Admission{}, err
+	}
 	now := g.now().UTC()
 	claim, claimed, err := g.repository.ClaimAdmission(ctx, Admission{
 		ID: "x402-inbound:" + strings.TrimPrefix(digest, "sha256:"), PriceID: price.ID,
-		PayloadDigest: digest, Status: "calling", Payer: verified.Payer, Network: price.Network,
+		nonceClaim: nonceClaim, PayloadDigest: digest, Status: "calling", Payer: verified.Payer, Network: price.Network, Mode: g.mode,
 		CreatedAt: now, UpdatedAt: now,
 	})
 	if err != nil {
 		return Admission{}, err
 	}
 	if !claimed {
+		if claim.Mode != g.mode {
+			return Admission{}, ErrBindingConflict
+		}
 		return replayAdmission(claim, price.ID)
 	}
 	settled, settleErr := g.facilitator.Settle(ctx, payload, expected)
-	status := "settled"
-	if settleErr != nil {
-		status = "unknown"
-		settled = SettleResult{Payer: verified.Payer, Network: price.Network, Reason: "facilitator settlement response unavailable: " + settleErr.Error()}
-	} else if !settled.Success {
-		status = "failed"
-		if settled.Reason == "" {
-			settled.Reason = "facilitator refused settlement"
-		}
-	} else if settled.Transaction == "" || settled.Payer == "" || !strings.EqualFold(settled.Payer, verified.Payer) || !strings.EqualFold(settled.Network, price.Network) {
-		// A success-shaped but mismatched receipt cannot prove whether the
-		// transfer occurred. Keep it unknown so callers never treat it as a
-		// settled inflow or a safe-to-retry failure.
-		status = "unknown"
-		settled.Reason = "facilitator settlement receipt did not match the verified payer and network"
-		settled.Payer = verified.Payer
-		if settled.Network == "" {
-			settled.Network = price.Network
-		}
-	}
+	status, settled := settlementOutcome(settled, settleErr, verified.Payer, price.Network, false)
 	completed, err := g.repository.CompleteAdmission(context.WithoutCancel(ctx), claim.ID, status, settled, g.now().UTC(), price)
 	if err != nil {
 		return Admission{}, err
@@ -278,24 +311,24 @@ func (g *Gate) VerifyForResource(ctx context.Context, priceID, jobID, resourceID
 		return Admission{}, err
 	}
 	jobID, resourceID, orderID = strings.TrimSpace(jobID), strings.TrimSpace(resourceID), strings.TrimSpace(orderID)
+	if price.deferredResource != "" && (price.deferredResource != resourceID || !g.serviceResource(price)) {
+		return Admission{}, fmt.Errorf("%w: staged service price is bound to a different resource or mode", ErrBindingConflict)
+	}
 	if jobID == "" || resourceID == "" || orderID == "" {
 		return Admission{}, fmt.Errorf("%w: job_id, resource_id and order_id are required", ErrInvalid)
 	}
 	if g.recoveryVault == nil {
 		return Admission{}, ErrRecoveryUnavailable
 	}
-	payload, accepted, digest, err := decodeInboundPayment(paymentHeader)
+	payment, err := decodeInboundPayment(paymentHeader, price)
 	if err != nil {
 		return Admission{}, err
 	}
-	expected, err := priceRequirement(price)
-	if err != nil {
-		return Admission{}, err
-	}
-	if !jsonEqual(accepted, expected) {
-		return Admission{}, fmt.Errorf("%w: signed accepted requirements do not match the declared price", ErrInvalid)
-	}
+	payload, expected, digest := payment.payload, payment.expected, payment.digest
 	if existing, getErr := repository.GetResourceAdmission(ctx, digest); getErr == nil {
+		if existing.Mode != g.mode {
+			return Admission{}, ErrBindingConflict
+		}
 		return replayResourceAdmission(existing, price.ID, jobID, resourceID, orderID)
 	} else if !errors.Is(getErr, ErrNotFound) {
 		return Admission{}, getErr
@@ -307,6 +340,10 @@ func (g *Gate) VerifyForResource(ctx context.Context, priceID, jobID, resourceID
 	if !verified.Valid || strings.TrimSpace(verified.Payer) == "" {
 		return Admission{}, fmt.Errorf("%w: facilitator verification refused payment: %s", ErrInvalid, verified.Reason)
 	}
+	nonceClaim, err := payment.nonceClaim(price, verified.Payer)
+	if err != nil {
+		return Admission{}, err
+	}
 	now := g.now().UTC()
 	id := "x402-resource:" + strings.TrimPrefix(digest, "sha256:")
 	recoveryReference, err := g.recoveryVault.StoreSettlementRecoveryInput(ctx, id, strings.TrimSpace(paymentHeader))
@@ -315,36 +352,65 @@ func (g *Gate) VerifyForResource(ctx context.Context, priceID, jobID, resourceID
 	}
 	claim, claimed, err := repository.ClaimResourceAdmission(ctx, Admission{
 		ID: id, PriceID: price.ID,
-		PayloadDigest: digest, Status: "verified", Payer: verified.Payer, Network: price.Network, Mode: g.mode,
+		nonceClaim: nonceClaim, PayloadDigest: digest, Status: "verified", Payer: verified.Payer, Network: price.Network, Mode: g.mode,
 		RecoveryReference: recoveryReference, JobID: jobID, ResourceID: resourceID, OrderID: orderID, CreatedAt: now, UpdatedAt: now,
 	})
 	if err != nil {
+		if errors.Is(err, ErrBindingConflict) {
+			if cleanupErr := g.recoveryVault.DeleteSettlementRecoveryInput(context.WithoutCancel(ctx), recoveryReference); cleanupErr != nil {
+				return Admission{}, errors.Join(err, ErrRecoveryUnavailable)
+			}
+		}
 		return Admission{}, err
 	}
 	if !claimed {
-		if claim.ID != id {
+		if claim.ID != id || claim.RecoveryReference != recoveryReference {
 			_ = g.recoveryVault.DeleteSettlementRecoveryInput(context.WithoutCancel(ctx), recoveryReference)
+		}
+		if claim.Mode != g.mode {
+			return Admission{}, ErrBindingConflict
 		}
 		return replayResourceAdmission(claim, price.ID, jobID, resourceID, orderID)
 	}
 	return claim, nil
 }
 
-// SettleAuthorization settles a previously verified resource admission. The
-// same signed payload is required so retries can be bound to the original
-// authorization digest. An unknown facilitator outcome remains durable and
-// can be reconciled by replaying the same authorization under its admission ID.
-func (g *Gate) SettleAuthorization(ctx context.Context, admissionID, jobID, resourceID, orderID string) (Admission, error) {
+// A status check, cancellation and settlement must all reference the
+// original admission under the same runtime, job, resource and order.
+func (g *Gate) boundAuthorization(ctx context.Context, admissionID, jobID, resourceID, orderID string) (ResourceAdmissionRepository, Admission, error) {
 	repository, ok := g.repository.(ResourceAdmissionRepository)
 	if !ok {
-		return Admission{}, fmt.Errorf("resource-scoped x402 admission repository is unavailable")
+		return nil, Admission{}, errors.New("resource-scoped x402 admission repository is unavailable")
 	}
 	stored, err := repository.GetResourceAdmission(ctx, strings.TrimSpace(admissionID))
 	if err != nil {
+		return nil, Admission{}, err
+	}
+	if stored.Mode != g.mode || stored.ID == "" || stored.ID != strings.TrimSpace(admissionID) ||
+		stored.JobID == "" || stored.JobID != strings.TrimSpace(jobID) || stored.ResourceID == "" ||
+		stored.ResourceID != strings.TrimSpace(resourceID) || stored.OrderID == "" || stored.OrderID != strings.TrimSpace(orderID) {
+		return nil, Admission{}, ErrBindingConflict
+	}
+	return repository, stored, nil
+}
+
+// ObserveAuthorization reads committed facts only. It cannot open protected
+// payment inputs, claim settlement, call a facilitator or emit a posting.
+func (g *Gate) ObserveAuthorization(ctx context.Context, admissionID, jobID, resourceID, orderID string) (Admission, error) {
+	_, stored, err := g.boundAuthorization(ctx, admissionID, jobID, resourceID, orderID)
+	if err != nil {
 		return Admission{}, err
 	}
-	if stored.JobID != strings.TrimSpace(jobID) || stored.ResourceID != strings.TrimSpace(resourceID) || stored.OrderID != strings.TrimSpace(orderID) {
-		return Admission{}, fmt.Errorf("%w: admission resource binding does not match", ErrBindingConflict)
+	stored.PayloadDigest, stored.RecoveryReference, stored.nonceClaim, stored.Detail = "", "", "", ""
+	return stored, nil
+}
+
+// SettleAuthorization uses exactly the payment authorized for this resource.
+// Only this operation can resume a previously ambiguous dispatch.
+func (g *Gate) SettleAuthorization(ctx context.Context, admissionID, jobID, resourceID, orderID string) (Admission, error) {
+	repository, stored, err := g.boundAuthorization(ctx, admissionID, jobID, resourceID, orderID)
+	if err != nil {
+		return Admission{}, err
 	}
 	if stored.Status == "settled" || stored.Status == "failed" {
 		_ = g.cleanupRecoveryPayload(ctx, repository, stored)
@@ -364,19 +430,12 @@ func (g *Gate) SettleAuthorization(ctx context.Context, admissionID, jobID, reso
 	if err != nil {
 		return Admission{}, err
 	}
-	payload, accepted, digest, err := decodeInboundPayment(paymentHeader)
+	payment, err := decodeInboundPayment(paymentHeader, price)
 	if err != nil {
 		return Admission{}, err
 	}
-	if digest != stored.PayloadDigest {
+	if payment.digest != stored.PayloadDigest || (price.deferredResource != "" && (price.deferredResource != stored.ResourceID || !g.serviceResource(price))) {
 		return Admission{}, fmt.Errorf("%w: protected payment payload does not match the verified admission", ErrInvalid)
-	}
-	expected, err := priceRequirement(price)
-	if err != nil {
-		return Admission{}, err
-	}
-	if !jsonEqual(accepted, expected) {
-		return Admission{}, fmt.Errorf("%w: signed accepted requirements do not match the declared price", ErrInvalid)
 	}
 	claim, claimed, err := repository.BeginResourceSettlement(ctx, stored.ID, g.now().UTC())
 	if err != nil {
@@ -385,29 +444,11 @@ func (g *Gate) SettleAuthorization(ctx context.Context, admissionID, jobID, reso
 	if !claimed {
 		return replayResourceAdmission(claim, price.ID, jobID, resourceID, orderID)
 	}
-	settled, settleErr := g.facilitator.Settle(ctx, payload, expected)
-	status := "settled"
-	if settleErr != nil {
-		status = "unknown"
-		settled = SettleResult{Payer: stored.Payer, Network: price.Network, Reason: "facilitator settlement response unavailable: " + settleErr.Error()}
-	} else if !settled.Success {
-		status = "failed"
-		if claim.Recovery {
-			// A failed replay does not prove that the earlier dispatched settle
-			// failed. Keep the admission recoverable until a conclusive receipt
-			// is obtained for the same signed nonce.
-			status = "unknown"
-		}
-		if settled.Reason == "" {
-			settled.Reason = "facilitator refused settlement"
-		}
-	} else if settled.Transaction == "" || settled.Payer == "" || !strings.EqualFold(settled.Payer, stored.Payer) || !strings.EqualFold(settled.Network, price.Network) {
-		status = "unknown"
-		settled.Reason = "facilitator settlement receipt did not match the verified payer and network"
-		settled.Payer = stored.Payer
-		if settled.Network == "" {
-			settled.Network = price.Network
-		}
+	status, settled := g.settleResource(ctx, claim, price, payment)
+	if status == "unknown" && price.deferredResource != "" && x402order.CanonicalTransactionHash(settled.Transaction) {
+		// A staged sale with an observed transaction is poll-only, even
+		// after the facilitator reports a conflicting payer or amount.
+		settled.Reason = settlementPending
 	}
 	completed, err := repository.CompleteResourceSettlement(context.WithoutCancel(ctx), stored.ID, status, settled, g.now().UTC(), price)
 	if err != nil {
@@ -423,6 +464,53 @@ func (g *Gate) SettleAuthorization(ctx context.Context, admissionID, jobID, reso
 		return completed, fmt.Errorf("%w: %s", ErrInvalid, completed.Detail)
 	}
 	return completed, nil
+}
+
+// A refused replay cannot disprove a previous dispatch. A success for another
+// payer or network also remains inconclusive. Preserve the observed transaction
+// for reconciliation and keep the verified payer spelling stable across retries.
+func settlementOutcome(result SettleResult, err error, payer, network string, recovery bool) (string, SettleResult) {
+	status := "settled"
+	switch {
+	case err != nil:
+		status = "unknown"
+		result = SettleResult{Reason: "facilitator settlement response unavailable: " + err.Error()}
+	case !result.Success && (result.Reason == settlementPending || result.Transaction != ""):
+		status = "unknown"
+		result.Reason = settlementPending
+		if !x402order.TransactionHash(result.Transaction) || result.Network != network ||
+			result.Payer != "" && !strings.EqualFold(result.Payer, payer) {
+			// Preserve a non-terminal hold even on a malformed broadcast
+			// observation. It never becomes a proof for another transfer.
+			result.Transaction = ""
+		} else {
+			result.Transaction = strings.ToLower(result.Transaction)
+		}
+	case !result.Success:
+		status = "failed"
+		if result.Reason == "" || result.Network != network || result.Payer != "" && !strings.EqualFold(result.Payer, payer) {
+			status = "unknown"
+		}
+		if recovery {
+			status = "unknown"
+		}
+		if result.Reason == "" {
+			result.Reason = "facilitator refused settlement"
+		}
+	case !x402order.TransactionHash(result.Transaction):
+		status = "unknown"
+		result.Transaction = ""
+		result.Reason = "facilitator returned an invalid Base transaction hash"
+	case !strings.EqualFold(result.Payer, payer) || result.Network != network:
+		status = "unknown"
+		result.Reason = "facilitator settlement receipt did not match the verified payer and network"
+	}
+	result.Payer = payer
+	result.Transaction = strings.ToLower(result.Transaction)
+	if status == "settled" || result.Network == "" {
+		result.Network = network
+	}
+	return status, result
 }
 
 func (g *Gate) cleanupRecoveryPayload(ctx context.Context, repository ResourceAdmissionRepository, admission Admission) error {
@@ -444,16 +532,9 @@ func (g *Gate) cleanupRecoveryPayload(ctx context.Context, repository ResourceAd
 // CancelAuthorization terminally releases an authorization that has not begun
 // settlement, which LPBS uses after delivery verification fails.
 func (g *Gate) CancelAuthorization(ctx context.Context, admissionID, jobID, resourceID, orderID string) (Admission, error) {
-	repository, ok := g.repository.(ResourceAdmissionRepository)
-	if !ok {
-		return Admission{}, fmt.Errorf("resource-scoped x402 admission repository is unavailable")
-	}
-	stored, err := repository.GetResourceAdmission(ctx, strings.TrimSpace(admissionID))
+	repository, stored, err := g.boundAuthorization(ctx, admissionID, jobID, resourceID, orderID)
 	if err != nil {
 		return Admission{}, err
-	}
-	if stored.JobID != strings.TrimSpace(jobID) || stored.ResourceID != strings.TrimSpace(resourceID) || stored.OrderID != strings.TrimSpace(orderID) {
-		return Admission{}, ErrBindingConflict
 	}
 	if stored.Status == "cancelled" {
 		if err := g.cleanupRecoveryPayload(ctx, repository, stored); err != nil {
@@ -511,7 +592,7 @@ func replayAdmission(value Admission, priceID string) (Admission, error) {
 
 func validatePrice(price Price) error {
 	resource, resourceErr := url.Parse(price.ResourceURL)
-	if resourceErr != nil || resource.Hostname() == "" || resource.User != nil || resource.Fragment != "" || resource.RawQuery != "" || resource.Scheme != "https" && !(resource.Scheme == "http" && isLoopback(resource.Hostname())) {
+	if resourceErr != nil || resource.Hostname() == "" || resource.User != nil || resource.Fragment != "" || resource.RawQuery != "" || resource.ForceQuery || resource.Scheme != "https" && !(resource.Scheme == "http" && isLoopback(resource.Hostname())) {
 		return fmt.Errorf("%w: resource_url must be an absolute HTTPS URL without userinfo, query, or fragment (loopback HTTP is allowed)", ErrInvalid)
 	}
 	amount, ok := new(big.Int).SetString(price.Amount, 10)
@@ -527,15 +608,19 @@ func validatePrice(price Price) error {
 		return fmt.Errorf("%w: amount does not exactly equal amount_minor at the declared asset decimals", ErrInvalid)
 	}
 	var method transferMethod
-	if json.Unmarshal([]byte(price.ExtraJSON), &method) != nil || method.AssetTransferMethod != "eip3009" || method.Name == "" || method.Version == "" {
+	if _, err := paymentObject([]byte(price.ExtraJSON)); err != nil || json.Unmarshal([]byte(price.ExtraJSON), &method) != nil || method.AssetTransferMethod != "eip3009" || (method.PaymentFlow != "" && method.PaymentFlow != "authorization") || method.Name == "" || method.Version == "" {
 		return fmt.Errorf("%w: extra_json must declare a complete eip3009 transfer method", ErrInvalid)
+	}
+	if price.deferredResource != "" {
+		_, err := paymentChallenge(price)
+		return err
 	}
 	return nil
 }
 
 func priceRequirement(price Price) (json.RawMessage, error) {
-	var extra any
-	if err := json.Unmarshal([]byte(price.ExtraJSON), &extra); err != nil {
+	extra, err := paymentObject([]byte(price.ExtraJSON))
+	if err != nil {
 		return nil, err
 	}
 	return json.Marshal(map[string]any{
@@ -545,34 +630,6 @@ func priceRequirement(price Price) (json.RawMessage, error) {
 	})
 }
 
-func decodeInboundPayment(header string) (json.RawMessage, json.RawMessage, string, error) {
-	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(header))
-	if err != nil || len(decoded) == 0 || len(decoded) > maxResponseBytes {
-		return nil, nil, "", fmt.Errorf("%w: Payment-Signature is not bounded base64 JSON", ErrInvalid)
-	}
-	var envelope struct {
-		X402Version int             `json:"x402Version"`
-		Accepted    json.RawMessage `json:"accepted"`
-	}
-	if err := json.Unmarshal(decoded, &envelope); err != nil || envelope.X402Version != 2 || len(envelope.Accepted) == 0 {
-		return nil, nil, "", fmt.Errorf("%w: Payment-Signature must be a complete x402 v2 payload", ErrInvalid)
-	}
-	digest := sha256.Sum256(decoded)
-	return decoded, envelope.Accepted, "sha256:" + hex.EncodeToString(digest[:]), nil
-}
-
-func jsonEqual(left, right []byte) bool {
-	var l, r any
-	return json.Unmarshal(left, &l) == nil && json.Unmarshal(right, &r) == nil && bytes.Equal(mustJSON(l), mustJSON(r))
-}
-
-func mustJSON(value any) []byte {
-	encoded, _ := json.Marshal(value)
-	return encoded
-}
-
-// SQLiteInboundRepository owns the atomic claim, terminal receipt, and inflow
-// outbox commit used by the gate.
 type SQLiteInboundRepository struct {
 	db interface {
 		BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
@@ -596,15 +653,24 @@ func (r *SQLiteInboundRepository) CreatePrice(ctx context.Context, value Price) 
 		return Price{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(ctx, `INSERT INTO x402_prices(id,resource_url,description,mime_type,network,scheme,amount,amount_minor,currency,pay_to,asset,asset_decimals,max_timeout_seconds,extra_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, value.ID, value.ResourceURL, value.Description, value.MIMEType, value.Network, value.Scheme, value.Amount, value.AmountMinor, value.Currency, value.PayTo, value.Asset, value.AssetDecimals, value.MaxTimeoutSeconds, value.ExtraJSON, value.CreatedAt.Format(time.RFC3339Nano))
+	result, err := tx.ExecContext(ctx, `INSERT INTO x402_prices(id,resource_url,description,mime_type,network,scheme,amount,amount_minor,currency,pay_to,asset,asset_decimals,max_timeout_seconds,extra_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, value.ID, value.ResourceURL, value.Description, value.MIMEType, value.Network, value.Scheme, value.Amount, value.AmountMinor, value.Currency, value.PayTo, value.Asset, value.AssetDecimals, value.MaxTimeoutSeconds, value.ExtraJSON, value.CreatedAt.Format(time.RFC3339Nano))
 	if err != nil {
 		return Price{}, err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return Price{}, err
+	}
+	if rows == 1 && value.deferredResource != "" {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO x402_service_order_prices(price_id,resource_id) VALUES(?,?)`, value.ID, value.deferredResource); err != nil {
+			return Price{}, err
+		}
 	}
 	stored, err := scanPrice(tx.QueryRowContext(ctx, selectPrice+` WHERE id=?`, value.ID))
 	if err != nil {
 		return Price{}, err
 	}
-	if stored.ResourceURL != value.ResourceURL || stored.Description != value.Description || stored.MIMEType != value.MIMEType || stored.Network != value.Network || stored.Scheme != value.Scheme || stored.Amount != value.Amount || stored.AmountMinor != value.AmountMinor || stored.Currency != value.Currency || stored.PayTo != value.PayTo || stored.Asset != value.Asset || stored.AssetDecimals != value.AssetDecimals || stored.MaxTimeoutSeconds != value.MaxTimeoutSeconds || !jsonEqual([]byte(stored.ExtraJSON), []byte(value.ExtraJSON)) {
+	if stored.deferredResource != value.deferredResource || stored.ResourceURL != value.ResourceURL || stored.Description != value.Description || stored.MIMEType != value.MIMEType || stored.Network != value.Network || stored.Scheme != value.Scheme || stored.Amount != value.Amount || stored.AmountMinor != value.AmountMinor || stored.Currency != value.Currency || stored.PayTo != value.PayTo || stored.Asset != value.Asset || stored.AssetDecimals != value.AssetDecimals || stored.MaxTimeoutSeconds != value.MaxTimeoutSeconds || !jsonEqual([]byte(stored.ExtraJSON), []byte(value.ExtraJSON)) {
 		return Price{}, fmt.Errorf("%w: price id already names different terms", ErrInvalid)
 	}
 	if err := tx.Commit(); err != nil {
@@ -631,7 +697,7 @@ func (r *SQLiteInboundRepository) ClaimResourceAdmission(ctx context.Context, va
 		return Admission{}, false, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := claimPaymentPayload(ctx, tx, value.PayloadDigest, value.ID, "resource", value.CreatedAt); err != nil {
+	if err := claimPaymentPayload(ctx, tx, value, "resource"); err != nil {
 		return Admission{}, false, err
 	}
 	result, err := tx.ExecContext(ctx, `INSERT INTO x402_resource_admissions(id,price_id,payload_digest,status,payer,transaction_id,network,mode,recovery_reference,job_id,resource_id,order_id,detail,created_at,updated_at) VALUES(?,?,?,?,?,'',?,?,?,?,?,?,'',?,?) ON CONFLICT DO NOTHING`, value.ID, value.PriceID, value.PayloadDigest, value.Status, value.Payer, value.Network, value.Mode, value.RecoveryReference, value.JobID, value.ResourceID, value.OrderID, value.CreatedAt.Format(time.RFC3339Nano), value.UpdatedAt.Format(time.RFC3339Nano))
@@ -642,9 +708,12 @@ func (r *SQLiteInboundRepository) ClaimResourceAdmission(ctx context.Context, va
 	if err != nil {
 		return Admission{}, false, err
 	}
-	stored, err := scanResourceAdmission(tx.QueryRowContext(ctx, selectResourceAdmission+` WHERE payload_digest=? OR (job_id=? AND resource_id=? AND order_id=?) LIMIT 1`, value.PayloadDigest, value.JobID, value.ResourceID, value.OrderID))
+	stored, err := scanResourceAdmission(tx.QueryRowContext(ctx, selectResourceAdmission+` WHERE payload_digest=? OR (job_id=? AND resource_id=? AND order_id=?) ORDER BY payload_digest=? DESC LIMIT 1`, value.PayloadDigest, value.JobID, value.ResourceID, value.OrderID, value.PayloadDigest))
 	if err != nil {
 		return Admission{}, false, err
+	}
+	if stored.PayloadDigest != value.PayloadDigest {
+		return Admission{}, false, fmt.Errorf("%w: order already holds another authorization", ErrBindingConflict)
 	}
 	if err := tx.Commit(); err != nil {
 		return Admission{}, false, err
@@ -663,7 +732,7 @@ func (r *SQLiteInboundRepository) BeginResourceSettlement(ctx context.Context, i
 		return Admission{}, false, err
 	}
 	staleBefore := updatedAt.UTC().Add(-90 * time.Second).Format(time.RFC3339Nano)
-	result, err := tx.ExecContext(ctx, `UPDATE x402_resource_admissions SET status=CASE WHEN status IN ('settling','recovering') THEN 'recovering' ELSE 'settling' END,detail='',updated_at=? WHERE id=? AND (status IN ('verified','unknown') OR (status IN ('settling','recovering') AND updated_at<=?))`, updatedAt.UTC().Format(time.RFC3339Nano), id, staleBefore)
+	result, err := tx.ExecContext(ctx, `UPDATE x402_resource_admissions SET status=CASE WHEN status IN ('settling','recovering') THEN 'recovering' ELSE 'settling' END,detail=CASE WHEN detail='settlement_pending' THEN detail ELSE '' END,updated_at=? WHERE id=? AND (status IN ('verified','unknown') OR (status IN ('settling','recovering') AND updated_at<=?))`, updatedAt.UTC().Format(time.RFC3339Nano), id, staleBefore)
 	if err != nil {
 		return Admission{}, false, err
 	}
@@ -699,15 +768,16 @@ func (r *SQLiteInboundRepository) CompleteResourceSettlement(ctx context.Context
 	if err != nil || rows != 1 {
 		return Admission{}, fmt.Errorf("complete resource admission: expected one settling row")
 	}
-	if status == "settled" {
-		_, err = tx.ExecContext(ctx, `INSERT INTO ledger_emissions(id,settlement_id,external_id,adapter_id,account_id,book_id,amount_minor,currency,basis,occurred_at,fetched_at,description,status,attempts,last_error,created_at,accepted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0,'',?,'') ON CONFLICT DO NOTHING`, id+":ledger", id, "treasury-x402-inflow:"+result.Transaction, "treasury-x402", "", "", price.AmountMinor, price.Currency, "authoritative", updatedAt.Format(time.RFC3339Nano), updatedAt.Format(time.RFC3339Nano), "Treasury x402 receipt "+result.Transaction+" for "+price.ResourceURL, "queued", updatedAt.Format(time.RFC3339Nano))
-		if err != nil {
-			return Admission{}, fmt.Errorf("queue inbound money-ledger emission: %w", err)
-		}
-	}
 	stored, err := scanResourceAdmission(tx.QueryRowContext(ctx, selectResourceAdmission+` WHERE id=?`, id))
 	if err != nil {
 		return Admission{}, err
+	}
+	if status == "settled" {
+		basis := x402order.PostingBasis(stored.Mode == "production")
+		err = queueInflow(ctx, tx, id, result, updatedAt, price, basis)
+		if err != nil {
+			return Admission{}, fmt.Errorf("queue inbound money-ledger emission: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Admission{}, err
@@ -766,10 +836,10 @@ func (r *SQLiteInboundRepository) ClaimAdmission(ctx context.Context, value Admi
 		return Admission{}, false, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := claimPaymentPayload(ctx, tx, value.PayloadDigest, value.ID, "inbound", value.CreatedAt); err != nil {
+	if err := claimPaymentPayload(ctx, tx, value, "inbound"); err != nil {
 		return Admission{}, false, err
 	}
-	result, err := tx.ExecContext(ctx, `INSERT INTO x402_inbound_admissions(id,price_id,payload_digest,status,payer,transaction_id,network,detail,created_at,updated_at) VALUES(?,?,?,?,?,'',?,'',?,?) ON CONFLICT(payload_digest) DO NOTHING`, value.ID, value.PriceID, value.PayloadDigest, "calling", value.Payer, value.Network, value.CreatedAt.Format(time.RFC3339Nano), value.UpdatedAt.Format(time.RFC3339Nano))
+	result, err := tx.ExecContext(ctx, `INSERT INTO x402_inbound_admissions(id,price_id,payload_digest,status,payer,transaction_id,network,mode,detail,created_at,updated_at) VALUES(?,?,?,?,?,'',?,?,'',?,?) ON CONFLICT(payload_digest) DO NOTHING`, value.ID, value.PriceID, value.PayloadDigest, "calling", value.Payer, value.Network, value.Mode, value.CreatedAt.Format(time.RFC3339Nano), value.UpdatedAt.Format(time.RFC3339Nano))
 	if err != nil {
 		return Admission{}, false, err
 	}
@@ -791,7 +861,8 @@ func (r *SQLiteInboundRepository) ClaimAdmission(ctx context.Context, value Admi
 // resource-bound deferred API mutually exclusive for a signed payload. The
 // transaction-local historical lookups also protect databases created before
 // the shared claim table was introduced.
-func claimPaymentPayload(ctx context.Context, tx *sql.Tx, digest, admissionID, kind string, createdAt time.Time) error {
+func claimPaymentPayload(ctx context.Context, tx *sql.Tx, value Admission, kind string) error {
+	digest, admissionID, createdAt := value.PayloadDigest, value.ID, value.CreatedAt
 	otherTable, otherKind := "x402_inbound_admissions", "inbound"
 	sameTable := "x402_resource_admissions"
 	if kind == "inbound" {
@@ -814,16 +885,21 @@ func claimPaymentPayload(ctx context.Context, tx *sql.Tx, digest, admissionID, k
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO x402_payment_payload_claims(payload_digest,admission_id,admission_kind,created_at) VALUES(?,?,?,?) ON CONFLICT(payload_digest) DO NOTHING`, digest, admissionID, kind, createdAt.UTC().Format(time.RFC3339Nano))
-	if err != nil {
-		return err
-	}
-	var storedKind string
-	if err := tx.QueryRowContext(ctx, `SELECT admission_kind FROM x402_payment_payload_claims WHERE payload_digest=?`, digest).Scan(&storedKind); err != nil {
-		return err
-	}
-	if storedKind != kind {
-		return fmt.Errorf("%w: payment payload is already claimed by %s admission", ErrBindingConflict, storedKind)
+	for _, key := range []string{digest, value.nonceClaim} {
+		if key == "" {
+			return fmt.Errorf("%w: missing payment identity", ErrInvalid)
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO x402_payment_payload_claims(payload_digest,admission_id,admission_kind,created_at) VALUES(?,?,?,?) ON CONFLICT(payload_digest) DO NOTHING`, key, admissionID, kind, createdAt.UTC().Format(time.RFC3339Nano))
+		if err != nil {
+			return err
+		}
+		var storedKind, storedID string
+		if err := tx.QueryRowContext(ctx, `SELECT admission_kind,admission_id FROM x402_payment_payload_claims WHERE payload_digest=?`, key).Scan(&storedKind, &storedID); err != nil {
+			return err
+		}
+		if storedKind != kind || storedID != admissionID {
+			return fmt.Errorf("%w: payment authorization already claimed", ErrBindingConflict)
+		}
 	}
 	return nil
 }
@@ -850,7 +926,11 @@ func (r *SQLiteInboundRepository) CompleteAdmission(ctx context.Context, id, sta
 		return Admission{}, err
 	}
 	if status == "settled" {
-		_, err = tx.ExecContext(ctx, `INSERT INTO ledger_emissions(id,settlement_id,external_id,adapter_id,account_id,book_id,amount_minor,currency,basis,occurred_at,fetched_at,description,status,attempts,last_error,created_at,accepted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0,'',?,'')`, id+":ledger", id, "treasury-x402-inflow:"+result.Transaction, "treasury-x402", "", "", price.AmountMinor, price.Currency, "authoritative", updatedAt.Format(time.RFC3339Nano), updatedAt.Format(time.RFC3339Nano), "Treasury x402 receipt "+result.Transaction+" for "+price.ResourceURL, "queued", updatedAt.Format(time.RFC3339Nano))
+		basis := "authoritative"
+		if stored.Mode == "local-fork" {
+			basis = "derived"
+		}
+		err = queueInflow(ctx, tx, id, result, updatedAt, price, basis)
 		if err != nil {
 			return Admission{}, fmt.Errorf("queue inbound money-ledger emission: %w", err)
 		}
@@ -861,9 +941,24 @@ func (r *SQLiteInboundRepository) CompleteAdmission(ctx context.Context, id, sta
 	return stored, nil
 }
 
+// A transaction cannot back both an immediate and a deferred receipt.
+// Abort the entire state transition on any conflicting outbox identity.
+func queueInflow(ctx context.Context, tx *sql.Tx, id string, result SettleResult, updatedAt time.Time, price Price, basis string) error {
+	var other int
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM ledger_emissions WHERE external_id=?)`, "treasury-x402-inflow:"+result.Transaction).Scan(&other); err != nil {
+		return err
+	}
+	if other != 0 {
+		return ErrBindingConflict
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO ledger_emissions(id,settlement_id,external_id,adapter_id,account_id,book_id,amount_minor,currency,basis,occurred_at,fetched_at,description,status,attempts,last_error,created_at,accepted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0,'',?,'')`, id+":ledger", id, "treasury-x402-inflow:"+result.Transaction, "treasury-x402", "", "", price.AmountMinor, price.Currency, basis, updatedAt.Format(time.RFC3339Nano), updatedAt.Format(time.RFC3339Nano), "Treasury x402 receipt "+result.Transaction+" for "+price.ResourceURL, "queued", updatedAt.Format(time.RFC3339Nano))
+	return err
+}
+
 const (
-	selectPrice             = `SELECT id,resource_url,description,mime_type,network,scheme,amount,amount_minor,currency,pay_to,asset,asset_decimals,max_timeout_seconds,extra_json,created_at FROM x402_prices`
-	selectAdmission         = `SELECT id,price_id,payload_digest,status,payer,transaction_id,network,detail,created_at,updated_at FROM x402_inbound_admissions`
+	selectPrice = `SELECT id,resource_url,description,mime_type,network,scheme,amount,amount_minor,currency,pay_to,asset,asset_decimals,max_timeout_seconds,extra_json,created_at,
+		COALESCE((SELECT resource_id FROM x402_service_order_prices WHERE price_id=x402_prices.id),'') FROM x402_prices`
+	selectAdmission         = `SELECT id,price_id,payload_digest,status,payer,transaction_id,network,mode,detail,created_at,updated_at FROM x402_inbound_admissions`
 	selectResourceAdmission = `SELECT id,price_id,payload_digest,status,payer,transaction_id,network,mode,recovery_reference,job_id,resource_id,order_id,detail,created_at,updated_at FROM x402_resource_admissions`
 )
 
@@ -872,7 +967,7 @@ type rowScanner interface{ Scan(...any) error }
 func scanPrice(row rowScanner) (Price, error) {
 	var value Price
 	var created string
-	err := row.Scan(&value.ID, &value.ResourceURL, &value.Description, &value.MIMEType, &value.Network, &value.Scheme, &value.Amount, &value.AmountMinor, &value.Currency, &value.PayTo, &value.Asset, &value.AssetDecimals, &value.MaxTimeoutSeconds, &value.ExtraJSON, &created)
+	err := row.Scan(&value.ID, &value.ResourceURL, &value.Description, &value.MIMEType, &value.Network, &value.Scheme, &value.Amount, &value.AmountMinor, &value.Currency, &value.PayTo, &value.Asset, &value.AssetDecimals, &value.MaxTimeoutSeconds, &value.ExtraJSON, &created, &value.deferredResource)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Price{}, ErrNotFound
 	}
@@ -886,7 +981,7 @@ func scanPrice(row rowScanner) (Price, error) {
 func scanAdmission(row rowScanner) (Admission, error) {
 	var value Admission
 	var created, updated string
-	err := row.Scan(&value.ID, &value.PriceID, &value.PayloadDigest, &value.Status, &value.Payer, &value.TransactionID, &value.Network, &value.Detail, &created, &updated)
+	err := row.Scan(&value.ID, &value.PriceID, &value.PayloadDigest, &value.Status, &value.Payer, &value.TransactionID, &value.Network, &value.Mode, &value.Detail, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Admission{}, ErrNotFound
 	}

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -133,6 +134,23 @@ func TestResourceAdmissionVerifiesFirstAndSettlesOnceAfterBinding(t *testing.T) 
 	require.Equal(t, "verified", verified.Status)
 	require.NotEmpty(t, verified.ID)
 	require.Equal(t, "job-1", verified.JobID)
+	// The private status path can operate without a vault or facilitator.
+	vault := gate.recoveryVault
+	gate.recoveryVault = nil
+	observed, err := gate.ObserveAuthorization(t.Context(), verified.ID, verified.JobID, verified.ResourceID, verified.OrderID)
+	require.NoError(t, err)
+	require.Equal(t, "verified", observed.Status)
+	require.Empty(t, observed.PayloadDigest)
+	require.Empty(t, observed.RecoveryReference)
+	require.Empty(t, observed.Detail)
+	_, err = gate.ObserveAuthorization(t.Context(), verified.ID, "wrong", verified.ResourceID, verified.OrderID)
+	require.ErrorIs(t, err, ErrBindingConflict)
+	mode := gate.mode
+	gate.mode = "other-runtime"
+	_, err = gate.ObserveAuthorization(t.Context(), verified.ID, verified.JobID, verified.ResourceID, verified.OrderID)
+	require.ErrorIs(t, err, ErrBindingConflict)
+	gate.mode = mode
+	gate.recoveryVault = vault
 	require.Zero(t, facilitator.settleCalls.Load(), "verification must not settle before the resource verifier passes")
 
 	replay, err := gate.VerifyForResource(context.Background(), price.ID, "job-1", "resource-1", "order-1", payment)
@@ -149,6 +167,11 @@ func TestResourceAdmissionVerifiesFirstAndSettlesOnceAfterBinding(t *testing.T) 
 	require.NotEmpty(t, settled.TransactionID)
 	require.EqualValues(t, 1, facilitator.settleCalls.Load())
 
+	observed, err = gate.ObserveAuthorization(t.Context(), verified.ID, verified.JobID, verified.ResourceID, verified.OrderID)
+	require.NoError(t, err)
+	require.Equal(t, settled.TransactionID, observed.TransactionID)
+	require.Equal(t, "settled", observed.Status)
+	require.EqualValues(t, 1, facilitator.settleCalls.Load())
 	settledReplay, err := gate.SettleAuthorization(context.Background(), verified.ID, "job-1", "resource-1", "order-1")
 	require.NoError(t, err)
 	require.Equal(t, settled.ID, settledReplay.ID)
@@ -326,15 +349,21 @@ func paymentForChallenge(t *testing.T, challenge, nonce string) string {
 	decoded, err := base64.StdEncoding.DecodeString(challenge)
 	require.NoError(t, err)
 	var required struct {
-		Accepts []json.RawMessage `json:"accepts"`
+		Resource json.RawMessage   `json:"resource"`
+		Accepts  []json.RawMessage `json:"accepts"`
 	}
 	require.NoError(t, json.Unmarshal(decoded, &required))
 	require.Len(t, required.Accepts, 1)
-	var accepted any
+	var accepted map[string]any
 	require.NoError(t, json.Unmarshal(required.Accepts[0], &accepted))
+	hash := sha256.Sum256([]byte(strings.ToLower(nonce)))
+	encoded := hex.EncodeToString(hash[:])
+	if strings.ToLower(nonce) != nonce {
+		encoded = strings.ToUpper(encoded)
+	}
 	payload, err := json.Marshal(map[string]any{
-		"x402Version": 2, "accepted": accepted,
-		"payload":    map[string]any{"signature": "0xfixture", "authorization": map[string]any{"nonce": nonce}},
+		"x402Version": 2, "accepted": accepted, "resource": required.Resource,
+		"payload":    map[string]any{"signature": "0xfixture", "authorization": map[string]any{"nonce": "0x" + encoded, "from": "0xabababababababababababababababababababab", "to": accepted["payTo"], "value": accepted["amount"]}},
 		"extensions": map[string]any{},
 	})
 	require.NoError(t, err)
@@ -348,6 +377,7 @@ type fixtureFacilitator struct {
 	delay         time.Duration
 	verifyPayer   string
 	settlePayer   string
+	transaction   string
 }
 
 func (f *fixtureFacilitator) Verify(_ context.Context, payload, _ json.RawMessage) (VerifyResult, error) {
@@ -373,7 +403,11 @@ func (f *fixtureFacilitator) Settle(_ context.Context, payload, _ json.RawMessag
 	if payer == "" {
 		payer = "payer:" + hex.EncodeToString(digest[:4])
 	}
-	return SettleResult{Success: true, Payer: payer, Transaction: "tx:" + hex.EncodeToString(digest[:]), Network: "eip155:8453"}, nil
+	transaction := f.transaction
+	if transaction == "" {
+		transaction = "0x" + hex.EncodeToString(digest[:])
+	}
+	return SettleResult{Success: true, Payer: payer, Transaction: transaction, Network: "eip155:8453"}, nil
 }
 
 var _ Facilitator = (*fixtureFacilitator)(nil)

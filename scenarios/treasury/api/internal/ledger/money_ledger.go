@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/vrooli/packages/proto/contracts/moneyledger"
 	ingestpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest"
 	ingestconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest/ingest_v1connect"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
@@ -61,6 +62,9 @@ func (e *MoneyLedgerEmitter) EmitWithReceipt(ctx context.Context, value Emission
 	if e == nil || e.client == nil {
 		return Acceptance{}, errors.New("money-ledger client is required")
 	}
+	if strings.EqualFold(strings.TrimSpace(value.Currency), "OUSD") {
+		return Acceptance{}, errors.New("native OUSD requires valuation before Money Ledger delivery")
+	}
 	destination, err := e.destination.Destination(ctx)
 	if err != nil {
 		return Acceptance{}, err
@@ -79,11 +83,26 @@ func (e *MoneyLedgerEmitter) EmitWithReceipt(ctx context.Context, value Emission
 	if value.Basis == "operator_asserted" {
 		basis = sharedpb.Basis_BASIS_OPERATOR_ASSERTED
 	}
+	category := "agent_spend"
+	if value.Basis == "derived" {
+		basis = sharedpb.Basis_BASIS_DERIVED
+		category = "test.agent_spend"
+	}
+	if strings.HasPrefix(value.ExternalID, "treasury-x402-inflow:") {
+		category = "treasury.x402.inflow"
+		if value.Basis == "derived" {
+			basis = sharedpb.Basis_BASIS_DERIVED
+			category = "test.service_order.treasury_x402"
+			if strings.HasPrefix(value.SettlementID, "x402-inbound:") {
+				category = "test.treasury.x402.inflow"
+			}
+		}
+	}
 	ingest := connect.NewRequest(&ingestpb.IngestEventRequest{Event: &sharedpb.MoneyEvent{
 		Id: value.ID, ExternalId: value.ExternalID, AdapterId: treasuryAdapterID,
 		AccountId: destination.AccountID, BookId: destination.BookID, AmountMinor: value.AmountMinor,
 		Currency: value.Currency, OccurredAt: timestamppb.New(value.OccurredAt), FetchedAt: timestamppb.New(value.FetchedAt),
-		Basis: basis, Description: value.Description, Category: "agent_spend",
+		Basis: basis, Description: value.Description, Category: category,
 	}})
 	if err := e.authorize(ctx, ingest.Header()); err != nil {
 		return Acceptance{}, err
@@ -92,8 +111,8 @@ func (e *MoneyLedgerEmitter) EmitWithReceipt(ctx context.Context, value Emission
 	if err != nil {
 		return Acceptance{}, fmt.Errorf("ingest treasury settlement: %w", err)
 	}
-	if response.Msg == nil || response.Msg.Posting == nil || response.Msg.Posting.Event == nil || response.Msg.Posting.Event.ExternalId != value.ExternalID || response.Msg.Receipt == nil || response.Msg.Receipt.Status != "succeeded" || strings.TrimSpace(response.Msg.Posting.Id) == "" || strings.TrimSpace(response.Msg.Receipt.Id) == "" {
-		return Acceptance{}, errors.New("money-ledger returned an incomplete or mismatched acceptance receipt")
+	if err := moneyledger.VerifyAcceptance(ingest.Msg.Event, treasuryAdapterID, response.Msg); err != nil {
+		return Acceptance{}, err
 	}
 	return Acceptance{Duplicate: response.Msg.Duplicate, PostingID: response.Msg.Posting.Id, ReceiptID: response.Msg.Receipt.Id}, nil
 }

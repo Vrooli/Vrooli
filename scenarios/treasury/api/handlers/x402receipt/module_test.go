@@ -129,6 +129,11 @@ func TestReadbackRequiresServiceScopeAndExactAcceptedReceipt(t *testing.T) {
 	if got := callReceiptHandler(h, "treasury-x402-inflow:0xabc", &service).Code; got != http.StatusBadRequest {
 		t.Fatalf("malformed transaction status=%d, want 400", got)
 	}
+	for _, suffix := range []string{"&external_id=" + externalID, "&other=x", "&external_id=%", "%20"} {
+		if got := callReceiptHandler(h, externalID+suffix, &service).Code; got != 400 {
+			t.Fatalf("ambiguous receipt query %q returned %d", suffix, got)
+		}
+	}
 	response := callReceiptHandler(h, externalID, &service)
 	if response.Code != http.StatusOK {
 		t.Fatalf("valid scoped readback status=%d body=%s", response.Code, response.Body.String())

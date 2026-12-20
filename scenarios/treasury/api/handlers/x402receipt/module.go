@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
-	"regexp"
 	"strings"
 	"time"
 
@@ -18,6 +18,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/vrooli/scenarios/treasury/x402order"
 )
 
 const (
@@ -26,8 +27,6 @@ const (
 	requiredCapability = "treasury:x402-receipt-read"
 	externalIDPrefix   = "treasury-x402-inflow:"
 )
-
-var transactionHash = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)
 
 type Reader interface {
 	GetAcceptedReceiptByExternalID(context.Context, string) (ledger.AcceptedReceipt, error)
@@ -70,8 +69,9 @@ func (h *handler) get(writer http.ResponseWriter, request *http.Request) {
 		writeError(writer, http.StatusServiceUnavailable, "Treasury receipt readback is unavailable")
 		return
 	}
-	externalID := strings.TrimSpace(request.URL.Query().Get("external_id"))
-	if !strings.HasPrefix(externalID, externalIDPrefix) || !transactionHash.MatchString(strings.TrimPrefix(externalID, externalIDPrefix)) {
+	query, err := url.ParseQuery(request.URL.RawQuery)
+	externalID := query.Get("external_id")
+	if err != nil || len(query) != 1 || len(query["external_id"]) != 1 || !strings.HasPrefix(externalID, externalIDPrefix) || !x402order.TransactionHash(strings.TrimPrefix(externalID, externalIDPrefix)) {
 		writeError(writer, http.StatusBadRequest, "one Treasury x402 transaction external_id is required")
 		return
 	}

@@ -61,6 +61,9 @@ func (h *connectHandler) CreateBook(ctx context.Context, request *connect.Reques
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("book is required"))
 	}
 	created, err := h.books.Create(ctx, domain.CreateInput{ID: input.GetId(), Name: input.GetName(), BeneficiaryIdentity: identity.Subject})
+	if errors.Is(err, domain.ErrBeneficiaryConflict) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, domain.ErrBeneficiaryConflict)
+	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}

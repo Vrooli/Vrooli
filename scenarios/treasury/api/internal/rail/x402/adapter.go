@@ -76,12 +76,14 @@ type requirement struct {
 }
 
 type transferMethod struct {
+	PaymentFlow         string `json:"paymentFlow"`
 	AssetTransferMethod string `json:"assetTransferMethod"`
 	Name                string `json:"name"`
 	Version             string `json:"version"`
 }
 
 type settleResponse struct {
+	Amount      string `json:"amount,omitempty"`
 	Success     bool   `json:"success"`
 	ErrorReason string `json:"errorReason,omitempty"`
 	Payer       string `json:"payer,omitempty"`
@@ -96,6 +98,8 @@ type TypedDataSigner interface {
 }
 
 type Adapter struct {
+	localFork        bool
+	broadcast        BroadcastVerifier
 	client           *http.Client
 	signer           TypedDataSigner
 	now              func() time.Time
@@ -121,8 +125,43 @@ func NewForLocalForkPaidBodyEvidence(client *http.Client, signer TypedDataSigner
 	if err != nil {
 		return nil, fmt.Errorf("configure local-fork paid response evidence: %w", err)
 	}
+	adapter.UseLocalFork()
 	adapter.paidBodyEvidence = sink
 	return adapter, nil
+}
+
+func (a *Adapter) UseLocalFork() { a.localFork = true }
+
+// RuntimeMode is captured in the calling fence, before any dispatch. A
+// protected local signature must never be retried by a production process.
+func (a *Adapter) RuntimeMode() string {
+	if a.localFork {
+		return "local-fork"
+	}
+	return "production"
+}
+
+func (a *Adapter) confirmation(replay bool) string {
+	if a.localFork {
+		return "x402_fork_facilitator_confirmation"
+	}
+	if replay {
+		return "x402_facilitator_replay_confirmation"
+	}
+	return "x402_facilitator_confirmation"
+}
+
+func (a *Adapter) allowEndpoint(credential Credential) bool {
+	if !a.localFork {
+		return true
+	}
+	for _, raw := range []string{credential.EndpointURL, credential.SignerURL} {
+		u, err := url.Parse(raw)
+		if err != nil || !isLoopback(u.Hostname()) || u.User != nil || u.Port() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *Adapter) Name() string { return "x402" }
@@ -134,6 +173,9 @@ func (a *Adapter) Settle(ctx context.Context, command rail.SettleCommand) (rail.
 	credential, endpoint, err := parseCredential(command.Credential, command.Counterparty)
 	if err != nil {
 		return failed("credential_policy", err.Error()), nil
+	}
+	if !a.allowEndpoint(credential) {
+		return failed("credential_policy", "local-fork x402 requires a local endpoint and signer"), nil
 	}
 	initial, err := a.request(ctx, endpoint, "", command.IdempotencyKey)
 	if err != nil {
@@ -163,18 +205,9 @@ func (a *Adapter) Settle(ctx context.Context, command rail.SettleCommand) (rail.
 		return unknown(payload, "paid request response unavailable: "+err.Error()), err
 	}
 	defer paid.Body.Close()
-	if paid.StatusCode < 200 || paid.StatusCode >= 300 {
-		if paid.StatusCode >= 500 {
-			return unknown(payload, fmt.Sprintf("paid request returned HTTP %d", paid.StatusCode)), fmt.Errorf("paid request returned HTTP %d", paid.StatusCode)
-		}
-		return failed("x402_payment_rejected", fmt.Sprintf("paid request returned HTTP %d", paid.StatusCode)), nil
-	}
-	settled, err := decodeSettleResponse(paid.Header.Get(paymentResponseHeader))
-	if err != nil {
-		return unknown(payload, "paid response omitted a valid Payment-Response: "+err.Error()), err
-	}
-	if !settled.Success || settled.Transaction == "" || settled.Payer == "" || !strings.EqualFold(settled.Network, accepted.Network) || !strings.EqualFold(settled.Payer, credential.Account) {
-		return unknown(payload, "facilitator response did not contain a complete settlement matching the authorized payer and network"), fmt.Errorf("incomplete or mismatched x402 settlement response")
+	settled, unconfirmed, err := confirmPaidResponse(paid, payload, accepted, credential.Account)
+	if unconfirmed != nil {
+		return *unconfirmed, err
 	}
 	// Keep a bounded digest of the paid resource body with Treasury's outcome.
 	// The content itself can contain research data or provider material, so it
@@ -214,7 +247,7 @@ func (a *Adapter) Settle(ctx context.Context, command rail.SettleCommand) (rail.
 	}
 	return rail.Result{
 		Outcome: rail.OutcomeSettled, ExternalID: settled.Transaction,
-		ReceiptReference: paymentDigest(payload), Basis: "x402_facilitator_confirmation",
+		ReceiptReference: paymentDigest(payload), Basis: a.confirmation(false),
 		OccurredAt: a.now().UTC(),
 		Detail:     detail,
 	}, nil
@@ -433,93 +466,6 @@ func verifyExistingEvidenceAt(dirFD int, name string, expected []byte) error {
 	return nil
 }
 
-// QueryOutcome replays only the exact signed payload preserved by the first
-// uncertain call. It never creates a new authorization or signs a second
-// payment. A non-success remains unknown because an HTTP error cannot prove
-// that the on-chain transfer did not occur.
-func (a *Adapter) QueryOutcome(ctx context.Context, query rail.Query) (rail.Result, error) {
-	credential, endpoint, err := parseCredential(query.Credential, query.Counterparty)
-	if err != nil {
-		return rail.Result{}, err
-	}
-	_ = credential
-	payload := strings.TrimSpace(query.ReceiptReference)
-	if payload == "" || paymentDigest(payload) != strings.TrimSpace(query.ExternalID) {
-		return rail.Result{}, fmt.Errorf("%w: exact signed payload and matching digest are required", ErrInvalid)
-	}
-	if err := validateReplayEndpoint(payload, endpoint); err != nil {
-		return rail.Result{}, fmt.Errorf("%w: %v", ErrInvalid, err)
-	}
-	response, err := a.request(ctx, endpoint, payload, query.IdempotencyKey)
-	if err != nil {
-		return rail.Result{Outcome: rail.OutcomeUnknown, ExternalID: query.ExternalID, ReceiptReference: payload, Basis: "x402_replay_inconclusive", Detail: err.Error()}, nil
-	}
-	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return rail.Result{Outcome: rail.OutcomeUnknown, ExternalID: query.ExternalID, ReceiptReference: payload, Basis: "x402_replay_inconclusive", Detail: fmt.Sprintf("paid replay returned HTTP %d", response.StatusCode)}, nil
-	}
-	settled, err := decodeSettleResponse(response.Header.Get(paymentResponseHeader))
-	if err != nil || !settled.Success || settled.Transaction == "" {
-		return rail.Result{Outcome: rail.OutcomeUnknown, ExternalID: query.ExternalID, ReceiptReference: payload, Basis: "x402_replay_inconclusive", Detail: "paid replay lacked a conclusive settlement receipt"}, nil
-	}
-	expectedNetwork, expectedPayer, err := replayIdentity(payload)
-	if err != nil {
-		return rail.Result{}, fmt.Errorf("%w: retained payment identity is invalid: %v", ErrInvalid, err)
-	}
-	if !strings.EqualFold(settled.Network, expectedNetwork) || !strings.EqualFold(settled.Payer, expectedPayer) {
-		return rail.Result{Outcome: rail.OutcomeUnknown, ExternalID: query.ExternalID, ReceiptReference: payload, Basis: "x402_replay_inconclusive", Detail: "paid replay receipt does not match the retained payment network and payer"}, nil
-	}
-	return rail.Result{Outcome: rail.OutcomeSettled, ExternalID: settled.Transaction, ReceiptReference: paymentDigest(payload), Basis: "x402_facilitator_replay_confirmation", OccurredAt: a.now().UTC(), Detail: "exact signed payment replay returned a settlement receipt"}, nil
-}
-
-// replayIdentity extracts the payment identity from the exact retained v2
-// authorization. A facilitator receipt is useful for recovery only when it
-// agrees with both the network and signer that were originally authorized.
-func replayIdentity(payload string) (string, string, error) {
-	decoded, err := base64.StdEncoding.DecodeString(payload)
-	if err != nil {
-		return "", "", fmt.Errorf("decode retained payment: %w", err)
-	}
-	var retained struct {
-		X402Version int `json:"x402Version"`
-		Accepted    struct {
-			Network string `json:"network"`
-		} `json:"accepted"`
-		Payload struct {
-			Authorization struct {
-				From string `json:"from"`
-			} `json:"authorization"`
-		} `json:"payload"`
-	}
-	decoder := json.NewDecoder(io.LimitReader(bytes.NewReader(decoded), maxResponseBytes))
-	if err := decoder.Decode(&retained); err != nil {
-		return "", "", fmt.Errorf("parse retained payment: %w", err)
-	}
-	if retained.X402Version != 2 || !strings.HasPrefix(strings.ToLower(retained.Accepted.Network), "eip155:") || !isEVMAddress(retained.Payload.Authorization.From) {
-		return "", "", errors.New("version 2 EVM network and signer are required")
-	}
-	return retained.Accepted.Network, retained.Payload.Authorization.From, nil
-}
-
-func validateReplayEndpoint(payload, endpoint string) error {
-	decoded, err := base64.StdEncoding.DecodeString(payload)
-	if err != nil {
-		return fmt.Errorf("decode retained x402 payment: %w", err)
-	}
-	var retained struct {
-		X402Version int           `json:"x402Version"`
-		Resource    *resourceInfo `json:"resource"`
-	}
-	decoder := json.NewDecoder(io.LimitReader(bytes.NewReader(decoded), maxResponseBytes))
-	if err := decoder.Decode(&retained); err != nil {
-		return fmt.Errorf("parse retained x402 payment: %w", err)
-	}
-	if retained.X402Version != 2 || retained.Resource == nil || retained.Resource.URL != endpoint {
-		return errors.New("retained payment resource URL does not match the current exact endpoint")
-	}
-	return nil
-}
-
 func (a *Adapter) request(ctx context.Context, endpoint, payment, idempotencyKey string) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -569,18 +515,13 @@ func isLoopback(host string) bool {
 }
 
 func decodePaymentRequired(response *http.Response) (paymentRequired, error) {
-	header := strings.TrimSpace(response.Header.Get(paymentRequiredHeader))
-	if header == "" {
-		return paymentRequired{}, errors.New("Payment-Required header is missing")
-	}
-	decoded, err := base64.StdEncoding.DecodeString(header)
+	decoded, fields, err := paymentHeader(response.Header.Values(paymentRequiredHeader))
 	if err != nil {
-		return paymentRequired{}, fmt.Errorf("decode Payment-Required: %w", err)
+		return paymentRequired{}, err
 	}
 	var required paymentRequired
-	decoder := json.NewDecoder(io.LimitReader(bytes.NewReader(decoded), maxResponseBytes))
-	if err := decoder.Decode(&required); err != nil {
-		return paymentRequired{}, fmt.Errorf("parse Payment-Required: %w", err)
+	if fields["x402Version"] != json.Number("2") || fields["resource"] == nil || fields["accepts"] == nil || json.Unmarshal(decoded, &required) != nil {
+		return paymentRequired{}, errors.New("invalid v2 challenge")
 	}
 	if required.X402Version != 2 || len(required.Accepts) == 0 {
 		return paymentRequired{}, errors.New("x402 v2 with at least one accepted requirement is required")
@@ -600,15 +541,15 @@ func selectRequirement(required paymentRequired, credential Credential, endpoint
 		}
 		policy, ok := credential.Assets[strings.ToLower(candidate.Asset)]
 		decimals := policy.Decimals
-		if !ok || decimals < 2 || decimals > 30 || !strings.EqualFold(policy.Currency, currency) || !isEVMAddress(candidate.PayTo) || !isEVMAddress(candidate.Asset) || candidate.MaxTimeoutSeconds == 0 {
+		if !ok || decimals < 2 || decimals > 30 || !strings.EqualFold(policy.Currency, currency) || !isEVMAddress(candidate.PayTo) || !isEVMAddress(candidate.Asset) || candidate.MaxTimeoutSeconds == 0 || candidate.MaxTimeoutSeconds > uint64((1<<63-1)/time.Second) {
 			continue
 		}
 		var method transferMethod
-		if json.Unmarshal(candidate.Extra, &method) != nil || method.AssetTransferMethod != "eip3009" || method.Name == "" || method.Version == "" {
+		if json.Unmarshal(candidate.Extra, &method) != nil || method.AssetTransferMethod != "eip3009" || (method.PaymentFlow != "" && method.PaymentFlow != "authorization") || method.Name == "" || method.Version == "" {
 			continue
 		}
 		amount, ok := new(big.Int).SetString(candidate.Amount, 10)
-		if !ok || amount.Sign() <= 0 {
+		if !ok || amount.Sign() <= 0 || amount.String() != candidate.Amount {
 			continue
 		}
 		multiplier := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals-2)), nil)
@@ -657,6 +598,10 @@ func (a *Adapter) signPayload(ctx context.Context, credential Credential, requir
 		"domain":      map[string]any{"name": method.Name, "version": method.Version, "chainId": strconv.FormatUint(chainID, 10), "verifyingContract": accepted.Asset},
 		"message":     authorization,
 	}
+	extensions, err := buyerExtensions(required.Extensions, nonce)
+	if err != nil {
+		return "", err
+	}
 	signature, err := a.signer.SignTypedData(ctx, credential, typedData)
 	if err != nil {
 		return "", err
@@ -664,18 +609,8 @@ func (a *Adapter) signPayload(ctx context.Context, credential Credential, requir
 	if !validSignature(signature) {
 		return "", errors.New("signer returned a malformed 65-byte EVM signature")
 	}
-	var acceptedJSON any
-	if err := json.Unmarshal(raw, &acceptedJSON); err != nil {
-		return "", err
-	}
-	var extensions any = map[string]any{}
-	if len(required.Extensions) > 0 && string(required.Extensions) != "null" {
-		if err := json.Unmarshal(required.Extensions, &extensions); err != nil {
-			return "", fmt.Errorf("parse payment extensions: %w", err)
-		}
-	}
 	payload := map[string]any{
-		"x402Version": 2, "accepted": acceptedJSON, "resource": required.Resource,
+		"x402Version": 2, "accepted": raw, "resource": required.Resource,
 		"payload":    map[string]any{"signature": signature, "authorization": authorization},
 		"extensions": extensions,
 	}
@@ -704,18 +639,6 @@ func noRedirectClient(client *http.Client) *http.Client {
 	return &copy
 }
 
-func decodeSettleResponse(header string) (settleResponse, error) {
-	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(header))
-	if err != nil {
-		return settleResponse{}, fmt.Errorf("decode Payment-Response: %w", err)
-	}
-	var response settleResponse
-	if err := json.Unmarshal(decoded, &response); err != nil {
-		return settleResponse{}, fmt.Errorf("parse Payment-Response: %w", err)
-	}
-	return response, nil
-}
-
 func paymentDigest(payload string) string {
 	digest := sha256.Sum256([]byte(payload))
 	return "sha256:" + hex.EncodeToString(digest[:])
@@ -726,7 +649,7 @@ func failed(basis, detail string) rail.Result {
 }
 
 func unknown(payload, detail string) rail.Result {
-	return rail.Result{Outcome: rail.OutcomeUnknown, ExternalID: paymentDigest(payload), ReceiptReference: payload, Basis: "x402_payment_dispatched", Detail: detail}
+	return rail.Result{Outcome: rail.OutcomeUnknown, ExternalID: paymentDigest(payload), ReceiptReference: paymentDigest(payload), Basis: "x402_payment_dispatched", Detail: detail}
 }
 
 var _ rail.Adapter = (*Adapter)(nil)

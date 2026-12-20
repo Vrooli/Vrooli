@@ -1,4 +1,6 @@
 # Treasury
+[OpenRouter credit purchases and Tempo wallet setup](docs/guides/openrouter-tempo.md)
+
 
 Holds what an agent is permitted to spend and permitted to charge, evaluates every attempt against a grant a human made, and settles it through whichever rail fits.
 

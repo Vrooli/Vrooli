@@ -88,6 +88,30 @@ rule back, then sends an over-cap authorization and an authorization for a
 different merchant ID. Both must be definite provider declines. If the test is
 skipped, `TRS-P1-003` is not live-verified, regardless of local unit results.
 
+## Website verification payments
+
+The [LPBS order contract](../../../landing-page-business-suite/docs/reference/WEBSITE_VERIFICATION.md#release-the-agent-checkout) separates rehearsal from an explicitly approved release. The deployed offer remains closed without the exact review and seller configuration. The direct x402 POST uses an order-specific bearer and JSON input. Treasury's general outbound adapter negotiates GET resources. It cannot buy a private LPBS POST or infer spending authority from a run label.
+
+**Check the runtime first.** A synthetic Treasury build requires both `X402_RUNTIME_MODE=local-fork` and `TREASURY_BASE_USDC_MODE=local-fork`, explicit numeric loopback endpoints, a local or test environment and no deployment release ID. Never point a fork selector at a live account or RPC. Rehearsal receipts require an exact local-fork admission and transaction. A production process cannot reuse the local-fork receipt or recover a local-fork outbound signature.
+
+### Follow a single payment
+
+| Observation | Interpretation and response |
+|---|---|
+| Signed authorization only | Treasury reserves the verified authorization for one resource, order, job, payer and nonce. LPBS may request a void before capture. |
+| LPBS lost a capture reply | Begin with the seller’s [`observe_capture` action](../../../landing-page-business-suite/docs/reference/WEBSITE_VERIFICATION.md#recover-an-order-as-a-seller). Treasury’s private `/status` operation authenticates the settlement service and reads only the original admission. A confirmed transaction can be linked even if the seller archive is damaged. A missing archive never authorizes another settlement attempt. |
+| Unknown reply, no transaction observed | Retain the hold and protected input. Use the existing order and settlement identity. The exact original authorization is the only permitted retry. A refusal after a lost dispatch cannot establish nonpayment. |
+| Broadcast hash observed | Never dispatch again. Verify finalized canonical inclusion, token contract, payer, payee, exact atomic amount, authorization-use event and nonce. Automatic proof here is restricted to the configured numeric loopback fork and native Base USDC contract. A synthetic SDK token cannot pass that proof. |
+| Broadcast reported with an unusable hash, changed mode or missing custody | Preserve the hold for independent review. Do not construct a second authorization, issue credit or release funds on that evidence. |
+| Confirmed sale | The original seller event is `treasury-x402-inflow:<transaction>`. Reconcile one accepted Money Ledger receipt. Fork observations use a derived basis. Production orders require an authoritative posting. LPBS should link the posting and never emit a duplicate inflow. |
+| Buyer requests a refund | For a confirmed x402 sale, LPBS records a single `refund_review_requested` event. An authenticated administrator may record `manual_return_required` or `declined`. Neither requests nor recorded decisions move funds or book reversals. Separate operator authorization, verified destination and bookkeeping would be needed before any real refund. Local simulated payments alone support an automatic negative posting. |
+
+### Protect custody across upgrades
+
+Use the normal Treasury owner upgrade and schema reconciliation. The new additive state includes `x402_inbound_admissions.mode`, `settlements.execution_mode` and `settlement_x402_broadcasts`. Never guess a legacy record's mode. Legacy unclassified x402 records remain readable and require independent provenance before replay or projection. An unresolved earlier dispatch may have stored a replayable signature if its caller disconnected. Treat backups and private database files as sensitive, restrict access, and use a separately authorized recovery process. Never print payment headers, private references or bearer material into logs or tickets.
+
+The [HTTP v2 transport](https://github.com/x402-foundation/x402/blob/main/specs/transports-v2/http.md) and [core v2 protocol](https://github.com/x402-foundation/x402/blob/main/specs/x402-specification-v2.md) define the challenge, signed retry and result. [Exact EVM](https://github.com/x402-foundation/x402/blob/main/specs/schemes/exact/scheme_exact_evm.md) and [ERC-3009](https://eips.ethereum.org/EIPS/eip-3009) explain the transfer authorization. That signature does not bind the website job, so the trusted origin, scoped bearer, immutable input and one-order claim remain essential. Treasury negotiates the [optional payment identifier](https://github.com/x402-foundation/x402/blob/main/specs/extensions/payment_identifier.md) only when advertised. LPBS uses its own private request key independently.
+
 ## Common Incidents
 
 | Symptom | Checks | Fix | Escalation |

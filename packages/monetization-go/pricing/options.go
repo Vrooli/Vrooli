@@ -15,6 +15,7 @@ type Option struct {
 	Scope          string  `json:"scope"`
 	AppCount       int     `json:"appCount,omitempty"`
 	ReviewPath     string  `json:"reviewPath,omitempty"`
+	PriceID        string  `json:"priceId,omitempty"`
 	Name           string  `json:"name"`
 	Tier           string  `json:"tier"`
 	Kind           string  `json:"kind,omitempty"`
@@ -68,7 +69,7 @@ func options(appKey string, pricing *shared.PricingOverview, storefront string) 
 			if (pricing.GetBundle().GetEnvironment() == "production" || storefront != "") && p.GetStripePriceId() != "" {
 				review = "/checkout?price_id=" + url.QueryEscape(p.GetStripePriceId())
 			}
-			options = append(options, Option{ReviewOrigin: storefront, TestMode: pricing.GetBundle().GetEnvironment() == "test", Scope: scope, AppCount: count, ReviewPath: review, Name: p.PlanName, Tier: p.PlanTier, Kind: "subscription", Period: group.period, Cents: p.AmountCents, Currency: currency, CreditLabel: label, MonthlyCredits: float64(p.MonthlyIncludedCredits) * multiplier, Intro: p.IntroEnabled})
+			options = append(options, Option{ReviewOrigin: storefront, TestMode: pricing.GetBundle().GetEnvironment() == "test", Scope: scope, AppCount: count, ReviewPath: review, PriceID: p.GetStripePriceId(), Name: p.PlanName, Tier: p.PlanTier, Kind: "subscription", Period: group.period, Cents: p.AmountCents, Currency: currency, CreditLabel: label, MonthlyCredits: float64(p.MonthlyIncludedCredits) * multiplier, Intro: p.IntroEnabled})
 		}
 	}
 	sort.SliceStable(options, func(i, j int) bool {
@@ -117,7 +118,7 @@ func supporterOptions(appKey string, pricing *shared.PricingOverview, storefront
 		if (pricing.GetBundle().GetEnvironment() == "production" || storefront != "") && p.GetStripePriceId() != "" {
 			review = "/checkout?price_id=" + url.QueryEscape(p.GetStripePriceId())
 		}
-		options = append(options, Option{ReviewOrigin: storefront, TestMode: pricing.GetBundle().GetEnvironment() == "test", Scope: scope, AppCount: count, ReviewPath: review, Name: p.PlanName, Tier: p.PlanTier, Kind: "supporter_contribution", Period: "one_time", Cents: p.AmountCents, Currency: currency, CreditLabel: label, MonthlyCredits: 0, Intro: false})
+		options = append(options, Option{ReviewOrigin: storefront, TestMode: pricing.GetBundle().GetEnvironment() == "test", Scope: scope, AppCount: count, ReviewPath: review, PriceID: p.GetStripePriceId(), Name: p.PlanName, Tier: p.PlanTier, Kind: "supporter_contribution", Period: "one_time", Cents: p.AmountCents, Currency: currency, CreditLabel: label, MonthlyCredits: 0, Intro: false})
 	}
 	sort.SliceStable(options, func(i, j int) bool {
 		return options[i].Cents < options[j].Cents

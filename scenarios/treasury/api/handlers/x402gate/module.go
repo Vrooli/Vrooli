@@ -17,6 +17,7 @@ import (
 	x402rail "treasury/internal/rail/x402"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
 )
 
 const maxRequestBytes = 64 << 10
@@ -41,9 +42,10 @@ func ModuleWithOfferDesk(gate *x402rail.Gate, authorizer operatorauth.Authorizer
 }
 
 type offerDeskDeclaration struct {
-	OfferID   string         `json:"offer_id"`
-	VariantID string         `json:"variant_id"`
-	Price     x402rail.Price `json:"price"`
+	OfferID      string         `json:"offer_id"`
+	VariantID    string         `json:"variant_id"`
+	OfferVersion int            `json:"offer_version,omitempty"`
+	Price        x402rail.Price `json:"price"`
 }
 
 func (h *handler) declareFromOfferDesk(writer http.ResponseWriter, request *http.Request) {
@@ -56,13 +58,28 @@ func (h *handler) declareFromOfferDesk(writer http.ResponseWriter, request *http
 		return
 	}
 	var input offerDeskDeclaration
-	decoder := json.NewDecoder(io.LimitReader(request.Body, maxRequestBytes))
+	decoder := json.NewDecoder(http.MaxBytesReader(writer, request.Body, maxRequestBytes))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&input); err != nil {
+	if err := decoder.Decode(&input); err != nil || decoder.Decode(new(any)) != io.EOF {
 		writeError(writer, http.StatusBadRequest, "invalid Offer Desk price declaration")
 		return
 	}
-	created, err := h.gate.DeclareFromOfferDesk(request.Context(), input.Price, h.prices, input.OfferID, input.VariantID)
+	var created x402rail.Price
+	var err error
+	switch {
+	case input.OfferVersion > 0 && input.VariantID == "":
+		source, ok := h.prices.(servicequote.Source)
+		if !ok {
+			writeError(writer, http.StatusServiceUnavailable, "staged service prices unavailable")
+			return
+		}
+		created, err = h.gate.DeclareServiceOrderPrice(request.Context(), input.Price, source, input.OfferID, input.OfferVersion)
+	case input.OfferVersion == 0 && input.VariantID != "":
+		created, err = h.gate.DeclareFromOfferDesk(request.Context(), input.Price, h.prices, input.OfferID, input.VariantID)
+	default:
+		writeError(writer, http.StatusBadRequest, "select an Offer Desk variant or a staged offer version")
+		return
+	}
 	if err != nil {
 		status := http.StatusBadRequest
 		if errors.Is(err, x402rail.ErrOfferDeskUnavailable) {
@@ -86,9 +103,9 @@ func (h *handler) declare(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 	var price x402rail.Price
-	decoder := json.NewDecoder(io.LimitReader(request.Body, maxRequestBytes))
+	decoder := json.NewDecoder(http.MaxBytesReader(writer, request.Body, maxRequestBytes))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&price); err != nil {
+	if err := decoder.Decode(&price); err != nil || decoder.Decode(new(any)) != io.EOF {
 		writeError(writer, http.StatusBadRequest, "invalid price declaration")
 		return
 	}
@@ -166,7 +183,7 @@ func writeError(writer http.ResponseWriter, status int, detail string) {
 
 var Endpoints = []module.EndpointDescriptor{
 	{ID: "x402_price_declare", Path: "/api/v1/x402/prices", Method: "POST", Summary: "Declare operator-owned x402 price terms", Category: "x402", RESTException: x402RESTException()},
-	{ID: "x402_offer_desk_price_declare", Path: "/api/v1/x402/prices/offer-desk", Method: "POST", Summary: "Declare x402 price terms from an Offer Desk sells_at edge", Category: "x402", RESTException: x402RESTException()},
+	{ID: "x402_offer_desk_price_declare", Path: "/api/v1/x402/prices/offer-desk", Method: "POST", Summary: "Declare price terms from an Offer Desk variant or staged service order", Category: "x402", RESTException: x402RESTException()},
 	{ID: "x402_payment_admit", Path: "/api/v1/x402/prices/{price_id}/admit", Method: "GET", Summary: "Verify and settle an x402 payment before admitting a priced request", Category: "x402", RESTException: x402RESTException()},
 	{ID: "x402_payment_admit_post_compat", Path: "/api/v1/x402/prices/{price_id}/admit", Method: "POST", Summary: "Compatibility form of x402 payment admission", Category: "x402", RESTException: x402RESTException()},
 }

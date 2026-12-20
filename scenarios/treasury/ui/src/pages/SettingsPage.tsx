@@ -10,6 +10,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
 import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 
@@ -166,9 +167,7 @@ export function SettingsPage() {
                 </div>
                 <label className="grid gap-1 text-sm font-medium">
                   {t(strings.controls.bookLabel)}
-                  <select className="min-h-10 rounded-control border border-app-border bg-app-surface px-3" value={selectedBook} onChange={(event) => setSelectedBook(event.target.value)} data-testid={selectors.controls.bookSelect}>
-                    {books.map((book) => <option key={book} value={book}>{book}</option>)}
-                  </select>
+                  <RclSelect options={[...books.map((book) => ({ value: String(book), label: String(book) }))]} className="min-h-10 rounded-control border border-app-border bg-app-surface px-3" value={selectedBook} onValueChange={(selectedValue) => setSelectedBook(selectedValue)} data-testid={selectors.controls.bookSelect}></RclSelect>
                 </label>
               </div>
               {standing.length === 0 ? <p className="rounded-control border border-app-border p-4 text-sm text-app-muted-foreground">{t(strings.controls.noStanding)}</p> :

@@ -173,7 +173,7 @@ func TestCF4PinnedFacilitatorLocalBaseFork(t *testing.T) {
 	require.NoError(t, err)
 	restartedAdapter.now = func() time.Time { return chainClock }
 	reconciled, err := restartedAdapter.QueryOutcome(ctx, rail.Query{
-		ExternalID: recoveryDigest, ReceiptReference: protectedPayload,
+		ExternalID: recoveryDigest, ReceiptReference: protectedPayload, AmountMinor: command.AmountMinor, Currency: command.Currency,
 		IdempotencyKey: command.IdempotencyKey, Counterparty: command.Counterparty,
 		Credential: command.Credential,
 	})

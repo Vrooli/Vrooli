@@ -17,6 +17,8 @@ import (
 	"treasury/internal/clock"
 	"treasury/internal/identity"
 	"treasury/internal/mandate"
+	"treasury/internal/rail"
+	"treasury/internal/rail/mpp"
 	"treasury/internal/researchbudget"
 	"treasury/internal/settlement"
 	"treasury/internal/walletops"
@@ -43,7 +45,11 @@ type ResearchBudgetPublisher interface {
 	RecordSettlement(context.Context, string, researchbudget.Settlement) error
 }
 
+type DeliveryReader interface {
+	PrivateResponse(context.Context, rail.Query) string
+}
 type connectHandler struct {
+	delivery       DeliveryReader
 	service        *authorization.Service
 	settlements    *settlement.Service
 	mandates       MandateLister
@@ -59,6 +65,7 @@ type connectHandler struct {
 // agent-facing transport. In particular, it deliberately exposes budget
 // reads, never the policy-mutating budget service used by TreasuryAdmin.
 type AgentSpendDependencies struct {
+	Delivery       DeliveryReader
 	Authorization  *authorization.Service
 	Settlements    *settlement.Service
 	Mandates       MandateLister
@@ -72,7 +79,7 @@ type AgentSpendDependencies struct {
 
 func NewConnectHandler(deps AgentSpendDependencies) authorizationconnect.AgentSpendHandler {
 	return &connectHandler{
-		service: deps.Authorization, settlements: deps.Settlements,
+		delivery: deps.Delivery, service: deps.Authorization, settlements: deps.Settlements,
 		mandates: deps.Mandates, mandateRead: deps.MandateReader,
 		verifier: deps.Verifier, headroom: deps.Headroom,
 		walletOps: deps.WalletOps, clock: deps.Clock,
@@ -196,6 +203,9 @@ func (h *connectHandler) ReportOutcome(ctx context.Context, request *connect.Req
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request is required"))
 	}
 	msg := request.Msg
+	if msg.Delivery != "" && (msg.Delivery != "private-json" || h.delivery == nil || !strings.HasPrefix(msg.InstrumentId, "mpp-")) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("private-json delivery requires the direct Tempo adapter"))
+	}
 	if strings.TrimSpace(msg.GetOutcome()) != "" || strings.TrimSpace(msg.GetRailReference()) != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("caller-asserted outcome and rail_reference are forbidden; Treasury reads both from the registered rail"))
 	}
@@ -244,7 +254,29 @@ func (h *connectHandler) ReportOutcome(ctx context.Context, request *connect.Req
 	if err := h.publishResearchBudgetEvidence(ctx, claims, auth, charge); err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("Treasury settled the x402 charge but Agent Manager budget evidence was not accepted; retry this exact ReportOutcome: %w", err))
 	}
-	return connect.NewResponse(&authorizationv1.ReportOutcomeResponse{Authorization: toProto(auth), Settlement: settlementToProto(charge)}), nil
+	return h.settlementReply(ctx, msg, claims, auth, charge), nil
+}
+
+// settlementReply runs only after session proof, grant and settlement checks.
+// It never changes the recorded payment when the private body was lost.
+func (h *connectHandler) settlementReply(ctx context.Context, msg *authorizationv1.ReportOutcomeRequest, claims identity.Claims, auth authorization.Record, charge settlement.Record) *connect.Response[authorizationv1.ReportOutcomeResponse] {
+	reply := connect.NewResponse(&authorizationv1.ReportOutcomeResponse{Authorization: toProto(auth), Settlement: settlementToProto(charge)})
+	if msg.Delivery == "private-json" {
+		reply.Header().Set("Cache-Control", "private, no-store")
+		reply.Msg.DeliveryState = "unavailable"
+		if h.delivery != nil && claims.Subject != "" && auth.ID == msg.AuthorizationId &&
+			auth.SettlementID == charge.ID && auth.InstrumentID == charge.InstrumentID && auth.SettlementIdempotencyKey == charge.IdempotencyKey &&
+			charge.Outcome == settlement.OutcomeSettled && charge.Rail == mpp.Name && charge.Currency == mpp.Currency && charge.ExternalID != "" &&
+			auth.RequestingAgent == claims.Subject && charge.AuthorizationID == auth.ID && charge.MandateID == auth.MandateID &&
+			charge.ID == msg.SettlementId && charge.InstrumentID == msg.InstrumentId && charge.IdempotencyKey == msg.IdempotencyKey &&
+			charge.AmountMinor == auth.AmountMinor && charge.Counterparty == auth.Counterparty && charge.Currency == auth.Currency {
+			reply.Msg.UntrustedResponseJson = h.delivery.PrivateResponse(ctx, rail.Query{SettlementID: charge.ID, AuthorizationID: charge.AuthorizationID, InstrumentID: charge.InstrumentID, ExternalID: charge.ExternalID, AmountMinor: charge.AmountMinor, Currency: charge.Currency})
+			if reply.Msg.UntrustedResponseJson != "" {
+				reply.Msg.DeliveryState = "delivered"
+			}
+		}
+	}
+	return reply
 }
 
 func (h *connectHandler) publishResearchBudgetEvidence(ctx context.Context, claims identity.Claims, auth authorization.Record, charge settlement.Record) error {

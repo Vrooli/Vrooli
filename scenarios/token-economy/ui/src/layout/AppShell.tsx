@@ -6,6 +6,7 @@ import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 import { NAV_ITEMS } from "./navItems";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 const THEME_CHOICES = ["light", "dark", "system"] as const;
 function ThemeUtility() {
@@ -14,9 +15,7 @@ function ThemeUtility() {
   return <div className="flex items-center gap-2">
     <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
       <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-      <select value={choice} onChange={(event) => setTheme(event.target.value as (typeof THEME_CHOICES)[number])} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} className="touch-target rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground">
-        {THEME_CHOICES.map((theme) => <option key={theme} value={theme}>{t(strings.theme.choice[theme])}</option>)}
-      </select>
+      <RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(strings.theme.choice[theme])) }))]} value={choice} onValueChange={(selectedValue) => setTheme(selectedValue as (typeof THEME_CHOICES)[number])} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} className="touch-target rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"></RclSelect>
     </label>
   </div>;
 }

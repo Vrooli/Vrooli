@@ -137,6 +137,21 @@ fields. CLI mirrors are listed under `treasury mandate`.
 
 ---
 
+## Deferred x402 service orders
+
+The [approved verification checkout](../../../landing-page-business-suite/docs/reference/WEBSITE_VERIFICATION.md#release-the-agent-checkout) and its local rehearsal share one settlement contract. LPBS sends `X-Vrooli-X402-Order-Mode` on authorization operations. A production runtime requires the exact value `production`. The rehearsal uses `local-fork`. The price declaration requires the operator. Admission and receipt lookup require their respective scoped service identities. A local test declaration does not authorize a live price, charge or deployment.
+
+| Operation | Owner check |
+|---|---|
+| `POST /api/v1/x402/prices/offer-desk` | Select the exact `offer_id` and `offer_version`, without a variant, amount or currency override. Treasury resolves the matching USD quote. The operator supplies the resource URL, network, six-decimal asset and payout target. A production declaration requires a digest-reviewed offer, canonical HTTPS order endpoint, Base USDC and facilitator support for exact v2 Base. |
+| `POST /api/v1/x402/authorizations/verify` | Match the selected price ID, resource, amount and currency. With no signature, return 402 and a single `Payment-Required` option. A verified signature binds the job and order before any settlement. |
+| `POST /api/v1/x402/authorizations/{admission_id}/status` | The existing settlement service supplies only `job_id`, `resource_id` and `order_id`. Read the same runtime’s recorded status without retrieving a payment signature, contacting the facilitator or dispatching a transfer. A successful HTTP read can still show an unresolved payment. |
+| `POST /api/v1/x402/authorizations/{admission_id}/settle` | Reuse the exact verified payload under the same job, resource and order. LPBS requests this after verified delivery. |
+| `POST /api/v1/x402/authorizations/{admission_id}/cancel` | Void only the bound, unsettled authorization when delivery cannot complete. |
+| `GET /api/v1/x402/receipts?external_id={external_id}` | Read the accepted Money Ledger posting and receipt for the exact Treasury inflow identity. |
+
+Immediate admission rejects deferred service prices. The shared authorization claim covers the envelope and the verified EIP-3009 nonce across both routes. Ambiguous request fields and inconsistent payer or payment facts cannot establish settlement. Service settlements use the lowercase Base transaction hash as the seller posting identity. If a facilitator reply is lost, contains a malformed hash or lacks a clear outcome, preserve the protected input and retry the original admission. Never issue a replacement authorization merely because a receipt is pending. A confirmed transfer queues one positive seller posting. LPBS links the accepted receipt and emits no additional sale.
+
 ## Adding a new endpoint
 
 For a new domain, copy the worked vertical slice in the fenced example

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -27,6 +28,7 @@ import (
 	"treasury/internal/ledger"
 	"treasury/internal/mandate"
 	"treasury/internal/rail"
+	"treasury/internal/rail/mpp"
 	"treasury/internal/settlement"
 )
 
@@ -482,6 +484,21 @@ func (r operatorMandateResolver) RequireLive(context.Context, string) (mandate.M
 
 func newFixture(t *testing.T, railAdapter *adapter) fixture {
 	t.Helper()
+	return newCurrencyFixture(t, railAdapter, "USD", 250)
+}
+func newCurrencyFixture(t *testing.T, railAdapter *adapter, currency string, amount int64) fixture {
+	t.Helper()
+	return newCounterpartyFixture(t, railAdapter, currency, amount, "api.example")
+}
+func newCounterpartyFixture(t *testing.T, railAdapter *adapter, currency string, amount int64, party string) fixture {
+	t.Helper()
+	instrumentID, ref := "instrument-1", "treasury/test-credential"
+	if currency == mpp.Currency {
+		railAdapter.name = mpp.Name
+		party = mpp.OpenRouter
+		digest := mpp.Digest("mandate-1", party, "in-memory-test-secret")
+		instrumentID, ref = "mpp-"+digest, "vrooli/treasury/tempo-mpp/"+digest
+	}
 	ctx := context.Background()
 	handle := db.NewSQLite(t)
 	require.NoError(t, database.EnsureSchemas(ctx, handle,
@@ -493,26 +510,26 @@ func newFixture(t *testing.T, railAdapter *adapter) fixture {
 	clock := schedule.NewFake(now)
 	_, err := book.NewService(book.NewSQLiteRepository(handle), clock).Create(ctx, book.CreateInput{ID: "book-1", Name: "Operator", BeneficiaryIdentity: "operator:1"})
 	require.NoError(t, err)
-	_, err = budget.NewService(budget.NewSQLiteRepository(handle), clock).Create(ctx, budget.Budget{ID: "budget-1", BookID: "book-1", Currency: "USD", TotalCapMinor: 10_000, PeriodicCapMinor: 10_000, PerTransactionCapMinor: 1_000, Period: time.Hour, AllowedCounterparties: []string{"api.example"}})
+	_, err = budget.NewService(budget.NewSQLiteRepository(handle), clock).Create(ctx, budget.Budget{ID: "budget-1", BookID: "book-1", Currency: currency, TotalCapMinor: 10_000, PeriodicCapMinor: 10_000, PerTransactionCapMinor: 1_000, Period: time.Hour, AllowedCounterparties: []string{party}})
 	require.NoError(t, err)
 	signer, err := mandate.NewHMACSigner([]byte("settlement-test-signing-key"))
 	require.NoError(t, err)
 	mandates := mandate.NewService(mandate.NewSQLiteRepository(handle), clock, signer)
-	_, err = mandates.Issue(ctx, mandate.IssueInput{ID: "mandate-1", IdempotencyKey: "mandate-key-1", BookID: "book-1", BudgetID: "budget-1", Authorizer: "operator:1", CapMinor: 1_000, Currency: "USD", AllowedCounterparties: []string{"api.example"}, ExpiresAt: now.Add(time.Hour)})
+	_, err = mandates.Issue(ctx, mandate.IssueInput{ID: "mandate-1", IdempotencyKey: "mandate-key-1", BookID: "book-1", BudgetID: "budget-1", Authorizer: "operator:1", CapMinor: 1_000, Currency: currency, AllowedCounterparties: []string{party}, ExpiresAt: now.Add(time.Hour)})
 	require.NoError(t, err)
 	registry, err := rail.NewRegistry(railAdapter)
 	require.NoError(t, err)
 	instruments := instrument.NewService(instrument.NewSQLiteRepository(handle), mandates, registry, credentialResolver{}, clock)
-	_, err = instruments.Register(ctx, instrument.RegisterInput{ID: "instrument-1", MandateID: "mandate-1", Rail: railAdapter.Name(), CredentialReference: "treasury/test-credential", Counterparty: "api.example"})
+	_, err = instruments.Register(ctx, instrument.RegisterInput{ID: instrumentID, MandateID: "mandate-1", Rail: railAdapter.Name(), CredentialReference: ref, Counterparty: party})
 	require.NoError(t, err)
 	authorizations := authorization.NewSQLiteRepository(handle)
-	_, err = authorizations.Create(ctx, authorization.Record{ID: "auth-1", IdempotencyKey: "auth-key-1", BookID: "book-1", MandateID: "mandate-1", BudgetID: "budget-1", RequestingAgent: "agent:1", AmountMinor: 250, Currency: "USD", Counterparty: "api.example", SettlementID: "settlement-1", InstrumentID: "instrument-1", SettlementIdempotencyKey: "settle-key-1", Verdict: authorization.VerdictApproved, HoldMinor: 250, CreatedAt: now, ExpiresAt: now.Add(15 * time.Minute)})
+	_, err = authorizations.Create(ctx, authorization.Record{ID: "auth-1", IdempotencyKey: "auth-key-1", BookID: "book-1", MandateID: "mandate-1", BudgetID: "budget-1", RequestingAgent: "agent:1", AmountMinor: amount, Currency: currency, Counterparty: party, SettlementID: "settlement-1", InstrumentID: instrumentID, SettlementIdempotencyKey: "settle-key-1", Verdict: authorization.VerdictApproved, HoldMinor: amount, CreatedAt: now, ExpiresAt: now.Add(15 * time.Minute)})
 	require.NoError(t, err)
 	settlements := settlement.NewSQLiteRepository(handle)
 	return fixture{
 		now: now, db: handle, adapter: railAdapter, settlements: settlements, authorizations: authorizations, instruments: instruments, registry: registry, clock: clock,
 		service: settlement.NewService(settlements, authorizations, instruments, registry, identityVerifier{}, clock),
-		input:   settlement.SettleInput{ID: "settlement-1", AuthorizationID: "auth-1", InstrumentID: "instrument-1", IdempotencyKey: "settle-key-1", IdentityToken: "opaque-agent-token"},
+		input:   settlement.SettleInput{ID: "settlement-1", AuthorizationID: "auth-1", InstrumentID: instrumentID, IdempotencyKey: "settle-key-1", IdentityToken: "opaque-agent-token"},
 	}
 }
 
@@ -631,3 +648,142 @@ func settledResult() rail.Result {
 }
 
 var _ rail.Adapter = (*adapter)(nil)
+
+func TestNativeOUSDSettlementKeepsExactHoldAndDoesNotStarveUSD(t *testing.T) {
+	ctx := context.Background()
+	f := newCurrencyFixture(t, &adapter{settleResult: settledResult()}, "OUSD", 750)
+	for range 2 {
+		value, err := f.service.Settle(ctx, f.input)
+		require.NoError(t, err)
+		require.Equal(t, settlement.OutcomeSettled, value.Outcome)
+		require.Equal(t, "OUSD", value.Currency)
+		require.EqualValues(t, 750, value.AmountMinor)
+	}
+	require.EqualValues(t, 1, f.adapter.settleCalls.Load())
+	require.EqualValues(t, 750, f.adapter.command.AmountMinor)
+	require.Equal(t, "OUSD", f.adapter.command.Currency)
+	repo := ledger.NewSQLiteRepository(f.db)
+	row, err := repo.GetBySettlement(ctx, f.input.ID)
+	require.NoError(t, err)
+	require.Equal(t, "OUSD", row.Currency)
+	require.EqualValues(t, -750, row.AmountMinor)
+	require.Contains(t, row.LastError, "valuation")
+	require.Error(t, repo.MarkAccepted(ctx, row.ID, f.now))
+	require.Error(t, repo.MarkAcceptedReceipt(ctx, row.ID, f.now, "posting", "receipt"))
+	_, err = f.db.ExecContext(ctx, `INSERT INTO ledger_emissions(id,settlement_id,external_id,adapter_id,account_id,book_id,amount_minor,currency,basis,occurred_at,fetched_at,description,status,created_at)
+ SELECT 'z','z','treasury:z',adapter_id,account_id,book_id,-250,'USD',basis,occurred_at,fetched_at,description,status,created_at FROM ledger_emissions WHERE id=?`, row.ID)
+	require.NoError(t, err)
+	count, err := repo.QueuedCount(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 2, count)
+	pending, err := repo.Pending(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, pending, 1)
+	require.Equal(t, "USD", pending[0].Currency)
+}
+
+func TestNativeReceiptCannotBeReused(t *testing.T) {
+	f := newCurrencyFixture(t, &adapter{settleResult: settledResult()}, "OUSD", 750)
+	_, err := f.service.Settle(t.Context(), f.input)
+	require.NoError(t, err)
+	_, err = f.db.ExecContext(t.Context(), `INSERT INTO settlements
+ SELECT 'other',authorization_id,mandate_id,instrument_id,rail,'other-key',amount_minor,currency,counterparty,outcome,upper(external_id),receipt_reference,basis,detail,occurred_at,created_at,updated_at,retain_until FROM settlements WHERE id=?`, f.input.ID)
+	require.ErrorContains(t, err, "settlements_tempo_payment")
+}
+
+func TestCanceledX402ReplyRetainsOnlyProtectedReferenceAndOriginalHold(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	const payload = "exact-synthetic-x402-signature"
+	sum := sha256.Sum256([]byte(payload))
+	digest := "sha256:" + hex.EncodeToString(sum[:])
+	fake := &adapter{name: "x402", recordRecoveryBeforeCrash: true, cancel: cancel,
+		settleResult: rail.Result{Outcome: rail.OutcomeUnknown, ReceiptReference: payload, ExternalID: digest, Basis: "x402_payment_dispatched"},
+		settleErr:    context.Canceled,
+		queryResults: []rail.Result{{Outcome: rail.OutcomeSettled, ExternalID: "0xconfirmed", ReceiptReference: digest, Basis: "x402_facilitator_replay_confirmation", OccurredAt: time.Now().UTC()}},
+	}
+	fixture := newFixture(t, fake)
+	pending, err := fixture.service.Settle(ctx, fixture.input)
+	require.NoError(t, err)
+	require.ErrorIs(t, ctx.Err(), context.Canceled)
+	require.Equal(t, settlement.OutcomeUnknown, pending.Outcome)
+	stored, err := fixture.settlements.Get(t.Context(), fixture.input.ID)
+	require.NoError(t, err)
+	require.True(t, stored.ReceiptReference != payload && pending.ReceiptReference != payload, "signed recovery material crossed the vault boundary")
+	require.Contains(t, stored.ReceiptReference, "x402-recovery")
+	require.Equal(t, digest, stored.ExternalID)
+	hold, err := fixture.authorizations.Get(t.Context(), fixture.input.AuthorizationID)
+	require.NoError(t, err)
+	require.Positive(t, hold.HoldMinor)
+	recovered, err := fixture.service.ResolveUnknown(t.Context(), stored.ID)
+	require.NoError(t, err)
+	require.Equal(t, settlement.OutcomeSettled, recovered.Outcome)
+	require.EqualValues(t, 1, fake.settleCalls.Load())
+	require.EqualValues(t, 1, fake.queryCalls.Load())
+	hold, err = fixture.authorizations.Get(t.Context(), fixture.input.AuthorizationID)
+	require.NoError(t, err)
+	require.Zero(t, hold.HoldMinor)
+	_, retained := recoveryInputs.Load(stored.ReceiptReference)
+	require.False(t, retained)
+}
+
+func TestSettlementKnownX402BroadcastSurvivesRecoveryUntilMatchingReceipt(t *testing.T) {
+	const payload = "exact-synthetic-x402-signature"
+	sum := sha256.Sum256([]byte(payload))
+	digest := "sha256:" + hex.EncodeToString(sum[:])
+	tx := "0x" + strings.Repeat("d", 64)
+	fake := &adapter{name: "x402", recordRecoveryBeforeCrash: true, settleResult: rail.Result{Outcome: rail.OutcomeUnknown, BroadcastHash: tx},
+		queryResults: []rail.Result{
+			{Outcome: rail.OutcomeUnknown},
+			{Outcome: rail.OutcomeFailed, Basis: "refused", Detail: "not proof of nonpayment"},
+			{Outcome: rail.OutcomeSettled, ExternalID: "0x" + strings.Repeat("e", 64), ReceiptReference: digest, Basis: "x402_fork_finalized_receipt", OccurredAt: time.Now().UTC()},
+			{Outcome: rail.OutcomeSettled, ExternalID: tx, ReceiptReference: digest, Basis: "x402_fork_finalized_receipt", OccurredAt: time.Now().UTC()},
+		}}
+	fixture := newFixture(t, fake)
+	ctx := t.Context()
+	first, err := fixture.service.Settle(ctx, fixture.input)
+	require.NoError(t, err)
+	require.Equal(t, tx, first.BroadcastHash)
+	stillPending, err := fixture.service.ResolveUnknown(ctx, first.ID)
+	require.NoError(t, err)
+	require.Equal(t, tx, stillPending.BroadcastHash)
+	for range 2 {
+		_, err := fixture.service.ResolveUnknown(ctx, first.ID)
+		require.Error(t, err, "a refusal or different transaction cannot release this hold")
+		stored, err := fixture.settlements.Get(ctx, first.ID)
+		require.NoError(t, err)
+		require.Equal(t, settlement.OutcomeUnknown, stored.Outcome)
+		require.Equal(t, tx, stored.BroadcastHash)
+		hold, err := fixture.authorizations.Get(ctx, first.AuthorizationID)
+		require.NoError(t, err)
+		require.Positive(t, hold.HoldMinor)
+	}
+	last, err := fixture.service.ResolveUnknown(ctx, first.ID)
+	require.NoError(t, err)
+	require.Equal(t, settlement.OutcomeSettled, last.Outcome)
+	require.Equal(t, tx, last.ExternalID)
+	require.Equal(t, tx, fake.query.BroadcastHash)
+	require.EqualValues(t, 1, fake.settleCalls.Load())
+	var basis string
+	require.NoError(t, fixture.db.QueryRowContext(ctx, "SELECT basis FROM ledger_emissions WHERE settlement_id=?", first.ID).Scan(&basis))
+	require.Equal(t, "derived", basis)
+}
+
+func TestSettlementKnownBroadcastWithoutHashRequiresIndependentReview(t *testing.T) {
+	fake := &adapter{name: "x402", recordRecoveryBeforeCrash: true, settleResult: rail.Result{Outcome: rail.OutcomeUnknown, Basis: rail.X402BroadcastUnresolved}}
+	fixture := newFixture(t, fake)
+	ctx := t.Context()
+	first, err := fixture.service.Settle(ctx, fixture.input)
+	require.NoError(t, err)
+	require.Equal(t, rail.X402BroadcastUnresolved, first.Basis)
+	require.NotEmpty(t, first.ReceiptReference)
+	for range 2 {
+		_, err = fixture.service.ResolveUnknown(ctx, first.ID)
+		require.ErrorContains(t, err, "independent review")
+		hold, err := fixture.authorizations.Get(ctx, first.AuthorizationID)
+		require.NoError(t, err)
+		require.Equal(t, first.AmountMinor, hold.HoldMinor)
+	}
+	require.Empty(t, fake.query.SettlementID)
+	require.EqualValues(t, 1, fake.settleCalls.Load())
+}

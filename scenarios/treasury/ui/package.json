@@ -25,6 +25,7 @@
   },
   "description": "React + Vite front-end for Treasury",
   "devDependencies": {
+    "@vrooli/string-registry": "file:../../../packages/string-registry",
     "@eslint/js": "^9.39.2",
     "@foundry-rs/anvil": "1.7.1",
     "@testing-library/jest-dom": "^6.6.3",

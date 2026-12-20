@@ -436,3 +436,29 @@ func TestPrepareSettlementProofRejectsChangedPreapprovedInstrumentBeforeWalletLo
 		t.Fatalf("changed intent reached wallet/signature path: auth=%d wallet=%d", fixture.authorizationCalls, fixture.walletCalls)
 	}
 }
+
+func TestMandateListingUsesRunAndOptionalBudgetGrant(t *testing.T) {
+	env := testEnvironment{cliutil.EnvIdentityToken: "run"}
+	target := ""
+	prep := treasurySessionRequestHeadersWithDependencies(nil, nil, Dependencies{Environment: env, ResolveAgentGrant: func(_ context.Context, op, key string) (cliutil.AgentCredentials, error) {
+		if op != "treasury.read" {
+			t.Fatal(op)
+		}
+		target = key
+		return cliutil.AgentCredentials{BaselineToken: "run", OperationToken: "read"}, nil
+	}})
+	req := &authorizationv1.AgentListMandatesRequest{}
+	h, err := prep(nil, "AgentSpend.ListMandates", req)
+	if err != nil || target != "" || len(h) != 1 || h[cliutil.HeaderAgentIdentityToken] != "run" {
+		t.Fatal(err)
+	}
+	env["TREASURY_BUDGET_ID"] = "research"
+	h, err = prep(nil, "AgentSpend.ListMandates", req)
+	if err != nil || target != "treasury:budget/research" || h[cliutil.HeaderAgentOperationToken] != "read" {
+		t.Fatal(err, target)
+	}
+	env["TREASURY_BUDGET_ID"] = "*"
+	if _, err = prep(nil, "AgentSpend.ListMandates", req); err == nil {
+		t.Fatal("wildcard accepted")
+	}
+}

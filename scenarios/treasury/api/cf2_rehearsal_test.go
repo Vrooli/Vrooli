@@ -561,9 +561,9 @@ func runTreasuryLocalForkRehearsal(t *testing.T, cf1Only bool) {
 		require.NoError(t, err, "restore the isolated LPBS test-pool lease after its owner restart")
 		priceID := canonicalOffer.X402PriceID
 		declaredPrice := cf4DeclareOfferDeskPrice(t, ctx, apiURL, map[string]any{
-			"offer_id": offerID, "variant_id": offerVariantID,
+			"offer_id": canonicalOffer.ID, "offer_version": canonicalOffer.Version,
 			"price": map[string]any{
-				"id": priceID, "resource_url": strings.TrimRight(lpbsURL, "/") + canonicalOffer.MPPResourcePath,
+				"id": priceID, "resource_url": strings.TrimRight(lpbsURL, "/") + "/api/v1/service-orders",
 				"description": canonicalOffer.Name, "mime_type": "application/json",
 				"network": "eip155:8453", "scheme": "exact", "pay_to": fork.Accounts[2],
 				"asset": basefork.USDC, "asset_decimals": 6, "max_timeout_seconds": 300,
@@ -577,7 +577,7 @@ func runTreasuryLocalForkRehearsal(t *testing.T, cf1Only bool) {
 		require.NoError(t, err, "fund only the ephemeral buyer with the canonical $49 test payment on this local fork")
 		writeRehearsalJSON(t, filepath.Join(runDir, "cf2-service-offer-price-join.json"), map[string]any{
 			"canonical_offer": canonicalOffer, "catalog_offer_id": offerID, "catalog_variant_id": offerVariantID,
-			"catalog_edge": "sells_at", "price_id": declaredPrice.ID, "resource_url": declaredPrice.ResourceURL,
+			"catalog_edge": "sells_at", "price_source": "service-offer", "price_id": declaredPrice.ID, "resource_url": declaredPrice.ResourceURL,
 			"amount_minor": declaredPrice.AmountMinor, "currency": declaredPrice.Currency,
 		})
 		cf2LPBSOrderID = runCF2AgentManagerLPBSOrder(t, ctx, repo, runDir, lpbsDeliveryDir, name, source, apiURL, lpbsURL, declaredPrice, canonicalOffer, x402BuyerKey, fork, receiptReaderToken)

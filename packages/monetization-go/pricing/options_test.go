@@ -31,7 +31,7 @@ func TestSupporterOptionsProjectOnlyFixedContributions(t *testing.T) {
 	options := SupporterOptions("a", overview)
 	if len(options) != 2 || options[0].Name != "Pond" || options[0].Scope != "app" || options[0].Cents != 500 ||
 		options[0].Kind != "supporter_contribution" || options[0].Period != "one_time" ||
-		options[0].ReviewPath != "/checkout?price_id=price_Pond" || options[1].Name != "Garden" || options[1].Scope != "catalog" {
+		options[0].ReviewPath != "/checkout?price_id=price_Pond" || options[0].PriceID != "price_Pond" || options[1].Name != "Garden" || options[1].Scope != "catalog" {
 		t.Fatal(options)
 	}
 	overview.Bundle.Environment = "test"
@@ -60,7 +60,7 @@ func TestAppOffersFollowOwnerScopeAndAmount(t *testing.T) {
 	legacy.Metadata = nil
 	catalog := &shared.PricingOverview{Bundle: &shared.Bundle{Environment: "production"}, Monthly: []*shared.PlanOption{plan("b"), plan("a", "b"), plan(), legacy, app, plan("a", " ")}}
 	options := Options("a", catalog)
-	if len(options) != 3 || options[0].Scope != "app" || options[0].ReviewPath != "/checkout?price_id=price_test" || options[1].Scope != "bundle" || options[1].AppCount != 2 || options[2].Scope != "catalog" {
+	if len(options) != 3 || options[0].Scope != "app" || options[0].ReviewPath != "/checkout?price_id=price_test" || options[0].PriceID != "price_test" || options[1].Scope != "bundle" || options[1].AppCount != 2 || options[2].Scope != "catalog" {
 		t.Fatal(options)
 	}
 	app.AmountCents = 456

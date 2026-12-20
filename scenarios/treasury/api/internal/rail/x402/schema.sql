@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS x402_inbound_admissions (
     payer TEXT NOT NULL DEFAULT '',
     transaction_id TEXT NOT NULL DEFAULT '',
     network TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'unclassified',
     detail TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -72,3 +73,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_x402_resource_admissions_transaction
 CREATE UNIQUE INDEX IF NOT EXISTS idx_x402_inbound_admissions_transaction
     ON x402_inbound_admissions(transaction_id)
     WHERE transaction_id <> '';
+
+-- These prices belong exclusively to a deferred, test-only service order.
+-- The discriminator is stored in the same transaction as the immutable price.
+CREATE TABLE IF NOT EXISTS x402_service_order_prices (
+    price_id TEXT PRIMARY KEY REFERENCES x402_prices(id),
+    resource_id TEXT NOT NULL UNIQUE
+);

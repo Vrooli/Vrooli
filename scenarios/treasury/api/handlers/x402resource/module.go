@@ -16,10 +16,12 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/vrooli/scenarios/treasury/x402order"
 )
 
 const (
 	pathVerify   = "/api/v1/x402/authorizations/verify"
+	pathStatus   = "/api/v1/x402/authorizations/{admission_id}/status"
 	pathSettle   = "/api/v1/x402/authorizations/{admission_id}/settle"
 	pathCancel   = "/api/v1/x402/authorizations/{admission_id}/cancel"
 	audience     = "scenario-authenticator:treasury-x402-order"
@@ -39,12 +41,15 @@ func Module(gate *x402rail.Gate) module.Module {
 	})
 	return module.Module{Name: "x402resource", Mount: func(router *mux.Router) {
 		router.Handle(pathVerify, authn.Middleware(authn.Config{Providers: []authn.Provider{identity}})(http.HandlerFunc(h.verify))).Methods(http.MethodPost)
+		router.Handle(pathStatus, authn.Middleware(authn.Config{Providers: []authn.Provider{identity}})(http.HandlerFunc(h.status))).Methods(http.MethodPost)
 		router.Handle(pathSettle, authn.Middleware(authn.Config{Providers: []authn.Provider{identity}})(http.HandlerFunc(h.settle))).Methods(http.MethodPost)
 		router.Handle(pathCancel, authn.Middleware(authn.Config{Providers: []authn.Provider{identity}})(http.HandlerFunc(h.cancel))).Methods(http.MethodPost)
 	}, Endpoints: Endpoints}
 }
 
 type authorizationRequest struct {
+	AmountMinor      int64  `json:"amount_minor"`
+	Currency         string `json:"currency"`
 	PriceID          string `json:"price_id"`
 	JobID            string `json:"job_id"`
 	ResourceID       string `json:"resource_id"`
@@ -72,6 +77,13 @@ type settlementRequest struct {
 	OrderID    string `json:"order_id"`
 }
 
+// Match the caller's selected route before verifying, settling or reading
+// an authorization. Only the isolated fork accepts an unmarked rehearsal.
+func (h *handler) matchingMode(r *http.Request) bool {
+	v := r.Header.Values(x402order.ModeHeader)
+	return len(v) == 0 && h.gate.OrderMode() == "local-fork" || len(v) == 1 && v[0] == h.gate.OrderMode()
+}
+
 func (h *handler) verify(w http.ResponseWriter, r *http.Request) {
 	if _, err := authn.RequireService(r.Context()); err != nil {
 		writeError(w, http.StatusUnauthorized, "verified service identity is required")
@@ -90,7 +102,73 @@ func (h *handler) verify(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "Treasury x402 gate is unavailable")
 		return
 	}
+	if !h.matchingMode(r) {
+		writeError(w, http.StatusConflict, "order settlement mode mismatch")
+		return
+	}
+	if err := h.gate.CheckOrderQuote(r.Context(), input.PriceID, input.ResourceID, input.AmountMinor, input.Currency); err != nil {
+		writeGateError(w, err)
+		return
+	}
+	if input.PaymentSignature == "" && input.OrderID == "" && input.JobID == "" {
+		challenge, err := h.gate.PaymentRequired(r.Context(), input.PriceID)
+		if err != nil {
+			writeGateError(w, err)
+			return
+		}
+		w.Header().Set("Payment-Required", challenge)
+		w.Header().Set("Cache-Control", "no-store")
+		writeError(w, http.StatusPaymentRequired, "payment signature required")
+		return
+	}
 	value, err := h.gate.VerifyForResource(r.Context(), input.PriceID, input.JobID, input.ResourceID, input.OrderID, input.PaymentSignature)
+	if err != nil {
+		if errors.Is(err, x402rail.ErrInvalid) && input.PaymentSignature != "" && input.JobID != "" && input.OrderID != "" && value.ID == "" {
+			// The gate has established the same immutable price. No
+			// authorization was issued and no job or payment was dispatched.
+			w.Header().Set("Cache-Control", "no-store")
+			writeJSON(w, http.StatusPaymentRequired, authorizationResponse{Status: "declined", Mode: h.gate.OrderMode(), PriceID: input.PriceID,
+				JobID: input.JobID, OrderID: input.OrderID, ResourceID: input.ResourceID})
+			return
+		}
+		writeGateError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, response(value))
+}
+
+func (h *handler) resourceRequest(w http.ResponseWriter, r *http.Request, capability string) (settlementRequest, bool) {
+	w.Header().Set("Cache-Control", "no-store")
+	var input settlementRequest
+	if _, err := authn.RequireService(r.Context()); err != nil {
+		writeError(w, http.StatusUnauthorized, "verified service identity is required")
+		return input, false
+	}
+	if _, err := authn.RequireCapability(r.Context(), capability); err != nil {
+		writeError(w, http.StatusForbidden, "Treasury resource capability is required")
+		return input, false
+	}
+	if err := decode(r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid resource admission request")
+		return input, false
+	}
+	if h.gate == nil {
+		writeError(w, http.StatusServiceUnavailable, "Treasury x402 gate is unavailable")
+		return input, false
+	}
+	if !h.matchingMode(r) {
+		writeError(w, http.StatusConflict, "order settlement mode mismatch")
+		return input, false
+	}
+	return input, true
+}
+
+func (h *handler) status(w http.ResponseWriter, r *http.Request) {
+	input, ok := h.resourceRequest(w, r, capSettle)
+	if !ok {
+		return
+	}
+	value, err := h.gate.ObserveAuthorization(r.Context(), mux.Vars(r)["admission_id"], input.JobID, input.ResourceID, input.OrderID)
 	if err != nil {
 		writeGateError(w, err)
 		return
@@ -99,25 +177,19 @@ func (h *handler) verify(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) settle(w http.ResponseWriter, r *http.Request) {
-	if _, err := authn.RequireService(r.Context()); err != nil {
-		writeError(w, http.StatusUnauthorized, "verified service identity is required")
-		return
-	}
-	if _, err := authn.RequireCapability(r.Context(), capSettle); err != nil {
-		writeError(w, http.StatusForbidden, "Treasury x402 settle capability is required")
-		return
-	}
-	var input settlementRequest
-	if err := decode(r, &input); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid resource settlement request")
-		return
-	}
-	if h.gate == nil {
-		writeError(w, http.StatusServiceUnavailable, "Treasury x402 gate is unavailable")
+	input, ok := h.resourceRequest(w, r, capSettle)
+	if !ok {
 		return
 	}
 	value, err := h.gate.SettleAuthorization(r.Context(), strings.TrimSpace(mux.Vars(r)["admission_id"]), input.JobID, input.ResourceID, input.OrderID)
 	if err != nil {
+		if errors.Is(err, x402rail.ErrInvalid) && value.Status == "failed" && value.TransactionID == "" && value.ID != "" && value.Mode == h.gate.OrderMode() {
+			w.Header().Set("Cache-Control", "no-store")
+			declined := response(value)
+			declined.Detail = ""
+			writeJSON(w, http.StatusPaymentRequired, declined)
+			return
+		}
 		if errors.Is(err, x402rail.ErrUnknown) || errors.Is(err, x402rail.ErrInProgress) {
 			writeJSON(w, http.StatusAccepted, response(value))
 			return
@@ -129,21 +201,8 @@ func (h *handler) settle(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) cancel(w http.ResponseWriter, r *http.Request) {
-	if _, err := authn.RequireService(r.Context()); err != nil {
-		writeError(w, http.StatusUnauthorized, "verified service identity is required")
-		return
-	}
-	if _, err := authn.RequireCapability(r.Context(), capCancel); err != nil {
-		writeError(w, http.StatusForbidden, "Treasury x402 cancel capability is required")
-		return
-	}
-	var input settlementRequest
-	if err := decode(r, &input); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid resource cancellation request")
-		return
-	}
-	if h.gate == nil {
-		writeError(w, http.StatusServiceUnavailable, "Treasury x402 gate is unavailable")
+	input, ok := h.resourceRequest(w, r, capCancel)
+	if !ok {
 		return
 	}
 	value, err := h.gate.CancelAuthorization(r.Context(), strings.TrimSpace(mux.Vars(r)["admission_id"]), input.JobID, input.ResourceID, input.OrderID)
@@ -163,9 +222,15 @@ func response(value x402rail.Admission) authorizationResponse {
 }
 
 func decode(r *http.Request, target any) error {
-	decoder := json.NewDecoder(io.LimitReader(r.Body, maxBody))
+	decoder := json.NewDecoder(http.MaxBytesReader(nil, r.Body, maxBody))
 	decoder.DisallowUnknownFields()
-	return decoder.Decode(target)
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	if decoder.Decode(new(any)) != io.EOF {
+		return errors.New("expected a single bounded JSON object")
+	}
+	return nil
 }
 
 func writeGateError(w http.ResponseWriter, err error) {

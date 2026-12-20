@@ -248,7 +248,7 @@
             {
               "name": "currency",
               "required": true,
-              "description": "ISO 4217 currency code."
+              "description": "Currency code. USD uses cents and OUSD uses millionths."
             },
             {
               "name": "counterparty",
@@ -842,6 +842,10 @@
               "name": "idempotency-key",
               "required": true,
               "description": "Stable settlement retry key."
+            },
+            {
+              "name": "delivery",
+              "description": "Optional private-json includes the untrusted direct Tempo response in this signed settlement. Keep output private."
             }
           ],
           "binding": {

@@ -77,6 +77,13 @@
         "required": true
       },
       {
+        "logical_id": "vrooli/treasury/openrouter-billing",
+        "field": "value",
+        "label": "OpenRouter billing-only management key",
+        "description": "Custom billing:write management key for Treasury credit purchases. Keep separate from the Integration Hub model key.",
+        "required": false
+      },
+      {
         "logical_id": "vrooli/treasury/lithic",
         "field": "value",
         "env": "TREASURY_LITHIC_CREDENTIAL",
@@ -138,6 +145,13 @@
     },
     "scenarios": {
       "agent-manager": {
+        "config": {
+          "declarations": {
+            "reconcile": true,
+            "profileMode": "update_if_unmodified",
+            "sources": [".vrooli/agent-manager/tempo-operator.json"]
+          }
+        },
         "type": "scenario",
         "enabled": true,
         "required": true,

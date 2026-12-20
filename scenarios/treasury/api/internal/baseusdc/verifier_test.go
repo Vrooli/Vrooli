@@ -234,3 +234,57 @@ func TestHTTPRPCRefusesRedirects(t *testing.T) {
 	require.Error(t, rpc.Call(context.Background(), "eth_chainId", []any{}, &chainID))
 	require.Empty(t, chainID)
 }
+
+func TestVerifyExactAuthorizationRequiresFinalizedMatchingNonceAndTransfer(t *testing.T) {
+	nonce := "0x" + strings.Repeat("d", 64)
+	want := ExactAuthorization{Network: Network, Asset: USDCAddress, TransactionHash: testTx, Payer: testFrom, PayTo: testTo, AtomicAmount: "100", Nonce: nonce}
+	for _, tc := range []struct {
+		name   string
+		change func(*fakeRPC, *ExactAuthorization)
+	}{
+		{"complete", nil},
+		{"missing receipt", func(r *fakeRPC, _ *ExactAuthorization) { r.receipt = nil }},
+		{"other asset", func(_ *fakeRPC, a *ExactAuthorization) { a.Asset = testTo }},
+		{"other network", func(r *fakeRPC, _ *ExactAuthorization) { r.chainID = "0x1" }},
+		{"other tx", func(_ *fakeRPC, a *ExactAuthorization) { a.TransactionHash = testBlock }},
+		{"other nonce", func(_ *fakeRPC, a *ExactAuthorization) { a.Nonce = testTx }},
+		{"other amount", func(_ *fakeRPC, a *ExactAuthorization) { a.AtomicAmount = "101" }},
+		{"other authorizer", func(r *fakeRPC, _ *ExactAuthorization) { r.receipt.Logs[1].Topics[1] = indexedAddress(testTo) }},
+		{"other recipient", func(r *fakeRPC, _ *ExactAuthorization) { r.receipt.Logs[0].Topics[2] = indexedAddress(testFrom) }},
+		{"no authorization", func(r *fakeRPC, _ *ExactAuthorization) { r.receipt.Logs = r.receipt.Logs[:1] }},
+		{"malformed authorization", func(r *fakeRPC, _ *ExactAuthorization) { r.receipt.Logs[1].Data = "0x1234" }},
+		{"foreign token authorization", func(r *fakeRPC, _ *ExactAuthorization) { r.receipt.Logs[1].Address = testTo }},
+		{"removed authorization", func(r *fakeRPC, _ *ExactAuthorization) { r.receipt.Logs[1].Removed = true }},
+		{"duplicate authorization", func(r *fakeRPC, _ *ExactAuthorization) {
+			event := r.receipt.Logs[1]
+			event.LogIndex = "0x2"
+			r.receipt.Logs = append(r.receipt.Logs, event)
+		}},
+		{"extra transfer", func(r *fakeRPC, _ *ExactAuthorization) {
+			r.receipt.Logs = append(r.receipt.Logs, transferLog(2, testFrom, testFrom, "64"))
+		}},
+		{"included only", func(r *fakeRPC, _ *ExactAuthorization) { r.head.Number = "0x63" }},
+		{"finalized other fork", func(r *fakeRPC, _ *ExactAuthorization) { r.head.Hash = testTx }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rpc := validRPC()
+			event := transferLog(1, testFrom, testTo, "0")
+			event.Topics = []string{usedEventTopic, indexedAddress(testFrom), nonce}
+			event.Data = "0x"
+			rpc.receipt.Logs = append(rpc.receipt.Logs, event)
+			input := want
+			if tc.change != nil {
+				tc.change(rpc, &input)
+			}
+			err := testVerifier(rpc, time.Now()).VerifyExactAuthorization(t.Context(), input)
+			if (err != nil) != (tc.change != nil) {
+				t.Fatalf("verification error = %v", err)
+			}
+			for _, method := range rpc.methods {
+				if method != "eth_getBlockByNumber" && method != "eth_getTransactionReceipt" && method != "eth_chainId" {
+					t.Errorf("unexpected method %s", method)
+				}
+			}
+		})
+	}
+}

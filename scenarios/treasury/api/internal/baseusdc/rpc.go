@@ -119,3 +119,21 @@ func (r *HTTPRPC) Call(ctx context.Context, method string, params []any, out any
 	}
 	return nil
 }
+
+// LocalOnly distinguishes a deliberately configured, numeric loopback fork
+// from a production provider. No request is issued while testing this policy.
+func (r *HTTPRPC) LocalOnly() bool {
+	if r == nil {
+		return false
+	}
+	u, err := url.Parse(r.endpoint)
+	return err == nil && net.ParseIP(u.Hostname()).IsLoopback() && u.Port() != "" && u.RawQuery == "" && !u.ForceQuery
+}
+
+func (v *Verifier) LocalOnly() bool {
+	if v == nil {
+		return false
+	}
+	rpc, ok := v.rpc.(interface{ LocalOnly() bool })
+	return ok && rpc.LocalOnly()
+}

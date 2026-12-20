@@ -177,7 +177,7 @@ func TestCF4LocalBaseForkReconcilesExactPayment(t *testing.T) {
 	require.Equal(t, rail.OutcomeUnknown, first.Outcome)
 	require.Equal(t, paymentDigest(recoveryPayload), recoveryDigest)
 	require.Equal(t, recoveryDigest, first.ExternalID)
-	require.Equal(t, recoveryPayload, first.ReceiptReference)
+	require.Equal(t, recoveryDigest, first.ReceiptReference)
 	require.NotEmpty(t, recoveryPayload)
 	protectedPayload, err := recoveryVault.ResolveSettlementRecoveryInput(ctx, recoveryReference)
 	require.NoError(t, err)
@@ -197,7 +197,7 @@ func TestCF4LocalBaseForkReconcilesExactPayment(t *testing.T) {
 	require.NoError(t, err)
 	restartedAdapter.now = func() time.Time { return chainClock }
 	reconciled, err := restartedAdapter.QueryOutcome(ctx, rail.Query{
-		ExternalID: recoveryDigest, ReceiptReference: protectedPayload,
+		ExternalID: recoveryDigest, ReceiptReference: protectedPayload, AmountMinor: command.AmountMinor, Currency: command.Currency,
 		IdempotencyKey: command.IdempotencyKey, Counterparty: command.Counterparty,
 		Credential: command.Credential,
 	})

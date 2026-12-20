@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "treasury",
   "generator": "v1.0.0",
-  "manifest_hash": "2ecd98613f46da6861eea3bf142f739c592afac89505f4be5a79a0c8f1844a80",
+  "manifest_hash": "e4f1e8f224dd62a89388d299c2af0faf6c019a4dcd93bea73d9a22400a2d15d1",
   "commands": [
     {
       "path": "approval list",
@@ -191,6 +191,46 @@
       "group": "rail",
       "command": "describe",
       "binding": "."
+    },
+    {
+      "path": "rail openrouter-quote",
+      "group": "rail",
+      "command": "openrouter-quote"
+    },
+    {
+      "path": "rail openrouter-status",
+      "group": "rail",
+      "command": "openrouter-status"
+    },
+    {
+      "path": "rail tempo-commission",
+      "group": "rail",
+      "command": "tempo-commission"
+    },
+    {
+      "path": "rail tempo-launch",
+      "group": "rail",
+      "command": "tempo-launch"
+    },
+    {
+      "path": "rail tempo-plan",
+      "group": "rail",
+      "command": "tempo-plan"
+    },
+    {
+      "path": "rail tempo-reconcile",
+      "group": "rail",
+      "command": "tempo-reconcile"
+    },
+    {
+      "path": "rail tempo-setup",
+      "group": "rail",
+      "command": "tempo-setup"
+    },
+    {
+      "path": "rail tempo-status",
+      "group": "rail",
+      "command": "tempo-status"
     },
     {
       "path": "safety invariants",

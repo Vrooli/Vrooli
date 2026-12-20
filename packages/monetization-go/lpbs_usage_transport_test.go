@@ -35,7 +35,7 @@ func TestLPBSUsageTransportPreservesIdempotentUsageContract(t *testing.T) {
 		OperationID:  "operation-123",
 		UserIdentity: "user@example.com",
 		BundleKey:    "business_suite",
-		AppKey:       "browser-automation-studio",
+		AppKey:       "device-control",
 		MeterKey:     "ai_credits",
 		Units:        750_000,
 		OccurredAt:   time.Now().UTC(),
@@ -84,5 +84,47 @@ func TestLPBSUsageTransportFailsClosedForInvalidOrUnavailableAuthority(t *testin
 	transport.ResolveToken = func(context.Context, string) (string, error) { return "", errors.New("offline") }
 	if err := transport.Report(context.Background(), valid); err == nil || !strings.Contains(err.Error(), "offline") {
 		t.Fatalf("resolver failure = %v", err)
+	}
+}
+
+func TestLPBSUsageAcknowledgmentRequiresOneDirectDelivery(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		ok     bool
+	}{
+		{"accepted", 200, `{"success":true,"recorded":1}`, true},
+		{"login page", 200, `<html>please sign in</html>`, false},
+		{"unaccepted", 200, `{"success":false,"recorded":1}`, false},
+		{"unknown", 202, "", false},
+		{"wrong batch", 200, `{"success":true,"recorded":2}`, false},
+		{"redirect", 307, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/v1/usage/report" || r.Method != "POST" {
+					t.Error("delivery followed redirect")
+					return
+				}
+				var req struct {
+					IsBYOK   bool              `json:"is_byok"`
+					Metadata map[string]string `json:"metadata"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !req.IsBYOK || req.Metadata["prompt_tokens"] != "37" {
+					t.Errorf("LPBS count request shape: %v", err)
+				}
+				w.Header().Set("Location", "/redirected")
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			usage := testUsage()
+			usage.Metadata = map[string]string{"is_byok": "true", "prompt_tokens": "37"}
+			transport := NewLPBSUsageTransport(server.URL, func(context.Context, string) (string, error) { return "fixture", nil }, server.Client())
+			if err := transport.Report(context.Background(), usage); (err == nil) != tc.ok {
+				t.Fatalf("accepted=%v, err=%v", err == nil, err)
+			}
+		})
 	}
 }

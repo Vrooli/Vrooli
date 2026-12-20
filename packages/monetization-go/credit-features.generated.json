@@ -12,10 +12,21 @@
       }
     },
     {
-      "scenario": "browser-automation-studio",
-      "app_key": "browser-automation-studio",
+      "scenario": "device-control",
+      "app_key": "device-control",
       "feature": {
-        "id": "browser-automation-studio.ai-writing",
+        "id": "device-control.ai-control",
+        "gateway_roles": [
+          "device-control.plan",
+          "device-control.visual-plan"
+        ]
+      }
+    },
+    {
+      "scenario": "device-control",
+      "app_key": "device-control",
+      "feature": {
+        "id": "device-control.ai-writing",
         "gateway_roles": [
           "write.default"
         ]
@@ -25,10 +36,9 @@
       "scenario": "device-control",
       "app_key": "device-control",
       "feature": {
-        "id": "device-control.ai-control",
+        "id": "device-control.run-review",
         "gateway_roles": [
-          "device-control.plan",
-          "device-control.visual-plan"
+          "device-control.diagnose"
         ]
       }
     },

@@ -6,20 +6,23 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
 )
 
 var (
-	ErrInvalidUsage = errors.New("monetization usage is invalid")
-	ErrNilOutbox    = errors.New("monetization outbox is nil")
+	ErrInvalidUsage  = errors.New("monetization usage is invalid")
+	ErrUsageConflict = errors.New("monetization operation key has different usage terms")
+	ErrNilOutbox     = errors.New("monetization outbox is nil")
 )
 
 const (
-	outboxDefaultMaxRetries = 8
-	outboxDefaultMaxDelay   = 5 * time.Minute
-	outboxDurationShiftBits = 62
+	outboxDefaultMaxRetries  = 8
+	outboxDefaultMaxDelay    = 5 * time.Minute
+	outboxPersistenceTimeout = 3 * time.Second
+	outboxDurationShiftBits  = 62
 )
 
 // Usage is the immutable event submitted to the billing authority. OperationID
@@ -47,7 +50,7 @@ type OutboxRecord struct {
 func (r OutboxRecord) Delivered() bool { return !r.DeliveredAt.IsZero() }
 
 // OutboxStore is implemented by a scenario's durable database adapter. Append
-// must be idempotent on Usage.OperationID. Pending must return records whose
+// must reject a reused OperationID with changed terms. Pending returns records whose
 // NextAttemptAt is at or before now, and MarkDelivered/MarkRetry must be
 // durable before the worker acknowledges the item.
 type OutboxStore interface {
@@ -104,8 +107,8 @@ func NewOperationID() (string, error) {
 	return hex.EncodeToString(raw[:]), nil
 }
 
-// Enqueue durably records one usage event. Re-enqueuing the same operation is
-// a successful no-op when the store reports inserted=false.
+// Enqueue durably records one usage event. Re-enqueuing the identical event
+// is a successful no-op. An operation cannot change owner, terms or timestamp.
 func (o *Outbox) Enqueue(ctx context.Context, usage Usage) error {
 	if o == nil || o.Store == nil {
 		return ErrNilOutbox
@@ -133,24 +136,33 @@ func (o *Outbox) Drain(ctx context.Context, limit int) (delivered int, firstErr 
 		return 0, err
 	}
 	for _, record := range records {
+		if err := ctx.Err(); err != nil {
+			return delivered, errors.Join(firstErr, err)
+		}
 		if record.Delivered() {
 			continue
 		}
-		if err := o.Transport.Report(ctx, cloneUsage(record.Usage)); err != nil {
-			retryAt := now.Add(o.retryDelay(record.Attempts + 1))
-			markErr := o.Store.MarkRetry(ctx, record.Usage.OperationID, retryAt, err.Error())
+		err := o.Transport.Report(ctx, cloneUsage(record.Usage))
+		// Persist the result of this call even if the caller disconnected in
+		// flight. Never detach further transport requests from cancellation.
+		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), outboxPersistenceTimeout)
+		finished := o.now().UTC()
+		if err != nil {
+			retryAt := finished.Add(o.retryDelay(record.Attempts + 1))
+			markErr := o.Store.MarkRetry(persist, record.Usage.OperationID, retryAt, err.Error())
+			cancel()
 			if firstErr == nil {
 				firstErr = err
 			}
-			if markErr != nil && firstErr == nil {
-				firstErr = markErr
+			if markErr != nil {
+				firstErr = errors.Join(firstErr, fmt.Errorf("persist retry deadline: %w", markErr))
 			}
 			continue
 		}
-		if err := o.Store.MarkDelivered(ctx, record.Usage.OperationID, now); err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
+		markErr := o.Store.MarkDelivered(persist, record.Usage.OperationID, finished)
+		cancel()
+		if markErr != nil {
+			firstErr = errors.Join(firstErr, fmt.Errorf("persist delivery: %w", markErr))
 			continue
 		}
 		delivered++
@@ -209,6 +221,12 @@ func validateUsage(usage Usage) error {
 	return nil
 }
 
+func sameUsage(a, b Usage) bool {
+	return a.OperationID == b.OperationID && a.UserIdentity == b.UserIdentity &&
+		a.BundleKey == b.BundleKey && a.AppKey == b.AppKey && a.MeterKey == b.MeterKey &&
+		a.Units == b.Units && a.OccurredAt.Equal(b.OccurredAt) && maps.Equal(a.Metadata, b.Metadata)
+}
+
 func cloneUsage(usage Usage) Usage {
 	usage.Metadata = cloneMetadata(usage.Metadata)
 	return usage
@@ -243,7 +261,10 @@ func (s *MemoryOutboxStore) Append(_ context.Context, usage Usage) (bool, error)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, exists := s.records[usage.OperationID]; exists {
+	if stored, exists := s.records[usage.OperationID]; exists {
+		if !sameUsage(stored.Usage, usage) {
+			return false, ErrUsageConflict
+		}
 		return false, nil
 	}
 	s.records[usage.OperationID] = OutboxRecord{Usage: cloneUsage(usage)}
@@ -273,6 +294,9 @@ func (s *MemoryOutboxStore) MarkDelivered(_ context.Context, operationID string,
 	if !exists {
 		return fmt.Errorf("operation %q not found", operationID)
 	}
+	if record.Delivered() {
+		return nil
+	}
 	record.DeliveredAt = at
 	record.LastError = ""
 	s.records[operationID] = record
@@ -285,6 +309,9 @@ func (s *MemoryOutboxStore) MarkRetry(_ context.Context, operationID string, nex
 	record, exists := s.records[operationID]
 	if !exists {
 		return fmt.Errorf("operation %q not found", operationID)
+	}
+	if record.Delivered() {
+		return nil
 	}
 	record.Attempts++
 	record.NextAttemptAt = next

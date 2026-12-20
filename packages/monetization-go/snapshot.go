@@ -19,6 +19,7 @@ type Snapshot struct {
 	Features          []string                           `json:"features,omitempty"`
 	Limits            []entitlementclient.Limit          `json:"limits,omitempty"`
 	AppEntitlements   []entitlementclient.AppEntitlement `json:"app_entitlements,omitempty"`
+	HasCreditBalance  bool                               `json:"-"`
 	Credits           int64                              `json:"credits,omitempty"`
 	BillingCycleStart int                                `json:"billing_cycle_start,omitempty"`
 	FetchedAt         time.Time                          `json:"fetched_at"`
@@ -54,7 +55,8 @@ func SnapshotFromLease(lease entitlementclient.Payload, fetchedAt time.Time) Sna
 		ExpiresAt:         lease.NotAfter,
 	}
 	if balance, ok := lease.Credits.(map[string]any); ok {
-		if value, ok := balance["balance_credits"].(float64); ok {
+		if value, ok := balance["balance_credits"].(float64); ok && float64(int64(value)) == value {
+			snapshot.HasCreditBalance = true
 			snapshot.Credits = int64(value)
 		}
 	}
@@ -93,6 +95,17 @@ func (s *Snapshot) HasFeatureForApp(appKey, feature string) bool {
 	}
 	payload := entitlementclient.Payload{Features: s.Features, AppEntitlements: s.AppEntitlements}
 	return HasFeatureForApp(payload, appKey, feature)
+}
+
+// AllowsFeatureForApp checks both the active signed status and the named
+// feature on an already verified snapshot. Metered operations must still
+// obtain an online reservation before dispatch.
+func (s *Snapshot) AllowsFeatureForApp(appKey, feature string) bool {
+	if s.IsExpired() {
+		return false
+	}
+	payload := entitlementclient.Payload{Status: string(s.Status), Features: s.Features, AppEntitlements: s.AppEntitlements}
+	return FeatureDecisionForApp(payload, appKey, feature, 0, StatusDecision(payload, "")).Allowed
 }
 
 func (s *Snapshot) LimitValueForApp(appKey, key, bundleKey string) (int64, bool) {

@@ -11,6 +11,8 @@ import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { formatMoney } from "../i18n/money";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type FundingForm = {
   budgetId: string;
@@ -465,9 +467,9 @@ export function FundPage() {
         <CardHeader><CardTitle>{t(strings.fund.headroomTitle)}</CardTitle><p className="text-sm text-app-muted-foreground">{t(strings.fund.headroomHelp)}</p></CardHeader>
         <CardContent>
           {headroom ? <dl className="grid gap-3 sm:grid-cols-3">
-            <Detail testId={selectors.funding.creditedMinor} label={t(strings.fund.creditedReserve)} value={formatUSDMinor(headroom.fundingCreditedMinor, headroom.currency || "USD")} />
-            <Detail testId={selectors.funding.remainingMinor} liveRegion label={t(strings.fund.remainingReserve)} value={formatUSDMinor(headroom.fundingRemainingMinor, headroom.currency || "USD")} />
-            <Detail testId={selectors.funding.spendAvailableMinor} label={t(strings.fund.spendAvailability)} value={formatUSDMinor(headroom.availableMinor, headroom.currency || "USD")} />
+            <Detail testId={selectors.funding.creditedMinor} label={t(strings.fund.creditedReserve)} value={formatMoney(headroom.fundingCreditedMinor, headroom.currency || "USD")} />
+            <Detail testId={selectors.funding.remainingMinor} liveRegion label={t(strings.fund.remainingReserve)} value={formatMoney(headroom.fundingRemainingMinor, headroom.currency || "USD")} />
+            <Detail testId={selectors.funding.spendAvailableMinor} label={t(strings.fund.spendAvailability)} value={formatMoney(headroom.availableMinor, headroom.currency || "USD")} />
           </dl> : <p data-testid={selectors.funding.headroomUnavailable} role={headroomError ? "alert" : "status"} className="text-sm text-app-muted-foreground">
             {headroomError || t(strings.fund.headroomUnavailable)}
           </p>}
@@ -525,7 +527,7 @@ export function FundPage() {
                 <p className="text-xs text-app-muted-foreground">{t(strings.fund.confirmationHelp)}</p>
               </form>
             </div> : <p className="rounded-control border border-dashed border-app-border p-5 text-sm text-app-muted-foreground">{t(strings.fund.emptyIntent)}</p>}
-            {intents.length > 0 && <div><h3 className="mb-2 font-semibold">{t(strings.fund.recentIntents)}</h3><ul className="grid gap-2">{intents.map((item) => <li key={item.id}><button data-testid={selectors.funding.recentIntent} type="button" className="w-full rounded-control border border-app-border p-3 text-start hover:bg-app-muted" onClick={() => setActiveIntent(item)}><span className="block text-sm">{t(strings.fund.atomicUnits, { state: item.state, amount: formatAtomicUSDC(item.atomicAmount) })}</span></button></li>)}</ul></div>}
+            {intents.length > 0 && <div><h3 className="mb-2 font-semibold">{t(strings.fund.recentIntents)}</h3><ul className="grid gap-2">{intents.map((item) => <li key={item.id}><RclButton data-testid={selectors.funding.recentIntent} type="button" className="w-full rounded-control border border-app-border p-3 text-start hover:bg-app-muted" onClick={() => setActiveIntent(item)}><span className="block text-sm">{t(strings.fund.atomicUnits, { state: item.state, amount: formatAtomicUSDC(item.atomicAmount) })}</span></RclButton></li>)}</ul></div>}
           </CardContent>
         </Card>
       </div>
@@ -549,7 +551,7 @@ export function FundPage() {
               <Detail label={t(strings.fund.executionMode)} value={quote.executionMode} />
               <Detail label={t(strings.fund.amountValue)} value={formatAtomicUSDC(quote.atomicAmount)} />
               <Detail label={t(strings.fund.destination)} value={quote.destination} />
-              <Detail label={t(strings.fund.feeEstimate)} value={formatUSDMinor(quote.feeValuationMinor, quote.currency)} />
+              <Detail label={t(strings.fund.feeEstimate)} value={formatMoney(quote.feeValuationMinor, quote.currency)} />
               <Detail label={t(strings.fund.estimatedTime)} value={formatDuration(quote.estimatedSeconds)} />
               <Detail label={t(strings.fund.quoteExpires)} value={formatTimestamp(quote.expiresAt?.seconds)} />
             </dl>
@@ -608,15 +610,6 @@ function formatAtomicUSDC(value: string): string {
   return `${whole}.${fraction} USDC`;
 }
 
-function formatUSDMinor(value: bigint, currency: string): string {
-  const magnitude = value < 0n ? -value : value;
-  const whole = magnitude / 100n;
-  const fraction = (magnitude % 100n).toString().padStart(2, "0");
-  if (magnitude <= BigInt(Number.MAX_SAFE_INTEGER)) {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: 2 }).format(Number(value) / 100);
-  }
-  return `${value < 0n ? "-" : ""}${currency} ${whole}.${fraction}`;
-}
 
 function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "—";

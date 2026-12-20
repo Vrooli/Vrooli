@@ -76,3 +76,22 @@ func TestSnapshotRetainsAppScopeAndDoesNotExposeGlobalFallback(t *testing.T) {
 		t.Fatalf("web console limit = %d,%v, want 40,true", value, ok)
 	}
 }
+
+func TestSnapshotAllowsFeatureRequiresLiveMatchingStatus(t *testing.T) {
+	s := &Snapshot{Status: StatusActive, ExpiresAt: time.Now().Add(time.Hour), Features: []string{"ai"}}
+	if !s.AllowsFeatureForApp("example", "ai") {
+		t.Fatal("active grant rejected")
+	}
+	s.AppEntitlements = []entitlementclient.AppEntitlement{{AppKey: "example", Status: "canceled", Features: []string{"ai"}}}
+	if s.AllowsFeatureForApp("example", "ai") {
+		t.Fatal("canceled grant accepted")
+	}
+	s.AppEntitlements[0].Status = "active"
+	if !s.AllowsFeatureForApp("example", "ai") || s.AllowsFeatureForApp("other", "ai") {
+		t.Fatal("wrong scoped feature")
+	}
+	s.ExpiresAt = time.Now().Add(-time.Minute)
+	if s.AllowsFeatureForApp("example", "ai") {
+		t.Fatal("expired grant accepted")
+	}
+}

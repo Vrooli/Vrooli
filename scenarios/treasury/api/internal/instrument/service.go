@@ -13,8 +13,10 @@ import (
 
 	"treasury/internal/mandate"
 	"treasury/internal/rail/card"
+	"treasury/internal/rail/mpp"
 
 	"github.com/vrooli/api-core/schedule"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 )
 
 var (
@@ -139,6 +141,36 @@ func NewServiceWithCardIssuers(repository Repository, mandates Mandates, rails R
 	return &Service{repository: repository, mandates: mandates, rails: rails, resolver: resolver, cardIssuers: issuers, clock: clock}
 }
 
+func validateNativeScope(name, id, ref, party, currency string) error {
+	const prefix = "vrooli/treasury/tempo-mpp/"
+	normalized, _ := credentialauthority.ParseIdentity(ref)
+	if name != mpp.Name {
+		if strings.HasPrefix(string(normalized), prefix) || strings.EqualFold(strings.TrimSpace(currency), mpp.Currency) {
+			return fmt.Errorf("%w: native OUSD and Tempo request inputs require the Tempo MPP rail", ErrInvalid)
+		}
+		return nil
+	}
+	digest := strings.TrimPrefix(id, "mpp-")
+	b, err := hex.DecodeString(digest)
+	if err != nil || len(b) != sha256.Size || id != "mpp-"+digest || ref != prefix+digest || ref != string(normalized) || currency != mpp.Currency || (party != mpp.OpenRouter && party != mpp.Firecrawl) {
+		return fmt.Errorf("%w: Tempo request requires a matching input identity, provider and native OUSD mandate", ErrInvalid)
+	}
+	return nil
+}
+
+// A billing-only key must never be forwarded to a different payment rail.
+func validateBillingScope(name, ref, party string) error {
+	const billing = "vrooli/treasury/openrouter-billing"
+	if name == "openrouter-tempo" {
+		if ref != billing || party != "openrouter.ai" {
+			return fmt.Errorf("%w: OpenRouter requires its dedicated billing credential and counterparty", ErrInvalid)
+		}
+	} else if normalized, err := credentialauthority.ParseIdentity(ref); err == nil && normalized == billing {
+		return fmt.Errorf("%w: billing credential reserved for OpenRouter", ErrInvalid)
+	}
+	return nil
+}
+
 func (s *Service) Register(ctx context.Context, in RegisterInput) (Instrument, error) {
 	if s.repository == nil || s.mandates == nil || s.rails == nil || s.clock == nil {
 		return Instrument{}, fmt.Errorf("%w: repository, mandates, rails, and clock are required", ErrInvalid)
@@ -157,6 +189,9 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (Instrument, e
 	if in.CredentialReference != "" && (strings.ContainsAny(in.CredentialReference, "=\r\n\t ") || !strings.Contains(in.CredentialReference, "/")) {
 		return Instrument{}, fmt.Errorf("%w: credential_reference must be a namespaced logical identity", ErrInvalid)
 	}
+	if err := validateBillingScope(in.Rail, in.CredentialReference, in.Counterparty); err != nil {
+		return Instrument{}, err
+	}
 	isCard := s.cardIssuers != nil && s.cardIssuers.Has(in.Rail)
 	if !s.rails.Has(in.Rail) && !isCard {
 		return Instrument{}, fmt.Errorf("%w: rail is not registered", ErrInvalid)
@@ -164,6 +199,9 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (Instrument, e
 	grant, err := s.mandates.RequireLive(ctx, in.MandateID)
 	if err != nil {
 		return Instrument{}, fmt.Errorf("load live mandate: %w", err)
+	}
+	if err := validateNativeScope(in.Rail, in.ID, in.CredentialReference, in.Counterparty, grant.Currency); err != nil {
+		return Instrument{}, err
 	}
 	if !grant.AllowsCounterparty(in.Counterparty) {
 		return Instrument{}, fmt.Errorf("%w: counterparty is outside mandate scope", ErrInvalid)
@@ -283,6 +321,12 @@ func (s *Service) ResolveForUse(ctx context.Context, id string) (ScopedCredentia
 	if value.BookID != grant.BookID || value.CapMinor != grant.CapMinor || value.Currency != grant.Currency || !value.ExpiresAt.Equal(grant.ExpiresAt) || !grant.AllowsCounterparty(value.Counterparty) {
 		return ScopedCredential{}, fmt.Errorf("%w: persisted scope no longer matches its mandate", ErrInvalid)
 	}
+	if err := validateBillingScope(value.Rail, value.CredentialReference, value.Counterparty); err != nil {
+		return ScopedCredential{}, err
+	}
+	if err := validateNativeScope(value.Rail, value.ID, value.CredentialReference, value.Counterparty, value.Currency); err != nil {
+		return ScopedCredential{}, err
+	}
 	if value.Rail == "manual" {
 		return ScopedCredential{Instrument: value}, nil
 	}
@@ -295,6 +339,9 @@ func (s *Service) ResolveForUse(ctx context.Context, id string) (ScopedCredentia
 	}
 	if secret == "" {
 		return ScopedCredential{}, fmt.Errorf("%w: credential is not configured", ErrInvalid)
+	}
+	if value.Rail == mpp.Name && value.ID != "mpp-"+mpp.Digest(value.MandateID, value.Counterparty, secret) {
+		return ScopedCredential{}, fmt.Errorf("%w: Tempo request input changed", ErrInvalid)
 	}
 	return ScopedCredential{Instrument: value, Value: secret}, nil
 }

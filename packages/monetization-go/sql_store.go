@@ -54,8 +54,8 @@ func (s *SQLStore) placeholder(index int) string {
 	return "?"
 }
 
-// Append durably inserts a usage event and treats an existing operation id as
-// an idempotent no-op.
+// Append treats an identical event as an idempotent no-op. A duplicate
+// cannot replace the earlier subject or silently acknowledge different units.
 func (s *SQLStore) Append(ctx context.Context, usage Usage) (bool, error) {
 	if s == nil || s.db == nil {
 		return false, ErrNilOutbox
@@ -74,7 +74,31 @@ func (s *SQLStore) Append(ctx context.Context, usage Usage) (bool, error) {
 		return false, fmt.Errorf("persist monetization usage: %w", err)
 	}
 	inserted, err := result.RowsAffected()
-	return inserted > 0, err
+	if err != nil || inserted > 0 {
+		return inserted > 0, err
+	}
+	query = "SELECT user_identity, payload FROM monetization_usage_outbox WHERE operation_id=" + s.placeholder(1)
+	rows, err := s.db.QueryContext(ctx, query, usage.OperationID)
+	if err != nil {
+		return false, fmt.Errorf("read existing operation: %w", err)
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return false, err
+		}
+		return false, ErrUsageConflict
+	}
+	var owner string
+	var raw []byte
+	if err := rows.Scan(&owner, &raw); err != nil {
+		return false, err
+	}
+	var original Usage
+	if owner != usage.UserIdentity || json.Unmarshal(raw, &original) != nil || !sameUsage(original, usage) {
+		return false, ErrUsageConflict
+	}
+	return false, nil
 }
 
 // Pending returns ready undelivered events ordered by creation time.
@@ -82,27 +106,40 @@ func (s *SQLStore) Pending(ctx context.Context, limit int, now time.Time) ([]Out
 	if s == nil || s.db == nil {
 		return nil, ErrNilOutbox
 	}
-	query := fmt.Sprintf(`
-		SELECT operation_id, payload, attempts, next_attempt_at, last_error, delivered_at
-		FROM monetization_usage_outbox
-		WHERE status = 'pending' AND next_attempt_at <= %s
-		ORDER BY created_at
-		LIMIT %s
-	`, s.placeholder(sqlPlaceholderFirst), s.placeholder(sqlPlaceholderSecond))
-	rows, err := s.db.QueryContext(ctx, query, now.UTC(), limit)
+	if limit <= 0 {
+		return nil, nil
+	}
+	const pending = `SELECT operation_id,user_identity,payload,attempts,next_attempt_at,last_error,delivered_at
+ FROM monetization_usage_outbox WHERE status='pending' AND delivered_at IS NULL`
+	query := pending + " AND next_attempt_at <= $1 ORDER BY created_at, operation_id LIMIT $2"
+	args := []any{now.UTC(), limit}
+	if s.dialect == SQLDialectSQLite {
+		// SQLite compares TIMESTAMP strings lexically. A local offset can make
+		// a retry scheduled minutes ahead immediately eligible or hours late.
+		// Use its date parser as a coarse filter. Older Go driver timestamps
+		// need exact parsing below before they count toward the delivery limit.
+		query = pending + ` AND (julianday(next_attempt_at)<=julianday(?) OR julianday(next_attempt_at) IS NULL)
+ ORDER BY created_at, operation_id`
+		args = []any{now.UTC().Format(time.RFC3339Nano)}
+	}
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query pending monetization usage: %w", err)
 	}
 	defer rows.Close()
-	result := make([]OutboxRecord, 0, limit)
-	for rows.Next() {
-		var operationID, payload string
+	result := make([]OutboxRecord, 0, min(limit, 128))
+	for len(result) < limit && rows.Next() {
+		var operationID, identity, payload string
 		var attempts int
 		var nextAttemptValue any
 		var lastError sql.NullString
 		var deliveredAtValue any
-		if err := rows.Scan(&operationID, &payload, &attempts, &nextAttemptValue, &lastError, &deliveredAtValue); err != nil {
+		if err := rows.Scan(&operationID, &identity, &payload, &attempts, &nextAttemptValue, &lastError, &deliveredAtValue); err != nil {
 			return nil, fmt.Errorf("scan pending monetization usage: %w", err)
+		}
+		deadline := databaseTimeOrZero(nextAttemptValue)
+		if deadline.IsZero() || deadline.After(now) {
+			continue
 		}
 		var usage Usage
 		if err := json.Unmarshal([]byte(payload), &usage); err != nil {
@@ -111,7 +148,10 @@ func (s *SQLStore) Pending(ctx context.Context, limit int, now time.Time) ([]Out
 		if usage.OperationID == "" {
 			usage.OperationID = operationID
 		}
-		record := OutboxRecord{Usage: usage, Attempts: attempts, NextAttemptAt: databaseTime(nextAttemptValue, now)}
+		if operationID == "" || usage.OperationID != operationID || identity == "" || usage.UserIdentity != identity {
+			return nil, fmt.Errorf("%w: persisted outbox identity mismatch", ErrInvalidUsage)
+		}
+		record := OutboxRecord{Usage: usage, Attempts: attempts, NextAttemptAt: deadline}
 		if lastError.Valid {
 			record.LastError = lastError.String
 		}
@@ -127,8 +167,8 @@ func (s *SQLStore) MarkDelivered(ctx context.Context, operationID string, at tim
 	if s == nil || s.db == nil {
 		return ErrNilOutbox
 	}
-	query := fmt.Sprintf(`UPDATE monetization_usage_outbox SET status = 'delivered', delivered_at = %s, updated_at = CURRENT_TIMESTAMP WHERE operation_id = %s`, s.placeholder(sqlPlaceholderFirst), s.placeholder(sqlPlaceholderSecond))
-	_, err := s.db.ExecContext(ctx, query, at, operationID)
+	query := fmt.Sprintf(`UPDATE monetization_usage_outbox SET status = 'delivered', delivered_at = %s, last_error = NULL, updated_at = CURRENT_TIMESTAMP WHERE operation_id = %s AND status='pending' AND delivered_at IS NULL`, s.placeholder(sqlPlaceholderFirst), s.placeholder(sqlPlaceholderSecond))
+	_, err := s.db.ExecContext(ctx, query, s.timestamp(at), operationID)
 	return err
 }
 
@@ -138,8 +178,8 @@ func (s *SQLStore) MarkRetry(ctx context.Context, operationID string, next time.
 	if s == nil || s.db == nil {
 		return ErrNilOutbox
 	}
-	query := fmt.Sprintf(`UPDATE monetization_usage_outbox SET attempts = attempts + 1, last_error = %s, next_attempt_at = %s, updated_at = CURRENT_TIMESTAMP WHERE operation_id = %s`, s.placeholder(sqlPlaceholderFirst), s.placeholder(sqlPlaceholderSecond), s.placeholder(sqlPlaceholderThird))
-	_, err := s.db.ExecContext(ctx, query, reason, next, operationID)
+	query := fmt.Sprintf(`UPDATE monetization_usage_outbox SET attempts = attempts + 1, last_error = %s, next_attempt_at = %s, updated_at = CURRENT_TIMESTAMP WHERE operation_id = %s AND status='pending' AND delivered_at IS NULL`, s.placeholder(sqlPlaceholderFirst), s.placeholder(sqlPlaceholderSecond), s.placeholder(sqlPlaceholderThird))
+	_, err := s.db.ExecContext(ctx, query, reason, s.timestamp(next), operationID)
 	return err
 }
 
@@ -168,11 +208,11 @@ func (s *SQLStore) PendingCount(ctx context.Context, userIdentity string) (int, 
 	return count, rows.Err()
 }
 
-func databaseTime(value any, fallback time.Time) time.Time {
-	if parsed := databaseTimeOrZero(value); !parsed.IsZero() {
-		return parsed
+func (s *SQLStore) timestamp(at time.Time) any {
+	if s.dialect == SQLDialectSQLite {
+		return at.UTC().Format(time.RFC3339Nano)
 	}
-	return fallback
+	return at.UTC()
 }
 
 func databaseTimeOrZero(value any) time.Time {
@@ -182,6 +222,14 @@ func databaseTimeOrZero(value any) time.Time {
 	case string:
 		for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999-07:00", "2006-01-02 15:04:05.999999999", "2006-01-02 15:04:05"} {
 			if parsed, err := time.Parse(layout, typed); err == nil {
+				return parsed
+			}
+		}
+		// The former modernc default stored time.Time.String(), including
+		// a numeric offset and a variable-length zone abbreviation.
+		parts := strings.Fields(typed)
+		if len(parts) >= 3 {
+			if parsed, err := time.Parse("2006-01-02 15:04:05 -0700", strings.Join(parts[:3], " ")); err == nil {
 				return parsed
 			}
 		}

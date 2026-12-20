@@ -42,19 +42,21 @@ type lpbsUsageRequest struct {
 	Amount       int64             `json:"amount"`
 	AppBundleKey string            `json:"app_bundle_key"`
 	OperationID  string            `json:"operation_id"`
+	Operation    string            `json:"operation,omitempty"`
+	IsBYOK       bool              `json:"is_byok,omitempty"`
 	Metadata     lpbsUsageMetadata `json:"metadata,omitempty"`
 }
 
 type lpbsUsageMetadata struct {
 	Operation    string `json:"operation,omitempty"`
 	Model        string `json:"model,omitempty"`
-	PromptTokens int    `json:"prompt_tokens,omitempty"`
-	IsBYOK       bool   `json:"is_byok,omitempty"`
+	PromptTokens int    `json:"prompt_tokens,string,omitempty"`
+	IsBYOK       bool   `json:"is_byok,string,omitempty"`
 }
 
 // Report sends one usage event with the same idempotency key on every retry.
 func (t *LPBSUsageTransport) Report(ctx context.Context, usage Usage) error {
-	if t == nil || t.ResolveToken == nil || t.BaseURL == "" {
+	if t == nil || t.Client == nil || t.ResolveToken == nil || t.BaseURL == "" {
 		return errors.New("LPBS usage transport is unavailable")
 	}
 	if err := validateUsage(usage); err != nil {
@@ -83,6 +85,8 @@ func (t *LPBSUsageTransport) Report(ctx context.Context, usage Usage) error {
 		Amount:       usage.Units,
 		AppBundleKey: usage.AppKey,
 		OperationID:  usage.OperationID,
+		Operation:    metadata["operation"],
+		IsBYOK:       byok,
 		Metadata: lpbsUsageMetadata{
 			Operation:    metadata["operation"],
 			Model:        metadata["model"],
@@ -100,14 +104,32 @@ func (t *LPBSUsageTransport) Report(ctx context.Context, usage Usage) error {
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Bearer "+token)
-	response, err := t.Client.Do(request)
+	// Never redirect a bearer credential or turn a failed POST into a
+	// successful HTML GET. Keep the caller's shared HTTP client unchanged.
+	client := *t.Client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("send LPBS usage report: %w", err)
 	}
 	defer response.Body.Close()
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+	// The creating authority issues 201 for a new event. The LPBS batch
+	// endpoint returns 200 with its explicit one-item acknowledgment.
+	if response.StatusCode == http.StatusCreated {
+		return nil
+	}
+	if response.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
 		return fmt.Errorf("LPBS usage report returned status %d", response.StatusCode)
+	}
+	const maxAck = 4096
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxAck+1))
+	var ack struct {
+		Success  bool `json:"success"`
+		Recorded int  `json:"recorded"`
+	}
+	if err != nil || len(data) > maxAck || json.Unmarshal(data, &ack) != nil || !ack.Success || ack.Recorded != 1 {
+		return errors.New("LPBS usage report lacks a one-item acknowledgment")
 	}
 	return nil
 }

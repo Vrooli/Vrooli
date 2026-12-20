@@ -23,6 +23,7 @@ import (
 )
 
 type HandlerOverrides struct {
+	Delivery       DeliveryReader
 	WalletOps      *walletops.Service
 	Authorization  *authorization.Service
 	Settlements    *settlement.Service
@@ -46,7 +47,7 @@ func Module(db *database.RoutedDB, verifier identity.Verifier, clk schedule.Cloc
 		settlementService = overrides.Settlements
 	}
 	path, handler := authorizationconnect.NewAgentSpendHandler(NewConnectHandler(AgentSpendDependencies{
-		Authorization: authorizationService, Settlements: settlementService,
+		Delivery: overrides.Delivery, Authorization: authorizationService, Settlements: settlementService,
 		Mandates: mandates, MandateReader: mandates, Verifier: verifier,
 		Headroom: budgets, WalletOps: overrides.WalletOps, Clock: clk,
 		ResearchBudget: overrides.ResearchBudget,

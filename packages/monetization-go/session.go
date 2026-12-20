@@ -44,17 +44,55 @@ func (m *SessionModule) Provision(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "refresh_token is required", http.StatusBadRequest)
 		return
 	}
-	var response credentialclient.ProvisionResponse
-	err := m.Resolver.ChangeCredential(func() error {
-		var err error
-		response, err = m.Client.Provision(r.Context(), credentialclient.ProvisionRequest{Identity: m.Identity, Field: m.Field, Value: request.RefreshToken})
-		return err
-	})
+	response, err := m.store(r.Context(), request.RefreshToken, false)
 	if err != nil {
 		http.Error(w, "subscription session could not be stored", http.StatusBadGateway)
 		return
 	}
 	writeSessionJSON(w, http.StatusCreated, map[string]any{"identity": response.Identity, "field": response.Field, "configured": true})
+}
+
+// ErrSessionConfigured means another sign-in won the race to link the device.
+var ErrSessionConfigured = errors.New("subscription session already configured")
+
+// Connect links a newly authenticated account. Its presence check and write
+// are serialized with refresh rotation, deletion and other local sign-ins.
+func (m *SessionModule) Connect(ctx context.Context, refreshToken string) error {
+	_, err := m.store(ctx, refreshToken, true)
+	return err
+}
+
+func (m *SessionModule) Configured(ctx context.Context) (bool, error) {
+	if m == nil || m.Client == nil {
+		return false, credentialclient.ErrCredentialAuthorityUnavailable
+	}
+	status, err := m.Client.Status(ctx, m.Identity, m.Field)
+	return status.Configured, err
+}
+
+func (m *SessionModule) store(ctx context.Context, token string, requireEmpty bool) (credentialclient.ProvisionResponse, error) {
+	var response credentialclient.ProvisionResponse
+	if m == nil || m.Client == nil || (requireEmpty && m.Resolver == nil) {
+		return response, credentialclient.ErrCredentialAuthorityUnavailable
+	}
+	if token == "" || strings.TrimSpace(token) != token || strings.ContainsAny(token, "\r\n\x00") || len(token) > sessionRequestLimit {
+		return response, errors.New("invalid refresh credential")
+	}
+	err := m.Resolver.ChangeCredential(func() error {
+		if requireEmpty {
+			configured, err := m.Configured(ctx)
+			if err != nil {
+				return err
+			}
+			if configured {
+				return ErrSessionConfigured
+			}
+		}
+		var err error
+		response, err = m.Client.Provision(ctx, credentialclient.ProvisionRequest{Identity: m.Identity, Field: m.Field, Value: token})
+		return err
+	})
+	return response, err
 }
 
 func (m *SessionModule) Status(w http.ResponseWriter, r *http.Request) {

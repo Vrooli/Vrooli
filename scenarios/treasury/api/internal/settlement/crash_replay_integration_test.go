@@ -9,7 +9,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -75,7 +74,7 @@ func TestX402CrashRecoveryUsesProtectedInputAcrossSQLiteAndAdapter(t *testing.T)
 		if payload != firstPayload {
 			t.Errorf("replay changed signed payload")
 		}
-		receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x1111111111111111111111111111111111111111", "transaction": "0xconfirmed", "network": "eip155:8453"})
+		receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x1111111111111111111111111111111111111111", "transaction": "0x" + strings.Repeat("a", 64), "network": "eip155:8453"})
 		if err != nil {
 			t.Errorf("marshal synthetic receipt: %v", err)
 			writer.WriteHeader(http.StatusInternalServerError)
@@ -86,16 +85,15 @@ func TestX402CrashRecoveryUsesProtectedInputAcrossSQLiteAndAdapter(t *testing.T)
 	}))
 	defer server.Close()
 
-	endpoint = "https://api.example/priced"
-	serverURL, err := url.Parse(server.URL)
-	require.NoError(t, err)
-	clientHTTP := &http.Client{Transport: rewriteTransport{base: server.Client().Transport, target: serverURL}}
+	endpoint = server.URL + "/priced"
+	clientHTTP := server.Client()
 	signer := &syntheticTypedDataSigner{}
 	x402Adapter, err := x402rail.New(clientHTTP, signer)
 	require.NoError(t, err)
+	x402Adapter.UseLocalFork()
 	registry, err := rail.NewRegistry(x402Adapter)
 	require.NoError(t, err)
-	fixture := newFixture(t, &adapter{name: "x402"})
+	fixture := newCounterpartyFixture(t, &adapter{name: "x402"}, "USD", 250, "127.0.0.1")
 	fixture.registry = registry
 
 	authority, err := credentialauthority.OpenEncryptedFile(filepath.Join(t.TempDir(), "credentials.enc"), "test-only-passphrase")
@@ -126,6 +124,16 @@ func TestX402CrashRecoveryUsesProtectedInputAcrossSQLiteAndAdapter(t *testing.T)
 	orphan, err := fixture.settlements.Get(context.Background(), fixture.input.ID)
 	require.NoError(t, err)
 	require.Equal(t, settlement.OutcomeCalling, orphan.Outcome)
+	require.Equal(t, "local-fork", orphan.ExecutionMode)
+	productionAdapter, err := x402rail.New(clientHTTP, signer)
+	require.NoError(t, err)
+	otherRegistry, err := rail.NewRegistry(productionAdapter)
+	require.NoError(t, err)
+	other := settlement.NewService(repository, fixture.authorizations, instruments, otherRegistry, identityVerifier{}, fixture.clock)
+	_, err = other.ResolveUnknown(t.Context(), orphan.ID)
+	require.ErrorIs(t, err, settlement.ErrInvalid)
+	_, err = other.Settle(t.Context(), fixture.input)
+	require.ErrorIs(t, err, settlement.ErrInvalid)
 	require.NotEmpty(t, orphan.ExternalID)
 	require.NotEmpty(t, orphan.ReceiptReference)
 	require.NotContains(t, orphan.ReceiptReference, firstPayload)
@@ -147,7 +155,7 @@ func TestX402CrashRecoveryUsesProtectedInputAcrossSQLiteAndAdapter(t *testing.T)
 	resolved, err := fixture.service.ResolveUnknown(context.Background(), orphan.ID)
 	require.NoError(t, err)
 	require.Equal(t, settlement.OutcomeSettled, resolved.Outcome)
-	require.Equal(t, "0xconfirmed", resolved.ExternalID)
+	require.Equal(t, "0x"+strings.Repeat("a", 64), resolved.ExternalID)
 	require.EqualValues(t, 3, paidRequests.Load())
 	require.EqualValues(t, 1, signer.calls.Load(), "reconciliation replays the persisted signature without signing again")
 	require.Equal(t, firstIdempotencyKey, fixture.input.IdempotencyKey)
@@ -181,19 +189,4 @@ type syntheticTypedDataSigner struct{ calls atomic.Int64 }
 func (s *syntheticTypedDataSigner) SignTypedData(context.Context, x402rail.Credential, map[string]any) (string, error) {
 	s.calls.Add(1)
 	return "0x" + strings.Repeat("11", 65), nil
-}
-
-type rewriteTransport struct {
-	base   http.RoundTripper
-	target *url.URL
-}
-
-func (r rewriteTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	copy := request.Clone(request.Context())
-	urlCopy := *request.URL
-	urlCopy.Scheme = r.target.Scheme
-	urlCopy.Host = r.target.Host
-	copy.URL = &urlCopy
-	copy.Host = r.target.Host
-	return r.base.RoundTrip(copy)
 }

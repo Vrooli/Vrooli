@@ -16,7 +16,27 @@ import (
 // /api/v1/health is what API clients use so they only have to know
 // one base path.
 func Module(pinger database.Pinger, service, version string) module.Module {
+	return ModuleWithRails(pinger, service, version, nil)
+}
+
+// ModuleWithRails advertises optional adapters separately from the health
+// payload. Registration is neither spending authorization nor wallet health.
+func ModuleWithRails(pinger database.Pinger, service, version string, has func(string) bool) module.Module {
 	h := NewHandler(Deps{Pinger: pinger, Service: service, Version: version})
+	if has != nil {
+		base := h
+		h = func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			for _, name := range []string{"tempo-mpp", "openrouter-tempo"} {
+				state := "disabled"
+				if has(name) {
+					state = "registered"
+				}
+				w.Header().Set("Vrooli-Rail-"+name, state)
+			}
+			base(w, r)
+		}
+	}
 	return module.Module{
 		Name: "health",
 		Mount: func(r *mux.Router) {

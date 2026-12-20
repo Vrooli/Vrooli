@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/scenarios/treasury/x402order"
 )
 
 type DB interface {
@@ -37,7 +39,7 @@ func (r *SQLiteRepository) Claim(ctx context.Context, value Record) (ClaimResult
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	result, err := tx.ExecContext(ctx, `INSERT INTO settlements(id,authorization_id,mandate_id,instrument_id,rail,idempotency_key,amount_minor,currency,counterparty,outcome,external_id,receipt_reference,basis,detail,occurred_at,created_at,updated_at,retain_until) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(idempotency_key) DO NOTHING`, value.ID, value.AuthorizationID, value.MandateID, value.InstrumentID, value.Rail, value.IdempotencyKey, value.AmountMinor, value.Currency, value.Counterparty, string(OutcomeReady), "", "", value.Basis, "", "", value.CreatedAt.Format(time.RFC3339Nano), value.UpdatedAt.Format(time.RFC3339Nano), value.RetainUntil.Format(time.RFC3339Nano))
+	result, err := tx.ExecContext(ctx, `INSERT INTO settlements(id,authorization_id,mandate_id,instrument_id,rail,execution_mode,idempotency_key,amount_minor,currency,counterparty,outcome,external_id,receipt_reference,basis,detail,occurred_at,created_at,updated_at,retain_until) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(idempotency_key) DO NOTHING`, value.ID, value.AuthorizationID, value.MandateID, value.InstrumentID, value.Rail, value.ExecutionMode, value.IdempotencyKey, value.AmountMinor, value.Currency, value.Counterparty, string(OutcomeReady), "", "", value.Basis, "", "", value.CreatedAt.Format(time.RFC3339Nano), value.UpdatedAt.Format(time.RFC3339Nano), value.RetainUntil.Format(time.RFC3339Nano))
 	if err != nil {
 		return ClaimResult{}, fmt.Errorf("insert settlement claim: %w", err)
 	}
@@ -132,9 +134,22 @@ func (r *SQLiteRepository) Complete(ctx context.Context, id string, outcome Outc
 		}
 		return Record{}, fmt.Errorf("complete settlement: transition rejected from current state")
 	}
+	if result.BroadcastHash != "" {
+		if !x402order.CanonicalTransactionHash(result.BroadcastHash) {
+			return Record{}, errors.New("invalid x402 broadcast identity")
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO settlement_x402_broadcasts(settlement_id,transaction_hash) VALUES(?,?) ON CONFLICT(settlement_id) DO NOTHING`, id, result.BroadcastHash); err != nil {
+			return Record{}, fmt.Errorf("retain x402 broadcast: %w", err)
+		}
+	}
 	stored, err := scanRecord(tx.QueryRowContext(ctx, selectSettlement+` WHERE id=?`, id))
 	if err != nil {
 		return Record{}, err
+	}
+	if stored.BroadcastHash != "" && (stored.Rail != "x402" || outcome == OutcomeFailed ||
+		result.BroadcastHash != "" && stored.BroadcastHash != result.BroadcastHash ||
+		outcome == OutcomeSettled && stored.ExternalID != stored.BroadcastHash) {
+		return Record{}, errors.New("settlement does not conserve the observed x402 broadcast")
 	}
 	if outcome == OutcomeSettled || outcome == OutcomeFailed {
 		if len(artifactValues) != 1 {
@@ -151,10 +166,17 @@ func (r *SQLiteRepository) Complete(ctx context.Context, id string, outcome Outc
 		}
 		if outcome == OutcomeSettled {
 			basis := "authoritative"
+			if stored.Rail == "x402" && (stored.ExecutionMode == "local-fork" || strings.HasPrefix(result.Basis, "x402_fork_")) {
+				basis = "derived"
+			}
 			if result.Basis == "operator_attestation" {
 				basis = "operator_asserted"
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO ledger_emissions(id,settlement_id,external_id,adapter_id,account_id,book_id,amount_minor,currency,basis,occurred_at,fetched_at,description,status,attempts,last_error,created_at,accepted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0,'',?,'')`, stored.ID+":ledger", stored.ID, "treasury:"+stored.ID, "treasury", "", "", -stored.AmountMinor, stored.Currency, basis, formatOptionalTime(result.OccurredAt), updatedAt, "Treasury settlement "+stored.ID+" at "+stored.Counterparty, "queued", updatedAt); err != nil {
+			deliveryNote := ""
+			if stored.Currency == "OUSD" {
+				deliveryNote = "Native OUSD in millionths. Awaiting USD valuation before delivery."
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO ledger_emissions(id,settlement_id,external_id,adapter_id,account_id,book_id,amount_minor,currency,basis,occurred_at,fetched_at,description,status,attempts,last_error,created_at,accepted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,'')`, stored.ID+":ledger", stored.ID, "treasury:"+stored.ID, "treasury", "", "", -stored.AmountMinor, stored.Currency, basis, formatOptionalTime(result.OccurredAt), updatedAt, "Treasury settlement "+stored.ID+" at "+stored.Counterparty, "queued", deliveryNote, updatedAt); err != nil {
 				return Record{}, fmt.Errorf("queue money-ledger emission: %w", err)
 			}
 		}
@@ -165,14 +187,15 @@ func (r *SQLiteRepository) Complete(ctx context.Context, id string, outcome Outc
 	return stored, nil
 }
 
-const selectSettlement = `SELECT id,authorization_id,mandate_id,instrument_id,rail,idempotency_key,amount_minor,currency,counterparty,outcome,external_id,receipt_reference,basis,detail,occurred_at,created_at,updated_at,retain_until FROM settlements`
+const selectSettlement = `SELECT id,authorization_id,mandate_id,instrument_id,rail,execution_mode,idempotency_key,amount_minor,currency,counterparty,outcome,external_id,receipt_reference,basis,detail,occurred_at,created_at,updated_at,retain_until,
+	COALESCE((SELECT transaction_hash FROM settlement_x402_broadcasts WHERE settlement_id=settlements.id),'') FROM settlements`
 
 type scanner interface{ Scan(...any) error }
 
 func scanRecord(row scanner) (Record, error) {
 	var value Record
 	var outcome, occurredAt, createdAt, updatedAt, retainUntil string
-	err := row.Scan(&value.ID, &value.AuthorizationID, &value.MandateID, &value.InstrumentID, &value.Rail, &value.IdempotencyKey, &value.AmountMinor, &value.Currency, &value.Counterparty, &outcome, &value.ExternalID, &value.ReceiptReference, &value.Basis, &value.Detail, &occurredAt, &createdAt, &updatedAt, &retainUntil)
+	err := row.Scan(&value.ID, &value.AuthorizationID, &value.MandateID, &value.InstrumentID, &value.Rail, &value.ExecutionMode, &value.IdempotencyKey, &value.AmountMinor, &value.Currency, &value.Counterparty, &outcome, &value.ExternalID, &value.ReceiptReference, &value.Basis, &value.Detail, &occurredAt, &createdAt, &updatedAt, &retainUntil, &value.BroadcastHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Record{}, ErrNotFound
 	}

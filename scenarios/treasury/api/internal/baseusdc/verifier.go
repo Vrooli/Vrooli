@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/treasury/x402order"
 	"golang.org/x/crypto/sha3"
 	walletpkg "treasury/internal/wallet"
 )
@@ -17,7 +18,7 @@ import (
 const (
 	Network       = "eip155:8453"
 	ChainID       = uint64(8453)
-	USDCAddress   = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+	USDCAddress   = x402order.BaseUSDC
 	USDCDecimals  = uint32(6)
 	TransferAsset = Network + "/erc20:" + USDCAddress
 )
@@ -35,6 +36,7 @@ var (
 	evData32           = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)
 	providerIDPattern  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$`)
 	transferEventTopic = eventTopic("Transfer(address,address,uint256)")
+	usedEventTopic     = eventTopic("AuthorizationUsed(address,bytes32)")
 	baseUSDCAssetID    = TransferAsset
 )
 
@@ -144,6 +146,41 @@ func (v *Verifier) VerifyWalletTransaction(ctx context.Context, wallet walletpkg
 		return nil, errors.New("verified Treasury Base wallet binding and exact transaction hash are required")
 	}
 
+	return v.observeTransaction(ctx, wallet.ID, wallet.Address, txHash, nil)
+}
+
+// ExactAuthorization is the immutable EIP-3009 authorization retained by
+// Treasury. It never contains a private key or a reusable payment signature.
+type ExactAuthorization struct {
+	Network, Asset, TransactionHash, Payer, PayTo, AtomicAmount, Nonce string
+}
+
+// VerifyExactAuthorization checks a known broadcast using only read-only Base
+// observations. It does not provision a wallet, credit a balance or send funds.
+// One payer, one AuthorizationUsed and one exact transfer must agree in the
+// same finalized native-USDC receipt.
+func (v *Verifier) VerifyExactAuthorization(ctx context.Context, want ExactAuthorization) error {
+	amount, ok := new(big.Int).SetString(want.AtomicAmount, 10)
+	if v == nil || v.rpc == nil || want.Network != Network || !strings.EqualFold(want.Asset, USDCAddress) ||
+		!evHash.MatchString(want.TransactionHash) || !evHash.MatchString(want.Nonce) ||
+		!evAddress.MatchString(want.Payer) || !evAddress.MatchString(want.PayTo) ||
+		strings.EqualFold(want.Payer, want.PayTo) || !ok || amount.Sign() <= 0 || amount.BitLen() > 256 || amount.String() != want.AtomicAmount {
+		return errors.New("an exact native-USDC authorization and broadcast are required")
+	}
+	observed, err := v.observeTransaction(ctx, "", want.PayTo, want.TransactionHash, &want)
+	if err != nil {
+		return err
+	}
+	if len(observed) != 1 || !strings.EqualFold(observed[0].From, want.Payer) || observed[0].AtomicAmount != want.AtomicAmount {
+		return ErrNoTransfer
+	}
+	if observed[0].Finality != "finalized" {
+		return ErrPending
+	}
+	return nil
+}
+
+func (v *Verifier) observeTransaction(ctx context.Context, walletID, address, txHash string, authorization *ExactAuthorization) ([]Observation, error) {
 	var chainID string
 	if err := v.rpc.Call(ctx, "eth_chainId", []any{}, &chainID); err != nil {
 		return nil, fmt.Errorf("%w: chain identity read failed", ErrRPCUnavailable)
@@ -177,7 +214,8 @@ func (v *Verifier) VerifyWalletTransaction(ctx context.Context, wallet walletpkg
 	}
 	receiptBlockNumber := receiptBlock.Uint64()
 	receiptBlockHash := strings.ToLower(txReceipt.BlockHash)
-	walletAddress := strings.ToLower(wallet.Address)
+	walletAddress := strings.ToLower(address)
+	uses, transfers := 0, 0
 
 	seenIndexes := make(map[uint64]struct{}, len(txReceipt.Logs))
 	observations := make([]Observation, 0, len(txReceipt.Logs))
@@ -205,11 +243,26 @@ func (v *Verifier) VerifyWalletTransaction(ctx context.Context, wallet walletpkg
 		if !strings.EqualFold(item.Address, USDCAddress) {
 			continue
 		}
+		if authorization != nil && len(item.Topics) > 0 && strings.EqualFold(item.Topics[0], usedEventTopic) {
+			if len(item.Topics) != 3 || !validIndexedAddress(item.Topics[1]) || !evHash.MatchString(item.Topics[2]) || item.Data != "0x" {
+				return nil, errors.New("native-USDC AuthorizationUsed log encoding is malformed")
+			}
+			if strings.EqualFold(topicAddress(item.Topics[1]), authorization.Payer) {
+				if !strings.EqualFold(item.Topics[2], authorization.Nonce) {
+					return nil, ErrNoTransfer
+				}
+				uses++
+			}
+			continue
+		}
 		if len(item.Topics) == 0 || !strings.EqualFold(item.Topics[0], transferEventTopic) {
 			continue
 		}
 		if len(item.Topics) != 3 || !validIndexedAddress(item.Topics[1]) || !validIndexedAddress(item.Topics[2]) || !evData32.MatchString(item.Data) {
 			return nil, errors.New("native-USDC Transfer log encoding is malformed")
+		}
+		if authorization != nil && strings.EqualFold(topicAddress(item.Topics[1]), authorization.Payer) {
+			transfers++
 		}
 		if !strings.EqualFold(topicAddress(item.Topics[2]), walletAddress) {
 			continue
@@ -221,7 +274,7 @@ func (v *Verifier) VerifyWalletTransaction(ctx context.Context, wallet walletpkg
 		observations = append(observations, Observation{
 			EconomicKey:          fmt.Sprintf("%s/%s/%s/log/%d/%s", Network, USDCAddress, canonicalTx, index, walletAddress),
 			InclusionRevision:    canonicalTx + "/log/" + strconv.FormatUint(index, 10) + "@" + receiptBlockHash,
-			WalletID:             wallet.ID,
+			WalletID:             walletID,
 			Network:              Network,
 			AssetID:              baseUSDCAssetID,
 			Decimals:             USDCDecimals,
@@ -234,10 +287,10 @@ func (v *Verifier) VerifyWalletTransaction(ctx context.Context, wallet walletpkg
 			BlockHash:            receiptBlockHash,
 			ProviderID:           v.provider,
 			ObservedAt:           v.now().UTC(),
-			WalletAddressBinding: wallet.Address,
+			WalletAddressBinding: address,
 		})
 	}
-	if len(observations) == 0 {
+	if len(observations) == 0 || (authorization != nil && (uses != 1 || transfers != 1)) {
 		return nil, ErrNoTransfer
 	}
 
@@ -267,6 +320,9 @@ func (v *Verifier) VerifyWalletTransaction(ctx context.Context, wallet walletpkg
 	blockTimestamp, err := parseQuantity(canonical.Timestamp, "block timestamp")
 	if err != nil || !blockTimestamp.IsInt64() {
 		return nil, errors.New("canonical Base block timestamp is invalid")
+	}
+	if headNumber.Uint64() == receiptBlockNumber && !strings.EqualFold(finalizedHead.Hash, receiptBlockHash) {
+		return nil, ErrNotCanonical
 	}
 	finalized := headNumber.Uint64() >= receiptBlockNumber
 	for i := range observations {

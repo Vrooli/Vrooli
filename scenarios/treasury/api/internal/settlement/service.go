@@ -45,6 +45,8 @@ const (
 )
 
 type Record struct {
+	ExecutionMode                                                      string
+	BroadcastHash                                                      string
 	ID, AuthorizationID, MandateID, InstrumentID, Rail, IdempotencyKey string
 	AmountMinor                                                        int64
 	Currency, Counterparty, ExternalID, ReceiptReference, Basis        string
@@ -61,6 +63,7 @@ type SettleInput struct {
 }
 
 type RailResult struct {
+	BroadcastHash                               string
 	ExternalID, ReceiptReference, Basis, Detail string
 	OccurredAt                                  time.Time
 	FromQuery                                   bool
@@ -206,6 +209,9 @@ func (s *Service) settle(ctx context.Context, in SettleInput, verifiedSubject st
 		if !operator && identity.Authorize(verifiedClaims, "treasury.spend", cliutil.TreasurySettlementTarget(auth.ID, auth.MandateID, auth.AmountMinor, auth.Currency, auth.Counterparty, existing.ID, existing.InstrumentID, existing.IdempotencyKey), s.clock.Now()) != nil {
 			return Record{}, fmt.Errorf("%w: operation grant does not cover settlement budget", ErrInvalid)
 		}
+		if err := s.requireExecutionMode(existing); err != nil {
+			return Record{}, err
+		}
 		if existing.Outcome == OutcomeCalling {
 			return existing, ErrInProgress
 		}
@@ -266,6 +272,7 @@ func (s *Service) settle(ctx context.Context, in SettleInput, verifiedSubject st
 		Currency: auth.Currency, Counterparty: auth.Counterparty, Outcome: OutcomeReady,
 		CreatedAt: now, UpdatedAt: now, RetainUntil: now.Add(RetentionWindow),
 	}
+	candidate.ExecutionMode = rail.RuntimeMode(adapter)
 	if protectedRail(candidate.Rail) {
 		candidate.Basis = preflightBasis(candidate.Rail)
 	}
@@ -277,12 +284,19 @@ func (s *Service) settle(ctx context.Context, in SettleInput, verifiedSubject st
 		return Record{}, err
 	}
 	if !claim.Claimed {
+		if err := s.requireExecutionMode(claim.Record); err != nil {
+			return Record{}, err
+		}
 		if claim.Record.Outcome == OutcomeCalling {
 			return claim.Record, ErrInProgress
 		}
 		return s.repairAuthorization(ctx, claim.Record)
 	}
 
+	// The protected reference is committed by this callback before dispatch.
+	// Keep the acknowledged values. A client cancellation cannot invalidate
+	// them or substitute the signed replay material from a rail response.
+	var recoveryDigest, recoveryReference string
 	railReply, callErr := adapter.Settle(ctx, rail.SettleCommand{
 		SettlementID: claim.Record.ID, AuthorizationID: auth.ID, MandateReference: auth.MandateID,
 		InstrumentID: scoped.Instrument.ID, IdempotencyKey: in.IdempotencyKey, AmountMinor: auth.AmountMinor,
@@ -296,31 +310,32 @@ func (s *Service) settle(ctx context.Context, in SettleInput, verifiedSubject st
 				return storeErr
 			}
 			if recordErr := s.repository.RecordRecoveryInput(recordCtx, claim.Record.ID, digest, reference); recordErr != nil {
-				_ = s.recoveryVault.DeleteSettlementRecoveryInput(context.WithoutCancel(recordCtx), reference)
+				// Base USDC may refresh the signed intent in the same vault
+				// slot as the already committed unsigned recovery identity.
+				if reference != recoveryReference {
+					_ = s.recoveryVault.DeleteSettlementRecoveryInput(context.WithoutCancel(recordCtx), reference)
+				}
 				return recordErr
 			}
+			recoveryDigest, recoveryReference = digest, reference
 			return nil
 		},
 	})
 	outcome, normalized, resultErr := normalizeRailResult(railReply, false)
-	recoveryReference := ""
-	if protectedRail(candidate.Rail) {
-		if prepared, getErr := s.repository.Get(ctx, claim.Record.ID); getErr == nil && prepared.Basis == preparedBasis(prepared.Rail) {
-			recoveryReference = prepared.ReceiptReference
-			// Use the protected reference from the calling fence, never the payload.
-			if outcome == OutcomeUnknown {
-				normalized.ExternalID = prepared.ExternalID
-				normalized.ReceiptReference = prepared.ReceiptReference
-				normalized.Basis = prepared.Basis
-			}
-		}
-	}
 	if callErr != nil {
 		outcome = OutcomeUnknown
 		normalized.Detail = "rail response unavailable: " + callErr.Error()
 	} else if resultErr != nil {
 		outcome = OutcomeUnknown
 		normalized.Detail = "rail response invalid: " + resultErr.Error()
+	}
+	if protectedRail(candidate.Rail) && outcome == OutcomeUnknown {
+		normalized.ExternalID = recoveryDigest
+		normalized.ReceiptReference = recoveryReference
+		normalized.Basis = preflightBasis(candidate.Rail)
+		if recoveryReference != "" {
+			normalized.Basis = recoveryBasis(candidate.Rail, railReply)
+		}
 	}
 	event := settlementflow.SettlementResponseLost
 	switch outcome {
@@ -384,6 +399,12 @@ func (s *Service) ResolveUnknown(ctx context.Context, id string) (Record, error)
 	if err != nil {
 		return Record{}, err
 	}
+	if err := s.requireExecutionMode(current); err != nil {
+		return Record{}, err
+	}
+	if current.Rail == "x402" && current.Basis == rail.X402BroadcastUnresolved {
+		return current, fmt.Errorf("%w: a reported broadcast needs independent review before any retry", ErrInvalid)
+	}
 	if current.Outcome != OutcomeUnknown {
 		if current.Outcome != OutcomeCalling {
 			return Record{}, fmt.Errorf("%w: only calling or unknown settlements can be queried", ErrInvalid)
@@ -417,7 +438,7 @@ func (s *Service) ResolveUnknown(ctx context.Context, id string) (Record, error)
 			return current, fmt.Errorf("resolve protected x402 replay authorization: %w", err)
 		}
 	}
-	railReply, err := adapter.QueryOutcome(ctx, rail.Query{SettlementID: current.ID, AuthorizationID: current.AuthorizationID, MandateReference: current.MandateID, InstrumentID: current.InstrumentID, ExternalID: current.ExternalID, ReceiptReference: recoveryInput, IdempotencyKey: current.IdempotencyKey, Counterparty: current.Counterparty, Credential: scoped.Value})
+	railReply, err := adapter.QueryOutcome(ctx, rail.Query{BroadcastHash: current.BroadcastHash, AmountMinor: current.AmountMinor, Currency: current.Currency, SettlementID: current.ID, AuthorizationID: current.AuthorizationID, MandateReference: current.MandateID, InstrumentID: current.InstrumentID, ExternalID: current.ExternalID, ReceiptReference: recoveryInput, IdempotencyKey: current.IdempotencyKey, Counterparty: current.Counterparty, Credential: scoped.Value})
 	if err != nil {
 		return current, fmt.Errorf("query rail outcome: %w", err)
 	}
@@ -429,7 +450,7 @@ func (s *Service) ResolveUnknown(ctx context.Context, id string) (Record, error)
 		// from the recovery vault after restart.
 		normalized.ExternalID = current.ExternalID
 		normalized.ReceiptReference = current.ReceiptReference
-		normalized.Basis = preparedBasis(current.Rail)
+		normalized.Basis = recoveryBasis(current.Rail, railReply)
 	}
 	if resultErr != nil {
 		return current, fmt.Errorf("validate rail query result: %w", resultErr)
@@ -588,7 +609,7 @@ func normalizeRailResult(value rail.Result, fromQuery bool) (Outcome, RailResult
 	default:
 		return OutcomeUnknown, RailResult{FromQuery: fromQuery}, fmt.Errorf("undeclared outcome %q", value.Outcome)
 	}
-	normalized := RailResult{ExternalID: strings.TrimSpace(value.ExternalID), ReceiptReference: strings.TrimSpace(value.ReceiptReference), Basis: strings.TrimSpace(value.Basis), Detail: strings.TrimSpace(value.Detail), OccurredAt: value.OccurredAt.UTC(), FromQuery: fromQuery}
+	normalized := RailResult{BroadcastHash: value.BroadcastHash, ExternalID: strings.TrimSpace(value.ExternalID), ReceiptReference: strings.TrimSpace(value.ReceiptReference), Basis: strings.TrimSpace(value.Basis), Detail: strings.TrimSpace(value.Detail), OccurredAt: value.OccurredAt.UTC(), FromQuery: fromQuery}
 	if outcome == OutcomeSettled && (normalized.ExternalID == "" || normalized.ReceiptReference == "" || normalized.Basis == "" || value.OccurredAt.IsZero()) {
 		return OutcomeUnknown, normalized, fmt.Errorf("settled result requires external_id, receipt_reference, basis, and occurred_at")
 	}
@@ -659,6 +680,27 @@ func (k *keyLocks) lock(key string) func() {
 func transitionOutcome(current Outcome, event settlementflow.SettlementEvent) (Outcome, error) {
 	next, err := settlementflow.TransitionSettlement(settlementflow.SettlementState{Status: settlementflow.SettlementStatus(current)}, event)
 	return Outcome(next.Status), err
+}
+
+func (s *Service) requireExecutionMode(value Record) error {
+	if value.Rail != "x402" {
+		return nil
+	}
+	adapter, err := s.rails.Get(value.Rail)
+	if err != nil {
+		return fmt.Errorf("load rail: %w", err)
+	}
+	if value.ExecutionMode != rail.RuntimeMode(adapter) {
+		return fmt.Errorf("%w: x402 settlement runtime changed or is unclassified", ErrInvalid)
+	}
+	return nil
+}
+
+func recoveryBasis(name string, result rail.Result) string {
+	if name == "x402" && result.Basis == rail.X402BroadcastUnresolved {
+		return rail.X402BroadcastUnresolved
+	}
+	return preparedBasis(name)
 }
 
 func protectedRail(name string) bool { return name == "x402" || name == "base-usdc" }

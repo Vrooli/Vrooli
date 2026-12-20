@@ -21,13 +21,20 @@ import (
 
 const rehearsalAuthorityPassphrase = "CF2 local fork synthetic custody; never value-bearing"
 
-func init() { openCredentialAuthority = rehearsalAuthority }
+func init() {
+	syntheticAuthorityBuild = true
+	allowLocalMPP = false
+	openCredentialAuthority = rehearsalAuthority
+}
 
 func rehearsalAuthority() (*credentialauthority.Authority, error) {
 	return rehearsalAuthorityWithEnvironment(envx.OS{})
 }
 
 func rehearsalAuthorityWithEnvironment(environment envx.Reader) (*credentialauthority.Authority, error) {
+	if err := validateTreasuryIsolation(environment, true); err != nil {
+		return nil, err
+	}
 	for _, key := range []string{"TREASURY_OPERATOR_TOKEN", "TREASURY_MANDATE_SIGNING_KEY", "API_TOKEN"} {
 		value, _ := environment.LookupEnv(key)
 		if value != "" {

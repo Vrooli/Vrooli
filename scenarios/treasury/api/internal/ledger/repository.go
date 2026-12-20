@@ -64,11 +64,14 @@ type SQLiteRepository struct{ db DB }
 
 func NewSQLiteRepository(db DB) *SQLiteRepository { return &SQLiteRepository{db: db} }
 
+// Pending selects deliverable work. Native OUSD rows remain visible via List,
+// QueuedCount and GetBySettlement until a USD valuation is authorized.
+// Never let a backlog of unvalued rows starve ordinary USD delivery.
 func (r *SQLiteRepository) Pending(ctx context.Context, limit int) ([]Emission, error) {
 	if limit <= 0 || limit > 1000 {
 		limit = 100
 	}
-	rows, err := r.db.QueryContext(ctx, selectEmission+` WHERE status='queued' ORDER BY created_at,id LIMIT ?`, limit)
+	rows, err := r.db.QueryContext(ctx, selectEmission+` WHERE status='queued' AND upper(trim(currency)) <> 'OUSD' ORDER BY created_at,id LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +147,7 @@ func (r *SQLiteRepository) MarkFailure(ctx context.Context, id, detail string) e
 }
 
 func (r *SQLiteRepository) MarkAccepted(ctx context.Context, id string, acceptedAt time.Time) error {
-	result, err := r.db.ExecContext(ctx, `UPDATE ledger_emissions SET status='accepted',attempts=attempts+1,last_error='',accepted_at=? WHERE id=? AND status='queued'`, acceptedAt.UTC().Format(time.RFC3339Nano), id)
+	result, err := r.db.ExecContext(ctx, `UPDATE ledger_emissions SET status='accepted',attempts=attempts+1,last_error='',accepted_at=? WHERE id=? AND status='queued' AND upper(trim(currency)) <> 'OUSD'`, acceptedAt.UTC().Format(time.RFC3339Nano), id)
 	if err != nil {
 		return err
 	}
@@ -166,7 +169,7 @@ func (r *SQLiteRepository) MarkAcceptedReceipt(ctx context.Context, id string, a
 	if strings.TrimSpace(postingID) == "" || strings.TrimSpace(receiptID) == "" {
 		return errors.New("Money Ledger posting and receipt ids are required for accepted delivery")
 	}
-	result, err := r.db.ExecContext(ctx, `UPDATE ledger_emissions SET status='accepted',attempts=attempts+1,last_error='',accepted_at=?,posting_id=?,receipt_id=? WHERE id=? AND status='queued'`, acceptedAt.UTC().Format(time.RFC3339Nano), strings.TrimSpace(postingID), strings.TrimSpace(receiptID), id)
+	result, err := r.db.ExecContext(ctx, `UPDATE ledger_emissions SET status='accepted',attempts=attempts+1,last_error='',accepted_at=?,posting_id=?,receipt_id=? WHERE id=? AND status='queued' AND upper(trim(currency)) <> 'OUSD'`, acceptedAt.UTC().Format(time.RFC3339Nano), strings.TrimSpace(postingID), strings.TrimSpace(receiptID), id)
 	if err != nil {
 		return err
 	}

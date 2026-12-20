@@ -22,7 +22,7 @@ import (
 
 func invoke(handler http.HandlerFunc, path string, principal *identity.Principal) *httptest.ResponseRecorder {
 	body := `{"job_id":"job-1","resource_id":"resource-1","order_id":"order-1","payment_signature":"signed"}`
-	if path == pathSettle || path == pathCancel {
+	if path == pathSettle || path == pathCancel || path == pathStatus {
 		body = `{"job_id":"job-1","resource_id":"resource-1","order_id":"order-1"}`
 	}
 	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
@@ -118,6 +118,14 @@ func TestResourceEndpointsRequireVerifiedScopedService(t *testing.T) {
 	service := identity.Principal{Kind: identity.ActorService, Subject: "service:test", Verified: true, Scopes: []string{capAuthorize, capSettle, capCancel}}
 	if got := invoke(h.verify, pathVerify, &service).Code; got != http.StatusServiceUnavailable {
 		t.Fatalf("authorized verification without configured gate status=%d, want 503", got)
+	}
+	for _, test := range []struct {
+		principal *identity.Principal
+		want      int
+	}{{nil, 401}, {&human, 401}, {&wrongScope, 403}, {&service, 503}} {
+		if rec := invoke(h.status, pathStatus, test.principal); rec.Code != test.want || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("status guard returned %d; want %d", rec.Code, test.want)
+		}
 	}
 	if got := invoke(h.settle, pathSettle, &wrongScope).Code; got != http.StatusForbidden {
 		t.Fatalf("wrong-scope settlement status=%d, want 403", got)

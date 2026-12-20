@@ -41,7 +41,7 @@ func TestOutboundPayAndRetryReturnsFacilitatorReceipt(t *testing.T) {
 		require.NoError(t, json.Unmarshal(payload, &body))
 		require.Equal(t, float64(2), body["x402Version"])
 		require.NotNil(t, body["accepted"])
-		receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x1111111111111111111111111111111111111111", "transaction": "0xabc123", "network": "eip155:8453"})
+		receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x1111111111111111111111111111111111111111", "transaction": "0x" + strings.Repeat("a", 64), "network": "eip155:8453"})
 		require.NoError(t, err)
 		writer.Header().Set(paymentResponseHeader, base64.StdEncoding.EncodeToString(receipt))
 		writer.WriteHeader(http.StatusOK)
@@ -57,7 +57,7 @@ func TestOutboundPayAndRetryReturnsFacilitatorReceipt(t *testing.T) {
 	result, err := adapter.Settle(context.Background(), command(t, endpoint, 1))
 	require.NoError(t, err)
 	require.Equal(t, rail.OutcomeSettled, result.Outcome)
-	require.Equal(t, "0xabc123", result.ExternalID)
+	require.Equal(t, "0x"+strings.Repeat("a", 64), result.ExternalID)
 	require.Equal(t, "x402_facilitator_confirmation", result.Basis)
 	require.NotEmpty(t, result.ReceiptReference)
 	paidBody := []byte(`{"nodes":[{"name":"research-result"}]}`)
@@ -82,7 +82,7 @@ func TestOutboundPaidResponseEvidenceIsBounded(t *testing.T) {
 			writer.WriteHeader(http.StatusPaymentRequired)
 			return
 		}
-		receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x1111111111111111111111111111111111111111", "transaction": "0xbounded", "network": "eip155:8453"})
+		receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x1111111111111111111111111111111111111111", "transaction": "0x" + strings.Repeat("a", 64), "network": "eip155:8453"})
 		require.NoError(t, err)
 		writer.Header().Set(paymentResponseHeader, base64.StdEncoding.EncodeToString(receipt))
 		writer.WriteHeader(http.StatusOK)
@@ -315,7 +315,7 @@ func newPaidResultServer(t *testing.T, body []byte) (*httptest.Server, string) {
 
 func writePaidSuccessResponse(t *testing.T, writer http.ResponseWriter, body []byte) {
 	t.Helper()
-	receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x1111111111111111111111111111111111111111", "transaction": "0xartifact", "network": "eip155:8453"})
+	receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x1111111111111111111111111111111111111111", "transaction": "0x" + strings.Repeat("a", 64), "network": "eip155:8453"})
 	require.NoError(t, err)
 	writer.Header().Set(paymentResponseHeader, base64.StdEncoding.EncodeToString(receipt))
 	writer.WriteHeader(http.StatusOK)
@@ -367,8 +367,9 @@ func TestOutboundPersistsExactPayloadBeforePaidDispatch(t *testing.T) {
 	recordedMu.Lock()
 	digest, payload := recordedDigest, recordedPayload
 	recordedMu.Unlock()
+	require.Equal(t, digest, paymentDigest(payload))
 	require.Equal(t, digest, result.ExternalID)
-	require.Equal(t, payload, result.ReceiptReference)
+	require.Equal(t, digest, result.ReceiptReference, "raw signed input stays in protected custody")
 	require.EqualValues(t, 1, paidRequests.Load())
 }
 
@@ -416,6 +417,8 @@ func TestQueryOutcomeRejectsChangedEndpointPathBeforeReplay(t *testing.T) {
 	adapter, err := New(server.Client(), &fixtureSigner{})
 	require.NoError(t, err)
 	cmd := command(t, endpoint, 1)
+	var protected string
+	cmd.RecordRecoveryInput = func(_ context.Context, _, payload string) error { protected = payload; return nil }
 	first, err := adapter.Settle(context.Background(), cmd)
 	require.Error(t, err)
 	require.Equal(t, rail.OutcomeUnknown, first.Outcome)
@@ -429,7 +432,7 @@ func TestQueryOutcomeRejectsChangedEndpointPathBeforeReplay(t *testing.T) {
 	credentialJSON, err := json.Marshal(credential)
 	require.NoError(t, err)
 	_, err = adapter.QueryOutcome(context.Background(), rail.Query{
-		ExternalID: first.ExternalID, ReceiptReference: first.ReceiptReference,
+		ExternalID: first.ExternalID, ReceiptReference: protected, AmountMinor: cmd.AmountMinor, Currency: cmd.Currency,
 		IdempotencyKey: cmd.IdempotencyKey, Counterparty: cmd.Counterparty, Credential: string(credentialJSON),
 	})
 	require.Error(t, err)
@@ -459,7 +462,7 @@ func TestQueryOutcomeKeepsMismatchedFacilitatorIdentityUnknown(t *testing.T) {
 					writer.WriteHeader(http.StatusInternalServerError)
 					return
 				}
-				receipt, err := json.Marshal(map[string]any{"success": true, "payer": tc.payer, "transaction": "0xabc123", "network": tc.network})
+				receipt, err := json.Marshal(map[string]any{"success": true, "payer": tc.payer, "transaction": "0x" + strings.Repeat("a", 64), "network": tc.network})
 				require.NoError(t, err)
 				writer.Header().Set(paymentResponseHeader, base64.StdEncoding.EncodeToString(receipt))
 				writer.WriteHeader(http.StatusOK)
@@ -470,6 +473,8 @@ func TestQueryOutcomeKeepsMismatchedFacilitatorIdentityUnknown(t *testing.T) {
 			adapter, err := New(server.Client(), &fixtureSigner{})
 			require.NoError(t, err)
 			cmd := command(t, endpoint, 1)
+			var protected string
+			cmd.RecordRecoveryInput = func(_ context.Context, _, payload string) error { protected = payload; return nil }
 			first, err := adapter.Settle(context.Background(), cmd)
 			require.Error(t, err)
 			require.Equal(t, rail.OutcomeUnknown, first.Outcome)
@@ -481,7 +486,7 @@ func TestQueryOutcomeKeepsMismatchedFacilitatorIdentityUnknown(t *testing.T) {
 			})
 			require.NoError(t, err)
 			reconciled, err := adapter.QueryOutcome(context.Background(), rail.Query{
-				ExternalID: first.ExternalID, ReceiptReference: first.ReceiptReference,
+				ExternalID: first.ExternalID, ReceiptReference: protected, AmountMinor: cmd.AmountMinor, Currency: cmd.Currency,
 				IdempotencyKey: cmd.IdempotencyKey, Counterparty: cmd.Counterparty, Credential: string(credential),
 			})
 			require.NoError(t, err)
@@ -501,7 +506,7 @@ func TestOutboundKeepsMismatchedFacilitatorPayerUnknown(t *testing.T) {
 			writer.WriteHeader(http.StatusPaymentRequired)
 			return
 		}
-		receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x9999999999999999999999999999999999999999", "transaction": "0xabc123", "network": "eip155:8453"})
+		receipt, err := json.Marshal(map[string]any{"success": true, "payer": "0x9999999999999999999999999999999999999999", "transaction": "0x" + strings.Repeat("a", 64), "network": "eip155:8453"})
 		require.NoError(t, err)
 		writer.Header().Set(paymentResponseHeader, base64.StdEncoding.EncodeToString(receipt))
 		writer.WriteHeader(http.StatusOK)
@@ -515,5 +520,5 @@ func TestOutboundKeepsMismatchedFacilitatorPayerUnknown(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, rail.OutcomeUnknown, result.Outcome, "an untrusted facilitator payer cannot be recorded as settled")
 	require.Equal(t, "x402_payment_dispatched", result.Basis)
-	require.NotEmpty(t, result.ReceiptReference, "retain the exact payment for safe reconciliation")
+	require.Equal(t, result.ExternalID, result.ReceiptReference, "only the payment digest is returned")
 }

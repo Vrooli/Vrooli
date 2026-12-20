@@ -53,6 +53,9 @@ type SettleCommand struct {
 }
 
 type Query struct {
+	BroadcastHash    string
+	AmountMinor      int64
+	Currency         string
 	SettlementID     string
 	AuthorizationID  string
 	MandateReference string
@@ -67,6 +70,7 @@ type Query struct {
 // Result is deliberately adapter-neutral. Settlement, evidence, and ledger
 // consume this same envelope for manual and automated rails.
 type Result struct {
+	BroadcastHash    string
 	Outcome          Outcome
 	ExternalID       string
 	ReceiptReference string
@@ -74,6 +78,10 @@ type Result struct {
 	OccurredAt       time.Time
 	Detail           string
 }
+
+// X402BroadcastUnresolved identifies a reported broadcast without a usable
+// transaction hash. This cannot be resolved by another paid HTTP request.
+const X402BroadcastUnresolved = "x402_broadcast_unresolved"
 
 type Adapter interface {
 	Name() string
@@ -176,4 +184,16 @@ func (a guardedAdapter) QueryOutcome(ctx context.Context, query Query) (Result, 
 		return Result{}, fmt.Errorf("%w: settlement_id, mandate_reference, and idempotency_key are required for query", ErrInvalid)
 	}
 	return a.inner.QueryOutcome(ctx, query)
+}
+
+// RuntimeMode reads the configured rail behind the registry's command guard.
+// Reading the adapter at claim time includes any explicit startup configuration.
+func RuntimeMode(adapter Adapter) string {
+	if wrapped, ok := adapter.(guardedAdapter); ok {
+		adapter = wrapped.inner
+	}
+	if provider, ok := adapter.(interface{ RuntimeMode() string }); ok {
+		return provider.RuntimeMode()
+	}
+	return ""
 }

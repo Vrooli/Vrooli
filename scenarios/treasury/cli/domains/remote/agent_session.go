@@ -74,8 +74,19 @@ func treasurySessionRequestHeadersWithDependencies(core *cliapp.ScenarioApp, key
 				Currency: protoStringField(request, "currency"), Counterparty: protoStringField(request, "counterparty"), AuthorizationIdempotencyKey: protoStringField(request, "idempotency_key"),
 				SettlementID: protoStringField(request, "settlement_id"), InstrumentID: protoStringField(request, "instrument_id"), SettlementIdempotencyKey: protoStringField(request, "settlement_idempotency_key"),
 			})
+		case "AgentSpend.ListMandates":
+			// The server checks the authenticated subject, run and budget per row.
+			// Never ask for wildcard authority to enumerate mandates.
+			if budget, ok := dependencies.Environment.LookupEnv("TREASURY_BUDGET_ID"); ok && strings.TrimSpace(budget) != "" {
+				return treasuryBudgetReadHeaders(dependencies, "")
+			}
+			token, _ := dependencies.Environment.LookupEnv(cliutil.EnvIdentityToken)
+			if strings.TrimSpace(token) == "" {
+				return nil, nil
+			}
+			return map[string]string{cliutil.HeaderAgentIdentityToken: token}, nil
 		case "AgentSpend.GetAuthorization":
-			operation, target = "treasury.read", "treasury:authorization/"+protoStringField(request, "id")
+			return treasuryBudgetReadHeaders(dependencies, protoStringField(request, "id"))
 		case "FundingAgentService.GetBudgetWallet":
 			operation, target = "treasury.read", "treasury:budget/"+protoStringField(request, "budget_id")
 		case "AgentSpend.GetBudgetHeadroom":
@@ -164,6 +175,18 @@ func sessionPrivateKeyValue(ctx context.Context, source func() string, dependenc
 
 func treasuryAgentOperationHeaders(operation, target string) (map[string]string, error) {
 	return treasuryAgentOperationHeadersWithDependencies(operation, target, ProductionDependencies())
+}
+
+func treasuryBudgetReadHeaders(dependencies Dependencies, authorizationID string) (map[string]string, error) {
+	budget, _ := dependencies.Environment.LookupEnv("TREASURY_BUDGET_ID")
+	budget = strings.TrimSpace(budget)
+	if budget != "" {
+		if strings.ContainsAny(budget, "*/?# \t\n\r") {
+			return nil, fmt.Errorf("TREASURY_BUDGET_ID must name a single budget")
+		}
+		return treasuryAgentOperationHeadersWithDependencies("treasury.read", "treasury:budget/"+budget, dependencies)
+	}
+	return treasuryAgentOperationHeadersWithDependencies("treasury.read", "treasury:authorization/"+authorizationID, dependencies)
 }
 
 func treasuryAgentOperationHeadersWithDependencies(operation, target string, dependencies Dependencies) (map[string]string, error) {
@@ -266,8 +289,7 @@ func prepareSettlementProofFromClientAtAndTargetWithDependencies(client agentSpe
 	if authorizationID == "" || settlementID == "" || instrumentID == "" || idempotencyKey == "" {
 		return "", "", fmt.Errorf("settlement request requires authorization, settlement, instrument, and idempotency IDs")
 	}
-	authorizationTarget := "treasury:authorization/" + authorizationID
-	credentials, err := treasuryAgentOperationHeadersWithDependencies("treasury.read", authorizationTarget, dependencies)
+	credentials, err := treasuryBudgetReadHeaders(dependencies, authorizationID)
 	if err != nil {
 		return "", "", err
 	}

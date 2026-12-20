@@ -130,3 +130,46 @@ func TestHTTPFacilitatorRejectsOversizedResponse(t *testing.T) {
 	_, err = facilitator.Verify(context.Background(), json.RawMessage(`{}`), json.RawMessage(`{}`))
 	require.ErrorContains(t, err, "response exceeds limit")
 }
+
+func TestHTTPFacilitatorDistinguishesDefiniteRefusalsFromUnconfirmedBroadcasts(t *testing.T) {
+	tx := "0x" + strings.Repeat("a", 64)
+	ok := fmt.Sprintf(`{"success":true,"payer":"buyer","network":"eip155:8453","transaction":%q,"amount":"10000"}`, tx)
+	pending := fmt.Sprintf(`{"success":false,"network":"eip155:8453","transaction":%q,"errorReason":"settlement_pending"}`, tx)
+	refusal := `{"success":false,"network":"eip155:8453","transaction":"","errorReason":"insufficient_funds"}`
+	for _, test := range []struct {
+		name, raw  string
+		code       int
+		recovery   bool
+		want, hash string
+	}{
+		{"exact", ok, 200, false, "settled", tx},
+		{"payment interrupted", ok, 503, false, "unknown", tx},
+		{"amount changed", strings.Replace(ok, "10000", "99999", 1), 200, false, "unknown", tx},
+		{"pending", pending, 402, false, "unknown", tx},
+		{"pending interrupted", pending, 503, false, "unknown", tx},
+		{"declined", refusal, 402, false, "failed", ""},
+		{"prior dispatch unclear", refusal, 402, true, "unknown", ""},
+		{"service error", refusal, 503, false, "unknown", ""},
+		{"missing reason", `{"success":false,"network":"eip155:8453","transaction":""}`, 200, false, "unknown", ""},
+		{"missing hash", strings.Replace(pending, tx, "", 1), 200, false, "unknown", ""},
+		{"payer changed", strings.Replace(refusal, `"network"`, `"payer":"other","network"`, 1), 402, false, "unknown", ""},
+		{"unsupported reason", strings.Replace(refusal, "insufficient_funds", "internal_error", 1), 402, false, "unknown", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(test.code)
+				_, _ = w.Write([]byte(test.raw))
+			}))
+			defer server.Close()
+			adapter, err := NewHTTPFacilitator(server.URL, server.Client())
+			require.NoError(t, err)
+			result, err := adapter.Settle(t.Context(), json.RawMessage(`{"signature":"fixture"}`), json.RawMessage(`{"network":"eip155:8453","amount":"10000"}`))
+			status, settled := settlementOutcome(result, err, "buyer", "eip155:8453", test.recovery)
+			require.Equal(t, test.want, status)
+			require.Equal(t, test.hash, settled.Transaction)
+			if test.hash != "" && test.want == "unknown" {
+				require.Equal(t, settlementPending, settled.Reason)
+			}
+		})
+	}
+}

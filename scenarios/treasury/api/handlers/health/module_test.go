@@ -2,6 +2,7 @@ package health_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -63,3 +64,15 @@ func newRecorder() *recorder {
 func (r *recorder) Header() http.Header         { return r.headers }
 func (r *recorder) Write(p []byte) (int, error) { return r.body.Write(p) }
 func (r *recorder) WriteHeader(s int)           { r.status = s }
+
+func TestOptionalRailRegistration(t *testing.T) {
+	r := mux.NewRouter()
+	health.ModuleWithRails(&databasetest.FakePinger{}, "treasury-api", "1", func(name string) bool { return name == "tempo-mpp" }).Mount(r)
+	for _, path := range []string{"/health", "/api/v1/health"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		require.Equal(t, 200, w.Code)
+		require.Equal(t, "registered", w.Header().Get("Vrooli-Rail-Tempo-Mpp"))
+		require.Equal(t, "disabled", w.Header().Get("Vrooli-Rail-Openrouter-Tempo"))
+	}
+}

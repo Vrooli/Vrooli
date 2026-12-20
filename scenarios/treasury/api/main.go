@@ -16,6 +16,7 @@ import (
 	"treasury/internal/book"
 	"treasury/internal/budget"
 	"treasury/internal/capabilities"
+	"treasury/internal/envx"
 	"treasury/internal/evidence"
 	"treasury/internal/identity"
 	"treasury/internal/instrument"
@@ -29,6 +30,8 @@ import (
 	"treasury/internal/rail/card"
 	lithicrail "treasury/internal/rail/card/lithic"
 	"treasury/internal/rail/manual"
+	"treasury/internal/rail/mpp"
+	"treasury/internal/rail/openrouter"
 	x402rail "treasury/internal/rail/x402"
 	"treasury/internal/receiptfunding"
 	treasuryresearchbudget "treasury/internal/researchbudget"
@@ -141,6 +144,7 @@ func fileRootPath(ctx context.Context, roots *filerouting.RoutedRoots, class sto
 
 // openCredentialAuthority is selected at compile time. Only the explicitly tagged
 // local-fork rehearsal build substitutes an isolated encrypted test authority.
+var allowLocalMPP = true
 var openCredentialAuthority = credentialauthority.Default
 
 func main() {
@@ -151,6 +155,9 @@ func main() {
 		return
 	}
 
+	if err := validateTreasuryIsolation(envx.OS{}, syntheticAuthorityBuild); err != nil {
+		log.Fatalf("invalid Treasury runtime: %v", err)
+	}
 	db, err := database.Open(context.Background(), database.Config{
 		Driver:       database.DriverSQLite,
 		Scenario:     "treasury",
@@ -250,7 +257,35 @@ func main() {
 	if err != nil {
 		log.Fatalf("scoped card rail configuration failed: %v", err)
 	}
-	railRegistry, err := rail.NewRegistry(manual.New(), x402Adapter, lithicAdapter)
+	baseRails := []rail.Adapter{manual.New(), x402Adapter, lithicAdapter}
+	if binary := strings.TrimSpace(os.Getenv("TREASURY_OPENROUTER_TEMPO_REQUEST")); binary != "" {
+		if !strings.HasPrefix(binary, "/") {
+			log.Fatal("Tempo request binary must use an absolute path")
+		}
+		baseRails = append(baseRails, openrouter.New(binary, clock.Now))
+	}
+	binary, results := strings.TrimSpace(os.Getenv("TREASURY_MPP_TEMPO_REQUEST")), os.Getenv("TREASURY_MPP_RESULT_DIR")
+	localMPP := binary == "" && results == "" && allowLocalMPP
+	if localMPP {
+		binary, results, err = mpp.RuntimeConfig()
+		if err != nil {
+			log.Print("Local direct payment adapter disabled: ", err)
+		}
+	}
+	var directDelivery agentspendH.DeliveryReader
+	if binary != "" {
+		buildGateway := mpp.New
+		if localMPP {
+			buildGateway = mpp.NewLocal
+		}
+		gateway, err := buildGateway(binary, results, clock.Now)
+		if err != nil {
+			log.Fatalf("Tempo MPP configuration failed: %v", err)
+		}
+		directDelivery = gateway
+		baseRails = append(baseRails, gateway)
+	}
+	railRegistry, err := rail.NewRegistry(baseRails...)
 	if err != nil {
 		log.Fatalf("rail registry configuration failed: %v", err)
 	}
@@ -271,6 +306,9 @@ func main() {
 		log.Fatalf("x402 inbound gate configuration failed: %v", err)
 	}
 	if runtimeMode := strings.TrimSpace(os.Getenv("X402_RUNTIME_MODE")); runtimeMode != "" {
+		if runtimeMode == "local-fork" {
+			x402Adapter.UseLocalFork()
+		}
 		if err := x402Gate.SetRuntimeMode(runtimeMode); err != nil {
 			log.Fatalf("x402 runtime mode configuration failed: %v", err)
 		}
@@ -393,6 +431,18 @@ func main() {
 	}
 	if baseRPCErr != nil {
 		log.Printf("Base native-USDC receipt checks unavailable: operator RPC configuration is invalid")
+	}
+	// Rehearsal broadcasts must never be reconciled through a default
+	// mainnet provider. No reads occur here. Recovery requires the exact
+	// existing numeric loopback fork and a retained, pre-verified order.
+	if strings.TrimSpace(os.Getenv("X402_RUNTIME_MODE")) == "local-fork" &&
+		strings.TrimSpace(os.Getenv("TREASURY_BASE_USDC_MODE")) == "local-fork" && baseReceiptVerifier != nil && baseReceiptVerifier.LocalOnly() {
+		if err := x402Adapter.SetLocalBroadcastVerifier(baseReceiptVerifier); err != nil {
+			log.Fatalf("invalid x402 buyer fork receipt configuration: %v", err)
+		}
+		if err := x402Gate.SetLocalBroadcastVerifier(baseReceiptVerifier); err != nil {
+			log.Fatalf("invalid x402 fork receipt configuration: %v", err)
+		}
 	}
 	var baseReceiptService *baseusdc.Service
 	adminServices := make([]any, 0, 2)
@@ -576,9 +626,9 @@ func main() {
 		walletReceiptReader = baseReceiptService
 	}
 	modules := []module.Module{
-		healthH.Module(db, "treasury-api", "1.0.0"),
+		healthH.ModuleWithRails(db, "treasury-api", "1.0.0", railRegistry.Has),
 		capsH.Module(capabilities.NewRegistry()),
-		agentspendH.Module(db, identityVerifier, clock, approvalRelay, railRegistry, cardRegistry, credentialResolver, agentspendH.HandlerOverrides{
+		agentspendH.Module(db, identityVerifier, clock, approvalRelay, railRegistry, cardRegistry, credentialResolver, agentspendH.HandlerOverrides{Delivery: directDelivery,
 			WalletOps: walletOperations, Authorization: walletAuthorizationService,
 			Settlements: walletSettlementService, ResearchBudget: researchBudgetClient,
 		}),

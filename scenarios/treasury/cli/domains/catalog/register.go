@@ -23,13 +23,24 @@ func Register(name string) (cliapp.SubcommandGroup, error) {
 	if !exists || name == "ledger" {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("Treasury catalog does not own group %q", name)
 	}
-	return cliapp.SubcommandGroup{
+	group := cliapp.SubcommandGroup{
 		Name: name, Description: description,
 		Subcommands: []cliapp.Command{{
 			Name: "describe", Description: "Describe this domain's owned financial boundary",
 			RunCtx: Describe(name),
 		}},
-	}, nil
+	}
+	if name == "rail" {
+		group.Subcommands = append(group.Subcommands, cliapp.Command{Name: "tempo-launch", Description: "Start a local owner Treasury readiness run without paying", Usage: launchUsage, Run: tempoLaunch})
+		group.Subcommands = append(group.Subcommands, cliapp.Command{Name: "tempo-commission", Description: "Preview or commission a single capped Tempo sample", Usage: commissionUsage, Run: tempoCommission})
+		group.Subcommands = append(group.Subcommands, cliapp.Command{Name: "tempo-reconcile", Description: "Match wallet activity to mainnet OUSD receipts and fees without paying", Usage: "treasury rail tempo-reconcile [--json]", Run: tempoReconcile})
+		group.Subcommands = append(group.Subcommands, cliapp.Command{Name: "tempo-plan", Description: "Prepare a request under an OUSD mandate without paying", Usage: tempoPlanUsage, Run: tempoPlan})
+		group.Subcommands = append(group.Subcommands, cliapp.Command{Name: "tempo-status", Description: "Check sample prices, wallet and recent trial charges without paying", Usage: "treasury rail tempo-status [--json]", Run: tempoStatus})
+		group.Subcommands = append(group.Subcommands, cliapp.Command{Name: "tempo-setup", Description: "Preview a pay-per-request API and connect a capped Tempo wallet. No purchases.", Usage: "treasury rail tempo-setup [openrouter|firecrawl] [--preview|--renew]", Run: tempoSetup})
+		group.Subcommands = append(group.Subcommands, cliapp.Command{Name: "openrouter-quote", Description: "Create an unpaid pending OpenRouter order and inspect Tempo charges", Usage: "treasury rail openrouter-quote USD UUID < billing-key", Run: quoteCommand})
+		group.Subcommands = append(group.Subcommands, cliapp.Command{Name: "openrouter-status", Description: "Check a purchase by ID with a billing-only management key on stdin", Usage: "treasury rail openrouter-status pi_ID < billing-key", Run: purchaseStatus})
+	}
+	return group, nil
 }
 
 func Describe(name string) func(cliapp.RunContext) error {
