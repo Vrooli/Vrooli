@@ -53,9 +53,20 @@ Most reviews end by *not* being worth pursuing further. Hide those without losin
 web-studio works archive <work-id>     # hidden from the default grid, sidebar, reviews and quality; record kept
 web-studio works unarchive <work-id>
 web-studio works delete <work-id> --yes # permanent: work, versions, captures and feedback are removed
+web-studio works delete <work-id> --yes --keep-source  # keep the inbox folder (it will re-sync as a new work)
 ```
 
-Prefer `archive`: it is reversible and keeps the evidence. `delete` is irreversible and is the only move that removes the record. In the UI, a work's page has **Archive** / **Delete**, and the Works page has an **Archived** filter.
+Prefer `archive`: it is reversible and keeps the evidence. `delete` is irreversible and is the only move that removes the record; by default it also removes the mapped inbox folder so the work does not silently reappear on the next `works sync` (pass `--keep-source` to keep it). In the UI, a work's page has **Archive** / **Delete**, and the Works page has an **Archived** filter.
+
+## Entry point and thumbnails
+
+```bash
+web-studio works primary <work-id> <version-label>     # declare which version is the work's entry/card visual
+web-studio work open <path> --capture                   # snapshot, then capture immediately (thumbnail + measured evidence)
+web-studio versions add <work-id> <path> --capture
+```
+
+The entry point defaults to the highest semantic version; `works primary` overrides it. Capturing is optional and heavier (it runs the browser adapter), so capture deliberately rather than on every version.
 
 ## Ground every proposal first (required)
 
