@@ -650,8 +650,30 @@ func unmarshalConnectProtoRequest(contentType string, data []byte, request proto
 // Enable it only on a host where the operator has chosen to delegate.
 const AgentPermissionPolicyAgentApplyEnv = "AGENT_MANAGER_ALLOW_AGENT_PERMISSION_POLICY"
 
+// AgentProfileReconcileEnv delegates reconciling a scenario's declared agent
+// profiles to agents when truthy. It is OFF by default: a profile carries the
+// execution posture (runner, model, sandbox) an agent runs under, so declaring
+// or changing it is an operator decision. Enable it only where the operator has
+// chosen to let a scenario reconcile its own declared profiles.
+const AgentProfileReconcileEnv = "AGENT_MANAGER_ALLOW_AGENT_PROFILE_RECONCILE"
+
+// AgentOrchestrationSettingsEnv delegates writing the live orchestration
+// settings (run-execution levers, including the goal loop) to agents when
+// truthy. It is OFF by default: a lever changes how every future run behaves,
+// which is an operator decision. Enable it only where the operator has chosen
+// to let agents tune the engine.
+const AgentOrchestrationSettingsEnv = "AGENT_MANAGER_ALLOW_AGENT_ORCHESTRATION_SETTINGS"
+
 func agentPermissionPolicyAgentApplyAllowed() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(AgentPermissionPolicyAgentApplyEnv))) {
+	return truthyEnv(AgentPermissionPolicyAgentApplyEnv)
+}
+func agentProfileReconcileAllowed() bool      { return truthyEnv(AgentProfileReconcileEnv) }
+func agentOrchestrationSettingsAllowed() bool { return truthyEnv(AgentOrchestrationSettingsEnv) }
+
+// truthyEnv reports the operator switch is on for any of the conventional
+// truthy spellings; anything else, including unset, is off.
+func truthyEnv(name string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(name))) {
 	case "1", "true", "yes", "on":
 		return true
 	}
@@ -676,6 +698,11 @@ func agentOperationRoute(r *http.Request, interactive bool) bool {
 		return template == "/api/v1/runs/{id}" || template == "/api/v1/tasks/{id}"
 	}
 	if r.Method == http.MethodPut {
+		if r.URL.Path == "/api/v1/orchestration-settings" {
+			// Writing the run-execution levers (including the goal loop) is an
+			// operator decision unless the host delegates it.
+			return agentOrchestrationSettingsAllowed()
+		}
 		// The task handler admits only the verified creator orchestrator's exact
 		// queued, undispatched brief update. It does not expose task management.
 		id := strings.TrimPrefix(r.URL.Path, "/api/v1/tasks/")
@@ -693,6 +720,12 @@ func agentOperationRoute(r *http.Request, interactive bool) bool {
 		return true
 	case apiconnect.AgentManagerServiceReloadPermissionPolicyCatalogProcedure, apiconnect.AgentManagerServiceReconcilePermissionPolicyProcedure:
 		return agentPermissionPolicyAgentApplyAllowed()
+	case apiconnect.AgentManagerServiceReconcileScenarioProfilesProcedure, "/api/v1/profiles/reconcile-scenario":
+		// Reconciling a scenario's declared profiles changes the execution
+		// posture agents run under; operator-only unless the host delegates it.
+		return agentProfileReconcileAllowed()
+	case "/api/v1/orchestration-settings/reset":
+		return agentOrchestrationSettingsAllowed()
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/annotations/") {
 		// Annotations are derived evidence, not run state or an operator

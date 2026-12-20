@@ -306,6 +306,47 @@ func TestAgentPermissionPolicyApplyIsOperatorOnlyByDefault(t *testing.T) {
 	}
 }
 
+// Profile reconciliation and orchestration-settings writes are operator-only by
+// default; each host switch delegates only its own route, never the other.
+func TestAgentControlPlaneWritesAreOperatorOnlyByDefault(t *testing.T) {
+	principal := identity.Principal{Kind: identity.ActorAgent, Subject: "run-control", Verified: true}
+	for _, tc := range []struct {
+		name       string
+		method     string
+		path       string
+		env        string
+		delegate   string
+		wantStatus int
+	}{
+		{"profile reconcile default", http.MethodPost, apiconnect.AgentManagerServiceReconcileScenarioProfilesProcedure, AgentProfileReconcileEnv, "", http.StatusForbidden},
+		{"profile reconcile delegated", http.MethodPost, apiconnect.AgentManagerServiceReconcileScenarioProfilesProcedure, AgentProfileReconcileEnv, "on", http.StatusNoContent},
+		{"profile reconcile REST default", http.MethodPost, "/api/v1/profiles/reconcile-scenario", AgentProfileReconcileEnv, "", http.StatusForbidden},
+		{"settings put default", http.MethodPut, "/api/v1/orchestration-settings", AgentOrchestrationSettingsEnv, "", http.StatusForbidden},
+		{"settings put delegated", http.MethodPut, "/api/v1/orchestration-settings", AgentOrchestrationSettingsEnv, "yes", http.StatusNoContent},
+		{"settings reset default", http.MethodPost, "/api/v1/orchestration-settings/reset", AgentOrchestrationSettingsEnv, "", http.StatusForbidden},
+		{"profile switch does not open settings", http.MethodPut, "/api/v1/orchestration-settings", AgentProfileReconcileEnv, "true", http.StatusForbidden},
+		{"settings switch does not open profiles", http.MethodPost, "/api/v1/profiles/reconcile-scenario", AgentOrchestrationSettingsEnv, "true", http.StatusForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(AgentProfileReconcileEnv, "")
+			t.Setenv(AgentOrchestrationSettingsEnv, "")
+			t.Setenv(tc.env, tc.delegate)
+			reached := false
+			h := AgentOperationMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				reached = true
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{}`))
+			req = req.WithContext(identity.WithPrincipal(req.Context(), principal))
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+			if w.Code != tc.wantStatus || reached != (tc.wantStatus == http.StatusNoContent) {
+				t.Fatalf("status=%d reached=%v want status=%d", w.Code, reached, tc.wantStatus)
+			}
+		})
+	}
+}
+
 func TestPolicyValidationAndPreviewReadsDoNotOpenMutationRoutes(t *testing.T) {
 	for _, tc := range []struct {
 		name       string

@@ -163,6 +163,11 @@ var policyCatalogue = map[string]policyWords{
 		Does:   []string{"Launch or control the named research commissions"},
 		Never:  []string{"Answer decisions, give verdicts or issue permissions"},
 	},
+	"research-commissioning": {
+		Action: "commission research work as a whole", WideOnly: true,
+		Does:  []string{"Prepare and launch any research commission, including ones made later, without approving each one"},
+		Never: []string{"Answer decisions, give verdicts or issue permissions"},
+	},
 	"research-wind-down": {
 		Action: "wind down named research commissions",
 		Does:   []string{"Add the fixed wind-down instruction to each named commission so its manager closes its current unit and writes a closeout"},

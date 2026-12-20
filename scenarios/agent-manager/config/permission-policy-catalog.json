@@ -196,10 +196,10 @@
       "requiresHardEnforcement": false
     },
     {
-      "id": "ask-git-push",
-      "action": "ask",
+      "id": "deny-git-push",
+      "action": "deny",
       "matcher": {"kind": "bash", "pattern": "git push*"},
-      "rationale": "Pushing publishes to the remote; an agent asks before pushing.",
+      "rationale": "Pushing publishes to the shared remote, which reaches people outside Vrooli and cannot be taken back; the operator pushes.",
       "owner": "agent-manager",
       "targetScope": "user",
       "requiresHardEnforcement": false

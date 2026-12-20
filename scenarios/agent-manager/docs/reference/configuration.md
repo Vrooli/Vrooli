@@ -420,6 +420,20 @@ Rules the indexer applies:
 |---|---|---|
 | `AGENT_MANAGER_OPERATOR_SIGNALS` | on | `off`, `0`, `false`, `no` or `disabled` is the off switch for operator-signal classification (reported failure, correction, frustration, satisfaction). The job reads no run events and sends nothing to a model; `usage.operator_signals` answers "switched off"; the outcome ledger stops reading new labels. Read on every pass, set in the environment of the API process and restart to apply. Stored labels (no message text) stay until purged. Privacy and limits: [Operator signals](operational-stats.md#operator-signals-usageoperator_signals). |
 
+## Delegable operator switches
+
+Three Agent Manager writes are operator decisions that a host may choose to
+delegate to a verified agent for its own control plane. Each is off unless set
+to a truthy value (`1`, `true`, `yes`, `on`); unset, `0`, `false`, `no`, `off`
+and anything else leave it operator-only. Read on each request, set in the API
+process environment and restart to apply.
+
+| Variable | Default | Effect when truthy |
+|---|---|---|
+| `AGENT_MANAGER_ALLOW_AGENT_PERMISSION_POLICY` | off | A verified agent may reload and reconcile the shared coding-agent permission catalog. Off because an agent that rewrites its own permission files is disarming itself. |
+| `AGENT_MANAGER_ALLOW_AGENT_PROFILE_RECONCILE` | off | A verified agent may reconcile a scenario's declared agent profiles (`POST /api/v1/profiles/reconcile-scenario`). Off because a profile fixes the runner, model and sandbox an agent runs under. |
+| `AGENT_MANAGER_ALLOW_AGENT_ORCHESTRATION_SETTINGS` | off | A verified agent may write the live orchestration settings (run-execution levers, including `goalLoop`). Off because a lever changes how every future run behaves. |
+
 ## Scanner
 
 Buffer ceilings for stdout and transcript readers. Higher = handles bigger lines without truncation, more memory.
