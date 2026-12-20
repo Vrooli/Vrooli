@@ -42,48 +42,12 @@ func runSearch(core *cliapp.ScenarioApp, args []string) error {
 	if err := support.ParseFlags(fs, args); err != nil {
 		return err
 	}
-
-	var body interface{}
-	if strings.TrimSpace(*bodyFile) != "" {
-		raw, err := support.ReadJSONFile(*bodyFile, true)
-		if err != nil {
-			return err
-		}
-		body = raw
-	} else {
-		if fs.NArg() < 1 {
-			return fmt.Errorf("usage: search <query> [--limit N] [--configured true|false] [--configured-only] [--max-price N] [--category a,b] [--body-file PATH]")
-		}
-		query := strings.Join(fs.Args(), " ")
-		payload := map[string]interface{}{
-			"query": query,
-			"limit": *limit,
-		}
-		filters := map[string]interface{}{}
-		switch {
-		case *configuredOnly:
-			filters["configured"] = true
-		case strings.TrimSpace(*configured) != "":
-			parsed, err := strconv.ParseBool(strings.TrimSpace(*configured))
-			if err != nil {
-				return fmt.Errorf("--configured must be true or false: %w", err)
-			}
-			filters["configured"] = parsed
-		}
-		if *maxPrice != "" {
-			price, err := strconv.ParseFloat(*maxPrice, 64)
-			if err != nil || price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
-				return fmt.Errorf("--max-price must be a finite, non-negative number")
-			}
-			filters["max_price"] = price
-		}
-		if cats := cliutil.ParseCSV(*categoryList); len(cats) > 0 {
-			filters["categories"] = cats
-		}
-		if len(filters) > 0 {
-			payload["filters"] = filters
-		}
-		body = payload
+	body, err := buildSearchRequest(searchRequestOptions{
+		limit: *limit, configured: *configured, configuredOnly: *configuredOnly,
+		maxPrice: *maxPrice, categories: *categoryList, bodyFile: *bodyFile,
+	}, fs.Args())
+	if err != nil {
+		return err
 	}
 
 	raw, err := core.Request("POST", "/search", nil, body)
@@ -113,49 +77,143 @@ func runSearch(core *cliapp.ScenarioApp, args []string) error {
 			fmt.Sprintf("%s search <query> --max-price 0.001", support.CLIName),
 		},
 	}
-	if directory := resp.Integrations; len(directory.Results) > 0 {
-		if len(resp.Results) == 0 {
-			report.Results = nil
-		}
-		report.Summary[2] = fmt.Sprintf("%d local APIs, %d integration matches", resp.Count, len(directory.Results))
-		if directory.Total > len(directory.Results) {
-			report.Summary[2] = fmt.Sprintf("%d local APIs, showing %d of %d integration matches", resp.Count, len(directory.Results), directory.Total)
-		}
-		community := false
-		hasTools := false
-		for _, item := range directory.Results {
-			label := item.Kind
-			if item.Kind == "openapi" {
-				label = "APIs.guru · unreviewed specification"
-			}
-			if item.Kind == "community" {
-				community = true
-				label = "unreviewed community · reported offer " + item.Offer
-				if len(item.Warnings) > 0 {
-					label += " · " + strings.Join(item.Warnings, ", ")
-				}
-			}
-			if item.Kind == "mcp" && len(item.ToolMatches) > 0 {
-				hasTools = true
-				for _, tool := range item.ToolMatches {
-					report.Results = append(report.Results, fmt.Sprintf("%s [mcp · %s] %s", tool.Name, item.ID, tool.Purpose))
-				}
-				continue
-			}
-			report.Results = append(report.Results, fmt.Sprintf("%s [%s] %s", item.Name, strings.TrimSuffix(label, " · "), item.Description))
-		}
-		report.RetrievalHints = append(report.RetrievalHints, "api-library catalog integrations <query>")
-		if hasTools {
-			report.RetrievalHints = append(report.RetrievalHints, "integration-hub mcp find <tool-name>")
-		}
-		if community {
-			report.RetrievalHints = append(report.RetrievalHints, directory.Attribution, directory.Source, directory.License)
-		}
-	}
+	appendIntegrationReport(&report, resp.Integrations, resp.Count, len(resp.Results))
 	if *jsonOutput {
 		return cliapp.PrintReportJSON(os.Stdout, report)
 	}
 	return cliapp.RenderListReport(os.Stdout, report)
+}
+
+type searchRequestOptions struct {
+	limit          int
+	configured     string
+	configuredOnly bool
+	maxPrice       string
+	categories     string
+	bodyFile       string
+}
+
+func buildSearchRequest(options searchRequestOptions, args []string) (any, error) {
+	if strings.TrimSpace(options.bodyFile) != "" {
+		return support.ReadJSONFile(options.bodyFile, true)
+	}
+	if len(args) == 0 {
+		return nil, fmt.Errorf("usage: search <query> [--limit N] [--configured true|false] [--configured-only] [--max-price N] [--category a,b] [--body-file PATH]")
+	}
+	payload := map[string]any{"query": strings.Join(args, " "), "limit": options.limit}
+	filters, err := buildSearchFilters(options)
+	if err != nil {
+		return nil, err
+	}
+	if len(filters) > 0 {
+		payload["filters"] = filters
+	}
+	return payload, nil
+}
+
+func buildSearchFilters(options searchRequestOptions) (map[string]any, error) {
+	filters := map[string]any{}
+	switch {
+	case options.configuredOnly:
+		filters["configured"] = true
+	case strings.TrimSpace(options.configured) != "":
+		parsed, err := strconv.ParseBool(strings.TrimSpace(options.configured))
+		if err != nil {
+			return nil, fmt.Errorf("--configured must be true or false: %w", err)
+		}
+		filters["configured"] = parsed
+	}
+	if options.maxPrice != "" {
+		price, err := strconv.ParseFloat(options.maxPrice, 64)
+		if err != nil || price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
+			return nil, fmt.Errorf("--max-price must be a finite, non-negative number")
+		}
+		filters["max_price"] = price
+	}
+	if categories := cliutil.ParseCSV(options.categories); len(categories) > 0 {
+		filters["categories"] = categories
+	}
+	return filters, nil
+}
+
+func appendIntegrationReport(report *cliapp.ListReport, directory support.IntegrationDirectory, localCount, localRows int) {
+	if len(directory.Results) == 0 {
+		return
+	}
+	if localRows == 0 {
+		report.Results = nil
+	}
+	if directory.Total > len(directory.Results) {
+		report.Summary[2] = fmt.Sprintf("%d local APIs, showing %d of %d integration matches", localCount, len(directory.Results), directory.Total)
+	} else {
+		report.Summary[2] = fmt.Sprintf("%d local APIs, %d integration matches", localCount, len(directory.Results))
+	}
+	community, hasTools := false, false
+	for _, item := range directory.Results {
+		rows, isCommunity, matchedTools := integrationRows(item)
+		report.Results = append(report.Results, rows...)
+		community = community || isCommunity
+		hasTools = hasTools || matchedTools
+	}
+	report.RetrievalHints = append(report.RetrievalHints, "api-library catalog integrations <query>")
+	if hasTools {
+		report.RetrievalHints = append(report.RetrievalHints, "integration-hub mcp find <tool-name>")
+	}
+	if community {
+		report.RetrievalHints = append(report.RetrievalHints, "Review the source and listing license shown on each unreviewed result before use.")
+	}
+}
+
+func integrationRows(item support.IntegrationEntry) (rows []string, community, hasTools bool) {
+	label, community := integrationLabel(item)
+	if rows, hasTools := integrationToolRows(item); hasTools {
+		return rows, community, true
+	}
+	rows = append(rows, fmt.Sprintf("%s [%s] %s", item.Name, strings.TrimSuffix(label, " · "), item.Description))
+	return appendIntegrationMetadata(rows, item), community, false
+}
+
+func integrationLabel(item support.IntegrationEntry) (string, bool) {
+	label := item.Kind
+	community := false
+	switch item.Kind {
+	case "openapi":
+		label = "APIs.guru · unreviewed specification"
+	case "community":
+		community = true
+		label = "unreviewed community · reported offer " + item.Offer
+		if len(item.Warnings) > 0 {
+			label += " · " + strings.Join(item.Warnings, ", ")
+		}
+	}
+	return label, community
+}
+
+func integrationToolRows(item support.IntegrationEntry) ([]string, bool) {
+	if item.Kind != "mcp" || len(item.ToolMatches) == 0 {
+		return nil, false
+	}
+	rows := make([]string, 0, len(item.ToolMatches))
+	for _, tool := range item.ToolMatches {
+		rows = append(rows, fmt.Sprintf("%s [mcp · %s] %s", tool.Name, item.ID, tool.Purpose))
+	}
+	return rows, true
+}
+
+func appendIntegrationMetadata(rows []string, item support.IntegrationEntry) []string {
+	if item.Trust != "" {
+		rows = append(rows, "  trust="+item.Trust)
+	}
+	if item.SourceName != "" {
+		rows = append(rows, "  source="+item.SourceName+" "+item.SourceURL)
+	}
+	if item.LicenseURL != "" {
+		rows = append(rows, "  listing_license="+item.LicenseURL)
+	}
+	if item.RightsNote != "" {
+		rows = append(rows, "  rights="+item.RightsNote)
+	}
+	return rows
 }
 
 func searchRows(results []support.SearchResult) []string {
@@ -174,15 +232,7 @@ func searchRows(results []support.SearchResult) []string {
 		}
 		rows = append(rows,
 			fmt.Sprintf("%s (%s) | provider=%s | category=%s | configured=%s | relevance=%.3f | pricing=%s",
-				r.Name, support.ShortID(r.ID), r.Provider, orDash(r.Category), configured, r.RelevanceScore, pricing))
+				r.Name, support.ShortID(r.ID), r.Provider, support.OrDash(r.Category), configured, r.RelevanceScore, pricing))
 	}
 	return rows
-}
-
-func orDash(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "-"
-	}
-	return value
 }

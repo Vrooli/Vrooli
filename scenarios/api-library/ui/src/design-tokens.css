@@ -1,3 +1,9 @@
-/* rcl:tokens:begin */
-
-/* rcl:tokens:end */
+/* Canonical scenario tokens, with Brand Manager values as the source of truth. */
+:root {
+  --color-background: var(--brand-background, #f8fafc);
+  --color-foreground: var(--brand-text, #1e293b);
+  --color-primary: var(--brand-primary, #2563eb);
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, monospace;
+}

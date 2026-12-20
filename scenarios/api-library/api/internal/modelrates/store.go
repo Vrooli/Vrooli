@@ -35,28 +35,37 @@ func compare(current, previous Rates, query string, changesOnly bool) []row {
 	query = strings.ToLower(strings.TrimSpace(query))
 	rows := []row{}
 	for id, rate := range current {
-		if !strings.Contains(strings.ToLower(id), query) {
-			continue
-		}
-		item := row{ID: id, Current: &rate}
-		if old, ok := previous[id]; ok {
-			if old != rate {
-				item.Change = "changed"
-				item.Previous = &old
-			}
-		} else if previous != nil {
-			item.Change = "added"
-		}
-		if !changesOnly || item.Change != "" {
+		item, keep := currentRateRow(id, rate, previous, query, changesOnly)
+		if keep {
 			rows = append(rows, item)
 		}
 	}
+	rows = append(rows, removedRateRows(current, previous, query)...)
+	sort.Slice(rows, func(i, j int) bool { return rows[i].ID < rows[j].ID })
+	return rows
+}
+
+func currentRateRow(id string, rate Rate, previous Rates, query string, changesOnly bool) (row, bool) {
+	if !strings.Contains(strings.ToLower(id), query) {
+		return row{}, false
+	}
+	item := row{ID: id, Current: &rate}
+	if old, ok := previous[id]; ok && old != rate {
+		item.Change = "changed"
+		item.Previous = &old
+	} else if !ok && previous != nil {
+		item.Change = "added"
+	}
+	return item, !changesOnly || item.Change != ""
+}
+
+func removedRateRows(current, previous Rates, query string) []row {
+	var rows []row
 	for id, old := range previous {
 		if _, ok := current[id]; !ok && strings.Contains(strings.ToLower(id), query) {
 			rows = append(rows, row{ID: id, Previous: &old, Change: "removed"})
 		}
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].ID < rows[j].ID })
 	return rows
 }
 

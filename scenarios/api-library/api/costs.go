@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"io"
 	"math"
@@ -27,13 +28,8 @@ WHERE selected OR estimated_cost < (SELECT estimated_cost FROM priced WHERE sele
 ORDER BY selected DESC, estimated_cost, id LIMIT 4`
 
 func calculateCostHandler(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		APIID    string  `json:"api_id"`
-		Requests int     `json:"requests_per_month"`
-		MB       float64 `json:"data_per_request_mb"`
-	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	if dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF || uuid.Validate(req.APIID) != nil || req.Requests < 0 || req.Requests > math.MaxInt32 || req.MB < 0 || req.MB > math.MaxFloat64/math.MaxInt32/10000 {
+	req, valid := decodeCostRequest(w, r)
+	if !valid {
 		catalogError(w, 400, "invalid API id or monthly workload")
 		return
 	}
@@ -43,8 +39,41 @@ func calculateCostHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
-	var tier map[string]any
-	alternatives := []map[string]any{}
+	result, status, message := readCostEstimates(rows)
+	if status != 0 {
+		catalogError(w, status, message)
+		return
+	}
+	if result.Tier == nil {
+		catalogError(w, 404, "API not found")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	httpjson.Encode(w, map[string]any{"recommended_tier": result.Tier, "alternatives": result.Alternatives, "savings_tip": generateSavingsTip(req.Requests)})
+}
+
+type costRequest struct {
+	APIID    string  `json:"api_id"`
+	Requests int     `json:"requests_per_month"`
+	MB       float64 `json:"data_per_request_mb"`
+}
+
+type costEstimateResult struct {
+	Tier         map[string]any
+	Alternatives []map[string]any
+}
+
+func decodeCostRequest(w http.ResponseWriter, r *http.Request) (costRequest, bool) {
+	var req costRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	if dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF || uuid.Validate(req.APIID) != nil || req.Requests < 0 || req.Requests > math.MaxInt32 || req.MB < 0 || req.MB > math.MaxFloat64/math.MaxInt32/10000 {
+		return costRequest{}, false
+	}
+	return req, true
+}
+
+func readCostEstimates(rows *sql.Rows) (costEstimateResult, int, string) {
+	result := costEstimateResult{Alternatives: []map[string]any{}}
 	for rows.Next() {
 		var id, name, provider string
 		var plan *string
@@ -52,31 +81,22 @@ func calculateCostHandler(w http.ResponseWriter, r *http.Request) {
 		var selected bool
 		var savings *string
 		if err := rows.Scan(&id, &name, &provider, &plan, &total, &base, &requests, &data, &selected, &savings); err != nil {
-			catalogError(w, 500, "failed to read cost")
-			return
+			return costEstimateResult{}, 500, "failed to read cost"
 		}
 		if selected {
 			if total == nil {
-				catalogError(w, 422, "no comparable tier for this workload")
-				return
+				return costEstimateResult{}, 422, "no comparable tier for this workload"
 			}
-			tier = map[string]any{"name": plan, "estimated_cost": total, "cost_breakdown": map[string]any{"monthly_base": base, "request_cost": requests, "data_cost": data}}
+			result.Tier = map[string]any{"name": plan, "estimated_cost": total, "cost_breakdown": map[string]any{"monthly_base": base, "request_cost": requests, "data_cost": data}}
 		} else {
 			if savings == nil {
-				catalogError(w, 500, "missing cost comparison")
-				return
+				return costEstimateResult{}, 500, "missing cost comparison"
 			}
-			alternatives = append(alternatives, map[string]any{"id": id, "name": name, "provider": provider, "tier": plan, "estimated_cost": total, "estimated_savings": *savings + "%"})
+			result.Alternatives = append(result.Alternatives, map[string]any{"id": id, "name": name, "provider": provider, "tier": plan, "estimated_cost": total, "estimated_savings": *savings + "%"})
 		}
 	}
 	if rows.Err() != nil {
-		catalogError(w, 500, "incomplete cost estimates")
-		return
+		return costEstimateResult{}, 500, "incomplete cost estimates"
 	}
-	if tier == nil {
-		catalogError(w, 404, "API not found")
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	httpjson.Encode(w, map[string]any{"recommended_tier": tier, "alternatives": alternatives, "savings_tip": generateSavingsTip(req.Requests)})
+	return result, 0, ""
 }

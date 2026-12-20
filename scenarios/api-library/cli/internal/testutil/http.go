@@ -2,8 +2,9 @@
 package testutil
 
 import (
+	"io"
 	"net/http"
-	"net/http/httptest"
+	"strings"
 )
 
 type RoundTripFunc func(*http.Request) (*http.Response, error)
@@ -12,9 +13,9 @@ func (f RoundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { re
 
 // JSON provides a response with a readable body for either local or external calls.
 func JSON(status int, body string) *http.Response {
-	w := httptest.NewRecorder()
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	w.WriteString(body)
-	return w.Result()
+	return &http.Response{
+		StatusCode: status,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(body)),
+	}
 }

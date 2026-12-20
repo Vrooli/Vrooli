@@ -12,20 +12,32 @@ import (
 func TestDirectoryChecks(t *testing.T) {
 	t.Setenv("API_LIBRARY_SOURCE_CHECKS", "on")
 	env := setupTestEnvironment(t)
-	checks := directoryChecks()
-	checks.Base.DB = env.DB
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	checks.Base.Now = func() time.Time { return now }
+	checks := directoryChecks(func() time.Time { return now }, false)
+	checks.Base.DB = env.DB
 	calls := 0
 	checks.Base.Transport = rateTransport(func(r *http.Request) (*http.Response, error) {
 		calls++
-		if len(r.Header) != 1 || r.Method != "GET" || r.URL.RawQuery != "" {
+		if r.Method != "GET" || r.URL.RawQuery != "" {
 			t.Fatal("unexpected outbound request")
 		}
 		body := "[]"
 		switch r.URL.Host {
 		case "raw.githubusercontent.com":
-			if calls == 1 {
+			if strings.Contains(r.URL.Path, "public-apis") {
+				if r.Header.Get("Accept") != "text/plain" {
+					t.Fatal("unexpected Public APIs Accept header", r.Header)
+				}
+				body = "### Demo\n| API | Description | Auth | HTTPS | CORS |\n| --- | --- | --- | --- | --- |\n| [Demo](https://example.org) | Test | No | Yes | Yes |\n"
+			} else if strings.Contains(r.URL.Path, "awesome-mcp-servers") {
+				if r.Header.Get("Accept") != "text/plain" {
+					t.Fatal("unexpected Awesome MCP Accept header", r.Header)
+				}
+				body = "## Server Implementations\n### Databases\n- [owner/server](https://github.com/owner/server) - A test server\n## Frameworks\n"
+			} else if calls == 1 {
+				if r.Header.Get("Accept") != "application/json" {
+					t.Fatal("unexpected community feed Accept header", r.Header)
+				}
 				body = `[{"id":"private-marker","website":"https://example.com"}]`
 			}
 		case "api.apis.guru":
@@ -33,7 +45,11 @@ func TestDirectoryChecks(t *testing.T) {
 		default:
 			t.Fatal(r.URL)
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+		contentType := "text/plain; charset=utf-8"
+		if r.URL.Host == "api.apis.guru" {
+			contentType = "application/json"
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{contentType}}, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})
 	read := func(want ...string) {
 		t.Helper()
@@ -54,7 +70,7 @@ func TestDirectoryChecks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	read(`"status":"current"`, `"comparison":"changed"`, `"entries":1`, `"entries":89`, `"entries":2529`)
+	read(`"status":"current"`, `"comparison":"changed"`, `"entries":1`, `"entries":89`, `"entries":2529`, `"entries":2565`, `"entries":5046`)
 	now = now.Add(24 * time.Hour)
 	if checks.Jobs()[0].RefreshIfDue(t.Context()) == nil {
 		t.Fatal("accepted empty source")
@@ -62,7 +78,7 @@ func TestDirectoryChecks(t *testing.T) {
 	read(`"status":"failed"`, `"status":"stale"`, `"comparison":"changed"`)
 	checks.Base.Disabled = true
 	read(`"status":"disabled"`)
-	if calls != 3 {
+	if calls != len(checks.Jobs())+1 {
 		t.Fatal(calls)
 	}
 }

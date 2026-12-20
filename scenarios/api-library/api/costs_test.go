@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -12,7 +13,7 @@ func TestMonthlyEstimate(t *testing.T) {
 	id := setupTestAPI(t, db, "Target").API.ID
 	alt := setupTestAPI(t, db, "Alternative").API.ID
 	unknown := setupTestAPI(t, db, "Unknown").API.ID
-	_, err := db.Exec(`INSERT INTO pricing_tiers (api_id,name,monthly_cost,price_per_request,price_per_mb,free_tier_requests,free_tier_mb,max_requests_per_month)
+	_, err := db.ExecContext(context.Background(), `INSERT INTO pricing_tiers (api_id,name,monthly_cost,price_per_request,price_per_mb,free_tier_requests,free_tier_mb,max_requests_per_month)
  VALUES ($1,'Mixed',2,0.5,1,2,4,NULL),($1,'Limited',0,NULL,NULL,NULL,NULL,9),($2,'Monthly',6,NULL,NULL,NULL,NULL,NULL),($3,'Ask',NULL,NULL,NULL,NULL,NULL,NULL)`, id, alt, unknown)
 	if err != nil {
 		t.Fatal(err)

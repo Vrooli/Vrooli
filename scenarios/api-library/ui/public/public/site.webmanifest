@@ -1,0 +1,40 @@
+{
+  "_brand": {
+    "slug": "api-library",
+    "version": 7
+  },
+  "background_color": "#F5F6F4",
+  "description": "Find the right interface.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "192x192",
+      "src": "maskable-icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "maskable-icon-512.png",
+      "type": "image/png"
+    }
+  ],
+  "name": "API Library",
+  "scope": "../",
+  "short_name": "API Library",
+  "start_url": "../",
+  "theme_color": "#F5F6F4"
+}

@@ -11,10 +11,11 @@ import (
 	"time"
 
 	"github.com/vrooli/scenarios/api-library/api/internal/httpjson"
+	"github.com/vrooli/scenarios/api-library/api/internal/repository"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
-	"github.com/lib/pq"
+	postgres "github.com/vrooli/scenarios/api-library/api/internal/postgres"
 )
 
 // WebhookSubscription represents a webhook subscription
@@ -34,6 +35,7 @@ type WebhookEvent struct {
 	Event     string                 `json:"event"`
 	Timestamp time.Time              `json:"timestamp"`
 	Data      map[string]interface{} `json:"data"`
+	dbContext context.Context
 }
 
 // WebhookDelivery represents a webhook delivery attempt with retry information
@@ -44,11 +46,16 @@ type WebhookDelivery struct {
 	RetryCount  int
 	NextRetryAt time.Time
 	MaxRetries  int
+	dbContext   context.Context
 }
 
 // WebhookManager manages webhook subscriptions and delivery
 type WebhookManager struct {
-	db         *sql.DB
+	db interface {
+		ExecContext(context.Context, string, ...any) (sql.Result, error)
+		QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+		QueryRowContext(context.Context, string, ...any) *sql.Row
+	}
 	client     *http.Client
 	logger     *log.Logger
 	ctx        context.Context
@@ -64,14 +71,24 @@ type WebhookManager struct {
 }
 
 // NewWebhookManager creates a new webhook manager
-func NewWebhookManager(db *sql.DB) *WebhookManager {
+func NewWebhookManager(db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+},
+) *WebhookManager {
 	return newWebhookManager(context.Background(), db, time.Now, calculateBackoffAt)
 }
 
 // newWebhookManager keeps the clock and retry jitter controllable for behavior tests.
 // The public constructor preserves production timing and backoff defaults.
 
-func newWebhookManager(parent context.Context, db *sql.DB, now func() time.Time, backoff func(int, time.Time) time.Duration) *WebhookManager {
+func newWebhookManager(parent context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, now func() time.Time, backoff func(int, time.Time) time.Duration,
+) *WebhookManager {
 	ctx, cancel := context.WithCancel(parent)
 	wm := &WebhookManager{
 		db:         db,
@@ -221,11 +238,9 @@ func calculateBackoffAt(retryCount int, now time.Time) time.Duration {
 // deliverEvent sends an event to all relevant webhooks
 func (wm *WebhookManager) deliverEvent(event WebhookEvent) {
 	// Get all active webhooks subscribed to this event type
-	rows, err := wm.db.Query(`
-		SELECT id, url, failure_count 
-		FROM webhook_subscriptions 
-		WHERE active = true AND $1 = ANY(events)
-	`, event.Event)
+	queryCtx, cancel := webhookDBContext(event.dbContext, wm.workerContext())
+	rows, err := repository.New(wm.db).WebhookSubscribers(queryCtx, event.Event)
+	cancel()
 	if err != nil {
 		wm.logger.Printf("Error fetching webhooks: %v", err)
 		return
@@ -247,6 +262,7 @@ func (wm *WebhookManager) deliverEvent(event WebhookEvent) {
 			RetryCount:  0,
 			NextRetryAt: wm.now(),
 			MaxRetries:  5, // Maximum of 5 retries
+			dbContext:   event.dbContext,
 		}
 
 		// Attempt immediate delivery
@@ -262,9 +278,10 @@ func (wm *WebhookManager) deliverEvent(event WebhookEvent) {
 func (wm *WebhookManager) attemptDelivery(delivery WebhookDelivery) {
 	// A retry may outlive a subscription. Recheck before transmitting.
 	if delivery.RetryCount > 0 && wm.db != nil {
-		var active bool
-		err := wm.db.QueryRow("SELECT active FROM webhook_subscriptions WHERE id=$1 AND url=$2", delivery.WebhookID, delivery.WebhookURL).Scan(&active)
-		if err != nil || !active {
+		queryCtx, cancel := webhookDBContext(delivery.dbContext, wm.workerContext())
+		active := repository.New(wm.db).WebhookActive(queryCtx, delivery.WebhookID, delivery.WebhookURL)
+		cancel()
+		if !active {
 			return
 		}
 	}
@@ -272,58 +289,63 @@ func (wm *WebhookManager) attemptDelivery(delivery WebhookDelivery) {
 	if err == errWebhookTarget {
 		return
 	}
-	if err == nil {
-		// Reset failure count on success
-		if _, err := wm.db.Exec(`
-			UPDATE webhook_subscriptions
-			SET failure_count = 0, last_triggered = $1
-			WHERE id = $2
-		`, wm.now(), delivery.WebhookID); err != nil {
-			wm.logger.Printf("failed to reset webhook state for %s: %v", delivery.WebhookID, err)
-		}
-
-		// Log successful delivery with retry info
-		if delivery.RetryCount > 0 {
-			wm.logger.Printf("Webhook delivered successfully to %s after %d retries", delivery.WebhookID, delivery.RetryCount)
-		}
-	} else {
-		// Delivery failed
-		if delivery.RetryCount < delivery.MaxRetries {
-			// Schedule retry
-			delivery.RetryCount++
-			now := wm.now()
-			delivery.NextRetryAt = now.Add(wm.backoff(delivery.RetryCount, now))
-
-			// Add to retry queue
-			select {
-			case wm.retryCh <- delivery:
-				wm.logger.Printf("Webhook delivery to %s failed (attempt %d/%d), scheduled retry at %s",
-					delivery.WebhookID, delivery.RetryCount, delivery.MaxRetries+1, delivery.NextRetryAt.Format(time.RFC3339))
-			default:
-				wm.logger.Printf("Retry queue full, dropping webhook retry for %s", delivery.WebhookID)
-			}
-		} else {
-			// Max retries exceeded, disable webhook
-			if _, err := wm.db.Exec(`
-				UPDATE webhook_subscriptions
-				SET failure_count = failure_count + 1,
-				    active = false
-				WHERE id = $1
-			`, delivery.WebhookID); err != nil {
-				wm.logger.Printf("failed to disable webhook %s after delivery failures: %v", delivery.WebhookID, err)
-			}
-			wm.logger.Printf("Webhook delivery to %s failed after %d attempts, webhook disabled", delivery.WebhookID, delivery.MaxRetries+1)
-		}
+	if err != nil {
+		wm.handleDeliveryFailure(delivery)
+		return
 	}
+	wm.recordDeliverySuccess(delivery)
+}
+
+func (wm *WebhookManager) recordDeliverySuccess(delivery WebhookDelivery) {
+	queryCtx, cancel := webhookDBContext(delivery.dbContext, wm.workerContext())
+	if err := repository.New(wm.db).RecordWebhookSuccess(queryCtx, delivery.WebhookID, wm.now()); err != nil {
+		wm.logger.Printf("failed to reset webhook state for %s: %v", delivery.WebhookID, err)
+	}
+	cancel()
+	if delivery.RetryCount > 0 {
+		wm.logger.Printf("Webhook delivered successfully to %s after %d retries", delivery.WebhookID, delivery.RetryCount)
+	}
+}
+
+func (wm *WebhookManager) handleDeliveryFailure(delivery WebhookDelivery) {
+	if delivery.RetryCount >= delivery.MaxRetries {
+		wm.disableAfterDeliveryFailure(delivery)
+		return
+	}
+	delivery.RetryCount++
+	now := wm.now()
+	delivery.NextRetryAt = now.Add(wm.backoff(delivery.RetryCount, now))
+	select {
+	case wm.retryCh <- delivery:
+		wm.logger.Printf("Webhook delivery to %s failed (attempt %d/%d), scheduled retry at %s",
+			delivery.WebhookID, delivery.RetryCount, delivery.MaxRetries+1, delivery.NextRetryAt.Format(time.RFC3339))
+	default:
+		wm.logger.Printf("Retry queue full, dropping webhook retry for %s", delivery.WebhookID)
+	}
+}
+
+func (wm *WebhookManager) disableAfterDeliveryFailure(delivery WebhookDelivery) {
+	queryCtx, cancel := webhookDBContext(delivery.dbContext, wm.workerContext())
+	if err := repository.New(wm.db).DisableWebhook(queryCtx, delivery.WebhookID); err != nil {
+		wm.logger.Printf("failed to disable webhook %s after delivery failures: %v", delivery.WebhookID, err)
+	}
+	cancel()
+	wm.logger.Printf("Webhook delivery to %s failed after %d attempts, webhook disabled", delivery.WebhookID, delivery.MaxRetries+1)
 }
 
 // TriggerEvent queues an event for delivery
 func (wm *WebhookManager) TriggerEvent(eventType string, data map[string]interface{}) {
+	wm.TriggerEventContext(wm.ctx, eventType, data)
+}
+
+// TriggerEventContext preserves request-scoped storage routing for queued database work.
+func (wm *WebhookManager) TriggerEventContext(ctx context.Context, eventType string, data map[string]interface{}) {
 	event := WebhookEvent{
 		ID:        uuid.New().String(),
 		Event:     eventType,
 		Timestamp: wm.now(),
 		Data:      data,
+		dbContext: detachedWebhookDBContext(ctx),
 	}
 
 	select {
@@ -332,6 +354,20 @@ func (wm *WebhookManager) TriggerEvent(eventType string, data map[string]interfa
 	case <-time.After(time.Second):
 		wm.logger.Printf("Warning: webhook delivery queue full, dropping event %s", event.ID)
 	}
+}
+
+func detachedWebhookDBContext(ctx context.Context) context.Context {
+	if ctx == nil {
+		return nil
+	}
+	return context.WithoutCancel(ctx)
+}
+
+func webhookDBContext(requestCtx, workerCtx context.Context) (context.Context, context.CancelFunc) {
+	if requestCtx == nil {
+		return workerCtx, func() {}
+	}
+	return context.WithTimeout(requestCtx, 10*time.Second)
 }
 
 // Handler functions for webhook management
@@ -375,11 +411,7 @@ func createWebhookHandler(w http.ResponseWriter, r *http.Request) {
 
 	// Create the subscription
 	id := uuid.New().String()
-	var createdAt time.Time
-	err := db.QueryRowContext(r.Context(), `
-		INSERT INTO webhook_subscriptions (id, url, events, active, created_at, failure_count)
-		VALUES ($1, $2, $3, true, CURRENT_TIMESTAMP, 0) RETURNING created_at
-	`, id, subscription.URL, pq.Array(subscription.Events)).Scan(&createdAt)
+	createdAt, err := repository.New(db).CreateWebhook(r.Context(), id, subscription.URL, subscription.Events)
 	if err != nil {
 		http.Error(w, "Failed to create webhook", http.StatusInternalServerError)
 		return
@@ -400,11 +432,7 @@ func createWebhookHandler(w http.ResponseWriter, r *http.Request) {
 
 // listWebhooksHandler lists all webhook subscriptions
 func listWebhooksHandler(w http.ResponseWriter, r *http.Request) {
-	rows, err := db.QueryContext(r.Context(), `
-		SELECT id, url, events, active, created_at, last_triggered, failure_count
-		FROM webhook_subscriptions
-		ORDER BY created_at DESC
-	`)
+	rows, err := repository.New(db).Webhooks(r.Context())
 	if err != nil {
 		http.Error(w, "Failed to fetch webhooks", http.StatusInternalServerError)
 		return
@@ -415,7 +443,7 @@ func listWebhooksHandler(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var webhook WebhookSubscription
 		var lastTriggered sql.NullTime
-		var events pq.StringArray
+		var events postgres.StringArray
 
 		err := rows.Scan(
 			&webhook.ID,
@@ -455,13 +483,12 @@ func deleteWebhookHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id := vars["id"]
 
-	result, err := db.Exec("DELETE FROM webhook_subscriptions WHERE id = $1", id)
+	rowsAffected, err := repository.New(db).DeleteWebhook(r.Context(), id)
 	if err != nil {
 		http.Error(w, "Failed to delete webhook", http.StatusInternalServerError)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
 		http.Error(w, "Webhook not found", http.StatusNotFound)
 		return
@@ -479,8 +506,7 @@ func testWebhookHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id := vars["id"]
 
-	var url string
-	err := db.QueryRowContext(r.Context(), "SELECT url FROM webhook_subscriptions WHERE id = $1", id).Scan(&url)
+	url, err := repository.New(db).WebhookURL(r.Context(), id)
 	if err != nil {
 		http.Error(w, "Webhook not found", http.StatusNotFound)
 		return

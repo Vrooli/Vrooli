@@ -858,11 +858,16 @@ CREATE TABLE IF NOT EXISTS catalog_feeds (
     attempted_at TIMESTAMPTZ NOT NULL,
     next_attempt TIMESTAMPTZ NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('refreshing','current','failed')),
+    failure_code TEXT,
     fetched_at TIMESTAMPTZ,
     previous_at TIMESTAMPTZ,
     payload JSONB,
-    previous_payload JSONB
+    previous_payload JSONB,
+    config_revision INTEGER NOT NULL DEFAULT 0
 );
+
+ALTER TABLE catalog_feeds ADD COLUMN IF NOT EXISTS failure_code TEXT;
+ALTER TABLE catalog_feeds ADD COLUMN IF NOT EXISTS config_revision INTEGER NOT NULL DEFAULT 0;
 
 -- Preserve price history from builds predating the shared feed scheduler.
 DO $migration$

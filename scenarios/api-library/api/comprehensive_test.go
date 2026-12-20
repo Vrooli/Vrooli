@@ -440,7 +440,9 @@ func TestCategoriesAndTagsHandlersComprehensive(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	setupTestEnvironment(t)
+	env := setupTestEnvironment(t)
+	testAPI := setupTestAPI(t, env.DB, "Categories and tags fixture")
+	defer testAPI.Cleanup()
 
 	t.Run("Success_get_categories", func(t *testing.T) {
 		w := callHandler(t, getCategoriesHandler, testutil.Request{
@@ -448,7 +450,13 @@ func TestCategoriesAndTagsHandlersComprehensive(t *testing.T) {
 			Path:   "/api/v1/categories",
 		})
 
-		assertJSONResponse(t, w, http.StatusOK, nil)
+		var categories []struct {
+			Name  string `json:"name"`
+			Count int    `json:"count"`
+		}
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &categories) != nil || len(categories) != 1 || categories[0].Name != "testing" || categories[0].Count != 1 {
+			t.Fatalf("categories response = %d %s", w.Code, w.Body.String())
+		}
 	})
 
 	t.Run("Success_get_tags", func(t *testing.T) {
@@ -457,6 +465,19 @@ func TestCategoriesAndTagsHandlersComprehensive(t *testing.T) {
 			Path:   "/api/v1/tags",
 		})
 
-		assertJSONResponse(t, w, http.StatusOK, nil)
+		var tags []struct {
+			Name  string `json:"name"`
+			Count int    `json:"count"`
+		}
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &tags) != nil {
+			t.Fatalf("tags response = %d %s", w.Code, w.Body.String())
+		}
+		seen := map[string]int{}
+		for _, tag := range tags {
+			seen[tag.Name] = tag.Count
+		}
+		if seen["test"] != 1 || seen["example"] != 1 {
+			t.Fatalf("tag counts = %#v", seen)
+		}
 	})
 }

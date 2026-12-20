@@ -24,29 +24,36 @@ type Request struct {
 
 // NewRequest builds an HTTP test request
 func NewRequest(req Request) (*httptest.ResponseRecorder, *http.Request, error) {
-	var bodyReader io.Reader
-
-	if req.Body != nil {
-		var bodyBytes []byte
-		var err error
-
-		switch v := req.Body.(type) {
-		case string:
-			bodyBytes = []byte(v)
-		case []byte:
-			bodyBytes = v
-		default:
-			bodyBytes, err = json.Marshal(v)
-			if err != nil {
-				return nil, nil, fmt.Errorf("failed to marshal request body: %v", err)
-			}
-		}
-		bodyReader = bytes.NewReader(bodyBytes)
+	body, err := requestBody(req.Body)
+	if err != nil {
+		return nil, nil, err
 	}
+	httpReq := httptest.NewRequest(req.Method, req.Path, body)
+	httpReq = applyRequestMetadata(httpReq, req)
+	return httptest.NewRecorder(), httpReq, nil
+}
 
-	httpReq := httptest.NewRequest(req.Method, req.Path, bodyReader)
+func requestBody(value any) (io.Reader, error) {
+	if value == nil {
+		return nil, nil
+	}
+	var body []byte
+	switch v := value.(type) {
+	case string:
+		body = []byte(v)
+	case []byte:
+		body = v
+	default:
+		encoded, err := json.Marshal(v)
+		if err != nil {
+			return nil, fmt.Errorf("failed to marshal request body: %v", err)
+		}
+		body = encoded
+	}
+	return bytes.NewReader(body), nil
+}
 
-	// Set headers
+func applyRequestMetadata(httpReq *http.Request, req Request) *http.Request {
 	if req.Headers != nil {
 		for key, value := range req.Headers {
 			httpReq.Header.Set(key, value)
@@ -58,12 +65,9 @@ func NewRequest(req Request) (*httptest.ResponseRecorder, *http.Request, error) 
 		httpReq.Header.Set("Content-Type", "application/json")
 	}
 
-	// Set URL variables (for mux)
 	if req.URLVars != nil {
 		httpReq = mux.SetURLVars(httpReq, req.URLVars)
 	}
-
-	// Set query parameters
 	if req.QueryParams != nil {
 		q := httpReq.URL.Query()
 		for key, value := range req.QueryParams {
@@ -71,7 +75,5 @@ func NewRequest(req Request) (*httptest.ResponseRecorder, *http.Request, error) 
 		}
 		httpReq.URL.RawQuery = q.Encode()
 	}
-
-	w := httptest.NewRecorder()
-	return w, httpReq, nil
+	return httpReq
 }

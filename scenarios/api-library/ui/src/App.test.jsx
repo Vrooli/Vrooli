@@ -65,6 +65,13 @@ describe('API Library shell', () => {
     axios.post.mockReturnValue({ data: { results: [] } });
   });
 
+  test('opens the requested integration tab and query from a deep link', async () => {
+    window.history.replaceState({}, '', '/?tab=integrations&q=firecrawl');
+    await act(async () => { render(<App />); });
+    expect(screen.getByRole('heading', { name: 'Integrations' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Find integrations')).toHaveValue('firecrawl');
+  });
+
   test('mounts the governed shell and preserves tab navigation', async () => {
     await act(async () => { render(<App />); });
 
@@ -93,16 +100,19 @@ describe('API Library shell', () => {
   });
 });
 
-test('keeps external search explicit and community listings separate from key setup', async () => {
+test('keeps external registry search explicit and community listings separate from key setup', async () => {
   const original = global.fetch;
-  global.fetch = vi.fn().mockResolvedValue(Response.json({ servers: [
-    { server: { name: 'org.example/firecrawl', version: '2' }, _meta: { 'io.modelcontextprotocol.registry/official': { status: 'active' } } },
-    { server: { name: 'org.example/old', version: '1' } },
-  ] }));
+  global.fetch = vi.fn().mockResolvedValue(Response.json({
+    source: 'Official MCP Registry', source_url: 'https://github.com/modelcontextprotocol/registry',
+    terms_url: 'https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/terms-of-service.mdx',
+    license_url: 'https://creativecommons.org/publicdomain/zero/1.0/', trust: 'unreviewed', results: [
+      { name: 'org.example/firecrawl', title: 'Firecrawl Hosted', description: 'Scrape public documentation.', website: 'https://firecrawl.dev/docs', version: '2', hosted: true, packaged: false, record_url: 'https://registry.modelcontextprotocol.io/v0.1/servers/org.example%2Ffirecrawl/versions/2', published_at: '2026-11-01T12:00:00Z', trust: 'unreviewed' },
+    ],
+  }));
   try {
     axios.get.mockImplementation(url => ({ data: url === '/api/integrations' ? {
       attribution: 'by @RitOnchain', results: [
-        { id: 'sample', name: 'Sample', kind: 'community', warnings: ['logs-prompts'] },
+        { id: 'sample', name: 'Sample', kind: 'community', warnings: ['logs-prompts'], source_name: 'Awesome Free AI APIs by @RitOnchain', source_url: 'https://github.com/RitOnchain/awesome-free-ai-apis', license_url: 'https://creativecommons.org/licenses/by/4.0/' },
       ],
     } : [] }));
     await act(async () => { render(<App />); });
@@ -114,11 +124,44 @@ test('keeps external search explicit and community listings separate from key se
     expect(global.fetch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Search public MCP Registry'));
     expect(await screen.findByText('org.example/firecrawl')).toBeInTheDocument();
+    expect(screen.getByText('Firecrawl Hosted')).toBeInTheDocument();
+    expect(screen.getByText('Scrape public documentation.')).toBeInTheDocument();
+    expect(screen.getByText(/not been reviewed by Vrooli/)).toBeInTheDocument();
+    expect(screen.getByRole('link', {name: 'Project site ↗'})).toHaveAttribute('href', 'https://firecrawl.dev/docs');
     expect(screen.queryByText('org.example/old')).toBeNull();
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('search=firecrawl'), expect.objectContaining({ credentials: 'omit', redirect: 'error' }));
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/integrations/registry?search=firecrawl'), expect.objectContaining({ credentials: 'omit', redirect: 'error' }));
   } finally {
     global.fetch = original;
   }
+});
+
+test('attributes Public APIs listings and labels publisher-reported facts', async () => {
+  axios.get.mockImplementation(url => ({ data: url === '/api/integrations' ? {
+    public_apis_source: 'https://github.com/public-apis/public-apis/blob/revision/README.md',
+    public_apis_license: 'https://github.com/public-apis/public-apis/blob/revision/LICENSE',
+    results: [{ id: 'demo', name: 'Demo API', kind: 'public-apis', description: 'Demo endpoints', category: 'Research', auth: 'Key', https: 'Yes', cors: 'Unknown', record: 'README.md#L12' }],
+  } : [] }));
+  await act(async () => { render(<App />); });
+  fireEvent.click(screen.getByText('Integrations'));
+  fireEvent.change(screen.getByLabelText('Find integrations'), { target: { value: 'Demo API' } });
+  expect(await screen.findByText('Category: Research · Auth: Key · HTTPS: Yes · CORS: Unknown')).toBeVisible();
+  expect(screen.getByText(/does not grant rights to use an API/)).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Source row ↗' })).toHaveAttribute('href', 'https://github.com/public-apis/public-apis/blob/revision/README.md#L12');
+  expect(screen.queryByText(/integration-hub create/)).toBeNull();
+});
+
+test('links unreviewed OpenAPI listings and separates directory license from spec rights', async () => {
+  axios.get.mockImplementation(url => ({ data: url === '/api/integrations' ? {
+    openapi_source: 'https://api.apis.guru/v2/list.json',
+    openapi_license: 'https://github.com/APIs-guru/openapi-directory#licenses',
+    results: [{ id: 'demo', name: 'Demo specification', kind: 'openapi', url: 'https://api.apis.guru/v2/specs/demo/1/openapi.json' }],
+  } : [] }));
+  await act(async () => { render(<App />); });
+  fireEvent.click(screen.getByText('Integrations'));
+  fireEvent.change(screen.getByLabelText('Find integrations'), { target: { value: 'Demo specification' } });
+  expect(await screen.findByText(/This directory’s license does not establish rights to an individual specification/)).toBeVisible();
+  expect(screen.getByRole('link', { name: 'APIs.guru license information' })).toHaveAttribute('href', 'https://github.com/APIs-guru/openapi-directory#licenses');
+  expect(screen.getByRole('link', { name: 'APIs.guru' })).toHaveAttribute('href', 'https://api.apis.guru/v2/list.json');
 });
 
 test('shows MCP matches on ordinary search even when the local database has none', async () => {
@@ -142,9 +185,10 @@ test('shows MCP matches on ordinary search even when the local database has none
 
 test('keeps provider checks on managed entries and displays the reviewed destination', async () => {
   const provider = 'https://api.firecrawl.dev/v2/team/credit-usage';
+  const providerDocs = 'https://docs.firecrawl.dev/api-reference/endpoint/credit-usage';
   axios.get.mockImplementation(url => ({ data: url === '/api/integrations' ? {
     results: [
-      { kind: 'hub', id: 'firecrawl', name: 'Firecrawl', scope: 'search', bound_search: true, provider_check: provider },
+      { kind: 'hub', id: 'firecrawl', name: 'Firecrawl', scope: 'search', bound_search: true, provider_check: provider, provider_check_docs: providerDocs },
       { kind: 'community', id: 'copy', name: 'Listing', public_mcp: 'https://example.org', tools: ['fake_tool'], bound_search: true, provider_check: 'https://example.org' },
       { kind: 'hub', id: 'exa', name: 'Exa' },
     ],
@@ -152,10 +196,14 @@ test('keeps provider checks on managed entries and displays the reviewed destina
   await act(async () => { render(<App />); });
   fireEvent.click(screen.getByText('Integrations'));
   expect(await screen.findByText(provider)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Provider API contract ↗' })).toHaveAttribute('href', providerDocs);
   expect(screen.queryByText(/integration-hub mcp call/)).toBeNull();
   expect(screen.getAllByText('Use with Web Search')).toHaveLength(1);
   expect(screen.getByText(/web-search search connected/)).toHaveTextContent('--connection ID --provider firecrawl');
-  expect(screen.getByText(/integration-hub bind/)).toHaveTextContent('--context live-search --required-scope search');
+  const bindings = screen.getAllByText(/^integration-hub bind/);
+  expect(bindings).toHaveLength(2);
+  expect(bindings[0]).toHaveTextContent('--context live-search --required-scope search');
+  expect(bindings[1]).toHaveTextContent('--context page-fetch --required-scope search');
   expect(screen.getByText(/integration-hub create --connector firecrawl/)).toHaveTextContent('--connector firecrawl --id ID --credential-stdin');
   expect(screen.getByText('integration-hub status --connections-only --connector firecrawl')).toBeVisible();
   const checks = screen.getAllByText(/integration-hub verify/);
@@ -273,7 +321,9 @@ test('registry pagination sends the cursor explicitly and keeps local results af
   axios.get.mockImplementation(url => ({data: url === '/api/integrations'
     ? {results:[{kind:'mcp',id:'local',name:'Local server'}]} : []}));
   const fetchPage = vi.fn().mockResolvedValueOnce(Response.json({
-    servers:[], metadata:{nextCursor:'x+y'},
+    source: 'Official MCP Registry', source_url: 'https://github.com/modelcontextprotocol/registry',
+    terms_url: 'https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/terms-of-service.mdx',
+    license_url: 'https://creativecommons.org/publicdomain/zero/1.0/', trust: 'unreviewed', results:[], next_cursor:'x+y',
   })).mockResolvedValueOnce({ok:false});
   vi.stubGlobal('fetch', fetchPage);
   await act(async () => { render(<App />); });
@@ -283,7 +333,7 @@ test('registry pagination sends the cursor explicitly and keeps local results af
   expect(await screen.findByText(/No active servers/)).toBeInTheDocument();
   fireEvent.click(screen.getByText('Next page'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Registry search failed');
-  expect(new URL(fetchPage.mock.calls[1][0]).searchParams.get('cursor')).toBe('x+y');
+  expect(new URL(fetchPage.mock.calls[1][0], 'https://api-library.test').searchParams.get('cursor')).toBe('x+y');
   expect(await screen.findByText('Local server')).toBeInTheDocument();
 });
 
@@ -341,7 +391,7 @@ test('scopes directory search to the selected source and keeps registry searches
   const filter = screen.getByRole('combobox', { name: 'Show' });
   fireEvent.change(filter, { target: { value: 'source:mcp' } });
   expect(await screen.findByText('No matching integrations.')).toBeVisible();
-  expect(axios.get).toHaveBeenLastCalledWith('/api/integrations', expect.objectContaining({ params: { q: 'source:mcp firecrawl' } }));
+  expect(axios.get).toHaveBeenLastCalledWith('/api/integrations', expect.objectContaining({ params: expect.objectContaining({ q: 'source:mcp firecrawl', limit: 100, offset: 0 }) }));
   expect(screen.queryByText('Search public MCP Registry')).toBeNull();
   fireEvent.change(filter, { target: { value: '' } });
   expect(screen.getByText('Search public MCP Registry')).toBeVisible();
@@ -362,15 +412,31 @@ test('distinguishes public scholarly queries from managed keys for the same prov
   expect(screen.getAllByText(/integration-hub create/)).toHaveLength(1);
 });
 
+test('validates short public registry queries before sending them', async () => {
+  const fetchPage = vi.fn();
+  vi.stubGlobal('fetch', fetchPage);
+  axios.get.mockImplementation(url => ({ data: url === '/api/integrations' ? { results: [] } : [] }));
+  await act(async () => { render(<App />); });
+  fireEvent.click(screen.getByText('Integrations'));
+  const box = screen.getByLabelText('Find integrations');
+  fireEvent.change(box, { target: { value: 'AI' } });
+  expect(screen.getByText('Search public MCP Registry')).toBeDisabled();
+  expect(screen.getByText(/at least 3 characters/)).toBeVisible();
+  expect(fetchPage).not.toHaveBeenCalled();
+  fireEvent.change(box, { target: { value: 'AI ' } });
+  expect(screen.getByText('Search public MCP Registry')).toBeDisabled();
+  fireEvent.change(box, { target: { value: 'AI模型' } });
+  expect(screen.getByText('Search public MCP Registry')).toBeEnabled();
+});
+
 test('only links to safe active registry records and keeps the last page on oversized responses', async () => {
-  const active = (name, version, isLatest = true) => ({
-    server: {name, version, remotes:[{url:'https://untrusted.invalid'}], packages:[{name:'untrusted-package'}]},
-    _meta: {'io.modelcontextprotocol.registry/official': {status:'active',isLatest}},
-  });
-  const fetchPage = vi.fn().mockResolvedValueOnce(Response.json({servers:[
-    active('org.example/safe','2'), active('org.example/safe','1'),
-    active('org.example/old','1',false),active('org.example/path','..'),active('org.example/../path','1'),
-  ],metadata:{nextCursor:'next'}})).mockResolvedValueOnce(new Response('x'.repeat(2*1024*1024+1)));
+  const fetchPage = vi.fn().mockResolvedValueOnce(Response.json({
+    source: 'Official MCP Registry', source_url: 'https://github.com/modelcontextprotocol/registry',
+    terms_url: 'https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/terms-of-service.mdx',
+    license_url: 'https://creativecommons.org/publicdomain/zero/1.0/', trust: 'unreviewed', next_cursor:'opaque&cursor/+=', results:[
+      { name:'org.example/safe', version:'2', description:'A registry listing', hosted:true, packaged:true, record_url:'https://registry.modelcontextprotocol.io/v0.1/servers/org.example%2Fsafe/versions/2', trust:'unreviewed' },
+    ],
+  })).mockResolvedValueOnce({ok:false});
   vi.stubGlobal('fetch',fetchPage);
   axios.get.mockImplementation(url => ({ data: url === '/api/integrations' ? { results: [] } : [] }));
   await act(async () => { render(<App />); });
@@ -381,9 +447,14 @@ test('only links to safe active registry records and keeps the last page on over
   fireEvent.change(box,{target:{value:'safe'}});
   fireEvent.click(screen.getByText('Search public MCP Registry'));
   expect(await screen.findByText('Version 2 · Hosted · Package')).toBeVisible();
+  expect(screen.getByRole('link', {name:'Official MCP Registry'})).toHaveAttribute('href','https://github.com/modelcontextprotocol/registry');
+  expect(screen.getByRole('link', {name:'CC0 1.0'})).toHaveAttribute('href','https://creativecommons.org/publicdomain/zero/1.0/');
+  expect(screen.getByRole('link', {name:'terms'})).toHaveAttribute('href','https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/terms-of-service.mdx');
+  expect(screen.getByText(/do not imply endorsement, safety, availability/)).toBeVisible();
+  expect(screen.queryByRole('link', {name:'Project site ↗'})).toBeNull();
   expect(screen.getByText(/Registry record/)).toHaveAttribute('href','https://registry.modelcontextprotocol.io/v0.1/servers/org.example%2Fsafe/versions/2');
-  expect(screen.queryByText(/untrusted/)).toBeNull();
   fireEvent.click(screen.getByText('Next page'));
+  expect(fetchPage).toHaveBeenLastCalledWith(expect.stringContaining('cursor=opaque%26cursor%2F%2B%3D'), expect.any(Object));
   expect(await screen.findByRole('alert')).toHaveTextContent('Registry search failed');
   expect(screen.getByText('org.example/safe')).toBeVisible();
 });
@@ -413,6 +484,8 @@ test('tool matches isolate task instructions and distinguish authenticated tools
     { kind: 'mcp', id: 'firecrawl', name: 'Firecrawl', public_mcp: 'https://mcp.firecrawl.dev/v2/mcp',
       tools: ['firecrawl_scrape', 'firecrawl_parse'], tool_matches: [match, { name: 'unknown' }] },
     { kind: 'mcp', id: 'gsc', name: 'Search Console', tools: ['list_sites'], tool_matches: [privateTool] },
+    { kind: 'mcp', id: 'firecrawl-oauth', name: 'Firecrawl account', trust: 'built_in',
+      tools: ['search', 'delete'], agent_tools: ['search'], tool_matches: [{name:'search',purpose:'Query'}, {name:'delete',purpose:'Remove'}] },
     { kind: 'openapi', id: 'unreviewed', name: 'Listing', tools: ['fake'], tool_matches: [{ name: 'fake', purpose: 'Untrusted guide' }] },
   ] } : [] }));
   await act(async () => { render(<App />); });
@@ -420,10 +493,15 @@ test('tool matches isolate task instructions and distinguish authenticated tools
   fireEvent.change(screen.getByLabelText('Show'), { target: { value: 'tool:*' } });
   fireEvent.change(screen.getByLabelText('Find integrations'), { target: { value: 'markdown' } });
   expect(await screen.findByText(match.purpose)).toBeVisible();
-  expect(axios.get).toHaveBeenLastCalledWith('/api/integrations', expect.objectContaining({ params: { q: 'tool:* markdown' } }));
+  expect(axios.get).toHaveBeenLastCalledWith('/api/integrations', expect.objectContaining({ params: expect.objectContaining({ q: 'tool:* markdown', limit: 100, offset: 0 }) }));
   expect(screen.getByText('integration-hub status --connector firecrawl --tool firecrawl_scrape')).toBeVisible();
   expect(screen.getByText(privateTool.purpose)).toBeVisible();
-  expect(screen.getByText(/authenticated MCP client/)).toBeVisible();
+  fireEvent.click(screen.getByText('Account access · 1 of 2 tools enabled'));
+  expect(screen.getByText('integration-hub mcp login firecrawl-oauth')).toBeVisible();
+  expect(screen.getByText('integration-hub mcp call firecrawl-oauth search < arguments.json')).toBeVisible();
+  expect(screen.getByText('Discovery only')).toBeVisible();
+  expect(screen.queryByText(/mcp call firecrawl-oauth delete/)).toBeNull();
+  expect(screen.getAllByText(/authenticated MCP client/)).toHaveLength(2);
   fireEvent.click(screen.getByText('Use matching tools (1)'));
   expect(screen.getByText('integration-hub mcp call firecrawl firecrawl_scrape < arguments.json')).toBeVisible();
   expect(screen.queryByText(/Untrusted guide|firecrawl_parse|mcp call gsc|--tool unknown/)).toBeNull();
@@ -458,11 +536,12 @@ test('model rates preserve unknown, zero and stale prices while filtering change
 
 test('directory checks load on demand, preserve failure context and retry locally', async () => {
   const saved = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue({ data: {
-    expected: 1, sources: [{ name: 'Directory', source: 'https://example.com', status: 'failed',
-      comparison: 'changed', fetched_at: '2026-12-10', observed: { entries: 5, sha256: 'new' },
-      bundled: { entries: 4, sha256: 'old' } }],
+    expected: 1, sources: [{ name: 'Directory', source: 'https://github.com/example/apis/blob/revision/providers.json',
+      terms: 'https://creativecommons.org/licenses/by/4.0/', url: 'https://raw.githubusercontent.com/example/apis/main/providers.json',
+      status: 'failed', stale: true, failure_code: 'rate_limited', comparison: 'changed', fetched_at: '2026-12-10',
+      observed: { entries: 5, sha256: 'b'.repeat(64) }, bundled: { entries: 4, sha256: 'a'.repeat(64) } }],
   } });
-  axios.get.mockImplementation(url => url === '/api/integration-sources' ? saved() : { data: [] });
+  axios.get.mockImplementation(url => url.endsWith('/integration-sources') ? saved() : { data: { results: [] } });
   await act(async () => { render(<App />); });
   fireEvent.click(screen.getByText('Integrations'));
   expect(saved).not.toHaveBeenCalled();
@@ -471,9 +550,10 @@ test('directory checks load on demand, preserve failure context and retry locall
   fireEvent.click(screen.getByText('Reload saved checks'));
   expect(await screen.findByText(/Source changed/)).toBeVisible();
   expect(screen.getByText(/Check failed/)).toBeVisible();
+  expect(screen.getByText(/rate limited this check/i)).toBeVisible();
   fireEvent.click(screen.getByText('Compare SHA-256 fingerprints'));
-  expect(screen.getByText('new')).toBeVisible();
-  expect(screen.getByText('old')).toBeVisible();
+  expect(screen.getByText('b'.repeat(64))).toBeVisible();
+  expect(screen.getByText('a'.repeat(64))).toBeVisible();
   expect(saved).toHaveBeenCalledTimes(2);
 });
 
@@ -490,12 +570,12 @@ test('reported signup and warning filters combine locally and clear when changin
   fireEvent.click(screen.getByLabelText('OpenAI-compatible'));
   expect(await screen.findByText('No matching integrations.')).toBeVisible();
   expect(axios.get).toHaveBeenLastCalledWith('/api/integrations', expect.objectContaining({
-    params: { q: 'source:community offer:renewable warning:logs-prompts card:no phone:no compatible:openai' },
+    params: expect.objectContaining({ q: 'source:community offer:renewable warning:logs-prompts card:no phone:no compatible:openai', limit: 100, offset: 0 }),
   }));
   fireEvent.change(show, { target: { value: 'source:mcp' } });
   expect(screen.queryByLabelText('Offer')).toBeNull();
   expect(await screen.findByText('No matching integrations.')).toBeVisible();
-  expect(axios.get).toHaveBeenLastCalledWith('/api/integrations', expect.objectContaining({ params: { q: 'source:mcp' } }));
+  expect(axios.get).toHaveBeenLastCalledWith('/api/integrations', expect.objectContaining({ params: expect.objectContaining({ q: 'source:mcp', limit: 100, offset: 0 }) }));
   fireEvent.change(show, { target: { value: 'source:community' } });
   expect(screen.getByLabelText('No card required')).not.toBeChecked();
 });

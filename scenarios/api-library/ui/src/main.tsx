@@ -1,7 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child';
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 import App from './App.jsx';
+import './global.css';
+import { onProfilerRender } from './lib/profiler';
+
+// INTEROP-CRITICAL: initialize the host-frame bridge and spatial navigation before mounting React.
 
 declare global {
   interface Window {
@@ -23,6 +28,10 @@ if (typeof window !== 'undefined' && window.parent !== window && !window.__apiLi
   window.__apiLibraryBridgeInitialized = true;
 }
 
+if (typeof window !== 'undefined') {
+  initSpatialNav();
+}
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Required #root element is missing');
@@ -30,6 +39,8 @@ if (!rootElement) {
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <App />
+    <React.Profiler id="App" onRender={onProfilerRender}>
+      <App />
+    </React.Profiler>
   </React.StrictMode>
 );

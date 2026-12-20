@@ -12,6 +12,7 @@ func scholarlyIndexes() []entry {
 		index("delphi", "Delphi", "papers", "Mathematical literature, proof registries and open problems", "https://delphi.science/api/v1"),
 		index("crossref", "Crossref", "papers", "Bibliographic search and DOI metadata", "https://www.crossref.org/documentation/retrieve-metadata/rest-api/"),
 		index("datacite", "DataCite", "papers", "Research outputs and DOI metadata", "https://support.datacite.org/docs/api"),
+		index("europepmc", "Europe PMC", "papers", "Biomedical publications, abstracts and DOI lookup", "https://dev.europepmc.org/RestfulWebService"),
 		index("theoremsearch", "TheoremSearch", "lemmas", "Theorem statements and formal proofs", "https://www.theoremsearch.com/docs"),
 		index("matlas", "Matlas", "lemmas", "Mathematical theorem and lemma statements", "https://matlas.ai/docs"),
 	}

@@ -30,6 +30,15 @@
           "headers": {"Content-Type": "application/json"}
         }
       },
+      "status_endpoint": {
+        "http_json": {
+          "scenario_id": "api-library",
+          "path": "/api/v1/search-status",
+          "method": "HTTP_METHOD_GET"
+        }
+      },
+      "index_timestamp_field": "last_indexed_at",
+      "freshness_budget": "48h",
       "result_mapping": {
         "results_path": "integrations.results",
         "id_field": "catalog_id",

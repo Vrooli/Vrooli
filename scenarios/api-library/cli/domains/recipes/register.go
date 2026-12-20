@@ -49,9 +49,9 @@ func runGet(core *cliapp.ScenarioApp, args []string) error {
 	results := []string{
 		fmt.Sprintf("ID: %s", recipe.ID),
 		fmt.Sprintf("Name: %s", recipe.Name),
-		fmt.Sprintf("API: %s", orDash(recipe.APIID)),
-		fmt.Sprintf("Use case: %s", orDash(recipe.UseCase)),
-		fmt.Sprintf("Difficulty: %s", orDash(recipe.DifficultyLevel)),
+		fmt.Sprintf("API: %s", support.OrDash(recipe.APIID)),
+		fmt.Sprintf("Use case: %s", support.OrDash(recipe.UseCase)),
+		fmt.Sprintf("Difficulty: %s", support.OrDash(recipe.DifficultyLevel)),
 		fmt.Sprintf("Estimated time: %d minutes", recipe.EstimatedTimeMinutes),
 		fmt.Sprintf("Success rate: %.1f%%", recipe.SuccessRate*100),
 		fmt.Sprintf("Rating: %.2f (%d ratings)", recipe.Rating, recipe.RatingCount),
@@ -166,15 +166,7 @@ func recipeRows(list []support.Recipe) []string {
 	rows := make([]string, 0, len(list))
 	for _, r := range list {
 		rows = append(rows, fmt.Sprintf("%s (%s) | difficulty=%s | success=%.1f%% | rating=%.2f | used=%d",
-			r.Name, support.ShortID(r.ID), orDash(r.DifficultyLevel), r.SuccessRate*100, r.Rating, r.TimesUsed))
+			r.Name, support.ShortID(r.ID), support.OrDash(r.DifficultyLevel), r.SuccessRate*100, r.Rating, r.TimesUsed))
 	}
 	return rows
-}
-
-func orDash(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "-"
-	}
-	return value
 }

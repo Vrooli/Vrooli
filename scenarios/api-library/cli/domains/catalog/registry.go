@@ -7,29 +7,32 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
 	"api-library/cli/internal/support"
 	"github.com/vrooli/cli-core/cliutil"
+	mcpregistry "github.com/vrooli/mcp-registry"
 )
 
-const registryURL = "https://registry.modelcontextprotocol.io/v0.1/servers"
-const maxPageBytes = 2 << 20
-
-var (
-	registryName    = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.-]*/[a-zA-Z0-9_][a-zA-Z0-9._-]*$`)
-	registryVersion = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.+_-]{0,127}$`)
-	registryCursor  = regexp.MustCompile(`^[A-Za-z0-9_./:+%=-]{1,512}$`)
+const (
+	registryURL  = mcpregistry.Endpoint
+	maxPageBytes = 2 << 20
 )
 
 type registryListing struct {
-	Name     string `json:"name"`
-	Version  string `json:"version"`
-	Hosted   bool   `json:"hosted"`
-	Packaged bool   `json:"packaged"`
-	Record   string `json:"record"`
+	Name        string `json:"name"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	Website     string `json:"website,omitempty"`
+	Version     string `json:"version"`
+	PublishedAt string `json:"published_at,omitempty"`
+	UpdatedAt   string `json:"updated_at,omitempty"`
+	Status      string `json:"registry_status"`
+	Latest      bool   `json:"latest"`
+	Hosted      bool   `json:"hosted"`
+	Packaged    bool   `json:"packaged"`
+	Record      string `json:"record"`
 }
 type registryPage struct {
 	Source  string            `json:"source"`
@@ -41,85 +44,111 @@ type registryPage struct {
 // Do not forward the local scenario's headers or present publisher-supplied
 // commands, URLs, prompts or installation instructions as trusted actions.
 func runRegistry(args []string, out io.Writer, transport http.RoundTripper) error {
-	fs := support.NewFlagSet("catalog registry")
-	limit := fs.Int("limit", 20, "Maximum listings per page")
-	cursor := fs.String("cursor", "", "Registry page cursor")
-	asJSON := cliutil.JSONFlag(fs)
-	if err := support.ParseFlags(fs, args); err != nil {
+	term, limit, cursor, asJSON, err := parseRegistryArgs(args)
+	if err != nil {
 		return err
 	}
-	term := strings.TrimSpace(strings.Join(fs.Args(), " "))
-	if term == "" || len(term) > 256 || *limit < 1 || *limit > 20 || (*cursor != "" && !registryCursor.MatchString(*cursor)) {
-		return errors.New("provide a public search term up to 256 bytes, a limit of 1–20 and an optional registry cursor")
+	params := url.Values{"search": {term}, "limit": {fmt.Sprint(limit)}, "version": {"latest"}}
+	if cursor != "" {
+		params.Set("cursor", cursor)
 	}
-	params := url.Values{"search": {term}, "limit": {fmt.Sprint(*limit)}, "version": {"latest"}}
-	if *cursor != "" {
-		params.Set("cursor", *cursor)
+	raw, err := fetchRegistryPage(params, transport)
+	if err != nil {
+		return err
 	}
+	page, err := decodeRegistry(raw, cursor, limit)
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		return json.NewEncoder(out).Encode(page)
+	}
+	return printRegistryPage(out, page)
+}
+
+func parseRegistryArgs(args []string) (term string, limit int, cursor string, asJSON bool, err error) {
+	fs := support.NewFlagSet("catalog registry")
+	limitFlag := fs.Int("limit", 20, "Maximum listings per page")
+	cursorFlag := fs.String("cursor", "", "Registry page cursor")
+	jsonFlag := cliutil.JSONFlag(fs)
+	if err = support.ParseFlags(fs, args); err != nil {
+		return "", 0, "", false, err
+	}
+	term = strings.TrimSpace(strings.Join(fs.Args(), " "))
+	if err = mcpregistry.ValidateSearchQuery(term); err != nil {
+		return "", 0, "", false, fmt.Errorf("provide a public search term: %w", err)
+	}
+	if *limitFlag < 1 || *limitFlag > 20 {
+		return "", 0, "", false, errors.New("provide a page limit from 1 to 20")
+	}
+	if err = mcpregistry.ValidateCursor(*cursorFlag); err != nil {
+		return "", 0, "", false, err
+	}
+	return term, *limitFlag, *cursorFlag, *jsonFlag, nil
+}
+
+func fetchRegistryPage(params url.Values, transport http.RoundTripper) ([]byte, error) {
 	client := &http.Client{Timeout: 10 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Get(registryURL + "?" + params.Encode())
 	if err != nil {
-		return errors.New("public MCP Registry unreachable")
+		return nil, errors.New("public MCP Registry unreachable")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("public MCP Registry returned HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("public MCP Registry returned HTTP %d", resp.StatusCode)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes+1))
 	if err != nil || len(raw) > maxPageBytes {
-		return errors.New("public MCP Registry page unreadable or over 2 MiB")
+		return nil, errors.New("public MCP Registry page unreadable or over 2 MiB")
 	}
-	page, err := decodeRegistry(raw, *cursor, *limit)
-	if err != nil {
-		return err
-	}
-	if *asJSON {
-		return json.NewEncoder(out).Encode(page)
-	}
-	fmt.Fprintf(out, "Public MCP Registry · unreviewed · %s\nVerify publishers and permissions before use.\n", page.Source)
+	return raw, nil
+}
+
+func printRegistryPage(out io.Writer, page registryPage) error {
+	fmt.Fprintf(out, "Public MCP Registry · unreviewed · %s\nSource: https://github.com/modelcontextprotocol/registry · metadata CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/ · terms: https://github.com/modelcontextprotocol/registry/blob/main/docs/terms.md\nVerify publishers and permissions before use; Registry status does not imply endorsement or safety.\n", page.Source)
 	if len(page.Results) == 0 {
 		fmt.Fprintln(out, "No active listings on this page.")
 	}
 	for _, r := range page.Results {
-		fmt.Fprintf(out, "%s @ %s · hosted=%t · package=%t\n  %s\n", r.Name, r.Version, r.Hosted, r.Packaged, r.Record)
+		fmt.Fprintf(out, "%s @ %s · registry=%s/latest=%t · hosted=%t · package=%t\n", r.Name, r.Version, r.Status, r.Latest, r.Hosted, r.Packaged)
+		if r.Title != "" {
+			fmt.Fprintf(out, "  %s\n", r.Title)
+		}
+		if r.Description != "" {
+			fmt.Fprintf(out, "  %s\n", r.Description)
+		}
+		if r.Website != "" {
+			fmt.Fprintf(out, "  Project: %s\n", r.Website)
+		}
+		if r.PublishedAt != "" || r.UpdatedAt != "" {
+			fmt.Fprintf(out, "  Published: %s · Updated: %s\n", r.PublishedAt, r.UpdatedAt)
+		}
+		fmt.Fprintf(out, "  Registry record: %s\n", r.Record)
 	}
 	if page.Next != "" {
-		fmt.Fprintf(out, "Next page · repeat with --cursor %s\n", page.Next)
+		fmt.Fprintf(out, "Next page · repeat with --cursor %s\n", shellQuote(page.Next))
 	}
 	return nil
 }
 
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
+}
+
 func decodeRegistry(raw []byte, cursor string, limit int) (registryPage, error) {
-	var data struct {
-		Metadata struct{ NextCursor string }
-		Servers  []struct {
-			Server struct {
-				Name, Version     string
-				Remotes, Packages []json.RawMessage
-			}
-			Meta struct {
-				Official struct {
-					Status   string
-					IsLatest *bool
-				} `json:"io.modelcontextprotocol.registry/official"`
-			} `json:"_meta"`
-		}
-	}
 	page := registryPage{Source: registryURL, Trust: "unreviewed", Results: []registryListing{}}
-	if json.Unmarshal(raw, &data) != nil || data.Servers == nil || len(data.Servers) > limit {
-		return page, errors.New("invalid public MCP Registry page")
+	data, err := mcpregistry.ParsePage(raw, cursor, limit)
+	if err != nil {
+		return page, err
 	}
-	seen := map[string]bool{}
-	for _, row := range data.Servers {
-		s, meta := row.Server, row.Meta.Official
-		if meta.Status != "active" || meta.IsLatest != nil && !*meta.IsLatest || len(s.Name) > 255 || !registryName.MatchString(s.Name) || !registryVersion.MatchString(s.Version) || seen[s.Name] {
-			continue
-		}
-		seen[s.Name] = true
-		page.Results = append(page.Results, registryListing{Name: s.Name, Version: s.Version, Hosted: len(s.Remotes) > 0, Packaged: len(s.Packages) > 0, Record: registryURL + "/" + url.PathEscape(s.Name) + "/versions/" + url.PathEscape(s.Version)})
+	for _, listing := range data.Results {
+		page.Results = append(page.Results, registryListing{
+			Name: listing.Name, Title: listing.Title, Description: listing.Description, Website: listing.Website,
+			Version: listing.Version, PublishedAt: listing.PublishedAt, UpdatedAt: listing.UpdatedAt,
+			Status: listing.Status, Latest: listing.Latest, Hosted: listing.Hosted, Packaged: listing.Packaged,
+			Record: listing.RecordURL,
+		})
 	}
-	if next := data.Metadata.NextCursor; next != cursor && registryCursor.MatchString(next) {
-		page.Next = next
-	}
+	page.Next = data.NextCursor
 	return page, nil
 }

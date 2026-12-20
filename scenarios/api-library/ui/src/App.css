@@ -1,15 +1,15 @@
 :root {
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
+  --color-primary: var(--brand-primary, #2563eb);
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 82%, black);
   --color-muted-foreground: #64748b;
   --color-success: #10b981;
   --color-warning: #f59e0b;
   --color-danger: #ef4444;
   --color-info: #3b82f6;
-  --color-surface: #ffffff;
-  --color-background: #f8fafc;
+  --color-surface: var(--brand-surface, #ffffff);
+  --color-background: var(--brand-background, #f8fafc);
   --color-border: #e2e8f0;
-  --color-foreground: #1e293b;
+  --color-foreground: var(--brand-text, #1e293b);
   --elev-subtle: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --elev-overlay: 0 4px 6px -1px rgb(0 0 0 / 0.1);
   --elev-modal: 0 10px 15px -3px rgb(0 0 0 / 0.1);
@@ -20,17 +20,27 @@
   box-sizing: border-box;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 body {
   background: var(--color-background);
   color: var(--color-foreground);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 .app {
-  min-height: 100vh;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -115,6 +125,13 @@ body {
   margin: 0 auto;
   padding: 2rem;
   width: 100%;
+}
+
+.page-heading {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  color: var(--color-foreground);
 }
 
 /* Search Section */

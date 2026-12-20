@@ -6,6 +6,7 @@ import sys
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
+from snapshot_manifest import record_snapshot
 
 revision, source = sys.argv[1:]
 if not re.fullmatch('[a-f0-9]{40}', revision):
@@ -41,3 +42,4 @@ if not rows:
     raise ValueError('empty source')
 snapshot = dict(revision=revision, sha256=hashlib.sha256(raw).hexdigest(), providers=rows)
 Path(__file__).with_name('community.json').write_text(json.dumps(snapshot, indent=2) + '\n')
+record_snapshot(Path(__file__).with_name('community.json'))

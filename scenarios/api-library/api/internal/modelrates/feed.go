@@ -30,6 +30,15 @@ type Rate struct {
 }
 type Rates map[string]Rate
 
+type feedModel struct {
+	ID      string `json:"id"`
+	Pricing struct {
+		Prompt     string            `json:"prompt"`
+		Completion string            `json:"completion"`
+		Overrides  []json.RawMessage `json:"overrides"`
+	} `json:"pricing"`
+}
+
 func perMillion(raw string) (string, error) {
 	if raw == "-1" {
 		return "", nil
@@ -47,32 +56,32 @@ func perMillion(raw string) (string, error) {
 
 func decode(raw []byte) (Rates, error) {
 	var data struct {
-		Data []struct {
-			ID      string `json:"id"`
-			Pricing struct {
-				Prompt     string            `json:"prompt"`
-				Completion string            `json:"completion"`
-				Overrides  []json.RawMessage `json:"overrides"`
-			} `json:"pricing"`
-		} `json:"data"`
+		Data []feedModel `json:"data"`
 	}
 	if len(raw) > maxBytes || json.Unmarshal(raw, &data) != nil || len(data.Data) == 0 || len(data.Data) > 10000 {
 		return nil, invalid
 	}
 	result := make(Rates, len(data.Data))
 	for _, model := range data.Data {
-		if _, dup := result[model.ID]; dup || len(model.ID) > 256 || !modelID.MatchString(model.ID) {
-			return nil, invalid
-		}
-		input, err := perMillion(model.Pricing.Prompt)
-		if err != nil {
+		if err := addModelRate(result, model); err != nil {
 			return nil, err
 		}
-		output, err := perMillion(model.Pricing.Completion)
-		if err != nil {
-			return nil, err
-		}
-		result[model.ID] = Rate{Input: input, Output: output, Conditional: len(model.Pricing.Overrides) > 0}
 	}
 	return result, nil
+}
+
+func addModelRate(rates Rates, model feedModel) error {
+	if _, dup := rates[model.ID]; dup || len(model.ID) > 256 || !modelID.MatchString(model.ID) {
+		return invalid
+	}
+	input, err := perMillion(model.Pricing.Prompt)
+	if err != nil {
+		return err
+	}
+	output, err := perMillion(model.Pricing.Completion)
+	if err != nil {
+		return err
+	}
+	rates[model.ID] = Rate{Input: input, Output: output, Conditional: len(model.Pricing.Overrides) > 0}
+	return nil
 }

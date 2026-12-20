@@ -1,12 +1,12 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -14,9 +14,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
-	"github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
+	"github.com/vrooli/api-core/database"
 	schema "github.com/vrooli/scenarios/api-library/api/internal/api"
+	postgres "github.com/vrooli/scenarios/api-library/api/internal/postgres"
+	dbtestutil "github.com/vrooli/scenarios/api-library/api/internal/testutil"
 )
 
 // setupTestLogger initializes the global logger for testing
@@ -37,45 +39,7 @@ type TestEnvironment struct {
 // Each test pool uses a new schema on every connection. Do not inherit
 // the scenario's live POSTGRES_* settings or include public on search_path.
 func setupTestDB(t testing.TB) *sql.DB {
-	t.Helper()
-	raw := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
-	if raw == "" {
-		t.Skip("set TEST_DATABASE_URL to run isolated PostgreSQL tests")
-	}
-	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
-		t.Fatal("invalid TEST_DATABASE_URL")
-	}
-	name := "api_library_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	q := u.Query()
-	q.Set("search_path", name)
-	u.RawQuery = q.Encode()
-	pool, err := sql.Open("postgres", u.String())
-	if err != nil {
-		t.Fatal("open test database")
-	}
-	pool.SetMaxOpenConns(8)
-	t.Cleanup(func() { pool.Close() })
-	quoted := pq.QuoteIdentifier(name)
-	if _, err = pool.Exec("CREATE SCHEMA " + quoted); err != nil {
-		t.Fatalf("create isolated test schema: %v", err)
-	}
-	t.Cleanup(func() {
-		if _, err := pool.Exec("DROP SCHEMA " + quoted + " CASCADE"); err != nil {
-			t.Errorf("remove isolated test schema: %v", err)
-		}
-	})
-	var current string
-	if err := pool.QueryRow("SELECT current_schema()").Scan(&current); err != nil || current != name {
-		t.Fatal("test schema isolation failed")
-	}
-	// PostgreSQL's built-in v4 UUID function avoids installing extensions.
-	ddl := strings.ReplaceAll(schema.Schema(), `CREATE EXTENSION IF NOT EXISTS "uuid-ossp";`, "")
-	ddl = strings.ReplaceAll(ddl, "uuid_generate_v4()", "gen_random_uuid()")
-	if _, err = pool.Exec(ddl); err != nil {
-		t.Fatalf("initialize isolated test schema: %v", err)
-	}
-	return pool
+	return dbtestutil.OpenPostgresTestDB(t, schema.Schema())
 }
 
 func setupTestEnvironment(t testing.TB) *TestEnvironment {
@@ -83,7 +47,7 @@ func setupTestEnvironment(t testing.TB) *TestEnvironment {
 	pool := setupTestDB(t)
 	prevDB, prevLimiter := db, rateLimiter
 	prevRedis, prevCache := redisClient, cacheEnabled
-	db, rateLimiter = pool, &RateLimiter{clients: make(map[string]*ClientRateInfo)}
+	db, rateLimiter = database.NewFromPrimary(pool), &RateLimiter{clients: make(map[string]*ClientRateInfo)}
 	redisClient, cacheEnabled = nil, false
 	t.Cleanup(func() {
 		db, rateLimiter = prevDB, prevLimiter
@@ -102,7 +66,10 @@ type TestAPI struct {
 }
 
 // setupTestAPI creates a test API with sample data
-func setupTestAPI(t testing.TB, db *sql.DB, name string) *TestAPI {
+func setupTestAPI(t testing.TB, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, name string,
+) *TestAPI {
 	api := &API{
 		ID:               uuid.New().String(),
 		Name:             name,
@@ -122,12 +89,12 @@ func setupTestAPI(t testing.TB, db *sql.DB, name string) *TestAPI {
 
 	// Insert into database if provided
 	if db != nil {
-		_, err := db.Exec(`
+		_, err := db.ExecContext(context.Background(), `
 			INSERT INTO apis (id, name, provider, description, base_url, documentation_url,
 				category, status, auth_type, tags, capabilities, version, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
 			api.ID, api.Name, api.Provider, api.Description, api.BaseURL, api.DocumentationURL,
-			api.Category, api.Status, api.AuthType, pq.Array(api.Tags), pq.Array(api.Capabilities),
+			api.Category, api.Status, api.AuthType, postgres.Array(api.Tags), postgres.Array(api.Capabilities),
 			api.Version, api.CreatedAt, api.UpdatedAt)
 		if err != nil {
 			t.Fatalf("Failed to insert test API: %v", err)
@@ -138,7 +105,7 @@ func setupTestAPI(t testing.TB, db *sql.DB, name string) *TestAPI {
 		API: api,
 		Cleanup: func() {
 			if db != nil {
-				db.Exec("DELETE FROM apis WHERE id = $1", api.ID)
+				_, _ = db.ExecContext(context.Background(), "DELETE FROM apis WHERE id = $1", api.ID)
 			}
 		},
 	}

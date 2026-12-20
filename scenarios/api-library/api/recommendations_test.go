@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"net/http"
@@ -117,7 +118,7 @@ func TestIntegrationEvidenceRoutes(t *testing.T) {
 		`INSERT INTO integration_snippets(api_id,title,language,code,snippet_type,official) VALUES ($1,'Official','go','example','basic_request',true),($1,'Other','python','other','basic_request',false)`,
 		`INSERT INTO api_credentials(api_id,environment,is_configured) VALUES ($1,'production',true)`,
 	} {
-		if _, err := db.Exec(q, id); err != nil {
+		if _, err := db.ExecContext(context.Background(), q, id); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -4,6 +4,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from snapshot_manifest import record_snapshot
 
 raw = Path(sys.argv[1]).read_bytes()
 records = []
@@ -31,3 +32,4 @@ with path.open('w') as output:
     output.write('{"sha256": "' + digest + '", "providers": [\n')
     output.write(',\n'.join(json.dumps(row) for row in records))
     output.write('\n]}\n')
+record_snapshot(path)

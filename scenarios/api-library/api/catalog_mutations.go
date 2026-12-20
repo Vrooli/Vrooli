@@ -11,7 +11,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
-	"github.com/lib/pq"
+	postgres "github.com/vrooli/scenarios/api-library/api/internal/postgres"
+	"github.com/vrooli/scenarios/api-library/api/internal/repository"
 )
 
 func catalogID(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -24,16 +25,16 @@ func catalogID(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 func mutationResult(w http.ResponseWriter, err error) bool {
-	var pg *pq.Error
+	var pg postgres.SQLStateError
 	switch {
 	case err == nil:
 		invalidateSearchCache()
 		return true
 	case errors.Is(err, sql.ErrNoRows):
 		catalogError(w, 404, "API not found")
-	case errors.As(err, &pg) && pg.Code == "23505":
+	case errors.As(err, &pg) && pg.SQLState() == "23505":
 		catalogError(w, 409, "API already exists")
-	case errors.As(err, &pg) && (pg.Code.Class() == "23" || pg.Code.Class() == "22"):
+	case errors.As(err, &pg) && (strings.HasPrefix(pg.SQLState(), "23") || strings.HasPrefix(pg.SQLState(), "22")):
 		catalogError(w, 400, "invalid API fields")
 	default:
 		catalogError(w, 500, "failed to save API changes")
@@ -74,13 +75,11 @@ func updateAPIHandler(w http.ResponseWriter, r *http.Request) {
 		catalogError(w, 400, "no editable API fields")
 		return
 	}
-	const query = `UPDATE apis SET
- name=COALESCE($2,name), provider=COALESCE($3,provider), description=COALESCE($4,description),
- base_url=COALESCE($5,base_url), documentation_url=COALESCE($6,documentation_url),
- pricing_url=COALESCE($7,pricing_url),category=COALESCE($8,category),status=COALESCE($9,status),
- auth_type=COALESCE($10,auth_type),tags=COALESCE($11,tags),capabilities=COALESCE($12,capabilities),
- source_url=COALESCE($13,source_url),updated_at=NOW() WHERE id=$1 RETURNING id`
-	err := db.QueryRowContext(r.Context(), query, id, api.Name, api.Provider, api.Description, api.BaseURL, api.DocumentationURL, api.PricingURL, api.Category, api.Status, api.AuthType, pq.Array(api.Tags), pq.Array(api.Capabilities), api.SourceURL).Scan(&id)
+	err := repository.New(db).UpdateAPI(r.Context(), id, repository.UpdateAPIFields{
+		Name: api.Name, Provider: api.Provider, Description: api.Description, BaseURL: api.BaseURL,
+		DocumentationURL: api.DocumentationURL, PricingURL: api.PricingURL, Category: api.Category,
+		Status: api.Status, AuthType: api.AuthType, Tags: api.Tags, Capabilities: api.Capabilities, SourceURL: api.SourceURL,
+	})
 	if mutationResult(w, err) {
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -91,7 +90,7 @@ func deleteAPIHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := db.QueryRowContext(r.Context(), "DELETE FROM apis WHERE id=$1 RETURNING id", id).Scan(&id)
+	err := repository.New(db).DeleteAPI(r.Context(), id)
 	if mutationResult(w, err) {
 		w.WriteHeader(http.StatusNoContent)
 	}

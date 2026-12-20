@@ -43,6 +43,13 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "Search behavior, source attribution and trust boundaries are covered; the federated integration search corpus is exercised separately by Search Hub."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/discovery/repository_search_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Explicit GitHub repository discovery is bounded, attributed and kept unreviewed and non-executable."
         }
       ]
     },
@@ -157,6 +164,7 @@
       "status": "complete",
       "prd_ref": "OT-P0-008",
       "category": "ui",
+      "domain": "presentation",
       "description": "Provide a web UI for browsing, searching, editing, and monitoring APIs.",
       "tags": [
         "ui",
@@ -169,6 +177,13 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "Operator UI integration browsing and catalog behavior are covered by UI tests."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/RepositorySearch.test.jsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Repository discovery requires explicit submit and displays provenance, trust, licensing and rate-limit state."
         }
       ]
     },

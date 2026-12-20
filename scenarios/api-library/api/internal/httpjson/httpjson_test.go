@@ -2,8 +2,10 @@ package httpjson
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -18,6 +20,15 @@ func TestEncodeWritesJSON(t *testing.T) {
 	Encode(&response, map[string]string{"status": "ready"})
 	if got, want := response.String(), "{\"status\":\"ready\"}\n"; got != want {
 		t.Fatalf("Encode() = %q, want %q", got, want)
+	}
+}
+
+func TestErrorWritesJSONEnvelopeAndStatus(t *testing.T) {
+	response := httptest.NewRecorder()
+	Error(response, 422, "invalid source")
+	var body map[string]string
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || response.Code != 422 || response.Header().Get("Content-Type") != "application/json" || body["error"] != "invalid source" {
+		t.Fatalf("unexpected JSON error response: status=%d headers=%v body=%s err=%v", response.Code, response.Header(), response.Body.String(), err)
 	}
 }
 

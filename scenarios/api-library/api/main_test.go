@@ -32,20 +32,7 @@ func (r *researchAssistantResolverFixture) ResolveScenarioURLDefault(_ context.C
 }
 
 func TestMain(m *testing.M) {
-	// Setup test environment
-	os.Setenv("POSTGRES_HOST", "localhost")
-	os.Setenv("POSTGRES_PORT", "5432")
-	os.Setenv("POSTGRES_DB", "test_api_library")
-	os.Setenv("POSTGRES_USER", "test")
-	os.Setenv("POSTGRES_PASSWORD", "test")
-	os.Setenv("QDRANT_HOST", "localhost")
-	os.Setenv("QDRANT_PORT", "6333")
-
-	// Run tests
-	code := m.Run()
-
-	// Cleanup
-	os.Exit(code)
+	os.Exit(m.Run())
 }
 
 func TestHealthHandler(t *testing.T) {

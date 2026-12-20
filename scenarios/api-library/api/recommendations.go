@@ -9,16 +9,8 @@ import (
 	"time"
 
 	"github.com/vrooli/scenarios/api-library/api/internal/httpjson"
+	"github.com/vrooli/scenarios/api-library/api/internal/repository"
 )
-
-// A monthly fee is not a per-request rate. Preserve NULL when no known
-// marginal price exists, even if a tier has other pricing components.
-const requestPrices = ` LEFT JOIN (
- SELECT api_id, MIN(price_per_request) AS min_price
- FROM pricing_tiers WHERE price_per_request >= 0 GROUP BY api_id
- ) p ON a.id = p.api_id `
-
-const validUsage = "action='use' AND requests>0 AND errors BETWEEN 0 AND requests"
 
 func validPrice(v float64) bool { return v >= 0 && !math.IsInf(v, 0) }
 
@@ -77,40 +69,17 @@ func recommendationsHandler(now func() time.Time) http.HandlerFunc {
 			}
 			maxPrice = &v
 		}
-		// Aggregate before joining so multiple price tiers cannot duplicate usage.
-		const query = `SELECT a.id,a.name,a.provider,COALESCE(a.description,''),COALESCE(a.category,''),
- COALESCE(u.requests,0),COALESCE(u.errors,0),p.min_price
- FROM apis a ` + requestPrices + `
- LEFT JOIN (
- SELECT api_id, SUM(requests) AS requests, SUM(errors) AS errors
- FROM api_usage_logs WHERE ` + validUsage + `
- GROUP BY api_id
- ) u ON a.id=u.api_id
- WHERE a.status='active'
- AND ($1='' OR a.name ILIKE '%'||$1||'%' OR a.description ILIKE '%'||$1||'%' OR a.category ILIKE '%'||$1||'%' OR EXISTS (SELECT FROM unnest(a.capabilities) cap WHERE cap ILIKE '%'||$1||'%'))
- AND ($2::numeric IS NULL OR p.min_price <= $2)
- ORDER BY u.requests DESC NULLS LAST, u.errors::numeric/NULLIF(u.requests,0) ASC NULLS LAST, a.name
- LIMIT 10`
 		fail := func() { catalogError(w, 500, "Failed to generate recommendations") }
-		rows, err := db.QueryContext(r.Context(), query, capability, maxPrice)
+		rows, err := repository.New(db).Recommendations(r.Context(), capability, maxPrice)
 		if err != nil {
 			fail()
 			return
 		}
-		defer rows.Close()
 		recommendations := []recommendation{}
-		for rows.Next() {
-			var rec recommendation
-			if err := rows.Scan(&rec.ID, &rec.Name, &rec.Provider, &rec.Description, &rec.Category, &rec.Requests, &rec.Errors, &rec.Price); err != nil {
-				fail()
-				return
-			}
+		for _, row := range rows {
+			rec := recommendation{ID: row.ID, Name: row.Name, Provider: row.Provider, Description: row.Description, Category: row.Category, Requests: row.Requests, Errors: row.Errors, Price: row.Price}
 			rec.summarize()
 			recommendations = append(recommendations, rec)
-		}
-		if rows.Err() != nil {
-			fail()
-			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		httpjson.Encode(w, map[string]any{"recommendations": recommendations, "criteria": map[string]string{"capability": capability, "max_price": values.Get("max_price")}, "generated_at": now()})

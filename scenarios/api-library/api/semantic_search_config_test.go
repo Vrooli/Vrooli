@@ -46,7 +46,7 @@ func TestSemanticSearchClientFallsBackAndDefaultsConfiguration(t *testing.T) {
 		if client == nil || client.QdrantURL != "http://localhost:6333" {
 			t.Fatalf("client = %#v, want resource port fallback", client)
 		}
-		if client.QdrantCollection != "api_embeddings" || client.OllamaRole != "embedding.default" {
+		if client.QdrantCollection != "api-library_embeddings" || client.OllamaRole != "embedding.default" {
 			t.Errorf("defaults = collection %q, role %q", client.QdrantCollection, client.OllamaRole)
 		}
 	})

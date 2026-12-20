@@ -78,10 +78,10 @@ func runGet(core *cliapp.ScenarioApp, args []string) error {
 	results := []string{
 		fmt.Sprintf("ID: %s", snippet.ID),
 		fmt.Sprintf("Title: %s", snippet.Title),
-		fmt.Sprintf("API: %s / %s", orDash(snippet.APIName), orDash(snippet.APIProvider)),
-		fmt.Sprintf("Language: %s", orDash(snippet.Language)),
-		fmt.Sprintf("Framework: %s", orDash(snippet.Framework)),
-		fmt.Sprintf("Type: %s", orDash(snippet.SnippetType)),
+		fmt.Sprintf("API: %s / %s", support.OrDash(snippet.APIName), support.OrDash(snippet.APIProvider)),
+		fmt.Sprintf("Language: %s", support.OrDash(snippet.Language)),
+		fmt.Sprintf("Framework: %s", support.OrDash(snippet.Framework)),
+		fmt.Sprintf("Type: %s", support.OrDash(snippet.SnippetType)),
 		fmt.Sprintf("Helpful: %d / %d", snippet.HelpfulCount, snippet.HelpfulCount+snippet.NotHelpfulCount),
 	}
 	if snippet.Description != "" {
@@ -115,24 +115,9 @@ func runVote(core *cliapp.ScenarioApp, args []string) error {
 	}
 	id := fs.Arg(0)
 
-	var body interface{}
-	if strings.TrimSpace(*bodyFile) != "" {
-		raw, err := support.ReadJSONFile(*bodyFile, true)
-		if err != nil {
-			return err
-		}
-		body = raw
-	} else {
-		switch {
-		case *helpful && *notHelpful:
-			return fmt.Errorf("--helpful and --not-helpful are mutually exclusive")
-		case *helpful:
-			body = map[string]interface{}{"helpful": true}
-		case *notHelpful:
-			body = map[string]interface{}{"helpful": false}
-		default:
-			return fmt.Errorf("vote direction is required: --helpful or --not-helpful")
-		}
+	body, err := buildVoteBody(*bodyFile, *helpful, *notHelpful)
+	if err != nil {
+		return err
 	}
 	raw, err := core.Request("POST", "/snippets/"+id+"/vote", nil, body)
 	if err != nil {
@@ -154,6 +139,22 @@ func runVote(core *cliapp.ScenarioApp, args []string) error {
 	return cliapp.RenderMutationReport(os.Stdout, report)
 }
 
+func buildVoteBody(bodyFile string, helpful, notHelpful bool) (any, error) {
+	if strings.TrimSpace(bodyFile) != "" {
+		return support.ReadJSONFile(bodyFile, true)
+	}
+	if helpful && notHelpful {
+		return nil, fmt.Errorf("--helpful and --not-helpful are mutually exclusive")
+	}
+	if helpful {
+		return map[string]bool{"helpful": true}, nil
+	}
+	if notHelpful {
+		return map[string]bool{"helpful": false}, nil
+	}
+	return nil, fmt.Errorf("vote direction is required: --helpful or --not-helpful")
+}
+
 func snippetRows(list []support.Snippet) []string {
 	if len(list) == 0 {
 		return []string{"(no snippets)"}
@@ -161,15 +162,7 @@ func snippetRows(list []support.Snippet) []string {
 	rows := make([]string, 0, len(list))
 	for _, s := range list {
 		rows = append(rows, fmt.Sprintf("%s (%s) | api=%s | language=%s | helpful=%d | uses=%d",
-			s.Title, support.ShortID(s.ID), orDash(s.APIName), orDash(s.Language), s.HelpfulCount, s.UsageCount))
+			s.Title, support.ShortID(s.ID), support.OrDash(s.APIName), support.OrDash(s.Language), s.HelpfulCount, s.UsageCount))
 	}
 	return rows
-}
-
-func orDash(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "-"
-	}
-	return value
 }

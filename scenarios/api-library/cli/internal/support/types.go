@@ -53,17 +53,38 @@ type SearchResult struct {
 
 // IntegrationDirectory contains supported integrations and unreviewed leads.
 type IntegrationDirectory struct {
-	Total   int `json:"total"`
-	Results []struct {
-		ID, Name, Kind, Description, URL, Scope, Offer string
-		Scholarly                                      string
-		PublicMCP                                      string `json:"public_mcp,omitempty"`
-		BoundSearch                                    bool   `json:"bound_search"`
-		ProviderCheck                                  string `json:"provider_check"`
-		Warnings, Tools                                []string
-		ToolMatches                                    []mcpcatalog.ToolGuide `json:"tool_matches"`
-	}
-	Attribution, Source, License string
+	Total      int                `json:"total"`
+	KindTotals map[string]int     `json:"kind_totals"`
+	Results    []IntegrationEntry `json:"results"`
+}
+
+type IntegrationEntry struct {
+	ID                string                 `json:"id"`
+	Name              string                 `json:"name"`
+	Kind              string                 `json:"kind"`
+	Description       string                 `json:"description"`
+	URL               string                 `json:"url,omitempty"`
+	Category          string                 `json:"category,omitempty"`
+	Scope             string                 `json:"scope,omitempty"`
+	Offer             string                 `json:"offer,omitempty"`
+	Trust             string                 `json:"trust"`
+	Scholarly         string                 `json:"scholarly,omitempty"`
+	AgentTools        []string               `json:"agent_tools,omitempty"`
+	ProviderID        string                 `json:"provider_id,omitempty"`
+	AccessMode        string                 `json:"access_mode,omitempty"`
+	PublicMCP         string                 `json:"public_mcp,omitempty"`
+	BoundSearch       bool                   `json:"bound_search,omitempty"`
+	KeyPage           string                 `json:"key_page,omitempty"`
+	ProviderCheck     string                 `json:"provider_check,omitempty"`
+	ProviderCheckDocs string                 `json:"provider_check_docs,omitempty"`
+	ProviderCheckNote string                 `json:"provider_check_note,omitempty"`
+	Warnings          []string               `json:"warnings,omitempty"`
+	Tools             []string               `json:"tools,omitempty"`
+	ToolMatches       []mcpcatalog.ToolGuide `json:"tool_matches,omitempty"`
+	SourceName        string                 `json:"source_name,omitempty"`
+	SourceURL         string                 `json:"source_url,omitempty"`
+	LicenseURL        string                 `json:"license_url,omitempty"`
+	RightsNote        string                 `json:"rights_note,omitempty"`
 }
 
 type SearchResponse struct {

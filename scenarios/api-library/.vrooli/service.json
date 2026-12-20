@@ -1,9 +1,27 @@
 {
   "$schema": "../../../.vrooli/schemas/service.schema.json",
   "version": "1.0.0",
+  "branding": {
+    "brand": "api-library",
+    "targets": ["web-public-v1"]
+  },
   "storage": {
-    "entries": {},
-    "rationale": "No scenario-owned persistent directory was found in the canonical repository storage paths; the scenario uses external storage, generated test paths, or ephemeral runtime state."
+    "entries": {
+      "retention-enforcement-receipt": {
+        "class": "state",
+        "kind": "file",
+        "subpath": "retention/enforcement-receipt.json",
+        "format": "json",
+        "rung": "owned",
+        "regenerable": true,
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "One compact lifecycle-owned receipt is bounded to 1 MiB."
+        },
+        "rationale": "Lifecycle-owned retention evidence written by api-core for this scenario."
+      }
+    },
+    "rationale": "Durable catalog content is stored in the declared PostgreSQL resource; the only scenario-local durable file is the lifecycle retention receipt."
   },
   "service": {
     "name": "api-library",

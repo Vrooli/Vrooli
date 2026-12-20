@@ -16,8 +16,6 @@ vrooli scenario wait api-library
 api-library search firecrawl
 integration-hub find firecrawl
 api-library catalog integrations --json
-vrooli mcp status
-vrooli mcp probe firecrawl
 integration-hub status
 integration-hub status --mcp-only --refresh-public
 integration-hub status --mcp-only --connector firecrawl
@@ -29,6 +27,10 @@ Open the lifecycle-reported UI and choose **Integrations**. Local queries
 stay in Vrooli. **Search public MCP Registry** sends the displayed term
 to the registry only on request. Review the full publisher namespace.
 Registry results are leads and cannot install code or register a connector.
+To share a local directory search, open `/?tab=integrations&q=firecrawl` and
+replace the final query with the provider or tool you want to find.
+The CLI and search previews show trust, source, listing license, and rights
+notes beside each result so attribution stays attached to the listing it covers.
 
 ### Find the right MCP tool
 
@@ -43,7 +45,7 @@ integration-hub mcp find markdown
 integration-hub status --connector firecrawl --tool firecrawl_scrape --check
 ```
 
-Use `tool:*` to show every built-in tool. Quote the asterisk in a shell.
+Use the wildcard tool query to show every built-in tool. Quote the asterisk in a shell.
 The API returns matching names and purposes in `tool_matches` and keeps
 the full expected list in `tools`. The directory never reads local credentials
 or probe history. Use the Hub CLI to see those local states. Public tool
@@ -52,21 +54,44 @@ its own authenticated client.
 
 ### Search outside the built-in directory
 
-The browser and CLI can search the [public MCP Registry](https://registry.modelcontextprotocol.io/docs)
-directly. Use public terms only. The following command sends the search term,
-limit and optional pagination cursor to the Registry. Ordinary directory
-searches stay local.
+The UI also offers **Search GitHub Repositories** for explicit discovery of
+future API, MCP, and research sources. It queries GitHub's public repository
+search only after selection, with a maximum of twenty results per page and bounded
+query/page limits. Results are unreviewed leads: a repository's reported
+license does not establish rights for APIs or services it describes, and
+results are never imported or installed automatically. Requests are rate
+limited; wait before retrying after a rate-limit response. See the
+[GitHub REST Search API](https://docs.github.com/en/rest/search/search?apiVersion=2022-11-28)
+and [GitHub Terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service)
+for upstream handling of public search queries.
+
+The API Library UI searches the [public MCP Registry](https://registry.modelcontextprotocol.io/docs)
+through its bounded backend projection, and only after you select **Search public MCP Registry**.
+Ordinary directory searches stay local. Use public terms only. The standalone CLI command
+also sends the search term, limit and optional pagination cursor directly to the Registry.
+Registry searches enforce the minimum query length documented by the Registry API.
+Search results remain unreviewed; the official Registry lists publisher metadata
+and does not confirm permissions, safety or availability.
+Registry metadata is dedicated to [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+under the [Registry terms](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/terms-of-service.mdx).
+Source attribution does not imply affiliation or endorsement.
 
 ```bash
 api-library catalog registry firecrawl --limit 5 --json
 ```
 
 Repeat the command with `--cursor '<next_cursor>'` for another page.
-Each page requests the latest versions of up to 20 records. The clients
+Each page requests the latest versions of a bounded number of records. The clients
 display active records with valid namespace and version labels, deduplicated
 by name within the page. Hosted and package labels reflect what the publisher
 listed. They give no assurance about uptime, permissions or affiliation.
 Inspect the versioned Registry record and publisher before using any server.
+
+The UI's shared API route is `GET /api/v1/integrations/registry?search=firecrawl`
+with an optional opaque `cursor`. It returns at most 20 active/latest listings,
+publisher/version metadata, versioned Registry record links, and source, CC0,
+terms, and `unreviewed` trust fields. It does not return package installation
+instructions or authorize server setup.
 For reviewed public tools already available locally, use `integration-hub mcp list`.
 
 ### Filter local integrations
@@ -75,7 +100,7 @@ Use **Show** to narrow the directory by source or trust. Return to **All
 integrations** for external Registry searches. The same filters work in
 the CLI and the directory API. Combine terms such as `trust:built-in firecrawl`
 or `trust:unreviewed source:community`. Source values are `hub`, `oauth`,
-`mcp`, `scholarly`, `community` and `openapi`. Built-in identifies support in Vrooli.
+`mcp`, `scholarly`, `community`, `openapi` and `public-apis`. Built-in identifies support in Vrooli.
 Check local status separately for credentials and recent calls.
 
 Select **Awesome Free AI APIs** under **Show** to filter publisher claims.
@@ -103,7 +128,7 @@ resolve exact DOIs. Read the provider's `coverage`
 status before interpreting an empty result. OpenAlex's public search and
 managed credential appear separately.
 
-`GET /api/v1/integrations?q=firecrawl` returns the public directory.
+`GET /api/v1/integrations?q=firecrawl` returns a bounded relevance-ranked page of the public directory. The default page size and accepted pagination bounds are defined in [directory search](api/internal/discovery/directory_search.go). The response `total` and `kind_totals` count all matches even when only one page is returned. The Integrations view loads later pages on request so broad catalogs do not require a full-directory response.
 Unfiltered `/api/v1/search` requests include a separate `integrations` object
 alongside local records. Price, category and configuration filters apply
 only to the local database. Search previews return up to the requested
@@ -130,14 +155,40 @@ without testing readiness. The comparison describes the last successful
 observation, even if a later attempt failed. Matching files say nothing
 about an individual provider's availability, safety or pricing.
 
-When due, API Library reads the two public JSON files over HTTPS at startup
-and once per day. It rejects redirects and oversized files, retries failures
-after an hour and retains only counts and SHA-256 fingerprints alongside
-timestamps and status. Even whitespace changes can trigger review. There
-is no automatic import. Searches and report reads stay local. Set
+When due, API Library reads the configured publisher feeds over HTTPS at startup
+and once per day. It rejects redirects and oversized files. Network and
+availability, rate-limit, and rejected-content retry delays are configured in
+the [feed worker](api/internal/feeds/service.go). It retains only counts
+and SHA-256 fingerprints alongside timestamps and status. Even whitespace
+changes can trigger review. There is no automatic import. Searches and report
+reads stay local. A source configuration revision change triggers an immediate
+bounded check, even when an earlier failure is still in backoff. Set
 `API_LIBRARY_SOURCE_CHECKS=off` before startup to disable both directory
 requests. If unset, this setting follows the existing offline switch
 `API_LIBRARY_MODEL_RATES=off`.
+
+Search verifies the SHA-256 of each exact bundled directory artifact against
+`api/internal/discovery/snapshot-manifest.json` before loading it. The
+community, APIs.guru and Public APIs snapshot generators update this manifest
+when they regenerate their corresponding JSON file. Review both the snapshot
+and manifest diff together; the manifest detects artifact drift but is not a
+publisher signature.
+
+The [Public APIs directory](https://github.com/public-apis/public-apis) is
+projected from a pinned README revision. Its entries include category and
+publisher-reported auth, HTTPS, and CORS fields. The repository's [MIT
+license](https://github.com/public-apis/public-apis/blob/master/LICENSE)
+covers its directory content; it does not grant rights to use each listed API.
+Listings with no valid HTTPS destination remain searchable without a visit
+link. They are unreviewed discovery metadata, never API execution instructions.
+Daily source checks compare the upstream README with the bundled snapshot.
+Refresh by reviewing a specific commit's README and license, then run:
+
+```sh
+python3 api/internal/discovery/public_apis_snapshot.py COMMIT README.md
+```
+
+Review provider identities, source links, and reported fields before shipping.
 
 [APIs.guru](https://api.apis.guru/v2/list.json) supplies directory identifiers,
 titles, categories and preferred specification links. Each specification
@@ -237,7 +288,7 @@ snippets and research queries.
 }
 ```
 
-Returns the lowest estimated monthly total and up to three cheaper active APIs
+Returns the lowest estimated monthly total and a shortlist of cheaper active APIs
 in the same category for that workload. Check provider terms and capabilities
 before switching. Only recorded fees, allowances and monthly request caps
 are modeled. Missing components on an otherwise priced tier contribute
@@ -271,11 +322,13 @@ for that component. Conditional schedules, cache pricing and other charges
 are outside the comparison. Check the provider before budgeting.
 
 The worker checks the database each minute while API Library is running.
-On first use and every 24 hours after a successful fetch, one worker reads
+On first use and every 24 hours after a successful fetch, a background worker reads
 [the public feed](https://openrouter.ai/api/v1/models) without credentials.
 Redirects, oversized responses, duplicate IDs and malformed rates are
-rejected. The previous snapshot stays available on failure with a retry
-scheduled in one hour. The browser reload action only rereads stored rates.
+rejected. The previous snapshot stays available on failure. Network and
+availability, rate-limit, and rejected-content retry delays follow the
+[feed worker configuration](api/internal/feeds/service.go). The browser reload
+action only rereads stored rates.
 Set `API_LIBRARY_MODEL_RATES=off` for offline operation before starting the
 scenario. No other provider URLs are fetched by this worker.
 
@@ -303,8 +356,8 @@ Returns all version changes with timestamps and breaking change flags.
 Callbacks must use public HTTPS. Private network targets and redirects are
 refused. Success requires a 2xx response. List and create responses show
 the origin only. Keep the callback path and query private. Existing HTTP
-or private callbacks need a public HTTPS replacement. Four workers share
-the in-memory delivery queue. Pending retries do not survive a restart.
+or private callbacks need a public HTTPS replacement. A bounded worker pool
+shares the in-memory delivery queue. Pending retries do not survive a restart.
 Only `api.created` currently has an automatic trigger.
 
 `POST /api/v1/webhooks`

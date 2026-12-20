@@ -1,44 +1,43 @@
 # Domains — API Library
 
-This inventory is the canonical map of API Library product responsibilities.
-Update it when ownership or source boundaries change.
-
 ## Domain Inventory
 
-| Domain | Responsibility | Primary Archetype | Owns Data | Surfaces | Source Paths |
-|---|---|---|---|---|---|
-| api | Own searchable API records, catalog workflows, code generation, recipes, version history, lifecycle status, structured export, and API/database readiness and status ownership. | workflow | Local API metadata, versions, recipes, notes, webhooks, and usage projections. | API routes, CLI operations, operator UI | `api/main.go`, `api/main_test.go`, `api/comprehensive_test.go`, `api/integration_test.go`, `api/catalog_mutations.go`, `api/costs.go`, `api/costs_test.go`, `api/codegen.go`, `api/recipes.go`, `api/recipes_test.go`, `api/recommendations.go`, `api/recommendations_test.go`, `api/version_history_test.go`, `api/status_test.go`, `api/export_test.go`, `api/snippets_handlers.go`, `api/snippets_handlers_test.go`, `api/webhook_http.go`, `api/webhooks.go`, `api/webhooks_test.go`, `api/internal/api/` |
-| discovery | Project built-in integration capabilities and attributed external provider and OpenAPI listings into searchable directory results; own directory-feed freshness and status. | query | Bounded, pinned community and OpenAPI snapshots; trust labels are derived from source ownership, not listing claims. | Integration directory API, CLI and UI | `api/internal/discovery/`, `api/directory_checks_test.go` |
-| modelrates | Project public model pricing into precise, versioned rates and serve refresh and comparison workflows. | workflow | Model-rate snapshots, deltas and refresh state. | Model-rate API, CLI and UI | `api/internal/modelrates/`, `api/model_rates_test.go`, `cli/domains/catalog/rates_test.go`, `ui/src/ModelRates.jsx`, `ui/src/App.test.jsx` |
+| Domain | Responsibility | Purpose | Owns Data | Primary Archetype | Secondary Traits | Glossary | Source Paths |
+|---|---|---|---|---|---|---|---|
+| Catalog | Search and retrieve API and integration metadata. | Provide a searchable and manageable inventory with provenance. | Normalized catalog records and provenance. | service | query | API, Catalog, Provider | `api/catalog_mutations.go`, `api/catalog_handlers.go`, `api/search.go`, `api/search_handlers.go`, `api/catalog_reports.go`, `api/api_versions.go`, `api/codegen.go`, `cli/domains/catalog/`, `cli/domains/apis/`, `cli/domains/search/`, `cli/domains/compare/`, `cli/domains/export/` |
+| Discovery | Fetch and normalize external indexes. | Expand catalog coverage from attributed external indexes. | Source revision and refresh receipts. | service | aggregation | Discovery, Source, Attribution | `api/internal/discovery/`, `api/feed_services.go`, `api/directory_checks.go`, `cli/domains/catalog/` |
+| Persistence | Provide the shared database access and PostgreSQL value-adapter boundary used by functional domains. | Keep SQL operations and database-specific conversions behind one governed infrastructure boundary. | No catalog records; implements persistence for Catalog, Research, and Rates. | infrastructure | service | Persistence, Repository, PostgreSQL, SQL | `api/internal/repository/`, `api/internal/postgres/` |
+| Presentation | Compose the operator interface for catalog discovery, research, and pricing workflows. | Provide one accessible browser surface while preserving the owning domains' data and operations. | No domain data; holds transient UI state and delegates to Catalog, Research, and Rates. | service | query | Console, Integration Directory, Catalog | `ui/src/` |
+| Research | Save notes, recipes, snippets, webhooks, and usage observations. | Preserve integration knowledge and operator usage evidence. | User authored research records. | service | orchestration | Research, Recipe, Snippet, Webhook | `api/research_handlers.go`, `api/recipes.go`, `api/snippets_handlers.go`, `api/webhook_http.go`, `api/webhooks.go`, `api/recommendations.go`, `cli/domains/recipes/`, `cli/domains/snippets/`, `cli/domains/webhooks/`, `cli/domains/recommend/`, `cli/domains/research/` |
+| Rates | Track model pricing snapshots. | Provide dated pricing evidence for cost estimation. | Provider pricing history. | provider | aggregation | Rate, Cost, Model | `api/internal/modelrates/`, `api/costs.go`, `cli/domains/cost/`, `cli/domains/recommend/` |
 
-## Ownership boundaries
+## Shared Substrate
 
-- Integration Hub owns saved connections, secret authority, provider checks and
-  MCP protocol/call status. The API Library's local configuration metadata
-  does not establish provider connectivity.
-- The discovery domain owns source attribution and directory snapshot
-  freshness. Community and OpenAPI records remain unreviewed until independently
-  reviewed.
-- `api/internal/feeds/` supplies shared bounded persistence and scheduling
-  mechanics to discovery and model rates. It is shared infrastructure, not a
-  product domain; each consumer owns its feed projection and meaning.
-- PostgreSQL keyword search is the default for local API records. Qdrant and
-  Redis are optional accelerators with a working primary path when absent.
+- `api/main.go` — process composition, routing, startup, and health lifecycle.
+- `api/internal/discovery/` — shared external catalog normalization used by catalog refresh and research discovery.
+- `api/internal/feeds/` — shared external-feed transport and parsing support.
+- `api/internal/httpjson/` — shared HTTP JSON response helpers.
+- `api/internal/api/` — shared API schema and migration assets.
+- `api/internal/testutil/` — test-only support.
+- `cli/internal/` — shared CLI runtime and cross-domain command wiring.
 
-## Non-domains
+## Non-Domains
 
-- `api/main.go` composes routes and lifecycle-owned workers; domain behavior
-  remains in its owning package.
-- `api/internal/feeds/` is the shared feed lifecycle mechanism used by the
-  discovery and model-rate domains.
-- The operator UI presents API Library and directory capabilities but does not
-  own API metadata or provider credentials.
-- Publisher supplied directory data cannot configure credentials or register
-  executable integrations.
+- `api/comprehensive_test.go` — API contract coverage across catalog and research domains.
+- `api/integration_test.go` — API integration behavior coverage.
+- `api/main_test.go` — lifecycle, health, and research integration tests.
+- `api/costs_test.go` — pricing and comparison behavior tests.
+- `api/directory_checks_test.go` — external source check behavior tests.
+- `api/export_test.go` — catalog export behavior tests.
+- `api/model_rates_test.go` — provider rate behavior tests.
+- `api/recipes_test.go` — recipe domain tests.
+- `api/recommendations_test.go` — recommendation and code generation behavior tests.
+- `api/status_test.go` — catalog lifecycle status tests.
+- `api/version_history_test.go` — version history tests.
+- `api/webhooks_test.go` — webhook behavior tests.
+- `ui/src/App.test.jsx` — operator console behavior tests.
+- `ui/src/App.a11y.test.jsx` — operator console accessibility tests.
 
-## Cross-references
+## Ownership Boundaries
 
-- [`../../PRD.md`](../../PRD.md) — product outcomes and ownership contract
-- [`../../requirements/index.json`](../../requirements/index.json) — imported
-  requirements registry
-- [`../../README.md`](../../README.md) — operator and developer usage
+Credential Authority owns provider secrets. Integration Hub owns live connections and provider health. API Library owns discovery metadata and research records; it never executes imported listings automatically.
