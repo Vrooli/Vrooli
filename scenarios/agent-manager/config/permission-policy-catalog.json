@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "metadata": {
     "catalogId": "agent-manager-coding-permission-policy",
-    "updatedAt": "2026-08-19"
+    "updatedAt": "2026-12-20"
   },
   "targetScopes": ["user"],
   "rules": [
@@ -38,6 +38,168 @@
       "action": "deny",
       "matcher": {"kind": "bash", "pattern": "rm"},
       "rationale": "Route every rm variant through resolved-path policy; a raw glob cannot safely express ephemeral-root containment.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-stash",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git stash*"},
+      "rationale": "git stash parks uncommitted work where a later pop can target the wrong entry and lose it; snapshot-copy or a worktree is the sanctioned undo.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-reset-hard",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git reset --hard*"},
+      "rationale": "git reset --hard discards working-tree and index changes without recovery.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-reset-merge",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git reset --merge*"},
+      "rationale": "git reset --merge resets the index and working tree, discarding uncommitted changes.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-clean-force",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git clean -f*"},
+      "rationale": "git clean -f deletes untracked files and directories, which git cannot restore.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-checkout-discard",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git checkout .*"},
+      "rationale": "git checkout . overwrites tracked working-tree files, discarding uncommitted edits.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-checkout-paths",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git checkout -- .*"},
+      "rationale": "git checkout -- <paths> overwrites the named paths from the index, discarding uncommitted edits.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-restore",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git restore .*"},
+      "rationale": "git restore discards working-tree changes; the sanctioned undo is a snapshot copy.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-rebase",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git rebase*"},
+      "rationale": "git rebase rewrites history and can strand work; it is an operator decision.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-revert",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git revert*"},
+      "rationale": "git revert writes new history that touches shared commits; it is an operator decision.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-branch-delete-force",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git branch -D*"},
+      "rationale": "git branch -D deletes an unmerged branch, discarding its commits.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-branch-delete-force-long",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git branch --delete --force*"},
+      "rationale": "git branch --delete --force deletes an unmerged branch, discarding its commits.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-push-force",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git push --force*"},
+      "rationale": "A forced push rewrites a shared remote and can drop others' commits.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-push-force-short",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git push -f*"},
+      "rationale": "A forced push rewrites a shared remote and can drop others' commits.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-worktree-add",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git worktree add*"},
+      "rationale": "Adding a worktree is a durable layout change; the operator owns worktree management.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "deny-destructive-git-filter-branch",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git filter-branch*"},
+      "rationale": "git filter-branch rewrites history wholesale and is not an agent action.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "ask-git-add",
+      "action": "ask",
+      "matcher": {"kind": "bash", "pattern": "git add*"},
+      "rationale": "Staging is a deliberate operator step; an agent asks before changing the index.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "ask-git-commit",
+      "action": "ask",
+      "matcher": {"kind": "bash", "pattern": "git commit*"},
+      "rationale": "Committing writes shared history; an agent asks before committing.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "ask-git-push",
+      "action": "ask",
+      "matcher": {"kind": "bash", "pattern": "git push*"},
+      "rationale": "Pushing publishes to the remote; an agent asks before pushing.",
       "owner": "agent-manager",
       "targetScope": "user",
       "requiresHardEnforcement": false
