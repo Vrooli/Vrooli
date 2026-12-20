@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Preview · Web Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232c46e0'/%3E%3C/svg%3E" />
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0e1420; color: #e8eefb; font: 13px/1.5 Inter, system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #263248; background: #121a29; font-size: 12px; }
+    header b { font-weight: 650; }
+    header code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9fb0c9; font: 11px ui-monospace, monospace; }
+    header span { border: 1px solid #33425e; border-radius: 99px; padding: 2px 8px; color: #9fb0c9; font: 600 10px ui-monospace, monospace; }
+    main { position: relative; flex: 1; min-height: 0; background: #ffffff; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; background: #ffffff; }
+    .state { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: #0e1420; color: #c8d4e8; }
+    .state[hidden] { display: none; }
+    .state b { display: block; margin-bottom: 4px; }
+    .state p { margin: 0; color: #9fb0c9; max-width: 52ch; }
+  </style>
+</head>
+<body>
+  <header>
+    <b>Web Studio preview</b>
+    <code id="pathLabel"></code>
+    <span>Sandboxed · scripts + WASM</span>
+  </header>
+  <main>
+    <iframe id="frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Exact-version preview"></iframe>
+    <div class="state" id="state"><div><b id="stateTitle">Loading preview…</b><p id="stateDetail">Fetching the exact-version snapshot.</p></div></div>
+  </main>
+  <script src="preview-doc.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var params = new URLSearchParams(location.search);
+      var path = params.get('path') || '';
+      var frame = document.getElementById('frame');
+      var state = document.getElementById('state');
+      var title = document.getElementById('stateTitle');
+      var detail = document.getElementById('stateDetail');
+      document.getElementById('pathLabel').textContent = path || 'No entry path';
+      if (!path) {
+        title.textContent = 'No preview path';
+        detail.textContent = 'Open a preview from a version in Web Studio.';
+        return;
+      }
+      document.title = (params.get('title') || 'Preview') + ' · Web Studio';
+      fetch(path, { cache: 'no-store' }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      }).then(function (html) {
+        frame.addEventListener('load', function () { state.hidden = true; }, { once: true });
+        frame.srcdoc = window.WebStudioPreview.documentHtml(html, path);
+      }).catch(function (err) {
+        title.textContent = 'Preview could not be loaded';
+        detail.textContent = err && err.message ? err.message : String(err);
+      });
+    })();
+  </script>
+</body>
+</html>

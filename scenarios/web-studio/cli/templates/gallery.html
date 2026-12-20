@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>__WORK_TITLE__</title>
+<!--
+  Web Studio component gallery template.
+
+  Use this when one component or system is the work, and the point is to show its states/variants
+  together: default, hover, empty, loading, error, dense, dark and so on. Each tile shows one state and
+  can hold a live snippet, an image, or link out to a fuller page. Duplicate the tile block per state.
+
+  Theme tokens: colors and the font come from the --ws-* custom properties, so Web Studio can override
+  only those to fit its theme. Hard-code your own palette if you want the page to keep its exact look.
+
+  Keep this file named index.html so Web Studio finds it automatically.
+-->
+<style>
+  :root {
+    --ws-bg: #f6f7f9;
+    --ws-surface: #ffffff;
+    --ws-surface-muted: #f1f3f6;
+    --ws-line: #e3e6ec;
+    --ws-ink: #0b1220;
+    --ws-muted: #5b6676;
+    --ws-accent: #2c46e0;
+    --ws-font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ws-radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ws-bg); color: var(--ws-ink); font: 15px/1.55 var(--ws-font); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 24px 64px; }
+  .eyebrow { font: 600 11px/1 ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--ws-muted); }
+  h1 { font-size: 28px; letter-spacing: -.02em; margin: 10px 0 6px; }
+  .sub { color: var(--ws-muted); margin: 0 0 24px; max-width: 66ch; }
+  h2.group { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--ws-muted); margin: 30px 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  .tile { background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: var(--ws-radius); overflow: hidden; display: flex; flex-direction: column; }
+  .tile .state { aspect-ratio: 4/3; display: grid; place-items: center; padding: 20px; background: var(--ws-surface-muted); color: var(--ws-muted); font-size: 12px; }
+  .tile .state img { max-width: 100%; max-height: 100%; }
+  .tile .state iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+  .tile .meta { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--ws-line); }
+  .tile .meta b { font-size: 13px; }
+  .tile .meta .tag { margin-left: auto; font: 600 10.5px/1 ui-monospace, Menlo, monospace; letter-spacing: .05em; text-transform: uppercase; color: var(--ws-accent); background: color-mix(in srgb, var(--ws-accent) 12%, transparent); border-radius: 99px; padding: 4px 8px; }
+  .tile a.open { padding: 8px 12px; border-top: 1px solid var(--ws-line); font-size: 12px; color: var(--ws-accent); text-decoration: none; }
+  .tile a.open:hover { background: var(--ws-surface-muted); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="eyebrow">Component gallery</p>
+    <h1>__WORK_TITLE__</h1>
+    <p class="sub">One component, every state side by side. Duplicate a tile per state and drop in a live snippet, an image, or a link to a fuller page.</p>
+
+    <h2 class="group">States</h2>
+    <div class="grid">
+      <!-- Example tile. Duplicate per state. Swap the placeholder <div> for an <img> or <iframe>. -->
+      <div class="tile">
+        <div class="state">default</div>
+        <div class="meta"><b>Default</b><span class="tag">state</span></div>
+      </div>
+      <div class="tile">
+        <div class="state">hover</div>
+        <div class="meta"><b>Hover</b><span class="tag">state</span></div>
+      </div>
+      <div class="tile">
+        <div class="state">empty</div>
+        <div class="meta"><b>Empty</b><span class="tag">state</span></div>
+      </div>
+      <!-- /Example tile -->
+    </div>
+  </div>
+</body>
+</html>

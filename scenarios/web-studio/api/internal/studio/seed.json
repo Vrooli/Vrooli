@@ -1,0 +1,156 @@
+{
+ "projects": [
+  {
+   "id": "vrooli-business-suite",
+   "name": "Vrooli Business Suite",
+   "description": "Suite landing, app pages and shared components for Aquila, Vega and Worlds."
+  },
+  {
+   "id": "web-studio",
+   "name": "Web Studio",
+   "description": "The Web Studio proposal mockup and its component studies."
+  }
+ ],
+ "works": [
+  {
+   "title": "Web Studio — redesign",
+   "target": "web-studio",
+   "projectId": "web-studio",
+   "artifact": "html",
+   "scope": "full",
+   "label": "v2",
+   "notes": "Interactive Web Studio workspace proposal mockup (canonical design reference).",
+   "path": "{{home}}/.vrooli/work/web-studio/mockups/v2",
+   "entry": "index.html"
+  },
+  {
+   "title": "Vrooli Business Suite — redesign",
+   "target": "landing-page-business-suite",
+   "projectId": "vrooli-business-suite",
+   "artifact": "html",
+   "scope": "page set",
+   "label": "v4",
+   "notes": "One redesign: the suite landing plus its app chapter pages, shared pricing component and hero studies. Main entry is the presentation page (suite-rive-v4.html).",
+   "path": "{{repo}}/artifacts/landing-page-business-suite-audit-20261214/proposed",
+   "entry": "suite-rive-v4.html",
+   "concept": {
+    "brief": [
+     [
+      "Visitor",
+      "Teams evaluating the Vrooli Business Suite",
+      "brief"
+     ],
+     [
+      "Offer",
+      "Three local-first apps: Aquila, Vega and Worlds",
+      "local"
+     ],
+     [
+      "Outcome",
+      "Understand the suite and choose an app or bundle",
+      "local"
+     ],
+     [
+      "Proof",
+      "Three app chapters, shared local vault and pricing",
+      "local"
+     ],
+     [
+      "Boundary",
+      "Final prices and weekly availability require operator approval",
+      "unverified"
+     ],
+     [
+      "Next step",
+      "Download free or pick the suite",
+      "brief"
+     ]
+    ],
+    "direction": {
+     "name": "Editorial night suite",
+     "thesis": "A suite frame that contains three distinct app worlds.",
+     "palette": "Night navy, cyan signal, lime action",
+     "type": "Instrument Serif + Bricolage",
+     "motion": "Rive constellation and signal canvases",
+     "reference": "Constellation design system",
+     "swatches": [
+      "#0a1628",
+      "#22d3ee",
+      "#c9f25c",
+      "#f4f0e6"
+     ]
+    },
+    "sections": [
+     [
+      "Hero",
+      "Category, offer and one primary action",
+      "Rive"
+     ],
+     [
+      "App chapters",
+      "Aquila, Vega and Worlds in their own styles",
+      "3 chapters"
+     ],
+     [
+      "Pricing",
+      "Monthly default with weekly and yearly options",
+      "Billing"
+     ],
+     [
+      "Downloads",
+      "Free app downloads and platform availability",
+      "Local-first"
+     ]
+    ],
+    "decisions": [
+     [
+      "Final app prices and weekly availability",
+      "Pricing · open"
+     ],
+     [
+      "Rive export ownership and runtime budget",
+      "Motion · open"
+     ]
+    ]
+   },
+   "extraVersions": [
+    {
+     "label": "v4-static",
+     "notes": "Same v4 layout without the Rive runtime layer, kept as the payload and motion baseline.",
+     "path": "{{repo}}/artifacts/landing-page-business-suite-audit-20261214/proposed",
+     "entry": "suite-v4.html"
+    },
+    {
+     "label": "v4-hero",
+     "notes": "Hero-direction image study — v4 crop (main hero candidate).",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/v2/img/lpbs-v4-hero.webp",
+     "entry": ""
+    },
+    {
+     "label": "v4-hero-v3",
+     "notes": "Hero-direction image study — v3 crop, kept for comparison.",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/v2/img/lpbs-v3-hero.webp",
+     "entry": ""
+    },
+    {
+     "label": "v4-pricing",
+     "notes": "Shared pricing-card component used across the suite.",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/v2/previews/component/pricing-card",
+     "entry": "index.html"
+    },
+    {
+     "label": "v4-vega",
+     "notes": "Vega app chapter page, from the Vega (system-monitor) redesign.",
+     "path": "{{home}}/.vrooli/work/vega-rive/mockups/v7",
+     "entry": "vega.html"
+    },
+    {
+     "label": "v4-worlds",
+     "notes": "Worlds app chapter page, from the prompt-manager redesign.",
+     "path": "{{home}}/.vrooli/work/prompt-manager-rive/mockups/v7",
+     "entry": "worlds.html"
+    }
+   ]
+  }
+ ]
+}

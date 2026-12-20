@@ -1,0 +1,9 @@
+{
+  "scenario": "web-studio",
+  "title": "Web Studio",
+  "entry": "START-HERE.md",
+  "docs": [
+    {"path": "START-HERE.md", "title": "Start here"},
+    {"path": "QUICKSTART.md", "title": "Quickstart"}
+  ]
+}

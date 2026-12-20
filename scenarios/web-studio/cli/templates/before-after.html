@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>__WORK_TITLE__</title>
+<!--
+  Web Studio before/after template.
+
+  Use this when one change is best understood as "today" beside "the proposal". It shows a single
+  draggable slider that wipes between a before layer and an after layer. Point the two <img> tags at
+  screenshots in this folder (e.g. shots/today.png and shots/proposal.png); both should be the same
+  size. If you would rather compare live HTML, replace each <img> with an <iframe src="...">.
+
+  Theme tokens: colors and the font come from the --ws-* custom properties, so Web Studio can override
+  only those to fit its theme. Hard-code your own palette if you want the page to keep its exact look.
+
+  Keep this file named index.html so Web Studio finds it automatically.
+-->
+<style>
+  :root {
+    --ws-bg: #f6f7f9;
+    --ws-surface: #ffffff;
+    --ws-line: #e3e6ec;
+    --ws-ink: #0b1220;
+    --ws-muted: #5b6676;
+    --ws-accent: #2c46e0;
+    --ws-font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ws-radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ws-bg); color: var(--ws-ink); font: 15px/1.55 var(--ws-font); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 40px 24px 64px; }
+  .eyebrow { font: 600 11px/1 ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--ws-muted); }
+  h1 { font-size: 28px; letter-spacing: -.02em; margin: 10px 0 6px; }
+  .sub { color: var(--ws-muted); margin: 0 0 24px; max-width: 66ch; }
+  .stage { position: relative; border: 1px solid var(--ws-line); border-radius: var(--ws-radius); overflow: hidden; background: var(--ws-surface); aspect-ratio: 16/10; }
+  .stage img, .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
+  /* The "after" layer is clipped by --wipe (0–100%); the handle sits on the seam. */
+  .after { clip-path: inset(0 0 0 var(--wipe, 50%)); }
+  .label { position: absolute; top: 12px; z-index: 3; font: 600 11px/1 ui-monospace, Menlo, monospace; letter-spacing: .05em; text-transform: uppercase; color: #fff; background: rgba(11, 18, 32, .72); border-radius: 99px; padding: 6px 10px; }
+  .label.before { left: 12px; }
+  .label.after { right: 12px; }
+  .seam { position: absolute; top: 0; bottom: 0; left: var(--wipe, 50%); width: 2px; background: var(--ws-accent); z-index: 2; }
+  .handle { position: absolute; top: 50%; left: var(--wipe, 50%); width: 34px; height: 34px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--ws-accent); border: 3px solid #fff; box-shadow: 0 3px 10px rgba(11,18,32,.3); z-index: 4; display: grid; place-items: center; color: #fff; pointer-events: none; }
+  input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; z-index: 5; }
+  .cap { margin-top: 14px; color: var(--ws-muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="eyebrow">Before / after</p>
+    <h1>__WORK_TITLE__</h1>
+    <p class="sub">Drag the handle to wipe between today and the proposal. Replace the two <span style="font-family:ui-monospace,monospace">&lt;img&gt;</span> sources with your own shots (or live <span style="font-family:ui-monospace,monospace">&lt;iframe&gt;</span>s) of the same size.</p>
+
+    <div class="stage" id="stage" style="--wipe:50%">
+      <span class="label before">Today</span>
+      <span class="label after">Proposal</span>
+      <!-- BEFORE layer -->
+      <img class="before" alt="Current design" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000'%3E%3Crect width='1600' height='1000' fill='%23dfe4ec'/%3E%3Ctext x='800' y='500' text-anchor='middle' font-size='40' fill='%23838f a4' font-family='sans-serif'%3EToday (replace me)%3C/text%3E%3C/svg%3E" />
+      <!-- AFTER layer -->
+      <img class="after" alt="Proposed design" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000'%3E%3Crect width='1600' height='1000' fill='%23ffffff'/%3E%3Ctext x='800' y='500' text-anchor='middle' font-size='40' fill='%232c46e0' font-family='sans-serif'%3EProposal (replace me)%3C/text%3E%3C/svg%3E" />
+      <span class="seam"></span>
+      <span class="handle" aria-hidden="true">⇔</span>
+      <input type="range" min="0" max="100" value="50" aria-label="Wipe between before and after" />
+    </div>
+    <p class="cap" id="cap">Showing 50% proposal</p>
+  </div>
+  <script>
+    (function () {
+      var stage = document.getElementById('stage');
+      var range = stage.querySelector('input[type="range"]');
+      var cap = document.getElementById('cap');
+      range.addEventListener('input', function () {
+        stage.style.setProperty('--wipe', range.value + '%');
+        cap.textContent = 'Showing ' + range.value + '% proposal';
+      });
+    })();
+  </script>
+</body>
+</html>

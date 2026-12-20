@@ -1,0 +1,262 @@
+{
+  "version": "1.0.0",
+  "scenario": "web-studio",
+  "description": "Requirements registry for Web Studio exact-version design review workspace",
+  "requirements": [
+    {
+      "id": "WS-P0-001",
+      "title": "Exact version snapshots",
+      "description": "Any HTML folder or image registers as a hashed, immutable version snapshot served only from the snapshot copy.",
+      "priority": "P0",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P0 > OT-P0-001",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "versions",
+        "snapshot",
+        "preview"
+      ]
+    },
+    {
+      "id": "WS-P0-002",
+      "title": "Projects, works, artifact formats and scopes",
+      "description": "Projects group works; works carry artifact format and scope and share one review loop.",
+      "priority": "P0",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P0 > OT-P0-002",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "works",
+        "projects",
+        "artifacts"
+      ]
+    },
+    {
+      "id": "WS-P0-003",
+      "title": "Sandboxed live and still previews",
+      "description": "HTML versions run in opaque srcdoc + base + wasm-unsafe-eval CSP; image versions render as still assets.",
+      "priority": "P0",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P0 > OT-P0-003",
+      "validation": [
+        "manual",
+        "test"
+      ],
+      "tags": [
+        "preview",
+        "rive",
+        "security"
+      ]
+    },
+    {
+      "id": "WS-P0-004",
+      "title": "Per-version measured capture evidence",
+      "description": "Capture records real Web Vitals, payload, checks and screenshots per exact version; missing Lighthouse is labelled unavailable.",
+      "priority": "P0",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P0 > OT-P0-004",
+      "validation": [
+        "manual",
+        "test"
+      ],
+      "tags": [
+        "capture",
+        "metrics",
+        "evidence"
+      ]
+    },
+    {
+      "id": "WS-P0-005",
+      "title": "Findings, feedback, markups, attachments and compare",
+      "description": "Review evidence persists per version and exports as exact-version JSON; compare shows deltas.",
+      "priority": "P0",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P0 > OT-P0-005",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "review",
+        "feedback"
+      ]
+    },
+    {
+      "id": "WS-P0-006",
+      "title": "Generation/input provenance",
+      "description": "Every version exposes recorded inputs/trace with inspectable blocks and excluded context.",
+      "priority": "P0",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P0 > OT-P0-006",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "inputs",
+        "provenance"
+      ]
+    },
+    {
+      "id": "WS-P0-007",
+      "title": "Decisions with Hub delivery and answer write-back",
+      "description": "Decisions are asks attached to exact-version reviews: compose explainer + packet, optionally deliver through Notification Hub, write answers back to feedback/status. Decision versions share the review thread + composer with Input + Decision tabs, answer choices, notes/ratings/annotations/attachments, collapsed delivery details, and no Results/Feedback/capture.",
+      "priority": "P0",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P0 > OT-P0-007",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "decisions",
+        "notification-hub"
+      ]
+    },
+    {
+      "id": "WS-P1-001",
+      "title": "CLI surface",
+      "description": "web-studio CLI covers open/list/capture/metrics/findings/feedback/decisions/quality/seed with JSON output.",
+      "priority": "P1",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P1 > OT-P1-001",
+      "validation": [
+        "manual"
+      ],
+      "tags": [
+        "cli"
+      ]
+    },
+    {
+      "id": "WS-P1-002",
+      "title": "Real workspace seed",
+      "description": "Seeds real workspace design assets idempotently from api/internal/studio/seed.json.",
+      "priority": "P1",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P1 > OT-P1-002",
+      "validation": [
+        "manual"
+      ],
+      "tags": [
+        "seed"
+      ]
+    },
+    {
+      "id": "WS-P2-001",
+      "title": "Skill trust derived from exact-version evidence",
+      "description": "Quality ledger derives skills from findings/traces, trusts only recorded verdicts, computes transparent severity penalties, uses actual facet labels and links fix queue to exact findings.",
+      "priority": "P2",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P2 > OT-P2-001",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "quality",
+        "skills",
+        "evidence"
+      ]
+    },
+    {
+      "id": "WS-P2-002",
+      "title": "Capture adapter chain with Lighthouse and Device Control evidence",
+      "description": "Capture reports adapter capability, appends real Lighthouse scores when CLI exists, records optional Device Control execution evidence, and keeps embedded Playwright measured capture authoritative.",
+      "priority": "P2",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P2 > OT-P2-002",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "capture",
+        "lighthouse",
+        "bas"
+      ]
+    },
+    {
+      "id": "WS-P2-003",
+      "title": "Archive and asset upload for exact versions",
+      "description": "Zip archives, single HTML files and images upload via API, CLI and UI with safe extraction limits and exact snapshot hashing.",
+      "priority": "P2",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P2 > OT-P2-003",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "upload",
+        "versions",
+        "archive"
+      ]
+    },
+    {
+      "id": "WS-P2-004",
+      "title": "Notification Hub answer sync and review artifacts",
+      "description": "Decisions sync Hub answers into exact-version feedback; attachments download; new-tab HTML previews stay sandboxed.",
+      "priority": "P2",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P2 > OT-P2-004",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "decisions",
+        "notification-hub",
+        "preview"
+      ]
+    },
+    {
+      "id": "WS-P1-005",
+      "title": "Canvas Desk version workspace",
+      "description": "Canvas Desk version workspace: Input/Results/Feedback for full HTML reviews, Input/Feedback for image versions (findings in collapsible disclosure), Input/Decision for decision versions using the same review thread + composer and pinned ask card. Live/still preview with annotation overlay, chat thread, optional verdict/decision choice, tucked ratings, Results evidence/Rive signal, resizable rail; no capture for image/decision.",
+      "priority": "P1",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P1 > OT-P1-005",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "ui",
+        "feedback",
+        "results",
+        "annotations",
+        "rive"
+      ]
+    },
+    {
+      "id": "WS-P1-006",
+      "title": "Unified Reviews desk",
+      "description": "Review queue and Decisions converge into one Reviews stream with filters/search, master-detail live preview focus panel, compact quick answer options, in-place Request decision, secondary Hub page modal, and legacy route redirects; GET /api/v1/reviews exposes the unified stream.",
+      "priority": "P1",
+      "status": "validated",
+      "prd_ref": "Operational Targets > P1 > OT-P1-006",
+      "validation": [
+        "test",
+        "manual"
+      ],
+      "tags": [
+        "ui",
+        "reviews",
+        "decisions",
+        "queue"
+      ]
+    }
+  ],
+  "metadata": {
+    "last_updated": "2026-12-17",
+    "total_requirements": 15,
+    "validated": 15,
+    "pending": 0
+  }
+}
