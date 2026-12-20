@@ -105,7 +105,10 @@ Usage:
   web-studio metrics <work-id> [--format table|json]
   web-studio compare <work-id> [--base <label>] [--compare <label>] [--json]
   web-studio brief <work-id> [<label>] [--json]
-  web-studio inputs compose <folder> <label> --brief FILE [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--agent NAME] [--posture adaptive] [--from work|work--label]
+  web-studio inputs compose <folder> <label> --brief FILE [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--agent NAME] [--posture adaptive] [--from work|work--label]
+    Research defaults to online. Compose writes instructions for the designer without conducting research.
+    Decisions JSON accepts {"version":1,"fields":[{"id":"density","label":"Density","group":"Layout","value":"compact","origin":"user"}]}.
+    Values may be any JSON. Each field may include guidance and source strings.
   web-studio inputs show <work-id> <label> [--json]
   web-studio inputs record <work-id> <label> --file trace.json
   web-studio findings list <work-id> <label> [--json]

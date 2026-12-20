@@ -12,6 +12,60 @@ metadata:
 
 Web Studio is the owner of design works, exact versions, capture evidence, findings, feedback and operator decision records. Production sites/catalogs stay with their scenarios; notification delivery stays with Notification Hub; UX decision presentation follows the experience-engineering `present-ux-decisions` contract.
 
+## Research before designing
+
+Use the research policy from `inputs compose` before the first design pass. Online is
+the default unless the brief restricts access. For a sensitive brief search only with
+public, generic task language. Look for excellent working examples and first-party
+tool documentation that can change the approach. Compare against local capabilities,
+including techniques outside the existing catalog. Try a small example. Record the
+source, observation date, effect and limits in the appropriate owner. Improve the
+reference, option, tool guidance or regression check when supported. Preserve
+uncertain leads as candidates and keep approved defaults until independent comparisons
+support promotion. Then create the work. A research instruction is never a research receipt.
+
+Pass a record of what was consulted via `--references FILE`. Use `--research local` or
+`--research off` as directed. See [design inputs](../../design-inputs/README.md) for
+extending the decision catalog and supplying `--decisions FILE`.
+
+## Decide what deserves to move
+
+Default to agent judgment per moment. Honor an explicit motion direction independently
+from visual identity. Keep posters and sustained reading strong at rest. For tools,
+make frequent results immediate and local. For exploration, consider transitions that
+preserve position, user-controlled timing, and a distinctive reveal. Test a still
+alternative. Name the purpose, trigger, easing, duration and cancellation behavior.
+An unrelated state update must not replay a scene. Check rapid reversal, focus retention,
+touch without dragging, reduced motion enabled mid-action and a complete static result.
+Record observed gaps separately from preferences. See the motion references and policy
+in [design inputs](../../design-inputs/README.md).
+
+Before reusing local examples, distinguish a required convention from an existing defect.
+Record what to preserve, what can change and what must improve. Use strong external
+peers where allowed. A prior operator-approved result is evidence for that brief only.
+
+## Compose the creative decisions
+
+Identify the product type and the tasks that must survive. Select the relevant capabilities
+for that work, such as interaction design, typography, illustration, data display, writing,
+motion and testing. Give each a specific method and source. Use the target kit and capture
+for inherited values. When a new direction is allowed, consult individual records in
+`templates/design/aesthetics/` and the relevant design-intelligence lists. A collection
+name cannot identify a treatment.
+
+In the direction file passed to `inputs compose`, record each material decision, its scope,
+the resolved value, why it fits, the consulted skill or source ID, and who chose it.
+Distinguish inherited values, operator pins, authored choices, compatible substitutions
+and seeded draws. For draws preserve the sampler version, seed, ordered eligible options
+and exclusions. Keep pins and required behavior stable. Record new ideas outside the
+catalog explicitly. Leave missing historical decisions unknown.
+
+Show how choices affect a working design. Compare different approaches first, then hold
+other decisions fixed to test one suspected improvement. Link feedback to the smallest
+supported scope and check related work before changing shared defaults. See the
+`design-room` and `collection` versions of `how-web-studio-improves` for an interactive
+example. The example's local controls do not submit generation jobs.
+
 ## Start or continue one design
 
 Run `web-studio works list` first. One work collects a whole proposal, including related routes, components, states and alternatives. Use `--archived` to find older work. For an existing proposal use `web-studio works resume <work-id> --json`. It returns the active folder and restores legacy presentations without adding versions. Only initialize a new folder if you need one.

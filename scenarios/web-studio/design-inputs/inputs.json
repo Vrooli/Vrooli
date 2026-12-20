@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "researchField": "research",
+  "groups": [
+    {
+      "name": "Discovery",
+      "source": "Web Studio · research before design",
+      "fields": [
+        {
+          "id": "research",
+          "label": "Research mode",
+          "sample": false,
+          "default": "online",
+          "options": [
+            {
+              "id": "online",
+              "label": "Online + local",
+              "value": "online"
+            },
+            {
+              "id": "local",
+              "label": "Local only",
+              "value": "local"
+            },
+            {
+              "id": "off",
+              "label": "Skip research",
+              "value": "off"
+            }
+          ]
+        },
+        {
+          "id": "investigate",
+          "label": "Research question",
+          "type": "text",
+          "default": "Which interactions and creative techniques materially improve this task?",
+          "when": {
+            "research": [
+              "online",
+              "local"
+            ]
+          }
+        },
+        {
+          "id": "referenceCount",
+          "label": "Reference target",
+          "type": "number",
+          "min": 1,
+          "max": 12,
+          "default": 3,
+          "guidance": "Favor relevant primary work. Record gaps rather than filling a quota.",
+          "when": {
+            "research": [
+              "online",
+              "local"
+            ]
+          }
+        },
+        {
+          "id": "improve",
+          "label": "Try a reusable improvement",
+          "type": "boolean",
+          "default": true,
+          "guidance": "When enabled, test a technique and contribute the evidence to its owner before design. Otherwise report candidates only.",
+          "when": {
+            "research": [
+              "online",
+              "local"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Brief",
+      "source": "Web Studio · design-proposal",
+      "fields": [
+        {
+          "id": "task",
+          "label": "User task",
+          "type": "text",
+          "default": "Choose a route and save it for later."
+        },
+        {
+          "id": "identity",
+          "label": "Product identity",
+          "sample": false,
+          "default": "auto",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Agent choice",
+              "value": "For an existing product honor its binding identity and behavior, then identify inherited weaknesses. For new work choose a direction from the brief and contemporary peers."
+            },
+            {
+              "id": "match",
+              "label": "Match the product",
+              "value": "Preserve captured components, palette, type and shell. Explore inside those limits."
+            },
+            {
+              "id": "evolve",
+              "label": "Evolve selectively",
+              "value": "Keep pinned constraints and compare one deliberate departure with the original."
+            },
+            {
+              "id": "fresh",
+              "label": "Reinvent",
+              "value": "Start from the task. Seek a new visual and interaction language."
+            }
+          ]
+        },
+        {
+          "id": "method",
+          "label": "Use of skills",
+          "default": "challenge",
+          "options": [
+            {
+              "id": "follow",
+              "label": "Follow",
+              "value": "Apply the selected skills. Record any deviations and why."
+            },
+            {
+              "id": "challenge",
+              "label": "Challenge",
+              "value": "Treat guidance as hypotheses. Test a stronger alternative outside the current library."
+            },
+            {
+              "id": "independent",
+              "label": "Independent draft",
+              "value": "Collect references first. Produce an independent approach before consulting the studio playbook for critique."
+            }
+          ]
+        },
+        {
+          "id": "constraints",
+          "label": "Non-negotiables",
+          "type": "text",
+          "default": "Preserve the task, keyboard access, reduced motion and phone usability. Never invent product state."
+        }
+      ]
+    },
+    {
+      "name": "Experience",
+      "source": "Web Studio · interaction direction",
+      "fields": [
+        {
+          "id": "motionPolicy",
+          "label": "Motion direction",
+          "sample": false,
+          "default": "auto",
+          "guidance": "Use the least movement that serves each moment. Record the trigger, intended benefit, duration, interruption behavior and static equivalent. Respect reduced motion at runtime, keep focus and state intact, and test rapid reversal on touch and keyboard. Do not make anyone wait for an effect.",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Agent choice",
+              "value": "Choose per task and medium. Start with a strong still frame. Use immediate feedback for frequent actions, spatial continuity for navigation and more expressive choreography for a rare reveal when it improves the experience. Choose stillness for print, sustained reading or where movement distracts. Explain the choice and compare with a no-motion baseline."
+            },
+            {
+              "id": "still",
+              "label": "Still",
+              "value": "Use static compositions and immediate, legible changes of state. No decorative animation, animated transitions or autoplay."
+            },
+            {
+              "id": "quiet",
+              "label": "Quiet",
+              "value": "Use brief, subtle feedback at the point of action. Keep layouts and reading positions stable. Avoid travel, loops and decorative motion."
+            },
+            {
+              "id": "expressive",
+              "label": "Expressive",
+              "value": "Give meaningful navigation and milestones a distinct rhythm. Coordinate layers, focus and typography. Keep frequent controls fast and provide a static equivalent."
+            },
+            {
+              "id": "immersive",
+              "label": "Immersive",
+              "value": "Explore art-directed sequences, spatial depth and direct manipulation where appropriate. Give people control over timing and a way to skip. Preserve a complete still version and avoid scroll capture."
+            }
+          ]
+        },
+        {
+          "id": "deliveryMedium",
+          "label": "Medium",
+          "sample": false,
+          "default": "auto",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Infer from task",
+              "value": "Choose the appropriate medium and density."
+            },
+            {
+              "id": "tool",
+              "label": "Frequent-use tool",
+              "value": "Optimize for repeated actions and stable focus."
+            },
+            {
+              "id": "publication",
+              "label": "Print or workbook",
+              "value": "Optimize hierarchy and legibility in a still spread. Keep every instruction available without motion."
+            },
+            {
+              "id": "story",
+              "label": "Guided narrative",
+              "value": "Use deliberate pacing and user control."
+            },
+            {
+              "id": "browse",
+              "label": "Discovery",
+              "value": "Support browsing, comparison, return and save."
+            }
+          ]
+        },
+        {
+          "id": "controlSurface",
+          "label": "Input methods",
+          "sample": false,
+          "default": "auto",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Infer from device",
+              "value": "Test actual supported input methods."
+            },
+            {
+              "id": "hybrid",
+              "label": "Touch and keyboard",
+              "value": "Offer visible controls, not hover-only gestures. Preserve focus."
+            },
+            {
+              "id": "pointer",
+              "label": "Pointer and keyboard",
+              "value": "Support precision and shortcuts with keyboard equivalents."
+            }
+          ]
+        },
+        {
+          "id": "responseStates",
+          "label": "State coverage",
+          "sample": false,
+          "default": "auto",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Task-specific",
+              "value": "Include applicable slow, empty, error, selected and completed states."
+            },
+            {
+              "id": "full",
+              "label": "Exercise recovery",
+              "value": "Demonstrate partial inputs, interruption, retry, undo and persistence boundaries."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

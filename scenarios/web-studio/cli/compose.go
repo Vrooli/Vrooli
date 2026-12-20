@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"net/url"
 	"os"
@@ -55,6 +57,9 @@ func inputPath(dir, label string) (string, error) {
 func composeInputs(args []string) error {
 	fs := newFS("inputs compose")
 	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+	motion := fs.String("motion", "", "motion direction (defaults to agent choice)")
+	research := fs.String("research", "online", "research instructions for the designer (online, local or off)")
+	decisions := fs.String("decisions", "", "version 1 design decisions JSON file")
 	agent := fs.String("agent", "", "designer or agent")
 	posture := fs.String("posture", "adaptive", "design constraints")
 	skills := fs.String("skills", "", "comma-separated skills used")
@@ -87,7 +92,41 @@ func composeInputs(args []string) error {
 		blocks = append(blocks, map[string]any{"id": kind, "kind": kind, "title": title, "source": source, "prompt": body, "tokens": (utf8.RuneCountInString(body) + 3) / 4})
 		sections = append(sections, "## "+title+"\n"+body)
 	}
-	add("policy", "Design posture", "--posture", *posture)
+	var designDecisions json.RawMessage
+	var decisionBody string
+	if *decisions != "" {
+		designDecisions, decisionBody, err = readDecisions(*decisions)
+		if err != nil {
+			return err
+		}
+		var settings struct{ Research string }
+		if err = json.Unmarshal(designDecisions, &settings); err != nil {
+			return err
+		}
+		if settings.Research != "" {
+			var explicit bool
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name == "research" {
+					explicit = true
+				}
+			})
+			if explicit && settings.Research != *research {
+				return fmt.Errorf("conflicting research modes in --decisions and --research")
+			}
+			*research = settings.Research
+		}
+	}
+	instruction, err := researchInstruction(*research)
+	if err != nil {
+		return err
+	}
+	add("research", "Research plan", "--research", instruction)
+	add("policy", "Design posture", "--posture", *posture+"\n"+strings.TrimSpace(designStandard))
+	motionMode, motionBody, err := motionInstruction(*motion, designDecisions)
+	if err != nil {
+		return err
+	}
+	add("motion", "Motion direction", motionMode, motionBody)
 	for _, f := range files {
 		if *f.path == "" {
 			continue
@@ -100,6 +139,9 @@ func composeInputs(args []string) error {
 			return fmt.Errorf("%s needs nonempty UTF-8 text", f.flag)
 		}
 		add(f.kind, f.title, filepath.Base(*f.path), string(data))
+	}
+	if decisionBody != "" {
+		add("decisions", "Design decisions", filepath.Base(*decisions), decisionBody)
 	}
 	for _, name := range strings.Split(*skills, ",") {
 		if name = strings.TrimSpace(name); name != "" {
@@ -133,6 +175,11 @@ func composeInputs(args []string) error {
 	}
 	prompt := strings.Join(sections, "\n\n")
 	trace := map[string]any{"kind": "generation", "prompt": prompt, "blocks": blocks, "skills": names, "posture": *posture, "derivedFrom": *from, "agent": *agent, "runId": fmt.Sprintf("brief-%.12x", sha256.Sum256([]byte(prompt)))}
+	trace["research"] = *research
+	trace["motion"] = motionMode
+	if designDecisions != nil {
+		trace["designDecisions"] = designDecisions
+	}
 	raw, err := json.MarshalIndent(trace, "", "  ")
 	if err != nil {
 		return err
@@ -163,7 +210,12 @@ func readInputs(dir, label string) (map[string]any, error) {
 		return nil, err
 	}
 	var trace map[string]any
-	if err := json.Unmarshal(raw, &trace); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if !json.Valid(raw) {
+		return nil, fmt.Errorf("invalid input JSON in %s", path)
+	}
+	if err := decoder.Decode(&trace); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if len(trace) == 0 {

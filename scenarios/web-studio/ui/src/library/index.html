@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design library</title>
+    <link rel="stylesheet" href="catalog.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Design library</h1>
+      <input
+        type="search"
+        placeholder="Search the library"
+        aria-label="Search the library"
+      />
+    </header>
+    <nav aria-label="Resource type"></nav>
+    <main>
+      <section aria-label="Results">
+        <div class="filter">
+          <select aria-label="Collection"></select
+          ><output aria-live="polite"></output>
+        </div>
+        <div id="results"></div>
+      </section>
+      <article aria-label="Resource details" tabindex="-1"></article>
+    </main>
+    <script src="../fieldwork/library.js"></script>
+    <script src="../fieldwork/choices.js"></script>
+    <script src="catalog.js"></script>
+  </body>
+</html>

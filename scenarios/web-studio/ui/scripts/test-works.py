@@ -10,6 +10,13 @@ for key in ['Print', 'Shipping', 'Billing', 'Archive']:
                       primaryLabel='v1', projectId='store',
                       versions=[dict(label='v2', status='in_review'),
                                 dict(label='v1', status='reviewed')])
+works["Shipping"]["versions"].extend(
+    dict(label=name, sequence=i, createdAt="2026-12-20T06:30:00Z",
+         status="in_review", revises="v2", thumb="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E")
+    for i,name in enumerate(("rough","pass","canvas","guide"),3)
+)
+for version in works['Shipping']['versions']:
+    version.update(feedback=dict(entries=[],scores={},markups=[],attachments=[]),findings=[],checks=[],metrics=dict(desktop={},mobile={}),capture={},media='html')
 overview = dict(works=works, workOrder=list(works), projectOrder=['store'],
                 projects={'store': dict(name='Store')},
                 reviews=[dict(id='Print--v2', workId='Print', versionLabel='v2', state='needs_answer')])
@@ -56,6 +63,19 @@ with sync_playwright() as pw:
     expect(page.locator('#reviewFocus')).to_be_empty()
     page.goto('http://studio.test/#/ratings')
     expect(page.locator('[data-action=set-review-filter].active')).to_have_attribute('data-filter', 'all')
+    page.goto('http://studio.test/#/work/Shipping/v2')
+    page.click('[data-action=find-version]',timeout=3500)
+    rows = page.locator('.version-result')
+    expect(rows.first).to_contain_text("guide")
+    expect(rows.locator("img")).to_have_count(4)
+    page.evaluate("window.originalSearch = document.querySelector('#paletteInput')")
+    page.keyboard.type("can")
+    expect(rows).to_have_count(1)
+    assert page.evaluate("document.activeElement === window.originalSearch")
+    page.fill("#paletteInput", "")
+    page.click("[data-mode=branches]")
+    expect(rows.locator("i")).to_have_count(4)
+    page.keyboard.press("Escape")
     # Exercise the built bridge from a real parent window at both viewport sizes.
     for width in (375, 1360):
         page.set_viewport_size({'width': width, 'height': 820})

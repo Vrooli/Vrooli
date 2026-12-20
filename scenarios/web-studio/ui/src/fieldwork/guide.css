@@ -1,0 +1,373 @@
+body.reading {
+  background: #f6f3ea;
+  color: #232b25;
+  --blue: #954024;
+  --line: #cec9bb;
+}
+#folio {
+  display: none;
+  align-items: center;
+  gap: 22px;
+  margin: 0 auto;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  width: 90%;
+  max-width: 1400px;
+  font:
+    14px Inter,
+    sans-serif;
+}
+#folio strong {
+  font-size: 20px;
+  letter-spacing: -1px;
+}
+#desk {
+  margin-left: auto;
+}
+#essay,
+#leaf label,
+#folio button,
+#essay button {
+  color: inherit;
+  font:
+    14px Inter,
+    sans-serif;
+}
+#folio button,
+#essay button {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 12px 0;
+}
+#folio button:hover,
+#essay button:hover {
+  text-decoration: underline;
+}
+#essay,
+body.reading header,
+body.reading #page > :not(.grid),
+body.reading .grid > :not(.rack),
+body.reading .rack > :not(.stage),
+body.reading .stage:before {
+  display: none;
+}
+body.reading {
+  display: grid;
+  grid-template-columns: minmax(265px, 31%) minmax(0, 1fr);
+  column-gap: 5%;
+  width: min(90%, 1400px);
+  margin: auto;
+  align-items: center;
+}
+body.reading #folio {
+  display: flex;
+  grid-column: 1/-1;
+  width: 100%;
+}
+body.reading #essay {
+  display: block;
+  padding: 50px 0;
+}
+body.reading main {
+  margin: 0;
+  padding: 46px 0;
+  min-width: 0;
+  width: 100%;
+}
+body.reading .grid,
+body.reading .stage,
+body.reading .rack {
+  padding: 0;
+  border: none;
+  display: block;
+  background: none;
+  overflow: visible;
+  min-height: 0;
+}
+body.reading .spec {
+  max-width: none;
+  box-shadow:
+    0 16px 36px #3c33241a,
+    0 1px 5px #3c33242b;
+}
+#leaf small {
+  font:
+    600 12px Inter,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #954024;
+}
+#leaf h1 {
+  font:
+    460 clamp(44px, 5vw, 80px)/1.06 Literata,
+    serif;
+  letter-spacing: -0.055em;
+  margin: 26px 0;
+}
+#leaf p {
+  font:
+    400 clamp(16px, 1.24vw, 20px)/1.6 Inter,
+    sans-serif;
+  color: #41483f;
+  max-width: 37ch;
+  margin: 16px 0;
+}
+#leaf button {
+  color: #954024;
+  font-weight: 620;
+  border-bottom: 1px solid;
+  margin-right: 14px;
+}
+#leaf input {
+  background: transparent;
+  color: inherit;
+  width: 95px;
+  margin: 0 12px 0 4px;
+}
+#index {
+  display: flex;
+  gap: 8px;
+  margin-top: 32px;
+}
+#index button {
+  border-top: 2px solid #cac8bd;
+  width: 46px;
+  text-align: left;
+  color: #69685f;
+  font-size: 12px;
+}
+#index button[aria-current="true"] {
+  color: #954024;
+  border-color: currentColor;
+}
+@media (max-width: 800px) {
+  body.reading {
+    display: block;
+    width: 92%;
+  }
+  #folio {
+    gap: 10px;
+    font-size: 12px;
+    padding: 8px 0;
+  }
+  #folio strong {
+    font-size: 16px;
+  }
+  #folio button {
+    font-size: 13px;
+  }
+  body.reading #essay {
+    display: flex;
+    flex-direction: column-reverse;
+    padding: 10px 0;
+  }
+  #index {
+    margin: 0 0 10px;
+    gap: 5px;
+  }
+  #index button {
+    flex: 1;
+    border-top: 0;
+    border-bottom: 2px solid #cac8bd;
+    font-size: 0;
+  }
+  #index button:after {
+    content: attr(aria-label);
+    font:
+      12px Inter,
+      sans-serif;
+  }
+  #leaf small {
+    display: none;
+  }
+  #leaf h1 {
+    font-size: 34px;
+    margin: 8px 0 14px;
+  }
+  #leaf p {
+    margin: 6px 0;
+    font:
+      15px/1.4 Inter,
+      sans-serif;
+    max-width: none;
+  }
+  body.reading main {
+    padding: 12px 0 35px;
+  }
+}
+#leaf h1:focus {
+  outline: none;
+}
+#leaf fieldset {
+  border: 0;
+  margin: 12px 0;
+  padding: 0;
+}
+#leaf fieldset label,
+#explore > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 14px;
+  min-height: 38px;
+}
+#leaf input[type="checkbox"],
+#leaf input[type="radio"] {
+  width: 17px;
+  min-height: 0;
+  height: 17px;
+  margin: 0;
+  accent-color: #954024;
+}
+#leaf .disclaimer {
+  display: block;
+  color: #626256;
+  letter-spacing: 0;
+  font: italic 13px/1.4 Literata;
+  text-transform: none;
+}
+#leaf output {
+  display: block;
+  padding: 12px 16px;
+  background: #e4e8da;
+  color: #223e32;
+  border-left: 3px solid #53684b;
+}
+#leaf legend {
+  font-weight: 600;
+}
+#leaf #number {
+  color: #232b25;
+  border: 1px solid #aaa79e;
+}
+#leaf input:focus-visible,
+#essay button:focus-visible {
+  outline: 2px solid #934219;
+  outline-offset: 3px;
+}
+#leaf button {
+  margin-top: 10px;
+}
+body.reading .profile-head {
+  flex-wrap: wrap;
+}
+body.reading .profile-head .reading {
+  display: inline-block;
+  width: auto;
+}
+body.reading .profile-head span {
+  white-space: nowrap;
+}
+@media (min-width: 801px) {
+  body.reading main {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  body.reading .spec {
+    max-width: min(100%, 89vh);
+    margin: auto;
+  }
+  body.reading #essay {
+    min-height: calc(100svh - 90px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #treatment {
+    display: none;
+  }
+  #leaf .disclaimer:after {
+    content: " · Reduced motion is on. Both versions stay still.";
+  }
+}
+#leaf #explore {
+  margin: 20px 0 12px;
+  border-block: 1px solid var(--line);
+  padding: 8px 0;
+  max-width: 380px;
+}
+#explore > div,
+#leaf .guide-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#explore > div {
+  justify-content: space-between;
+  gap: 4px;
+}
+#leaf #number {
+  font-size: 16px;
+  padding: 8px;
+  width: 100px;
+  margin: 0 0 0 5px;
+  background: #fffdf7;
+}
+#leaf #roll,
+#leaf #continue {
+  margin: 0;
+  padding: 10px 15px;
+  border: 1px solid;
+  border-radius: 8px;
+}
+#leaf #continue {
+  background: #954024;
+  color: white;
+  width: 100%;
+  max-width: 380px;
+  min-height: 50px;
+  font-size: 16px;
+}
+#leaf #continue:hover {
+  background: #76321d;
+}
+#leaf #roll:hover {
+  background: #ede5d9;
+}
+#leaf .guide-links {
+  gap: 24px;
+}
+#leaf .guide-links button {
+  margin: 0;
+  border: 0;
+  color: #524f45;
+  font-weight: 500;
+}
+#explore > label {
+  margin: 4px 0 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+#folio #desk {
+  color: #954024;
+  font-weight: 620;
+}
+@media (max-width: 360px) {
+  #folio span {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  #leaf #explore {
+    margin: 12px 0;
+  }
+  #leaf #continue,
+  #leaf #explore {
+    max-width: none;
+  }
+}
+
+@media (max-width: 680px) {
+  body.reading #folio {
+    padding-block: 4px;
+  }
+  body.reading #folio span {
+    display: none;
+  }
+}

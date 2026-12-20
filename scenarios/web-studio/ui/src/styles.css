@@ -1933,3 +1933,33 @@ html[data-theme="dark"] .rf-frame { box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 
   .page-toolbar :is(.sort-field, .search-field) { min-height: 46px; }
   .page-toolbar input[type="search"] { font-size: 16px; }
 }
+#fieldwork, #library { flex: 1; min-height: 0; width: 100%; border: 0; }
+.recorded-choices { margin-block: 6px; }
+.recorded-choices h4 { margin: 14px 0 4px; color: var(--fg-secondary); }
+.recorded-choices p { margin: 8px 0; }
+.recorded-choices details { border-top: 1px solid var(--border); padding-block: 8px; }
+.recorded-choices details summary { font-weight: 500; }
+.recorded-choices details small { margin-inline-start: 4px; }
+
+.versions-palette { width:min(620px,100%); max-height: min(780px,83dvh); }
+.pick-modes { display:flex; align-items:center; gap:4px; padding:8px 12px; border-bottom:1px solid var(--border); }
+.pick-modes button { border:none; border-radius:var(--radius); color:var(--fg-secondary); padding:8px 10px; font-size:13px; background:transparent; }
+.pick-modes button[aria-pressed=true] { background:var(--surface-sunken); color:var(--fg); font-weight:650; }
+.pick-modes small { margin-left:auto; color:var(--fg-muted); }
+.version-result { padding-inline-start:calc(8px + var(--depth)*18px); gap:12px; }
+.version-result i { font-style:normal; color:var(--fg-muted); }
+.version-result .pick-thumb { flex:none; display:grid; place-items:center; width:94px; aspect-ratio:1.65; border-radius:6px; background:var(--surface-sunken); border:1px solid var(--border); }
+.pick-thumb img { width:100%; height:100%; object-fit:cover; object-position:top; }
+.version-result .pick-info { display:grid; gap:3px; white-space:normal; overflow-wrap:anywhere; }
+.pick-info b { font-size:14px; }
+.pick-info time,.pick-info em { font:400 12px/1.35 var(--font-sans); color:var(--fg-muted); }
+.version-result small { color:var(--primary); line-height:1.5; }
+@media(max-width:550px) {
+ .version-result { padding-inline-start:calc(4px + var(--depth)*6px); gap:6px; }
+ .version-result .pick-thumb { width:64px; }
+ .pick-modes { padding:6px; }
+ .pick-modes button { padding:10px 6px; font-size:12px; }
+ .versions-palette .palette-input input { font-size:16px; }
+}
+
+.modal-root:has(.versions-palette) {align-items:start; padding-top: min(8dvh,64px)}

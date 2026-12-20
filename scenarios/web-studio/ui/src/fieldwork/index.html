@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>How it works · Web Studio</title>
+    <link rel="stylesheet" href="room.css" />
+    <link rel="stylesheet" href="motion.css" />
+    <link rel="stylesheet" href="guide.css" />
+    <link rel="stylesheet" href="desk.css" />
+  </head>
+  <body class="studio">
+    <header class="desk-bar">
+      <button data-action="guide">← Guide</button>
+      <h1 tabindex="-1">Studio</h1>
+      <button data-action="receipt">View brief</button>
+      <button data-action="more" aria-haspopup="dialog">
+        More <span aria-hidden="true">⌄</span>
+      </button>
+    </header>
+    <main><div id="page"></div></main>
+    <dialog aria-label="Fieldwork details">
+      <button id="close">Close ×</button>
+      <div id="modal"></div>
+    </dialog>
+    <script src="library.js"></script>
+    <script src="registry.js"></script>
+    <script src="form.js"></script>
+    <script src="choices.js"></script>
+    <script src="motion.js"></script>
+    <script src="room.js"></script>
+    <script src="guide.js"></script>
+    <script src="start.js"></script>
+  </body>
+</html>

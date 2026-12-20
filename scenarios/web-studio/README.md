@@ -2,7 +2,23 @@
 
 One workspace for **all** web and app design work: landing pages, app pages, page sets, components, component sets, one-offs and noninteractive screenshot studies. Exact versions, sandboxed live or still previews, measured capture evidence, generation inputs, findings, feedback and operator decisions through Notification Hub.
 
-Design reference and critique history live in `~/.vrooli/work/web-studio/` (`mockups/v2/` is the visual proposal; this scenario is the operational Phase 1 implementation).
+## How it works
+
+[How it works](http://localhost:20420/#/system) follows a trail guide from brief to revision and verification. In Explore, keep the illustration or shuffle the seed. **Open studio** carries the current direction into the editor. Open **Motion & touch** for the motion policy. Use **More** for comparison, research, feedback and exports.
+
+[Design library](http://localhost:20420/#/library) indexes the shared aesthetic records, kits, archetypes, Fieldwork controls, tagged active core design skills and studies. Records that have a compatible Fieldwork option can be opened in the current draft. Other records can be copied into a brief.
+
+In a work, **All versions** shows thumbnails and local creation times, newest first. Sequence numbers reflect insertion order within that work and break timestamp ties. **Branches** follows recorded revision links. A missing parent starts a separate tree. Keep using `--from work--label` for revisions. Folder structure is independent of history.
+
+**View brief** offers the decision file for the current direction. A visit to [Workspace evidence](http://localhost:20420/#/system/evidence) or the library preserves the exercise. Download before opening a work or reloading. To use those choices in a managed work folder, supply your own task in `brief.md` and run the following command.
+
+```sh
+web-studio inputs compose . fieldwork --brief brief.md --decisions decisions.json
+```
+
+Workspace evidence and the Input tab of a saved version show its recorded decisions, including origins and sources. The live record is separate from the exercise. Use version feedback for durable reviews.
+
+The UI build stages the shared registry, research and design policies, references, templates and licensed fonts through `ui/scripts/fieldwork.mjs`. The trail presets and renderer live in `ui/src/fieldwork/`. No work folder or personal review history is required for the build. With Python Playwright, Chromium, the CLI and a running local Studio, run `python3 ui/tests/fieldwork_browser.py http://localhost:20420` to exercise the page and the CLI handoff in a temporary directory.
 
 ## Permanent exposure
 
@@ -95,7 +111,7 @@ Preview requests are confined to the snapshot directory; traversal returns 404/4
 
 ## UI routes
 
-`#/works` (a flat card grid — one card per redesign, no project sections; filter/search/sort, an area filter and an `Archived` filter; a card opens the work's entry version directly, and the version breadcrumb returns to the work overview) · `#/work/:id` (versions + concept; archive/delete the work here) · `#/work/:id/:label` (Canvas Desk: preview canvas + annotations + resizable review rail; full HTML reviews have **Input / Results / Feedback**, image versions have **Input / Feedback** with a findings disclosure, decision versions have **Input / Decision** reusing the same review thread + composer with a pinned ask card and no capture action) · `#/work/:id/compare` · `#/reviews` (unified Review queue + Decisions: `All / Needs answer / In review / Decided`, search, master-detail focus panel with live preview, compact ask/recommendation/quick answer options and secondary Hub page modal; legacy `#/decisions` and `#/review-queue` redirect to filtered Reviews) · `#/quality` (derived ledger) · `#/system` (How it works: the loop across compose → ground → snapshot → capture → review → decide → climb, the assembled context stack, the ownership map, capture-adapter capability and an evidence-named maturity read). Ratings are not a page: they live in the Feedback/Decision composer and are attached only when a slider is moved. Version pages collapse the global sidebar to an icon rail; new version supports zip/HTML/image upload; uploaded files are downloadable from Feedback threads. ⌘K palette, light/dark/system theme, reduced-motion handling, mobile details/preview switch.
+`#/works` (a flat card grid — one card per redesign, no project sections; filter/search/sort, an area filter and an `Archived` filter; a card opens the work's entry version directly, and the version breadcrumb returns to the work overview) · `#/work/:id` (versions + concept; archive/delete the work here) · `#/work/:id/:label` (Canvas Desk: preview canvas + annotations + resizable review rail; full HTML reviews have **Input / Results / Feedback**, image versions have **Input / Feedback** with a findings disclosure, decision versions have **Input / Decision** reusing the same review thread + composer with a pinned ask card and no capture action) · `#/work/:id/compare` · `#/reviews` (unified Review queue + Decisions: `All / Needs answer / In review / Decided`, search, master-detail focus panel with live preview, compact ask/recommendation/quick answer options and secondary Hub page modal; legacy `#/decisions` and `#/review-queue` redirect to filtered Reviews) · `#/quality` (derived ledger) · `#/system` (Fieldwork) · `#/system/evidence` (workspace evidence). Ratings are not a page: they live in the Feedback/Decision composer and are attached only when a slider is moved. Version pages collapse the global sidebar to an icon rail; new version supports zip/HTML/image upload; uploaded files are downloadable from Feedback threads. ⌘K palette, light/dark/system theme, reduced-motion handling, mobile details/preview switch.
 
 ## Tests
 
@@ -106,3 +122,5 @@ node --check ui/src/app.js
 ```
 
 API tests cover the exact-version lifecycle (snapshot, preview + traversal refusal, finding lifecycle, feedback persistence, image evidence, decision answer write-back), append-only feedback entries with optional verdict/ratings/annotations/attachments + legacy backfill, zip/HTML/image uploads with zip-slip refusal, derived quality ledger, Hub answer sync, attachment download, Lighthouse report parsing/merging and Device Control adapter probe/capture. Live checks are recorded in `~/.vrooli/work/web-studio/VALIDATION.md`.
+
+See [design inputs](design-inputs/README.md) for research modes, named creative choices, compatibility rules and reproducible sampling.

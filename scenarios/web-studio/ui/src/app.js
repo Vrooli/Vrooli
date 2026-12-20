@@ -1,5 +1,5 @@
 import { studioUrl } from './interop.js';
-import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work-model.js';
+import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, tracePromptText } from './work-model.js';
 /* Web Studio — operational design workspace UI. Reads and writes the Web Studio API. */
 (function () {
   'use strict';
@@ -820,11 +820,34 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
       </div>` : ''}
     </div>`;
   }
+  function decisionPanel(trace, summary = decisionSummary(trace)) {
+    if (!summary) return '';
+    const policies = [
+      ['Research', trace.research], ['Motion', trace.motion], ['Seed', summary.seed]
+    ].filter(([,value]) => value != null).map(([name,value]) => name + ' · ' + esc(value));
+    return `<details class="sys-source recorded-choices">
+      <summary>Design choices · ${summary.count}</summary>
+      <p>${policies.join(' &nbsp; / &nbsp; ')}</p>
+      <small>These are the instructions for this version. Compare them with the result to verify execution.</small>
+      ${Array.from(summary.groups, ([group, rows]) => `<h4>${esc(group)}</h4>
+        ${rows.map(row => {
+          const value = row.value;
+          const label = value && typeof value === 'object' ? value.label ?? value.id : value;
+          return `<details>
+            <summary>${esc(row.label || row.id)} · ${esc(label ?? 'Details')} <small>${esc(row.origin)}</small></summary>
+            ${row.guidance ? `<p>${esc(row.guidance)}</p>` : ''}
+            ${row.source ? `<small>Source · ${esc(row.source)}</small>` : ''}
+            <pre>${esc(JSON.stringify(value, null, 2))}</pre>
+          </details>`;
+        }).join('')}`).join('')}
+    </details>`;
+  }
   function inputsTab(w, v) {
     const trace = traceFor(w, v);
     if (!trace) {
       return `<div class="finding-empty inputs-empty">${icon('file')}<b>No generation trace for ${esc(v.label)}</b><p>This version was created without recorded generation inputs. Generated versions keep their assembled context stack here.</p></div>`;
     }
+    const summary = decisionSummary(trace);
     const blocks = trace.blocks;
     const total = blocks.reduce((n, b) => n + b.tokens, 0);
     const active = blocks.find(b => b.id === state.inputBlock) || blocks.find(b => b.id === 'brief') || blocks[0];
@@ -841,10 +864,11 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
         <div class="run-meta-item"><span class="rm-k">Run</span><span class="rm-v mono">${esc(trace.runId || '—')}</span></div>
         <div class="run-meta-item"><span class="rm-k">Agent</span><span class="rm-v">${esc(trace.agent || '—')}</span></div>
         <div class="run-meta-item"><span class="rm-k">Posture</span><span class="rm-v">${esc(trace.imported ? '—' : trace.posture || '—')}</span></div>
-        <div class="run-meta-item"><span class="rm-k">Seed</span><span class="rm-v mono">${esc(trace.seed || '—')}</span></div>
+        <div class="run-meta-item"><span class="rm-k">Seed</span><span class="rm-v mono">${esc(summary?.seed ?? trace.seed ?? '—')}</span></div>
         <div class="run-meta-item"><span class="rm-k">Derived from</span><span class="rm-v mono">${trace.derivedFrom ? esc(trace.derivedFrom) : '—'}</span></div>
         <div class="run-meta-item"><span class="rm-k">Context</span><span class="rm-v mono">≈ ${total.toLocaleString()} tokens</span></div>
       </div>
+      ${decisionPanel(trace, summary)}
       <div class="context-card">
         <div class="context-card-head">
           <div><b>Context stack</b><span>${blocks.length} blocks · ≈ ${total.toLocaleString()} tokens</span></div>
@@ -1844,7 +1868,7 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
                 <span class="vt-label">${esc(x.label)}</span>
               </a>`).join('')}
             </div>
-            ${w.versions.length > 5 ? `<button type="button" class="btn btn-sm" data-action="find-version">${icon('search')} All ${w.versions.length} versions</button>` : ''}
+            ${w.versions.length > 1 ? `<button type="button" class="btn btn-sm" data-action="find-version">${icon('search')} All ${w.versions.length} versions</button>` : ''}
             ${detailTabsHtml(w, v)}
           </div>
         </div>
@@ -2474,7 +2498,7 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
   function systemTrace(record) {
     if (!record) return '<p class="sys-compose-note">No assembled prompts recorded. Run web-studio inputs compose before designing, then sync the folder.</p>';
     const {w,v,t} = record;
-    return `<div class="sys-blocks">${t.blocks.map((b,i) => `<details class="sys-source"><summary><span class="mono">${i+1}</span> ${esc(b.title)}</summary><small>${esc(b.source)}</small><pre>${esc(b.prompt)}</pre></details>`).join('')}</div>
+    return `${decisionPanel(t)}<div class="sys-blocks">${t.blocks.map((b,i) => `<details class="sys-source"><summary><span class="mono">${i+1}</span> ${esc(b.title)}</summary><small>${esc(b.source)}</small><pre>${esc(b.prompt)}</pre></details>`).join('')}</div>
       <details class="sys-source"><summary>Assembled prompt</summary><pre>${esc(t.prompt)}</pre></details>
       <a class="btn btn-sm" href="#/work/${esc(w.id)}/${esc(v.label)}/input">Inspect version inputs ${icon('arrowRight')}</a>`;
   }
@@ -2488,7 +2512,7 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
   document.addEventListener('change', e => {
     if (e.target.id === 'sys-version') document.getElementById('sys-trace').innerHTML = systemTrace(systemEvidence().generated[e.target.value]);
   });
-  function viewSystem() {
+  function viewEvidence() {
     const q = state.quality || { skills: [], facets: [], fixQueue: [] };
     const cap = (serverInfo.capture && serverInfo.capture.adapters) || {};
     const trusted = (q.skills || []).filter(s => s.trusted).length;
@@ -2509,10 +2533,11 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
     return `<div class="page system-page">
       <header class="page-head">
         <div class="page-head-main">
-          <h1 class="page-title">How Web Studio works</h1>
+          <h1 class="page-title">Workspace evidence</h1>
           <p class="page-sub">Follow a proposal from its original brief to the next revision. Counts show which steps have evidence across the catalog. Some steps are optional.</p>
         </div>
         <div class="page-actions">
+          <a class="btn btn-sm" href="#/system">Back to Fieldwork</a>
           <a class="btn btn-sm" href="#/quality">${icon('quality')} Quality ledger</a>
           <a class="btn btn-primary btn-sm" href="#/works">All works ${icon('arrowRight')}</a>
         </div>
@@ -2570,7 +2595,7 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
     if (badge) { badge.textContent = String(rc.needs); badge.hidden = rc.needs === 0; }
   }
   function updateNavState() {
-    const routeNav = ['works', 'reviews'].includes(state.route) ? 'works' : state.route === 'quality' ? 'quality' : state.route === 'system' ? 'system' : '';
+    const routeNav = ['works', 'reviews'].includes(state.route) ? 'works' : state.route === 'quality' ? 'quality' : state.route === 'system' ? 'system' : state.route === 'library' ? 'library' : '';
     $$('.nav-item').forEach(a => {
       const on = a.dataset.nav === routeNav;
       a.classList.toggle('active', on);
@@ -2579,7 +2604,8 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
     let title = 'Works';
     if (state.route === 'reviews') title = 'Reviews';
     else if (state.route === 'quality') title = 'Quality';
-    else if (state.route === 'system') title = 'How it works';
+    else if (state.route === 'library') title = 'Design library';
+    else if (state.route === 'system') title = state.showEvidence ? 'Workspace evidence' : 'How it works';
     else if (state.route === 'work' || state.route === 'version' || state.route === 'compare') {
       const w = getWork(state.workId);
       title = w ? w.title : 'Works';
@@ -2628,7 +2654,12 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
       state.reviewFilter = 'needs';
       try { history.replaceState(null, '', '#/reviews/needs'); } catch (_) {}
     } else if (parts[0] === 'quality') state.route = 'quality';
-    else if (parts[0] === 'system') state.route = 'system';
+    else if (parts[0] === 'library') state.route = 'library';
+    else if (parts[0] === 'system') {
+      state.studioTarget = parts[1] === 'studio' ? 'studio/' + (parts[2] || '') : '';
+      state.route = 'system';
+      state.showEvidence = parts[1] === 'evidence';
+    }
     else state.route = 'works';
 
     if (state.route === 'version') {
@@ -2675,6 +2706,42 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
     document.body.classList.toggle('route-version', state.route === 'version');
     closePalette(false);
     applyTheme();
+    // Keep the interactive guide mounted across data refreshes and evidence visits.
+    // Its controls and type styles are isolated from the surrounding workspace.
+    const inStudio = state.route === 'system' && !state.showEvidence;
+    const inLibrary = state.route === 'library';
+    for (const [id, visible, title] of [
+      ['fieldwork', inStudio, 'How Web Studio works · Fieldwork'],
+      ['library', inLibrary, 'Design library'],
+    ]) {
+      let frame = document.getElementById(id);
+      if (!visible) {
+        if (frame && (inLibrary || state.route === 'system')) frame.hidden = true;
+        else frame?.remove();
+        continue;
+      }
+      const target = id === 'fieldwork' ? state.studioTarget : '';
+      if (!frame) {
+        frame = document.createElement('iframe');
+        frame.id = id;
+        frame.title = title;
+        frame.dataset.target = target;
+        frame.src = id + '/index.html' + (target ? '#' + target : '');
+        view.before(frame);
+      } else if (frame.hidden && target && frame.dataset.target === target) {
+        frame.contentWindow.dispatchEvent(new Event("hashchange"));
+      } else if (frame.dataset.target !== target) {
+        frame.dataset.target = target;
+        frame.contentWindow.location.replace(new URL(id + '/index.html#' + target, document.baseURI).href);
+      }
+      frame.hidden = false;
+    }
+    view.hidden = inStudio || inLibrary;
+    if (view.hidden) {
+      view.replaceChildren();
+      updateNavState();
+      return;
+    }
     if (state.loading && !workOrder.length) {
       view.className = 'view';
       view.innerHTML = `<div class="page"><div class="empty-state" style="margin-top:48px">${icon('refresh')}<b>Loading works…</b><p>Reading projects, versions, captures and reviews from the Web Studio API.</p></div></div>`;
@@ -2703,7 +2770,7 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
     } else if (state.route === 'quality') {
       html = viewQuality();
     } else if (state.route === 'system') {
-      html = viewSystem();
+      html = viewEvidence();
     } else {
       html = viewLibrary();
     }
@@ -2904,6 +2971,8 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
   }
   function openPalette(workId = null) {
     state.palette.workId = workId;
+    state.palette.mode = 'recent';
+    state.palette.trigger = document.activeElement;
     state.palette.open = true; state.palette.query = ''; state.palette.index = 0; state.modal = null;
     renderPalette();
   }
@@ -2911,23 +2980,39 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
     if (!state.palette.open) return;
     state.palette.open = false; state.palette.query = ''; state.palette.index = 0;
     if (modalRoot) { modalRoot.hidden = true; modalRoot.innerHTML = ''; }
+    state.palette.trigger?.focus?.({preventScroll:true});
     if (rerenderModal) render();
   }
   function paletteItems() {
     const q = state.palette.query.trim().toLowerCase();
+    if (state.palette.workId) {
+      const w = works[state.palette.workId];
+      const newest = versionRows(w.versions);
+      const latest = newest[0]?.version;
+      const terms = q.split(/\s+/).filter(Boolean);
+      const rows = state.palette.mode === 'branches' ? versionRows(w.versions, true) : newest;
+      return rows.filter(({version:v}) => {
+        const text = [v.label,v.notes,v.entry,v.revises,v.date,v.author].join(' ').toLowerCase();
+        return terms.every(term => text.includes(term));
+      }).map(({version,depth}) => ({
+        version, depth: q ? 0 : depth, latest: version === latest, hash: `#/work/${w.id}/${version.label}`
+      }));
+    }
     const items = [
       { group: 'Go to', icon: 'library', title: 'Works', sub: 'All design works', hash: '#/works' },
       { group: 'Go to', icon: 'queue', title: 'Reviews', sub: `${reviewCounts().needs} need answer · ${reviewsList.length} total`, hash: '#/reviews' },
       { group: 'Go to', icon: 'quality', title: 'Quality', sub: 'Skills', hash: '#/quality' },
-      { group: 'Go to', icon: 'system', title: 'How it works', sub: 'The loop, contexts, ownership', hash: '#/system' }
+      { group: 'Go to', icon: 'library', title: 'Design library', sub: 'Design styles, skills and references', hash: '#/library' },
+      { group: 'Go to', icon: 'system', title: 'How it works', sub: 'Explore a design in Fieldwork', hash: '#/system' },
+      { group: 'Go to', icon: 'system', title: 'Workspace evidence', sub: 'Recorded prompts, captures and revisions', hash: '#/system/evidence' }
     ];
     workOrder.forEach(id => {
       const w = works[id];
-      if (state.palette.workId ? id !== state.palette.workId : w.archived) return;
+      if (w.archived) return;
       items.push({ group: 'Works', icon: 'folder', title: w.title, sub: w.target, hash: workEntryHref(w) });
       w.versions.forEach(v => {
         items.push({
-          group: 'Versions', icon: 'layout', title: state.palette.workId ? v.label : `${w.title} ${v.label}`,
+          group: 'Versions', icon: 'layout', title: `${w.title} ${v.label}`,
           sub: v === primaryVersion(w) ? 'Entry' : v.revises ? 'Revises ' + v.revises : v.notes || v.entry, hash: `#/work/${id}/${v.label}`,
           keywords: `${w.title} ${w.target} ${w.kind} ${w.formatLabel || ''} ${v.label} ${v.notes} metrics captures lighthouse performance findings feedback preview review decision`
         });
@@ -2936,31 +3021,71 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
     items.push({ group: 'Actions', icon: 'spark', title: 'Request decision', sub: 'Notification Hub', action: 'new-decision' });
     items.push({ group: 'Actions', icon: 'plus', title: 'New work', sub: 'Register', action: 'new-work' });
     items.push({ group: 'Actions', icon: 'moon', title: 'Toggle light / dark theme', sub: 'Appearance', action: 'toggle-theme' });
-    const choices = state.palette.workId ? items.filter(item => item.group === 'Versions') : items;
-    if (!q) return choices;
+    if (!q) return items;
     const tokens = q.split(/\s+/).filter(Boolean);
-    return choices.filter(it => {
+    return items.filter(it => {
       const hay = `${it.title} ${it.sub} ${it.group} ${it.keywords || ''}`.toLowerCase();
       return tokens.every(tok => hay.includes(tok));
     });
   }
+  const versionTime = new Intl.DateTimeFormat(undefined, {
+    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+  });
+  function versionPickerItem(it, i) {
+    const v = it.version;
+    const stamp = Date.parse(v.createdAt);
+    const date = Number.isFinite(stamp) ? versionTime.format(stamp) : v.date;
+    const active = state.versionLabel === v.label;
+    const image = v.thumb || (v.media === 'image' && v.preview);
+    return `<button type="button" class="palette-item version-result" data-action="palette-pick" data-index="${i}"
+      style="--depth:${Math.min(it.depth, 5)}" ${active ? 'aria-current="page"' : ''}>
+      ${it.depth ? '<i aria-hidden="true">↳</i>' : ''}
+      <span class="pick-thumb">${image ? `<img alt="" src="${esc(image)}" loading="lazy">` : icon('layout')}</span>
+      <span class="pick-info"><b>${esc(v.label)}</b>
+        <time title="${esc(v.createdAt)}">${v.sequence ? '#' + esc(v.sequence) + ' · ' : ''}${esc(date)}</time>
+        ${v.revises ? `<em>From ${esc(v.revises)}</em>` : ''}
+      </span>
+      ${active ? '<small>Viewing</small>' : it.latest ? '<small>Newest</small>' : ''}
+    </button>`;
+  }
+  function focusPaletteItem() {
+    const list = $('#paletteList');
+    list.querySelector('.focus')?.classList.remove('focus');
+    const row = list.querySelector(`[data-index="${state.palette.index}"]`);
+    if (row) {
+      row.classList.add('focus');
+      row.scrollIntoView({block:'nearest'});
+    }
+  }
   function renderPalette() {
     if (!state.palette.open || !modalRoot) return;
+    const scoped = Boolean(state.palette.workId);
     const items = paletteItems();
     state.palette.index = clamp(state.palette.index, 0, Math.max(0, items.length - 1));
+    if (!$('#paletteList')) {
+      modalRoot.hidden = false;
+      modalRoot.innerHTML = `<div class="modal-backdrop" data-action="close-palette"></div>
+        <div class="palette ${scoped ? 'versions-palette' : ''}" role="dialog" aria-modal="true" aria-label="${scoped ? 'All versions' : 'Search and jump'}">
+          <div class="palette-input">${icon('search')}<input id="paletteInput" type="text" placeholder="${scoped ? 'Search versions…' : 'Search works, versions and actions…'}" autocomplete="off" aria-label="Search" />
+          <button type="button" class="icon-btn" data-action="close-palette" aria-label="Close search">${icon('close')}</button></div>
+          ${scoped ? '<div class="pick-modes"><button data-action="pick-mode" data-mode="recent">Newest first</button><button data-action="pick-mode" data-mode="branches">Branches</button><small role="status"></small></div>' : ''}
+          <div class="palette-list" id="paletteList"></div>
+        </div>`;
+      $('#paletteInput').focus();
+    }
     let last = '', html = '';
     items.forEach((it, i) => {
+      if (it.version) { html += versionPickerItem(it,i); return; }
       if (it.group !== last) { html += `<div class="palette-group">${esc(it.group)}</div>`; last = it.group; }
-      html += `<button class="palette-item ${i === state.palette.index ? 'focus' : ''}" type="button" data-action="palette-pick" data-index="${i}">${icon(it.icon)}<span>${esc(it.title)}</span><small>${esc(it.sub)}</small></button>`;
+      html += `<button class="palette-item" type="button" data-action="palette-pick" data-index="${i}">${icon(it.icon)}<span>${esc(it.title)}</span><small>${esc(it.sub)}</small></button>`;
     });
-    modalRoot.hidden = false;
-    modalRoot.innerHTML = `<div class="modal-backdrop" data-action="close-palette"></div>
-      <div class="palette" role="dialog" aria-modal="true" aria-label="Search and jump">
-        <div class="palette-input">${icon('search')}<input id="paletteInput" type="text" placeholder="${state.palette.workId ? 'Find a label or change…' : 'Search works, versions and actions…'}" value="${esc(state.palette.query)}" autocomplete="off" aria-label="Search" /><kbd>esc</kbd></div>
-        <div class="palette-list" id="paletteList">${html || '<div class="palette-empty">No matches.</div>'}</div>
-      </div>`;
-    const inp = $('#paletteInput');
-    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    if (scoped) {
+      $$('.pick-modes button').forEach(b=>b.setAttribute('aria-pressed',String(state.palette.mode===b.dataset.mode)));
+      $('.pick-modes small').textContent = items.length + ' of ' + works[state.palette.workId].versions.length;
+    }
+    $('#paletteList').innerHTML = html || '<div class="palette-empty">No matches.</div>';
+    $('#paletteList').scrollTop = 0;
+    focusPaletteItem();
   }
   function runPaletteItem(index) {
     const it = paletteItems()[index];
@@ -3565,6 +3690,11 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
         render();
         break;
       }
+      case 'pick-mode':
+        state.palette.mode = el.dataset.mode;
+        state.palette.index = 0;
+        renderPalette();
+        break;
       case 'palette-pick': runPaletteItem(Number(el.dataset.index)); break;
       default: break;
     }
@@ -3698,9 +3828,11 @@ import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work
       return;
     }
     if (state.palette.open) {
+      if (e.target.id !== 'paletteInput' || e.isComposing) return;
       const items = paletteItems();
-      if (e.key === 'ArrowDown') { e.preventDefault(); state.palette.index = Math.min(items.length - 1, state.palette.index + 1); renderPalette(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); state.palette.index = Math.max(0, state.palette.index - 1); renderPalette(); }
+      if (!items.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); state.palette.index = Math.min(items.length - 1, state.palette.index + 1); focusPaletteItem(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); state.palette.index = Math.max(0, state.palette.index - 1); focusPaletteItem(); }
       else if (e.key === 'Enter') { e.preventDefault(); runPaletteItem(state.palette.index); }
       return;
     }

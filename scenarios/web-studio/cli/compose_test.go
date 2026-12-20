@@ -68,3 +68,105 @@ func TestPageHistoryFromBrief(t *testing.T) {
 		t.Fatal("unexpected revision lineage")
 	}
 }
+
+func TestDecisionInputs(t *testing.T) {
+	old := apiOverride
+	defer func() { apiOverride = old }()
+	dir := t.TempDir()
+	file := filepath.Join(dir, "inputs.json")
+	field := `{"id":"new","label":"Scale","group":"Layout","value":[false,null,{"n":9007199254740993}],"origin":"user","source":"spec","guidance":"Keep scale"}`
+	doc := `{"version":1,"fields":[` + field + `]}`
+	if err := os.WriteFile(file, []byte(doc), 0600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{dir, "new", "--brief", file, "--decisions", file}
+	for mode, want := range map[string]string{"online": "primary online exemplars", "local": "Do not access online sources", "off": "Skip research"} {
+		call := args
+		if mode != "online" {
+			call = append(call, "--research", mode)
+		}
+		if err := composeInputs(call); err != nil {
+			t.Fatal(err)
+		}
+		trace, err := readInputs(dir, "new")
+		if err != nil {
+			t.Fatal(err)
+		}
+		prompt, _ := trace["prompt"].(string)
+		if trace["research"] != mode || !strings.Contains(prompt, want) || !strings.Contains(prompt, "Layout / Scale (user, spec): [false,null,") || !strings.Contains(prompt, "\n  Keep scale") {
+			t.Fatal(prompt)
+		}
+		raw, err := json.Marshal(trace["designDecisions"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), "9007199254740993") {
+			t.Fatal(string(raw))
+		}
+	}
+	if err := composeInputs(append(args, "--research", "invalid")); err == nil {
+		t.Fatal("accepted invalid mode")
+	}
+	for _, bad := range []string{`{"version":2,"fields":[]}`, `{"version":1,"fields":[{}]}`, `{"version":1,"fields":[` + field + "," + field + `]}`} {
+		if err := os.WriteFile(file, []byte(bad), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := composeInputs(args); err == nil {
+			t.Fatal(bad)
+		}
+	}
+}
+
+func TestComposeHonorsEmbeddedResearchPolicy(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "request.json")
+	if err := os.WriteFile(file, []byte(`{"version":1,"research":"local","fields":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{dir, "local", "--brief", file, "--decisions", file}
+	if err := composeInputs(args); err != nil {
+		t.Fatal(err)
+	}
+	trace, err := readInputs(dir, "local")
+	if err != nil || trace["research"] != "local" || strings.Contains(trace["prompt"].(string), "primary online exemplars") {
+		t.Fatal("local policy ignored", err)
+	}
+	if composeInputs(append(args, "--research", "online")) == nil {
+		t.Fatal("conflicting policy accepted")
+	}
+}
+
+func TestMotionSelection(t *testing.T) {
+	dir := t.TempDir()
+	brief := filepath.Join(dir, "brief")
+	if err := os.WriteFile(brief, []byte("Revise trail selection"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{dir, "draft", "--brief", brief}
+	for _, mode := range []string{"auto", "still", "quiet", "expressive", "immersive"} {
+		call := args
+		if mode != "auto" {
+			call = append(call, "--motion", mode)
+		}
+		if err := composeInputs(call); err != nil {
+			t.Fatal(err)
+		}
+		trace, err := readInputs(dir, "draft")
+		if err != nil || trace["motion"] != mode || !strings.Contains(trace["prompt"].(string), "legacy screens") || !strings.Contains(trace["prompt"].(string), "reduced motion") {
+			t.Fatalf("bad motion trace %v %v", mode, err)
+		}
+		if !strings.Contains(trace["prompt"].(string), "judge the surrounding interface separately") {
+			t.Fatal("the preview must not stand in for a review of its host interface")
+		}
+	}
+	doc := []byte(`{"fields":[{"id":"motionPolicy","value":{"id":"quiet"}}]}`)
+	if mode, _, err := motionInstruction("", doc); err != nil || mode != "quiet" {
+		t.Fatal(mode, err)
+	}
+	if _, _, err := motionInstruction("still", doc); err == nil {
+		t.Fatal("conflicting modes accepted")
+	}
+	if _, _, err := motionInstruction("wrong", nil); err == nil {
+		t.Fatal("invalid mode accepted")
+	}
+}

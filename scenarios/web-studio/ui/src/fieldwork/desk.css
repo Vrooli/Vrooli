@@ -1,0 +1,293 @@
+/* A neutral surround keeps preview palettes independent of the studio tools. */
+body.studio:not(.reading) {
+  --bg: #f6f4ed;
+  --panel: #fffefa;
+  --raised: #f1f0e8;
+  --blue: #285c48;
+  --fg: #1e3029;
+  --line: #dcded4;
+  --muted: #55645e;
+  background: var(--bg);
+  color: var(--fg);
+}
+.desk-bar {
+  width: 94%;
+  padding: 12px 0;
+  min-height: 66px;
+  gap: 16px;
+  flex-wrap: nowrap;
+}
+.desk-bar h1 {
+  margin: 0 auto 0 0;
+  font:
+    600 22px/1.2 Literata,
+    serif;
+  letter-spacing: -0.045em;
+}
+.desk-bar button,
+.toolbar button,
+.controlhead button,
+.controls .reroll {
+  background: none;
+  border: 0;
+  font-size: 14px;
+  padding: 5px 8px;
+  min-height: 44px;
+  color: var(--blue);
+}
+.desk-bar button:first-child {
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  padding-left: 0;
+  padding-right: 20px;
+}
+.desk-bar button:last-child {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 6px 14px;
+}
+body:not(.reading) main {
+  width: 94%;
+  padding: 22px 0 48px;
+}
+body:not(.reading) .grid {
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 30vw, 395px);
+  gap: clamp(20px, 3vw, 60px);
+}
+body:not(.reading) .rack {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  top: 0;
+}
+body:not(.reading) .stage {
+  background: none;
+  padding: 0;
+  overflow: visible;
+}
+body:not(.reading) .stage:before {
+  display: none;
+}
+body:not(.reading) .spec {
+  box-shadow:
+    0 1px 3px #12221933,
+    0 12px 28px #182d1917;
+}
+body:not(.atlas):not(.reading) .rack > * {
+  max-width: min(100%, max(565px, 83vh));
+  margin-inline: auto;
+}
+.toolbar,
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  gap: 8px;
+}
+.toolbar select {
+  background: transparent;
+  font: 600 17px Inter;
+  border: 0;
+  padding-left: 0;
+  width: auto;
+  max-width: 68%;
+  letter-spacing: -0.03em;
+}
+.bottom {
+  padding: 18px 0;
+}
+.bottom input {
+  background: var(--panel);
+  width: 100px;
+  min-height: 44px;
+  font-size: 16px;
+}
+.bottom label {
+  font-size: 14px;
+  color: var(--muted);
+}
+.bottom .primary {
+  font-size: 14px;
+  color: white;
+  min-height: 44px;
+}
+.controls {
+  border-radius: 12px;
+  margin-top: 12px;
+}
+.controlhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+.controlhead h2 {
+  font:
+    560 21px Literata,
+    serif;
+  letter-spacing: -0.04em;
+}
+.controlhead button {
+  font-size: 13px;
+}
+.controls .group > button {
+  min-height: 57px;
+  padding-inline: 16px;
+}
+.group > button span:last-child {
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.controls .fields {
+  padding: 8px 16px 15px;
+}
+.controls .field {
+  margin: 10px 0 16px;
+}
+.controls .field > select {
+  width: 100%;
+}
+.controls .field label {
+  font-size: 13px;
+  font-weight: 560;
+  display: block;
+  margin-bottom: 6px;
+}
+.controls .field select {
+  font-size: 14px;
+  min-width: 0;
+}
+.controls .locks {
+  border-block: 1px solid var(--line);
+  padding: 16px;
+  margin: 0;
+  background: var(--panel);
+}
+.controls .locks label {
+  flex-wrap: wrap;
+}
+.controls .locks p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.controls .reroll {
+  margin-left: 9px;
+  font-size: 13px;
+}
+.controls .transport {
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.controls .transport button {
+  min-height: 44px;
+  color: var(--blue);
+}
+.tool-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1px;
+}
+.tool-list button,
+.tool-list a {
+  display: block;
+  padding: 12px 4px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  text-align: left;
+  font: 500 15px Inter;
+}
+.tool-list :is(button, a):hover {
+  background: var(--raised);
+}
+.return {
+  margin-bottom: 12px;
+}
+body.studio:not(.reading) :focus-visible {
+  outline: 2px solid #2d6eac;
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  body:not(.reading) .grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .rack {
+    position: static;
+  }
+  .desk-bar {
+    min-height: 56px;
+    padding: 5px 0;
+    gap: 5px;
+  }
+  .desk-bar button,
+  .desk-bar button:last-child {
+    font-size: 13px;
+    padding: 6px;
+  }
+  .desk-bar button:first-child {
+    padding-right: 8px;
+  }
+  .desk-bar h1 {
+    font-size: 17px;
+  }
+  body:not(.reading) main {
+    padding-top: 0;
+  }
+  .toolbar button,
+  .toolbar select,
+  .bottom button {
+    flex: 0 1 auto;
+  }
+  .toolbar {
+    padding: 5px 0 9px;
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  .bottom {
+    padding: 14px 0;
+    flex-wrap: nowrap;
+  }
+  .bottom input {
+    width: 83px;
+  }
+  .bottom .primary {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .controls {
+    margin-top: 0;
+  }
+  .controls .fields .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(105px, 40%);
+    gap: 6px;
+  }
+  .controls .fields .pair select {
+    width: 100%;
+    font-size: 16px;
+    padding-inline: 5px;
+  }
+  .controls .group > button {
+    min-height: 50px;
+  }
+}
+
+.desk-bar h1:focus {
+  outline: none !important;
+}
+.toolbar select {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 65%;
+  padding-left: 5px;
+}
+body.studio:not(.reading) .toolbar select:focus-visible {
+  outline-offset: -2px;
+}

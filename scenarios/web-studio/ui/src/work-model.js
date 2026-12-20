@@ -34,3 +34,51 @@ export function traceFor(w, v) {
 export function tracePromptText(trace) {
   return trace.prompt || trace.blocks.map((b, i) => `### ${i + 1}. ${b.title} — ${b.source} (${b.tokens} tokens)\n${b.prompt}`).join('\n\n');
 }
+
+// Retain the exact recorded values even when the current design catalog changes.
+export function decisionSummary(trace) {
+  const fields = trace?.designDecisions?.fields;
+  if (trace?.imported || !Array.isArray(fields)) return null;
+  const groups = new Map();
+  let seed = trace.seed;
+  let count = 0;
+  for (const field of fields) {
+    if (!field?.id || field.value === undefined) continue;
+    if (field.id === 'replay') seed ??= field.value?.seed;
+    const group = field.group || 'Other choices';
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(field);
+    count++;
+  }
+  return count ? { groups, count, seed } : null;
+}
+
+// Only order the picker. The curated entry point and API order serve other views.
+export function versionRows(versions, branches = false) {
+  const newest = [...versions].sort((a,b) =>
+    (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0) ||
+    (b.sequence || 0) - (a.sequence || 0));
+  if (!branches) return newest.map(version => ({version, depth: 0}));
+  const labels = new Set(newest.map(v => v.label));
+  const children = new Map();
+  for (const v of newest) {
+    const parent = labels.has(v.revises) ? v.revises : null;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(v);
+  }
+  const rows = [];
+  const seen = new Set();
+  // Imported or incomplete histories may have missing parents or cycles.
+  for (const root of [...(children.get(null) || []), ...newest]) {
+    const pending = [{version: root, depth: 0}];
+    while (pending.length) {
+      const row = pending.pop();
+      if (seen.has(row.version.label)) continue;
+      seen.add(row.version.label);
+      rows.push(row);
+      const next = children.get(row.version.label) || [];
+      for (let i = next.length - 1; i >= 0; i--) pending.push({version: next[i], depth: row.depth + 1});
+    }
+  }
+  return rows;
+}

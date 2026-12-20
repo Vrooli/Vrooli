@@ -67,3 +67,29 @@ func TestRecentWorksUseUpdateTime(t *testing.T) {
 		t.Fatal(ids, err)
 	}
 }
+
+func TestVersionCreationOrderSurvivesSemanticSort(t *testing.T) {
+	s, ctx := newTestStudio(t)
+	if _, err := s.CreateWork(ctx, CreateWorkInput{Title: "history", ProjectID: "general"}); err != nil {
+		t.Fatal(err)
+	}
+	const stamp = "2026-11-01T12:00:00Z"
+	for _, item := range [][2]string{{"history", "v1"}, {"other", "v3"}, {"history", "v9"}, {"history", "v2"}} {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO versions(id,work_id,label,created_at) VALUES(?,?,?,?)`, item[0]+item[1], item[0], item[1], stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w, err := s.GetWork(ctx, "history")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Versions) != 3 {
+		t.Fatal(len(w.Versions))
+	}
+	for i, label := range []string{"v9", "v2", "v1"} {
+		v := w.Versions[i]
+		if v.Label != label || v.Sequence != []int{2, 3, 1}[i] || v.CreatedAt != stamp {
+			t.Errorf("got %s sequence %d created %q", v.Label, v.Sequence, v.CreatedAt)
+		}
+	}
+}

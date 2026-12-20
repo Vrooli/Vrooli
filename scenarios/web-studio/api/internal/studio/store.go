@@ -498,19 +498,15 @@ func (s *Studio) GetWork(ctx context.Context, id string) (Work, error) {
 }
 
 func (s *Studio) listVersions(ctx context.Context, workID string) ([]Version, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,label,media,status,COALESCE(notes,''),COALESCE(author,''),COALESCE(date_label,''),COALESCE(source_hash,''),COALESCE(entry_path,''),COALESCE(image_dims,''),COALESCE(regions,''),COALESCE(revises,''),created_at FROM versions WHERE work_id=?`, workID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,label,media,status,COALESCE(notes,''),COALESCE(author,''),COALESCE(date_label,''),COALESCE(source_hash,''),COALESCE(entry_path,''),COALESCE(image_dims,''),COALESCE(regions,''),COALESCE(revises,''),created_at FROM versions WHERE work_id=? ORDER BY rowid`, workID)
 	if err != nil {
 		return nil, err
 	}
-	type base struct {
-		v       Version
-		created string
-	}
-	var bases []base
+	out := make([]Version, 0)
 	for rows.Next() {
 		var v Version
-		var created, regions string
-		if err := rows.Scan(&v.ID, &v.Label, &v.Media, &v.Status, &v.Notes, &v.Author, &v.Date, &v.SourceHash, &v.Entry, &v.ImageDims, &regions, &v.Revises, &created); err != nil {
+		var regions string
+		if err := rows.Scan(&v.ID, &v.Label, &v.Media, &v.Status, &v.Notes, &v.Author, &v.Date, &v.SourceHash, &v.Entry, &v.ImageDims, &regions, &v.Revises, &v.CreatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -518,25 +514,24 @@ func (s *Studio) listVersions(ctx context.Context, workID string) ([]Version, er
 			v.Media = "html"
 		}
 		v.Regions = splitRegions(regions)
-		bases = append(bases, base{v: v, created: created})
+		v.Sequence = len(out) + 1
+		out = append(out, v)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	out := make([]Version, 0, len(bases))
-	for _, b := range bases {
-		v := b.v
+	for i := range out {
+		v := &out[i]
 		v.Preview = "/preview/" + v.ID + "/" + escapedPath(v.Entry)
 		if v.Media == "image" {
 			v.Thumb = v.Preview
 		} else if s.thumbnailPath(ctx, v.ID) != "" {
 			v.Thumb = "/api/v1/versions/" + v.ID + "/thumbnail"
 		}
-		if err := s.populateVersion(ctx, &v); err != nil {
+		if err := s.populateVersion(ctx, v); err != nil {
 			return nil, err
 		}
-		out = append(out, v)
 	}
 	return out, nil
 }

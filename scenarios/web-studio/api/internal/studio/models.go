@@ -92,6 +92,8 @@ type CaptureMeta struct {
 }
 
 type Version struct {
+	CreatedAt  string         `json:"createdAt"`
+	Sequence   int            `json:"sequence"` // One-based insertion order within this work.
 	Revises    string         `json:"revises,omitempty"`
 	ID         string         `json:"id"`
 	Label      string         `json:"label"`

@@ -63,6 +63,34 @@ no operator. A design critic is `critic:web-reviewer-v1`; the mechanics checks r
 5. If the finding is `critic below the trust floor`, calibrate on operator orderings or planted defects.
 6. Re-run the worklist. A row that remains is evidence, not success.
 
+### Evidence for independent improvement
+
+Record how much coaching each version needed. Personal Planner v4-shell and Nooch v3-shell are
+operator-approved, heavily coached examples. Use them to design tests, never as independent wins.
+For example, test whether logging a run affects food totals and whether edited hours survive reload
+in both views. Capture checks alone cannot answer either question.
+
+Keep browser measurements, independent critic judgments and operator choices separate. Leave
+untouched ratings absent. When operator comparisons are unavailable, test the critic on planted
+failures and working controls and continue without waiting. Reserve recurring research time for
+improving those tests. Before claiming a reusable gain, compare old and new methods blind on an
+unseen task with the same resources and no coaching. Record losses and regressions too.
+
+### Check what the judge can actually see
+
+For every claim, name the observed outcome and a counterexample the test should reject.
+The Works gallery and queue replay in Web Studio → How Web Studio improves → experiment
+showed that disabling search and hiding previews each left web-reviewer-v1 at 6/10.
+Keep this HTML pattern score separate from behavior and visual judgment. Replay one critical
+task on phone and desktop, check the resulting state and inspect the rendered result. On
+isolated copies, remove its handler and separately hide the key visual. The working control
+must pass and each counterexample must fail its corresponding check. A critical task left
+unobserved is an assessment gap even when the capture suite passes.
+
+When explaining the system, trace a real request through the agents, skills, artifacts,
+judgments and owner changes. Show where the chain stops. Distinguish the recorded run
+from proposed controls and test whether another agent can reproduce the claim.
+
 ### Curation moves
 
 - "Our landing pages under-convert" is a process finding: give it an `owner` so it edits the page pattern or the
