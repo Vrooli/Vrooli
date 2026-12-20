@@ -15,23 +15,36 @@
   Replace the example cards below with your real versions/options and link each one to its file in this
   same folder (for example href="v2.html" or href="shots/hero-v2.png"). Keep this file named index.html
   so Web Studio finds it automatically; if you rename it, set "entry" in work.json.
+
+  Theme tokens: colors and the font come from the --ws-* custom properties, so Web Studio can override
+  only those to fit its theme. Hard-code your own palette if you want the page to keep its exact look.
 -->
 <style>
-  :root { --bg:#f6f7f9; --surface:#fff; --border:#e3e6ec; --fg:#0b1220; --muted:#5b6676; --accent:#2c46e0; }
+  :root {
+    --ws-bg: #f6f7f9;
+    --ws-surface: #ffffff;
+    --ws-line: #e3e6ec;
+    --ws-ink: #0b1220;
+    --ws-muted: #5b6676;
+    --ws-accent: #2c46e0;
+    --ws-accent-soft: #edf0ff;
+    --ws-font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ws-radius: 12px;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  body { margin:0; background:var(--ws-bg); color:var(--ws-ink); font:15px/1.55 var(--ws-font); }
   .wrap { max-width:1080px; margin:0 auto; padding:44px 24px 72px; }
-  .eyebrow { font:600 11px/1 ui-monospace,Menlo,monospace; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+  .eyebrow { font:600 11px/1 ui-monospace,Menlo,monospace; letter-spacing:.16em; text-transform:uppercase; color:var(--ws-muted); }
   h1 { font-size:30px; letter-spacing:-.02em; margin:10px 0 6px; }
-  .sub { color:var(--muted); margin:0 0 26px; max-width:66ch; }
+  .sub { color:var(--ws-muted); margin:0 0 26px; max-width:66ch; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
-  .card { display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; text-decoration:none; color:inherit; transition:transform .18s cubic-bezier(.2,0,0,1), box-shadow .18s; }
+  .card { display:flex; flex-direction:column; background:var(--ws-surface); border:1px solid var(--ws-line); border-radius:var(--ws-radius); overflow:hidden; text-decoration:none; color:inherit; transition:transform .18s cubic-bezier(.2,0,0,1), box-shadow .18s; }
   .card:hover { transform:translateY(-2px); box-shadow:0 12px 28px -12px rgba(11,18,32,.24); }
-  .card .thumb { aspect-ratio:16/10; background:#eef1f6; display:grid; place-items:center; color:#9aa6b8; font-size:13px; }
+  .card .thumb { aspect-ratio:16/10; background:color-mix(in srgb, var(--ws-line) 45%, var(--ws-surface)); display:grid; place-items:center; color:var(--ws-muted); font-size:13px; }
   .card .body { padding:14px 16px 16px; }
   .card b { font-size:15px; }
-  .card p { margin:4px 0 0; color:var(--muted); font-size:12.5px; }
-  .tag { display:inline-block; margin-top:10px; font:600 10.5px/1 ui-monospace,Menlo,monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); background:#edf0ff; border-radius:99px; padding:4px 8px; }
+  .card p { margin:4px 0 0; color:var(--ws-muted); font-size:12.5px; }
+  .tag { display:inline-block; margin-top:10px; font:600 10.5px/1 ui-monospace,Menlo,monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--ws-accent); background:var(--ws-accent-soft); border-radius:99px; padding:4px 8px; }
 </style>
 </head>
 <body>

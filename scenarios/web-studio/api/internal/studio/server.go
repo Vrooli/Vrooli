@@ -279,11 +279,24 @@ func (s *Studio) handleOpenWork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	workID := strings.TrimSpace(in.Work)
-	if workID == "" {
-		title := strings.TrimSpace(in.Title)
-		if title == "" {
-			title = filepath.Base(root)
+	if workID != "" {
+		// A stale id (its work was since deleted) must not fail the ingest: fall back to recovering by title.
+		if _, err := s.GetWork(r.Context(), workID); err != nil {
+			workID = ""
 		}
+	}
+	title := strings.TrimSpace(in.Title)
+	if title == "" {
+		title = filepath.Base(root)
+	}
+	// Reuse an existing work with the same title so a missing or stale id never spawns a duplicate.
+	if workID == "" {
+		var existingID string
+		if err := s.db.QueryRowContext(r.Context(), `SELECT id FROM works WHERE lower(trim(title))=lower(trim(?)) LIMIT 1`, title).Scan(&existingID); err == nil {
+			workID = existingID
+		}
+	}
+	if workID == "" {
 		projectID := in.ProjectID
 		if projectID == "" && strings.TrimSpace(in.Project) != "" {
 			name := strings.TrimSpace(in.Project)

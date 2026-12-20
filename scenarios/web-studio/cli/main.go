@@ -85,11 +85,12 @@ Usage:
                      [--artifact html|component|image] [--scope full|page|pageset|component|componentset|oneoff]
   web-studio works sync [--root <dir>] [--dry-run] [--watch] [--interval 5] [--json]
   web-studio works submit <folder> [--work <id>] [--title <title>] [--project <name>] [--force]
-  web-studio works archive <work-id> | unarchive <work-id> | delete <work-id> --yes
-  web-studio work open <path> [--work <id>] [--entry <file>] [--label v1] [--notes <text>]
+  web-studio works archive <work-id> | unarchive <work-id> | delete <work-id> --yes [--keep-source]
+  web-studio works primary <work-id> <version-label>
+  web-studio work open <path> [--work <id>] [--entry <file>] [--label v1] [--notes <text>] [--capture]
                      [--title <title>] [--project <name>] [--target <target>] [--artifact <kind>] [--scope <key>]
   web-studio work show <work-id> [--json]
-  web-studio versions add <work-id> <path> [--entry <file>] [--label v2] [--notes <text>] [--media html|image]
+  web-studio versions add <work-id> <path> [--entry <file>] [--label v2] [--notes <text>] [--media html|image] [--capture]
   web-studio versions update <work-id> <label> <path> [--entry <file>] [--notes <text>]  # amend an unreviewed version in place
   web-studio versions upload <work-id> <archive.zip|file.html|image> [--entry <file>] [--label v2] [--notes <text>]
   web-studio versions list <work-id>
@@ -489,11 +490,12 @@ func cmdWorks(args []string) error {
 		fs := newFS("works delete")
 		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 		confirm := fs.Bool("yes", false, "Confirm permanent deletion")
+		keepSource := fs.Bool("keep-source", false, "Keep any managed work folder (it will re-sync as a new work)")
 		if err := parseArgs(fs, args[1:]); err != nil {
 			return err
 		}
 		if fs.NArg() < 1 {
-			return errors.New("usage: works delete <work-id> --yes")
+			return errors.New("usage: works delete <work-id> --yes [--keep-source]")
 		}
 		if !*confirm {
 			return fmt.Errorf("delete is permanent; re-run with --yes (or use `works archive` to hide it instead)")
@@ -503,6 +505,25 @@ func cmdWorks(args []string) error {
 			return err
 		}
 		fmt.Printf("deleted %s\n", fs.Arg(0))
+		// Reconcile the managed-folder index so the work never silently reappears on the next sync.
+		for _, note := range reconcileWorksIndex(fs.Arg(0), !*keepSource) {
+			fmt.Printf("  %s\n", note)
+		}
+		return nil
+	case "primary":
+		fs := newFS("works primary")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() < 2 {
+			return errors.New("usage: works primary <work-id> <version-label>")
+		}
+		var out map[string]any
+		if err := doReq(http.MethodPatch, "/api/v1/works/"+url.PathEscape(fs.Arg(0)), map[string]any{"primaryLabel": fs.Arg(1)}, &out); err != nil {
+			return err
+		}
+		fmt.Printf("%s entry point is now %s\n", fs.Arg(0), fs.Arg(1))
 		return nil
 	}
 	return fmt.Errorf("unknown works subcommand %q", args[0])
@@ -526,6 +547,7 @@ func cmdWork(args []string) error {
 		artifact := fs.String("artifact", "", "html|component|image")
 		scope := fs.String("scope", "", "full|page|pageset|component|componentset|oneoff")
 		author := fs.String("author", "", "Version author")
+		doCapture := fs.Bool("capture", false, "Run a capture right after opening (gives the version a thumbnail + measured evidence)")
 		asJSON := fs.Bool("json", false, "JSON output")
 		if err := parseArgs(fs, args[1:]); err != nil {
 			return err
@@ -554,6 +576,15 @@ func cmdWork(args []string) error {
 			return nil
 		}
 		fmt.Printf("opened %v as %v %v (sha %v)\n", path, out.Work["title"], out.Version["label"], out.Version["sourceHash"])
+		if *doCapture {
+			id, _ := out.Work["id"].(string)
+			label, _ := out.Version["label"].(string)
+			if id != "" && label != "" {
+				if err := runCapture(id, label); err != nil {
+					fmt.Fprintf(os.Stderr, "capture: %v\n", err)
+				}
+			}
+		}
 		return nil
 	case "show":
 		fs := newFS("work show")
@@ -666,12 +697,13 @@ func cmdVersions(args []string) error {
 		notes := fs.String("notes", "", "What changed")
 		media := fs.String("media", "", "html|image")
 		author := fs.String("author", "", "Author")
+		doCapture := fs.Bool("capture", false, "Run a capture right after adding (gives the version a thumbnail + measured evidence)")
 		asJSON := fs.Bool("json", false, "JSON output")
 		if err := parseArgs(fs, args[1:]); err != nil {
 			return err
 		}
 		if fs.NArg() < 2 {
-			return errors.New("usage: versions add <work-id> <path>")
+			return errors.New("usage: versions add <work-id> <path> [--capture]")
 		}
 		path, _ := filepath.Abs(fs.Arg(1))
 		body := map[string]any{"path": path, "entry": *entry, "label": *label, "notes": *notes, "media": *media, "author": *author}
@@ -684,6 +716,13 @@ func cmdVersions(args []string) error {
 			return nil
 		}
 		fmt.Printf("added %v %v — sha %v\n", fs.Arg(0), out["label"], out["sourceHash"])
+		if *doCapture {
+			if labelStr, _ := out["label"].(string); labelStr != "" {
+				if err := runCapture(fs.Arg(0), labelStr); err != nil {
+					fmt.Fprintf(os.Stderr, "capture: %v\n", err)
+				}
+			}
+		}
 		return nil
 	case "update":
 		fs := newFS("versions update")
@@ -766,16 +805,31 @@ func cmdCapture(args []string) error {
 		printJSON(out)
 		return nil
 	}
+	printCaptureSummary(workID, label, out)
+	return nil
+}
+
+// runCapture captures one version and prints a one-line summary. Shared by `capture` and the
+// `--capture` convenience flag on `versions add` / `work open`.
+func runCapture(workID, label string) error {
+	var out map[string]any
+	if err := doReq(http.MethodPost, "/api/v1/versions/"+url.PathEscape(versionID(workID, label))+"/capture", map[string]any{}, &out); err != nil {
+		return err
+	}
+	printCaptureSummary(workID, label, out)
+	return nil
+}
+
+func printCaptureSummary(workID, label string, out map[string]any) {
 	capDoc, _ := out["capture"].(map[string]any)
 	metrics, _ := capDoc["metrics"].(map[string]any)
 	if metrics == nil {
 		fmt.Printf("capture stored without browser metrics: %v\n", capDoc["error"])
-		return nil
+		return
 	}
 	d, _ := metrics["desktop"].(map[string]any)
 	m, _ := metrics["mobile"].(map[string]any)
 	fmt.Printf("captured %s %s — desktop LCP %vs, mobile LCP %vs, JS %v KiB, weight %v KiB\n", workID, label, d["lcp"], m["lcp"], metrics["jsKb"], metrics["weightKb"])
-	return nil
 }
 
 func cmdMetrics(args []string) error {

@@ -350,8 +350,9 @@ html[data-theme="dark"] .seg button.active { background: var(--surface-hover); b
 .wc-cover { position: relative; aspect-ratio: 16 / 10; background: var(--surface-muted); overflow: hidden; border-bottom: 1px solid var(--border); }
 .wc-cover img { width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform var(--dur-slow) var(--ease); }
 .work-card:hover .wc-cover img { transform: scale(1.03); }
-.wc-thumb-empty { display: grid; place-items: center; width: 100%; height: 100%; color: var(--fg-faint); }
-.wc-thumb-empty svg { width: 26px; height: 26px; }
+.wc-thumb-empty { position: relative; display: grid; place-items: center; width: 100%; height: 100%; color: var(--fg-faint); background: linear-gradient(135deg, var(--surface-muted), color-mix(in srgb, var(--primary) 8%, var(--surface-muted))); }
+.wc-thumb-empty svg { width: 26px; height: 26px; opacity: .35; }
+.wc-thumb-empty .wc-mono { position: absolute; font-weight: 750; letter-spacing: -.02em; font-size: 44px; color: color-mix(in srgb, var(--primary) 55%, var(--fg-faint)); }
 .wc-status { position: absolute; top: 10px; left: 10px; }
 .wc-status .chip { box-shadow: var(--shadow-sm); }
 .wc-body { display: flex; flex-direction: column; gap: 7px; padding: 13px 14px 14px; min-width: 0; }

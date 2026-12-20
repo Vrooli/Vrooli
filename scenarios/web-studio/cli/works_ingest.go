@@ -69,6 +69,41 @@ func loadWorksIndex(root string) (*worksIndex, error) {
 	return idx, nil
 }
 
+// reconcileWorksIndex drops every inbox mapping for a deleted work and, unless keepSource, removes the
+// mapped managed folder too. Without this, a work deleted in the UI or CLI would be quietly re-created by
+// the next `works sync` because its folder was still sitting in the inbox.
+func reconcileWorksIndex(workID string, removeSource bool) []string {
+	root, err := worksHome("")
+	if err != nil {
+		return nil
+	}
+	idx, err := loadWorksIndex(root)
+	if err != nil {
+		return nil
+	}
+	var notes []string
+	changed := false
+	for folder, entry := range idx.Works {
+		if entry.WorkID != workID {
+			continue
+		}
+		delete(idx.Works, folder)
+		changed = true
+		dir := filepath.Join(root, folder)
+		if removeSource {
+			if err := os.RemoveAll(dir); err == nil {
+				notes = append(notes, "removed source folder "+dir)
+			}
+		} else {
+			notes = append(notes, "kept source folder "+dir+" (it will re-sync as a new work)")
+		}
+	}
+	if changed {
+		_ = saveWorksIndex(root, idx)
+	}
+	return notes
+}
+
 func saveWorksIndex(root string, idx *worksIndex) error {
 	raw, err := json.MarshalIndent(idx, "", "  ")
 	if err != nil {

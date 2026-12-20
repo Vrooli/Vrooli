@@ -662,6 +662,12 @@
   }
 
   /* ---------- Library ---------- */
+  function titleInitials(title) {
+    const words = String(title || '').split(/[\s—–-]+/).filter(Boolean);
+    if (!words.length) return '·';
+    const letters = words.slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    return letters || '·';
+  }
   function imageEvidenceBlock(v) {
     const dims = (v.imageDims || 'asset').replace(/ × /g, '×');
     return `<span class="perf-line"><span class="perf-k">Image</span><b class="perf-v">${esc(dims)}</b></span><span class="perf-line"><span class="perf-k">Review</span><span class="cell-sub">Still asset</span></span>`;
@@ -672,7 +678,7 @@
     const mainPage = latest && latest.entry ? latest.entry : '';
     const thumb = w.thumb
       ? `<img src="${esc(w.thumb)}" alt="" loading="lazy" />`
-      : `<span class="wc-thumb-empty">${icon('layout')}</span>`;
+      : `<span class="wc-thumb-empty" aria-hidden="true">${icon('layout')}<span class="wc-mono">${esc(titleInitials(w.title))}</span></span>`;
     const search = `${w.title} ${w.target} ${w.kind} ${workScope(w)} ${w.formatLabel || ''} ${st.label} ${mainPage} ${projectOf(w).name}`.toLowerCase();
     const findings = latest ? findingsSummaryHtml(latest) : '<span class="cell-empty">—</span>';
     const evidence = latest ? (latest.metrics ? perfBlock(latest.metrics) : (isImageVersion(latest) ? imageEvidenceBlock(latest) : '<span class="cell-empty">Not captured</span>')) : '<span class="cell-empty">Not captured</span>';
@@ -2262,7 +2268,10 @@
       const name = frame.dataset.shellRegion;
       const region = parsed.regions[name];
       if (!region) { frame.replaceWith(shellRegionEmpty(`No <span class="mono">data-ws-region="${esc(name)}"</span> layer found`)); return; }
-      frame.srcdoc = previewDocumentHtml(`${parsed.styles}\n${override}\n${region}`, v.preview);
+      // Report the body's CONTENT height (not scrollHeight, which never drops below the current
+      // viewport height and so can never shrink the frame).
+      const runtime = `<script>(function(){function measure(){var el=document.body.firstElementChild;if(el){var r=el.getBoundingClientRect();if(r.height>0)return Math.ceil(r.height);}return Math.ceil(document.body.getBoundingClientRect().height);}function post(){try{parent.postMessage({wsRegion:${JSON.stringify(name)},height:measure()},'*');}catch(e){}}window.addEventListener('load',post);if(window.ResizeObserver){try{new ResizeObserver(post).observe(document.body);}catch(e){}}setTimeout(post,80);setTimeout(post,400);})();</script>`;
+      frame.srcdoc = previewDocumentHtml(`${parsed.styles}\n${override}\n${runtime}\n${region}`, v.preview);
     });
   }
   function shellRegionEmpty(msg) {
@@ -4028,6 +4037,16 @@
         e.preventDefault(); openModal({ type: 'new-work' });
       }
     }
+  });
+  // Review-shell region iframes report their content height so the rail sizes them to fit.
+  window.addEventListener('message', (e) => {
+    const d = e && e.data;
+    if (!d || typeof d !== 'object' || typeof d.wsRegion !== 'string' || typeof d.height !== 'number') return;
+    $$('#detailBody iframe.shell-frame').forEach((frame) => {
+      if (frame.dataset.shellRegion === d.wsRegion) {
+        frame.style.height = Math.min(720, Math.max(80, Math.round(d.height))) + 'px';
+      }
+    });
   });
   window.addEventListener('resize', onWindowResize);
   if (mqDark) {

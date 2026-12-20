@@ -902,6 +902,10 @@ func (s *Studio) Overview(ctx context.Context) (map[string]any, error) {
 
 func hashDir(root, entry string) (string, int, int64, []string, error) {
 	h := sha256.New()
+	// Fold the entry into the hash so two versions that share a folder but declare different entry
+	// points (e.g. direction A and direction B in one mockup folder) are distinct exact-version
+	// snapshots instead of colliding on identical bytes.
+	fmt.Fprintf(h, "entry\x00%s\x00", filepath.ToSlash(strings.TrimSpace(entry)))
 	var files []string
 	var total int64
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {

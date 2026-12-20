@@ -9,6 +9,31 @@
    "id": "web-studio",
    "name": "Web Studio",
    "description": "The Web Studio proposal mockup and its component studies."
+  },
+  {
+   "id": "infra-ux-proposals",
+   "name": "Infrastructure UX",
+   "description": "Infrastructure and system-monitor redesign options."
+  },
+  {
+   "id": "personal-planner",
+   "name": "Personal Planner",
+   "description": "Personal planner redesigns."
+  },
+  {
+   "id": "nutrition-planner",
+   "name": "Nutrition Planner",
+   "description": "Nutrition planner redesigns."
+  },
+  {
+   "id": "account-experience",
+   "name": "Account Experience",
+   "description": "Web Console accounts, sign-in, email and subscription redesigns."
+  },
+  {
+   "id": "device-control",
+   "name": "Device Control",
+   "description": "Device Control start-screen and motion studies."
   }
  ],
  "works": [
@@ -151,6 +176,72 @@
      "entry": "worlds.html"
     }
    ]
+  },
+  {
+   "title": "Infrastructure & System Monitor — UX redesign",
+   "target": "infrastructure-ux",
+   "projectId": "infra-ux-proposals",
+   "artifact": "html",
+   "scope": "page set",
+   "label": "v1-ct-index",
+   "notes": "Coverage and triage redesign options for infrastructure observability.",
+   "path": "{{home}}/.vrooli/work/web-studio/mockups/coverage-and-triage",
+   "entry": "index.html"
+  },
+  {
+   "title": "Personal Planner — redesign",
+   "target": "personal-planner",
+   "projectId": "personal-planner",
+   "artifact": "html",
+   "scope": "full",
+   "label": "v4",
+   "notes": "Round 4: real editor for Your hours.",
+   "path": "{{repo}}/.vrooli/work/personal-planner-redesign/v4",
+   "entry": "index.html"
+  },
+  {
+   "title": "Nooch (Nutrition Planner) — redesign",
+   "target": "nutrition-planner",
+   "projectId": "nutrition-planner",
+   "artifact": "html",
+   "scope": "full",
+   "label": "v2",
+   "notes": "Round 2: first-run, empty and error states.",
+   "path": "{{repo}}/.vrooli/work/nutrition-planner-redesign/v2",
+   "entry": "index.html"
+  },
+  {
+   "title": "Account Experience — redesign",
+   "target": "web-console-account",
+   "projectId": "account-experience",
+   "artifact": "html",
+   "scope": "page set",
+   "label": "v1",
+   "notes": "Account, sign-in, error and plans previews; two directions with available and returning states.",
+   "path": "{{home}}/.vrooli/work/account-experience/mockups",
+   "entry": "index.html"
+  },
+  {
+   "title": "Device Control — living hero",
+   "target": "device-control",
+   "projectId": "device-control",
+   "artifact": "html",
+   "scope": "one-off",
+   "label": "v1",
+   "notes": "Direction A: living hero motion study.",
+   "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
+   "entry": "start-a-living-hero.html"
+  },
+  {
+   "title": "Device Control — playable hero",
+   "target": "device-control",
+   "projectId": "device-control",
+   "artifact": "html",
+   "scope": "one-off",
+   "label": "v1",
+   "notes": "Direction B: playable hero motion study.",
+   "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
+   "entry": "start-b-playable-hero.html"
   }
  ]
 }
