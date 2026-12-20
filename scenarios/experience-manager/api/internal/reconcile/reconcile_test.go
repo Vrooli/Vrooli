@@ -50,7 +50,7 @@ func TestBASCaptureFailsClosedWithoutExactServiceIdentity(t *testing.T) {
 		Expect:     servicetoken.ExpectIdentity(basCapturePrincipal, basCaptureAudience, basCaptureScope),
 	}, servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) {
 		return servicetoken.Exchanged{AccessToken: "wrong-token", ExpiresAt: time.Now().Add(time.Hour),
-			Subject: basCapturePrincipal, Audience: basCaptureAudience, Scopes: []string{"browser-automation-studio:admin"}}, nil
+			Subject: basCapturePrincipal, Audience: basCaptureAudience, Scopes: []string{"device-control:admin"}}, nil
 	}))
 	for _, capturer := range []BASCapturer{{Resolve: resolve}, {Resolve: resolve, Tokens: wrongTokens}} {
 		if _, err := capturer.CaptureAccessibility(context.Background(), CaptureTarget{Scenario: "demo", Route: "/"}); !errors.Is(err, ErrCaptureUnavailable) {
@@ -1447,7 +1447,7 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			// Connect's JSON codec emits lowerCamelCase response fields. Keep this
-			// regression contract aligned with Browser Automation Studio's live
+			// regression contract aligned with Device Control's live
 			// CaptureService rather than only exercising the legacy snake_case form.
 			"accessibilityJson": string(snapshot),
 			"readiness": map[string]any{
@@ -1465,13 +1465,13 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 				"size_bytes": len(screenshotBytes),
 				"metadata": map[string]string{
 					"filename":     "capture.png",
-					"view_url":     "/api/v1/artifacts/artifacts/capture-execution-1/capture-screenshot.png",
+					"view_url":     "/api/v1/browser/artifacts/artifacts/capture-execution-1/capture-screenshot.png",
 					"content_type": "image/png",
 				},
 			}},
 		})
 	})
-	mux.HandleFunc("/api/v1/artifacts/artifacts/capture-execution-1/capture-screenshot.png", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/browser/artifacts/artifacts/capture-execution-1/capture-screenshot.png", func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "" {
 			t.Fatalf("artifact fetch unexpectedly carried Authorization: %q", got)
 		}
@@ -1582,11 +1582,11 @@ func TestBASArtifactFetchHonorsCallerCancellation(t *testing.T) {
 				"type":       "CAPTURE_TYPE_SCREENSHOT",
 				"reference":  "bas-capture://execution-1/screenshot",
 				"size_bytes": 4,
-				"metadata":   map[string]string{"view_url": "/api/v1/artifacts/artifacts/execution-1/screenshot.png", "content_type": "image/png"},
+				"metadata":   map[string]string{"view_url": "/api/v1/browser/artifacts/artifacts/execution-1/screenshot.png", "content_type": "image/png"},
 			}},
 		})
 	})
-	mux.HandleFunc("/api/v1/artifacts/artifacts/execution-1/screenshot.png", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/browser/artifacts/artifacts/execution-1/screenshot.png", func(w http.ResponseWriter, r *http.Request) {
 		close(requestStarted)
 		<-r.Context().Done()
 		close(requestCanceled)

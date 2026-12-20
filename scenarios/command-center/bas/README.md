@@ -1,6 +1,6 @@
-# Command Center — BAS Playbooks
+# Command Center browser workflows
 
-This directory holds the test-genie / Browser Automation Studio assets that validate the Command Center UI.
+Workflow Health validates these Command Center browser workflows. Device Control runs them through Test Genie’s workflow phase.
 
 ## Structure
 

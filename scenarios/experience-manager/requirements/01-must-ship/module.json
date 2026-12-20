@@ -68,7 +68,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-003",
       "criticality": "P0",
-      "description": "Drive Browser Automation Studio to capture a screenshot plus accessibility tree per declared page/state and per experience-component example/viewport, then check every machine-tier claim against the captured tree, persisting per-claim evidence; BAS unavailability yields skipped findings, never failures. Component reconciliation is advisory until the component contract is promoted to gating.",
+      "description": "Drive Device Control to capture a screenshot plus accessibility tree per declared page/state and per experience-component example/viewport, then check every machine-tier claim against the captured tree, persisting per-claim evidence; BAS unavailability yields skipped findings, never failures. Component reconciliation is advisory until the component contract is promoted to gating.",
       "validation": [
         {
           "type": "test",

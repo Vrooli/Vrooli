@@ -69,7 +69,7 @@ func (s *service) Reservations(ctx context.Context, req *connect.Request[meterv1
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,intent_id,instance_id,supersedes,meter_key,state,held_at,settled_at,quantity FROM (`+accounting.OwnedReservations+`) WHERE owner=? AND (?='' OR instance_id=?) AND (?='' OR state=?) ORDER BY held_at DESC`, owner, req.Msg.GetInstanceId(), req.Msg.GetInstanceId(), req.Msg.GetState(), req.Msg.GetState())
+	rows, err := s.db.QueryContext(ctx, `SELECT id,intent_id,instance_id,supersedes,meter_key,state,held_at,settled_at,quantity,expires_at FROM (`+accounting.OwnedReservations+`) WHERE owner=? AND (?='' OR instance_id=?) AND (?='' OR state=?) ORDER BY held_at DESC`, owner, req.Msg.GetInstanceId(), req.Msg.GetInstanceId(), req.Msg.GetState(), req.Msg.GetState())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -77,12 +77,13 @@ func (s *service) Reservations(ctx context.Context, req *connect.Request[meterv1
 	result := &meterv1.ReservationsResponse{Reservations: []*meterv1.Reservation{}}
 	for rows.Next() {
 		var r meterv1.Reservation
-		var held, settled string
-		if err := rows.Scan(&r.Id, &r.IntentId, &r.InstanceId, &r.Supersedes, &r.MeterKey, &r.State, &held, &settled, &r.Quantity); err != nil {
+		var held, settled, expires string
+		if err := rows.Scan(&r.Id, &r.IntentId, &r.InstanceId, &r.Supersedes, &r.MeterKey, &r.State, &held, &settled, &r.Quantity, &expires); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 		r.HeldAt = stamp(held)
 		r.SettledAt = stamp(settled)
+		r.ExpiresAt = stamp(expires)
 		result.Reservations = append(result.Reservations, &r)
 	}
 	return connect.NewResponse(result), rows.Err()

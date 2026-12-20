@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"compute-manager/internal/intent"
+	"compute-manager/internal/meter"
 	"compute-manager/internal/ownership"
 	"compute-manager/internal/provider"
 	"compute-manager/internal/provision"
@@ -70,13 +71,20 @@ func (s *service) PreviewInstance(ctx context.Context, req *connect.Request[v1.P
 	// Session verification is read-only. Admission checks again with the
 	// same credential used for the actual subscription reservation.
 	if billing := s.provisioner.Billing; review.Digest != "" && billing != nil {
-		if err := billing.VerifyPayer(ctx, review.PayerID); err != nil {
+		if err := billing.CheckComputeMinutes(ctx, review.PayerID, review.Minutes); err != nil {
 			review.Digest = ""
 			review.Quote.PayerBinding = ""
-			review.Unavailable = "Verify the linked subscription session before ordering."
+			review.Unavailable = "Verify the linked subscription and available compute minutes before ordering."
+			if errors.Is(err, meter.ErrInsufficientCredits) {
+				review.Unavailable = "The requested lifetime exceeds the remaining subscription compute minutes."
+			}
 		}
 	}
 	q := review.Quote
+	// A session lookup can outlive a fresh price observation.
+	if !s.now().Before(q.ExpiresAt) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, provision.ErrReviewChanged)
+	}
 	return connect.NewResponse(&v1.PreviewInstanceResponse{
 		PayerReference: q.PayerReference(), ReviewDigest: review.Digest, Provider: q.Provider, Region: q.Region, Size: q.Size, Image: m.Image, LifetimeSeconds: m.LifetimeSeconds,
 		Currency: q.Currency, TaxBasis: q.TaxBasis, ServerMinorPerMonth: q.ServerMinor, Ipv4MinorPerMonth: q.IPv4Minor, TotalMinorPerMonth: q.MonthlyMinor,

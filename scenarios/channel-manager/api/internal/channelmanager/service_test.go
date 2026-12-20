@@ -6,6 +6,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/vrooli/api-core/browserdeclaration"
 )
 
 type fakeBrowser struct {
@@ -119,7 +121,7 @@ func fixture(t *testing.T) *Service {
 	if e != nil {
 		t.Fatal(e)
 	}
-	s.SetBASProfileDeclarations(map[string]BASProfileDeclaration{
+	s.SetBrowserProfileDeclarations(map[string]browserdeclaration.Profile{
 		"profile-a": {Key: "profile-a", WorkflowRef: "workflow-declaration-a"},
 		"profile-b": {Key: "profile-b", WorkflowRef: "workflow-declaration-b"},
 	})
@@ -373,7 +375,7 @@ func TestReleaseReceiptCompletesExactlyOnceWithPartialFirstComment(t *testing.T)
 	}
 }
 
-// [REQ:CHANMGR-P1-001] BAS dispatch accepts only a durable action and profile
+// [REQ:CHANMGR-P1-001] Device Control dispatch accepts only a durable action and profile
 // reference; failures preserve manual fallback and never complete the action.
 func TestBrowserDispatchUsesAssignedProfileAndPreservesManualFallback(t *testing.T) {
 	s := fixture(t)
@@ -384,19 +386,19 @@ func TestBrowserDispatchUsesAssignedProfileAndPreservesManualFallback(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.AssignAutomation("i", "profile-a", "bas-profile-i", "workflow-i", []string{"engage"}, "operator accepted synthetic test"); err != nil {
+	if err = s.AssignAutomation("i", "profile-a", "browser-profile-i", "workflow-i", []string{"engage"}, "operator accepted synthetic test"); err != nil {
 		t.Fatal(err)
 	}
-	browser := &fakeBrowser{id: "bas-exec-1"}
+	browser := &fakeBrowser{id: "browser-exec-1"}
 	id, err := s.DispatchBrowser(context.Background(), a.ID, browser)
-	if err != nil || id != "bas-exec-1" || browser.profile != "bas-profile-i" || browser.workflow != "workflow-i" || browser.action != a.ID {
+	if err != nil || id != "browser-exec-1" || browser.profile != "browser-profile-i" || browser.workflow != "workflow-i" || browser.action != a.ID {
 		t.Fatalf("dispatch=%q err=%v fake=%+v", id, err, browser)
 	}
 	if a.Status != Scheduled {
 		t.Fatal("dispatch must not complete action")
 	}
-	failing := &fakeBrowser{err: errors.New("BAS unavailable")}
-	b, err := s.Enqueue("i", "engage", time.Now().AddDate(0, 0, 1), 2, "browser-2")
+	failing := &fakeBrowser{err: errors.New("Device Control unavailable")}
+	b, err := s.Enqueue("i", "engage", time.Now().UTC(), 2, "browser-2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -406,7 +408,7 @@ func TestBrowserDispatchUsesAssignedProfileAndPreservesManualFallback(t *testing
 }
 
 // [REQ:CHANMGR-P0-008] Timeline facts are chronological, append-only, and
-// distinguish BAS dispatch from the operator's completion verification.
+// distinguish Device Control dispatch from the operator's completion verification.
 func TestActivityLedgerPreservesProvenanceAndRedactsSensitiveReferences(t *testing.T) {
 	s := fixture(t)
 	if err := s.CreateIdentity(Identity{ID: "i", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
@@ -416,10 +418,10 @@ func TestActivityLedgerPreservesProvenanceAndRedactsSensitiveReferences(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.AssignAutomation("i", "profile-a", "bas-profile-i", "workflow-i", []string{"engage"}, "accepted"); err != nil {
+	if err = s.AssignAutomation("i", "profile-a", "browser-profile-i", "workflow-i", []string{"engage"}, "accepted"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.DispatchBrowser(context.Background(), a.ID, &fakeBrowser{id: "bas-exec-ledger"}); err != nil {
+	if _, err = s.DispatchBrowser(context.Background(), a.ID, &fakeBrowser{id: "browser-exec-ledger"}); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Complete(a.ID, "https://evidence.test/post", time.Now().UTC()); err != nil {
@@ -432,7 +434,7 @@ func TestActivityLedgerPreservesProvenanceAndRedactsSensitiveReferences(t *testi
 	}
 	var dispatched, completed bool
 	for _, event := range events {
-		dispatched = dispatched || event.EventType == "browser.dispatched" && event.ExecutionID == "bas-exec-ledger"
+		dispatched = dispatched || event.EventType == "browser.dispatched" && event.ExecutionID == "browser-exec-ledger"
 		completed = completed || event.EventType == "action.completed" && event.ExecutorType == "manual_verification"
 	}
 	if !dispatched || !completed {
@@ -455,7 +457,7 @@ func TestAssignAutomationRequiresUniqueProfileAndOperatorPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.AssignAutomation("b", "profile-a", "runtime-profile-b", "workflow-b", []string{"engage"}, "accepted"); err == nil {
-		t.Fatal("expected duplicate declared BAS profile key rejection")
+		t.Fatal("expected duplicate declared browser profile key rejection")
 	}
 	s.Identities["b"].D009AcceptanceRef = ""
 	if err := s.AssignAutomation("b", "profile-b", "runtime-profile-b", "workflow-b", []string{"engage"}, "accepted"); err == nil {
@@ -597,4 +599,35 @@ func TestSessionSchedulingAndRecordedRoll(t *testing.T) {
 
 func testFormats() []Format {
 	return []Format{{Kind: "test", MIMETypes: []string{"application/test"}, MaxBytes: 1, MaxDurationSecs: 1, MinWidth: 1, MinHeight: 1, MaxWidth: 1, MaxHeight: 1}}
+}
+
+func TestBrowserDispatchRechecksLivePolicyBeforeUsingOwner(t *testing.T) {
+	for name, revoke := range map[string]func(*Service, *Action){
+		"declaration": func(s *Service, a *Action) { delete(s.BrowserProfiles, "profile-a") },
+		"paused":      func(s *Service, a *Action) { s.Identities["i"].Status = "paused" },
+		"retired":     func(s *Service, a *Action) { s.Identities["i"].Lifecycle = "retired" },
+		"manual":      func(s *Service, a *Action) { s.Identities["i"].AutomationMode = "manual" },
+		"withdrawn":   func(s *Service, a *Action) { s.Identities["i"].D009AcceptanceRef = "" },
+		"deferred":    func(s *Service, a *Action) { a.Window = s.clock.Now().Add(time.Hour) },
+		"retry":       func(s *Service, a *Action) { a.NextAttemptAt = s.clock.Now().Add(time.Hour) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := fixture(t)
+			if err := s.CreateIdentity(Identity{ID: "i", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.AssignAutomation("i", "profile-a", "profile-one", "workflow-one", []string{"engage"}, "approved"); err != nil {
+				t.Fatal(err)
+			}
+			a, err := s.Enqueue("i", "engage", s.clock.Now(), 1, "ready")
+			if err != nil {
+				t.Fatal(err)
+			}
+			revoke(s, a)
+			dispatcher := &fakeBrowser{id: "unexpected"}
+			if _, err := s.DispatchBrowser(t.Context(), a.ID, dispatcher); err == nil || dispatcher.action != "" || a.ExecutionID != "" {
+				t.Fatalf("revoked operation reached browser, err=%v", err)
+			}
+		})
+	}
 }

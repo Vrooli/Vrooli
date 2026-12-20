@@ -6,9 +6,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
+	"strings"
 	"time"
 
-	"compute-manager/internal/clock"
 	"compute-manager/internal/intent"
 	"compute-manager/internal/meter"
 	"compute-manager/internal/provider"
@@ -19,9 +20,10 @@ import (
 type Service struct {
 	Billing interface {
 		Payer(owner string) (string, error)
-		VerifyPayer(context.Context, string) error
+		CheckComputeMinutes(context.Context, string, int64) error
 	}
 	PurchaseCheck func(context.Context, string, string, string) (bool, error)
+	Bootstrap     func(context.Context, time.Time) (string, error)
 	Intents       intent.Service
 	Meter         meter.Service
 	Prices        PriceCatalog
@@ -34,67 +36,6 @@ type Service struct {
 	Window    time.Duration
 	DB        *sql.DB
 	Now       func() time.Time
-}
-
-func (s Service) ReleaseReservation(ctx context.Context, id string) error {
-	if id == "" {
-		return nil
-	}
-	if err := s.Meter.Release(ctx, id); err != nil {
-		return err
-	}
-	return s.markSettled(ctx, id, "released", 0)
-}
-
-func (s Service) FinalizeReservation(ctx context.Context, id string, amount float64) error {
-	if id == "" {
-		return nil
-	}
-	// Preserve the subscription ledger's whole-minute settlement policy.
-	if _, err := meter.Minutes(amount); err != nil || amount < 1 {
-		return errors.New("invalid settlement duration")
-	}
-	minutes := int64(amount)
-	if err := s.Meter.Finalize(ctx, id, float64(minutes)); err != nil {
-		return err
-	}
-	return s.markSettled(ctx, id, "finalized", minutes)
-}
-
-func (s Service) markSettled(ctx context.Context, id, state string, minutes int64) error {
-	if s.DB == nil {
-		return nil
-	}
-	// A confirmed settlement and its owner-visible usage must survive a
-	// disconnect together. Retrying the same hold cannot append a second row.
-	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	tx, err := s.DB.BeginTx(persist, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	stamp := s.now().UTC().Format(time.RFC3339Nano)
-	result, err := tx.ExecContext(persist, `UPDATE reservations SET state=?,settled_at=? WHERE id=? AND state='held'`, state, stamp, id)
-	if err != nil {
-		return err
-	}
-	changed, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if changed == 1 && state == "finalized" {
-		_, err = tx.ExecContext(persist, `INSERT INTO usage_records(id,instance_id,tenant,quantity,started_at,ended_at)
- SELECT 'settlement:'||r.id,i.id,i.tenant,?,i.created_at,
- CASE WHEN i.destroyed_at IN ('','1970-01-01T00:00:00Z') THEN ? ELSE i.destroyed_at END
- FROM reservations r JOIN instances i ON i.id=r.instance_id AND i.reservation_id=r.id
- JOIN instance_intents t ON t.id=r.intent_id AND t.requested_by=i.tenant AND t.provider=i.provider AND t.instance_id=i.provider_instance_id
- WHERE r.id=? AND r.meter_key='compute_minutes' AND i.tenant<>'' AND t.state='fulfilled'`, minutes, stamp, id)
-		if err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
 }
 
 func (s Service) Create(ctx context.Context, req intent.Request, amount float64) (intent.Record, provider.Instance, error) {
@@ -127,9 +68,31 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 			return intent.Record{}, provider.Instance{}, errors.Join(ErrReviewChanged, checkErr)
 		}
 		if verified.Digest == "" || verified.Digest != review.Digest {
-			return intent.Record{}, provider.Instance{}, ErrReviewChanged
+			return intent.Record{}, provider.Instance{}, errors.Join(ErrReviewChanged, verified.capacityErr)
 		}
 		quote = verified.Quote
+	}
+	var deadline time.Time
+	if DirectCloud(selected.Name()) {
+		if quantity > math.MaxInt64/int64(time.Minute) {
+			return intent.Record{}, provider.Instance{}, errors.New("invalid rental duration")
+		}
+		duration := time.Duration(quantity) * time.Minute
+		if review != nil {
+			duration = time.Duration(review.Seconds) * time.Second
+		}
+		now := s.now().UTC()
+		deadline = now.Add(duration)
+		if raw, exists := req.Spec.Tags["vrooli-expiry"]; exists {
+			supplied, parseErr := time.Parse(time.RFC3339Nano, raw)
+			if parseErr != nil || !supplied.After(now) || supplied.After(deadline) {
+				return intent.Record{}, provider.Instance{}, ErrReviewChanged
+			}
+			deadline = supplied.UTC()
+		}
+		// Only these four claims can reach the direct-cloud adapter. The
+		// adapter replaces owner and request with the opaque rental binding.
+		req.Spec.Tags = map[string]string{"vrooli-managed": "compute-manager", "vrooli-tenant": req.RequestedBy, "vrooli-request": req.IdempotencyKey, "vrooli-expiry": deadline.Format(time.RFC3339Nano)}
 	}
 	record, err := s.Intents.CreateIntent(ctx, req)
 	if err != nil {
@@ -178,6 +141,43 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 		quote.State = "refused_effect_gate"
 		quote.Reason = fmt.Sprintf("source effect gate is %q; provider call is disabled", effect)
 	}
+	if selected.Name() == akash.Name && quote.State == "approved" {
+		funding, ok := selected.(interface {
+			CheckBidFunding(context.Context, string) (string, error)
+		})
+		if !ok {
+			quote.State = "refused_readiness"
+			quote.Reason = "Akash sandbox funding review is unavailable."
+		} else if binding, err := funding.CheckBidFunding(ctx, quote.PriceProvenanceJSON); err != nil || binding == "" {
+			quote.State = "refused_readiness"
+			quote.Reason = "Confirm the selected Akash sandbox chain, matching signer and wallet metadata before reservation."
+		} else {
+			// ValidateIntentBinding already verified these exact typed bid facts.
+			record.Spec["akash_lease"].(map[string]any)["sandbox_binding"] = binding
+		}
+	}
+	if DirectCloud(selected.Name()) && quote.State == "approved" && review == nil && !s.providerReady(ctx, quote) {
+		quote.State = "refused_readiness"
+		quote.Reason = "Verify the selected provider account and offer before acquisition."
+	}
+	// The Bridge key operation can initialize its owner. Do it only on a
+	// fresh, approved intent after the effect gate and before any hold or
+	// provider create. Nothing from the key operation enters the journal.
+	if DirectCloud(selected.Name()) && quote.State == "approved" {
+		var invalid error
+		var firstBoot string
+		if deadline.After(s.now()) && s.Bootstrap != nil {
+			boot, cancel := context.WithTimeout(ctx, 10*time.Second)
+			firstBoot, invalid = s.Bootstrap(boot, deadline)
+			cancel()
+		}
+		if invalid != nil || strings.TrimSpace(firstBoot) == "" {
+			quote.State = "refused_bootstrap"
+			quote.Reason = "Bridge onboarding and the shutdown timer must be ready before this rental can start."
+		} else {
+			req.Spec.UserData = firstBoot
+		}
+	}
 	newQuote, err := persistQuote(ctx, s.DB, &quote, s.MoneyCap)
 	if err != nil {
 		return record, provider.Instance{}, err
@@ -195,9 +195,12 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 	}
 	// Use the intent ledger for both the temporary hold and its replacement.
 	s.Meter.DB = s.DB
+	if s.Meter.Now == nil {
+		s.Meter.Now = s.Now
+	}
 	ceilingHold, err := s.Meter.AcquireCeilingHold(ctx, req.RequestedBy, amount, s.Window)
 	if err != nil {
-		record.ResolvedAt = clock.System{}.Now().UTC()
+		record.ResolvedAt = s.now()
 		if transitionErr := s.Intents.Transition(ctx, &record, intent.StateRefused); transitionErr != nil {
 			err = errors.Join(err, fmt.Errorf("record refused intent: %w", transitionErr))
 		}
@@ -208,9 +211,9 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 			_ = s.Meter.ReleaseCeilingHold(context.WithoutCancel(ctx), ceilingHold)
 		}
 	}()
-	reservation, err := s.Meter.Reserve(ctx, req.RequestedBy, float64(quantity), s.Window)
+	reservation, err := s.Meter.Reserve(ctx, req.RequestedBy, record.ID, quantity, s.Window)
 	if err != nil {
-		record.ResolvedAt = clock.System{}.Now().UTC()
+		record.ResolvedAt = s.now()
 		refusalErr := fmt.Errorf("capacity refused: %w", err)
 		if transitionErr := s.Intents.Transition(ctx, &record, intent.StateRefused); transitionErr != nil {
 			refusalErr = errors.Join(refusalErr, fmt.Errorf("record refused intent: %w", transitionErr))
@@ -218,9 +221,16 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 		return record, provider.Instance{}, refusalErr
 	}
 	record.ReservationID = reservation.ID
-	if err := s.Meter.RecordReservation(ctx, ceilingHold, record.ID, reservation.ID, quantity, s.now()); err != nil {
-		releaseErr := s.Meter.Release(context.WithoutCancel(ctx), reservation.ID)
-		return record, provider.Instance{}, errors.Join(fmt.Errorf("record reservation: %w", err), releaseErr)
+	if err := s.Meter.RecordReservation(ctx, ceilingHold, record.ID, reservation, quantity, s.now()); err != nil {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		record.ResolvedAt = s.now()
+		transitionErr := s.Intents.Transition(cleanup, &record, intent.StateRefused)
+		var releaseErr error
+		if reservation.ID != "" {
+			releaseErr = s.Meter.Release(cleanup, reservation.ID)
+		}
+		return record, provider.Instance{}, errors.Join(fmt.Errorf("record reservation: %w", err), transitionErr, releaseErr)
 	}
 	ceilingHold = ""
 	if err := s.Intents.SaveOpen(ctx, record); err != nil {
@@ -231,16 +241,13 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 	// Reserving subscription minutes may outlive the approved price. Check
 	// at dispatch, while it is still certain no provider order was sent.
 	var created provider.Instance
-	deadline := quote.ExpiresAt
-	if raw, ok := req.Spec.Tags["vrooli-expiry"]; ok {
-		// The handler binds this instant to both bootstrap and cleanup.
-		// A malformed deadline cannot authorize a paid create.
-		expiry, parseErr := time.Parse(time.RFC3339Nano, raw)
-		if parseErr != nil || expiry.Before(deadline) {
-			deadline = expiry
-		}
+	if deadline.IsZero() || quote.ExpiresAt.Before(deadline) {
+		deadline = quote.ExpiresAt
 	}
-	if DirectCloud(req.Provider) && !s.now().Before(deadline) {
+	if reservation.ExpiresAt.Before(deadline) {
+		deadline = reservation.ExpiresAt
+	}
+	if (DirectCloud(selected.Name()) && !s.currentRentalQuote(ctx, quote)) || !s.now().Before(deadline) {
 		err = ErrReviewChanged
 	} else {
 		created, err = selected.Create(ctx, req.Spec)
@@ -262,15 +269,32 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 	// recover the original purchase and its reservation.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	record.InstanceID = created.ID
-	record.ResolvedAt = clock.System{}.Now().UTC()
-	if err := s.Intents.Transition(ctx, &record, intent.StateFulfilled); err != nil {
+	if err := s.Intents.Fulfill(ctx, &record, created, s.now()); err != nil {
 		return record, created, err
 	}
-	if s.DB != nil {
-		_, _ = s.DB.ExecContext(ctx, `UPDATE reservations SET instance_id=? WHERE id=?`, created.ID, reservation.ID)
-	}
 	return record, created, nil
+}
+
+func (s Service) providerReady(ctx context.Context, quote StoredQuote) bool {
+	if s.PurchaseCheck == nil {
+		return false
+	}
+	ready, err := s.PurchaseCheck(ctx, quote.Provider, quote.Region, quote.Size)
+	return err == nil && ready
+}
+
+// An account probe, billing status or published price may change during the
+// reservation. Compare the same persisted catalogue again before dispatch.
+func (s Service) currentRentalQuote(ctx context.Context, approved StoredQuote) bool {
+	if !s.providerReady(ctx, approved) {
+		return false
+	}
+	current, err := priceSelection(ctx, s.Prices, approved.Provider, approved.Region, approved.Size, approved.IdempotencyKey, approved.IPv4, s.MoneyCap, s.now())
+	if err != nil {
+		return false
+	}
+	current.ID, current.CreatedAt, current.PayerBinding = approved.ID, approved.CreatedAt, approved.PayerBinding
+	return current == approved
 }
 
 func validateLocalQEMUSelection(region, size, profile string) error {

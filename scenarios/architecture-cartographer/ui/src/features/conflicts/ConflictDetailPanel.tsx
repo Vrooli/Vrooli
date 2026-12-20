@@ -1,10 +1,10 @@
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { Card, CardBody, CardHeader, CardTitle } from "../../components/ui/card";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
 import { SeverityBadge } from "../../components/SeverityBadge";
 import { useGetConflict } from "./controllers/useConflictsController";
 import { severityToLevel } from "./severity";
@@ -104,7 +104,7 @@ export function ConflictDetailPanel({ conflictId }: ConflictDetailPanelProps) {
         <CardHeader>
           <CardTitle>{t(strings.pages.conflicts.locationsHeading)}</CardTitle>
         </CardHeader>
-        <CardBody data-testid={selectors.features.conflicts.detail.locations}>
+        <CardContent data-testid={selectors.features.conflicts.detail.locations}>
           {conflict.locations.length === 0 ? (
             <p className="text-sm text-app-muted-foreground">—</p>
           ) : (
@@ -116,14 +116,14 @@ export function ConflictDetailPanel({ conflictId }: ConflictDetailPanelProps) {
               ))}
             </ul>
           )}
-        </CardBody>
+        </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>{t(strings.pages.conflicts.evidenceHeading)}</CardTitle>
         </CardHeader>
-        <CardBody data-testid={selectors.features.conflicts.detail.evidence}>
+        <CardContent data-testid={selectors.features.conflicts.detail.evidence}>
           {conflict.evidence.length === 0 ? (
             <p className="text-sm text-app-muted-foreground">
               {t(strings.pages.conflicts.noEvidence)}
@@ -147,14 +147,14 @@ export function ConflictDetailPanel({ conflictId }: ConflictDetailPanelProps) {
               ))}
             </ul>
           )}
-        </CardBody>
+        </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>{t(strings.pages.conflicts.fixesHeading)}</CardTitle>
         </CardHeader>
-        <CardBody data-testid={selectors.features.conflicts.detail.fixes}>
+        <CardContent data-testid={selectors.features.conflicts.detail.fixes}>
           {conflict.suggestedFixes.length === 0 ? (
             <p className="text-sm text-app-muted-foreground">{t(strings.pages.conflicts.noFixes)}</p>
           ) : (
@@ -183,7 +183,7 @@ export function ConflictDetailPanel({ conflictId }: ConflictDetailPanelProps) {
               ))}
             </ul>
           )}
-        </CardBody>
+        </CardContent>
       </Card>
     </article>
   );

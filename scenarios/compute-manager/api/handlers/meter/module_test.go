@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"testing"
+	"time"
 
 	"compute-manager/internal/store"
 	"connectrpc.com/connect"
@@ -27,6 +28,7 @@ func TestMeterFollowsAuthenticatedOwner(t *testing.T) { // [REQ:COMPUTEM-P0-006]
  INSERT INTO instances(id,provider,provider_instance_id,state,tenant,created_at,expires_at) VALUES ('i1','fake','1','running','a','','');
  INSERT INTO reservations(id,instance_id,intent_id,state,quantity,meter_key,held_at) VALUES
  ('legacy','i1','','held',12,'compute_minutes',''),('new','','intent-a','held',6,'compute_minutes',''),('other','','intent-b','held',30,'compute_minutes','');
+ UPDATE reservations SET expires_at='2026-12-18T01:02:03.123456Z' WHERE id='new';
  INSERT INTO usage_records(id,instance_id,tenant,quantity,started_at) VALUES ('u1','i1','a',3,''),('u2','i2','b',7,'');`); err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +59,12 @@ func TestMeterFollowsAuthenticatedOwner(t *testing.T) { // [REQ:COMPUTEM-P0-006]
 		t.Fatalf("reservations %v %v", rows, err)
 	}
 	for _, r := range rows.Msg.Reservations {
+		if r.Id == "new" && r.GetExpiresAt().AsTime().UTC().Format(time.RFC3339Nano) != "2026-12-18T01:02:03.123456Z" {
+			t.Fatalf("missing exact deadline: %v", r)
+		}
+		if r.Id == "legacy" && r.GetExpiresAt() != nil {
+			t.Fatal("invented a historical deadline")
+		}
 		if r.Id == "other" {
 			t.Fatal("foreign reservation")
 		}

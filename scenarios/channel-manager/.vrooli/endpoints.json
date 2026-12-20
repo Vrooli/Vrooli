@@ -45,6 +45,35 @@
       }
     },
     {
+      "id": "channel_manager_provider_release_snapshot",
+      "path": "/api/v1/channel-manager/provider-releases",
+      "method": "GET",
+      "summary": "Read approved release lifecycle metadata",
+      "description": "Requires a verified principal with channel-manager:read. Projects the approved internal_project_metadata allowlist; provider references remain in owner state and are omitted. Evidence references are opaque local locators.",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "The authenticated release lifecycle report exposes an allowlisted JSON snapshot to operators without disclosing provider references.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "channel_manager_overview",
       "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetOverview",
       "method": "POST",
@@ -58,6 +87,14 @@
           "identities": "array<Identity>"
         }
       }
+    },
+    {
+      "id": "channel_manager_manual_handoff_records",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetManualHandoffRecords",
+      "method": "POST",
+      "summary": "Read release and metric records for explicit draft IDs only; excludes account identities",
+      "description": "",
+      "category": "channel-manager"
     },
     {
       "id": "channel_manager_eligibility",
@@ -95,7 +132,7 @@
       "id": "channel_manager_assign_automation",
       "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/AssignAutomation",
       "method": "POST",
-      "summary": "Assign an operator-approved BAS profile reference",
+      "summary": "Assign an operator-approved browser profile reference",
       "description": "",
       "category": "channel-manager"
     },
@@ -103,7 +140,7 @@
       "id": "channel_manager_dispatch_browser",
       "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/DispatchBrowserAction",
       "method": "POST",
-      "summary": "Dispatch a durable queued action to BAS",
+      "summary": "Dispatch a durable queued action to Device Control",
       "description": "",
       "category": "channel-manager"
     },
@@ -111,7 +148,7 @@
       "id": "channel_manager_browser_execution_review",
       "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetBrowserExecutionReview",
       "method": "POST",
-      "summary": "Review bounded BAS execution status and artifact references",
+      "summary": "Review bounded browser execution status and artifact references",
       "description": "",
       "category": "channel-manager"
     }

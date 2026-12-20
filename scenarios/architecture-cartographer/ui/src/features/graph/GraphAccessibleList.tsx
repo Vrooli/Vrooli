@@ -2,7 +2,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { cn } from "../../lib/utils";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { SeverityBadge } from "../../components/SeverityBadge";
 import type { GraphLayout } from "./lib/graphAdapter";
 import type { SeverityLevel } from "../../components/SeverityBadge";

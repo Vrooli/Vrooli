@@ -14,7 +14,7 @@ import (
 
 type fakeCredits struct{ called bool }
 
-func (f *fakeCredits) ReserveCredits(context.Context, string, string, float64, time.Duration) (Reservation, error) {
+func (f *fakeCredits) ReserveComputeMinutes(context.Context, string, string, int64, time.Duration) (Reservation, error) {
 	f.called = true
 	return Reservation{}, ErrInsufficientCredits
 }
@@ -95,12 +95,15 @@ func TestAcquireCeilingHoldSerializesConcurrentProcesses(t *testing.T) { // [REQ
 		t.Fatalf("after release %d: %v", used, err)
 	}
 }
+func (*fakeCredits) RefreshReservation(context.Context, string, Reservation, int64, time.Duration) (Reservation, error) {
+	panic("unexpected refresh")
+}
 func (*fakeCredits) ReleaseReservation(context.Context, string) error           { return nil }
 func (*fakeCredits) FinalizeReservation(context.Context, string, float64) error { return nil }
 
 func TestReserveReturnsTypedRefusal(t *testing.T) { // [REQ:COMPUTEM-P0-006]
 	f := &fakeCredits{}
-	_, err := (Service{Credits: f}).Reserve(context.Background(), "owner", 60, time.Hour)
+	_, err := (Service{Credits: f}).Reserve(context.Background(), "owner", "intent-id", 60, time.Hour)
 	if !errors.Is(err, ErrInsufficientCredits) {
 		t.Fatalf("error = %v, want insufficient credits", err)
 	}
@@ -144,13 +147,13 @@ func TestHoldTransferValidatesOwnerExpiryAndRollsBack(t *testing.T) {
 		intent, receipt string
 		qty             int64
 	}{{"two", "wrong-owner", 50}, {"one", "wrong-quantity", 40}, {"one", "exists", 50}} {
-		if err := svc.RecordReservation(ctx, id, tc.intent, tc.receipt, tc.qty, now); err == nil {
+		if err := svc.RecordReservation(ctx, id, tc.intent, Reservation{ID: tc.receipt, ExpiresAt: now.Add(time.Hour)}, tc.qty, now); err == nil {
 			t.Fatalf("bad transfer accepted %+v", tc)
 		}
 		check(50)
 	}
 	now = now.Add(time.Minute)
-	if err := svc.RecordReservation(ctx, id, "one", "late", 50, now); err == nil {
+	if err := svc.RecordReservation(ctx, id, "one", Reservation{ID: "late", ExpiresAt: now.Add(time.Hour)}, 50, now); err == nil {
 		t.Fatal("expired admission revived")
 	}
 	check(0)
@@ -158,7 +161,7 @@ func TestHoldTransferValidatesOwnerExpiryAndRollsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RecordReservation(ctx, id, "one", "fresh", 60, now); err != nil {
+	if err := svc.RecordReservation(ctx, id, "one", Reservation{ID: "fresh", ExpiresAt: now.Add(time.Hour)}, 60, now); err != nil {
 		t.Fatal(err)
 	}
 	check(60)

@@ -1,6 +1,8 @@
 import * as React from "react";
 import { cn } from "../lib/utils";
 import { selectors } from "../consts/selectors";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { Table as RclTable } from "@vrooli/react-component-library/Table/1";
 
 export interface DataTableColumn<TRow> {
   /** Stable column key — appears in the dynamic selector. */
@@ -38,27 +40,19 @@ export function DataTable<TRow>({
 }: DataTableProps<TRow>) {
   if (rows.length === 0) {
     return (
-      <div
-        data-testid={selectors.shared.dataTable.empty}
-        className="rounded-panel border border-dashed border-app-border bg-app-surface p-6 text-center text-sm text-app-muted-foreground backdrop-blur-sm"
-      >
-        {emptyMessage}
+      <div data-testid={selectors.shared.dataTable.empty}>
+        <EmptyState title={emptyMessage} />
       </div>
     );
   }
   return (
-    <div
-      data-testid={selectors.shared.dataTable.root}
-      className={cn("overflow-x-auto rounded-panel border border-app-border bg-app-surface", className)}
-    >
-      <table className="w-full text-left text-sm">
-        {caption ? (
-          <caption className="sr-only">{caption}</caption>
-        ) : null}
-        <thead className="bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
+    <div data-testid={selectors.shared.dataTable.root} className={className}>
+      <RclTable mode="semantic">
+        {caption ? <caption className="sr-only">{caption}</caption> : null}
+        <thead>
           <tr>
             {columns.map((col) => (
-              <th key={col.key} scope="col" className={cn("p-3 font-semibold", col.className)}>
+              <th key={col.key} scope="col" className={col.className}>
                 {col.header}
               </th>
             ))}
@@ -73,15 +67,14 @@ export function DataTable<TRow>({
                 data-testid={selectors.shared.dataTable.row({ id })}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
-                  "border-t border-app-border align-top",
-                  onRowClick ? "cursor-pointer hover:bg-app-surface-muted" : "",
+                  onRowClick && "cursor-pointer",
                 )}
               >
                 {columns.map((col) => (
                   <td
                     key={col.key}
                     data-testid={selectors.shared.dataTable.cell({ id, column: col.key })}
-                    className={cn("p-3 text-app-foreground", col.className)}
+                    className={col.className}
                   >
                     {col.cell(row)}
                   </td>
@@ -90,7 +83,7 @@ export function DataTable<TRow>({
             );
           })}
         </tbody>
-      </table>
+      </RclTable>
     </div>
   );
 }

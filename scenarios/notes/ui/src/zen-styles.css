@@ -348,6 +348,12 @@ body {
   border-color: var(--zen-water);
 }
 
+.zen-link-dialog { max-width: min(28rem, calc(100vw - 2rem)); border: 1px solid var(--zen-stone); border-radius: 12px; padding: 1.25rem; color: var(--color-foreground); }
+.zen-link-dialog::backdrop { background: rgb(20 28 27 / 45%); }
+.zen-link-dialog form, .zen-link-dialog form div { display: grid; gap: .75rem; }
+.zen-link-dialog input, .zen-link-dialog button { min-height: 2.75rem; padding: .5rem .75rem; }
+.zen-link-dialog form div { grid-template-columns: 1fr 1fr; margin-top: .5rem; }
+
 /* Editor area */
 .editor-zen {
   flex: 1;

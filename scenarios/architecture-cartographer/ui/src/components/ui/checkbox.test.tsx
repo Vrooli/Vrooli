@@ -2,7 +2,7 @@ import { renderWithProviders } from "../../test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { screen, fireEvent } from "@testing-library/react";
 
-import { Checkbox } from "./checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 
 describe("Checkbox", () => {
   it("renders as a checkbox input", () => {

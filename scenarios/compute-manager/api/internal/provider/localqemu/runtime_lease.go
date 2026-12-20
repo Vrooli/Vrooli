@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
-)
 
-const capacityHeartbeatInterval = 5 * time.Minute
+	"github.com/vrooli/vrooli/packages/capacity"
+)
 
 func (a *Adapter) requireReady() error {
 	if a == nil || !a.RequireCapacity {
@@ -188,12 +188,20 @@ func (a *Adapter) CloseCapacity() error {
 		return nil
 	}
 	a.leaseMu.Lock()
-	for _, item := range a.leases {
+	active := a.leases
+	a.leases = nil
+	for _, item := range active {
 		item.cancel()
 	}
 	lock := a.managerLock
 	a.managerLock = nil
+	a.ready = false
 	a.leaseMu.Unlock()
+	// A renewal can be in flight during manager handoff. It must finish
+	// before another owner may recover and heartbeat these same claims.
+	for _, item := range active {
+		<-item.done
+	}
 	if lock == nil {
 		return nil
 	}
@@ -241,7 +249,7 @@ func (a *Adapter) keepLease(id string, local Instance, lease *QEMULease) {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	item := &adapterLease{capacity: lease, instance: local, cancel: cancel}
+	item := &adapterLease{capacity: lease, instance: local, cancel: cancel, done: make(chan struct{})}
 	a.leaseMu.Lock()
 	if a.leases == nil {
 		a.leases = make(map[string]*adapterLease)
@@ -255,7 +263,8 @@ func (a *Adapter) keepLease(id string, local Instance, lease *QEMULease) {
 }
 
 func (a *Adapter) heartbeatLease(ctx context.Context, id string, item *adapterLease) {
-	ticker := time.NewTicker(capacityHeartbeatInterval)
+	defer close(item.done)
+	ticker := time.NewTicker(capacity.RecommendedLeaseHeartbeatInterval())
 	defer ticker.Stop()
 	for {
 		select {
@@ -266,37 +275,31 @@ func (a *Adapter) heartbeatLease(ctx context.Context, id string, item *adapterLe
 			err := item.capacity.Heartbeat(heartbeatCtx)
 			cancel()
 			if err != nil {
-				cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 30*time.Second)
-				_ = a.stopAndClean(cleanupCtx, item.instance, item.capacity)
-				cleanupCancel()
-				a.leaseMu.Lock()
-				if a.leases[id] == item {
-					delete(a.leases, id)
-					a.ready = false
-					a.readyErr = fmt.Errorf("QEMU instance %s lost host capacity admission: %w", id, err)
-				}
-				a.leaseMu.Unlock()
+				a.capacityLost(ctx, id, item, err)
 				return
 			}
 		}
 	}
 }
 
-func (a *Adapter) releaseLease(id string, lease *QEMULease) error {
+func (a *Adapter) capacityLost(ctx context.Context, id string, item *adapterLease, cause error) {
 	a.leaseMu.Lock()
-	item := a.leases[id]
-	if item != nil {
-		item.cancel()
-		delete(a.leases, id)
+	if ctx.Err() != nil || a.leases[id] != item {
+		a.leaseMu.Unlock()
+		return
 	}
+	a.ready = false
+	a.readyErr = fmt.Errorf("QEMU instance %s lost host capacity admission: %w", id, cause)
 	a.leaseMu.Unlock()
-	if lease == nil && item != nil {
-		lease = item.capacity
+	cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	err := a.stopAndClean(cleanupCtx, item.instance, item.capacity)
+	a.leaseMu.Lock()
+	defer a.leaseMu.Unlock()
+	if a.leases[id] == item {
+		delete(a.leases, id)
+		a.readyErr = errors.Join(a.readyErr, err)
 	}
-	if lease == nil {
-		return nil
-	}
-	return lease.Release(context.Background())
 }
 
 func (a *Adapter) forgetLease(id string) {
@@ -327,7 +330,7 @@ func (a *Adapter) stopAndClean(ctx context.Context, local Instance, lease *QEMUL
 			}
 		}
 	}
-	if err := cleanupOwnedWorkdir(local.Workdir); err != nil {
+	if err := emptyOwnedWorkdir(local.Workdir); err != nil {
 		return fmt.Errorf("clean local-QEMU workdir %s: %w", local.Workdir, err)
 	}
 	if lease != nil {
@@ -343,6 +346,9 @@ func (a *Adapter) stopAndClean(ctx context.Context, local Instance, lease *QEMUL
 		if err := a.Admission.Reconcile(ctx, *local.Capacity); err != nil {
 			return fmt.Errorf("reconcile disk capacity after QEMU cleanup %s: %w", local.ID, err)
 		}
+	}
+	if err := removeEmptyWorkdir(local.Workdir); err != nil {
+		return fmt.Errorf("remove released local-QEMU directory %s: %w", local.Workdir, err)
 	}
 	a.recordWrite(ctx)
 	return nil

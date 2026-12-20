@@ -542,7 +542,7 @@ func TestConnectClientForwardsTestModeHeaderOnlyWhenEnabled(t *testing.T) {
 		{name: "ordinary", wantHeader: ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var gotHeader string
+			var gotHeader, gotLease string
 			service := connect.NewUnaryHandler(
 				projectsconnect.ProjectsServiceListProjectsProcedure,
 				func(context.Context, *connect.Request[projectsv1.ListProjectsRequest]) (*connect.Response[projectsv1.ListProjectsResponse], error) {
@@ -551,11 +551,13 @@ func TestConnectClientForwardsTestModeHeaderOnlyWhenEnabled(t *testing.T) {
 			)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				gotHeader = r.Header.Get(testModeHeader)
+				gotLease = r.Header.Get("X-Vrooli-Test-Lease-ID")
 				service.ServeHTTP(w, r)
 			}))
 			defer server.Close()
 
 			t.Setenv(testModeEnv, tc.testMode)
+			t.Setenv("DEVICE_STUDIO_TEST_LEASE_ID", "lease-fixture")
 			t.Setenv("DEVICE_STUDIO_API_BASE", server.URL)
 			t.Setenv("API_BASE_URL", "")
 			t.Setenv("VITE_API_BASE_URL", "")
@@ -567,6 +569,13 @@ func TestConnectClientForwardsTestModeHeaderOnlyWhenEnabled(t *testing.T) {
 			client := projectsconnect.NewProjectsServiceClient(httpClient, baseURL)
 			if _, err := client.ListProjects(context.Background(), connect.NewRequest(&projectsv1.ListProjectsRequest{PageSize: 10})); err != nil {
 				t.Fatalf("fixture-only project list: %v", err)
+			}
+			wantLease := ""
+			if tc.wantHeader == "1" {
+				wantLease = "lease-fixture"
+			}
+			if gotLease != wantLease {
+				t.Fatal("incorrect lease authority on CLI request")
 			}
 			if gotHeader != tc.wantHeader {
 				t.Fatalf("test-mode header = %q, want %q", gotHeader, tc.wantHeader)

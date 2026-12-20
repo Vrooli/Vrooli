@@ -37,7 +37,7 @@ belong in [`DATA.md`](DATA.md).
 
 | Domain | Responsibility | Purpose | Owns Data | Primary Archetype | Secondary Traits | Glossary | Source Paths |
 |---|---|---|---|---|---|---|---|
-| channelmanager | Own account identity policy and its complete action lifecycle. | Every operation affecting a managed account must be governed by the same identity, descriptor, cadence, evidence, and audit rules. | Identities, attestations, bindings, queued actions, action projection, append-only ledger events, releases, metric delivery, observations, baselines, and flags. | service | workflow, policy, reporting | Identity, Platform, Action, Release, Observation | `api/internal/channelmanager/`, `api/handlers/channelmanager/`, `api/integrations/bas/`, `api/integrations/contentdesk/`, `cli/domains/channelmanager/`, `ui/src/api/`, `ui/src/pages/`, `ui/src/layout/`, `data/platforms/`, `.vrooli/browser-automation-studio/` |
+| channelmanager | Own account identity policy and its complete action lifecycle. | Every operation affecting a managed account must be governed by the same identity, descriptor, cadence, evidence, and audit rules. | Identities, attestations, bindings, queued actions, action projection, append-only ledger events, releases, metric delivery, observations, baselines, and flags. | service | workflow, policy, reporting | Identity, Platform, Action, Release, Observation | `api/internal/channelmanager/`, `api/handlers/channelmanager/`, `api/integrations/browser/`, `api/integrations/contentdesk/`, `cli/domains/channelmanager/`, `ui/src/api/`, `ui/src/pages/`, `ui/src/layout/`, `data/platforms/`, `.vrooli/device-control/` |
 
 ## Domain Details
 

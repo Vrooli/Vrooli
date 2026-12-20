@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"compute-manager/internal/provider"
+	"compute-manager/internal/provider/decimal"
 )
 
 // Catalog is the persistent, freshness-checked price catalogue. Provider prices
@@ -158,8 +159,7 @@ type priceEntry struct {
 	Prices   []struct {
 		Location     string `json:"location"`
 		PriceMonthly struct {
-			Net   string `json:"net"`
-			Gross string `json:"gross"`
+			Net string `json:"net"`
 		} `json:"price_monthly"`
 	} `json:"prices"`
 }
@@ -184,61 +184,45 @@ func fetchHetznerPrice(ctx context.Context, client *http.Client, token, region, 
 	if response.Pricing.Currency == "" {
 		return provider.PriceFact{}, errors.New("Hetzner pricing response omitted currency")
 	}
-	var serverMinor int64
-	found := false
-	for _, item := range response.Pricing.ServerTypes {
-		if item.Name != size {
-			continue
-		}
-		for _, price := range item.Prices {
-			if price.Location != region {
-				continue
-			}
-			value := price.PriceMonthly.Net
-			if value == "" {
-				value = price.PriceMonthly.Gross
-			}
-			serverMinor, err = decimalMinor(value)
-			if err != nil {
-				return provider.PriceFact{}, err
-			}
-			found = true
-			break
-		}
+	serverMinor, err := netMonthly(response.Pricing.ServerTypes, region, size, false)
+	if err != nil || serverMinor == 0 {
+		return provider.PriceFact{}, fmt.Errorf("Hetzner requires one positive net price for %s in %s", size, region)
 	}
-	if !found {
-		return provider.PriceFact{}, fmt.Errorf("Hetzner returned no price for %s in %s", size, region)
-	}
-	ipv4Minor := int64(0)
+	var ipv4Minor int64
 	if includeIPv4 {
-		ipv4Found := false
-		for _, item := range response.Pricing.PrimaryIPs {
-			if item.Type != "ipv4" {
-				continue
-			}
-			for _, price := range item.Prices {
-				if price.Location != region {
-					continue
-				}
-				value := price.PriceMonthly.Net
-				if value == "" {
-					value = price.PriceMonthly.Gross
-				}
-				ipv4Minor, err = decimalMinor(value)
-				if err != nil {
-					return provider.PriceFact{}, err
-				}
-				ipv4Found = true
-				break
-			}
-		}
-		if !ipv4Found {
-			return provider.PriceFact{}, fmt.Errorf("Hetzner returned no standalone IPv4 price for %s", region)
+		ipv4Minor, err = netMonthly(response.Pricing.PrimaryIPs, region, "ipv4", true)
+		if err != nil {
+			return provider.PriceFact{}, fmt.Errorf("Hetzner requires one standalone net IPv4 price for %s", region)
 		}
 	}
 	now = now.UTC()
 	offerID := size
 	return provider.PriceFact{Provider: "hetzner", OfferID: offerID, Region: region, Size: size, Currency: response.Pricing.Currency, ServerMinor: serverMinor, IPv4Minor: ipv4Minor, TaxBasis: "pre-tax", SourceURL: url, SourceVersion: version, ObservedAt: now, ExpiresAt: now.Add(5 * time.Minute)}, nil
+}
+
+// A gross amount includes tax and cannot be compared to a pre-tax cap.
+func netMonthly(entries []priceEntry, region, id string, ip bool) (int64, error) {
+	var amount string
+	found := false
+	for _, item := range entries {
+		key := item.Name
+		if ip {
+			key = item.Type
+		}
+		if key != id {
+			continue
+		}
+		for _, p := range item.Prices {
+			if p.Location != region {
+				continue
+			}
+			if found {
+				return 0, errors.New("multiple matching price observations")
+			}
+			amount, found = p.PriceMonthly.Net, true
+		}
+	}
+	return decimalMinor(amount)
 }
 
 func getProviderJSON(ctx context.Context, client *http.Client, url, token string) ([]byte, string, error) {
@@ -250,10 +234,7 @@ func getProviderJSON(ctx context.Context, client *http.Client, url, token string
 		return nil, "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	if client == nil {
-		client = http.DefaultClient
-	}
-	resp, err := client.Do(req)
+	resp, err := provider.DoAuthenticated(client, req)
 	if err != nil {
 		return nil, "", errors.New("provider price request failed")
 	}
@@ -261,8 +242,8 @@ func getProviderJSON(ctx context.Context, client *http.Client, url, token string
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, "", fmt.Errorf("provider price request returned %s", resp.Status)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if err != nil {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20+1))
+	if err != nil || len(body) > 4<<20 {
 		return nil, "", errors.New("provider price response could not be read")
 	}
 	version := strings.TrimSpace(resp.Header.Get("ETag"))
@@ -277,13 +258,9 @@ func getProviderJSON(ctx context.Context, client *http.Client, url, token string
 }
 
 func decimalMinor(value string) (int64, error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return 0, errors.New("provider price is empty")
-	}
-	r, ok := new(big.Rat).SetString(value)
+	r, ok := decimal.Parse(value)
 	if !ok {
-		return 0, errors.New("provider price is not a decimal amount")
+		return 0, errors.New("provider price requires a nonnegative decimal amount")
 	}
 	r.Mul(r, big.NewRat(100, 1))
 	if !r.IsInt() || !r.Num().IsInt64() {

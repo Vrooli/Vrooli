@@ -1,7 +1,7 @@
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { Badge } from "../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { useBuildBaseline } from "./controllers/useApplyController";
 import { type ApplyState } from "./flow/transition";
 
@@ -60,7 +60,7 @@ export function ApplyOverview({ scenario, currentState }: ApplyOverviewProps) {
         {baselineText}
       </span>
       <span data-testid={selectors.features.apply.overview.state}>
-        <Badge variant="default">{t(STATE_LABEL_KEY[currentState])}</Badge>
+        <Badge tone="neutral">{t(STATE_LABEL_KEY[currentState])}</Badge>
       </span>
     </section>
   );

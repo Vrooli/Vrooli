@@ -1,13 +1,15 @@
 {
   "metadata": {
     "name": "perf-room-cycle",
-    "description": "Perf-capture flow (intent:performance). Assertion-free: drives the kiosk journey the board runs all day - mount at full scene tier, then advance through all six rooms with the keyboard, dwelling in each so the trace holds every composition's steady-state frames and each room transition. Capture: performance-health audit run command-center --workflow perf-room-cycle. Never bind as a requirement automation case.",
+    "description": "Visit the six kiosk rooms by keyboard, pausing at each composition. This supervised performance journey requires confirmation and an isolated board. It makes no functional assertions.",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
       "intent": "performance",
       "reset": "none"
     },
     "version": "1",
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,

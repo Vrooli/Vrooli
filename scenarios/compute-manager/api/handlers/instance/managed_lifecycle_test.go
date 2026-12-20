@@ -67,6 +67,12 @@ type managedBridgeFake struct {
 	loseStartResponse      bool
 }
 
+func (b *managedBridgeFake) RegisterRental(ctx context.Context, host string, since time.Time, readOnly bool) (string, error) {
+	if readOnly {
+		return b.evidence.MachineID, nil
+	}
+	return b.CreateMachine(ctx, host)
+}
 func (b *managedBridgeFake) CreateMachine(_ context.Context, host string) (string, error) {
 	if _, err := b.repo.Get(context.Background(), "fake-1"); err != nil {
 		b.t.Fatalf("Bridge called before durable instance: %v", err)
@@ -126,7 +132,7 @@ func cloudFixture(t *testing.T, loseResponse bool, name string) (*service, *prov
 func newCloudService(t *testing.T, db *sql.DB, fake *provider.Fake, name string, bridge *managedBridgeFake, credits *lifecycleCredits) *service {
 	t.Helper()
 	named := &managedProvider{inner: fake, name: name}
-	provisioner := &provision.Service{Intents: intent.Service{Store: intent.SQLStore{DB: db}, Provider: named, Now: time.Now}, Meter: meter.Service{Credits: credits}, Prices: lifecyclePrices{}, MoneyCap: provision.MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Effects: fixtureInstanceLiveEffects(t), Provider: named, Providers: provider.NewRegistry(named), Window: time.Hour, DB: db, Now: time.Now}
+	provisioner := &provision.Service{PurchaseCheck: func(context.Context, string, string, string) (bool, error) { return true, nil }, Bootstrap: func(context.Context, time.Time) (string, error) { return "#!/bin/sh\nexit 0\n", nil }, Intents: intent.Service{Store: intent.SQLStore{DB: db}, Provider: named, Now: time.Now}, Meter: meter.Service{Credits: credits}, Prices: lifecyclePrices{observed: time.Now().UTC()}, MoneyCap: provision.MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Effects: fixtureInstanceLiveEffects(t), Provider: named, Providers: provider.NewRegistry(named), Window: time.Hour, DB: db, Now: time.Now}
 	repo := &instance.Repository{DB: db}
 	bridge.repo = repo
 	s := &service{provider: named, providers: provider.NewRegistry(named), items: map[string]*instancev1.Instance{}, reservationIDs: map[string]string{}, now: time.Now, repo: repo, provisioner: provisioner, enroller: bridge, deploymentLifecycleAuth: lifecycleTestAuth{}}

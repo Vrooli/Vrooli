@@ -7,7 +7,7 @@ import { useRecentTargets } from "../features/targets/hooks/useRecentTargets";
 import { BuildStatusDeltas } from "../features/analytics/BuildStatusDeltas";
 import { EventsTimeline } from "../features/analytics/EventsTimeline";
 import { StatsPanel } from "../features/analytics/StatsPanel";
-import { EmptyState } from "../components/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 
 export function HistoryPage() {
   const { t } = useTranslation();

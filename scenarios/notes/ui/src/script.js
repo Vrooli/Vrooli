@@ -207,7 +207,9 @@ function setupEventListeners() {
     // Editor Actions
     document.getElementById('pinBtn').addEventListener('click', togglePin);
     document.getElementById('favoriteBtn').addEventListener('click', toggleFavorite);
-    document.getElementById('deleteBtn').addEventListener('click', deleteCurrentNote);
+    document.getElementById('deleteBtn').addEventListener('click', showDeleteConfirmation);
+    document.getElementById('confirmDelete').addEventListener('click', deleteCurrentNote);
+    document.getElementById('cancelDelete').addEventListener('click', hideDeleteConfirmation);
     
     // Editor Modes
     document.getElementById('editModeBtn').addEventListener('click', () => setEditorMode('edit'));
@@ -454,10 +456,20 @@ async function saveNote(options = {}) {
     }
 }
 
+function showDeleteConfirmation() {
+    if (!currentNote) return;
+    document.getElementById('deleteConfirmation').hidden = false;
+    document.getElementById('confirmDelete').focus();
+}
+
+function hideDeleteConfirmation() {
+    document.getElementById('deleteConfirmation').hidden = true;
+    document.getElementById('deleteBtn').focus();
+}
+
 async function deleteCurrentNote() {
     if (!currentNote) return;
-    
-    if (!confirm('Are you sure you want to delete this note?')) return;
+    hideDeleteConfirmation();
     
     try {
         const response = await apiFetch(`/notes/${currentNote.id}`, { method: 'DELETE' });

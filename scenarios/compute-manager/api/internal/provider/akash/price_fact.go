@@ -4,6 +4,7 @@ package akash
 // per-block period until every normalization input has authoritative provenance.
 // The shared spend catalogue accepts USD monthly minor units only.
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -14,6 +15,8 @@ import (
 	"time"
 
 	cmprovider "compute-manager/internal/provider"
+	akashclient "compute-manager/internal/provider/akash/client"
+	"compute-manager/internal/provider/decimal"
 )
 
 type PriceFact struct {
@@ -52,7 +55,7 @@ type provenanceEnvelope struct {
 
 func (f PriceFact) NormalizeMonthlyUSD(now time.Time, monthSeconds int64) (MonthlyUSD, error) {
 	missing := []string{}
-	if f.Network != "sandbox-2" || strings.TrimSpace(f.ChainID) == "" {
+	if f.Network != akashclient.NetworkSandbox2 || strings.TrimSpace(f.ChainID) == "" || f.ChainID != strings.TrimSpace(f.ChainID) || strings.EqualFold(f.ChainID, "akashnet-2") || strings.Contains(strings.ToLower(f.ChainID), "mainnet") {
 		missing = append(missing, "exact Akash sandbox network and chain ID")
 	}
 	if f.DSeq == "" || f.GSeq == 0 || f.OSeq == 0 || f.Provider == "" || f.Region == "" || f.OfferID == "" {
@@ -61,7 +64,7 @@ func (f PriceFact) NormalizeMonthlyUSD(now time.Time, monthSeconds int64) (Month
 	if f.Period != "block" {
 		missing = append(missing, "rate period exactly 'block'")
 	}
-	amount, ok := new(big.Rat).SetString(strings.TrimSpace(f.Amount))
+	amount, ok := decimal.Parse(f.Amount)
 	if !ok || amount.Sign() <= 0 || strings.TrimSpace(f.Denom) == "" {
 		missing = append(missing, "positive exact bid amount and denomination")
 	}
@@ -71,14 +74,14 @@ func (f PriceFact) NormalizeMonthlyUSD(now time.Time, monthSeconds int64) (Month
 	if f.BlockSeconds <= 0 || f.BlockSourceURL == "" || f.BlockSourceVersion == "" || !fresh(f.BlockObservedAt, f.BlockExpiresAt, now) {
 		missing = append(missing, "current authoritative block interval and provenance")
 	}
-	scale, scaleOK := new(big.Rat).SetString(strings.TrimSpace(f.BaseUnitsPerToken))
-	if !scaleOK || scale.Sign() <= 0 || f.DenomSourceURL == "" || f.DenomSourceVersion == "" || !fresh(f.DenomObservedAt, f.DenomExpiresAt, now) {
+	scale, scaleOK := decimal.Parse(f.BaseUnitsPerToken)
+	if !scaleOK || !scale.IsInt() || scale.Sign() <= 0 || f.DenomSourceURL == "" || f.DenomSourceVersion == "" || !fresh(f.DenomObservedAt, f.DenomExpiresAt, now) {
 		missing = append(missing, "current authoritative denomination scale and provenance")
 	}
 	if monthSeconds <= 0 {
 		missing = append(missing, "explicit positive admission-month duration")
 	}
-	fx, fxOK := new(big.Rat).SetString(strings.TrimSpace(f.USDPerToken))
+	fx, fxOK := decimal.Parse(f.USDPerToken)
 	if !fxOK || fx.Sign() <= 0 || f.FXSourceURL == "" || f.FXSourceVersion == "" || !fresh(f.FXObservedAt, f.FXExpiresAt, now) {
 		missing = append(missing, "current authoritative USD exchange rate and provenance")
 	}
@@ -131,7 +134,8 @@ func (f PriceFact) NormalizeCatalogueFact(now time.Time, monthSeconds int64) (cm
 	if err != nil {
 		return cmprovider.PriceFact{}, err
 	}
-	return cmprovider.PriceFact{Provider: "akash", OfferID: f.OfferID, Region: f.Region, Size: "lease", Currency: "USD", ServerMinor: monthly.Minor, TaxBasis: "pre-tax", SourceURL: f.SourceURL, SourceVersion: f.SourceVersion, ObservedAt: f.ObservedAt, ExpiresAt: f.ExpiresAt, ProvenanceJSON: monthly.ProvenanceJSON, ProvenanceFingerprint: monthly.Fingerprint}, nil
+	observed, expires := f.validity()
+	return cmprovider.PriceFact{Provider: "akash", OfferID: f.OfferID, Region: f.Region, Size: "lease", Currency: "USD", ServerMinor: monthly.Minor, TaxBasis: "pre-tax", SourceURL: f.SourceURL, SourceVersion: f.SourceVersion, ObservedAt: observed, ExpiresAt: expires, ProvenanceJSON: monthly.ProvenanceJSON, ProvenanceFingerprint: monthly.Fingerprint}, nil
 }
 
 // ValidateCatalogueFact replays the exact normalization and ensures the
@@ -148,7 +152,8 @@ func ValidateCatalogueFact(f cmprovider.PriceFact, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	if monthly.Fingerprint != envelope.Fingerprint || f.ProvenanceFingerprint != envelope.Fingerprint || monthly.Minor != envelope.MonthlyMinor || envelope.Currency != "USD" || f.Provider != Name || f.Currency != envelope.Currency || f.ServerMinor != monthly.Minor || f.IPv4Minor != 0 || f.OfferID != envelope.RawFact.OfferID || f.Region != envelope.RawFact.Region || f.Size != "lease" || f.SourceURL != envelope.RawFact.SourceURL || f.SourceVersion != envelope.RawFact.SourceVersion || !f.ObservedAt.Equal(envelope.RawFact.ObservedAt) || !f.ExpiresAt.Equal(envelope.RawFact.ExpiresAt) {
+	observed, expires := envelope.RawFact.validity()
+	if f.TaxBasis != "pre-tax" || monthly.Fingerprint != envelope.Fingerprint || f.ProvenanceFingerprint != envelope.Fingerprint || monthly.Minor != envelope.MonthlyMinor || envelope.Currency != "USD" || f.Provider != Name || f.Currency != envelope.Currency || f.ServerMinor != monthly.Minor || f.IPv4Minor != 0 || f.OfferID != envelope.RawFact.OfferID || f.Region != envelope.RawFact.Region || f.Size != "lease" || f.SourceURL != envelope.RawFact.SourceURL || f.SourceVersion != envelope.RawFact.SourceVersion || !f.ObservedAt.Equal(observed) || !f.ExpiresAt.Equal(expires) {
 		return errors.New("Akash catalogue scalar facts do not match the normalized provenance envelope")
 	}
 	if f.ProvenanceJSON != monthly.ProvenanceJSON {
@@ -168,16 +173,9 @@ func ValidateIntentBinding(provenanceJSON string, intent map[string]any) error {
 	if !ok {
 		return errors.New("persisted intent is missing its Akash selected bid")
 	}
-	value := func(k string) string {
-		switch v := selected[k].(type) {
-		case string:
-			return v
-		case float64:
-			return fmt.Sprintf("%.0f", v)
-		default:
-			return ""
-		}
-	}
+	// The intent owner persists the complete bid as strings. Converting
+	// JSON numbers to integers would allow a rounded value to rebind it.
+	value := func(k string) string { v, _ := selected[k].(string); return v }
 	raw := envelope.RawFact
 	if raw.DSeq != value("dseq") || fmt.Sprint(raw.GSeq) != value("gseq") || fmt.Sprint(raw.OSeq) != value("oseq") || raw.Provider != value("provider") || raw.Amount != value("rate_amount") || raw.Denom != value("rate_denom") {
 		return errors.New("Akash quote provenance does not match the immutable selected bid in the intent")
@@ -187,4 +185,52 @@ func ValidateIntentBinding(provenanceJSON string, intent map[string]any) error {
 
 func fresh(observed, expires, now time.Time) bool {
 	return !observed.IsZero() && !expires.IsZero() && !observed.After(now) && observed.Before(expires) && now.Before(expires)
+}
+
+// A converted bid remains usable only during the intersection of the four
+// source windows. The UI and the final pre-dispatch deadline see that window.
+func (f PriceFact) validity() (time.Time, time.Time) {
+	observed, expires := f.ObservedAt, f.ExpiresAt
+	for _, v := range []time.Time{f.BlockObservedAt, f.DenomObservedAt, f.FXObservedAt} {
+		if v.After(observed) {
+			observed = v
+		}
+	}
+	for _, v := range []time.Time{f.BlockExpiresAt, f.DenomExpiresAt, f.FXExpiresAt} {
+		if v.Before(expires) {
+			expires = v
+		}
+	}
+	return observed, expires
+}
+
+// CheckBidFunding is metadata-only. A matching quote and a configured wallet
+// alone cannot authorize a transaction or establish a working signer.
+func (a *Adapter) CheckBidFunding(ctx context.Context, provenance string) (string, error) {
+	var envelope provenanceEnvelope
+	if json.Unmarshal([]byte(provenance), &envelope) != nil || a.validateConfig() != nil || a.requireMutation("funding review") != nil {
+		return "", errors.New("Akash sandbox settings are unavailable")
+	}
+	raw := envelope.RawFact
+	if raw.Network != akashclient.NetworkSandbox2 || raw.Network != a.Config.Network || raw.ChainID != a.Config.ChainID || raw.Region != raw.Network || a.Config.WalletCredentialRef != TestnetWalletCredentialRef {
+		return "", errors.New("Akash bid does not match the configured sandbox chain")
+	}
+	probe, ok := a.SandboxClient.(interface {
+		SignerConfigured(string, string, string, string) bool
+	})
+	if !ok || !probe.SignerConfigured(raw.Network, raw.ChainID, a.Config.ProviderAddress, a.Config.WalletCredentialRef) {
+		return "", errors.New("Akash signer unavailable for this chain and wallet")
+	}
+	if a.requireConfiguredWallet(ctx) != nil {
+		return "", errors.New("Akash sandbox wallet status is unconfirmed")
+	}
+	return a.sandboxBinding(), nil
+}
+
+// Recovery must not reinterpret a prior bid on a reconfigured chain or
+// spending account. Store only this owner-side binding in the durable intent.
+func (a *Adapter) sandboxBinding() string {
+	body, _ := json.Marshal([3]string{a.Config.Network, a.Config.ChainID, a.Config.ProviderAddress})
+	hash := sha256.Sum256(body)
+	return hex.EncodeToString(hash[:])
 }

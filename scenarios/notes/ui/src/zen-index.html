@@ -114,6 +114,14 @@
                 <button class="zen-tool" data-format="code">&lt;&gt;</button>
                 <button class="zen-tool" data-format="link"><span class="icon" data-icon="Link"></span></button>
             </div>
+            <dialog id="linkDialog" class="zen-link-dialog" aria-labelledby="linkDialogTitle">
+                <form method="dialog" id="linkForm">
+                    <h2 id="linkDialogTitle">Insert link</h2>
+                    <label for="linkUrl">Web address</label>
+                    <input id="linkUrl" type="text" inputmode="url" required placeholder="https://example.com">
+                    <div><button value="cancel" formnovalidate>Cancel</button><button id="insertLink" value="insert">Insert link</button></div>
+                </form>
+            </dialog>
             
             <!-- Editor -->
             <div class="editor-zen">

@@ -2,14 +2,15 @@ package instance
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	internalinstance "compute-manager/internal/instance"
+	"compute-manager/internal/integration"
+	"compute-manager/internal/provision"
+	effectgate "github.com/vrooli/vrooli/packages/provider-effect-gate"
 )
 
 // QueueDB is the small durable surface required by the enrollment retry loop.
@@ -24,31 +25,37 @@ type EnrollmentClient interface {
 	StartOnboarding(context.Context, string, string, string) (string, error)
 }
 
-func enrollmentKey(r internalinstance.Record) string {
-	return fmt.Sprintf("bridge-%x", sha256.Sum256([]byte(strings.Join([]string{r.ID, r.Provider, r.ProviderInstanceID, r.Tenant, r.Address, r.CreatedAt.UTC().Format(time.RFC3339Nano)}, "\x00"))))
+type rentalBridge interface {
+	EnrollmentClient
+	RegisterRental(context.Context, string, time.Time, bool) (string, error)
+	FindOnboarding(context.Context, string, string) (integration.OnboardingEvidence, bool, error)
+	GetOnboarding(context.Context, string) (integration.OnboardingEvidence, error)
 }
 
-func (s *service) enqueueEnrollment(ctx context.Context, r internalinstance.Record, bootstrapError string) error {
-	id := enrollmentKey(r)
-	stamp := s.now().UTC().Format(time.RFC3339Nano)
-	reason := "bridge enrollment pending"
-	if bootstrapError != "" {
-		reason = "bootstrap unavailable"
-	}
+func matchesOnboarding(e integration.OnboardingEvidence, host, user, machine string) bool {
+	return e.OperationID != "" && e.Host == host && e.User == user && e.MachineID == machine
+}
+
+func (s *service) enqueueEnrollment(ctx context.Context, r internalinstance.Record) error {
+	id := internalinstance.EnrollmentKey(r)
 	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	_, err := s.repo.DB.ExecContext(persist, `INSERT INTO enrollment_queue(id,instance_id,host,last_error,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, id, r.ID, r.Address, reason, stamp, stamp)
+	err := s.repo.QueueEnrollment(persist, r, s.now(), false)
 	if err != nil || s.enroller == nil || ctx.Err() != nil {
 		return err
 	}
-	return enrollOne(ctx, s.repo.DB, s.enroller, s.now, id)
+	var effects *effectgate.Gate
+	if s.provisioner != nil {
+		effects = s.provisioner.Effects
+	}
+	return enrollOne(ctx, s.repo.DB, s.enroller, effects, s.now, id)
 }
 
 // A crashed worker leaves a recoverable claim. Only one worker can own a
 // queue item at a time, including the inline attempt after provisioning.
 const claimable = "(state='pending' OR (state='working' AND julianday(updated_at)<julianday(?,'-5 minutes')))"
 
-func RetryPendingEnrollments(ctx context.Context, db QueueDB, client EnrollmentClient, now func() time.Time) error {
+func RetryPendingEnrollments(ctx context.Context, db QueueDB, client EnrollmentClient, effects *effectgate.Gate, now func() time.Time) error {
 	if db == nil || client == nil {
 		return nil
 	}
@@ -72,18 +79,18 @@ func RetryPendingEnrollments(ctx context.Context, db QueueDB, client EnrollmentC
 		return err
 	}
 	for _, id := range ids {
-		if err := enrollOne(ctx, db, client, now, id); err != nil {
+		if err := enrollOne(ctx, db, client, effects, now, id); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func enrollOne(ctx context.Context, db QueueDB, client EnrollmentClient, now func() time.Time, id string) error {
+func enrollOne(ctx context.Context, db QueueDB, client EnrollmentClient, effects *effectgate.Gate, now func() time.Time, id string) error {
 	stamp := func() string { return now().UTC().Format(time.RFC3339Nano) }
-	var instance, host, user, machine string
+	var instance, host, user, machine, previous string
 	var attempt int
-	err := db.QueryRowContext(ctx, `UPDATE enrollment_queue SET state='working',attempts=attempts+1,updated_at=? WHERE id=? AND `+claimable+` RETURNING instance_id,host,user_name,machine_id,attempts`, stamp(), id, stamp()).Scan(&instance, &host, &user, &machine, &attempt)
+	err := db.QueryRowContext(ctx, `UPDATE enrollment_queue SET state='working',attempts=attempts+1,updated_at=? WHERE id=? AND `+claimable+` RETURNING instance_id,host,user_name,machine_id,attempts,last_error`, stamp(), id, stamp()).Scan(&instance, &host, &user, &machine, &attempt, &previous)
 	if err == sql.ErrNoRows {
 		return nil
 	}
@@ -99,7 +106,7 @@ func enrollOne(ctx context.Context, db QueueDB, client EnrollmentClient, now fun
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	if errors.Is(err, sql.ErrNoRows) || host == "" || r.Address != host || r.Provider == "local-qemu" || r.State != "INSTANCE_STATE_RUNNING" || (!r.DestroyedAt.IsZero() && r.DestroyedAt.Unix() != 0) || !r.ExpiresAt.After(now()) || (strings.HasPrefix(id, "bridge-") && id != enrollmentKey(r)) {
+	if errors.Is(err, sql.ErrNoRows) || host == "" || r.Address != host || r.Provider == "local-qemu" || r.Provider == "adopted-vps" || r.State != "INSTANCE_STATE_RUNNING" || (!r.DestroyedAt.IsZero() && r.DestroyedAt.Unix() != 0) || !r.ExpiresAt.After(now()) || (strings.HasPrefix(id, "bridge-") && id != internalinstance.EnrollmentKey(r)) {
 		return finish("cancelled", "instance no longer eligible")
 	}
 	if !strings.HasPrefix(id, "bridge-") {
@@ -117,8 +124,31 @@ func enrollOne(ctx context.Context, db QueueDB, client EnrollmentClient, now fun
 	}
 	work, cancel := context.WithTimeout(ctx, 4*time.Minute)
 	defer cancel()
+	const dispatched = "onboarding dispatched"
+	active, err := repo.EnrollmentActive(ctx, r, machine, now())
+	if err != nil {
+		return err
+	}
+	if !active {
+		return finish("cancelled", "instance changed or release pending")
+	}
+	bridge, ok := client.(rentalBridge)
+	direct := provision.DirectCloud(r.Provider)
+	if direct && !effects.AllowsMutation(r.Provider) {
+		// Retain a prior dispatch marker across configuration changes.
+		return finish("pending", previous)
+	}
+	if direct && (!ok || user != "root" || (r.SSHUser != "" && r.SSHUser != user)) {
+		return finish("pending", "rental enrollment unavailable")
+	}
 	if machine == "" {
-		machine, err = client.CreateMachine(work, host)
+		if direct {
+			// CreateMachine is idempotent by active locator. RegisterRental
+			// also rejects a stale or claimed machine returned for a reused IP.
+			machine, err = bridge.RegisterRental(work, host, r.CreatedAt, false)
+		} else {
+			machine, err = client.CreateMachine(work, host)
+		}
 		if err != nil || machine == "" {
 			return finish("pending", "machine registration unavailable")
 		}
@@ -130,17 +160,41 @@ func enrollOne(ctx context.Context, db QueueDB, client EnrollmentClient, now fun
 	if n, err := result.RowsAffected(); err != nil || n == 0 {
 		return err
 	}
-	// Bind only the Bridge identity. A concurrent release or reassignment wins.
-	result, err = db.ExecContext(ctx, `UPDATE instances SET bridge_machine_id=? WHERE id=? AND tenant=? AND provider=? AND provider_instance_id=? AND address=? AND state=? AND destroyed_at IN ('','1970-01-01T00:00:00Z') AND julianday(expires_at)>julianday(?) AND bridge_machine_id IN ('',?)`, machine, instance, r.Tenant, r.Provider, r.ProviderInstanceID, host, r.State, stamp(), machine)
-	if err != nil {
-		return err
+	if direct && (attempt > 1 || previous == dispatched) {
+		evidence, found, err := bridge.FindOnboarding(work, host, machine)
+		if err != nil || (found && !matchesOnboarding(evidence, host, user, machine)) {
+			return finish("pending", dispatched)
+		}
+		if found {
+			if evidence.State == "ONBOARDING_STATE_CANCELLED" || evidence.State == "ONBOARDING_STATE_FAILED" {
+				return finish("cancelled", "Bridge onboarding stopped")
+			}
+			return finish("started", "")
+		}
+		if previous == dispatched {
+			return finish("pending", dispatched)
+		}
 	}
-	if n, err := result.RowsAffected(); err != nil {
-		return err
-	} else if n == 0 {
-		return finish("cancelled", "instance changed")
+	if direct {
+		// Persist the point of no automatic replay before dispatch. A lost
+		// response can only be resolved by the original Bridge operation.
+		result, err = db.ExecContext(ctx, `UPDATE enrollment_queue SET last_error=? WHERE id=? AND attempts=? AND state='working' AND machine_id=?`, dispatched, id, attempt, machine)
+		if err != nil {
+			return err
+		}
+		if n, err := result.RowsAffected(); err != nil || n == 0 {
+			return err
+		}
 	}
-	if _, err = client.StartOnboarding(work, host, user, machine); err != nil {
+	if bound, err := repo.BindEnrollment(ctx, r, machine, now()); err != nil {
+		return err
+	} else if !bound {
+		return finish("cancelled", "instance changed or release pending")
+	}
+	if op, err := client.StartOnboarding(work, host, user, machine); err != nil || op == "" {
+		if direct {
+			return finish("pending", dispatched)
+		}
 		return finish("pending", "onboarding unavailable")
 	}
 	return finish("started", "")

@@ -88,3 +88,39 @@ func TestPriceFactRefusesAbsentOrStaleConversionProvenance(t *testing.T) {
 		})
 	}
 }
+
+func TestPriceUsesTightestConversionDeadline(t *testing.T) {
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	f := sourcedPrice(now)
+	f.DenomObservedAt = now.Add(-time.Second)
+	f.FXExpiresAt = now.Add(5 * time.Second)
+	quote, err := f.NormalizeCatalogueFact(now, 30*24*60*60)
+	if err != nil || !quote.ObservedAt.Equal(f.DenomObservedAt) || !quote.ExpiresAt.Equal(f.FXExpiresAt) {
+		t.Fatalf("incorrect window %s to %s err=%v", quote.ObservedAt, quote.ExpiresAt, err)
+	}
+	if ValidateCatalogueFact(quote, now) != nil || ValidateCatalogueFact(quote, quote.ExpiresAt) == nil {
+		t.Fatal("quote crossed conversion expiry")
+	}
+	for _, change := range []string{"amount", "fx", "scale", "network", "chain"} {
+		changed := f
+		switch change {
+		case "amount":
+			changed.Amount = "1/2"
+		case "fx":
+			changed.USDPerToken = "1e-9"
+		case "scale":
+			changed.BaseUnitsPerToken = "0.9"
+		case "network":
+			changed.Network = "testnet"
+		case "chain":
+			changed.ChainID = "akashnet-2"
+		}
+		if _, err := changed.NormalizeCatalogueFact(now, 30*24*60*60); err == nil {
+			t.Fatalf("accepted changed %s", change)
+		}
+	}
+	selected := map[string]any{"akash_lease": map[string]any{"dseq": "42", "gseq": 1.4, "oseq": "1", "provider": "akash1fixture", "rate_amount": "1000000", "rate_denom": "uakt"}}
+	if ValidateIntentBinding(quote.ProvenanceJSON, selected) == nil {
+		t.Fatal("rounded sequence matched bid")
+	}
+}

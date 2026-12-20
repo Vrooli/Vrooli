@@ -1,32 +1,54 @@
-// Package enroll delegates node trust to vrooli-bridge. It deliberately has
-// no SSH imports or host-repair implementation.
+// Package enroll validates the SSH public key for first boot. Bridge owns
+// the connection, trust decision and enrollment.
 package enroll
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"time"
+
+	"compute-manager/internal/expiry"
+	"golang.org/x/crypto/ssh"
 )
 
-type Bridge interface {
-	GetOnboardingPublicKey(context.Context) (publicKey, fingerprint string, err error)
-	StartOnboarding(context.Context, string, string, string) (operationID string, err error)
-}
-
-func RenderFirstBoot(publicKey string, expiry time.Time) (string, error) {
-	publicKey = strings.TrimSpace(publicKey)
-	if publicKey == "" || strings.ContainsAny(publicKey, "\r\n") || strings.Contains(publicKey, "PRIVATE KEY") || !strings.HasPrefix(publicKey, "ssh-") {
-		return "", fmt.Errorf("invalid onboarding public key")
+// RenderFirstBoot accepts only the Bridge-owned public key and removes its
+// optional comment before it enters provider-visible user data. The timer is
+// active before the guest grants first access. Redelivery is idempotent.
+func RenderFirstBoot(publicKey, fingerprint string, deadline time.Time) (string, error) {
+	if deadline.IsZero() || len(publicKey) > 4096 || strings.ContainsAny(publicKey, "\r\n\x00") {
+		return "", fmt.Errorf("invalid Bridge bootstrap inputs")
 	}
-	return fmt.Sprintf("#!/bin/sh\nset -eu\numask 077\nmkdir -p /root/.ssh\nprintf '%%s\\n' '%s' >> /root/.ssh/authorized_keys\ncat > /etc/systemd/system/vrooli-expiry.service <<'EOF'\n[Unit]\nDescription=Vrooli compute instance expiry shutdown\n\n[Service]\nType=oneshot\nExecStart=/sbin/shutdown -h now\nEOF\ncat > /etc/systemd/system/vrooli-expiry.timer <<'EOF'\n[Unit]\nDescription=Vrooli compute instance expiry timer\n\n[Timer]\nUnit=vrooli-expiry.service\nOnCalendar=%s\nPersistent=true\n\n[Install]\nWantedBy=timers.target\nEOF\nsystemctl enable --now vrooli-expiry.timer\n", strings.ReplaceAll(publicKey, "'", "'\\''"), expiry.UTC().Format("2006-01-02 15:04:05 UTC")), nil
-}
-
-type Service struct{ Bridge Bridge }
-
-func (s Service) Start(ctx context.Context, host, user string) (string, error) {
-	if s.Bridge == nil {
-		return "", fmt.Errorf("bridge enrollment service unavailable")
+	key, _, opts, rest, err := ssh.ParseAuthorizedKey([]byte(publicKey))
+	if err != nil || key == nil || len(opts) > 0 || len(rest) > 0 || key.Type() != ssh.KeyAlgoED25519 || ssh.FingerprintSHA256(key) != fingerprint {
+		return "", fmt.Errorf("invalid Bridge onboarding public key or fingerprint")
 	}
-	return s.Bridge.StartOnboarding(ctx, host, user, "")
+	canonical := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
+	return fmt.Sprintf(`#!/bin/sh
+set -eu
+umask 077
+cat > /etc/systemd/system/vrooli-expiry.service <<'EOF_SERVICE'
+[Unit]
+Description=Vrooli compute instance expiry shutdown
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/shutdown -h now
+EOF_SERVICE
+cat > /etc/systemd/system/vrooli-expiry.timer <<'EOF_TIMER'
+%sEOF_TIMER
+systemctl daemon-reload
+systemctl enable --now vrooli-expiry.timer
+systemctl is-active --quiet vrooli-expiry.timer
+now=$(date -u +%%s)
+case "$now" in ''|*[!0-9]*) exit 1 ;; esac
+if [ "$now" -ge %d ]; then
+  systemctl start vrooli-expiry.service
+  exit 1
+fi
+install -d -m 0700 /root/.ssh
+key='%s'
+touch /root/.ssh/authorized_keys
+chmod 0600 /root/.ssh/authorized_keys
+grep -Fxq -- "$key" /root/.ssh/authorized_keys || printf '%%s\n' "$key" >> /root/.ssh/authorized_keys
+`, expiry.RenderTimer(deadline), deadline.Unix(), canonical), nil
 }

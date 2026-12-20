@@ -7,15 +7,15 @@
 
 ## 🎯 Overview
 - **Purpose**: Provide a deterministic, tiny generated-app fixture for Android and iOS delivery-ramp conformance.
-- **Primary users/verticals**: Scenario-to-android, scenario-to-ios, BAS, and device-control maintainers.
-- **Deployment surfaces**: React/Vite UI, lifecycle-managed scenario test, and BAS flow fixture.
+- **Primary users/verticals**: Scenario-to-Android, Scenario-to-iOS and Device Control maintainers.
+- **Deployment surfaces**: React/Vite UI, lifecycle-managed scenario test, and browser workflow fixture.
 - **Value promise**: Cross-platform validation has a stable app contract instead of scenario-specific demo logic.
 
 ## 🎯 Operational Targets
 
 ### 🔴 P0 – Must ship for viability
 - [x] OT-P0-001 | Deterministic fixture | The app renders stable selectors for state, route, connectivity, notification, and response.
-- [x] OT-P0-002 | BAS-compatible flow | The smoke flow can navigate, enter text, submit, and assert the result through the selector manifest.
+- [x] OT-P0-002 | Device Control smoke flow | The smoke flow can navigate, enter text, submit, and assert the result through the selector manifest.
 
 ### 🟠 P1 – Should have post-launch
 - [x] OT-P1-001 | Persistence | A submitted value survives reload through local storage.
@@ -28,14 +28,14 @@
 ## 🧱 Tech Direction Snapshot
 - Preferred stacks / frameworks: React, TypeScript, Vite, and the standard Vrooli lifecycle wrapper.
 - Data + storage expectations: browser local storage only; no external resource or network dependency.
-- Integration strategy: selector manifest and BAS flow are the shared contract; ramps own device execution.
+- Integration strategy: the delivery ramps run the device tests using the shared selector manifest and browser workflow.
 - Non-goals / guardrails: this fixture does not own Android/iOS device control, signing, release distribution, or host repair.
 
 ## 🤝 Dependencies & Launch Plan
 - Required resources: none.
-- Scenario dependencies: browser-automation-studio for the reviewed BAS flow contract.
+- Scenario dependencies: Device Control runs the browser checks during testing. The app runs independently.
 - Operational risks: keep selectors and state transitions deterministic; do not add backend calls to the base fixture.
-- Launch sequencing: UI test → BAS smoke flow → Android/iOS ramp conformance chapters.
+- Launch sequencing: UI test → Device Control smoke flow → Android/iOS ramp conformance chapters.
 
 ## 🎨 UX & Branding
 - Look & feel: compact fixture surface with clear state labels and responsive layout.

@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { EmptyState } from "../../components/EmptyState";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";

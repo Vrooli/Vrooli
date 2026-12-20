@@ -25,6 +25,7 @@ from typing import Any, Iterator
 import unicodedata
 from uuid import uuid4
 
+from . import deliverables
 from .editions import digest
 from .snapshot import (
     EDITION_ID,
@@ -50,6 +51,8 @@ OVERALL = "overall"
 ASSESSOR_OPERATOR = "operator"
 ASSESSOR_AI = "ai"
 VERDICT_SOURCE_KIND = "book-studio.quality-verdict"
+# What a message says about the work. Only an author of the same kind (the operator, or an AI) changes these.
+JUDGEMENT_FIELDS = ("statement", "decision", "ratings", "marks")
 FALLBACK_FACET = "other"
 # Mark fields that locate a part of the book; `scope` keeps these for older readers.
 SCOPE_FIELDS = ("type", "cover", "spread", "page", "asset", "note")
@@ -312,6 +315,7 @@ class QualityLedger:
         self.max_attachments = int(feedback.get("max_attachments", 12))
         self.max_mark_note = int(feedback.get("max_mark_note", 200))
         self.operator_actors = {str(item) for item in _list(feedback.get("operator_actors")) if item}
+        self.shared_record = _dict(self.config.get("shared_record"))
         self.attachment_policy = _dict(self.config.get("attachments"))
         self.max_attachment_bytes = int(self.attachment_policy.get("max_bytes", 25 << 20))
         self.max_attachment_name = int(self.attachment_policy.get("max_name_length", 200))
@@ -427,10 +431,11 @@ class QualityLedger:
                 rows.append(snapshot_summary(snapshot))
         self._snapshots_cache = None
         verdicts = self.import_verdicts(actor="operator-sync")
+        exported = self.export_verdicts()
         flags = self.sync_auto_flags(actor="operator-sync")
         pruned = self.prune_attachments()
         return {"schema_version": 1, "store_dir": str(self.store_dir), "count": len(rows),
-                "updated": updated, "snapshots": rows, "verdicts": verdicts,
+                "updated": updated, "snapshots": rows, "verdicts": verdicts, "exported": exported,
                 "flags": len(flags), "flagged_editions": sorted({item.get("edition_id") for item in flags}),
                 "attachments_pruned": pruned}
 
@@ -900,7 +905,49 @@ class QualityLedger:
         if flagged:
             finding["auto_flags_created"] = len(flagged)
             finding["auto_flagged_edition_ids"] = sorted({str(item.get("edition_id")) for item in flagged if item.get("edition_id")})
+        finding["shared_record"] = self.record_judgement(finding)
         return finding
+
+    def _actor_assessor(self, actor: Any) -> str:
+        return ASSESSOR_OPERATOR if actor in self.operator_actors else ASSESSOR_AI
+
+    def record_judgement(self, finding: dict[str, Any]) -> dict[str, Any]:
+        """Write what a finding says about its version to the owner `.deliverables` record.
+
+        That record is what `tools/assessment` and research climbs read, so a
+        judgement given here counts everywhere. A finding imported from that
+        record is already there. An agent's finding is a judgement only when it
+        carries a score; its notes alone stay in this thread. Saving feedback
+        never fails on this step: the outcome is returned as `shared_record`
+        and `export-verdicts` records anything that was missed.
+        """
+        if _dict(finding.get("source")).get("kind") == VERDICT_SOURCE_KIND:
+            return {"status": "none"}
+        operator = self.assessor(finding) == ASSESSOR_OPERATOR
+        if not operator and not _dict(finding.get("ratings")):
+            return {"status": "none"}
+        try:
+            return deliverables.record_finding(
+                self.store_dir, finding,
+                judge=deliverables.OPERATOR if operator else deliverables.critic_judge(finding.get("actor")),
+                source=str(self.shared_record.get("source" if operator else "critic_source") or ""),
+                decisions={str(key): str(value) for key, value in _dict(self.shared_record.get("decisions")).items()},
+                aspects={str(key): str(value) for key, value in _dict(self.shared_record.get("aspects")).items()},
+                overall=OVERALL,
+            )
+        except Exception as error:  # the shared record must never cost the operator a message
+            return {"status": "error", "error": str(error)}
+
+    def export_verdicts(self) -> dict[str, Any]:
+        """Record every finding's judgement in the owner records. Idempotent: only what is missing is written."""
+        rows = [{"finding_id": finding["id"], "edition_id": finding.get("edition_id"), **self.record_judgement(finding)}
+                for finding in sorted(self.findings(), key=lambda item: str(item.get("created_at") or ""))]
+        counts: dict[str, int] = {}
+        for row in rows:
+            counts[row["status"]] = counts.get(row["status"], 0) + 1
+        return {"schema_version": 1, "considered": len(rows), "counts": counts,
+                "recorded": [ref for row in rows for ref in row.get("recorded", [])],
+                "problems": [row for row in rows if row["status"] in {"error", "unregistered"}]}
 
     def assessor(self, finding: dict[str, Any]) -> str:
         """Who made this assessment: the operator, or an AI.
@@ -1320,6 +1367,11 @@ class QualityLedger:
         for key, value in clean.items():
             if key not in self.DERIVED_FIELDS:
                 updated[key] = value
+        reworded = [key for key in JUDGEMENT_FIELDS if key in clean and updated.get(key) != current.get(key)]
+        if reworded and self._actor_assessor(actor_name) != current["assessor"]:
+            author = "the operator" if current["assessor"] == ASSESSOR_OPERATOR else "an AI"
+            raise QualityError(f"this message was written by {author}; only {author} changes its "
+                               + ", ".join(reworded) + ". Reply with a new message instead.")
         self._require_content(updated)
         before, after = self._derivations(current), self._derivations(updated)
         for key in self.DERIVED_FIELDS:
@@ -1345,6 +1397,7 @@ class QualityLedger:
                                             "Source finding closed; reopen if the issue recurs.")
         elif {"severity", "status", "root_cause", "linked_editions", "facets", "ratings", "decision"} & set(changed):
             self.apply_auto_flags(updated, actor=actor_name)
+        updated["shared_record"] = self.record_judgement(updated)
         return updated
 
     def _resolve_flags_for_finding(self, finding_id: str, actor: str, note: str) -> list[dict[str, Any]]:
@@ -2060,7 +2113,8 @@ class QualityLedger:
                     continue
                 for verdict_path in sorted(verdicts_dir.glob("*.json")):
                     verdict = _read_json(verdict_path)
-                    if not isinstance(verdict, dict):
+                    # A verdict this ledger wrote from one of its own findings is not evidence to import back.
+                    if not isinstance(verdict, dict) or deliverables.is_finding_ref(verdict.get("ref")):
                         continue
                     add({
                         "origin": "deliverable-verdict",
@@ -2771,6 +2825,7 @@ def main(argv: list[str] | None = None) -> int:
     import_cmd.add_argument("--actor", default="operator-import")
     import_verdicts_cmd = commands.add_parser("import-verdicts", help="import exact operator/critic deliverable verdicts as findings")
     import_verdicts_cmd.add_argument("--actor", default="operator-verdict-import")
+    commands.add_parser("export-verdicts", help="record every finding's judgement in the owner deliverable records")
     attach_cmd = commands.add_parser("attach", help="store an attachment for one edition from bytes on stdin")
     attach_cmd.add_argument("--edition", required=True)
     attach_cmd.add_argument("--name", required=True)
@@ -2830,6 +2885,8 @@ def main(argv: list[str] | None = None) -> int:
             result = ledger.import_review(preset_json_text(sys.stdin.read()), actor=args.actor)
         elif args.command == "import-verdicts":
             result = ledger.import_verdicts(actor=args.actor)
+        elif args.command == "export-verdicts":
+            result = ledger.export_verdicts()
         elif args.command == "attach":
             data = sys.stdin.buffer.read(ledger.max_attachment_bytes + 1)
             result = ledger.attach(args.edition, data, name=args.name, media_type=args.media_type,

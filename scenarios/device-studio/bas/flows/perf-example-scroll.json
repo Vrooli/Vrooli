@@ -8,13 +8,11 @@
     }
   ],
   "metadata": {
-    "description": "EXAMPLE perf-capture flow (intent:performance). Assertion-free: it only drives an interaction so performance-health can trace it. Copy + edit the selector for the journey you are auditing, then: test-genie registry build → performance-health audit run \u003cscenario\u003e --workflow perf-example-scroll. NEVER bind a perf flow as a requirement automation case — it must stay out of the functional Playbooks suite.",
-    "execution_mode": "mutating",
+    "description": "Wait for the application shell, then record one scroll. Run performance-health audit run <scenario> --workflow perf-example-scroll. Functional assertions belong in bas/cases/.",
+    "execution_mode": "observer",
     "labels": {
       "intent": "performance",
-      "requires_confirmation": "true",
-      "reset": "none",
-      "routed_isolation": "true"
+      "reset": "none"
     },
     "name": "perf-example-scroll",
     "version": "1"

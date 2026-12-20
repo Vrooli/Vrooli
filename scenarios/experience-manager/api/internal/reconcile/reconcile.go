@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	basScenarioID    = "browser-automation-studio"
+	basScenarioID    = "device-control"
 	snapshotContract = "bas-accessibility-snapshot/v1"
 )
 
@@ -585,7 +585,7 @@ func evidenceID(e Evidence) string {
 	return fmt.Sprintf("ev-%x", sum[:])
 }
 
-// BASCapturer calls Browser Automation Studio's CaptureService.
+// BASCapturer calls Device Control's CaptureService.
 func first(values []string) string {
 	if len(values) == 0 {
 		return ""

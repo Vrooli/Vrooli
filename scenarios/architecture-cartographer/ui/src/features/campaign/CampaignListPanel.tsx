@@ -7,11 +7,11 @@ import { useTranslation } from "../../i18n";
 import { formatDate } from "../../i18n/format";
 import { encodeScenarioPath } from "../../hooks/useScenarioPath";
 import { DataTable, type DataTableColumn } from "../../components/DataTable";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useListCampaigns } from "./controllers/useCampaignController";
 import { CreateCampaignForm } from "./CreateCampaignForm";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
@@ -64,7 +64,7 @@ export function CampaignListPanel({ scenario, selectedId }: CampaignListPanelPro
       key: "status",
       header: t(strings.pages.campaign.columns.status),
       cell: (row) => (
-        <Badge variant={row.status === CampaignLifecycle.CLOSED ? "default" : "info"}>
+        <Badge tone={row.status === CampaignLifecycle.CLOSED ? "neutral" : "info"}>
           {t(lifecycleLabelKey(row.status))}
         </Badge>
       ),

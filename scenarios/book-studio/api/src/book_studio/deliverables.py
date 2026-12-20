@@ -5,11 +5,19 @@ owner `.deliverables` records. This module is the one bridge between the two:
 it derives a factual deliverable manifest from the retained edition bytes
 (primary PDF/HTML, covers, proofs, audit, provenance) and registers it through
 the shared ``tools/deliverable-records`` writer. Re-running is idempotent.
+
+It also carries judgements across. A score, verdict or note given in Book
+Studio is a finding in the quality ledger; `record_finding` writes what that
+finding says about the version into the same owner record, through the same
+writer, so `tools/assessment` and every research climb read it. The owner
+record keeps the judgement; the finding keeps the exact marks, pictures and
+triage, and each verdict's `ref` names the finding it came from.
 """
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -350,6 +358,183 @@ def register_edition(store_dir: Path, identity: str, *, at: str | None = None,
         "edition_id": identity,
         **({"host_check_fallback": reason} if reason else {}),
     }
+
+
+# ----- judgements: what a Book Studio finding says, recorded in the owner record -----
+
+FINDING_REF = "book-studio:finding/"
+MESSAGE_SLOT = "message"
+RATING_SLOT = "rating:"
+OPERATOR = "operator"
+# The fields that make two verdicts the same judgement, whenever they were said.
+JUDGEMENT_FIELDS = ("judge", "decision", "score", "aspect", "note", "parts")
+
+
+def is_finding_ref(ref: Any) -> bool:
+    """Whether a verdict's source reference names a Book Studio finding, i.e. this bridge wrote it."""
+    return isinstance(ref, str) and ref.startswith(FINDING_REF)
+
+
+def _finding_ref(finding_id: str, slot: str, at: str) -> str:
+    return f"{FINDING_REF}{finding_id}#{slot}@{at}"
+
+
+def _instant(value: Any) -> datetime | None:
+    try:
+        instant = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return instant.astimezone(timezone.utc) if instant.tzinfo else None
+
+
+def _stamp(instant: datetime) -> str:
+    return instant.isoformat().replace("+00:00", "Z")
+
+
+def registered_version(store_dir: Path, edition_id: str) -> tuple[Path, dict[str, Any]] | None:
+    """The owner record of the version made from one retained edition: its directory and manifest.
+
+    None when the edition was never registered as a deliverable, or when the
+    record under its name was made from a different edition.
+    """
+    edition_dir = Path(store_dir) / edition_id
+    try:
+        deliverable_id, version, _kind = identity_for(edition_dir)
+        target = Path(store_dir) / ".deliverables" / deliverable_id / version / "manifest.json"
+        manifest = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(manifest, dict) or str(manifest.get("path", "")).split("/", 1)[0] != edition_id:
+        return None
+    return target.parent, manifest
+
+
+def critic_judge(actor: Any) -> str:
+    """The judge name of an agent that wrote a finding: `critic:<id>`, the id stable for one actor."""
+    name = str(actor or "").split(":", 1)[-1]
+    return "critic:" + (_slug(name)[:128] or "book-studio-agent")
+
+
+def finding_verdicts(finding: dict[str, Any], *, judge: str, source: str, decisions: dict[str, str],
+                     aspects: dict[str, str], overall: str = "overall") -> dict[str, dict[str, Any]]:
+    """What one finding says about its version, as verdict fields keyed by slot.
+
+    `rating:<aspect>` is one score. `message` carries the words, the decision
+    and the marked parts. A decision that approves the version is recorded
+    only for a message about the whole version: with marks it is feedback on
+    those parts. Only the operator approves or asks for a revision, so an
+    agent's message is a rating or feedback.
+    """
+    operator = judge == OPERATOR
+    slots: dict[str, dict[str, Any]] = {}
+    ratings = finding.get("ratings") if isinstance(finding.get("ratings"), dict) else {}
+    for key, score in ratings.items():
+        if isinstance(score, bool) or not isinstance(score, (int, float)):
+            continue
+        aspect = None if key == overall else aspects.get(str(key), str(key))
+        row: dict[str, Any] = {"decision": "rate_only", "score": score}
+        if aspect:
+            row["aspect"] = aspect
+        slots[RATING_SLOT + (aspect or overall)] = row
+    marks = [mark for mark in finding.get("marks") or [] if isinstance(mark, dict)]
+    parts: list[dict[str, str]] = []
+    lines = [str(finding.get("statement") or "").strip()]
+    for mark in marks:
+        kind = str(mark.get("type") or "")
+        where = mark.get(kind)
+        if not kind or where in (None, ""):
+            continue
+        part = {"kind": kind, "ref": " ".join(str(where).split())[:200]}
+        if part not in parts:
+            parts.append(part)
+        if mark.get("note"):
+            lines.append(f"{kind} {part['ref']}: {mark['note']}")
+    note = "\n".join(line for line in lines if line).strip()
+    said = finding.get("decision")
+    if note or said or parts:
+        decision = decisions.get(str(said or ""), "feedback_only")
+        if (decision == "approve" and parts) or (decision in ("approve", "revise") and not operator):
+            decision = "feedback_only"
+        row = {"decision": decision}
+        if note:
+            row["note"] = note
+        if parts:
+            row["parts"] = parts
+        slots[MESSAGE_SLOT] = row
+    for row in slots.values():
+        row["judge"] = judge
+        row["source"] = source
+    return slots
+
+
+def _recorded_slots(version_dir: Path, finding_id: str) -> dict[str, dict[str, Any]]:
+    """The latest verdict this bridge already recorded for each slot of one finding."""
+    prefix = f"{FINDING_REF}{finding_id}#"
+    latest: dict[str, tuple[datetime, dict[str, Any]]] = {}
+    for path in sorted((version_dir / "verdicts").glob("*.json")):
+        try:
+            verdict = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        ref = verdict.get("ref") if isinstance(verdict, dict) else None
+        instant = _instant(verdict.get("at")) if isinstance(verdict, dict) else None
+        if not isinstance(ref, str) or not ref.startswith(prefix) or instant is None:
+            continue
+        slot = ref[len(prefix):].rsplit("@", 1)[0]
+        if slot not in latest or instant > latest[slot][0]:
+            latest[slot] = (instant, verdict)
+    return {slot: verdict for slot, (_instant_, verdict) in latest.items()}
+
+
+def _same_judgement(recorded: dict[str, Any], said: dict[str, Any]) -> bool:
+    return all(recorded.get(field, OPERATOR if field == "judge" else None) == said.get(field)
+               for field in JUDGEMENT_FIELDS)
+
+
+def record_finding(store_dir: Path, finding: dict[str, Any], *, judge: str, source: str,
+                   decisions: dict[str, str], aspects: dict[str, str], overall: str = "overall") -> dict[str, Any]:
+    """Record what one finding says about its version in the owner `.deliverables` record.
+
+    A verdict is appended only for a slot whose judgement is new or changed,
+    so re-running records nothing; a changed score or note is a later verdict
+    that supersedes the earlier one. The owner record is append-only: a score
+    removed from a finding stays recorded as it was said.
+    """
+    store_dir = Path(store_dir).expanduser().resolve()
+    slots = finding_verdicts(finding, judge=judge, source=source, decisions=decisions, aspects=aspects,
+                             overall=overall)
+    if not slots:
+        return {"status": "none"}
+    found = registered_version(store_dir, str(finding.get("edition_id") or ""))
+    if found is None:
+        return {"status": "unregistered",
+                "reason": "this edition has no deliverable record; register it with `deliverables sync`"}
+    version_dir, manifest = found
+    result: dict[str, Any] = {"deliverable_id": manifest.get("deliverable_id"), "version": manifest.get("version")}
+    recorded = _recorded_slots(version_dir, str(finding["id"]))
+    said_at = _instant(finding.get("updated_at") or finding.get("created_at")) or datetime.now(timezone.utc)
+    manifest_sha256 = hashlib.sha256((version_dir / "manifest.json").read_bytes()).hexdigest()
+    tool = _tool()
+    written: list[str] = []
+    try:
+        for slot, said in slots.items():
+            earlier = recorded.get(slot)
+            if earlier is not None and _same_judgement(earlier, said):
+                continue
+            at = said_at
+            if earlier is not None:
+                # A superseding verdict is strictly later than the one it replaces, so "latest" is never a tie.
+                at = max(at, (_instant(earlier["at"]) or at) + timedelta(seconds=1))
+            ref = _finding_ref(str(finding["id"]), slot, _stamp(at))
+            verdict = {"deliverable_id": manifest["deliverable_id"], "version": manifest["version"],
+                       "sha256": manifest["sha256"], "ref": ref, "at": _stamp(at), **said}
+            if verdict["decision"] == "approve":
+                verdict["manifest_sha256"] = manifest_sha256
+            tool.record_verdict(store_dir, verdict)
+            written.append(ref)
+    except (OSError, ValueError, KeyError) as error:
+        return {**result, "status": "error", "error": str(error), "recorded": written}
+    return {**result, "status": "recorded" if written else "unchanged", "recorded": written}
 
 
 def proof_edition_ids(store_dir: Path) -> list[str]:

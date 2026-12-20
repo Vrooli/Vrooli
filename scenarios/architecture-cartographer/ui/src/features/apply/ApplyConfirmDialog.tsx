@@ -3,9 +3,9 @@ import * as React from "react";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { Dialog } from "../../components/ui/dialog";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { cn } from "../../lib/utils";
 
 export interface ApplyConfirmDialogProps {
@@ -47,19 +47,15 @@ export function ApplyConfirmDialog({
   return (
     <Dialog
       open={open}
+      title={t(strings.pages.targetApply.forceConfirmTitle)}
+      description={t(strings.pages.targetApply.forceConfirmMessage)}
       onClose={onClose}
-      ariaLabel={t(strings.pages.targetApply.forceConfirmTitle)}
+      closeLabel={t(strings.pages.targetApply.forceConfirmTitle)}
     >
       <div
         data-testid={selectors.features.apply.confirmDialog.root}
         className="flex flex-col gap-3"
       >
-        <h3 className="text-lg font-semibold">
-          {t(strings.pages.targetApply.forceConfirmTitle)}
-        </h3>
-        <p className="text-sm text-app-muted-foreground">
-          {t(strings.pages.targetApply.forceConfirmMessage)}
-        </p>
         {requiresNote ? (
           <label className="flex flex-col gap-1 text-sm">
             <span>{t(strings.pages.targetApply.forceNoteLabel)}</span>

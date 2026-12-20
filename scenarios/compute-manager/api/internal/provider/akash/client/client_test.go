@@ -263,3 +263,33 @@ func TestRateUsesExactDecimalRepresentation(t *testing.T) {
 	require.True(t, strings.Contains(fmt.Sprintf("%#v", rate), rate.Amount))
 	require.Error(t, (Rate{Amount: "1.5USD", Denom: "uact"}).Validate())
 }
+
+func TestSignerStatusAndUnconfirmedBroadcastKeepExactIdentity(t *testing.T) {
+	for _, lost := range []bool{true, false} {
+		node := &fixtureNode{t: t, chainID: fixtureChainID}
+		signer := &fixtureSigner{t: t}
+		if lost {
+			signer.err = errors.New("synthetic signer lost response")
+		}
+		c, _ := newFixtureClient(t, node, signer)
+		require.True(t, c.SignerConfigured(c.config.Network, c.config.ChainID, c.config.OwnerAddress, c.config.CredentialRef))
+		require.False(t, c.SignerConfigured(c.config.Network, c.config.ChainID, "another-owner", c.config.CredentialRef))
+		require.False(t, c.SignerConfigured(c.config.Network, "another-chain", c.config.OwnerAddress, c.config.CredentialRef))
+		require.Zero(t, node.requests)
+		require.Empty(t, signer.intents)
+		_, err := c.CreateLease(t.Context(), fixtureRequest())
+		require.ErrorIs(t, err, ErrCreateUnconfirmed)
+		require.Len(t, signer.intents, 1)
+		require.NotContains(t, err.Error(), "synthetic signer")
+	}
+	node := &fixtureNode{t: t, chainID: fixtureChainID}
+	c, _ := newFixtureClient(t, node, nil)
+	require.False(t, c.SignerConfigured(c.config.Network, c.config.ChainID, c.config.OwnerAddress, c.config.CredentialRef))
+	require.Zero(t, node.requests)
+}
+
+func TestRateRefusesNonDecimalWireSyntax(t *testing.T) {
+	for _, s := range []string{"1/2", "1e3", "0x1", "0.000", "-2.3", "+1", "1_000", " 1", "1.", ".09", strings.Repeat("1", 65)} {
+		require.Error(t, (Rate{Amount: s, Denom: "uakt"}).Validate(), "wire rate %q", s)
+	}
+}

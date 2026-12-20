@@ -37,6 +37,9 @@ sequenceDiagram
 
     R->>CM: request capacity (size, region, lifetime)
     CM->>CM: write intent + idempotency key, state=open (durable)
+    CM->>B: request the authorized public key
+    B-->>CM: public key and fingerprint
+    CM->>CM: validate bootstrap and original deadline
     CM->>LPBS: reserve credit
     alt refused
         LPBS-->>CM: out of credit
@@ -45,13 +48,12 @@ sequenceDiagram
     else held
         LPBS-->>CM: reservation id
         CM->>CM: record reservation id on the open intent
-        CM->>B: onboarding public key (cached)
         CM->>P: create(spec, first-boot config, tags)
         P-->>CM: provider instance id
         CM->>CM: instance running
         CM->>B: create Machine (locators), start onboarding
         B-->>CM: enrollment accepted
-        CM-->>R: instance ready
+        CM-->>R: rental record and enrollment state
     end
 ```
 
@@ -70,45 +72,35 @@ is called, records the reservation id while it remains open, and moves it to
 is cheap, it is prunable, and it is the price of never leaking a hold. Older
 `reserving` rows remain readable and included in recovery.
 
-**Enrollment is after running and is allowed to fail.** The instance is real,
-metered and expiring whether or not bridge is reachable. A queued enrollment is
-a flagged instance, not a rollback.
-
-**Nothing partially succeeds silently.** If the provider call fails, the intent
-is marked refused and the reservation is released rather than left to expire.
-Older `abandoned` records remain terminal.
+**Allocation and enrollment have separate outcomes.** A missing Bridge key
+blocks purchase. A provider refusal can release the hold. An uncertain
+provider mutation requires the original intent and readback. After
+allocation a pending enrollment does not stop billing or extend the lease.
 
 ### Retire
 
 ```mermaid
 sequenceDiagram
-    participant T as trigger (expiry, operator, drain)
+    participant T as owner or expiry
     participant CM as compute-manager
     participant P as provider
     participant LPBS as business suite
-    participant B as vrooli-bridge
-
-    T->>CM: retire instance
-    CM->>CM: state = draining
-    CM->>B: revoke the node
-    CM->>P: destroy
-    P-->>CM: destroyed
-    CM->>CM: destroyed_at recorded
-    CM->>LPBS: settle measured usage
+    T->>CM: retire the original instance
+    CM->>CM: claim release and mark dispatch once
+    CM->>P: delete exact resource
+    CM->>P: verify absence by original ID
+    alt still visible or uncertain
+        CM-->>T: retain reservation and recheck
+    else confirmed absent
+        CM->>CM: record closure
+        CM->>LPBS: settle bounded usage
+    end
 ```
 
-Usage is measured from `running_at` to `destroyed_at`, both of which are
-transitions this scenario caused. It is never measured by a loop that observes
-what is running, because a dead observer stops billing while the provider keeps
-charging.
-
-Node revocation precedes destruction so a machine is never unreachable while
-still trusted.
-
-There is no pause. A stopped instance still bills at the full rate on most
-providers, so a pause control would charge full price for no value. Destroy is
-the only stop, and `COMPUTEM-P0-007` specifies a structural test that will
-assert no such method exists anywhere in the scenario.
+For a dedicated service, the supervisor stops ingress and the Bridge
+owner revokes the reviewed enrollment separately. An expiry can occur
+while either is unavailable. [Follow release and trust cleanup](../operations/RUNBOOK.md#release-an-owned-instance).
+Provider billing can continue after power-off.
 
 ### Reconcile
 
@@ -152,35 +144,10 @@ more than a day, so it is a reconciliation signal and never a control.
 
 ### Extend
 
-The operator surface offers extension, so the contract has to say what it means
-when there are two enforcement points and only one of them is reachable.
-
-The control-plane expiry is a column and moves freely. The instance-side timer
-was written into first-boot configuration and this scenario has no way to reach
-back into a running machine to change it, because it holds no SSH and dispatch
-belongs to bridge. So a naive extension would move the sweeper's deadline while
-the machine still powers itself off at the original one.
-
-Three options were considered and the third is the contract:
-
-1. Reach into the instance and rewrite the timer. Rejected: it needs an
-   execution channel this scenario deliberately does not have.
-2. Move only the control-plane expiry. Rejected: the machine still dies at the
-   original moment, so the operator is told the extension worked and it did not.
-3. **Set the instance-side timer to a bounded lease rather than the full
-   lifetime, and have the instance renew it from the control plane.** The timer
-   becomes a dead-man switch: absent a renewal it fires, so an unreachable
-   control plane still drains the fleet, and an extension is a renewal the
-   instance collects on its next check.
-
-That makes extension a normal operation and keeps the guarantee that the fleet
-drains when this scenario is down. It costs one outbound check from the
-instance, which is the same shape as everything else here: the machine reaches
-out, nothing reaches in.
-
-An extension is also a metering event. The reservation heartbeat already covers
-the credit, but the extension must be refused when the new lifetime would take
-the tenant past a ceiling, for the same reason the original request would be.
+The guest has a fixed UTC deadline. Reservation refresh protects billing
+during the original period. It cannot extend the guest timer or any
+signed worker cutoff. Keep verification leases at most one hour and
+require a separately reviewed acquisition for subsequent capacity.
 
 ### Adopt
 
@@ -260,7 +227,7 @@ stateDiagram-v2
 | L0 | Flows designed, nothing executes | **Current** |
 | L1 | Provision and retire run end to end against a fake provider, with intent-before-action and reserve-before-provision proven by test | Next |
 | L2 | Reconcile and expiry run on a schedule; the instance-side drain is proven with the scenario stopped | |
-| L3 | One real provider adapter; a real instance enrolls unattended | Blocked on the bridge onboarding-key endpoint |
+| L3 | One real provider adapter; a real instance enrolls unattended | Requires an authorized disposable host and provider proof |
 | L4 | Cost reconciliation against a real provider statement; per-tenant ceilings enforced | |
 | L5 | A customer buys capacity through the subscription | Requires an operator to promote the offer |
 

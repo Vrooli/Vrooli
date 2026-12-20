@@ -383,7 +383,7 @@ CREATE INDEX IF NOT EXISTS idx_implementations_language ON implementations(langu
 CREATE TABLE IF NOT EXISTS contributions (
     id VARCHAR(36) PRIMARY KEY,
     type VARCHAR(20) NOT NULL,
-    algorithm_id VARCHAR(36),
+    algorithm_id UUID,
     contributor_name VARCHAR(100) NOT NULL,
     contributor_email VARCHAR(100),
     status VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -559,6 +559,5 @@ LEFT JOIN validation_results vr ON i.id = vr.implementation_id AND vr.passed = t
 LEFT JOIN test_cases tc ON a.id = tc.algorithm_id
 GROUP BY i.id, a.name;
 
--- Grant permissions (adjust as needed)
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO postgres;
+-- The managed database connection owns this schema's objects. Avoid granting
+-- to the upstream default `postgres` role, which is not present in this runtime.

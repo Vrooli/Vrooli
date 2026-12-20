@@ -25,7 +25,8 @@ type Reservation struct {
 }
 
 type Credits interface {
-	ReserveCredits(ctx context.Context, user, limit string, amount float64, window time.Duration) (Reservation, error)
+	ReserveComputeMinutes(ctx context.Context, user, intentID string, quantity int64, window time.Duration) (Reservation, error)
+	RefreshReservation(ctx context.Context, user string, previous Reservation, quantity int64, window time.Duration) (Reservation, error)
 	ReleaseReservation(ctx context.Context, id string) error
 	FinalizeReservation(ctx context.Context, id string, amount float64) error
 }
@@ -114,8 +115,8 @@ func (s Service) AcquireCeilingHold(ctx context.Context, tenant string, amount f
 
 // RecordReservation consumes a live hold for this exact tenant, intent and
 // quantity. A slow credit call cannot resurrect an expired admission.
-func (s Service) RecordReservation(ctx context.Context, hold, intent, reservation string, quantity int64, at time.Time) error {
-	if s.DB == nil || reservation == "" || quantity <= 0 {
+func (s Service) RecordReservation(ctx context.Context, hold, intent string, reservation Reservation, quantity int64, at time.Time) error {
+	if s.DB == nil || reservation.ID == "" || !reservation.ExpiresAt.After(at) || quantity <= 0 {
 		return errors.New("invalid reservation or missing ledger")
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -138,7 +139,7 @@ func (s Service) RecordReservation(ctx context.Context, hold, intent, reservatio
 			return errors.New("compute ceiling hold expired or changed")
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO reservations (id,intent_id,meter_key,state,held_at,quantity) VALUES (?,?,'compute_minutes','held',?,?)`, reservation, intent, at.UTC().Format(time.RFC3339Nano), quantity); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO reservations (id,intent_id,meter_key,state,held_at,expires_at,quantity) VALUES (?,?,'compute_minutes','held',?,?,?)`, reservation.ID, intent, at.UTC().Format(time.RFC3339Nano), reservation.ExpiresAt.UTC().Format(time.RFC3339Nano), quantity); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -183,11 +184,11 @@ func (s Service) CheckCeiling(ctx context.Context, user string, amount float64) 
 	return nil
 }
 
-func (s Service) Reserve(ctx context.Context, user string, amount float64, window time.Duration) (Reservation, error) {
+func (s Service) Reserve(ctx context.Context, user, intentID string, quantity int64, window time.Duration) (Reservation, error) {
 	if s.Credits == nil {
 		return Reservation{}, fmt.Errorf("meter credits service is unavailable")
 	}
-	r, err := s.Credits.ReserveCredits(ctx, user, "compute_minutes", amount, window)
+	r, err := s.Credits.ReserveComputeMinutes(ctx, user, intentID, quantity, window)
 	if err != nil {
 		if errors.Is(err, ErrInsufficientCredits) {
 			return Reservation{}, fmt.Errorf("%w: upgrade required", err)
@@ -195,6 +196,22 @@ func (s Service) Reserve(ctx context.Context, user string, amount float64, windo
 		return Reservation{}, err
 	}
 	return r, nil
+}
+
+// Refresh keeps the same subscription hold. A refresh never grants more
+// minutes or changes the instance's approved lifetime.
+func (s Service) Refresh(ctx context.Context, user string, previous Reservation, quantity int64, window time.Duration) (Reservation, error) {
+	if s.Credits == nil || previous.ID == "" || previous.ExpiresAt.IsZero() || user == "" || quantity <= 0 || window < 2*time.Second || window%time.Second != 0 || window > 24*time.Hour {
+		return Reservation{}, errors.New("invalid compute reservation refresh")
+	}
+	next, err := s.Credits.RefreshReservation(ctx, user, previous, quantity, window)
+	if err != nil {
+		return Reservation{}, err
+	}
+	if next.ID != previous.ID || !next.ExpiresAt.Equal(previous.ExpiresAt.Add(window/2)) {
+		return Reservation{}, errors.New("subscription service changed the compute reservation")
+	}
+	return next, nil
 }
 
 func (s Service) Release(ctx context.Context, id string) error {

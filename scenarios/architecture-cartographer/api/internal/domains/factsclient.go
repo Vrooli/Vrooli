@@ -46,9 +46,10 @@ func NewCodeFactsSurfaceProvider(resolver URLResolver, httpClient connect.HTTPCl
 var _ SurfaceProvider = (*CodeFactsSurfaceProvider)(nil)
 
 func (p *CodeFactsSurfaceProvider) Inspect(ctx context.Context, scenarioDir string) (SurfaceInventory, error) {
-	return inspectSurfaceCached(ctx, scenarioDir, func() (SurfaceInventory, error) {
-		return p.inspectUncached(ctx, scenarioDir)
-	})
+	// Callers go through inspectSurfaceProvider, which owns the per-run cache.
+	// Caching here too re-enters the same context cache while its mutex is held
+	// by the caller, deadlocking domain extraction.
+	return p.inspectUncached(ctx, scenarioDir)
 }
 
 func (p *CodeFactsSurfaceProvider) inspectUncached(ctx context.Context, scenarioDir string) (SurfaceInventory, error) {

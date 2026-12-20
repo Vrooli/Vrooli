@@ -175,3 +175,26 @@ func repoRootForTest(t *testing.T) string {
 		dir = next
 	}
 }
+
+func TestManifestPlaceholderPolicyDoesNotFlagItsOwnRules(t *testing.T) {
+	dir := t.TempDir()
+	doc := doccontract.Document{
+		ScenarioPath: "docs/manifest.json", DocType: "manifest",
+		Validation: doccontract.Validation{ForbiddenPlaceholders: []string{"[TODO]"}},
+	}
+	const body = `{"description":"Ready","sections":[{"documents":[{"path":"manifest.json","validation":{"forbiddenPlaceholders":["[TODO]"]}},{"path":"guide.md","validation":{"forbiddenPlaceholders":["[TODO]"]}}]}]}`
+	check := func(input string, want bool) {
+		t.Helper()
+		writeFile(t, filepath.Join(dir, doc.ScenarioPath), input)
+		issues := validateContent(dir, doc)
+		if hasIssueContaining(issues, "contains forbidden placeholder: [TODO]") != want {
+			t.Errorf("placeholder warning wanted %v, got %v", want, issues)
+		}
+	}
+	check(body, false)
+	check(strings.Replace(body, "Ready", "[TODO] before release", 1), true)
+	check(strings.Replace(body, "guide.md", "[TODO]", 1), true)
+	check("malformed [TODO]", true)
+	doc.ScenarioPath, doc.DocType = "docs/guide.md", "howto"
+	check(body, true)
+}

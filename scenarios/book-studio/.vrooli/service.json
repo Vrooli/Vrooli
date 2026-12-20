@@ -143,6 +143,14 @@
     }
   },
   "skills": {
+    "usage": {
+      "source": "skills/book-studio/SKILL.md",
+      "programs": []
+    },
+    "improve": {
+      "source": "skills/book-studio-improve/SKILL.md",
+      "programs": []
+    },
     "feature": [
       {
         "source": "skills/book-studio-book-design/SKILL.md",

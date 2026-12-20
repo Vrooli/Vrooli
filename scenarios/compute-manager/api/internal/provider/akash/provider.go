@@ -34,51 +34,15 @@ type Config struct {
 	WalletCredentialRef string `json:"wallet_credential_ref"`
 }
 
-// LeaseRequest contains only non-secret request facts. IntentID is the
-// record-first idempotency anchor supplied by Compute Manager.
-type LeaseRequest struct {
-	Network             string
-	ChainID             string
-	Endpoint            string
-	Region              string
-	Offer               string
-	Image               string
-	IntentID            string
-	ProviderAddress     string
-	WalletCredentialRef string
-}
-
-// LeaseReceipt is the provider's stable target reference. It is returned only
-// after the client confirms a lease; private wallet material is never included.
-type LeaseReceipt struct {
-	DeploymentID string
-	LeaseID      string
-	Provider     string
-	Endpoint     string
-	CreatedAt    time.Time
-	IntentID     string
-}
-
-type Client interface {
-	CreateLease(context.Context, LeaseRequest) (LeaseReceipt, error)
-	GetLease(context.Context, string) (LeaseReceipt, error)
-	ListLeases(context.Context) ([]LeaseReceipt, error)
-	ReleaseLease(context.Context, string) error
-}
-
 type Adapter struct {
 	Config Config
 	Gate   *effectgate.Gate
-	Client Client
 	// WalletConfigured reads Credential Authority presence metadata only. It
 	// never resolves key material, and a missing/unavailable callback closes
 	// all Akash mutations even when a test accidentally enables live mode.
 	WalletConfigured func(context.Context) (bool, error)
-	// SandboxClient is the typed, source-backed Akash query/lease client. The
-	// legacy Client remains only for the preceding adapter contract; new runtime
-	// wiring uses SandboxClient and exact, persisted lease references.
-	SandboxClient SandboxClient
-	Now           func() time.Time
+	SandboxClient    SandboxClient
+	Now              func() time.Time
 }
 
 // SandboxClient is the concrete Akash network contract, kept separate from
@@ -93,7 +57,9 @@ type SandboxClient interface {
 
 func (*Adapter) Name() string { return Name }
 func (*Adapter) Facts() provider.BillingFacts {
-	return provider.BillingFacts{RoundingUnit: time.Hour, MinimumBillable: time.Hour, StoppedStillBills: true}
+	// Bids quote per block. Zero duration means no wall-clock unit was
+	// established. Only sourced block and conversion facts can price a lease.
+	return provider.BillingFacts{StoppedStillBills: true}
 }
 
 func (a *Adapter) Create(ctx context.Context, spec provider.Spec) (provider.Instance, error) {
@@ -110,62 +76,25 @@ func (a *Adapter) Create(ctx context.Context, spec provider.Spec) (provider.Inst
 	if err := a.requireConfiguredWallet(ctx); err != nil {
 		return provider.Instance{}, err
 	}
-	if a.SandboxClient != nil {
-		return a.createSandbox(ctx, spec, intentID)
-	}
-	if a.Client == nil {
+	if a.SandboxClient == nil {
 		return provider.Instance{}, ErrClientUnavailable
 	}
-	receipt, err := a.Client.CreateLease(ctx, LeaseRequest{
-		Network: a.Config.Network, ChainID: a.Config.ChainID, Region: spec.Region,
-		Endpoint: a.Config.Endpoint,
-		Offer:    spec.Size, Image: spec.Image, IntentID: intentID,
-		ProviderAddress: a.Config.ProviderAddress, WalletCredentialRef: a.Config.WalletCredentialRef,
-	})
-	if err != nil {
-		return provider.Instance{}, err
-	}
-	if receipt.DeploymentID == "" || receipt.LeaseID == "" || receipt.Provider != a.Config.ProviderAddress || receipt.IntentID != intentID {
-		return provider.Instance{}, errors.New("Akash lease receipt is incomplete or does not bind the persisted intent")
-	}
-	createdAt := receipt.CreatedAt
-	if createdAt.IsZero() {
-		createdAt = a.now()
-	}
-	id := TargetReference(a.Config.ChainID, receipt.DeploymentID, receipt.LeaseID)
-	tags := clone(spec.Tags)
-	tags["akash-provider"] = receipt.Provider
-	tags["akash-deployment-id"] = receipt.DeploymentID
-	tags["akash-lease-id"] = receipt.LeaseID
-	return provider.Instance{ID: id, Region: spec.Region, Size: spec.Size, Image: spec.Image, Address: receipt.Endpoint, CreatedAt: createdAt.UTC(), Tags: tags}, nil
+	return a.createSandbox(ctx, spec, intentID)
 }
 
 func (a *Adapter) Describe(ctx context.Context, id string) (provider.Instance, error) {
-	if err := a.validateConfig(); err != nil {
-		return provider.Instance{}, err
-	}
-	if err := a.validateTargetReference(id); err != nil {
-		return provider.Instance{}, err
-	}
-	if a.SandboxClient != nil {
-		ref, err := ParseTargetReference(id)
-		if err != nil {
-			return provider.Instance{}, err
-		}
-		lease, err := a.SandboxClient.GetLease(ctx, ref)
-		if err != nil {
-			return provider.Instance{}, err
-		}
-		return sandboxInstance(lease), nil
-	}
-	if a.Client == nil {
-		return provider.Instance{}, ErrClientUnavailable
-	}
-	receipt, err := a.Client.GetLease(ctx, id)
+	ref, err := a.target(id)
 	if err != nil {
 		return provider.Instance{}, err
 	}
-	return a.instance(receipt), nil
+	lease, err := a.SandboxClient.GetLease(ctx, ref)
+	if err != nil {
+		return provider.Instance{}, err
+	}
+	if lease.Reference != ref || lease.Validate() != nil {
+		return provider.Instance{}, errors.New("Akash returned a different lease")
+	}
+	return a.sandboxInstance(lease), nil
 }
 
 // RecoverIntent resolves a lease only from the exact bid tuple persisted with
@@ -183,6 +112,9 @@ func (a *Adapter) RecoverIntent(ctx context.Context, request provider.IntentReco
 		return provider.Instance{}, false, errors.New("Akash recovery requires the configured sandbox-2 chain and owner")
 	}
 	facts := request.Facts
+	if facts["sandbox_binding"] != a.sandboxBinding() {
+		return provider.Instance{}, false, errors.New("Akash recovery requires the original sandbox and wallet binding")
+	}
 	dseq := strings.TrimSpace(facts["dseq"])
 	providerAddress := strings.TrimSpace(facts["provider"])
 	rate := akashclient.Rate{Amount: strings.TrimSpace(facts["rate_amount"]), Denom: strings.TrimSpace(facts["rate_denom"])}
@@ -200,42 +132,33 @@ func (a *Adapter) RecoverIntent(ctx context.Context, request provider.IntentReco
 	if err != nil {
 		return provider.Instance{}, false, err
 	}
-	if lease.Reference != ref || lease.Rate != rate || lease.Validate() != nil {
+	if lease.Reference != ref || lease.Rate != rate || lease.Validate() != nil || lease.State != "active" {
 		return provider.Instance{}, false, errors.New("Akash exact lease readback differs from persisted intent tuple or rate")
 	}
-	return sandboxInstance(lease), true, nil
+	return a.sandboxInstance(lease), true, nil
 }
 
 func (a *Adapter) List(ctx context.Context) ([]provider.Instance, error) {
 	if err := a.validateConfig(); err != nil {
 		return nil, err
 	}
-	if a.SandboxClient != nil {
-		leases, err := a.SandboxClient.ListLeases(ctx)
-		if err != nil {
-			return nil, err
-		}
-		instances := make([]provider.Instance, 0, len(leases))
-		for _, lease := range leases {
-			// The chain does not store the Compute Manager intent. A lease from
-			// ListLeases therefore cannot be safely attributed to this manager.
-			if strings.TrimSpace(lease.Reference.IntentID) == "" {
-				return nil, errors.New("Akash lease inventory is not recoverable: no persisted Compute Manager intent-to-bid mapping exists")
-			}
-			instances = append(instances, sandboxInstance(lease))
-		}
-		return instances, nil
-	}
-	if a.Client == nil {
+	if a.SandboxClient == nil {
 		return nil, ErrClientUnavailable
 	}
-	receipts, err := a.Client.ListLeases(ctx)
+	leases, err := a.SandboxClient.ListLeases(ctx)
 	if err != nil {
 		return nil, err
 	}
-	instances := make([]provider.Instance, 0, len(receipts))
-	for _, receipt := range receipts {
-		instances = append(instances, a.instance(receipt))
+	instances := make([]provider.Instance, 0, len(leases))
+	for _, lease := range leases {
+		// Network inventory alone cannot supply the local intent.
+		if strings.TrimSpace(lease.Reference.IntentID) == "" {
+			return nil, errors.New("Akash lease inventory is not recoverable: no persisted Compute Manager intent-to-bid mapping exists")
+		}
+		if lease.Validate() != nil || lease.Reference.ChainID != a.Config.ChainID || lease.Reference.ID.Owner != a.Config.ProviderAddress {
+			return nil, errors.New("Akash inventory is outside the configured sandbox owner")
+		}
+		instances = append(instances, a.sandboxInstance(lease))
 	}
 	return instances, nil
 }
@@ -244,26 +167,29 @@ func (a *Adapter) Destroy(ctx context.Context, id string) error {
 	if err := a.requireMutation("release lease"); err != nil {
 		return err
 	}
-	if err := a.validateConfig(); err != nil {
+	ref, err := a.target(id)
+	if err != nil {
 		return err
 	}
 	if err := a.requireConfiguredWallet(ctx); err != nil {
 		return err
 	}
-	if a.SandboxClient != nil {
-		ref, err := ParseTargetReference(id)
-		if err != nil {
-			return fmt.Errorf("refusing to release invalid target: %w", err)
-		}
-		return a.SandboxClient.ReleaseLease(ctx, ref)
+	return a.SandboxClient.ReleaseLease(ctx, ref)
+}
+
+// Describe and release accept only the same complete, owner-bound lease.
+func (a *Adapter) target(id string) (akashclient.LeaseReference, error) {
+	if err := a.validateConfig(); err != nil {
+		return akashclient.LeaseReference{}, err
 	}
-	if a.Client == nil {
-		return ErrClientUnavailable
+	if a.SandboxClient == nil {
+		return akashclient.LeaseReference{}, ErrClientUnavailable
 	}
-	if err := a.validateTargetReference(id); err != nil {
-		return fmt.Errorf("refusing to release invalid target: %w", err)
+	ref, err := ParseTargetReference(id)
+	if err != nil || ref.ChainID != a.Config.ChainID || ref.ID.Owner != a.Config.ProviderAddress {
+		return akashclient.LeaseReference{}, errors.New("Akash lease is not bound to the configured chain and owner")
 	}
-	return a.Client.ReleaseLease(ctx, id)
+	return ref, nil
 }
 
 func (a *Adapter) requireConfiguredWallet(ctx context.Context) error {
@@ -300,55 +226,24 @@ func (a *Adapter) createSandbox(ctx context.Context, spec provider.Spec, intentI
 	}
 	request := akashclient.CreateRequest{IntentID: intentID, LeaseID: akashclient.LeaseID{Owner: a.Config.ProviderAddress, DSeq: tags["akash-dseq"], GSeq: uint32(gseqValue), OSeq: uint32(oseqValue), Provider: tags["akash-provider"]}, ExpectedRate: akashclient.Rate{Amount: tags["akash-rate-amount"], Denom: tags["akash-rate-denom"]}}
 	lease, err := a.SandboxClient.CreateLease(ctx, request)
+	if errors.Is(err, akashclient.ErrCreateUnconfirmed) {
+		return provider.Instance{}, provider.ErrCreateResponseLost
+	}
 	if err != nil {
 		return provider.Instance{}, err
 	}
-	if lease.Reference.IntentID != intentID || lease.Reference.ID != request.LeaseID || lease.Rate != request.ExpectedRate {
-		return provider.Instance{}, errors.New("Akash lease readback does not match persisted Compute Manager intent, bid tuple and expected price")
+	if lease.Reference.Network != a.Config.Network || lease.Reference.ChainID != a.Config.ChainID || lease.Reference.IntentID != intentID || lease.Reference.ID != request.LeaseID || lease.Rate != request.ExpectedRate || lease.State != "active" || lease.Validate() != nil {
+		return provider.Instance{}, fmt.Errorf("%w: Akash readback does not confirm this chain, bid and exact rate", provider.ErrCreateResponseLost)
 	}
-	return sandboxInstance(lease), nil
+	return a.sandboxInstance(lease), nil
 }
 
-func sandboxInstance(lease akashclient.Lease) provider.Instance {
+func (a *Adapter) sandboxInstance(lease akashclient.Lease) provider.Instance {
 	createdAt := lease.CreatedAt
-	if createdAt.IsZero() {
-		createdAt = time.Now().UTC()
-	}
-	return provider.Instance{ID: TargetReferenceForLease(lease.Reference), Region: lease.Reference.Network, Size: "akash-lease", CreatedAt: createdAt.UTC(), Tags: map[string]string{"vrooli-intent-id": lease.Reference.IntentID, "akash-owner": lease.Reference.ID.Owner, "akash-dseq": lease.Reference.ID.DSeq, "akash-gseq": fmt.Sprint(lease.Reference.ID.GSeq), "akash-oseq": fmt.Sprint(lease.Reference.ID.OSeq), "akash-provider": lease.Reference.ID.Provider, "akash-rate-amount": lease.Rate.Amount, "akash-rate-denom": lease.Rate.Denom, "akash-state": lease.State}}
-}
-
-func (a *Adapter) validateTargetReference(id string) error {
-	if strings.HasPrefix(strings.TrimSpace(id), "akashref:") {
-		ref, err := ParseTargetReference(id)
-		if err != nil {
-			return err
-		}
-		if ref.ChainID != a.Config.ChainID || ref.ID.Owner != a.Config.ProviderAddress {
-			return fmt.Errorf("%q is not bound to the configured Akash chain and owner", id)
-		}
-		return nil
-	}
-	parts := strings.Split(strings.TrimSpace(id), "/")
-	if len(parts) != 4 || parts[0] != "akash" || parts[1] == "" || parts[2] == "" || parts[3] == "" {
-		return fmt.Errorf("%q is not a complete Akash deployment/lease reference", id)
-	}
-	chainID, err := url.PathUnescape(parts[1])
-	if err != nil || chainID != a.Config.ChainID {
-		return fmt.Errorf("%q is not bound to configured Akash chain %q", id, a.Config.ChainID)
-	}
-	return nil
-}
-
-func (a *Adapter) instance(receipt LeaseReceipt) provider.Instance {
-	createdAt := receipt.CreatedAt
 	if createdAt.IsZero() {
 		createdAt = a.now()
 	}
-	return provider.Instance{ID: TargetReference(a.Config.ChainID, receipt.DeploymentID, receipt.LeaseID), Region: a.Config.Network, Size: "akash-lease", Address: receipt.Endpoint, CreatedAt: createdAt.UTC(), Tags: map[string]string{"vrooli-intent-id": receipt.IntentID, "akash-provider": receipt.Provider, "akash-deployment-id": receipt.DeploymentID, "akash-lease-id": receipt.LeaseID}}
-}
-
-func TargetReference(chainID, deploymentID, leaseID string) string {
-	return "akash/" + url.PathEscape(chainID) + "/" + url.PathEscape(deploymentID) + "/" + url.PathEscape(leaseID)
+	return provider.Instance{ID: TargetReferenceForLease(lease.Reference), Region: lease.Reference.Network, Size: "akash-lease", CreatedAt: createdAt.UTC(), Tags: map[string]string{"vrooli-intent-id": lease.Reference.IntentID, "akash-owner": lease.Reference.ID.Owner, "akash-dseq": lease.Reference.ID.DSeq, "akash-gseq": fmt.Sprint(lease.Reference.ID.GSeq), "akash-oseq": fmt.Sprint(lease.Reference.ID.OSeq), "akash-provider": lease.Reference.ID.Provider, "akash-rate-amount": lease.Rate.Amount, "akash-rate-denom": lease.Rate.Denom, "akash-state": lease.State}}
 }
 
 func (a *Adapter) requireMutation(operation string) error {
@@ -362,14 +257,14 @@ func (a *Adapter) validateConfig() error {
 	if a == nil {
 		return errors.New("Akash adapter is unavailable")
 	}
-	if (a.Config.Network != "testnet" && a.Config.Network != akashclient.NetworkSandbox2) || strings.TrimSpace(a.Config.ChainID) == "" || strings.Contains(strings.ToLower(a.Config.ChainID), "mainnet") {
+	if a.Config.Network != akashclient.NetworkSandbox2 || strings.EqualFold(a.Config.ChainID, "akashnet-2") || strings.TrimSpace(a.Config.ChainID) == "" || a.Config.ChainID != strings.TrimSpace(a.Config.ChainID) || strings.Contains(strings.ToLower(a.Config.ChainID), "mainnet") {
 		return errors.New("Akash adapter requires an explicitly named non-mainnet testnet chain")
 	}
 	endpoint, err := url.Parse(a.Config.Endpoint)
-	if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" {
+	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
 		return errors.New("Akash testnet endpoint must be an HTTPS URL")
 	}
-	if strings.TrimSpace(a.Config.ProviderAddress) == "" || strings.TrimSpace(a.Config.WalletCredentialRef) == "" {
+	if strings.TrimSpace(a.Config.ProviderAddress) == "" || a.Config.WalletCredentialRef != TestnetWalletCredentialRef {
 		return errors.New("Akash provider address and credential-authority wallet reference are required")
 	}
 	return nil
@@ -380,12 +275,4 @@ func (a *Adapter) now() time.Time {
 		return a.Now().UTC()
 	}
 	return time.Now().UTC()
-}
-
-func clone(source map[string]string) map[string]string {
-	result := make(map[string]string, len(source)+3)
-	for key, value := range source {
-		result[key] = value
-	}
-	return result
 }

@@ -124,9 +124,7 @@ describe("ApplyWorkspace", () => {
 
     expect(screen.getByTestId(selectors.features.apply.plan.planButton)).toBeDisabled();
     expect(screen.getByTestId(selectors.features.apply.plan.applyButton)).toBeDisabled();
-    expect(screen.getAllByTestId(selectors.shared.emptyState.root).at(1)).toHaveTextContent(
-      "pages.targetApply.applyUnimplementedTitle",
-    );
+    expect(screen.getByRole("region", { name: "pages.targetApply.applyUnimplementedTitle" })).toBeInTheDocument();
     expect(screen.getByTestId(selectors.features.apply.overview.baseline)).toHaveTextContent(
       "pages.targetApply.baselineUnknown",
     );

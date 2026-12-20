@@ -2,9 +2,9 @@
   "principals": [
     {
       "name": "experience-manager-bas-capture",
-      "resource": "browser-automation-studio",
-      "audience": "scenario-authenticator:browser-automation-studio",
-      "scopes": ["browser-automation-studio:capture"]
+      "resource": "device-control",
+      "audience": "scenario-authenticator:device-control",
+      "scopes": ["device-control:capture"]
     }
   ]
 }

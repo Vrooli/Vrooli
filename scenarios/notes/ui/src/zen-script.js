@@ -351,7 +351,7 @@ class ZenNotes {
         return texts[sentiment.toLowerCase()] || 'Mindful & Present';
     }
 
-    applyFormat(format) {
+    async applyFormat(format) {
         const textarea = document.getElementById('noteContent');
         const start = textarea.selectionStart;
         const end = textarea.selectionEnd;
@@ -381,7 +381,7 @@ class ZenNotes {
                 replacement = `\`${selectedText}\``;
                 break;
             case 'link':
-                const url = prompt('Enter URL:');
+                const url = await this.requestLink();
                 if (url) replacement = `[${selectedText}](${url})`;
                 else return;
                 break;
@@ -390,6 +390,17 @@ class ZenNotes {
         textarea.value = textarea.value.substring(0, start) + replacement + textarea.value.substring(end);
         textarea.focus();
         textarea.setSelectionRange(start, start + replacement.length);
+    }
+
+    requestLink() {
+        const dialog = document.getElementById('linkDialog');
+        const input = document.getElementById('linkUrl');
+        input.value = '';
+        return new Promise(resolve => {
+            dialog.addEventListener('close', () => resolve(dialog.returnValue === 'insert' ? input.value.trim() : null), { once: true });
+            dialog.showModal();
+            input.focus();
+        });
     }
 
     toggleZenMode() {

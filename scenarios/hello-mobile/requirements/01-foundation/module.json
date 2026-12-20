@@ -25,17 +25,23 @@
           "status": "complete",
           "ref": "ui/src/MobileFixture.test.tsx",
           "notes": "The focused UI test proves persistence and explicit connectivity/notification state transitions."
+        },
+        {
+          "type": "test",
+          "status": "complete",
+          "ref": "bas/cases/mobile/keyboard-visible-flow.json",
+          "notes": "Resolves the title and focuses the input through the selector manifest. The Android chapter checks the native keyboard in the captured frame."
         }
       ]
     },
     {
       "id": "MOBILE-002",
-      "title": "Provide a BAS-compatible mobile smoke flow",
+      "title": "Run the mobile smoke flow through Device Control",
       "status": "complete",
       "prd_ref": "OT-P0-002",
       "category": "foundation",
       "criticality": "P0",
-      "description": "The fixture's selector manifest and BAS case provide a deterministic navigate, input, submit, and assertion flow.",
+      "description": "The browser workflow uses the selector manifest to enter text, submit it and check the exact response.",
       "tags": [
         "mobile",
         "bas"
@@ -67,6 +73,12 @@
           "status": "complete",
           "ref": "ui/src/MobileFixture.test.tsx",
           "notes": "The focused UI test submits a value, reloads the fixture, and asserts the value remains visible."
+        },
+        {
+          "type": "test",
+          "status": "complete",
+          "ref": "bas/cases/mobile/update-preservation-flow.json",
+          "notes": "Reads the saved android value before any new submission. The update chapter supplies the previously used app profile."
         }
       ]
     },

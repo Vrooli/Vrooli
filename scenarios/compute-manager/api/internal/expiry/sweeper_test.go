@@ -4,7 +4,10 @@ import (
 	"compute-manager/internal/instance"
 	"compute-manager/internal/store"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,8 +151,8 @@ func TestExpiryRechecksDispatchedReleaseWithoutAnotherDelete(t *testing.T) {
 		t.Fatal("missing ambiguous result")
 	}
 	now = now.Add(time.Minute)
-	if err := s.Run(ctx); err != nil {
-		t.Fatal(err)
+	if err := s.Run(ctx); err == nil || !strings.Contains(err.Error(), "still reports") {
+		t.Fatalf("visible rental was not flagged for ongoing charges: %v", err)
 	}
 	if p.reads != 2 || settled != 0 {
 		t.Fatal("visible rental closed or skipped")
@@ -175,5 +178,52 @@ func TestExpiryRechecksDispatchedReleaseWithoutAnotherDelete(t *testing.T) {
 	var state string
 	if err := db.QueryRow("SELECT i.state||'/'||op.state FROM instances i JOIN release_operations op ON op.instance_id=i.id").Scan(&state); err != nil || state != "destroyed/released" || settled != 1 || p.reads != 4 || p.attempts != 1 {
 		t.Fatalf("state=%s settles=%d reads=%d deletes=%d err=%v", state, settled, p.reads, p.attempts, err)
+	}
+}
+
+func TestExpiryResumesOnlyUndispatchedClaim(t *testing.T) {
+	ctx := t.Context()
+	for _, tc := range []struct {
+		name       string
+		dispatched bool
+		deletes    int
+	}{
+		{"before dispatch", false, 1}, {"after dispatch", true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, err := sql.Open("sqlite", ":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			db.SetMaxOpenConns(1)
+			_, err = db.Exec(store.Schema() + `INSERT INTO instances(id,provider,provider_instance_id,tenant,state,expires_at,reservation_id,created_at,destroyed_at)
+             VALUES ('vm','fake','rental','buyer','running','2026-09-03T01:00:00Z','hold','2026-09-03T00:00:00Z','')`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Date(2026, 9, 3, 1, 0, 0, 0, time.UTC)
+			key := fmt.Sprintf("expiry-%x", sha256.Sum256([]byte("vm")))
+			claim, first, err := (instance.Repository{DB: db}).BeginExpiry(ctx, instance.Release{Key: key, Owner: "buyer", InstanceID: "vm", Provider: "fake", ProviderInstanceID: "rental", Action: "expire", CreatedAt: now}, now.Format(time.RFC3339Nano), "hold")
+			if err != nil || !first || claim.Reason != "" {
+				t.Fatal(err)
+			}
+			if tc.dispatched {
+				if _, err = db.Exec("UPDATE release_operations SET reason='awaiting provider readback' WHERE idempotency_key=?", key); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cloud := &provider.Fake{Instances: map[string]provider.Instance{"rental": {ID: "rental"}}}
+			charges := 0
+			for range 2 {
+				sweep := Sweeper{DB: db, Provider: cloud, Now: func() time.Time { return now }, Finalize: func(context.Context, string, float64) error { charges++; return nil }}
+				if err = sweep.Run(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if cloud.DestroyCalls != tc.deletes || charges != tc.deletes {
+				t.Fatalf("%d deletes and %d settlements", cloud.DestroyCalls, charges)
+			}
+		})
 	}
 }

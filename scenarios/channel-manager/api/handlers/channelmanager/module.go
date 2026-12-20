@@ -15,7 +15,7 @@ import (
 	"time"
 
 	assetstudio "channel-manager/integrations/assetstudio"
-	bas "channel-manager/integrations/bas"
+	"channel-manager/integrations/browser"
 	contentdesk "channel-manager/integrations/contentdesk"
 	core "channel-manager/internal/channelmanager"
 	"channel-manager/internal/module"
@@ -25,6 +25,9 @@ import (
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/localhttp"
+	coremodule "github.com/vrooli/api-core/module"
+	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/schedule"
 	channelmanagerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager"
 	channelmanagerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager/channelmanager_v1connect"
@@ -45,7 +48,7 @@ func Module(service *core.Service, store core.Store) module.Module {
 }
 
 func ModuleWithClock(service *core.Service, store core.Store, clock schedule.Clock) module.Module {
-	return moduleWithClock(service, store, contentdesk.NewClient(), bas.NewClient(), assetstudio.NewClient(), clock)
+	return moduleWithClock(service, store, contentdesk.NewClient(), browser.NewClient(), assetstudio.NewClient(), clock)
 }
 
 func moduleWithDeliverer(service *core.Service, store core.Store, deliverer contentdesk.Deliverer) module.Module {
@@ -89,7 +92,33 @@ func moduleWithClock(service *core.Service, store core.Store, deliverer contentd
 	}}
 }
 
+// Browser assignments and dispatch cross into Device Control's private
+// listener. Authorize the inbound operator before using that authority.
+func browserOperator(ctx context.Context) bool {
+	if provenance.FromContext(ctx).IsAgent() {
+		return false
+	}
+	if localhttp.IsOwner(ctx) {
+		return true
+	}
+	p, err := authn.RequireIndependentHuman(ctx)
+	return err == nil && p.IsHuman() && p.Source != identity.SourceUIFailOpen && (p.ExpiresAt.IsZero() || time.Now().Before(p.ExpiresAt))
+}
+
+var errBrowserOperator = errors.New("browser automation requires a verified operator")
+
+func requireBrowserOperator(w http.ResponseWriter, r *http.Request) bool {
+	if browserOperator(r.Context()) {
+		return true
+	}
+	writeJSON(w, http.StatusForbidden, map[string]string{"error": errBrowserOperator.Error()})
+	return false
+}
+
 func (h *api) GetBrowserExecutionReview(ctx context.Context, request *connect.Request[channelmanagerv1.GetBrowserExecutionReviewRequest]) (*connect.Response[channelmanagerv1.GetBrowserExecutionReviewResponse], error) {
+	if !browserOperator(ctx) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errBrowserOperator)
+	}
 	inspector, ok := h.browser.(core.BrowserInspector)
 	if !ok || inspector == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("browser execution review is not configured"))
@@ -109,17 +138,31 @@ func (h *api) GetBrowserExecutionReview(ctx context.Context, request *connect.Re
 	return connect.NewResponse(&channelmanagerv1.GetBrowserExecutionReviewResponse{ExecutionId: review.ExecutionID, Status: review.Status, Failure: review.Failure, ArtifactRefs: review.ArtifactRefs}), nil
 }
 
+// A failed owner attempt has a durable manual fallback and audit event too.
+func (h *api) dispatchAndRecord(ctx context.Context, actionID string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	id, err := h.service.DispatchBrowser(ctx, actionID, h.browser)
+	action := h.service.Actions[actionID]
+	if id != "" || action != nil && action.FailureClass == "manual_fallback" {
+		// The browser may have accepted the action before a client disconnect.
+		// Save its receipt or manual fallback independently of request lifetime.
+		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		err = errors.Join(err, h.store.Save(persist, h.service))
+	}
+	return id, err
+}
+
 func (h *api) dispatchBrowser(w http.ResponseWriter, r *http.Request) {
+	if !requireBrowserOperator(w, r) {
+		return
+	}
 	if h.browser == nil {
 		writeError(w, errors.New("browser automation is not configured"))
 		return
 	}
-	h.mu.Lock()
-	executionID, err := h.service.DispatchBrowser(r.Context(), mux.Vars(r)["id"], h.browser)
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
-	}
-	h.mu.Unlock()
+	executionID, err := h.dispatchAndRecord(r.Context(), mux.Vars(r)["id"])
 	if err != nil {
 		writeError(w, err)
 		return
@@ -128,6 +171,9 @@ func (h *api) dispatchBrowser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *api) assignAutomation(w http.ResponseWriter, r *http.Request) {
+	if !requireBrowserOperator(w, r) {
+		return
+	}
 	var req struct {
 		ConsumerProfileKey string   `json:"consumer_profile_key"`
 		SessionProfileRef  string   `json:"session_profile_ref"`
@@ -354,6 +400,9 @@ func (h *api) DeliverMetricSample(ctx context.Context, request *connect.Request[
 }
 
 func (h *api) AssignAutomation(ctx context.Context, request *connect.Request[channelmanagerv1.AssignAutomationRequest]) (*connect.Response[channelmanagerv1.AssignAutomationResponse], error) {
+	if !browserOperator(ctx) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errBrowserOperator)
+	}
 	h.mu.Lock()
 	err := h.service.AssignAutomation(request.Msg.IdentityId, request.Msg.ConsumerProfileKey, request.Msg.SessionProfileRef, request.Msg.WorkflowRef, request.Msg.EnabledActionKinds, request.Msg.OperatorNote)
 	if err == nil {
@@ -367,15 +416,13 @@ func (h *api) AssignAutomation(ctx context.Context, request *connect.Request[cha
 }
 
 func (h *api) DispatchBrowserAction(ctx context.Context, request *connect.Request[channelmanagerv1.DispatchBrowserActionRequest]) (*connect.Response[channelmanagerv1.DispatchBrowserActionResponse], error) {
+	if !browserOperator(ctx) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errBrowserOperator)
+	}
 	if h.browser == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("browser automation is not configured"))
 	}
-	h.mu.Lock()
-	executionID, err := h.service.DispatchBrowser(ctx, request.Msg.ActionId, h.browser)
-	if err == nil {
-		err = h.store.Save(ctx, h.service)
-	}
-	h.mu.Unlock()
+	executionID, err := h.dispatchAndRecord(ctx, request.Msg.ActionId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -396,7 +443,13 @@ func receiptMessage(receipt *core.ReleaseReceipt) *channelmanagerv1.ReleaseRecei
 func Schema() string { return core.Schema() }
 
 var Endpoints = []module.EndpointDescriptor{
-	{ID: "channel_manager_provider_release_snapshot", Path: "/api/v1/channel-manager/provider-releases", Method: http.MethodGet, Summary: "Read approved release lifecycle metadata", Description: "Requires a verified principal with channel-manager:read. Projects the approved internal_project_metadata allowlist; provider references remain in owner state and are omitted. Evidence references are opaque local locators.", Category: "channel-manager", Response: &module.Schema{Type: "object"}},
+	{
+		ID: "channel_manager_provider_release_snapshot", Path: "/api/v1/channel-manager/provider-releases", Method: http.MethodGet,
+		Summary:     "Read approved release lifecycle metadata",
+		Description: "Requires a verified principal with channel-manager:read. Projects the approved internal_project_metadata allowlist; provider references remain in owner state and are omitted. Evidence references are opaque local locators.",
+		Category:    "channel-manager", Response: &module.Schema{Type: "object"},
+		RESTException: coremodule.OpsRESTException("The authenticated release lifecycle report exposes an allowlisted JSON snapshot to operators without disclosing provider references."),
+	},
 	{
 		ID: "channel_manager_overview", Path: channelmanagerconnect.ChannelManagerServiceGetOverviewProcedure, Method: http.MethodPost,
 		Summary: "Get channel manager overview", Description: "Returns identity and queued-action references without credential values.", Category: "channel-manager",
@@ -407,9 +460,9 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "channel_manager_submit_release", Path: channelmanagerconnect.ChannelManagerServiceSubmitReleaseProcedure, Method: http.MethodPost, Summary: "Submit idempotent release", Category: "channel-manager"},
 	{ID: "channel_manager_deliver_release", Path: channelmanagerconnect.ChannelManagerServiceDeliverReleaseOutcomeProcedure, Method: http.MethodPost, Summary: "Deliver completed release outcome to Content Desk", Category: "channel-manager"},
 	{ID: "channel_manager_deliver_metric", Path: channelmanagerconnect.ChannelManagerServiceDeliverMetricSampleProcedure, Method: http.MethodPost, Summary: "Deliver metric sample to Content Desk", Category: "channel-manager"},
-	{ID: "channel_manager_assign_automation", Path: channelmanagerconnect.ChannelManagerServiceAssignAutomationProcedure, Method: http.MethodPost, Summary: "Assign an operator-approved BAS profile reference", Category: "channel-manager"},
-	{ID: "channel_manager_dispatch_browser", Path: channelmanagerconnect.ChannelManagerServiceDispatchBrowserActionProcedure, Method: http.MethodPost, Summary: "Dispatch a durable queued action to BAS", Category: "channel-manager"},
-	{ID: "channel_manager_browser_execution_review", Path: channelmanagerconnect.ChannelManagerServiceGetBrowserExecutionReviewProcedure, Method: http.MethodPost, Summary: "Review bounded BAS execution status and artifact references", Category: "channel-manager"},
+	{ID: "channel_manager_assign_automation", Path: channelmanagerconnect.ChannelManagerServiceAssignAutomationProcedure, Method: http.MethodPost, Summary: "Assign an operator-approved browser profile reference", Category: "channel-manager"},
+	{ID: "channel_manager_dispatch_browser", Path: channelmanagerconnect.ChannelManagerServiceDispatchBrowserActionProcedure, Method: http.MethodPost, Summary: "Dispatch a durable queued action to Device Control", Category: "channel-manager"},
+	{ID: "channel_manager_browser_execution_review", Path: channelmanagerconnect.ChannelManagerServiceGetBrowserExecutionReviewProcedure, Method: http.MethodPost, Summary: "Review bounded browser execution status and artifact references", Category: "channel-manager"},
 }
 
 // providerReleaseSnapshot reads only the approved cross-owner field allowlist. The verified
@@ -456,7 +509,7 @@ func publicIdentity(identity core.Identity) core.Identity {
 	return identity
 }
 
-// publicAutomation preserves operator readiness without disclosing BAS's
+// publicAutomation preserves operator readiness without disclosing Device Control's
 // opaque profile/workflow references through the unauthenticated overview.
 type publicAutomationAssignment struct {
 	ProfileKey   string   `json:"profile_key"`
@@ -471,6 +524,9 @@ func publicAutomation(assignment core.AutomationAssignment) publicAutomationAssi
 func (h *api) createIdentity(w http.ResponseWriter, r *http.Request) {
 	var identity core.Identity
 	if !decode(w, r, &identity) {
+		return
+	}
+	if (identity.D009AcceptanceRef != "" || identity.AutomationMode == "operator-gated") && !requireBrowserOperator(w, r) {
 		return
 	}
 	h.mu.Lock()
@@ -489,6 +545,9 @@ func (h *api) createIdentity(w http.ResponseWriter, r *http.Request) {
 func (h *api) updateIdentity(w http.ResponseWriter, r *http.Request) {
 	var identity core.Identity
 	if !decode(w, r, &identity) {
+		return
+	}
+	if (identity.D009AcceptanceRef != "" || identity.AutomationMode == "operator-gated") && !requireBrowserOperator(w, r) {
 		return
 	}
 	h.mu.Lock()

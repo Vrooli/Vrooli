@@ -2,7 +2,7 @@
   "metadata": {
     "name": "scenario-app-update-preservation",
     "description": "Observes app-owned WebView state after an update or installed-app relaunch without changing app data.",
-    "requirement": "HELLO-MOBILE-P0-001",
+    "requirement": "MOBILE-003",
     "version": "1",
     "labels": {
       "reset": "none",

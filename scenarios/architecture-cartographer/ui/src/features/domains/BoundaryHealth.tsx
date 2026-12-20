@@ -1,10 +1,10 @@
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { Badge } from "../../components/ui/badge";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
 import { SeverityBadge, type SeverityLevel } from "../../components/SeverityBadge";
 import type { DomainCoupling } from "@vrooli/proto-types/architecture-cartographer/v1/signals/signals_pb";
 import { CouplingSeverity } from "@vrooli/proto-types/architecture-cartographer/v1/signals/signals_pb";
@@ -33,9 +33,9 @@ function smellLevel(severity: CouplingSeverity): SeverityLevel {
 }
 
 /** Health-score badge tone: >=0.8 good, >=0.5 medium, else warning. */
-function healthVariant(score: number): "success" | "default" | "warning" {
+function healthTone(score: number): "success" | "neutral" | "warning" {
   if (score >= 0.8) return "success";
-  if (score >= 0.5) return "default";
+  if (score >= 0.5) return "neutral";
   return "warning";
 }
 
@@ -91,11 +91,11 @@ export function BoundaryHealth({ scenario }: BoundaryHealthProps) {
                     {coupling.archetype}
                   </span>
                 )}
-                <Badge variant={healthVariant(coupling.healthScore)}>
+                <Badge tone={healthTone(coupling.healthScore)}>
                   {`${t(strings.pages.targetDomains.boundaries.healthScore)} ${coupling.healthScore.toFixed(2)}`}
                 </Badge>
                 {coupling.stableKernel && (
-                  <Badge variant="outline">
+                  <Badge tone="neutral">
                     {t(strings.pages.targetDomains.boundaries.stableKernel)}
                   </Badge>
                 )}

@@ -72,8 +72,8 @@ Dependency behaviour at runtime, which a deployment plan must respect:
 
 | Dependency | Required | Behaviour when unavailable |
 |---|---|---|
-| `landing-page-business-suite` | yes | **Fail closed.** Provisioning refuses. This is the one dependency that refuses rather than degrades, because a machine that boots unmetered is cost that grows hourly and cannot be recovered afterwards. |
-| `vrooli-bridge` | yes | **Degrade.** The instance is still created, metered and expiring. Enrollment queues and retries, and an un-enrolled instance is visible and flagged. |
+| `landing-page-business-suite` | yes | A new rental requires a confirmed reservation. Keep existing reservations until measured closure. |
+| `vrooli-bridge` | yes | Refuse a new rental without the owner-authorized first-boot key. After allocation, recover the pending enrollment while keeping expiry active. |
 | `treasury` | conditional | Only the agent-initiated purchase path. Absent, agent-initiated provisioning refuses and operator-initiated provisioning continues. |
 | `offer-desk` | catalog only | Holds the sellable definition. No runtime path, so its absence blocks no deployment. |
 

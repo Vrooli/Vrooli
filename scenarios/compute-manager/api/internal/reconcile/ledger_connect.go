@@ -3,6 +3,7 @@ package reconcile
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/vrooli/api-core/serviceprincipal"
 	"github.com/vrooli/api-core/servicetoken"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+	"github.com/vrooli/vrooli/packages/proto/contracts/moneyledger"
 	ingestpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest"
 	ingestconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest/ingest_v1connect"
 	ledgerpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger"
@@ -18,6 +20,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+const invoiceWriterActor = "compute-manager-invoice-writer"
 const InvoiceAdapterID = "compute-manager-provider-invoices"
 const InvoiceWriterPrincipal = "compute-manager-money-ledger-invoice-writer"
 const InvoiceWriterScope = "money-ledger:compute-invoice"
@@ -101,13 +104,18 @@ func (c *ConnectInvoiceLedger) PostInvoice(ctx context.Context, posting InvoiceP
 	if err != nil {
 		return "", fmt.Errorf("Money Ledger invoice event-ingest failed: %w", err)
 	}
-	if response.Msg.GetPosting() == nil || strings.TrimSpace(response.Msg.GetPosting().GetId()) == "" {
-		return "", fmt.Errorf("Money Ledger returned no invoice posting identity")
+	if err := moneyledger.VerifyAcceptance(request.Msg.Event, invoiceWriterActor, response.Msg); err != nil {
+		return "", fmt.Errorf("Money Ledger invoice receipt: %w", err)
 	}
-	return response.Msg.GetPosting().GetId(), nil
+	return response.Msg.Posting.Id, nil
 }
 
-func (c *ConnectInvoiceLedger) ReverseInvoice(ctx context.Context, postingID, reason string) (string, error) {
+func (c *ConnectInvoiceLedger) ReverseInvoice(ctx context.Context, reversal InvoiceReversal) (string, error) {
+	postingID, reason, original := reversal.PostingID, reversal.Reason, reversal.Original
+	if strings.TrimSpace(postingID) == "" || strings.TrimSpace(reason) == "" || original.Destination.BookID != c.BookID || original.Destination.AccountID != c.AccountID ||
+		original.Line.AmountMinor == 0 || original.Line.AmountMinor == math.MinInt64 || original.ExternalID != original.Line.ExternalID() {
+		return "", fmt.Errorf("original invoice and destination must match the approved reversal")
+	}
 	token, err := c.Token(ctx)
 	if err != nil {
 		return "", fmt.Errorf("resolve Money Ledger invoice-writer credential: %w", err)
@@ -121,10 +129,16 @@ func (c *ConnectInvoiceLedger) ReverseInvoice(ctx context.Context, postingID, re
 	if err != nil {
 		return "", fmt.Errorf("Money Ledger invoice reversal failed: %w", err)
 	}
-	if response.Msg.GetPosting() == nil || strings.TrimSpace(response.Msg.GetPosting().GetId()) == "" {
-		return "", fmt.Errorf("Money Ledger returned no invoice reversal identity")
+	p := response.Msg.GetPosting()
+	event := p.GetEvent()
+	if p == nil || event == nil || strings.TrimSpace(p.Id) == "" || p.Id != event.Id || p.Id == postingID || p.ReversalOf != postingID ||
+		p.Actor != invoiceWriterActor || event.AdapterId != InvoiceAdapterID || event.AccountId != c.AccountID || event.BookId != c.BookID ||
+		event.ExternalId != "reversal:"+postingID || event.AmountMinor != -original.Line.AmountMinor ||
+		!strings.EqualFold(event.Currency, original.Line.Currency) || !event.OccurredAt.IsValid() || !event.OccurredAt.AsTime().Equal(original.Line.OccurredAt) ||
+		event.Description != strings.TrimSpace(reason) || event.Basis != sharedpb.Basis_BASIS_OPERATOR_ASSERTED || event.Category != "compute.provider_invoice" {
+		return "", fmt.Errorf("Money Ledger returned a mismatched invoice reversal")
 	}
-	return response.Msg.GetPosting().GetId(), nil
+	return p.Id, nil
 }
 
 var _ InvoiceLedger = (*ConnectInvoiceLedger)(nil)

@@ -2,7 +2,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { DataTable, type DataTableColumn } from "../../components/DataTable";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { OperationKind, type Operation, type Plan } from "@vrooli/proto-types/architecture-cartographer/v1/apply/apply_pb";
 
 function kindLabelKey(kind: OperationKind) {

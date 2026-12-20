@@ -73,7 +73,7 @@ func project(report *factsv1.CodeFactsReport, language graph.Language) (graph.Ra
 	if (report.GetTarget() == nil || report.GetTarget().GetRootPath() == "") && len(report.GetGraphs()) > 0 {
 		return graph.RawGraph{}, fmt.Errorf("Code Facts graph requires target root")
 	}
-	index := factgraph.NewIndex(report)
+	index := factgraph.NewUnitIndex(report)
 	for _, warning := range index.Warnings() {
 		if strings.Contains(warning, "outside target") || (warning == "missing target root" && len(report.GetGraphs()) > 0) {
 			return graph.RawGraph{}, fmt.Errorf("invalid Code Facts graph projection: %s", warning)

@@ -3,8 +3,11 @@ import axios from 'axios'
 import { Light as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { atomOneDark } from 'react-syntax-highlighter/dist/esm/styles/hljs'
 import AlgorithmVisualizer from './AlgorithmVisualizer'
-import { Button } from '@vrooli/react-component-library/Button/2.2.14'
+import { Button } from '@vrooli/react-component-library/Button/2'
 import './App.css'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const DEFAULT_API_PORT = (globalThis.__VROOLI_CONFIG__?.apiPort || '').trim() || '16796'
 const API_SUFFIX = '/api/v1'
@@ -149,7 +152,7 @@ const App = () => {
         <aside className="sidebar">
           <div className="search-section">
             <div className="search-box">
-              <input
+              <RclInput
                 type="text"
                 placeholder="search algorithms..."
                 value={searchQuery}
@@ -162,18 +165,11 @@ const App = () => {
               </Button>
             </div>
             
-            <select 
+            <RclSelect options={[{ value: "", label: "All Categories" }, ...categories.map((cat) => ({ value: String(cat.name), label: String(cat.name) + "(" + String(cat.count) + ")" }))]} 
               value={selectedCategory} 
-              onChange={(e) => setSelectedCategory(e.target.value)}
+              onValueChange={(selectedValue) => setSelectedCategory(selectedValue)}
               className="category-select"
-            >
-              <option value="">All Categories</option>
-              {categories.map(cat => (
-                <option key={cat.name} value={cat.name}>
-                  {cat.name} ({cat.count})
-                </option>
-              ))}
-            </select>
+            ></RclSelect>
           </div>
 
           <div className="algorithm-list">
@@ -212,12 +208,12 @@ const App = () => {
                 </div>
                 {(selectedAlgorithm.category === 'sorting' || 
                   selectedAlgorithm.name?.includes('sort')) && (
-                  <button 
+                  <RclButton type="submit" 
                     className="visualize-btn"
                     onClick={() => setShowVisualizer(true)}
                   >
                     ▶ VISUALIZE
-                  </button>
+                  </RclButton>
                 )}
               </div>
 
@@ -238,7 +234,7 @@ const App = () => {
                 <h3>&gt; IMPLEMENTATIONS</h3>
                 <div className="language-tabs">
                   {implementations.map(impl => (
-                    <button
+                    <RclButton type="submit"
                       key={impl.id}
                       className={`language-tab ${selectedLanguage === impl.language ? 'active' : ''}`}
                       onClick={() => setSelectedLanguage(impl.language)}
@@ -246,7 +242,7 @@ const App = () => {
                       {impl.language}
                       {impl.is_primary && <span className="primary">★</span>}
                       {impl.validated && <span className="validated">✓</span>}
-                    </button>
+                    </RclButton>
                   ))}
                 </div>
 

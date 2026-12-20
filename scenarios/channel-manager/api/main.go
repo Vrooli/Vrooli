@@ -16,9 +16,11 @@ import (
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
@@ -95,15 +97,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("validate channel-manager descriptors: %v", err)
 	}
-	declarationPath := strings.TrimSpace(os.Getenv("CHANNEL_MANAGER_BAS_DECLARATION_PATH"))
+	declarationPath := strings.TrimSpace(os.Getenv("CHANNEL_MANAGER_DEVICE_CONTROL_DECLARATION_PATH"))
 	if declarationPath == "" {
-		declarationPath = filepath.Join(filepath.Dir(dataRoot), ".vrooli", "browser-automation-studio", "consumer-declaration.json")
+		declarationPath = filepath.Join(filepath.Dir(dataRoot), ".vrooli", "device-control", "consumer-declaration.json")
 	}
-	basProfiles, err := core.LoadBASProfileDeclarations(declarationPath)
+	browserProfiles, err := core.LoadBrowserProfileDeclarations(declarationPath)
 	if err != nil {
-		log.Fatalf("load Channel Manager BAS consumer declaration: %v", err)
+		log.Fatalf("load Channel Manager browser consumer declaration: %v", err)
 	}
-	channelService.SetBASProfileDeclarations(basProfiles)
+	channelService.SetBrowserProfileDeclarations(browserProfiles)
 	channelStore := core.NewStore(db)
 	if err := channelStore.Load(context.Background(), channelService); err != nil {
 		log.Fatalf("load channel-manager state: %v", err)
@@ -128,10 +130,19 @@ func main() {
 	// installed test pool. Self-disables in production mode.
 	handler := apihttp.TestModeMiddleware(rootMux)
 
-	if err := apiserver.Run(apiserver.Config{
-		Handler: handler,
-		Cleanup: func(ctx context.Context) error { return db.Close() },
-	}); err != nil {
+	authentication, err := authn.WithDesktopSessionFromEnvironment(os.Getenv)
+	if err != nil {
+		log.Fatalf("Channel Manager authentication: %v", err)
+	}
+	config := apiserver.Config{
+		Authentication: &authentication,
+		Handler:        handler,
+		Cleanup:        func(ctx context.Context) error { return db.Close() },
+	}
+	if localhttp.Supported {
+		config.LocalOwnerSocket = localhttp.ScenarioNamespace("channel-manager")
+	}
+	if err := apiserver.Run(config); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
 }

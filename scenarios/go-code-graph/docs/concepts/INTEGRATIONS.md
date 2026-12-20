@@ -2,6 +2,7 @@
 
 This document is the canonical dependency contract for resources, other scenarios, and third-party services used by the scenario.
 
+## Purpose Of This Document
 
 Use this document to answer:
 
@@ -17,7 +18,7 @@ Use this document to answer:
 |---|---|---|---|---|---|
 | `golang.org/x/tools/go/packages` | Go library | yes | API Core `gograph` (shared extraction); `graph` adapts it to this scenario's service | Imported in `packages/api-core/gograph/`; fixed load modes preserve full compatibility and opt-in structural/semantic profiles. | Catastrophic load failure surfaces as a typed `ExtractError`; partial parse errors surface as `Warnings[]` on the returned graph. Code Facts uses the same owner in-process, while this scenario retains the Connect extraction surface and rewrite capability. |
 | Target Go module | external source tree | yes | `graph`, `rewrite` | Absolute path passed in `ExtractRequest.module_path` / `RewriteRequest.module_path`; must contain exactly one `go.mod`. | Reject with `ExtractError{kind: no_go_mod_found}`, `ExtractError{kind: multiple_go_mod_files}`, or `ExtractError{kind: workspace_unsupported}` per OT-P0-004. |
-| SQLite (embedded) | embedded storage | optional (P1 only) | `rewrite` (Operation Log persistence) | resolved by `api-core/storage` from the scenario id; modernc.org/sqlite driver. | If unreachable, Operation Log writes degrade silently with a warning; extraction and rewrite continue. v1 ships without persistence. |
+| SQLite (embedded) | embedded storage | yes (API startup and rewrite plan/log store) | API health, `rewrite` | Opened through `api-core/database` under the `go-code-graph` scenario identity; modernc.org/sqlite driver. Not configurable to another scenario’s database. | Startup fails if open/schema initialization fails. Runtime health returns unhealthy when the database ping fails. Rewrite plan/log persistence depends on this store. |
 | Vrooli lifecycle | local platform | yes | API, UI, CLI | `.vrooli/service.json`, Makefile targets. | Scenario must be started through lifecycle commands. |
 | Shared proto: `common/v1/code_graph.proto` | proto schema | yes (build-time) | API, CLI, UI (codegen) | Imported by `packages/proto/schemas/go-code-graph/v1/`. | Codegen failure breaks build; no runtime impact. |
 
@@ -45,7 +46,7 @@ go-code-graph is a **leaf** scenario at runtime — it does not call any other V
 
 | Service | Status | Reason | Contract |
 |---|---|---|---|
-| None | not-applicable | Fully local scenario. No third-party APIs, webhooks, auth providers, or data feeds. | Add only if a future capability genuinely requires one. |
+| None | not-applicable | The API does not call third-party APIs, webhooks, auth providers, or data feeds. The target Go module is caller-provided local source and is parsed by the Go toolchain. | Add only if a future capability genuinely requires one. |
 
 ## Failure Modes
 

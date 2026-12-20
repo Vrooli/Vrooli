@@ -14,7 +14,7 @@
       "prd_ref": "OT-P1-001",
       "category": "execution",
       "criticality": "P1",
-      "description": "Executes queued actions through browser-automation-studio, binding each identity to its own persistent session profile so that cookies and browser state never leak between identities. Sequenced last among P1 because it is the only capability carrying terms-of-service exposure, and everything above it must work manually first.",
+      "description": "Executes queued actions through device-control, binding each identity to its own persistent session profile so that cookies and browser state never leak between identities. Sequenced last among P1 because it is the only capability carrying terms-of-service exposure, and everything above it must work manually first.",
       "tags": [
         "execution",
         "bas",

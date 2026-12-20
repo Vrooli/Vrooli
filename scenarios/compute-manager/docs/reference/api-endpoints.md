@@ -187,6 +187,21 @@ The last two amounts are optional. This fragment supplies comparison amounts
 only and cannot select an offer, change its lifetime, request a quote or
 authorize spending. Keep machine identifiers and job descriptions out of it.
 
+An offer's optional `workloads` array describes candidate job sizes for
+comparison. `website-verification` advertises one Device Control browser slot,
+the execution and drain limits, a one-hour maximum lease, Ubuntu image, CPU
+and memory targets, a review fragment and the private deployment preflight
+path. The catalogue describes the candidate even when no account or usable
+capacity exists. [Compare a worker](../operations/RUNBOOK.md#compare-a-website-verification-worker)
+before reviewing the actual account, price and machine.
+
+An authorized `GetReadiness` uses credential status and recorded observations.
+`VerifyProvider` is the separate owner operation that probes the selected
+account and offer. For Hetzner it requires matching fresh location, x86
+type, CPU, memory, disk and net price including IPv4. A failed refresh
+removes the old eligibility. Akash wallet metadata cannot activate
+signing, tenant funding or customer admission.
+
 ### `provider`, planned `ProviderService`
 
 Owns `OT-P0-001`, `OT-P0-007` and `OT-P1-004`. The adapter interface has
@@ -249,41 +264,31 @@ operator handle any provider-side action. The
 operator procedure is
 [Quarantine An Unaccounted Instance](../operations/RUNBOOK.md#quarantine-an-unaccounted-instance).
 
-### `expiry`, planned `ExpiryService`
+### Rental expiry
 
-Owns `OT-P0-004`. Two enforcement points for one guarantee.
+The API owns the automatic sweeper. There is no operator RPC to force it.
+The guest's independent systemd timer powers off at the original deadline.
+Use `GetInstance` and the release receipt to check provider absence and
+settlement through the [operator procedure](../operations/RUNBOOK.md#verify-the-instance-side-drain).
 
-| Planned method | Purpose | Notes |
-|---|---|---|
-| `RunSweep` | Trigger the expiry sweep on demand | The background loop runs this on an interval |
-| `ListExpiring` | Instances approaching their expiry | Drives the dashboard's expiring-soon state |
+### Rental enrollment through `InstanceService`
 
-The second enforcement point is not an endpoint at all. It is a timer
-rendered into the instance's own first-boot configuration that powers
-the instance off at its expiry without contacting the control plane, so
-the fleet drains while this scenario is down.
+The authenticated Deployment Manager lifecycle calls `EnrollInstance` and
+`GetEnrollmentReceipt` for a managed acquisition. A direct operator request
+queues enrollment through its own instance owner. Inspect that rental with
+`GetInstance` and the original `GetSpendReceipt`.
+First boot requires the public Ed25519 key and matching fingerprint from
+Bridge's owner-authorized `GetOnboardingPublicKey`. Compute Manager renders
+the fixed UTC shutdown timer and key before reserving. It contains no SSH
+client. A new cloud rental cannot proceed without that bootstrap.
 
-### `enroll`, planned `EnrollService`
-
-Owns `OT-P0-005` and `OT-P1-001`. Delegation to `vrooli-bridge`, and
-nothing more.
-
-| Planned method | Purpose | Notes |
-|---|---|---|
-| `GetEnrollmentState` | Whether an instance became a trusted node | An un-enrolled instance stays visible and flagged |
-| `RetryEnrollment` | Re-run a queued enrollment | Bridge unavailability degrades rather than refuses |
-| `AdoptHost` | Enroll a host the operator already owns | Records no instance, no intent and no reservation, so it is never metered |
-
-This domain contains no SSH implementation and never will. It renders a
-first-boot configuration carrying the bridge's onboarding public key,
-creates the bridge Machine record with the instance address as a
-locator, and starts bridge onboarding.
-
-**Upstream prerequisite.** Unattended enrollment cannot be built until
-`vrooli-bridge` publishes its onboarding public key. Bridge can read the
-key internally today but exposes it nowhere. That is the single new wire
-contract this scenario needs from another scenario, and it is not
-Compute Manager's to add.
+After provider allocation the instance and charge remain visible during
+onboarding. Check the original active owner, reservation and target. Bridge
+registers the rental at one public address. Prior enrollment, multiple
+locators, identity drift and a release in progress preclude a new binding.
+A lost onboarding reply requires the matching operation. An unresolved
+dispatch remains pending for review. See [the owner procedure](../operations/RUNBOOK.md#first-unattended-enrollment).
+`AdoptInstance` handles a separately owned existing host.
 
 ### Endpoints that will never exist
 

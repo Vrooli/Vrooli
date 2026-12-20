@@ -29,6 +29,7 @@ import (
 	"image-tools/internal/diskpolicy"
 	"image-tools/internal/fetch"
 	internalhosttool "image-tools/internal/hosttool"
+	"image-tools/internal/jobactivity"
 	"image-tools/internal/jobrunner"
 	internaljobs "image-tools/internal/jobs"
 	internalmeasures "image-tools/internal/measures"
@@ -46,8 +47,10 @@ import (
 	"image-tools/internal/verdicts"
 	"image-tools/internal/video"
 
+	"github.com/vrooli/api-core/machineactivity"
 	"github.com/vrooli/api-core/schedule"
 	"github.com/vrooli/pyenv-go"
+	"github.com/vrooli/vrooli/packages/credential-authority-go/eventpublishing"
 
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
 	"github.com/vrooli/api-core/apihttp"
@@ -194,6 +197,9 @@ func jobSampleAndTrace(j internaljobs.Job) (internalmeasures.Sample, internalmea
 }
 
 func main() {
+	// Domain events (machine activity) present image-tools' operator-issued
+	// event-publisher identity once it exists; until then they publish as before.
+	eventpublishing.Register()
 	// Preflight checks must run first so the binary can re-exec itself
 	// after a stale-source rebuild before any listeners are opened.
 	if preflight.Run(preflight.Config{ScenarioName: "image-tools"}) {
@@ -269,6 +275,9 @@ func main() {
 		log.Fatalf("cloud routing configuration failed: %v", err)
 	}
 	var rerouteEngine atomic.Pointer[internalai.Engine]
+	// Long jobs appear as machine activity (Planner's FYI lane). Publishing is
+	// best effort and never blocks or fails a job.
+	jobActivity := jobactivity.NewReporter(machineactivity.NewPublisher(jobCtx, jobactivity.Source))
 	jobManager := internaljobs.New(db, internaljobs.Config{
 		Runner: dispatcher.Run,
 		Admit:  dispatcher.Admit,
@@ -293,6 +302,7 @@ func main() {
 		Clock:          schedule.System(),
 		CPUWorkers:     runtimeCfg.CPUWorkers,
 		NetworkWorkers: runtimeCfg.NetworkWorkers,
+		OnChange:       jobActivity.Observe,
 		OnComplete: func(job internaljobs.Job) {
 			sample, trace := jobSampleAndTrace(job)
 			if err := measureRec.Record(jobCtx, sample); err != nil {

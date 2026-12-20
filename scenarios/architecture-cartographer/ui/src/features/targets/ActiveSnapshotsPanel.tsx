@@ -3,9 +3,9 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { GraphSnapshot } from "@vrooli/proto-types/architecture-cartographer/v1/graph/graph_pb";
 
 import { ApiError } from "../../api/client";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";

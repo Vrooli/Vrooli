@@ -65,8 +65,8 @@ export function SplitPane({
     >
       <div
         data-testid={selectors.shared.splitPane.primary}
-        className="min-h-0 min-w-0 overflow-auto"
-        style={{ flexBasis: `${percent}%`, flexGrow: 0, flexShrink: 0 }}
+        className="min-h-0 min-w-0 grow-0 shrink-0 overflow-auto"
+        style={{ flexBasis: `${percent}%` }}
       >
         {primary}
       </div>

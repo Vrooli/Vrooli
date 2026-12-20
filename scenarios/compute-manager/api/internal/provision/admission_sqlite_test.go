@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"compute-manager/internal/instance"
 	"compute-manager/internal/intent"
 	"compute-manager/internal/meter"
 	"compute-manager/internal/provider"
@@ -90,9 +91,12 @@ func (p *sqliteAdmissionProvider) Destroy(ctx context.Context, id string) error 
 
 type sqliteAdmissionCredits struct{ calls int }
 
-func (c *sqliteAdmissionCredits) ReserveCredits(_ context.Context, _, _ string, _ float64, _ time.Duration) (meter.Reservation, error) {
+func (c *sqliteAdmissionCredits) ReserveComputeMinutes(_ context.Context, _, _ string, _ int64, _ time.Duration) (meter.Reservation, error) {
 	c.calls++
-	return meter.Reservation{ID: fmt.Sprintf("fixture-reservation-%d", c.calls)}, nil
+	return meter.Reservation{ID: fmt.Sprintf("fixture-reservation-%d", c.calls), ExpiresAt: time.Now().UTC().Add(time.Hour)}, nil
+}
+func (*sqliteAdmissionCredits) RefreshReservation(context.Context, string, meter.Reservation, int64, time.Duration) (meter.Reservation, error) {
+	panic("unexpected refresh")
 }
 func (*sqliteAdmissionCredits) ReleaseReservation(context.Context, string) error { return nil }
 func (*sqliteAdmissionCredits) FinalizeReservation(context.Context, string, float64) error {
@@ -129,7 +133,7 @@ func newSQLiteAdmissionService(t *testing.T) (*sql.DB, Service, *sqliteAdmission
 	fake := &provider.Fake{Now: func() time.Time { return now }}
 	selected := &sqliteAdmissionProvider{fake: fake, db: db}
 	credits := &sqliteAdmissionCredits{}
-	svc := Service{
+	svc := Service{Bootstrap: fixtureBootstrap, PurchaseCheck: fixtureProviderReady,
 		Intents:  intent.Service{Store: intent.SQLStore{DB: db}, Provider: selected, Now: func() time.Time { return now }},
 		Meter:    meter.Service{Credits: credits},
 		Prices:   prices,
@@ -278,8 +282,27 @@ func TestSQLiteCeilingCoversHeldMinutesUntilSettlement(t *testing.T) {
 	if !errors.As(err, &limit) || limit.Used != 50 || refused.State != intent.StateRefused || p.createCalls != 1 || svc.Meter.Credits.(*sqliteAdmissionCredits).calls != 1 {
 		t.Fatalf("existing reservation bypassed: state=%s provider calls=%d err=%v", refused.State, p.createCalls, err)
 	}
-	if err := svc.FinalizeReservation(ctx, first.ReservationID, 30); err != nil {
+	if err := svc.FinalizeReservation(ctx, first.ReservationID, 30); err == nil {
+		t.Fatal("active rental settled before confirmed provider release")
+	}
+	item := instance.Record{ID: first.InstanceID, Provider: "hetzner", ProviderInstanceID: first.InstanceID, Tenant: "owner", ReservationID: first.ReservationID, CreatedAt: now, ExpiresAt: now.Add(50 * time.Minute), DestroyedAt: now.Add(30 * time.Minute), State: "destroyed"}
+	if err := (instance.Repository{DB: db}).Save(ctx, item); err != nil {
 		t.Fatal(err)
+	}
+	if err := svc.FinalizeReservation(ctx, first.ReservationID, 51); err == nil {
+		t.Fatal("unauthorized overrun settled")
+	}
+	for range 2 {
+		if err := svc.FinalizeReservation(ctx, first.ReservationID, 30); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := svc.FinalizeReservation(ctx, first.ReservationID, 29); err == nil {
+		t.Fatal("settlement replay changed the amount")
+	}
+	var used, count int
+	if err := db.QueryRow("SELECT COUNT(*),SUM(quantity) FROM usage_records").Scan(&count, &used); err != nil || count != 1 || used != 30 {
+		t.Fatalf("receipt count=%d used=%d err=%v", count, used, err)
 	}
 	if _, err := create("after-settlement", 60); err != nil {
 		t.Fatal(err)
@@ -310,9 +333,9 @@ type delayedReservation struct {
 	releases int
 }
 
-func (c *delayedReservation) ReserveCredits(ctx context.Context, user, key string, amount float64, window time.Duration) (meter.Reservation, error) {
+func (c *delayedReservation) ReserveComputeMinutes(ctx context.Context, user, key string, amount int64, window time.Duration) (meter.Reservation, error) {
 	c.advance()
-	return c.sqliteAdmissionCredits.ReserveCredits(ctx, user, key, amount, window)
+	return c.sqliteAdmissionCredits.ReserveComputeMinutes(ctx, user, key, amount, window)
 }
 
 func (c *delayedReservation) ReleaseReservation(context.Context, string) error {
@@ -378,6 +401,121 @@ func TestReviewedQuoteExpiresDuringReservation(t *testing.T) {
 			}
 			if used, err := meter.CeilingUsage(ctx, db, "alice", now); err != nil || used != 0 {
 				t.Fatalf("remaining hold %d %v", used, err)
+			}
+		})
+	}
+}
+
+func TestSQLiteAdmissionRecoversAtomicReservationAfterProviderCommit(t *testing.T) {
+	db, svc, cloud, _ := newSQLiteAdmissionService(t)
+	ctx := t.Context()
+	if _, err := db.Exec(`CREATE TRIGGER refuse_link BEFORE UPDATE OF instance_id ON reservations BEGIN SELECT RAISE(ABORT,'fixture link interrupted'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	request := intent.Request{IdempotencyKey: "atomic-link", RequestedBy: "owner", Provider: "hetzner", Spec: provider.Spec{Region: "nbg1", Size: "cx23", Image: "ubuntu-24.04"}}
+	record, created, err := svc.Create(ctx, request, 60)
+	if err == nil || !strings.Contains(err.Error(), "fixture link interrupted") || created.ID == "" || cloud.createCalls != 1 || record.State != intent.StateOpen {
+		t.Fatalf("lost write did not preserve open intent: %+v %v", record, err)
+	}
+	check := func(state, target string) {
+		t.Helper()
+		var actual, intentID, holdID string
+		if err := db.QueryRow(`SELECT i.state,i.instance_id,r.instance_id FROM instance_intents i JOIN reservations r ON r.intent_id=i.id AND r.id=i.reservation_id AND r.state='held' WHERE i.id=?`, record.ID).Scan(&actual, &intentID, &holdID); err != nil || actual != state || intentID != target || holdID != target {
+			t.Fatalf("intent=%q target=%q hold=%q err=%v", actual, intentID, holdID, err)
+		}
+	}
+	check("open", "")
+	if _, err := db.Exec("DROP TRIGGER refuse_link"); err != nil {
+		t.Fatal(err)
+	}
+	duplicate := created
+	duplicate.ID = "different-target"
+	cloud.fake.Instances[duplicate.ID] = duplicate
+	if _, err := svc.Intents.RecoverOpen(ctx); err == nil {
+		t.Fatal("ambiguous target accepted")
+	}
+	check("open", "")
+	delete(cloud.fake.Instances, duplicate.ID)
+	if items, err := svc.Intents.RecoverOpen(ctx); err != nil || len(items) != 1 {
+		t.Fatalf("recover: %v %v", items, err)
+	}
+	check("fulfilled", created.ID)
+	if items, err := svc.Intents.RecoverOpen(ctx); err != nil || len(items) != 0 || cloud.createCalls != 1 || svc.Meter.Credits.(*sqliteAdmissionCredits).calls != 1 {
+		t.Fatalf("recovery repeated admission: %v %v", items, err)
+	}
+}
+
+func TestRentalRefusalsBeforeAllocation(t *testing.T) {
+	for _, tc := range []string{"effect disabled", "readiness unavailable", "key error", "empty script", "lease extended", "pricing changed during hold", "readiness lost during hold"} {
+		t.Run(tc, func(t *testing.T) {
+			db, svc, providerFixture, now := newSQLiteAdmissionService(t)
+			req := intent.Request{RequestedBy: "owner", IdempotencyKey: "bounded-rental", Provider: "hetzner", Spec: provider.Spec{Region: "nbg1", Size: "cx23", Image: "ubuntu-24.04"}}
+			boots := 0
+			svc.Bootstrap = func(_ context.Context, deadline time.Time) (string, error) {
+				boots++
+				if !deadline.Equal(now.Add(time.Hour)) {
+					t.Fatal("bootstrap has a different deadline")
+				}
+				switch tc {
+				case "key error":
+					return "unsafe field", errors.New("simulated private Bridge diagnostics")
+				case "empty script":
+					return "", nil
+				}
+				return "#!/bin/sh\nexit 0\n", nil
+			}
+			credits := &delayedReservation{advance: func() {}}
+			svc.Meter.Credits = credits
+			ready := true
+			svc.PurchaseCheck = func(context.Context, string, string, string) (bool, error) { return ready, nil }
+			switch tc {
+			case "effect disabled":
+				svc.Effects = nil
+			case "readiness unavailable":
+				svc.PurchaseCheck = nil
+			case "lease extended":
+				req.Spec.Tags = map[string]string{"vrooli-expiry": now.Add(time.Hour + time.Second).Format(time.RFC3339Nano)}
+			case "pricing changed during hold":
+				credits.advance = func() {
+					facts := svc.Prices.(sqliteFixtureCatalogue).facts
+					price := facts["cx23"]
+					price.ServerMinor--
+					facts["cx23"] = price
+				}
+			case "readiness lost during hold":
+				credits.advance = func() { ready = false }
+			}
+			_, _, err := svc.Create(t.Context(), req, 60)
+			if err == nil || providerFixture.createCalls != 0 || strings.Contains(err.Error(), "private Bridge") {
+				t.Fatalf("unsafe purchase or diagnostics: %v", err)
+			}
+			if tc == "lease extended" || tc == "readiness unavailable" || tc == "effect disabled" {
+				if boots != 0 {
+					t.Fatal("bootstrap called before admission")
+				}
+			} else if boots != 1 {
+				t.Fatal("bootstrap was skipped or repeated")
+			}
+			holds := 0
+			if strings.Contains(tc, "during hold") {
+				holds = 1
+			}
+			if credits.calls != holds || credits.releases != holds {
+				t.Fatalf("holds %d released %d", credits.calls, credits.releases)
+			}
+			if tc != "lease extended" {
+				receipt, err := svc.GetSpendReceipt(t.Context(), req.IdempotencyKey)
+				if err != nil || receipt.RequestState != "refused" || strings.Contains(receipt.QuoteReason, "private Bridge") {
+					t.Fatalf("missing safe refusal %v", err)
+				}
+				_, _, _ = svc.Create(t.Context(), req, 60)
+				if boots > 1 || providerFixture.createCalls != 0 {
+					t.Fatal("retry repeated bootstrap or provider side effects")
+				}
+			}
+			var held int
+			if err := db.QueryRow("SELECT COUNT(*) FROM reservations WHERE state='held'").Scan(&held); err != nil || held != 0 {
+				t.Fatal("refused rental kept the quota")
 			}
 		})
 	}

@@ -313,11 +313,16 @@ func TestPurchaseEnabledRequiresFreshAccountOfferAndPaymentEvidence(t *testing.T
 	now := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	repo := NewRepository(db)
 	completeConsoleSteps(t, repo, *item, now)
-	if err := repo.PutEvidence(context.Background(), item.ID, Evidence{ID: "probe:servers", State: AccountUsable, Verified: true, Detail: "fixture list success", CheckedAt: now}); err != nil {
-		t.Fatal(err)
+	for _, probe := range item.Probes {
+		if err := repo.PutEvidence(context.Background(), item.ID, Evidence{ID: "probe:" + probe.ID, State: probeState(probe.ID), Verified: true, Detail: "fixture read success", CheckedAt: now}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	fact := provider.PriceFact{Provider: item.ID, OfferID: "cx23", Region: "nbg1", Size: "cx23", Currency: "USD", ServerMinor: 649, IPv4Minor: 60, TaxBasis: "pre-tax", SourceURL: "https://api.hetzner.cloud/v1/pricing", SourceVersion: "fixture-version", ObservedAt: now, ExpiresAt: now.Add(5 * time.Minute)}
 	if err := repo.PutPrice(context.Background(), fact); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.PutEvidence(context.Background(), item.ID, Evidence{ID: "price:" + fact.Region + ":" + fact.Size, State: OfferAvailable, Verified: true, CheckedAt: now, SourceURL: fact.SourceURL, SourceVersion: fact.SourceVersion}); err != nil {
 		t.Fatal(err)
 	}
 	svc := &service{
@@ -399,5 +404,27 @@ func TestProviderOfferCapacity(t *testing.T) {
 			}
 			t.Fatalf("missing offer %s", tc.id)
 		})
+	}
+}
+
+func TestProviderWorkloadDescribesOnlyVerificationCandidate(t *testing.T) {
+	count := 0
+	for _, item := range Catalogue() {
+		for _, offer := range providerProto(item).Offers {
+			if len(offer.Workloads) == 0 {
+				continue
+			}
+			count++
+			if item.ID != "hetzner" || offer.Id != "cx23" || len(offer.Workloads) != 1 {
+				t.Fatalf("unsupported service candidate %s/%s", item.ID, offer.Id)
+			}
+			w := offer.Workloads[0]
+			if w.Scenario != "device-control" || w.OfferId != "website-verification" || w.BrowserSlots != 1 || w.ExecutionSeconds != 45 || w.LeaseSeconds != 3600 || w.DrainSeconds != 120 || w.CpuMillis != 2000 || w.MemoryMib != 3072 || w.ComputeManagerReviewPath != "/request#job?cpuMillis=2000&memoryMib=3072&minutes=60" {
+				t.Fatalf("unexpected capacity brief %v", w)
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("workload candidates %d", count)
 	}
 }

@@ -197,6 +197,14 @@ completion on the API and CLI side; its UI predates the library shell.
 
 Use Request in Compute Manager or `compute-manager instance preview` to check monthly provider terms before any paid action. Save the original key for `instance spend-receipt`. See [provider review and recovery](docs/operations/RUNBOOK.md#review-a-provider-purchase).
 
+## Prepare a website verification host
+
+[Compare a candidate and rehearse the private handoff](docs/operations/RUNBOOK.md#compare-a-website-verification-worker)
+without a provider account. For an existing rental, the original operator
+can inspect the approved lease and live Bridge membership from Scenario to
+Cloud's dashboard under **Website verification host**. A successful review
+allows deployment planning only.
+
 ## Read linked rental terms
 
 Run `compute-manager instance fleet-rentals` with a verified human session to see approved monthly estimates for running machines linked through Bridge. The RPC is `InstanceService.ListFleetRentals`. It returns the current node ID and enrollment generation with each estimate. Match both before displaying it on a machine. The response excludes addresses, credentials, tenant IDs and spend keys.

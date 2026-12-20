@@ -31,7 +31,7 @@ type CollectionLayoutObservation struct {
 	ResultsOccluded        *bool    `json:"resultsOccluded,omitempty"`
 }
 
-// CaptureTiming is the timing reported by Browser Automation Studio for one
+// CaptureTiming is the timing reported by Device Control for one
 // target capture. It deliberately excludes artifact data so historical timing
 // records remain small and queryable.
 type CaptureTiming struct {

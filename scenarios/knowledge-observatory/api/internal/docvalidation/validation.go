@@ -178,6 +178,26 @@ func IsRetainedEvidenceArtifact(scenarioRelativePath string) bool {
 	return false
 }
 
+// A documentation manifest can validate itself. Its list of forbidden
+// placeholders describes the checks, so exclude just those declarations
+// while retaining titles, descriptions, paths and other authored fields.
+func manifestContent(data []byte) string {
+	var manifest doccontract.Manifest
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return string(data)
+	}
+	for _, section := range manifest.Sections {
+		for i := range section.Documents {
+			section.Documents[i].Validation.ForbiddenPlaceholders = nil
+		}
+	}
+	content, err := json.Marshal(manifest)
+	if err != nil {
+		return string(data)
+	}
+	return string(content)
+}
+
 func validateContent(scenarioPath string, doc doccontract.Document) []DocContentIssue {
 	abs := filepath.Join(scenarioPath, filepath.FromSlash(doc.ScenarioPath))
 	data, err := os.ReadFile(abs)
@@ -191,8 +211,12 @@ func validateContent(scenarioPath string, doc doccontract.Document) []DocContent
 			issues = append(issues, DocContentIssue{Path: doc.ScenarioPath, DocType: doc.DocType, Severity: "warning", Message: "missing heading: " + heading})
 		}
 	}
+	subject := content
+	if doc.DocType == "manifest" && len(doc.Validation.ForbiddenPlaceholders) > 0 {
+		subject = manifestContent(data)
+	}
 	for _, placeholder := range doc.Validation.ForbiddenPlaceholders {
-		if placeholder != "" && strings.Contains(content, placeholder) {
+		if placeholder != "" && strings.Contains(subject, placeholder) {
 			issues = append(issues, DocContentIssue{Path: doc.ScenarioPath, DocType: doc.DocType, Severity: "warning", Message: "contains forbidden placeholder: " + placeholder})
 		}
 	}

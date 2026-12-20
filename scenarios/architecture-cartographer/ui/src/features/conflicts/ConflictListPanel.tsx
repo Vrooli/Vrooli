@@ -5,11 +5,11 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { encodeScenarioPath } from "../../hooks/useScenarioPath";
 import { DataTable, type DataTableColumn } from "../../components/DataTable";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
 import { SeverityBadge } from "../../components/SeverityBadge";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import {
   useDetectConflicts,
   useListConflicts,

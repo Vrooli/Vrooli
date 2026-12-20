@@ -200,8 +200,13 @@ func (s *Store) recordAudit(ctx context.Context, entityType, entityID, actor, re
 	return err
 }
 
-func (s *Store) loadAudit(ctx context.Context, entityID string) ([]*sharedpb.AuditEntry, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,entity_type,entity_id,actor,reason,prior_value,created_at FROM ledger_audit WHERE entity_id=? ORDER BY created_at,id`, entityID)
+type postingReader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func loadAudit(ctx context.Context, db postingReader, entityID string) ([]*sharedpb.AuditEntry, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id,entity_type,entity_id,actor,reason,prior_value,created_at FROM ledger_audit WHERE entity_id=? ORDER BY created_at,id`, entityID)
 	if err != nil {
 		return nil, err
 	}
@@ -335,126 +340,17 @@ func (s *Store) ListAccounts(ctx context.Context, bookID string) ([]*ledgerpb.Ac
 	return out, rows.Err()
 }
 
-func (s *Store) Ingest(ctx context.Context, e *sharedpb.MoneyEvent, actor string) (*sharedpb.Posting, bool, error) {
-	if err := requireActor(actor); err != nil {
-		return nil, false, err
-	}
-	if e == nil {
-		return nil, false, errors.New("money event is required")
-	}
-	if e.AdapterId == TreasuryAdapterID {
-		return nil, false, errors.New("Treasury token events require authenticated receipt acceptance")
-	}
-	if e.Basis == sharedpb.Basis_BASIS_UNSPECIFIED || e.Basis == sharedpb.Basis_BASIS_PROJECTED {
-		return nil, false, errors.New("basis must be authoritative, derived, or operator-asserted")
-	}
-	if e.FetchedAt == nil {
-		e.FetchedAt = timestamppb.New(s.now())
-	}
-	if e.OccurredAt == nil {
-		return nil, false, errors.New("occurred_at is required")
-	}
-	if strings.TrimSpace(e.ExternalId) == "" || strings.TrimSpace(e.AdapterId) == "" || strings.TrimSpace(e.AccountId) == "" || strings.TrimSpace(e.BookId) == "" {
-		return nil, false, errors.New("external_id, adapter_id, account_id, and book_id are required")
-	}
-	if len(e.Currency) != 3 {
-		return nil, false, errors.New("currency must be three letters")
-	}
-	var accountBook, accountCurrency string
-	if err := s.db.QueryRowContext(ctx, `SELECT book_id,(SELECT currency FROM books WHERE id=accounts.book_id) FROM accounts WHERE id=?`, e.AccountId).Scan(&accountBook, &accountCurrency); err != nil {
-		return nil, false, fmt.Errorf("account %q not found: %w", e.AccountId, err)
-	}
-	if accountBook != e.BookId {
-		return nil, false, errors.New("account belongs to a different book")
-	}
-	if !strings.EqualFold(e.Currency, accountCurrency) {
-		return nil, false, fmt.Errorf("event currency %q does not match book currency %q", e.Currency, accountCurrency)
-	}
-	var p sharedpb.Posting
-	var eventID, adapterID, accountID, bookID, currency, occurred, fetched, rev, desc, cat, act, created string
-	var transitionPayload []byte
-	var amount int64
-	var basis int32
-	err := s.db.QueryRowContext(ctx, `SELECT p.id,p.external_id,p.adapter_id,p.account_id,p.book_id,p.amount_minor,p.currency,p.occurred_at,p.fetched_at,p.basis,p.description,p.category,p.reversal_of,p.actor,p.created_at,COALESCE(t.payload,'') FROM postings p LEFT JOIN credit_lot_transitions t ON t.posting_id=p.id WHERE p.adapter_id=? AND p.external_id=?`, e.AdapterId, e.ExternalId).Scan(&p.Id, &eventID, &adapterID, &accountID, &bookID, &amount, &currency, &occurred, &fetched, &basis, &desc, &cat, &rev, &act, &created, &transitionPayload)
-	if err == nil {
-		ot, _ := time.Parse(time.RFC3339Nano, occurred)
-		ft, _ := time.Parse(time.RFC3339Nano, fetched)
-		p.Event = &sharedpb.MoneyEvent{Id: p.Id, ExternalId: eventID, AdapterId: adapterID, AccountId: accountID, BookId: bookID, AmountMinor: amount, Currency: currency, OccurredAt: timestamppb.New(ot), FetchedAt: timestamppb.New(ft), Basis: sharedpb.Basis(basis), Description: desc, Category: cat}
-		if len(transitionPayload) > 0 {
-			transition := &sharedpb.CreditLotTransition{}
-			if err := proto.Unmarshal(transitionPayload, transition); err != nil {
-				return nil, false, fmt.Errorf("decode accepted credit-lot transition: %w", err)
-			}
-			p.Event.CreditLotTransition = transition
-		}
-		p.ReversalOf, p.Actor = rev, act
-		if !sameIngestPayload(p.Event, e) {
-			return nil, false, ErrExternalIDPayloadConflict
-		}
-		p.Audit, err = s.loadAudit(ctx, p.Id)
-		return &p, true, err
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return nil, false, err
-	}
-	p.Id = uuid.NewString()
-	e.Id = p.Id
-	created = s.now().UTC().Format(time.RFC3339Nano)
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, false, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	inserted, err := s.appendMoneyEvent(ctx, tx, e, actor, "", created)
-	if err != nil {
-		return nil, false, err
-	}
-	duplicate := !inserted
-	if duplicate {
-		if err = tx.QueryRowContext(ctx, `SELECT id FROM postings WHERE adapter_id=? AND external_id=?`, e.AdapterId, e.ExternalId).Scan(&p.Id); err != nil {
-			return nil, false, err
-		}
-	}
-	if err = tx.Commit(); err != nil {
-		return nil, false, err
-	}
-	accepted, err := s.GetPosting(ctx, p.Id)
-	if err != nil {
-		return nil, duplicate, err
-	}
-	if duplicate && !sameIngestPayload(accepted.Event, e) {
-		return nil, false, ErrExternalIDPayloadConflict
-	}
-	return accepted, duplicate, err
-}
-
-// sameIngestPayload distinguishes a true replay from reuse of an idempotency
-// key for changed accounting facts. FetchedAt and Id are observation/generated
-// metadata; the durable source and accounting fields must remain stable.
-func sameIngestPayload(accepted, incoming *sharedpb.MoneyEvent) bool {
-	if accepted == nil || incoming == nil || accepted.OccurredAt == nil || incoming.OccurredAt == nil {
-		return false
-	}
-	return accepted.ExternalId == incoming.ExternalId &&
-		accepted.AdapterId == incoming.AdapterId &&
-		accepted.AccountId == incoming.AccountId &&
-		accepted.BookId == incoming.BookId &&
-		accepted.AmountMinor == incoming.AmountMinor &&
-		strings.EqualFold(accepted.Currency, incoming.Currency) &&
-		accepted.OccurredAt.AsTime().Equal(incoming.OccurredAt.AsTime()) &&
-		accepted.Basis == incoming.Basis &&
-		accepted.Description == incoming.Description &&
-		accepted.Category == incoming.Category &&
-		proto.Equal(accepted.CreditLotTransition, incoming.CreditLotTransition)
-}
-
 func (s *Store) GetPosting(ctx context.Context, id string) (*sharedpb.Posting, error) {
+	return readPosting(ctx, s.db, id)
+}
+
+func readPosting(ctx context.Context, db postingReader, id string) (*sharedpb.Posting, error) {
 	var p sharedpb.Posting
 	var external, adapter, account, book, currency, occurred, fetched, rev, desc, cat, actor string
 	var transitionPayload []byte
 	var amount int64
 	var basis int32
-	if err := s.db.QueryRowContext(ctx, `SELECT p.id,p.external_id,p.adapter_id,p.account_id,p.book_id,p.amount_minor,p.currency,p.occurred_at,p.fetched_at,p.basis,p.description,p.category,p.reversal_of,p.actor,COALESCE((SELECT id FROM crypto_receipts WHERE posting_id=p.id),''),COALESCE(t.payload,'') FROM postings p LEFT JOIN credit_lot_transitions t ON t.posting_id=p.id WHERE p.id=?`, id).Scan(&p.Id, &external, &adapter, &account, &book, &amount, &currency, &occurred, &fetched, &basis, &desc, &cat, &rev, &actor, &p.CryptoReceiptId, &transitionPayload); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT p.id,p.external_id,p.adapter_id,p.account_id,p.book_id,p.amount_minor,p.currency,p.occurred_at,p.fetched_at,p.basis,p.description,p.category,p.reversal_of,p.actor,COALESCE((SELECT id FROM crypto_receipts WHERE posting_id=p.id),''),COALESCE(t.payload,'') FROM postings p LEFT JOIN credit_lot_transitions t ON t.posting_id=p.id WHERE p.id=?`, id).Scan(&p.Id, &external, &adapter, &account, &book, &amount, &currency, &occurred, &fetched, &basis, &desc, &cat, &rev, &actor, &p.CryptoReceiptId, &transitionPayload); err != nil {
 		return nil, fmt.Errorf("posting %q not found: %w", id, err)
 	}
 	ot, err := time.Parse(time.RFC3339Nano, occurred)
@@ -474,7 +370,7 @@ func (s *Store) GetPosting(ctx context.Context, id string) (*sharedpb.Posting, e
 		p.Event.CreditLotTransition = transition
 	}
 	p.ReversalOf, p.Actor = rev, actor
-	p.Audit, err = s.loadAudit(ctx, id)
+	p.Audit, err = loadAudit(ctx, db, id)
 	return &p, err
 }
 
@@ -550,7 +446,7 @@ func (s *Store) ListPostings(ctx context.Context, accountID, bookID, from, to st
 		return nil, err
 	}
 	for _, posting := range out {
-		posting.Audit, err = s.loadAudit(ctx, posting.Id)
+		posting.Audit, err = loadAudit(ctx, s.db, posting.Id)
 		if err != nil {
 			return nil, err
 		}
@@ -668,7 +564,7 @@ func (s *Store) Transfer(ctx context.Context, fromAccount, toAccount string, amo
 		return nil, err
 	}
 	for _, posting := range posts {
-		posting.Audit, err = s.loadAudit(ctx, posting.Id)
+		posting.Audit, err = loadAudit(ctx, s.db, posting.Id)
 		if err != nil {
 			return nil, err
 		}

@@ -206,7 +206,7 @@ flowchart TD
     PAUSE -->|"no"| EX{"executor for<br/>platform × action"}
 
     EX -->|"manual"| M["checklist item<br/>operator completes"]
-    EX -->|"browser (P1)"| B["BAS workflow<br/>+ session profile"]
+    EX -->|"browser (P1)"| B["browser workflow<br/>+ session profile"]
     EX -->|"api (P2)"| A["platform API"]
 
     M --> REC["action record<br/>identical shape"]

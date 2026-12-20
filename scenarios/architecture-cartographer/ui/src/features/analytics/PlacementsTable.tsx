@@ -2,9 +2,9 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { DataTable, type DataTableColumn } from "../../components/DataTable";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
 import { usePlacements } from "./controllers/useAnalyticsController";
 import type { Placement } from "@vrooli/proto-types/architecture-cartographer/v1/analytics/analytics_pb";
 

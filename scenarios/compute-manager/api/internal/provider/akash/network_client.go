@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 
 	akashclient "compute-manager/internal/provider/akash/client"
@@ -26,13 +25,13 @@ func TargetReferenceForLease(ref akashclient.LeaseReference) string {
 // accepted by the typed sandbox client because they omit owner and sequence.
 func ParseTargetReference(raw string) (akashclient.LeaseReference, error) {
 	var ref akashclient.LeaseReference
-	encoded := strings.TrimPrefix(strings.TrimSpace(raw), "akashref:")
-	if encoded == strings.TrimSpace(raw) || encoded == "" {
-		return ref, fmt.Errorf("%q is not a complete typed Akash lease reference", raw)
+	encoded := strings.TrimPrefix(raw, "akashref:")
+	if encoded == raw || encoded == "" || len(raw) > 4096 {
+		return ref, errors.New("incomplete typed Akash lease reference")
 	}
 	data, err := base64.RawURLEncoding.DecodeString(encoded)
-	if err != nil || json.Unmarshal(data, &ref) != nil {
-		return akashclient.LeaseReference{}, fmt.Errorf("%q is not a valid typed Akash lease reference", raw)
+	if err != nil || json.Unmarshal(data, &ref) != nil || TargetReferenceForLease(ref) != raw {
+		return akashclient.LeaseReference{}, errors.New("invalid typed Akash lease reference")
 	}
 	if ref.Network != akashclient.NetworkSandbox2 || strings.TrimSpace(ref.ChainID) == "" || strings.TrimSpace(ref.IntentID) == "" {
 		return akashclient.LeaseReference{}, errors.New("Akash target reference requires sandbox-2, exact chain ID and persisted Compute Manager intent")

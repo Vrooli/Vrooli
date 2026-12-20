@@ -2,10 +2,10 @@ const SERVICE_PATH = '/browser_automation_studio.v1.agentaccess.BrowserSessionSe
 const SETTINGS_URL = 'http://127.0.0.1:24993/settings';
 
 function safeAPIBase(raw) {
-  if (!raw?.trim()) throw new Error('BAS_BROWSER_API_URL is required from the Agent Manager run context');
+  if (!raw?.trim()) throw new Error('DEVICE_CONTROL_API_BASE_URL is required from the Agent Manager run context');
   const base = new URL(raw);
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash || !['', '/'].includes(base.pathname)) {
-    throw new Error('BAS_BROWSER_API_URL must be an HTTP(S) API origin without credentials or a path');
+    throw new Error('DEVICE_CONTROL_API_BASE_URL must be an HTTP(S) API origin without credentials or a path');
   }
   return base.origin;
 }
@@ -72,7 +72,7 @@ export function createBASBrowserClient({ apiURL, identityToken, grantReceipt, fe
 
 export function createBASBrowserClientFromEnv(options = {}) {
   return createBASBrowserClient({
-    apiURL: process.env.BAS_BROWSER_API_URL,
+    apiURL: process.env.DEVICE_CONTROL_API_BASE_URL,
     identityToken: process.env.VROOLI_AGENT_IDENTITY_TOKEN,
     grantReceipt: process.env.VROOLI_BROWSER_GRANT_RECEIPT,
     ...options,

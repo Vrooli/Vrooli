@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/vrooli/api-core/browsercapture"
 )
 
 type fakePixelsClient struct {
@@ -18,9 +20,9 @@ type fakePixelsClient struct {
 	cancel          context.CancelFunc
 }
 
-func (f *fakePixelsClient) CaptureScenarioPixels(ctx context.Context, scenario, route string, width, height int) ([]byte, error) {
+func (f *fakePixelsClient) ScenarioPixels(ctx context.Context, request browsercapture.ScenarioRequest) ([]byte, error) {
 	f.ctx = ctx
-	f.scenario, f.route, f.width, f.height = scenario, route, width, height
+	f.scenario, f.route, f.width, f.height = request.Scenario, request.Route, request.Width, request.Height
 	if f.cancel != nil {
 		f.cancel()
 		return nil, ctx.Err()
@@ -28,7 +30,7 @@ func (f *fakePixelsClient) CaptureScenarioPixels(ctx context.Context, scenario, 
 	return f.pixels, f.err
 }
 
-func TestCapturePNGWithBASUsesVersionedViewportPixels(t *testing.T) {
+func TestCapturePNGWithDeviceControlUsesVersionedViewportPixels(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 	outputDir := t.TempDir()
@@ -43,9 +45,9 @@ func TestCapturePNGWithBASUsesVersionedViewportPixels(t *testing.T) {
 	wantPNG := []byte("\x89PNG\r\n\x1a\nfake-bytes")
 	fake := &fakePixelsClient{pixels: wantPNG}
 	renderer := NewChartRenderer(outputDir)
-	renderer.resolveCapture = func(context.Context) (captureClient, error) { return fake, nil }
+	renderer.capture = fake
 	outputPath := filepath.Join(chartSub, "chart_123.png")
-	if err := renderer.capturePNGWithBAS(context.Background(), outputPath, htmlPath, ChartGenerationProcessorRequest{Width: 640, Height: 480}); err != nil {
+	if err := renderer.capturePNG(context.Background(), outputPath, htmlPath, ChartGenerationProcessorRequest{Width: 640, Height: 480}); err != nil {
 		t.Fatalf("capture: %v", err)
 	}
 	if fake.scenario != chartScenarioSlug || fake.route != renderedURLPrefix+"chart_123_output/chart_123.html" || fake.width != 640 || fake.height != 480 {
@@ -60,7 +62,7 @@ func TestCapturePNGWithBASUsesVersionedViewportPixels(t *testing.T) {
 	}
 }
 
-func TestCapturePNGWithBASFailsWithoutVerifiedPixels(t *testing.T) {
+func TestCapturePNGWithDeviceControlFailsWithoutVerifiedPixels(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 	outputDir := t.TempDir()
@@ -69,15 +71,13 @@ func TestCapturePNGWithBASFailsWithoutVerifiedPixels(t *testing.T) {
 		t.Fatal(err)
 	}
 	renderer := NewChartRenderer(outputDir)
-	renderer.resolveCapture = func(context.Context) (captureClient, error) {
-		return &fakePixelsClient{err: errors.New("bundle unavailable")}, nil
-	}
-	if err := renderer.capturePNGWithBAS(context.Background(), filepath.Join(outputDir, "chart.png"), htmlPath, ChartGenerationProcessorRequest{}); err == nil {
+	renderer.capture = &fakePixelsClient{err: errors.New("bundle unavailable")}
+	if err := renderer.capturePNG(context.Background(), filepath.Join(outputDir, "chart.png"), htmlPath, ChartGenerationProcessorRequest{}); err == nil {
 		t.Fatal("expected bundle failure so caller can use its placeholder fallback")
 	}
 }
 
-func TestRenderChart_CallerCancellationStopsBASCaptureWithoutPlaceholderFallback(t *testing.T) {
+func TestRenderChart_CallerCancellationStopsDeviceControlCaptureWithoutPlaceholderFallback(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 	outputDir := t.TempDir()
@@ -93,19 +93,19 @@ func TestRenderChart_CallerCancellationStopsBASCaptureWithoutPlaceholderFallback
 		t.Fatalf("RenderChart error = %v, want context.Canceled", err)
 	}
 	if fake.ctx == nil || fake.ctx.Value(struct{ key string }{"request"}) != "chart-job" {
-		t.Fatal("BAS capture lost caller context values")
+		t.Fatal("Device Control capture lost caller context values")
 	}
 	if _, err := os.Stat(filepath.Join(outputDir, "cancelled-chart_output", "cancelled-chart.png")); !os.IsNotExist(err) {
-		t.Fatalf("canceled BAS capture wrote placeholder/output; stat err=%v", err)
+		t.Fatalf("canceled Device Control capture wrote placeholder/output; stat err=%v", err)
 	}
 }
 
-func TestRenderChart_BASFailureKeepsBrowserlessPNGFallback(t *testing.T) {
+func TestRenderChart_DeviceControlFailureKeepsBrowserlessPNGFallback(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 	outputDir := t.TempDir()
 	renderer := NewChartRenderer(outputDir)
-	renderer.capture = &fakePixelsClient{err: errors.New("BAS unavailable")}
+	renderer.capture = &fakePixelsClient{err: errors.New("Device Control unavailable")}
 	files, err := renderer.RenderChart(context.Background(), "fallback-chart", ChartGenerationProcessorRequest{
 		ChartType: "bar", Data: generateTestChartData("bar", 5), ExportFormats: []string{"png"}, Width: 320, Height: 240,
 	})

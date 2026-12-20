@@ -127,7 +127,7 @@ cat > /tmp/requirements_context_channel-manager.md <<'EOF'
 Validation approach:
 - Unit:
 - Integration:
-- Business / BAS:
+- Business / Device Control:
 - Performance:
 
 Technical constraints:

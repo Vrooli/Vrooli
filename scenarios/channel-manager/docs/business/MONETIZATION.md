@@ -13,7 +13,7 @@ Use this document to answer:
 - What packaging or pricing hypothesis exists?
 - What validation signal would justify more investment?
 
-## Verdict — internal capability, with a real indirect revenue line through BAS
+## Verdict — internal capability, with a real indirect revenue line through Device Control
 
 `content-desk` and `asset-studio` both landed on "direct-product candidate, not
 committed," with revenue running indirectly through ai-gateway inference
@@ -26,7 +26,7 @@ deliberately excluded (D-009), window optimization (`CHANMGR-P2-003`) is statist
 rather than a model call. But it checked the wrong dependency. **The executor is
 metered.**
 
-`browser-automation-studio` charges AI credits per AI-assisted operation — its
+`device-control` charges AI credits per AI-assisted operation — its
 `ai_request_log` records `request_type` (`workflow_generate`, `element_analyze`),
 model, and token counts — through its entitlement service, reported to LPBS with
 idempotency keys. So the metered unit is **AI-assisted browser operation**, not
@@ -36,7 +36,7 @@ workflow execution.
 |---|---|---|
 | `asset-studio` | ai-gateway inference | Image and video generation, proportional to output volume |
 | `content-desk` | ai-gateway inference | Assisted claim extraction at P1; weaker but real |
-| `channel-manager` | **BAS AI-navigation credits** | Browser actions whose selectors break — see the sizing below |
+| `channel-manager` | **Device Control AI-navigation credits** | Browser actions whose selectors break — see the sizing below |
 
 ### Why the driver is larger than it looks
 
@@ -70,7 +70,7 @@ actually require AI navigation is unmeasured, and it is measurable cheaply once
 - SKU/bundle candidate: **Tier 1 bundle app**, alongside `content-desk` and
   `asset-studio` as one marketing workflow. No mapping until the internal loop
   produces published output, same posture as both siblings.
-- Revenue line: **indirect, through BAS AI-navigation credits under a Tier 1
+- Revenue line: **indirect, through Device Control AI-navigation credits under a Tier 1
   subscription.** Contingent on the browser executor landing (`CHANMGR-P1-001`).
 
 ## Positioning — sell the workflow, never the warming
@@ -173,11 +173,11 @@ Per `path:docs/concepts/PAID_FEATURES.md`, the decision is per capability.
 | Capability | Mode | Reason |
 |---|---|---|
 | Identities, warming, queue, signals, manual execution | **free** | No per-use cost. Gating any of it would paywall what a self-hoster already runs, which `PAID_FEATURES.md` prohibits. |
-| Browser execution with AI navigation (`CHANMGR-P1-001`) | **metered** | Charged as BAS AI credits through BAS's own entitlement service and reported to LPBS. This scenario adds **no metering of its own** — it consumes a metered capability that another scenario owns, which is the correct shape. BYOK stays valid: an operator supplying their own key runs the same executor with no credit charge. |
+| Browser execution with AI navigation (`CHANMGR-P1-001`) | **metered** | Charged as Device Control AI credits through Device Control's own entitlement service and reported to LPBS. This scenario adds **no metering of its own** — it consumes a metered capability that another scenario owns, which is the correct shape. BYOK stays valid: an operator supplying their own key runs the same executor with no credit charge. |
 | Deterministic browser execution | **free** | No AI operation, no charge. This is the majority of warming steps until selectors break. |
 | Multi-operator handoff (`CHANMGR-P2-004`) | **gated**, hypothetically | The only plausible tier differentiator inside this scenario. P2 and unscoped. |
 
-The important structural point: **the metering lives in BAS, not here.** This
+The important structural point: **the metering lives in Device Control, not here.** This
 scenario never charges a credit, never checks an entitlement, and never touches
 LPBS. It generates demand for a capability that is already metered, which keeps one
 wallet, one auth path, and one set of safety guarantees — exactly what
@@ -204,7 +204,7 @@ wallet, one auth path, and one set of safety guarantees — exactly what
 - Willingness-to-pay evidence: none direct. The Tier 1 allowance model is inherited,
   not validated here.
 - Cost drivers: gateway token cost for AI navigation is the only variable line, and
-  it accrues to BAS. Local runtime otherwise; credential storage is owned by the
+  it accrues to Device Control. Local runtime otherwise; credential storage is owned by the
   canonical credential authority. The one
   external cost in the design — device fingerprints and residential proxies — sits
   **upstream** and D-006 keeps it outside the boundary deliberately, which also means
@@ -244,7 +244,7 @@ wallet, one auth path, and one set of safety guarantees — exactly what
 
 ## Current Status
 
-`internal-capability, revenue line identified` — indirect through BAS AI-navigation
+`internal-capability, revenue line identified` — indirect through Device Control AI-navigation
 credits under a Tier 1 subscription, contingent on the browser executor landing and
 on the AI-navigation fraction being non-trivial. Two positions are recorded
 deliberately: **Tier 3 hosted execution is ruled out** on technical grounds, and

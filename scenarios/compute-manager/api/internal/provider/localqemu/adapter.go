@@ -43,6 +43,7 @@ type adapterLease struct {
 	capacity *QEMULease
 	instance Instance
 	cancel   context.CancelFunc
+	done     chan struct{}
 }
 
 func (a *Adapter) Name() string { return "local-qemu" }
@@ -52,6 +53,12 @@ func (a *Adapter) Facts() cloudprovider.BillingFacts {
 }
 
 func (a *Adapter) Create(ctx context.Context, spec cloudprovider.Spec) (cloudprovider.Instance, error) {
+	return a.createWithReadiness(ctx, spec, a.QEMU.WaitForSSH)
+}
+
+// A portless qualification guest reports first boot on its private serial
+// device. Both probes use the same admission, process, recovery and release.
+func (a *Adapter) createWithReadiness(ctx context.Context, spec cloudprovider.Spec, ready func(context.Context, Instance) error) (cloudprovider.Instance, error) {
 	if err := a.requireReady(); err != nil {
 		return cloudprovider.Instance{}, err
 	}
@@ -83,8 +90,13 @@ func (a *Adapter) Create(ctx context.Context, spec cloudprovider.Spec) (cloudpro
 	} else if !errors.Is(readErr, os.ErrNotExist) {
 		return cloudprovider.Instance{}, readErr
 	}
-	if err := storage.EnsureDirectory(workdir, 0o700); err != nil {
-		return cloudprovider.Instance{}, fmt.Errorf("create local-qemu workdir: %w", err)
+	if err := storage.EnsureDirectory(filepath.Dir(workdir), 0o700); err != nil {
+		return cloudprovider.Instance{}, fmt.Errorf("create local-qemu owner directory: %w", err)
+	}
+	// Never clean or release another launch's uncommitted admission on
+	// an overlapping request or a retry after an interrupted cleanup.
+	if err := os.Mkdir(workdir, 0o700); err != nil {
+		return cloudprovider.Instance{}, fmt.Errorf("claim exclusive local-qemu workdir: %w", err)
 	}
 	port := spec.SSHPort
 	if port == 0 {
@@ -103,6 +115,20 @@ func (a *Adapter) Create(ctx context.Context, spec cloudprovider.Spec) (cloudpro
 		profile = ProfileHeadlessLinux
 	}
 	var admitted *QEMULease
+	releaseAdmission := func(cause, stopErr error) error {
+		if stopErr != nil {
+			return errors.Join(cause, stopErr)
+		}
+		if err := emptyOwnedWorkdir(workdir); err != nil {
+			return errors.Join(cause, err)
+		}
+		if admitted != nil {
+			if err := admitted.Release(context.Background()); err != nil {
+				return errors.Join(cause, err)
+			}
+		}
+		return errors.Join(cause, removeEmptyWorkdir(workdir))
+	}
 	if a.RequireCapacity {
 		if a.Admission == nil {
 			return cloudprovider.Instance{}, errors.Join(fmt.Errorf("shared capacity admission is unavailable"), cleanupOwnedWorkdir(workdir))
@@ -116,17 +142,8 @@ func (a *Adapter) Create(ctx context.Context, spec cloudprovider.Spec) (cloudpro
 		}
 		admitted, err = a.Admission.Acquire(ctx, AdmissionRequest{InstanceID: id, Workdir: workdir, Profile: profile, Memory: memory, CPUs: cpus, DiskPeak: virtualBytes + qemuDiskOverhead})
 		if err != nil {
-			return cloudprovider.Instance{}, errors.Join(fmt.Errorf("local-QEMU host admission refused: %w", err), cleanupOwnedWorkdir(workdir))
+			return cloudprovider.Instance{}, releaseAdmission(fmt.Errorf("local-QEMU host admission refused: %w", err), nil)
 		}
-	}
-	releaseAdmission := func(cause, cleanupErr error) error {
-		if admitted == nil {
-			return errors.Join(cause, cleanupErr)
-		}
-		if cleanupErr != nil {
-			return errors.Join(cause, cleanupErr)
-		}
-		return errors.Join(cause, admitted.Release(context.Background()))
 	}
 	if admitted != nil {
 		receipt := admitted.Receipt
@@ -134,13 +151,13 @@ func (a *Adapter) Create(ctx context.Context, spec cloudprovider.Spec) (cloudpro
 			Image: filepath.Join(workdir, instanceDiskName), Workdir: workdir, Address: "127.0.0.1",
 			SSHUser: spec.SSHUser, SSHPort: port, Profile: profile, CreatedAt: a.now(), UpdatedAt: a.now(), Capacity: &receipt}
 		if err := writeLocalInstance(path, provisional); err != nil {
-			return cloudprovider.Instance{}, releaseAdmission(fmt.Errorf("persist local-QEMU admission before provider effects: %w", err), cleanupOwnedWorkdir(workdir))
+			return cloudprovider.Instance{}, releaseAdmission(fmt.Errorf("persist local-QEMU admission before provider effects: %w", err), nil)
 		}
 		a.recordWrite(ctx)
 	}
 	local, err := a.QEMU.Create(ctx, Request{ID: id, Name: id, Image: spec.Image, Workdir: workdir, Memory: memory, CPUs: cpus, Profile: profile, User: spec.SSHUser, AuthorizedKey: spec.SSHAuthorizedKey, SSHPort: port})
 	if err != nil {
-		return cloudprovider.Instance{}, releaseAdmission(err, cleanupOwnedWorkdir(workdir))
+		return cloudprovider.Instance{}, releaseAdmission(err, nil)
 	}
 	a.recordWrite(ctx)
 	local.SSHUser = spec.SSHUser
@@ -152,9 +169,6 @@ func (a *Adapter) Create(ctx context.Context, spec cloudprovider.Spec) (cloudpro
 	local.State, local.PID = StateStarting, 0
 	if err := writeLocalInstance(path, local); err != nil {
 		cleanupErr := a.QEMU.Destroy(context.Background(), local)
-		if cleanupErr == nil {
-			cleanupErr = cleanupOwnedWorkdir(workdir)
-		}
 		return cloudprovider.Instance{}, releaseAdmission(err, cleanupErr)
 	}
 	a.recordWrite(ctx)
@@ -175,25 +189,16 @@ func (a *Adapter) Create(ctx context.Context, spec cloudprovider.Spec) (cloudpro
 	}
 	if err != nil {
 		cleanupErr := a.QEMU.Destroy(context.Background(), local)
-		if cleanupErr == nil {
-			cleanupErr = cleanupOwnedWorkdir(workdir)
-		}
 		return cloudprovider.Instance{}, releaseAdmission(fmt.Errorf("start local-qemu guest: %w", err), cleanupErr)
 	}
 	if err := writeLocalInstance(path, local); err != nil {
 		cleanupErr := a.QEMU.Destroy(context.Background(), local)
-		if cleanupErr == nil {
-			cleanupErr = cleanupOwnedWorkdir(workdir)
-		}
 		return cloudprovider.Instance{}, releaseAdmission(err, cleanupErr)
 	}
 	a.recordWrite(ctx)
-	if err := a.QEMU.WaitForSSH(waitCtx, local); err != nil {
+	if err := ready(waitCtx, local); err != nil {
 		cleanupErr := a.QEMU.Destroy(context.Background(), local)
-		if cleanupErr == nil {
-			cleanupErr = cleanupOwnedWorkdir(workdir)
-		}
-		return cloudprovider.Instance{}, releaseAdmission(fmt.Errorf("wait for local-qemu SSH: %w", err), cleanupErr)
+		return cloudprovider.Instance{}, releaseAdmission(fmt.Errorf("wait for local-qemu readiness: %w", err), cleanupErr)
 	}
 	if admitted != nil {
 		a.keepLease(id, local, admitted)
@@ -264,6 +269,14 @@ func (a *Adapter) List(ctx context.Context) ([]cloudprovider.Instance, error) {
 }
 
 func (a *Adapter) Destroy(ctx context.Context, id string) error {
+	if a.RequireCapacity {
+		a.leaseMu.Lock()
+		owner := a.managerLock != nil
+		a.leaseMu.Unlock()
+		if !owner {
+			return errors.New("cannot destroy a local-QEMU guest without its manager lock")
+		}
+	}
 	root, err := a.dataRoot(ctx)
 	if err != nil {
 		return err
@@ -390,6 +403,9 @@ func readOwnedInstance(root, id, metadata string) (Instance, error) {
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return Instance{}, fmt.Errorf("refusing non-directory or symlink local-qemu workdir for %q", id)
 	}
+	if item.Capacity != nil && !item.Capacity.owns(id, expectedWorkdir) {
+		return Instance{}, fmt.Errorf("refusing mismatched local-QEMU capacity receipt for %q", id)
+	}
 	if item.State == StateRunning && item.PID <= 0 {
 		return Instance{}, fmt.Errorf("refusing running local-qemu metadata without a process ID for %q", id)
 	}
@@ -448,6 +464,15 @@ func writeLocalInstance(path string, item Instance) error {
 }
 
 func cleanupOwnedWorkdir(workdir string) error {
+	if err := emptyOwnedWorkdir(workdir); err != nil {
+		return err
+	}
+	return removeEmptyWorkdir(workdir)
+}
+
+// The disk ledger measures its reserved path when completing or
+// reconciling a job. Keep that directory until the receipt is terminal.
+func emptyOwnedWorkdir(workdir string) error {
 	entries, err := os.ReadDir(workdir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -463,6 +488,10 @@ func cleanupOwnedWorkdir(workdir string) error {
 			return err
 		}
 	}
+	return nil
+}
+
+func removeEmptyWorkdir(workdir string) error {
 	if err := storage.RemoveFile(workdir); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}

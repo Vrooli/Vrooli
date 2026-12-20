@@ -54,6 +54,8 @@ func (r Repository) RecheckReleases(ctx context.Context, p provider.AbsenceVerif
 		if !errors.Is(err, provider.ErrInstanceNotFound) {
 			if err != nil {
 				failures = append(failures, errors.New("rental release readback unavailable"))
+			} else {
+				failures = append(failures, errors.New("provider still reports the rental as present. Check the release receipt and ongoing charges"))
 			}
 			continue
 		}

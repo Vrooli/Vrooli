@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -165,8 +166,14 @@ func TestAdapterCapacityRecoverySerializesOneLocalQEMUOwner(t *testing.T) {
 	if err := first.CloseCapacity(); err != nil {
 		t.Fatal(err)
 	}
+	if first.requireReady() == nil {
+		t.Fatal("closed owner remained available")
+	}
 	if err := second.RecoverCapacity(ctx); err != nil {
 		t.Fatalf("second owner could not recover after the first lock was released: %v", err)
+	}
+	if err := first.Destroy(ctx, "qemu-0123456789abcdef01234567"); err == nil || !strings.Contains(err.Error(), "manager lock") {
+		t.Fatalf("old owner attempted destruction during handoff: %v", err)
 	}
 	if err := second.CloseCapacity(); err != nil {
 		t.Fatal(err)
@@ -188,3 +195,79 @@ func TestStopAndCleanRefusesToSignalUnrelatedReusedPID(t *testing.T) {
 		t.Fatalf("unverified guest workdir was removed: %v", err)
 	}
 }
+
+func TestLocalDiskReservationMeasuredBeforeDirectoryRemoval(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	b, err := capacity.NewBroker(ctx, filepath.Join(root, "broker.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	const id = "qemu-a88b0c23873ac2439ada936b"
+	dir := filepath.Join(root, id)
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	disk, err := b.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: capacityOwnerID, JobID: id, Paths: []capacity.DiskJobPath{{Path: dir, Role: "local-qemu-guest-workdir", PeakBytes: 1 << 20}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, instanceDiskName), []byte("synthetic"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a := &Adapter{}
+	if err = a.stopAndClean(ctx, Instance{ID: id, Workdir: dir}, &QEMULease{Disk: disk}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("workdir was not removed: %v", err)
+	}
+	job, err := b.GetDiskJob(ctx, capacityOwnerID, disk.Reservation().ID)
+	if err != nil || job.Status != "completed" || !job.CleanupVerified {
+		t.Fatalf("disk status=%q cleanup=%t err=%v", job.Status, job.CleanupVerified, err)
+	}
+}
+
+func TestCancelledHeartbeatPreservesGuestForNextManager(t *testing.T) {
+	workdir := t.TempDir()
+	marker := filepath.Join(workdir, "disk.qcow2")
+	if err := os.WriteFile(marker, []byte("still owned"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const id = "qemu-0123456789abcdef01234567"
+	disk := &fakeDiskLease{}
+	item := &adapterLease{capacity: &QEMULease{Disk: disk}, instance: Instance{ID: id, Workdir: workdir}}
+	a := &Adapter{ready: true, leases: map[string]*adapterLease{id: item}}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	a.capacityLost(ctx, id, item, context.Canceled)
+	a.capacityLost(t.Context(), id, &adapterLease{instance: item.instance, capacity: item.capacity}, context.DeadlineExceeded)
+	if _, err := os.Stat(marker); err != nil || disk.releases != 0 || !a.ready {
+		t.Fatalf("cancelled or superseded renewal cleaned transferred work: %v", err)
+	}
+	a.capacityLost(t.Context(), id, item, context.DeadlineExceeded)
+	if _, err := os.Stat(workdir); !errors.Is(err, os.ErrNotExist) || disk.releases != 1 || a.ready || !errors.Is(a.readyErr, context.DeadlineExceeded) {
+		t.Fatalf("lost claim was not stopped and released: %v", err)
+	}
+}
+
+func TestFailedReleasePreservesMeasuredDirectory(t *testing.T) {
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "disk.qcow2")
+	if err := os.WriteFile(marker, []byte("guest"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a := &Adapter{}
+	if err := a.stopAndClean(t.Context(), Instance{Workdir: dir}, &QEMULease{Disk: &unavailableCompletion{}}); err == nil {
+		t.Fatal("cleanup accepted without release acknowledgement")
+	}
+	remaining, err := os.ReadDir(dir)
+	if err != nil || len(remaining) != 0 {
+		t.Fatalf("reserved path missing or not empty on release failure: %v", err)
+	}
+}
+
+type unavailableCompletion struct{ fakeDiskLease }
+
+func (*unavailableCompletion) Release(context.Context) error { return errors.New("broker unavailable") }

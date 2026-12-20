@@ -19,6 +19,7 @@ import (
 	"connectrpc.com/connect"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
 	effectgate "github.com/vrooli/vrooli/packages/provider-effect-gate"
+	"google.golang.org/protobuf/proto"
 	_ "modernc.org/sqlite"
 )
 
@@ -83,14 +84,14 @@ func TestAkashSelectedBidIntentIsDurableAndRefusesUnpricedReplay(t *testing.T) {
 	if _, replayErr := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(request)); connect.CodeOf(replayErr) != connect.CodeFailedPrecondition || !strings.Contains(replayErr.Error(), "durably refused") {
 		t.Fatalf("exact refused replay error=%v, want the same durable refusal", replayErr)
 	}
-	changed := *request
+	changed := proto.CloneOf(request)
 	changed.AkashDseq = "43"
-	if _, reboundErr := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(&changed)); connect.CodeOf(reboundErr) != connect.CodeAlreadyExists {
+	if _, reboundErr := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(changed)); connect.CodeOf(reboundErr) != connect.CodeAlreadyExists {
 		t.Fatalf("changed selected bid under same key error=%v, want AlreadyExists", reboundErr)
 	}
-	changedRate := *request
+	changedRate := proto.CloneOf(request)
 	changedRate.AkashRateAmount = "0.026"
-	if _, reboundErr := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(&changedRate)); connect.CodeOf(reboundErr) != connect.CodeAlreadyExists {
+	if _, reboundErr := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(changedRate)); connect.CodeOf(reboundErr) != connect.CodeAlreadyExists {
 		t.Fatalf("changed selected rate under same key error=%v, want AlreadyExists", reboundErr)
 	}
 	var quoteCount, intentCount int

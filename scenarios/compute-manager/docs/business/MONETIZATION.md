@@ -512,12 +512,11 @@ after the boot prevents nothing.
 
 ### The dependency posture that follows
 
-`landing-page-business-suite` is the one required dependency that **fails
-closed**. If it is unavailable, provisioning refuses. A machine that boots
-unmetered is cost that grows hourly and cannot be recovered afterwards, so
-refusing is the cheaper failure. Everything else degrades: `vrooli-bridge`
-being unavailable still lets the instance be created, metered and expired,
-with enrollment queued and the instance flagged as un-enrolled.
+A direct cloud purchase needs the original owner's confirmed subscription
+reservation and a valid Bridge first boot. An enrollment outage after
+allocation leaves the server billable. [Review the pilot's cost assumptions
+and release procedure](../operations/RUNBOOK.md#compare-a-website-verification-worker)
+before considering admission.
 
 ### Prerequisites, all upstream, none of them integration polish
 

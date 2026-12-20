@@ -1,7 +1,7 @@
 //go:build ignore
 
 // Seed prepares the routed SQLite test database used by the mutating manual
-// workflow BAS playbook. It creates no platform identity and has no external
+// workflow Device Control playbook. It creates no platform identity and has no external
 // side effect; the browser journey creates its synthetic identity itself.
 package main
 

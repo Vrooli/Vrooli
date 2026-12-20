@@ -13,7 +13,7 @@ vi.mock("../api/channelManager", () => ({
   recordObservation: vi.fn().mockResolvedValue({ flag: null }),
 	previewRelease: vi.fn().mockResolvedValue({ caption: "A preview", caption_truncated: false, disclosure_required: true, release_allowed: true, blocking_errors: [], first_comment: "" }),
 	assignAutomation: vi.fn().mockResolvedValue({ identity_id: "x-1" }),
-	dispatchBrowserAction: vi.fn().mockResolvedValue({ execution_id: "bas-execution-1" }),
+	dispatchBrowserAction: vi.fn().mockResolvedValue({ execution_id: "browser-execution-1" }),
 	configurePortfolio: vi.fn().mockResolvedValue({}),
 	retireIdentity: vi.fn().mockResolvedValue({ status: "retired" }),
 	updateIdentity: vi.fn().mockResolvedValue({}),
@@ -103,12 +103,12 @@ describe("DashboardPage", () => {
 		expect(screen.getByText("Ready for release")).toBeInTheDocument();
 	});
 
-	it("[CHANMGR-P1-001] requires an operator decision before saving a BAS profile reference", async () => {
+	it("[CHANMGR-P1-001] requires an operator decision before saving a browser profile reference", async () => {
 		renderWithProviders(<DashboardPage />);
 		fireEvent.change(screen.getByLabelText("New identity ID"), { target: { value: "x-1" } });
-		fireEvent.change(screen.getByLabelText("Declared BAS profile key"), { target: { value: "operator-account" } });
-		fireEvent.change(screen.getByLabelText("BAS session profile reference"), { target: { value: "profile-1" } });
-		fireEvent.change(screen.getByLabelText("BAS workflow reference"), { target: { value: "workflow-1" } });
+		fireEvent.change(screen.getByLabelText("Declared browser profile key"), { target: { value: "operator-account" } });
+		fireEvent.change(screen.getByLabelText("browser session profile reference"), { target: { value: "profile-1" } });
+		fireEvent.change(screen.getByLabelText("browser workflow reference"), { target: { value: "workflow-1" } });
 		fireEvent.change(screen.getByLabelText("Automation acceptance note"), { target: { value: "approved sanctioned synthetic test" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save browser automation gate" }));
 		await waitFor(() => expect(assignAutomation).toHaveBeenCalledWith("x-1", expect.objectContaining({ consumer_profile_key: "operator-account", session_profile_ref: "profile-1", workflow_ref: "workflow-1", enabled_action_kinds: ["engage"] })));

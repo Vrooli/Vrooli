@@ -88,8 +88,11 @@ func (s Sweeper) release(ctx context.Context, c candidate) error {
 	if err != nil {
 		return err
 	}
-	if !first {
-		return errors.New("existing expiry receipt requires reconciliation")
+	// A crash between the durable claim and the sole dispatch write leaves
+	// an untouched pending receipt. ReleaseRental consumes it atomically.
+	// Once dispatched, only the readback loop can confirm the outcome.
+	if !first && (claim.State != "pending" || claim.Reason != "") {
+		return nil
 	}
 	receipt, err := repo.ReleaseRental(ctx, claim, s.Provider, c.reservation, created, s.Now, s.Finalize)
 	if err != nil {

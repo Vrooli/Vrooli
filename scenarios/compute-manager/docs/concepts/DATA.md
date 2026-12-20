@@ -31,7 +31,7 @@ database forgets is an instance that keeps billing.
 | `provider_receipts` | provider | What a provider returned for a call, kept as evidence |
 | `reservations` | meter | The link between an instance and the credit hold that permits it |
 | `reconcile_findings` | reconcile | Divergence between what we believe and what the provider has |
-| `bridge_key_cache` | enroll | The bridge onboarding public key and when it was last refreshed |
+| `enrollment_queue`, `managed_enrollments` | instance | The original enrollment target and operation recovery. The Bridge onboarding key is checked on demand and never read from a local cache. |
 
 Where a fact could sit in two places it sits in one. The intent-to-reservation
 link lives on `reservations.intent_id`, not on the intent, because a single
@@ -61,7 +61,7 @@ The first write on every provisioning path.
 | `idempotency_key` | Unique. A replay returns the original intent rather than creating a second instance |
 | `requested_by` | Operator or tenant identity, resolved server-side, never read from a request body |
 | `provider` | Identifier of the adapter selected |
-| `spec_json` | Requested size, region, image and lifetime |
+| `spec_json` | Requested size, region, image, IPv4 and, for a bound rental, the original UTC expiry and enrollment intent |
 | `reservation_id` | The credit hold obtained before the provider was called |
 | `state` | New rows use `open`, then `fulfilled` or `refused`. Legacy `reserving` rows remain recoverable; legacy `abandoned` rows remain terminal and readable. |
 | `instance_id` | Set once the instance exists; null until then |
@@ -70,6 +70,20 @@ The first write on every provisioning path.
 An intent with `state = open` and no `instance_id` older than the provider's
 call timeout is exactly the shape reconciliation looks for when matching an
 unaccounted instance back to a request.
+
+Hetzner resources carry a managed marker, the intent ID and an opaque binding
+to the immutable owner and request. No buyer, address or checkout key is
+published as a provider label. Recovery inspects all inventory pages before
+accepting a unique owner, region and size match. A missing or ambiguous
+target stays unresolved. Failures for one target do not suppress independent
+matches in the same sweep.
+
+For bounded cloud rentals, fulfillment, the inventory row, the reservation
+link and any requested enrollment are written in one transaction. Recovery
+uses the original deadline even if discovery occurs after it. A late deletion
+retains the full observed interval for reconciliation. Subscription minutes
+cannot extend past the authorized deadline or exceed the held quantity.
+Costs after the deadline still need operator review against the provider bill.
 
 ### `instances`
 
@@ -112,24 +126,30 @@ response body.
 |---|---|
 | `id` | Reservation identifier returned by the business suite |
 | `intent_id` | The intent this hold was taken for. Written before the instance exists |
-| `instance_id` | Null between reserving and creating, which is the window reconciliation cares about |
-| `supersedes` | The reservation this renewal replaces, null for the first in a chain |
+| `instance_id` | Empty until the intent and provider instance are linked in one transaction |
+| `supersedes` | Historical replacement ID. New refreshes retain one reservation |
 | `meter_key` | `compute_minutes` |
-| `state` | `held`, `superseded`, `settled`, `released`, `expired` |
-| `held_at`, `settled_at`, `quantity` | |
+| `state` | `held`, `finalized`, or `released` |
+| `held_at` | When Compute Manager accepted the hold |
+| `expires_at` | The exact subscription deadline returned by LPBS. Empty for historical holds without an authoritative deadline |
+| `settled_at` | Time of local settlement confirmation |
+| `quantity` | Whole minutes reserved at admission, rounded up |
 
-The upstream reservation window is currently ten minutes, which is shorter than
-an hour of compute. Until that is parameterised upstream, a heartbeat
-re-reserves before expiry, and each renewal is a new row rather than a mutation
-so the history survives.
+Compute Manager checks local tenant usage and the linked subscription when
+previewing a rental. Admission atomically claims the local ceiling and
+reserves minutes against the authenticated plan. LPBS includes pending
+unexpired holds when checking both global and app limits.
 
-Two things follow, and both are easy to get wrong. **The prior hold is released
-only after the successor is confirmed held**, so there is never a moment with no
-hold at all, which is what the fail-closed premise requires. And the prior row
-moves to `superseded` rather than `released`, so a six-hour instance does not
-accumulate thirty-six concurrent holds. Settlement targets the newest row in the
-chain, and `supersedes` is what makes the chain reconstructable when it has to
-be audited.
+The runtime requests a 24-hour hold. At its midpoint Compute Manager can
+refresh the same hold for another half-window. LPBS verifies the previous
+deadline, amount, payer, bundle, current plan and original window. Replaying
+the old deadline returns the same extension. A full subscription can thus
+stay covered without temporarily reserving twice its allowance.
+
+A refresh leaves the instance expiry, quantity and provider unchanged. Exact
+provider absence closes the rental interval. Compute Manager records usage
+only after LPBS confirms the reservation ID and actual number of minutes.
+An expired or over-limit claim stays unresolved for reconciliation.
 
 ### `reconcile_findings`
 

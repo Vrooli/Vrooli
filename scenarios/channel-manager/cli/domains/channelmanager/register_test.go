@@ -7,7 +7,7 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 )
 
-// [REQ:CHANMGR-P1-001] The operator CLI must carry both opaque BAS references.
+// [REQ:CHANMGR-P1-001] The operator CLI must carry both opaque Device Control references.
 // Keeping this at registration level prevents a future flag edit from silently
 // restoring the impossible profile-only browser dispatch contract.
 func TestAssignAutomationRequiresProfileAndWorkflowReferences(t *testing.T) {

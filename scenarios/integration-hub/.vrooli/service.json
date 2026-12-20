@@ -6,6 +6,7 @@
     "profile": "scenario_authenticator",
     "provider": "scenario-authenticator",
     "resource": "integration-hub",
+    "audience": "scenario-authenticator:integration-hub",
     "protected_routes": [
       "/common.v1.integrations.ConnectionService/",
       "/api/v1/integrations/",

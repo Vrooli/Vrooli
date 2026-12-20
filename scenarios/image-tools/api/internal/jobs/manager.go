@@ -95,6 +95,11 @@ type Config struct {
 	// It must not block; it runs on the finalizing goroutine after subscribers
 	// are notified.
 	OnComplete func(job Job)
+	// OnChange, when set, is called with a snapshot after every durable change
+	// to a job (submission, state, progress, restart recovery), so owners can
+	// mirror job activity elsewhere. It must not block; it may see the same
+	// snapshot more than once.
+	OnChange func(job Job)
 }
 
 // Manager owns durable jobs, their one priority queue, and admission lifetime.
@@ -108,6 +113,7 @@ type Manager struct {
 	cpuN        int
 	netN        int
 	onComplete  func(Job)
+	onChange    func(Job)
 	resumable   func(string) bool
 	deferRecov  bool
 	restartable func(string) bool
@@ -200,6 +206,7 @@ func New(db SQLExecutor, cfg Config) *Manager {
 		cpuN:        n,
 		netN:        netN,
 		onComplete:  cfg.OnComplete,
+		onChange:    cfg.OnChange,
 		resumable:   cfg.Resumable,
 		deferRecov:  cfg.DeferRecovery,
 		restartable: cfg.Restartable,
@@ -284,6 +291,7 @@ func (m *Manager) recover() error {
 			if err := m.st.update(m.baseCtx, j); err != nil {
 				return err
 			}
+			m.changed(j)
 			entry := &jobEntry{job: j, routeValues: context.Background(), done: make(chan struct{})}
 			m.entries[j.ID] = entry
 			m.pending = append(m.pending, entry)
@@ -300,6 +308,7 @@ func (m *Manager) recover() error {
 		if err := m.st.update(m.baseCtx, j); err != nil {
 			return err
 		}
+		m.changed(j)
 	}
 	return nil
 }
@@ -411,6 +420,7 @@ func (m *Manager) submit(ctx context.Context, spec Spec, run Runner) (Job, error
 		return Job{}, err
 	}
 
+	m.changed(job)
 	entry := &jobEntry{job: job, routeValues: routeValues, done: make(chan struct{}), runner: run}
 	m.mu.Lock()
 	m.entries[job.ID] = entry
@@ -714,6 +724,9 @@ func (m *Manager) persistLocked(entry *jobEntry) error {
 	defer cancel()
 	err := m.st.update(valueOverlayContext{Context: ctx, values: entry.routeValues}, entry.job)
 	entry.persistErr = err
+	if err == nil {
+		m.changed(entry.job)
+	}
 	ev := ProgressEvent{JobID: entry.job.ID, State: entry.job.State, Progress: entry.job.Progress, Message: entry.job.Message, At: m.clock.Now()}
 	entry.last = &ev
 	for _, sub := range entry.subs {
@@ -722,6 +735,13 @@ func (m *Manager) persistLocked(entry *jobEntry) error {
 		}
 	}
 	return err
+}
+
+// changed reports a durable job change to the owner's observer.
+func (m *Manager) changed(job Job) {
+	if m.onChange != nil {
+		m.onChange(job)
+	}
 }
 
 // Duplicate updates can arrive on every downloaded chunk. Retain a sparse

@@ -291,9 +291,10 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 			http.Error(w, "Expected a JSON finding with a valid edition_id", http.StatusBadRequest)
 			return
 		}
-		data, err := quality.worker(r.Context(), bytes.NewReader(body), "create", "--actor", localActor)
+		actor := requestActor(r)
+		data, err := quality.worker(r.Context(), bytes.NewReader(body), "create", "--actor", actor)
 		log.Printf("book-studio.quality.finding.create source=%q actor=%q edition=%s success=%t",
-			localActor, localActor, probe.EditionID, err == nil && json.Valid(data))
+			localActor, actor, probe.EditionID, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			writeQualityFailure(w, err, http.StatusUnprocessableEntity, "Could not create finding")
 			return
@@ -332,9 +333,10 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 			http.Error(w, "Expected a JSON finding patch", http.StatusBadRequest)
 			return
 		}
-		data, err := quality.worker(r.Context(), bytes.NewReader(body), "update", id, "--actor", localActor)
+		actor := requestActor(r)
+		data, err := quality.worker(r.Context(), bytes.NewReader(body), "update", id, "--actor", actor)
 		log.Printf("book-studio.quality.finding.update source=%q actor=%q finding=%s success=%t",
-			localActor, localActor, id, err == nil && json.Valid(data))
+			localActor, actor, id, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			writeQualityFailure(w, err, http.StatusUnprocessableEntity, "Could not update finding")
 			return

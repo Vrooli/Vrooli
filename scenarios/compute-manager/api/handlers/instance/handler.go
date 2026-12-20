@@ -46,11 +46,8 @@ type service struct {
 	repo           *internalinstance.Repository
 	provisioner    *provision.Service
 	reservationIDs map[string]string
-	bootstrap      func(context.Context, time.Time) (string, error)
-	enroller       interface {
-		CreateMachine(context.Context, string) (string, error)
-		StartOnboarding(context.Context, string, string, string) (string, error)
-	}
+
+	enroller                EnrollmentClient
 	firstTouchAuth          authn.Provider
 	deploymentLifecycleAuth authn.Provider
 	onboardingURL           func(context.Context) (string, error)
@@ -72,34 +69,20 @@ func NewModuleWithDependencies(p provider.Provider, now func() time.Time, repo *
 	return NewModuleWithRuntime(p, now, repo, provisioner, nil, nil)
 }
 
-func NewModuleWithRuntime(p provider.Provider, now func() time.Time, repo *internalinstance.Repository, provisioner *provision.Service, bootstrap func(context.Context, time.Time) (string, error), enroller interface {
-	CreateMachine(context.Context, string) (string, error)
-	StartOnboarding(context.Context, string, string, string) (string, error)
-},
-) (module.Module, error) {
+func NewModuleWithRuntime(p provider.Provider, now func() time.Time, repo *internalinstance.Repository, provisioner *provision.Service, bootstrap func(context.Context, time.Time) (string, error), enroller EnrollmentClient) (module.Module, error) {
 	return NewModuleWithRuntimeProviders(provider.NewRegistry(p), now, repo, provisioner, bootstrap, enroller)
 }
 
-func NewModuleWithRuntimeProviders(registry *provider.Registry, now func() time.Time, repo *internalinstance.Repository, provisioner *provision.Service, bootstrap func(context.Context, time.Time) (string, error), enroller interface {
-	CreateMachine(context.Context, string) (string, error)
-	StartOnboarding(context.Context, string, string, string) (string, error)
-},
-) (module.Module, error) {
+func NewModuleWithRuntimeProviders(registry *provider.Registry, now func() time.Time, repo *internalinstance.Repository, provisioner *provision.Service, bootstrap func(context.Context, time.Time) (string, error), enroller EnrollmentClient) (module.Module, error) {
 	return NewModuleWithRuntimeProvidersAndFirstTouchAuth(registry, now, repo, provisioner, bootstrap, enroller, nil, nil)
 }
 
-func NewModuleWithRuntimeProvidersAndFirstTouchAuth(registry *provider.Registry, now func() time.Time, repo *internalinstance.Repository, provisioner *provision.Service, bootstrap func(context.Context, time.Time) (string, error), enroller interface {
-	CreateMachine(context.Context, string) (string, error)
-	StartOnboarding(context.Context, string, string, string) (string, error)
-}, firstTouchAuth authn.Provider, onboardingURL func(context.Context) (string, error),
+func NewModuleWithRuntimeProvidersAndFirstTouchAuth(registry *provider.Registry, now func() time.Time, repo *internalinstance.Repository, provisioner *provision.Service, bootstrap func(context.Context, time.Time) (string, error), enroller EnrollmentClient, firstTouchAuth authn.Provider, onboardingURL func(context.Context) (string, error),
 ) (module.Module, error) {
 	return NewModuleWithRuntimeProvidersAndLifecycleAuth(registry, now, repo, provisioner, bootstrap, enroller, firstTouchAuth, onboardingURL, nil)
 }
 
-func NewModuleWithRuntimeProvidersAndLifecycleAuth(registry *provider.Registry, now func() time.Time, repo *internalinstance.Repository, provisioner *provision.Service, bootstrap func(context.Context, time.Time) (string, error), enroller interface {
-	CreateMachine(context.Context, string) (string, error)
-	StartOnboarding(context.Context, string, string, string) (string, error)
-}, firstTouchAuth authn.Provider, onboardingURL func(context.Context) (string, error), deploymentLifecycleAuth authn.Provider,
+func NewModuleWithRuntimeProvidersAndLifecycleAuth(registry *provider.Registry, now func() time.Time, repo *internalinstance.Repository, provisioner *provision.Service, bootstrap func(context.Context, time.Time) (string, error), enroller EnrollmentClient, firstTouchAuth authn.Provider, onboardingURL func(context.Context) (string, error), deploymentLifecycleAuth authn.Provider,
 ) (module.Module, error) {
 	if registry == nil {
 		return module.Module{}, errors.New("instance provider registry is required")
@@ -112,7 +95,12 @@ func NewModuleWithRuntimeProvidersAndLifecycleAuth(registry *provider.Registry, 
 	if now == nil {
 		now = time.Now
 	}
-	s := &service{provider: p, providers: registry, items: make(map[string]*instancev1.Instance), reservationIDs: make(map[string]string), now: now, repo: repo, provisioner: provisioner, bootstrap: bootstrap, enroller: enroller, firstTouchAuth: firstTouchAuth, deploymentLifecycleAuth: deploymentLifecycleAuth, onboardingURL: onboardingURL}
+	if provisioner != nil && bootstrap != nil {
+		runtime := *provisioner
+		runtime.Bootstrap = bootstrap
+		provisioner = &runtime
+	}
+	s := &service{provider: p, providers: registry, items: make(map[string]*instancev1.Instance), reservationIDs: make(map[string]string), now: now, repo: repo, provisioner: provisioner, enroller: enroller, firstTouchAuth: firstTouchAuth, deploymentLifecycleAuth: deploymentLifecycleAuth, onboardingURL: onboardingURL}
 	path, handler := instanceconnect.NewInstanceServiceHandler(s)
 	return module.Module{Name: "instance", Mount: func(r *mux.Router) {
 		firstTouchPath := instanceconnect.InstanceServiceSubmitAdoptionCredentialProcedure
@@ -205,7 +193,7 @@ func (s *service) requestInstance(ctx context.Context, req *connect.Request[inst
 		"vrooli-expiry":  expiresAt.Format(time.RFC3339Nano),
 		"vrooli-request": req.Msg.GetIdempotencyKey(),
 	}
-	bootstrapError := ""
+
 	selected, err := s.providerFor(req.Msg.GetProvider())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -235,18 +223,11 @@ func (s *service) requestInstance(ctx context.Context, req *connect.Request[inst
 			return nil, connect.NewError(connect.CodeUnavailable, errors.New("Akash intent readback is unavailable"))
 		}
 	}
-	if s.bootstrap != nil && selected.Name() != "local-qemu" && selected.Name() != akashprovider.Name {
-		if userData, bootstrapErr := s.bootstrap(ctx, expiresAt); bootstrapErr == nil {
-			spec.UserData = userData
-		} else {
-			bootstrapError = bootstrapErr.Error()
-		}
-	}
 	var created provider.Instance
 	reservationID := ""
 	if s.provisioner != nil {
 		amount := requestedLifetime.Minutes()
-		purchase := internalintent.Request{IdempotencyKey: req.Msg.GetIdempotencyKey(), RequestedBy: owner, Provider: selected.Name(), Spec: spec}
+		purchase := internalintent.Request{IdempotencyKey: req.Msg.GetIdempotencyKey(), RequestedBy: owner, Provider: selected.Name(), Spec: spec, Enroll: enroll}
 		var record internalintent.Record
 		var instance provider.Instance
 		var provisionErr error
@@ -290,7 +271,9 @@ func (s *service) requestInstance(ctx context.Context, req *connect.Request[inst
 	s.mu.Lock()
 	s.items[item.Id] = item
 	s.mu.Unlock()
-	if s.repo != nil {
+	// Cloud fulfillment already committed the original record. Rewriting it
+	// here could undo a concurrent release or an enrollment retry.
+	if s.repo != nil && !(provision.DirectCloud(selected.Name()) && s.provisioner != nil) {
 		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		if err := s.repo.Save(persist, s.toRecord(item)); err != nil {
@@ -300,7 +283,7 @@ func (s *service) requestInstance(ctx context.Context, req *connect.Request[inst
 	if enroll && item.Address != "" && selected.Name() != "local-qemu" {
 		if s.repo != nil {
 			record := s.toRecord(item)
-			if err := s.enqueueEnrollment(ctx, record, bootstrapError); err != nil {
+			if err := s.enqueueEnrollment(ctx, record); err != nil {
 				return nil, connect.NewError(connect.CodeInternal, errors.New("instance exists but enrollment was interrupted. Check the original instance before retrying"))
 			}
 			current, err := s.repo.Get(ctx, item.Id)
@@ -309,12 +292,7 @@ func (s *service) requestInstance(ctx context.Context, req *connect.Request[inst
 			}
 			item = fromRecord(current)
 		} else if s.enroller != nil {
-			if id, err := s.enroller.CreateMachine(ctx, item.Address); err == nil && id != "" {
-				s.mu.Lock()
-				item.BridgeMachineId = id
-				s.mu.Unlock()
-				_, _ = s.enroller.StartOnboarding(ctx, item.Address, "root", id)
-			}
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("durable instance storage is required for Bridge enrollment"))
 		}
 	}
 	return connect.NewResponse(&instancev1.RequestInstanceResponse{Instance: item}), nil
@@ -583,20 +561,13 @@ func (s *service) recoverAcquisition(ctx context.Context, key, region string) (s
 	if receipt.InstanceID == "" {
 		return "", errors.New("receipt has no provider instance reference")
 	}
-	selected, err := s.providerFor("hetzner")
-	if err != nil {
-		return "", err
+	// Intent fulfillment commits the original deadline and hold. Rebuilding
+	// the record from a fresh Describe would silently extend the rental.
+	item, err := s.repo.Get(ctx, receipt.InstanceID)
+	if err != nil || item.Provider != "hetzner" || item.ProviderInstanceID != receipt.InstanceID || item.SpendIdempotencyKey != key || item.Tenant != "deployment-manager" || item.ReservationID == "" || item.ExpiresAt.IsZero() {
+		return "", errors.New("matching expiring rental unavailable")
 	}
-	created, err := selected.Describe(ctx, receipt.InstanceID)
-	if err != nil {
-		return "", err
-	}
-	now := s.now().UTC()
-	item := &instancev1.Instance{Id: created.ID, Provider: selected.Name(), ProviderInstanceId: created.ID, State: instancev1.InstanceState_INSTANCE_STATE_RUNNING, Region: created.Region, Size: created.Size, Image: created.Image, Address: created.Address, SshUser: created.SSHUser, SshPort: int32(created.SSHPort), Tenant: "deployment-manager", SpendIdempotencyKey: key, CreatedAt: timestamppb.New(created.CreatedAt), RunningAt: timestamppb.New(now), ExpiresAt: timestamppb.New(now.Add(24 * time.Hour))}
-	if err := s.repo.Save(ctx, toRecord(item)); err != nil {
-		return "", err
-	}
-	return item.Id, nil
+	return item.ID, nil
 }
 
 type enrollmentFingerprint struct{ AcquisitionKey, InstanceID string }
@@ -641,9 +612,17 @@ func (s *service) EnrollInstance(ctx context.Context, req *connect.Request[insta
 		if item.BridgeMachineId != "" {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("target already has a Bridge machine under another enrollment receipt"))
 		}
+		if !s.provisioner.Effects.AllowsMutation(item.Provider) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("rental enrollment is disabled"))
+		}
 		now := s.now().UTC().Format(time.RFC3339Nano)
-		if _, err := s.repo.DB.ExecContext(ctx, `INSERT INTO managed_enrollments(idempotency_key,request_digest,acquisition_idempotency_key,instance_id,state,created_at,updated_at) VALUES(?,?,?,?,'enrolling',?,?)`, key, digest, acquireKey, instanceID, now, now); err != nil {
-			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("enrollment key is already in use"))
+		result, err := s.repo.DB.ExecContext(ctx, `INSERT INTO managed_enrollments(idempotency_key,request_digest,acquisition_idempotency_key,instance_id,state,created_at,updated_at)
+		 SELECT ?,?,?,?,'ENROLLING',?,? WHERE NOT EXISTS (SELECT 1 FROM managed_enrollments WHERE instance_id=? OR acquisition_idempotency_key=?)`, key, digest, acquireKey, instanceID, now, now, instanceID, acquireKey)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, errors.New("enrollment claim failed"))
+		}
+		if n, err := result.RowsAffected(); err != nil || n != 1 {
+			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("use the original enrollment receipt for this acquisition"))
 		}
 		return s.advanceEnrollment(ctx, key, item, true)
 	}
@@ -651,85 +630,88 @@ func (s *service) EnrollInstance(ctx context.Context, req *connect.Request[insta
 }
 
 func (s *service) advanceEnrollment(ctx context.Context, key string, item *instancev1.Instance, first bool) (*connect.Response[instancev1.EnrollInstanceResponse], error) {
-	var digest, acquireKey, instanceID, state, machineID, opID, reason string
-	if err := s.repo.DB.QueryRowContext(ctx, `SELECT request_digest,acquisition_idempotency_key,instance_id,state,bridge_machine_id,bridge_operation_id,reason FROM managed_enrollments WHERE idempotency_key=?`, key).Scan(&digest, &acquireKey, &instanceID, &state, &machineID, &opID, &reason); err != nil {
+	var state, machineID, opID string
+	if err := s.repo.DB.QueryRowContext(ctx, `SELECT upper(state),bridge_machine_id,bridge_operation_id FROM managed_enrollments WHERE idempotency_key=? AND instance_id=? AND acquisition_idempotency_key=?`, key, item.Id, item.SpendIdempotencyKey).Scan(&state, &machineID, &opID); err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("enrollment receipt not found"))
 	}
-	bridge, ok := s.enroller.(interface {
-		CreateMachine(context.Context, string) (string, error)
-		StartOnboarding(context.Context, string, string, string) (string, error)
-		FindOnboarding(context.Context, string, string) (integration.OnboardingEvidence, bool, error)
-		GetOnboarding(context.Context, string) (integration.OnboardingEvidence, error)
-	})
+	if state == "READY" || state == "BLOCKED" {
+		return s.enrollmentResponse(ctx, key, item.Id)
+	}
+	bridge, ok := s.enroller.(rentalBridge)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("Bridge enrollment and readback are unavailable"))
 	}
-	if state == "ready" {
-		return s.enrollmentResponse(ctx, key, item.Id)
+	uncertain := func(reason string) (*connect.Response[instancev1.EnrollInstanceResponse], error) {
+		return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_AMBIGUOUS, reason)
 	}
-	if state == "blocked" {
-		return s.enrollmentResponse(ctx, key, item.Id)
+	blocked := func() (*connect.Response[instancev1.EnrollInstanceResponse], error) {
+		return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_BLOCKED, "Rental changed, expired, or entered release. Check the original acquisition.")
+	}
+	target, err := s.repo.Get(ctx, item.Id)
+	if err != nil || target.Tenant != "deployment-manager" || target.Provider != "hetzner" || target.Address != item.Address || target.SpendIdempotencyKey != item.SpendIdempotencyKey || !target.CreatedAt.Equal(item.CreatedAt.AsTime()) || target.ProviderInstanceID != item.ProviderInstanceId {
+		return blocked()
+	}
+	active := func() bool {
+		ok, err := s.repo.EnrollmentActive(ctx, target, machineID, s.now())
+		return err == nil && ok
+	}
+	if !active() {
+		return blocked()
 	}
 	if machineID == "" {
-		if first {
-			machineID, _ = bridge.CreateMachine(ctx, item.Address)
-			if machineID != "" {
-				if _, err := s.repo.DB.ExecContext(ctx, `UPDATE managed_enrollments SET bridge_machine_id=?,updated_at=? WHERE idempotency_key=?`, machineID, s.now().UTC().Format(time.RFC3339Nano), key); err != nil {
-					return nil, connect.NewError(connect.CodeInternal, errors.New("Bridge machine ID could not be persisted"))
-				}
-			}
-		} else if finder, ok := s.enroller.(interface {
-			FindMachine(context.Context, string) (string, bool, error)
-		}); ok {
-			foundID, found, err := finder.FindMachine(ctx, item.Address)
-			if err != nil {
-				return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_AMBIGUOUS, "Bridge machine readback is unavailable")
-			}
-			if found {
-				machineID = foundID
-				if _, err := s.repo.DB.ExecContext(ctx, `UPDATE managed_enrollments SET bridge_machine_id=?,updated_at=? WHERE idempotency_key=?`, machineID, s.now().UTC().Format(time.RFC3339Nano), key); err != nil {
-					return nil, connect.NewError(connect.CodeInternal, errors.New("Bridge machine readback could not be persisted"))
-				}
-			}
+		machineID, err = bridge.RegisterRental(ctx, target.Address, target.CreatedAt, !first)
+		if err != nil || machineID == "" {
+			return uncertain("Fresh Bridge identity unconfirmed. Retry reads the original machine only.")
 		}
-		if machineID == "" {
-			return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_AMBIGUOUS, "Bridge machine outcome is unknown; retry is readback-only")
+		if _, err = s.repo.DB.ExecContext(ctx, `UPDATE managed_enrollments SET bridge_machine_id=?,updated_at=? WHERE idempotency_key=? AND bridge_machine_id IN ('',?)`, machineID, s.now().UTC().Format(time.RFC3339Nano), key, machineID); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, errors.New("Bridge machine identity could not be persisted"))
 		}
 	}
 	if opID == "" {
 		evidence, found, err := bridge.FindOnboarding(ctx, item.Address, machineID)
 		if err != nil {
-			return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_AMBIGUOUS, "Bridge onboarding readback is unavailable")
+			return uncertain("Bridge onboarding readback is unavailable")
 		}
 		if found {
-			opID = evidence.OperationID
-			_, _ = s.repo.DB.ExecContext(ctx, `UPDATE managed_enrollments SET bridge_operation_id=?,updated_at=? WHERE idempotency_key=?`, opID, s.now().UTC().Format(time.RFC3339Nano), key)
-		} else if first {
-			opID, _ = bridge.StartOnboarding(ctx, item.Address, item.SshUser, machineID)
-			if opID == "" {
-				return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_AMBIGUOUS, "Bridge onboarding outcome is unknown; retry is readback-only")
+			if !matchesOnboarding(evidence, item.Address, item.SshUser, machineID) {
+				return uncertain("Bridge onboarding evidence differs from the rental")
 			}
-			_, _ = s.repo.DB.ExecContext(ctx, `UPDATE managed_enrollments SET bridge_operation_id=?,updated_at=? WHERE idempotency_key=?`, opID, s.now().UTC().Format(time.RFC3339Nano), key)
+			opID = evidence.OperationID
+		} else if first {
+			if !active() {
+				return blocked()
+			}
+			opID, err = bridge.StartOnboarding(ctx, item.Address, item.SshUser, machineID)
+			if err != nil || opID == "" {
+				return uncertain("Bridge onboarding outcome is unknown. Retry reads the original operation only.")
+			}
 		} else {
-			return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_AMBIGUOUS, "no Bridge onboarding evidence was found; a second enrollment was not issued")
+			return uncertain("No Bridge onboarding evidence was found. Check the original operation.")
+		}
+		if _, err := s.repo.DB.ExecContext(ctx, `UPDATE managed_enrollments SET bridge_operation_id=?,updated_at=? WHERE idempotency_key=? AND bridge_machine_id=? AND bridge_operation_id IN ('',?)`, opID, s.now().UTC().Format(time.RFC3339Nano), key, machineID, opID); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, errors.New("Bridge operation identity could not be persisted"))
 		}
 	}
 	evidence, err := bridge.GetOnboarding(ctx, opID)
-	if err != nil || evidence.OperationID != opID || evidence.MachineID != machineID || evidence.Host != item.Address || evidence.User != item.SshUser {
-		return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_AMBIGUOUS, "Bridge onboarding evidence did not match the persisted target")
+	if err != nil || evidence.OperationID != opID || !matchesOnboarding(evidence, item.Address, item.SshUser, machineID) {
+		return uncertain("Bridge onboarding evidence did not match the persisted target")
 	}
-	if evidence.State == "ONBOARDING_STATE_SUCCEEDED" {
-		item.BridgeMachineId = machineID
-		if err := s.repo.Save(ctx, toRecord(item)); err != nil {
+	switch evidence.State {
+	case "ONBOARDING_STATE_SUCCEEDED":
+		if bound, err := s.repo.BindEnrollment(ctx, target, machineID, s.now()); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, errors.New("ready Bridge identity could not be persisted"))
+		} else if !bound {
+			return blocked()
 		}
 		return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_READY, "")
+	case "ONBOARDING_STATE_FAILED", "ONBOARDING_STATE_CANCELLED":
+		return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_BLOCKED, "Bridge onboarding stopped. Review the operation and rental expiry.")
 	}
 	return s.setEnrollmentState(ctx, key, item.Id, instancev1.EnrollmentState_ENROLLMENT_STATE_ENROLLING, "Bridge onboarding is still in progress")
 }
 
 func (s *service) setEnrollmentState(ctx context.Context, key, instanceID string, state instancev1.EnrollmentState, reason string) (*connect.Response[instancev1.EnrollInstanceResponse], error) {
-	_, err := s.repo.DB.ExecContext(ctx, `UPDATE managed_enrollments SET state=?,reason=?,updated_at=? WHERE idempotency_key=?`, enrollmentStateDB(state), reason, s.now().UTC().Format(time.RFC3339Nano), key)
+	_, err := s.repo.DB.ExecContext(ctx, `UPDATE managed_enrollments SET state=?,reason=?,updated_at=? WHERE idempotency_key=? AND upper(state) NOT IN ('READY','BLOCKED')`, enrollmentStateDB(state), reason, s.now().UTC().Format(time.RFC3339Nano), key)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("enrollment state could not be persisted"))
 	}
@@ -795,7 +777,7 @@ func (s *service) GetEnrollmentReceipt(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("enrollment receipt read failed"))
 	}
-	receipt.State = instancev1.EnrollmentState(instancev1.EnrollmentState_value["ENROLLMENT_STATE_"+state])
+	receipt.State = instancev1.EnrollmentState(instancev1.EnrollmentState_value["ENROLLMENT_STATE_"+strings.ToUpper(state)])
 	if created, parseErr := time.Parse(time.RFC3339Nano, createdAt); parseErr == nil {
 		receipt.CreatedAt = timestamppb.New(created)
 	}
@@ -1009,7 +991,7 @@ func (s *service) DestroyInstance(ctx context.Context, req *connect.Request[inst
 		return nil, connect.NewError(connect.CodeAlreadyExists, err)
 	}
 	if first || release.State == "pending" || (release.State == "ambiguous" && record.Provider == adoptedvps.Name) {
-		release, err = s.releaseTarget(ctx, record, release, first)
+		release, err = s.releaseTarget(ctx, record, release, first || (provision.DirectCloud(record.Provider) && release.Reason == "" && req.Msg.GetReleaseReview() != ""))
 		if err != nil {
 			return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("release result unavailable, check the original receipt: %w", err))
 		}
@@ -1064,7 +1046,14 @@ func (s *service) releaseTarget(ctx context.Context, record internalinstance.Rec
 		return finish("released", "")
 	}
 	if !first {
+		if provision.DirectCloud(record.Provider) && claim.Reason != "" {
+			// Another caller may still be awaiting provider readback.
+			return claim, nil
+		}
 		return s.repo.UnconfirmedRelease(ctx, claim, record, s.now().UTC())
+	}
+	if provision.DirectCloud(record.Provider) && (s.provisioner == nil || s.provisioner.Effects == nil || !s.provisioner.Effects.AllowsMutation(record.Provider)) {
+		return finish("refused", "Provider changes are disabled. This rental may continue billing.")
 	}
 	selected, err := s.providerFor(record.Provider)
 	if err != nil || selected.Name() != record.Provider {
@@ -1076,6 +1065,9 @@ func (s *service) releaseTarget(ctx context.Context, record internalinstance.Rec
 			finalize = s.provisioner.FinalizeReservation
 		}
 		return s.repo.ReleaseRental(ctx, claim, verifier, record.ReservationID, record.CreatedAt, s.now, finalize)
+	}
+	if provision.DirectCloud(record.Provider) {
+		return finish("refused", "Provider absence checks are unavailable. This rental may continue billing.")
 	}
 	if err := selected.Destroy(ctx, record.ProviderInstanceID); err != nil {
 		return s.repo.UnconfirmedRelease(ctx, claim, record, s.now().UTC())

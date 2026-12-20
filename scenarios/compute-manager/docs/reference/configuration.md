@@ -106,7 +106,7 @@ This table mirrors the shipped descriptor field for field:
 | `field` | `hetzner-api-token` | Which value of that identity this descriptor addresses. Naming the provider here is what keeps a second adapter from colliding with the first |
 | `label` | `Hetzner Cloud API token` | Shown in onboarding and admin surfaces |
 | `description` | Authorises instance creation and destruction at Hetzner Cloud. Resolved through credential-authority-go at call time and deliberately NOT injected into the process environment, so it cannot be read from the process table or inherited by a child process | States what it unlocks and how it is reached, which are the two parts that matter here |
-| `required` | `false` | **Deliberate, and revisited when the first adapter lands.** The schema defines `required` as whether the declaring component can do its job without the value. Today no component reads it: the scenario boots, serves inventory, findings and settings, and the Settings surface has a declared `empty` state for exactly the no-provider case. Marking it required now would report a permanently unsatisfied credential against a scenario that has nothing to satisfy it for. Flipping it to `true` belongs in the same change that adds the first provider adapter |
+| `required` | `false` | The public catalogue and comparison work without a provider account. Only separately authorized provider operations may resolve credentials. |
 | `provisioning` | **omitted; the schema default `operator` applies** | A person supplies it. There is nothing to derive and nothing to generate, so the default is already correct and stating it adds nothing |
 | `obtain_url` | `https://console.hetzner.cloud/` | Where an operator generates it |
 | `env` | **omitted deliberately** | See below |
@@ -131,17 +131,16 @@ same `logical_id`. It does not add an environment variable either.
 
 ### Compute Manager settings
 
-None of these is read by any code today. Five are declared in the
-manifest's `environment` block, which sets them for every lifecycle step;
-two are not, and that omission is deliberate. Naming follows the
-ecosystem convention of the scenario prefix plus a setting name, and Go
-duration syntax (`30s`, `5m`, `1h`) is accepted wherever an interval is
-expected.
+The API resolves dependency URLs through service discovery when an override
+is empty. Provisioning a rental requires both a reservation path and an
+owner-authorized Bridge bootstrap. Keep service credentials in the trusted
+runtime. The public catalogue and size comparison work without them.
 
 | Variable | Manifest value | Status | Purpose |
 |---|---|---|---|
 | `COMPUTE_MANAGER_LPBS_BASE_URL` | `""` | Declared | Base URL of `landing-page-business-suite`, which holds the reservation and settlement surface. The empty value means unset: the base URL is resolved from the lifecycle, and a non-empty value overrides that, which is how a test run points at a fake business suite. **This dependency fails closed.** If it cannot be reached, provisioning refuses rather than degrades, because a machine that boots unmetered is cost that grows hourly and cannot be recovered afterwards. Existing instances continue and settle when it returns |
-| `COMPUTE_MANAGER_BRIDGE_BASE_URL` | `""` | Declared | Base URL of `vrooli-bridge`, used for the onboarding public key, the Machine record and onboarding start. The empty value means unset and resolves from the lifecycle, exactly as above. **This dependency degrades.** If it cannot be reached, the instance is still created, metered and expiring; enrollment queues and retries, and the instance is visible and flagged as not enrolled. Blocking capacity on the trust plane would make capacity unavailable for a reason unrelated to capacity |
+| `COMPUTE_MANAGER_BRIDGE_BASE_URL` | `""` | Declared | Trusted Bridge origin for the onboarding public key, machine registration and enrollment. HTTPS is required off loopback. Redirects are refused. Inability to prepare first boot blocks a new cloud purchase. An enrolled or queued rental remains billable until confirmed absent. |
+| `VROOLI_BRIDGE_API_TOKEN` | Unset | Managed runtime | Owner proof for Bridge on the API server. Keep separate from Compute Manager session credentials. A missing proof blocks initial bootstrap. Scenario to Cloud also requires Bridge authority for its private capacity review. |
 | `COMPUTE_MANAGER_RECONCILE_INTERVAL` | `15m` | Declared | Cadence of the bidirectional reconciliation sweep. The loop runs once at boot, then on this interval, comparing provider inventory against local records in both directions. The sweep reports findings and mutates no instance, so a shorter interval costs provider API calls and nothing else |
 | `COMPUTE_MANAGER_CLEANUP_REMINDER_OWNER` | Empty | Optional | Exact rental owner subject for private Notification Hub reminders. Empty disables the reminder worker. |
 | `COMPUTE_MANAGER_EXPIRY_INTERVAL` | `1m` | Declared | Cadence of the expiry sweep, which destroys instances past their lifetime. Short on purpose: this loop is the first of the two expiry enforcement points, and every minute of lateness is billable |

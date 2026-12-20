@@ -1,13 +1,13 @@
 // Go seed for the routed-e2e path in development-toolchain-validator.
 //
-// test-genie's playbooks phase invokes this with SQLITE_PATH pointing
+// Workflow Health invokes this with PLAYBOOKS_SQLITE_PATH pointing
 // at the per-run test database. The seed:
 //
 //  1. Applies the `goldens` schema (copy of api/internal/golden/schema.sql)
 //     because RoutedDB.InstallTestPool installs a fresh pool but does not
 //     run app schemas against it.
 //  2. Inserts one Golden row with slug "routed-smoke-001".
-//  3. Writes coverage/runtime/seed-state.json so BAS can reference the
+//  3. Writes the private seed-state.json so Device Control can reference the
 //     fixture identifier via initial_params.
 //
 // The BAS playbook in bas/flows/routed-smoke.json then navigates to the
@@ -52,9 +52,16 @@ CREATE INDEX IF NOT EXISTS idx_goldens_slug ON goldens(slug);
 `
 
 func main() {
+	outDir := os.Getenv("PLAYBOOKS_SEED_STATE_DIR")
+	lease := os.Getenv("TEST_GENIE_ROUTING_LEASE_ID")
+	if !filepath.IsAbs(outDir) || outDir != os.Getenv("VROOLI_STORAGE_ROOT") ||
+		lease == "" || filepath.Base(outDir) != "test-genie-playbooks-"+lease ||
+		os.Getenv("PLAYBOOKS_SQLITE_PATH") != filepath.Join(outDir, "target.db") {
+		log.Fatal("seed requires private storage for the active Workflow Health lease")
+	}
 	dsn := resolveDSN()
 	if dsn == "" {
-		log.Fatalf("seed: no SQLITE_PATH / SQLITE_DB in env")
+		log.Fatalf("seed: missing isolated SQLite path")
 	}
 
 	db, err := sql.Open("sqlite", dsn)
@@ -86,18 +93,11 @@ ON CONFLICT(slug) DO NOTHING
 		log.Fatalf("seed: insert golden: %v", err)
 	}
 
-	// Write coverage/runtime/seed-state.json so the playbooks runner picks
+	// Write the private seed-state.json so the playbooks runner picks
 	// up these values and forwards them to BAS via initial_params.
 	seedState := map[string]any{
 		"routed_smoke_golden_slug": fixtureSlug,
 		"routed_smoke_golden_id":   fixtureID,
-	}
-	outDir := os.Getenv("PLAYBOOKS_SEED_STATE_DIR")
-	if outDir == "" {
-		outDir = "coverage/runtime"
-	}
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		log.Fatalf("seed: mkdir seed-state dir: %v", err)
 	}
 	outPath := filepath.Join(outDir, "seed-state.json")
 	body, err := json.MarshalIndent(seedState, "", "  ")

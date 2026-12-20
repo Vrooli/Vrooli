@@ -6,6 +6,10 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"connectrpc.com/connect"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/machines"
@@ -38,7 +42,7 @@ func TestFleetReadAndReleaseUseBridgeLifecycle(t *testing.T) {
 	}))
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	c := &BridgeClient{BaseURL: srv.URL, Client: srv.Client()}
+	c := &BridgeClient{BaseURL: srv.URL, Client: srv.Client(), Token: func(context.Context) (string, error) { return "fixture-owner", nil }}
 	ctx := context.Background()
 	if id, ok, err := c.FindMachine(ctx, "mini"); err != nil || !ok || id != "current" {
 		t.Fatalf("find: %v %v %v", id, ok, err)
@@ -54,5 +58,60 @@ func TestFleetReadAndReleaseUseBridgeLifecycle(t *testing.T) {
 	}
 	if err := c.ArchiveMachine(ctx, "current"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRegisterRentalRequiresFreshUnclaimedMachine(t *testing.T) {
+	since := time.Unix(1000, 0).UTC()
+	const host = "192.0.2.90"
+	eligible := &v1.Machine{Id: "current", Lifecycle: "active", CreatedAt: timestamppb.New(since), Locators: []*v1.ConnectionLocator{{Kind: "ip", Value: host}}}
+	for _, tc := range []struct {
+		name string
+		edit func(*v1.Machine)
+	}{
+		{"fresh", nil},
+		{"recycled IP", func(m *v1.Machine) { m.CreatedAt = timestamppb.New(since.Add(-time.Second)) }},
+		{"creation date missing", func(m *v1.Machine) { m.CreatedAt = nil }},
+		{"wrong locator", func(m *v1.Machine) { m.Locators[0].Value = "192.0.2.91" }},
+		{"already enrolled", func(m *v1.Machine) { m.EnrollmentGeneration = 1 }},
+		{"lineage", func(m *v1.Machine) { m.NodeLineage = []*v1.NodeLineage{{NodeId: "previous"}} }},
+		{"another locator", func(m *v1.Machine) {
+			m.Locators = append(m.Locators, &v1.ConnectionLocator{Kind: "hostname", Value: "vps.example"})
+		}},
+		{"released", func(m *v1.Machine) { m.Lifecycle = "archived" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := proto.CloneOf(eligible)
+			if tc.edit != nil {
+				tc.edit(m)
+			}
+			mux := http.NewServeMux()
+			var creates, reads atomic.Int32
+			mux.Handle(rpc.MachineServiceCreateMachineProcedure, connect.NewUnaryHandler(rpc.MachineServiceCreateMachineProcedure, func(_ context.Context, r *connect.Request[v1.CreateMachineRequest]) (*connect.Response[v1.CreateMachineResponse], error) {
+				creates.Add(1)
+				return connect.NewResponse(&v1.CreateMachineResponse{Machine: m}), nil
+			}))
+			mux.Handle(rpc.MachineServiceListMachinesProcedure, connect.NewUnaryHandler(rpc.MachineServiceListMachinesProcedure, func(context.Context, *connect.Request[v1.ListMachinesRequest]) (*connect.Response[v1.ListMachinesResponse], error) {
+				reads.Add(1)
+				return connect.NewResponse(&v1.ListMachinesResponse{Machines: []*v1.Machine{m}}), nil
+			}))
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+			client := &BridgeClient{BaseURL: srv.URL, Client: srv.Client(), Token: func(context.Context) (string, error) { return "fixture-owner", nil }}
+			for _, readOnly := range []bool{false, true} {
+				id, err := client.RegisterRental(context.Background(), host, since, readOnly)
+				if (err == nil) != (tc.edit == nil) || (err == nil && id != eligible.Id) {
+					t.Fatalf("id=%s err=%v", id, err)
+				}
+			}
+			for _, address := range []string{"10.0.0.2", "127.0.0.1", "100.64.1.1", "169.254.169.254", "localhost", "::1", ""} {
+				if _, err := client.RegisterRental(context.Background(), address, since, false); err == nil {
+					t.Fatalf("accepted non-public rental %q", address)
+				}
+			}
+			if creates.Load() != 1 || reads.Load() != 1 {
+				t.Fatalf("unexpected effects %d/%d", creates.Load(), reads.Load())
+			}
+		})
 	}
 }

@@ -191,6 +191,13 @@ of truth; offline review JSON can still be imported.
   import-verdicts`) import exact operator/critic deliverable verdicts with notes
   or revision decisions into structured findings idempotently, preserving their
   source hash so trust ratings are never double counted.
+- **Judgements are recorded once, where every reader looks**: a score, verdict
+  or note given in the review panel is written to the edition's owner
+  `.deliverables` record through `tools/deliverable-records`, so
+  `tools/assessment` and research climbs read the operator's ratings without a
+  second ledger. `book-studio quality sync` backfills; the mapping is data in
+  `config/quality.json` (`shared_record`). See
+  [the feedback API](docs/reference/feedback-api.md#the-shared-record).
 - **Explicit guidance recipes**: active proof/interactive configs declare their
   guidance posture, launchpad skills and known deviations; a regression test
   checks every engine config references real scenario skills.

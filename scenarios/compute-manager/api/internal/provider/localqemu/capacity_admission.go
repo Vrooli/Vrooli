@@ -43,6 +43,8 @@ type AdmissionRequest struct {
 }
 
 type CapacityAdmission interface {
+	// After disk admission a partial lease can accompany a persistence
+	// error. The owner releases it after emptying the reserved path.
 	Acquire(context.Context, AdmissionRequest) (*QEMULease, error)
 	Reattach(context.Context, CapacityReceipt) (*QEMULease, error)
 	FindOrphan(context.Context, string, string) (CapacityReceipt, bool, error)
@@ -219,48 +221,61 @@ func (a *BrokerAdmission) Acquire(ctx context.Context, request AdmissionRequest)
 		DiskLeaseID: admitted.ID, DiskPath: filepath.Clean(request.Workdir), DiskPeakBytes: request.DiskPeak,
 		DiskFloorBytes: admitted.Filesystems[0].FloorBytes, Profile: request.Profile,
 	}
+	lease := &QEMULease{Resources: resourceLease, Disk: diskLease, Receipt: receipt, admitter: a}
 	receiptBytes, err := json.Marshal(receipt)
 	if err != nil {
-		_ = cleanupOwnedWorkdir(request.Workdir)
-		_ = diskLease.Release(context.Background())
-		_ = resourceLease.Release(context.Background())
-		return nil, fmt.Errorf("encode local-QEMU capacity receipt: %w", err)
+		return lease, fmt.Errorf("encode local-QEMU capacity receipt: %w", err)
 	}
 	if err := storage.WriteFileAtomic(filepath.Join(request.Workdir, ".capacity-admission.json"), receiptBytes, 0o600); err != nil {
-		cleanupErr := cleanupOwnedWorkdir(request.Workdir)
-		releaseErr := diskLease.Release(context.Background())
-		resourceErr := resourceLease.Release(context.Background())
-		return nil, errors.Join(fmt.Errorf("persist local-QEMU capacity receipt: %w", err), cleanupErr, releaseErr, resourceErr)
+		return lease, fmt.Errorf("persist local-QEMU capacity receipt: %w", err)
 	}
-	return &QEMULease{Resources: resourceLease, Disk: diskLease, Receipt: receipt, admitter: a}, nil
+	return lease, nil
+}
+
+func (r CapacityReceipt) owns(id, dir string) bool {
+	return id != "" && r.DiskJobID == id && r.ResourceOwnerID == capacity.OwnerIDFor("compute-manager", id, "local-qemu") &&
+		r.DiskOwnerID == capacityOwnerID && r.DiskLeaseID != "" && filepath.IsAbs(dir) && r.DiskPath == filepath.Clean(dir) &&
+		filepath.Base(r.DiskPath) == id && r.DiskPeakBytes > 0 && r.DiskPeakBytes <= qemuDiskMax && r.DiskFloorBytes > 0
+}
+
+func (r CapacityReceipt) matches(job capacity.DiskJobReceipt) bool {
+	return r.owns(r.DiskJobID, r.DiskPath) && job.JobID == r.DiskJobID && job.OwnerID == r.DiskOwnerID && job.ID == r.DiskLeaseID &&
+		len(job.Paths) == 1 && filepath.Clean(job.Paths[0].Path) == r.DiskPath && job.Paths[0].PeakBytes == r.DiskPeakBytes &&
+		len(job.Filesystems) == 1 && job.Filesystems[0].FloorBytes == r.DiskFloorBytes
 }
 
 func (a *BrokerAdmission) FindOrphan(ctx context.Context, instanceID, workdir string) (CapacityReceipt, bool, error) {
 	if a == nil || a.Broker == nil || strings.TrimSpace(instanceID) == "" || !filepath.IsAbs(workdir) {
 		return CapacityReceipt{}, false, errors.New("local-QEMU orphan lookup requires a broker, instance ID, and absolute workdir")
 	}
-	jobs, err := a.Broker.ListDiskJobs(ctx, capacityOwnerID, true)
+	// Expired claims can already be reconciled with cleanup_verified=false.
+	// An owner restart still has to account for the workdir in that case.
+	jobs, err := a.Broker.ListDiskJobs(ctx, capacityOwnerID, false)
 	if err != nil {
 		return CapacityReceipt{}, false, err
 	}
+	var pending CapacityReceipt
 	for _, job := range jobs {
-		if job.JobID != instanceID {
+		if job.JobID != instanceID || job.CleanupVerified {
 			continue
 		}
-		if job.Status != "active" || len(job.Paths) != 1 || filepath.Clean(job.Paths[0].Path) != filepath.Clean(workdir) || job.Paths[0].PeakBytes <= 0 || job.Paths[0].PeakBytes > qemuDiskMax || len(job.Filesystems) != 1 || job.Filesystems[0].FloorBytes <= 0 {
-			return CapacityReceipt{}, true, errors.New("orphan local-QEMU disk lease does not match its manager-owned directory")
+		if pending.DiskLeaseID != "" || (job.Status != "active" && job.Status != "reconciled") || len(job.Paths) != 1 || len(job.Filesystems) != 1 {
+			return CapacityReceipt{}, true, errors.New("ambiguous or incomplete orphan local-QEMU disk lease")
 		}
-		return CapacityReceipt{
+		pending = CapacityReceipt{
 			ResourceOwnerID: capacity.OwnerIDFor("compute-manager", instanceID, "local-qemu"),
 			DiskOwnerID:     capacityOwnerID, DiskJobID: job.JobID, DiskLeaseID: job.ID,
 			DiskPath: filepath.Clean(workdir), DiskPeakBytes: job.Paths[0].PeakBytes, DiskFloorBytes: job.Filesystems[0].FloorBytes,
-		}, true, nil
+		}
+		if !pending.matches(job) {
+			return CapacityReceipt{}, true, errors.New("orphan local-QEMU disk lease does not match its manager-owned directory")
+		}
 	}
-	return CapacityReceipt{}, false, nil
+	return pending, pending.DiskLeaseID != "", nil
 }
 
 func (a *BrokerAdmission) Reattach(ctx context.Context, receipt CapacityReceipt) (*QEMULease, error) {
-	if a == nil || a.Broker == nil || receipt.ResourceOwnerID == "" || receipt.RAMBytes <= 0 || receipt.CPUMilli <= 0 || receipt.DiskOwnerID != capacityOwnerID || receipt.DiskJobID == "" || receipt.DiskLeaseID == "" || !filepath.IsAbs(receipt.DiskPath) || receipt.DiskPeakBytes <= 0 || receipt.DiskPeakBytes > qemuDiskMax || receipt.DiskFloorBytes <= 0 {
+	if a == nil || a.Broker == nil || !receipt.owns(receipt.DiskJobID, receipt.DiskPath) {
 		return nil, errors.New("persisted local-QEMU capacity receipt is incomplete or not owned")
 	}
 	wantRAM, wantCPU, err := receiptProfileBudget(receipt.Profile)
@@ -271,7 +286,7 @@ func (a *BrokerAdmission) Reattach(ctx context.Context, receipt CapacityReceipt)
 	if err != nil {
 		return nil, fmt.Errorf("read persisted QEMU disk job: %w", err)
 	}
-	if job.JobID != receipt.DiskJobID || job.Status != "active" || len(job.Paths) != 1 || filepath.Clean(job.Paths[0].Path) != filepath.Clean(receipt.DiskPath) || job.Paths[0].PeakBytes != receipt.DiskPeakBytes || len(job.Filesystems) != 1 || job.Filesystems[0].FloorBytes != receipt.DiskFloorBytes {
+	if job.Status != "active" || !receipt.matches(job) {
 		return nil, errors.New("persisted QEMU disk job does not match its manager-owned receipt")
 	}
 	resources, found, err := a.Broker.ReattachResources(ctx, receipt.ResourceOwnerID, receipt.RAMBytes, receipt.CPUMilli)
@@ -307,12 +322,18 @@ func (a *BrokerAdmission) Reconcile(ctx context.Context, receipt CapacityReceipt
 	}
 	job, err := a.Broker.GetDiskJob(ctx, capacityOwnerID, receipt.DiskLeaseID)
 	if err != nil {
-		return errors.Join(err, a.ReleaseResources(ctx, receipt))
+		return err
 	}
-	if job.Status != "completed" || !job.CleanupVerified {
-		_, err = a.Broker.ReconcileDiskJob(ctx, receipt.DiskLeaseID, capacity.DiskJobRecoveryEvidence{
+	if !receipt.matches(job) {
+		return errors.New("refusing to reconcile another QEMU capacity receipt")
+	}
+	if (job.Status != "completed" && job.Status != "reconciled") || !job.CleanupVerified {
+		job, err = a.Broker.ReconcileDiskJob(ctx, receipt.DiskLeaseID, capacity.DiskJobRecoveryEvidence{
 			OwnerID: capacityOwnerID, ProcessStoppedVerified: true, CleanupVerified: true,
 		})
+		if err == nil && (!receipt.matches(job) || !job.CleanupVerified || job.Status != "reconciled") {
+			err = errors.New("broker did not confirm cleanup of this QEMU disk")
+		}
 	}
 	return errors.Join(err, a.ReleaseResources(ctx, receipt))
 }

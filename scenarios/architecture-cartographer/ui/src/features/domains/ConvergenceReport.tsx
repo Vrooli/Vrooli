@@ -1,9 +1,9 @@
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
 import { SeverityBadge, type SeverityLevel } from "../../components/SeverityBadge";
 import type { ConvergenceFinding } from "@vrooli/proto-types/architecture-cartographer/v1/domains/domains_pb";
 import { ConvergenceSeverity } from "@vrooli/proto-types/architecture-cartographer/v1/domains/domains_pb";

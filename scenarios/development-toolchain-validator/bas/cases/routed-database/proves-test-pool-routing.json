@@ -5,6 +5,10 @@
     "requirement": "REQ-ROUTED-DB-E2E",
     "version": "1",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.go",
+      "seed_keys": "routed_smoke_golden_slug,routed_smoke_golden_id",
       "reset": "none",
       "purpose": "routed-test-db-proof"
     },

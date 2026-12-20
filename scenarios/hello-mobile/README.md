@@ -6,8 +6,8 @@ This scenario started from the `react-vite` template and is now the shared
 deterministic mobile conformance fixture for Android and iOS delivery ramps.
 Its UI intentionally has no backend dependency: it exposes stable selectors
 for state persistence, response submission, route, connectivity, and
-notification transitions so BAS and native-device chapters can reuse one
-contract.
+notification transitions. Device Control and native-device tests use the
+same [workflow fixtures](bas/README.md).
 
 It still packages the standard full-stack Vrooli scenario shape:
 
@@ -144,8 +144,3 @@ finer-grained presets.
 This scenario assumes pnpm. If you run another package manager, convert
 lockfiles yourself before committing. Scripts use `pnpm` directly (no
 `npm` fallbacks) to reduce drift.
-
-## Need Inspiration?
-
-Open `scenarios/browser-automation-studio/` to see the same template
-shape taken to completion.

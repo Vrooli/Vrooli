@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS reservations (
   meter_key TEXT NOT NULL,
   state TEXT NOT NULL,
   held_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL DEFAULT '',
   settled_at TEXT NOT NULL DEFAULT '',
   quantity INTEGER NOT NULL DEFAULT 0
 );
@@ -270,11 +271,3 @@ CREATE TABLE IF NOT EXISTS enrollment_queue (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_enrollment_queue_state_updated ON enrollment_queue(state, updated_at);
-
-CREATE TABLE IF NOT EXISTS bridge_key_cache (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  public_key TEXT NOT NULL,
-  fingerprint TEXT NOT NULL DEFAULT '',
-  key_type TEXT NOT NULL DEFAULT '',
-  refreshed_at TEXT NOT NULL
-);

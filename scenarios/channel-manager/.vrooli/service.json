@@ -123,11 +123,14 @@
         "startup_policy": "try_start",
         "description": "Inbound caller. Releases approved drafts and asks whether an identity is eligible for a lane; this scenario answers rather than calls."
       },
-      "browser-automation-studio": {
+      "device-control": {
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "description": "Browser executor and per-identity session profiles (CHANMGR-P1-001). Disabled until a per-platform automation decision is recorded in docs/internal/DECISIONS.md."
+        "runtime_only": true,
+        "runtime_only_rationale": "Channel Manager invokes the private Device Control workflow and execution API through generated Connect clients.",
+        "degraded_behavior": "Dispatch is unavailable. Pending actions remain available for manual completion.",
+        "description": "Browser execution and per-identity session profiles after an operator assignment (CHANMGR-P1-001)."
       },
       "asset-studio": {
         "enabled": true,

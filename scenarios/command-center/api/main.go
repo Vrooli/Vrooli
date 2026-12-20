@@ -9,6 +9,7 @@ import (
 
 	"command-center/internal/trends"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
@@ -30,6 +31,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to load outcome registry at %s: %v", registryPath, err)
 	}
+	preview := boardPreviewRoutes(reg)
 	if err := LoadSplitRoomCatalog(reg); err != nil {
 		log.Fatalf("failed to load split room catalog: %v", err)
 	}
@@ -52,7 +54,7 @@ func main() {
 	srv := NewServerWithTrendStore(reg, trends.NewResilientStore(trends.NewSQLiteStore(db)))
 
 	config := server.Config{
-		Handler: srv.Handler(),
+		Handler: devrouting.WithIsolatedRoutes(srv.Handler(), nil, preview),
 		Cleanup: func(ctx context.Context) error {
 			return srv.Shutdown(ctx)
 		},

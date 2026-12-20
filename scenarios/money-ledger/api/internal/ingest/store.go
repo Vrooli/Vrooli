@@ -116,23 +116,13 @@ func (s *Store) IngestEvent(ctx context.Context, event *sharedpb.MoneyEvent, act
 	if a.Kind == ingestpb.AdapterKind_ADAPTER_KIND_MANUAL {
 		normalized.Basis = sharedpb.Basis_BASIS_OPERATOR_ASSERTED
 	}
-	p, duplicate, err := s.journal.Ingest(ctx, normalized, actor)
-	r := s.newReceipt(event.AdapterId, nil, nil, 1, 0, 0, "failed", err)
+	p, duplicate, receipt, err := s.journal.AcceptEvent(ctx, normalized, actor)
 	if err != nil {
+		r := s.newReceipt(event.AdapterId, nil, nil, 1, 0, 0, "failed", err)
 		_, _ = s.insertReceipt(ctx, r)
 		return nil, false, r, err
 	}
-	if duplicate {
-		r.SkippedDuplicates = 1
-	} else {
-		r.Written = 1
-	}
-	r.Status = "succeeded"
-	_, err = s.insertReceipt(ctx, r)
-	if err == nil && !duplicate {
-		err = s.markSuccess(ctx, event.AdapterId)
-	}
-	return p, duplicate, r, err
+	return p, duplicate, receipt, nil
 }
 
 // ImportFile journals each CSV row through a file adapter as actor.

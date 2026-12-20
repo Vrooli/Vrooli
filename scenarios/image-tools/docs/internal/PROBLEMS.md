@@ -1195,3 +1195,17 @@ tables. Tests cover application, idempotence, ordering, and rollback-on-failure.
 **Real fix:** Obtain trustworthy allocator/device attribution across the ONNX boundary, then test GPU exhaustion, host exhaustion, lease release, and CPU readmission end to end. Do not infer GPU attribution merely from the arena function name.
 
 **Owner:** image-tools ONNX runtime and admission.
+
+### 2026-12-16 — Book-art recipe CLI returns 401 on the loopback TCP path while the owner socket works
+
+**Symptom:** `image-tools ai book-art-illustration ...` and `book-art-cover ...` fail from a local operator shell with `book-art recipe API returned 401: open Image Tools through a verified human session`, although `image-tools models select text_to_image --json` works and the scenario's private owner socket is active.
+
+**Root cause:** `/api/v1/recipes` calls `library.OwnerKey`, which admits only the kernel-authenticated local owner socket or a verified personal-browser session. The CLI sends its requests to the ordinary loopback TCP port without the owner/browser role; its anonymous/agent identity does not satisfy `OwnerKey`.
+
+**Workaround:** Submit the same recipe JSON (`preset_id`, `params`, `width_in`, `height_in`) over the scenario's private owner Unix socket (`/tmp/vrooli-owner-<uid>/<sha256("image-tools")[:32]>.sock`, Host `owner.vrooli.local`) and poll/download the result; retain recipe/job/seed/hash provenance in the book source/directions.
+
+**Real fix:** Have the image-tools CLI route owner-protected local endpoints through `api-core/localhttp.NewScenarioTransport` (or add an explicit local owner-session fallback on 401) while preserving explicit remote/test API bases.
+
+**Owner:** image-tools CLI/API.
+
+**Refs:** `scenarios/image-tools/cli/domains/ai/book_art_recipe.go`, `scenarios/image-tools/api/handlers/api/recipes/rest.go`, `scenarios/image-tools/api/internal/library/owner.go`, `packages/api-core/localhttp`.

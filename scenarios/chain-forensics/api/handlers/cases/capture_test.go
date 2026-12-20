@@ -482,26 +482,39 @@ func TestCaptureBitcoinTransactionPersistsConfirmedInputsAndOutputs(t *testing.T
 	require.Contains(t, response.Msg.Case.Edges, &p.FlowEdge{Id: "outpoint:" + strings.Repeat("b", 64) + ":1->" + txid + ":0", FromOccurrence: "bitcoin:" + strings.Repeat("b", 64) + ":out:1", ToOccurrence: "bitcoin:" + txid + ":in:0", Grade: p.EvidenceGrade_EVIDENCE_GRADE_OBSERVED, Rule: "bitcoin.input.previous_outpoint_exact_match", EvidenceIds: []string{"bitcoin:" + strings.Repeat("b", 64) + ":out:1", "bitcoin:" + txid + ":in:0"}})
 }
 
-func TestCaptureEVMTransactionPersistsOnlyValidatedSourceAndOccurrence(t *testing.T) {
-	handle := db.NewSQLite(t)
-	_, err := handle.ExecContext(context.Background(), internalcases.Schema())
-	require.NoError(t, err)
-	clock := scheduletest.New(time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC))
-	repo := internalcases.NewSQLiteRepository(handle, clock)
-	doc, err := forensics.ExampleCase()
-	require.NoError(t, err)
-	_, err = repo.Import(context.Background(), doc)
-	require.NoError(t, err)
-	source := forensics.Source{ID: "capture-test", Name: "test public RPC", URL: "https://rpc.example", Retrieved: "2026-11-12T12:00:00Z", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
-	hash := "0x1111111111111111111111111111111111111111111111111111111111111111"
-	occ := forensics.Occurrence{ID: "base:" + hash + ":log:1", Chain: forensics.ChainBase, Transaction: hash, Block: 1, Timestamp: "2026-11-12T12:00:00Z", EventIndex: 1, Direction: "transfer", From: "0x1111111111111111111111111111111111111111", To: "0x2222222222222222222222222222222222222222", Asset: "erc20:0x3333333333333333333333333333333333333333", Atomic: "5", Kind: forensics.EvidenceObservation, SourceID: source.ID}
-	reader := &fakeEVMReader{result: forensics.CapturedEVMTransaction{Chain: forensics.ChainBase, TransactionHash: hash, Sources: []forensics.Source{source}, Occurrences: []forensics.Occurrence{occ}}}
-	h := NewHandler(repo, log.New(io.Discard, "", 0), map[forensics.Chain]EVMReader{forensics.ChainBase: reader})
-	response, err := h.CaptureEVMTransaction(context.Background(), connect.NewRequest(&p.CaptureEVMTransactionRequest{CaseId: doc.ID, Chain: p.Chain_CHAIN_BASE, TransactionHash: hash}))
-	require.NoError(t, err)
-	require.Equal(t, uint32(1), response.Msg.CapturedOccurrenceCount)
-	require.Equal(t, "capture-test", response.Msg.Case.Sources[len(response.Msg.Case.Sources)-1].Id)
-	require.Equal(t, hash, response.Msg.Case.Occurrences[len(response.Msg.Case.Occurrences)-1].TransactionId)
-	require.Equal(t, forensics.ChainBase, reader.chain)
-	require.Equal(t, hash, reader.hash)
+func TestCaptureEVMTransactionRoutesSupportedChainsAndPersistsEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		chain      forensics.Chain
+		protoChain p.Chain
+	}{
+		{name: "ethereum", chain: forensics.ChainEthereum, protoChain: p.Chain_CHAIN_ETHEREUM},
+		{name: "base", chain: forensics.ChainBase, protoChain: p.Chain_CHAIN_BASE},
+		{name: "arbitrum", chain: forensics.ChainArbitrum, protoChain: p.Chain_CHAIN_ARBITRUM},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handle := db.NewSQLite(t)
+			_, err := handle.ExecContext(context.Background(), internalcases.Schema())
+			require.NoError(t, err)
+			clock := scheduletest.New(time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC))
+			repo := internalcases.NewSQLiteRepository(handle, clock)
+			doc, err := forensics.ExampleCase()
+			require.NoError(t, err)
+			_, err = repo.Import(context.Background(), doc)
+			require.NoError(t, err)
+
+			source := forensics.Source{ID: "capture-" + tc.name, Name: "test public RPC", URL: "https://rpc.example", Retrieved: "2026-11-12T12:00:00Z", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+			hash := "0x1111111111111111111111111111111111111111111111111111111111111111"
+			occ := forensics.Occurrence{ID: string(tc.chain) + ":" + hash + ":log:1", Chain: tc.chain, Transaction: hash, Block: 1, Timestamp: "2026-11-12T12:00:00Z", EventIndex: 1, Direction: "transfer", From: "0x1111111111111111111111111111111111111111", To: "0x2222222222222222222222222222222222222222", Asset: "erc20:0x3333333333333333333333333333333333333333", Atomic: "5", Kind: forensics.EvidenceObservation, SourceID: source.ID}
+			reader := &fakeEVMReader{result: forensics.CapturedEVMTransaction{Chain: tc.chain, TransactionHash: hash, Sources: []forensics.Source{source}, Occurrences: []forensics.Occurrence{occ}}}
+			h := NewHandler(repo, log.New(io.Discard, "", 0), map[forensics.Chain]EVMReader{tc.chain: reader})
+			response, err := h.CaptureEVMTransaction(context.Background(), connect.NewRequest(&p.CaptureEVMTransactionRequest{CaseId: doc.ID, Chain: tc.protoChain, TransactionHash: hash}))
+			require.NoError(t, err)
+			require.Equal(t, uint32(1), response.Msg.CapturedOccurrenceCount)
+			require.Equal(t, source.ID, response.Msg.Case.Sources[len(response.Msg.Case.Sources)-1].Id)
+			require.Equal(t, hash, response.Msg.Case.Occurrences[len(response.Msg.Case.Occurrences)-1].TransactionId)
+			require.Equal(t, tc.chain, reader.chain)
+			require.Equal(t, hash, reader.hash)
+		})
+	}
 }

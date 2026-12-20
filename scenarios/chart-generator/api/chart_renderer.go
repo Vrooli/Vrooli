@@ -10,13 +10,13 @@ import (
 	"image/draw"
 	"image/png"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
+
+	"github.com/vrooli/api-core/browsercapture"
 
 	"github.com/go-echarts/go-echarts/v2/charts"
 	"github.com/go-echarts/go-echarts/v2/opts"
@@ -27,17 +27,13 @@ import (
 	"github.com/johnfercher/maroto/v2/pkg/consts/fontfamily"
 	"github.com/johnfercher/maroto/v2/pkg/consts/fontstyle"
 	"github.com/johnfercher/maroto/v2/pkg/props"
-	"github.com/vrooli/api-core/discovery"
 )
 
 const (
-	// chartScenarioSlug and basScenarioSlug are the discovery slugs used to
-	// reach this scenario's own served files and the BAS bundle service.
 	chartScenarioSlug = "chart-generator"
-	basScenarioSlug   = "browser-automation-studio"
 
 	// renderedURLPrefix is the HTTP path prefix under which the API server
-	// exposes generated chart files (registered in main.go). BAS screenshots a
+	// exposes generated chart files (registered in main.go). Device Control screenshots a
 	// chart by navigating to scenario=chart-generator,path=<renderedURLPrefix><rel>.
 	renderedURLPrefix = "/charts/rendered/"
 
@@ -46,47 +42,22 @@ const (
 	// dedicated dir (not bare /tmp) so only chart output is ever HTTP-exposed.
 	renderRootDir = "/tmp/chart-generator-rendered"
 
-	// defaultCaptureTimeout bounds one BAS bundle capture. A capture is a real
+	// defaultCaptureTimeout bounds one Device Control bundle capture. A capture is a real
 	// navigation (2–10s) plus artifact export, so this is deliberately generous.
 	defaultCaptureTimeout = 60 * time.Second
 )
 
-// captureClient is the narrow EX9 pixels seam the renderer needs.
-type captureClient interface {
-	CaptureScenarioPixels(ctx context.Context, scenario, route string, width, height int) ([]byte, error)
-}
-
-// captureResolver lazily produces the BAS bundle client. Production resolves
-// browser-automation-studio's base URL through scenario discovery on first use
-// (BAS may boot after chart-generator); tests inject a canned client.
-type captureResolver func(ctx context.Context) (captureClient, error)
-
-// ChartRenderer handles actual chart rendering with go-echarts
+// ChartRenderer writes HTML charts and obtains a verified viewport capture
+// over the operator's private Device Control connection.
 type ChartRenderer struct {
 	outputDir string
-
-	// BAS capture seam. resolveCapture builds the client on first PNG render;
-	// nil disables BAS rendering entirely (the caller falls back to the
-	// placeholder PNG). The resolved client is cached and dropped on error so a
-	// BAS restart (new port) re-resolves.
-	resolveCapture captureResolver
-	captureMu      sync.Mutex
-	capture        captureClient
+	capture   interface {
+		ScenarioPixels(context.Context, browsercapture.ScenarioRequest) ([]byte, error)
+	}
 }
 
-// NewChartRenderer creates a renderer wired to BAS's versioned pixel bundle.
 func NewChartRenderer(outputDir string) *ChartRenderer {
-	httpClient := &http.Client{Timeout: defaultCaptureTimeout}
-	return &ChartRenderer{
-		outputDir: outputDir,
-		resolveCapture: func(ctx context.Context) (captureClient, error) {
-			baseURL, err := discovery.ResolveScenarioURLDefault(ctx, basScenarioSlug)
-			if err != nil {
-				return nil, fmt.Errorf("browser-automation-studio not available: %w", err)
-			}
-			return scenarioBundleCaptureClient{baseURL: baseURL, httpClient: httpClient}, nil
-		},
-	}
+	return &ChartRenderer{outputDir: outputDir, capture: browsercapture.Owner(defaultCaptureTimeout)}
 }
 
 // RenderChart generates actual chart files using go-echarts
@@ -156,13 +127,13 @@ func (cr *ChartRenderer) RenderChart(ctx context.Context, chartID string, req Ch
 			files[format] = outputPath
 
 		case "png":
-			// Generate actual PNG via browser-automation-studio's EX9 pixel bundle.
+			// Generate actual PNG via device-control's EX9 pixel bundle.
 			if err := cr.generatePNG(ctx, outputPath, htmlPath, req); err != nil {
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
 				}
-				fmt.Printf("⚠️ browser-automation-studio PNG generation failed: %v\n", err)
-				// Fall back to placeholder if BAS is not available
+				fmt.Printf("⚠️ device-control PNG generation failed: %v\n", err)
+				// Fall back to placeholder if Device Control is not available
 				if err := cr.generatePNGPlaceholder(outputPath, req); err != nil {
 					return nil, err
 				}
@@ -907,11 +878,11 @@ func (cr *ChartRenderer) extractSVGFromHTML(html string) string {
 	</svg>`, time.Now().Format("15:04:05"))
 }
 
-// generatePNG creates an actual PNG file by asking browser-automation-studio
+// generatePNG creates an actual PNG file by asking device-control
 // to screenshot the chart HTML the API server is already serving.
 func (cr *ChartRenderer) generatePNG(ctx context.Context, outputPath, htmlPath string, req ChartGenerationProcessorRequest) error {
-	fmt.Println("🌐 Attempting to generate PNG using browser-automation-studio...")
-	if err := cr.capturePNGWithBAS(ctx, outputPath, htmlPath, req); err != nil {
+	fmt.Println("🌐 Attempting to generate PNG using device-control...")
+	if err := cr.capturePNG(ctx, outputPath, htmlPath, req); err != nil {
 		return err
 	}
 
@@ -920,19 +891,18 @@ func (cr *ChartRenderer) generatePNG(ctx context.Context, outputPath, htmlPath s
 		return fmt.Errorf("failed to stat generated PNG: %w", err)
 	}
 
-	fmt.Printf("✅ Successfully generated PNG using browser-automation-studio (size: %d bytes)\n", info.Size())
+	fmt.Printf("✅ Successfully generated PNG using device-control (size: %d bytes)\n", info.Size())
 	return nil
 }
 
-// capturePNGWithBAS renders outputPath from one manifest-verified EX9 pixel artifact.
+// capturePNG renders outputPath from one manifest-verified EX9 pixel artifact.
 // Any failure returns an error so the caller keeps its existing placeholder fallback.
-func (cr *ChartRenderer) capturePNGWithBAS(ctx context.Context, outputPath, htmlPath string, req ChartGenerationProcessorRequest) error {
+func (cr *ChartRenderer) capturePNG(ctx context.Context, outputPath, htmlPath string, req ChartGenerationProcessorRequest) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	client, err := cr.captureClientOrResolve(ctx)
-	if err != nil {
-		return err
+	if cr.capture == nil {
+		return errors.New("chart capture unavailable")
 	}
 	captureCtx, cancel := context.WithTimeout(ctx, defaultCaptureTimeout)
 	defer cancel()
@@ -947,45 +917,22 @@ func (cr *ChartRenderer) capturePNGWithBAS(ctx context.Context, outputPath, html
 	if err != nil {
 		return err
 	}
-	pngData, err := client.CaptureScenarioPixels(captureCtx, chartScenarioSlug, servedPath, width, height)
+	pngData, err := cr.capture.ScenarioPixels(captureCtx, browsercapture.ScenarioRequest{
+		Scenario: chartScenarioSlug, Route: servedPath, Width: width, Height: height, Theme: "light", WaitSelector: "body",
+	})
 	if captureCtx.Err() != nil {
 		return captureCtx.Err()
 	}
 	if err != nil {
-		if !errors.Is(err, context.Canceled) {
-			cr.captureMu.Lock()
-			cr.capture = nil
-			cr.captureMu.Unlock()
-		}
-		return fmt.Errorf("browser-automation-studio UX capture failed: %w", err)
+		return fmt.Errorf("device-control UX capture failed: %w", err)
 	}
 	if len(pngData) == 0 {
-		return fmt.Errorf("browser-automation-studio UX capture returned empty pixels")
+		return fmt.Errorf("device-control UX capture returned empty pixels")
 	}
 	if err := os.WriteFile(outputPath, pngData, 0o644); err != nil {
 		return fmt.Errorf("write PNG to %q: %w", outputPath, err)
 	}
 	return nil
-}
-
-// captureClientOrResolve returns the cached BAS client, resolving it on first
-// use. Mirrors web-search's browser leg: resolution is lazy because BAS may
-// boot after this scenario.
-func (cr *ChartRenderer) captureClientOrResolve(ctx context.Context) (captureClient, error) {
-	cr.captureMu.Lock()
-	defer cr.captureMu.Unlock()
-	if cr.capture != nil {
-		return cr.capture, nil
-	}
-	if cr.resolveCapture == nil {
-		return nil, fmt.Errorf("chart renderer has no BAS capture resolver")
-	}
-	client, err := cr.resolveCapture(ctx)
-	if err != nil {
-		return nil, err
-	}
-	cr.capture = client
-	return client, nil
 }
 
 // renderedURLPath maps a chart file written under outputDir to the HTTP path
@@ -1003,7 +950,7 @@ func (cr *ChartRenderer) renderedURLPath(htmlPath string) (string, error) {
 
 // generatePNGPlaceholder creates a placeholder PNG file
 func (cr *ChartRenderer) generatePNGPlaceholder(outputPath string, req ChartGenerationProcessorRequest) error {
-	fmt.Println("⚠️ browser-automation-studio not available, using fallback Go PNG generation...")
+	fmt.Println("⚠️ device-control not available, using fallback Go PNG generation...")
 	// Generate a real PNG image using Go's image library
 	return cr.generateBasicPNGChart(outputPath, req)
 }

@@ -125,7 +125,7 @@ func (c Check) Run(ctx context.Context, report spec.Report) []spec.Finding {
 				Severity:   spec.SeverityInfo,
 				Message:    fmt.Sprintf("accessibility capture unavailable for %s page %q state %q at viewport %q", status, page.Page.ID, target.StateID, target.ViewportID),
 				Locations:  []string{loc},
-				Suggestion: "Start browser-automation-studio and the target UI, then rerun the experience phase.",
+				Suggestion: "Start device-control and the target UI, then rerun the experience phase.",
 			}
 		})...)
 		findings = append(findings, unverifiableOutOfMatrixFindings(loc, page, profiles)...)
@@ -154,7 +154,7 @@ func (c Check) Run(ctx context.Context, report spec.Report) []spec.Finding {
 		findings = append(findings, c.reconcileCaptures(ctx, report.Scenario, loc, page, profiles, targetsByProfile, captures, func(target CaptureTarget) spec.Finding {
 			return spec.Finding{Code: spec.CodeCaptureUnavailable, Severity: spec.SeverityInfo,
 				Message:   fmt.Sprintf("navigation-discovered route %q could not be captured at viewport %q", route, target.ViewportID),
-				Locations: []string{loc}, Suggestion: "Start the target UI and Browser Automation Studio, then rerun validation."}
+				Locations: []string{loc}, Suggestion: "Start the target UI and Device Control, then rerun validation."}
 		})...)
 	}
 	if navigationUnavailable || navigationTruncated {
@@ -200,7 +200,7 @@ func (c Check) Run(ctx context.Context, report spec.Report) []spec.Finding {
 				Severity:   spec.SeverityInfo,
 				Message:    fmt.Sprintf("accessibility capture unavailable for active component %q example %q at viewport %q", component.Component.ID, target.ExampleName, target.ViewportID),
 				Locations:  []string{loc},
-				Suggestion: "Start browser-automation-studio and the RCL UI, then rerun the experience phase.",
+				Suggestion: "Start device-control and the RCL UI, then rerun the experience phase.",
 			}
 		})...)
 		findings = append(findings, unverifiableOutOfMatrixFindings(loc, page, profiles)...)

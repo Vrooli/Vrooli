@@ -1,5 +1,5 @@
 import { FolderTree, History, LayoutDashboard, Settings } from "lucide-react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2";
 
 import { selectors } from "../consts/selectors";
@@ -64,7 +64,6 @@ export function AppShell() {
           </label>
         </div>
       )}
-      renderLink={(item, { href, children, ...props }) => <NavLink to={href} end={NAV_ITEMS.find((entry) => entry.key === item.id)?.end} {...props}>{children}</NavLink>}
       onNavigate={(item) => navigate(item.href)}
       navigationLabel={t(strings.layout.sidebarLabel)}
       mobileNavigationLabel={t(strings.layout.bottomNavLabel)}

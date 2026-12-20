@@ -22,10 +22,12 @@ type Confirmation struct {
 }
 
 type Review struct {
+	Minutes     int64
 	PayerID     string
 	Quote       StoredQuote
 	Digest      string
 	Unavailable string
+	capacityErr error
 }
 
 // DirectCloud identifies the provider-billed rental path. Provider readiness,
@@ -49,6 +51,7 @@ func (s Service) Review(ctx context.Context, req intent.Request, seconds int64) 
 	if err != nil {
 		return Review{}, err
 	}
+	r.Minutes = quantity
 	switch {
 	case q.State != "approved":
 		r.Unavailable = q.Reason
@@ -56,11 +59,26 @@ func (s Service) Review(ctx context.Context, req intent.Request, seconds int64) 
 		r.Unavailable = "Provider purchases are disabled."
 	case s.Meter.TenantCeilingMinutes > 0 && quantity > s.Meter.TenantCeilingMinutes:
 		r.Unavailable = "The requested lifetime exceeds the compute minute limit."
+	case s.Bootstrap == nil:
+		r.Unavailable = "Configure Bridge onboarding for this provider."
 	case s.PurchaseCheck == nil:
 		r.Unavailable = "Provider readiness is unavailable."
 	default:
-		ready, err := s.PurchaseCheck(ctx, req.Provider, req.Spec.Region, req.Spec.Size)
-		if err != nil || !ready {
+		// Count the same held reservations and in-flight holds as admission.
+		// Preview is read-only. Create takes the atomic hold after rechecking.
+		s.Meter.DB = s.DB
+		if s.Meter.Now == nil {
+			s.Meter.Now = s.Now
+		}
+		if err := s.Meter.CheckCeiling(ctx, req.RequestedBy, float64(quantity)); err != nil {
+			if !errors.Is(err, meter.ErrCeilingExceeded) {
+				return Review{}, err
+			}
+			r.capacityErr = err
+			r.Unavailable = "The requested lifetime exceeds the remaining compute minutes."
+			break
+		}
+		if !s.providerReady(ctx, q) {
 			r.Unavailable = "Verify this offer and provider account in setup."
 		}
 	}

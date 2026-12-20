@@ -348,7 +348,7 @@ func (h *Handler) CaptureEVMTransaction(ctx context.Context, req *connect.Reques
 	chain := chainFromProto(req.Msg.GetChain())
 	reader := h.readers[chain]
 	if reader == nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("only Ethereum and Base public transaction receipts can be captured"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("only Ethereum, Base, and Arbitrum public transaction receipts can be captured"))
 	}
 	record, err := h.repo.Get(ctx, req.Msg.GetCaseId())
 	if err != nil {

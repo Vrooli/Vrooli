@@ -22,11 +22,9 @@ uses its scenario-owned SQLite database and does not require a shared resource.
 |---|---|---|---|
 | None. | not-applicable | Hello Mobile makes no scenario-to-scenario runtime call. | The app can run without another scenario. |
 
-Browser Automation Studio and Scenario-to-Android consume Hello Mobile's
-reviewed BAS fixtures under `bas/cases/mobile/`; this is a test-tooling
-relationship, not a runtime dependency of the app. The fixture contract is
-described in [`../../bas/README.md`](../../bas/README.md) and
-[`../../PRD.md`](../../PRD.md).
+Device Control and Scenario-to-Android use the [mobile workflows](../../bas/README.md)
+to test the [fixture contract](../../PRD.md). The app runs independently
+of those tools.
 
 ## Third-Party Services
 

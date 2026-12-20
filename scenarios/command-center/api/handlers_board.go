@@ -302,33 +302,32 @@ func (s *Server) handleRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hide := r.URL.Query().Get("samples") == "hide"
-	readings, sources := s.readings(r.Context(), entries)
-	applySetpoint(readings, setpoint)
-	if hide {
-		stripSamples(readings)
-	}
-	room := roomByID(s.registry, id)
-	resp := RoomReadings{Room: room, Readings: readings, Sources: sources}
-	if room.Category == "panorama" {
-		resp.Constellations = s.constellations(r.Context(), hide, setpoint)
-	}
+	resp := roomReadings(roomByID(s.registry, id), s.registry.Rooms, hide, func(id string) ([]MetricEntry, map[string]sourceMetadata) {
+		readings, sources := s.readings(r.Context(), s.registry.Dashboard(id))
+		applySetpoint(readings, setpoint)
+		return readings, sources
+	})
 	writeJSON(w, 200, resp)
 }
 
-// constellations reads every room that is not itself a panorama. The room set
-// is the registry's, so a new room appears in the panorama with no code change.
-func (s *Server) constellations(ctx context.Context, hide bool, setpoint *Setpoint) []Constellation {
-	out := []Constellation{}
-	for _, room := range s.registry.Rooms {
-		if room.Category == "panorama" {
-			continue
-		}
-		readings, _ := s.readings(ctx, s.registry.Dashboard(room.ID))
-		applySetpoint(readings, setpoint)
+// The panorama presents the same readings and sample policy as each room.
+func roomReadings(room Room, rooms []Room, hide bool, read func(string) ([]MetricEntry, map[string]sourceMetadata)) RoomReadings {
+	load := func(id string) ([]MetricEntry, map[string]sourceMetadata) {
+		readings, sources := read(id)
 		if hide {
 			stripSamples(readings)
 		}
-		out = append(out, Constellation{Room: room, Readings: readings})
+		return readings, sources
+	}
+	readings, sources := load(room.ID)
+	out := RoomReadings{Room: room, Readings: readings, Sources: sources}
+	if room.Category == "panorama" {
+		for _, other := range rooms {
+			if other.Category != "panorama" {
+				values, _ := load(other.ID)
+				out.Constellations = append(out.Constellations, Constellation{Room: other, Readings: values})
+			}
+		}
 	}
 	return out
 }

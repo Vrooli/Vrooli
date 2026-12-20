@@ -580,7 +580,7 @@ func commandFor(executable string, request Request) []string {
 	if name == "" {
 		name = strings.TrimSpace(request.Name)
 	}
-	command := []string{executable, "-name", "vrooli-local-qemu:" + name, "-pidfile", filepath.Join(request.Workdir, "qemu.pid"), "-machine", "q35,accel=kvm:tcg", "-m", memory, "-smp", fmt.Sprint(cpus), "-drive", "file=" + filepath.Clean(request.Image) + ",if=virtio,format=qcow2", "-netdev", fmt.Sprintf("user,id=net0,hostfwd=tcp::%d-:22", port), "-device", "virtio-net-pci,netdev=net0"}
+	command := []string{executable, "-name", "vrooli-local-qemu:" + name, "-pidfile", filepath.Join(request.Workdir, "qemu.pid"), "-machine", "q35,accel=kvm:tcg", "-m", memory, "-smp", fmt.Sprint(cpus), "-drive", "file=" + filepath.Clean(request.Image) + ",if=virtio,format=qcow2", "-netdev", fmt.Sprintf("user,id=net0,hostfwd=tcp:127.0.0.1:%d-:22", port), "-device", "virtio-net-pci,netdev=net0"}
 	if normalizedProfile(request.Profile) == ProfileDesktopLinux {
 		return append(command, "-display", "gtk")
 	}

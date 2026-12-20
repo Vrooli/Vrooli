@@ -1,3 +1,4 @@
+import type { Workload } from "@vrooli/proto-types/compute-manager/v1/setup/setup_pb";
 import { SpendReceipt, type Receipt, hasPriceEvidence, minor, formatTimestamp, isTerminal } from "../components/SpendReceipt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
@@ -55,6 +56,7 @@ function canOrder(review: Review) {
 
 export function RequestCapacityPage() {
   const { t } = useTranslation();
+  const [pilot, setPilot] = useState<Workload>();
   const [job, setJob] = useState(() => jobRequirements(window.location.hash));
   const [catalogue, setCatalogue] = useState<ProviderCatalogue>();
   const [catalogueError, setCatalogueError] = useState(false);
@@ -215,7 +217,10 @@ export function RequestCapacityPage() {
 
   const sizing = job && compareJobSize(job, offer);
   const tooShort = !!job && job.minutes * 60 > Number(review?.quote.lifetimeSeconds ?? lifetime);
-  const mismatch = sizing === "short" || tooShort;
+  const suggestion = offer?.workloads?.find(item => item.scenario === "device-control" && item.offerId === "website-verification");
+  const pilotMismatch = !!pilot && (!suggestion || sizing !== "within-advertised-size"
+    || image !== pilot.image || Number(review?.quote.lifetimeSeconds ?? lifetime) !== pilot.leaseSeconds);
+  const mismatch = sizing === "short" || tooShort || pilotMismatch;
 
   async function confirm() {
     if (storedKey === undefined || !review || sent.current || requestKey || mismatch || !canOrder(review)) return;
@@ -270,18 +275,24 @@ export function RequestCapacityPage() {
   const quote = review?.quote;
   const requirements = job && (
     <aside className="capacity-job">
-      <b>{t(copy.jobTitle)}</b>
+      <b>{t(pilot ? copy.websiteTitle : copy.jobTitle)}</b>
       <div dir="auto">
         {t(copy.jobAmounts, { cores: job.cores, ram: job.ram })}
         {job.vram > 0 && <bdi> · {job.vram} MiB VRAM</bdi>}
         {job.minutes > 0 && <> · {t(copy.jobTime, { minutes: job.minutes })}</>}
       </div>
-      <p>{t(copy.jobCheck)}</p>
+      {pilot ? (
+        <>
+          <p>{t(copy.websiteDetails, { seconds: pilot.executionSeconds, drain: pilot.drainSeconds })}</p>
+          <p role={pilotMismatch ? "alert" : undefined}>{t(copy.websiteLease, { image: pilot.image, minutes: pilot.leaseSeconds / 60 })}</p>
+        </>
+      ) : <p>{t(copy.jobCheck)}</p>}
       {sizing === "short" && <p role="alert">{t(copy.jobSmall)}</p>}
       {sizing === "unknown" && <p role="status">{t(copy.jobUnknown)}</p>}
       {job.vram > 0 && <p role="alert">{t(copy.jobGpu)}</p>}
       {!review && <Button type="button" variant="outline" disabled={checking} onClick={() => {
         window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+        setPilot(undefined);
         setJob(undefined);
         heading.current?.focus();
       }}>{t(copy.removeJob)}</Button>}
@@ -475,6 +486,12 @@ export function RequestCapacityPage() {
                   <Server />
                   <b>{t(copy.machine)}</b>
                 </div>
+                {!job && suggestion && (
+                  <Button type="button" variant="outline" disabled={checking} onClick={() => {
+                    setPilot(suggestion);
+                    setJob({ cores: suggestion.cpuMillis / 1000, ram: suggestion.memoryMib, minutes: suggestion.leaseSeconds / 60, vram: 0 });
+                  }}>{t(copy.compareWebsite)}</Button>
+                )}
                 {requirements}
                 <div className="capacity-fields">
                   <label htmlFor="request-size">

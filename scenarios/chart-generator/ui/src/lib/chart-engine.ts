@@ -1,7 +1,7 @@
 import * as d3 from 'd3';
 
 export type ChartType = 'bar' | 'line' | 'pie' | 'scatter' | 'area';
-export type ChartStyleId = 'professional' | 'minimal' | 'vibrant';
+export type ChartStyleId = keyof typeof defaultStyles;
 
 export interface ChartDatum {
   x?: string | number;
@@ -22,8 +22,10 @@ export interface ChartStyle {
   fontFamily: string;
 }
 
-const defaultStyles: Record<ChartStyleId, ChartStyle> = {
+export const defaultStyles = {
   professional: {
+    title: 'Professional',
+    description: 'Executive-ready styling with clean lines and sharp contrast.',
     colors: ['#2563eb', '#64748b', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6'],
     backgroundColor: '#ffffff',
     textColor: '#1f2937',
@@ -32,6 +34,8 @@ const defaultStyles: Record<ChartStyleId, ChartStyle> = {
     fontFamily: 'Inter, sans-serif',
   },
   minimal: {
+    title: 'Minimal',
+    description: 'Muted neutrals designed for research reports and documentation.',
     colors: ['#6b7280', '#9ca3af', '#d1d5db', '#374151', '#111827', '#f9fafb'],
     backgroundColor: '#ffffff',
     textColor: '#374151',
@@ -40,6 +44,8 @@ const defaultStyles: Record<ChartStyleId, ChartStyle> = {
     fontFamily: 'Inter, sans-serif',
   },
   vibrant: {
+    title: 'Vibrant',
+    description: 'High-energy palette that shines in marketing and presentations.',
     colors: ['#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#3b82f6', '#f97316'],
     backgroundColor: '#ffffff',
     textColor: '#1f2937',
@@ -47,7 +53,27 @@ const defaultStyles: Record<ChartStyleId, ChartStyle> = {
     fontSize: 12,
     fontFamily: 'Inter, sans-serif',
   },
-};
+  dark: {
+    title: 'Dark',
+    description: 'Bright marks on slate for screens and projected presentations.',
+    colors: ['#60a5fa', '#fbbf24', '#34d399', '#f472b6', '#c4b5fd', '#fb923c'],
+    backgroundColor: '#0f172a',
+    textColor: '#f1f5f9',
+    gridColor: '#334155',
+    fontSize: 12,
+    fontFamily: 'Inter, sans-serif',
+  },
+  corporate: {
+    title: 'Corporate',
+    description: 'Navy and teal for business reports and printed documents.',
+    colors: ['#1e3a5f', '#0f766e', '#64748b', '#6b4e35', '#4c5b81', '#376570'],
+    backgroundColor: '#ffffff',
+    textColor: '#183047',
+    gridColor: '#dce4ec',
+    fontSize: 12,
+    fontFamily: 'Inter, sans-serif',
+  },
+} satisfies Record<string, ChartStyle & { title: string; description: string }>;
 
 export class ChartEngine {
   readonly defaultStyles = defaultStyles;
@@ -75,6 +101,8 @@ export class ChartEngine {
     const svg = root
       .append('svg')
       .attr('role', 'img')
+      .attr('data-testid', 'rendered-chart')
+      .attr('data-chart-style', style)
       .attr('aria-label', chartName[type] ?? 'Chart')
       .attr('width', width + margin.left + margin.right)
       .attr('height', height + margin.top + margin.bottom);

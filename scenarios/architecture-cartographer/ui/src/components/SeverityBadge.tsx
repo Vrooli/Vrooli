@@ -1,22 +1,22 @@
 import { AlertOctagon, AlertTriangle, Circle, Info, ShieldAlert } from "lucide-react";
 
-import { Badge } from "./ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { selectors } from "../consts/selectors";
 import { cn } from "../lib/utils";
 
 export type SeverityLevel = "info" | "low" | "medium" | "high" | "critical";
 
 interface Style {
-  variant: "info" | "default" | "warning" | "danger";
+  tone: "info" | "neutral" | "warning" | "danger";
   Icon: React.ComponentType<{ className?: string }>;
 }
 
 const STYLE_BY_LEVEL: Record<SeverityLevel, Style> = {
-  info: { variant: "info", Icon: Info },
-  low: { variant: "default", Icon: Circle },
-  medium: { variant: "warning", Icon: AlertTriangle },
-  high: { variant: "danger", Icon: AlertOctagon },
-  critical: { variant: "danger", Icon: ShieldAlert },
+  info: { tone: "info", Icon: Info },
+  low: { tone: "neutral", Icon: Circle },
+  medium: { tone: "warning", Icon: AlertTriangle },
+  high: { tone: "danger", Icon: AlertOctagon },
+  critical: { tone: "danger", Icon: ShieldAlert },
 };
 
 export interface SeverityBadgeProps {
@@ -27,10 +27,10 @@ export interface SeverityBadgeProps {
 }
 
 export function SeverityBadge({ level, label, className }: SeverityBadgeProps) {
-  const { variant, Icon } = STYLE_BY_LEVEL[level];
+  const { tone, Icon } = STYLE_BY_LEVEL[level];
   return (
     <Badge
-      variant={variant}
+      tone={tone}
       data-testid={selectors.shared.severityBadge.root({ level })}
       className={cn("uppercase tracking-wide", className)}
       aria-label={label}

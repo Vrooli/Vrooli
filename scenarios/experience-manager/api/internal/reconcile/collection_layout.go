@@ -58,7 +58,7 @@ func collectionLayoutFindingsWithContracts(loc string, target CaptureTarget, sna
 		return []spec.Finding{{
 			Code: spec.CodeClaimUnverifiable, Severity: spec.SeverityInfo,
 			Message:   fmt.Sprintf("collection layout was not observed in state %q at viewport %q", target.StateID, target.ViewportID),
-			Locations: []string{loc}, Suggestion: "Capture again with a Browser Automation Studio driver that supplies collection layout observations.",
+			Locations: []string{loc}, Suggestion: "Capture again with a Device Control driver that supplies collection layout observations.",
 		}}
 	}
 	var findings []spec.Finding
@@ -95,7 +95,7 @@ func collectionLayoutFindingsWithContracts(loc string, target CaptureTarget, sna
 			findings = append(findings, spec.Finding{
 				Code: spec.CodeClaimUnverifiable, Severity: spec.SeverityInfo,
 				Message:   fmt.Sprintf("%s did not report trailing action section observations", context),
-				Locations: []string{loc}, Suggestion: "Capture again with a current Browser Automation Studio driver.",
+				Locations: []string{loc}, Suggestion: "Capture again with a current Device Control driver.",
 			})
 		} else if reviewSections && *observation.TrailingActionSections > 0 {
 			findings = append(findings, spec.Finding{

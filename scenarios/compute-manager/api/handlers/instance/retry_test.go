@@ -30,6 +30,7 @@ import (
 	instancev1connect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance/instance_v1connect"
 	effectgate "github.com/vrooli/vrooli/packages/provider-effect-gate"
 	"golang.org/x/crypto/ssh"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	_ "modernc.org/sqlite"
 )
@@ -46,10 +47,10 @@ func fixtureManagedPublicKey() string {
 	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
 }
 
-type lifecyclePrices struct{}
+type lifecyclePrices struct{ observed time.Time }
 
-func (lifecyclePrices) LookupPrice(_ context.Context, p, r, s string, _ bool) (provider.PriceFact, error) {
-	now := time.Now().UTC()
+func (l lifecyclePrices) LookupPrice(_ context.Context, p, r, s string, _ bool) (provider.PriceFact, error) {
+	now := l.observed
 	return provider.PriceFact{Provider: p, OfferID: p + "-" + s, Region: r, Size: s, Currency: "USD", ServerMinor: 100, TaxBasis: "pre-tax", SourceURL: "https://fixture.invalid/prices", SourceVersion: "fixture", ObservedAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour)}, nil
 }
 
@@ -105,9 +106,12 @@ func (s *lifecycleIntentStore) Transition(_ context.Context, from internalintent
 
 type lifecycleCredits struct{ reserved, finalized bool }
 
-func (c *lifecycleCredits) ReserveCredits(context.Context, string, string, float64, time.Duration) (meter.Reservation, error) {
+func (c *lifecycleCredits) ReserveComputeMinutes(context.Context, string, string, int64, time.Duration) (meter.Reservation, error) {
 	c.reserved = true
-	return meter.Reservation{ID: "reservation-1"}, nil
+	return meter.Reservation{ID: "reservation-1", ExpiresAt: time.Now().UTC().Add(time.Hour)}, nil
+}
+func (*lifecycleCredits) RefreshReservation(context.Context, string, meter.Reservation, int64, time.Duration) (meter.Reservation, error) {
+	panic("unexpected refresh")
 }
 func (*lifecycleCredits) ReleaseReservation(context.Context, string) error { return nil }
 func (c *lifecycleCredits) FinalizeReservation(context.Context, string, float64) error {
@@ -130,14 +134,15 @@ func TestRequestToDestroyPersistsLifecycleAndSettlesReservation(t *testing.T) { 
 	provisioner := &provision.Service{
 		Intents:  internalintent.Service{Store: internalintent.SQLStore{DB: db}, Provider: fakeProvider},
 		Meter:    meter.Service{Credits: credits, TenantCeilingMinutes: 60},
-		Prices:   lifecyclePrices{},
+		Prices:   lifecyclePrices{observed: time.Now().UTC()},
 		MoneyCap: provision.MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"},
 		Effects:  fixtureInstanceLiveEffects(t),
 		Provider: fakeProvider,
 		Window:   time.Hour,
 		DB:       db,
 	}
-	now := time.Date(2026, 9, 4, 3, 0, 0, 0, time.UTC)
+	now := time.Now().UTC()
+	provisioner.Now = func() time.Time { return now }
 	fakeProvider.Now = func() time.Time { return now }
 	service := &service{provider: fakeProvider, providers: provider.NewRegistry(fakeProvider), now: func() time.Time { return now }, items: map[string]*instancev1.Instance{}, reservationIDs: map[string]string{}, provisioner: provisioner, repo: &internalinstance.Repository{DB: db}, deploymentLifecycleAuth: lifecycleTestAuth{}}
 	created, err := service.RequestInstance(directOwnerContext("tenant-1"), connect.NewRequest(&instancev1.RequestInstanceRequest{IdempotencyKey: "lifecycle-1", Region: "fsn1", Size: "small", LifetimeSeconds: 3541}))
@@ -399,7 +404,7 @@ func TestRetryPendingEnrollmentsStartsQueuedWorkWithoutChangingInstanceState(t *
 		t.Fatal(err)
 	}
 	fake := &retryBridgeFake{}
-	if err := RetryPendingEnrollments(context.Background(), db, fake, func() time.Time { return time.Date(2026, 9, 3, 1, 0, 0, 0, time.UTC) }); err != nil {
+	if err := RetryPendingEnrollments(context.Background(), db, fake, nil, func() time.Time { return time.Date(2026, 9, 3, 1, 0, 0, 0, time.UTC) }); err != nil {
 		t.Fatal(err)
 	}
 	if fake.creates != 1 || fake.starts != 1 {
@@ -691,9 +696,9 @@ func TestManagedRenewalBoundToAcquisition(t *testing.T) {
 	if _, err := service.GetRenewalReceipt(managedContext(), connect.NewRequest(&instancev1.GetRenewalReceiptRequest{IdempotencyKey: "renewal-lifecycle-001"})); err != nil {
 		t.Fatalf("exact renewal receipt readback: %v", err)
 	}
-	changedRenewal := *renewalReq
+	changedRenewal := proto.CloneOf(renewalReq)
 	changedRenewal.RequestedUntil = timestamppb.New(renewalReq.GetRequestedUntil().AsTime().Add(time.Hour))
-	if _, err := service.RequestRenewal(managedContext(), connect.NewRequest(&changedRenewal)); connect.CodeOf(err) != connect.CodeAlreadyExists {
+	if _, err := service.RequestRenewal(managedContext(), connect.NewRequest(changedRenewal)); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("renewal key rebind error=%v", err)
 	}
 }
@@ -862,11 +867,11 @@ func TestEnrollmentRecovery(t *testing.T) {
 				}
 			}
 		}
-		if err = s.enqueueEnrollment(ctx, r, "bootstrap failed"); err != nil {
+		if err = s.enqueueEnrollment(ctx, r); err != nil {
 			t.Fatal(err)
 		}
 		for range 2 {
-			if err = RetryPendingEnrollments(ctx, db, bridge, time.Now); err != nil {
+			if err = RetryPendingEnrollments(ctx, db, bridge, nil, time.Now); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -924,10 +929,10 @@ func TestBuyerDisconnectAfterCreateKeepsRentalRecoverable(t *testing.T) {
 	if id != "fake-1" || state != "pending" {
 		t.Fatalf("lost target %s %s", id, state)
 	}
-	if err := RetryPendingEnrollments(context.Background(), db, s.enroller, time.Now); err != nil {
+	if err := RetryPendingEnrollments(context.Background(), db, s.enroller, s.provisioner.Effects, time.Now); err != nil {
 		t.Fatal(err)
 	}
-	if err := RetryPendingEnrollments(context.Background(), db, s.enroller, time.Now); err != nil {
+	if err := RetryPendingEnrollments(context.Background(), db, s.enroller, s.provisioner.Effects, time.Now); err != nil {
 		t.Fatal(err)
 	}
 	if bridge.creates != 1 || bridge.starts != 1 || credits.reserved || credits.finalized || fake.DestroyCalls != 0 {

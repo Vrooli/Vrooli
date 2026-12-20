@@ -19,6 +19,9 @@ from typing import Any
 from .editions import FileEditionRepository, digest
 from .quality import catalog_quality_summary
 
+# The operator decisions that change whether a version may be published; a rating or a note does not.
+DISPOSITIONS = frozenset({"approve", "revise"})
+
 
 def default_store() -> Path:
     return Path.home() / ".vrooli" / "data" / "vrooli" / "book-studio" / "editions"
@@ -275,15 +278,18 @@ def _deliverable_records(store_dir: Path, known: set[str]) -> dict[str, list[dic
             latest = verdicts[-1] if verdicts else None
             publish_verdicts = [row for row in verdicts if isinstance(row.get("publish_as_is"), bool)]
             publish_verdict = publish_verdicts[-1] if publish_verdicts else None
+            # A rating or a note carries no approval effect: only his latest approve or revise decides.
+            decided = [row for row in verdicts if row.get("decision") in DISPOSITIONS]
+            decision = decided[-1].get("decision") if decided else None
             production_ready = False
             review_state = "unreviewed"
             if publish_verdict is not None:
                 production_ready = publish_verdict["publish_as_is"] is True
                 review_state = "production_ready" if production_ready else "needs_revision"
-            elif latest and latest.get("decision") == "approve":
+            elif decision == "approve":
                 production_ready = True
                 review_state = "production_ready"
-            elif latest and latest.get("decision") == "revise":
+            elif decision == "revise":
                 review_state = "needs_revision"
             elif latest:
                 review_state = "reviewed"

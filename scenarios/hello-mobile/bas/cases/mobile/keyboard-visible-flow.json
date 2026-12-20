@@ -2,7 +2,7 @@
   "metadata": {
     "name": "hello-mobile-keyboard-visible",
     "description": "Focus the mobile fixture input with a real click so the Android IME remains visible for the Device Control frame capture.",
-    "requirement": "HELLO-MOBILE-P0-001",
+    "requirement": "MOBILE-001",
     "version": "1",
     "labels": {
       "reset": "none",

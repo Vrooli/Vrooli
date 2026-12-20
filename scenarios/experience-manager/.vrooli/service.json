@@ -180,7 +180,7 @@
   },
   "dependencies": {
     "scenarios": {
-      "browser-automation-studio": {
+      "device-control": {
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",

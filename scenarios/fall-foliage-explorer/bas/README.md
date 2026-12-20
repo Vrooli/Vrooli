@@ -1,4 +1,4 @@
-# BAS Playbooks
+# Browser workflows
 
 This directory holds Business Acceptance Scenario playbooks for Fall Foliage Explorer.
 
@@ -10,4 +10,4 @@ This directory holds Business Acceptance Scenario playbooks for Fall Foliage Exp
 
 ## Current Status
 
-No BAS playbook cases are authored yet. API, CLI, and UI smoke coverage is currently represented through requirements modules and Go tests. Future workflow work should add cases under the matching target folder and rebuild the registry.
+No browser cases are authored yet. API, CLI, and UI smoke coverage is currently represented through requirements modules and Go tests. Future workflow work should add cases under the matching target folder and rebuild the registry.

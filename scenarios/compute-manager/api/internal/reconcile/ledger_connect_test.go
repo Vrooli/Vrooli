@@ -14,6 +14,8 @@ import (
 	ledgerpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger"
 	ledgerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger/ledger_v1connect"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type invoiceIngestServer struct {
@@ -28,14 +30,20 @@ func (s *invoiceIngestServer) IngestEvent(_ context.Context, req *connect.Reques
 	require.Equal(s.t, "Bearer fixture-ledger-token", req.Header().Get("Authorization"))
 	s.token = req.Header().Get("Authorization")
 	s.event = req.Msg.GetEvent()
-	return connect.NewResponse(&ingestpb.IngestEventResponse{Posting: &sharedpb.Posting{Id: "fixture-ledger-posting"}}), nil
+	s.event.Id = "fixture-ledger-posting"
+	return connect.NewResponse(&ingestpb.IngestEventResponse{
+		Posting: &sharedpb.Posting{Id: s.event.Id, Actor: invoiceWriterActor, Event: s.event},
+		Receipt: &ingestpb.Receipt{Id: "fixture-ledger-receipt", AdapterId: InvoiceAdapterID, Status: "succeeded", Read: 1, Written: 1, CreatedAt: timestamppb.Now()},
+	}), nil
 }
 
 type invoiceJournalServer struct {
 	ledgerconnect.UnimplementedJournalServiceHandler
-	t     *testing.T
-	token string
-	req   *ledgerpb.ReversePostingRequest
+	t           *testing.T
+	token       string
+	req         *ledgerpb.ReversePostingRequest
+	original    *sharedpb.MoneyEvent
+	alterAmount bool
 }
 
 func (s *invoiceJournalServer) ReversePosting(_ context.Context, req *connect.Request[ledgerpb.ReversePostingRequest]) (*connect.Response[ledgerpb.ReversePostingResponse], error) {
@@ -43,7 +51,16 @@ func (s *invoiceJournalServer) ReversePosting(_ context.Context, req *connect.Re
 	require.Equal(s.t, "Bearer fixture-ledger-token", req.Header().Get("Authorization"))
 	s.token = req.Header().Get("Authorization")
 	s.req = req.Msg
-	return connect.NewResponse(&ledgerpb.ReversePostingResponse{Posting: &sharedpb.Posting{Id: "fixture-ledger-reversal"}}), nil
+	event := proto.CloneOf(s.original)
+	event.Id = "fixture-ledger-reversal"
+	event.ExternalId = "reversal:" + req.Msg.PostingId
+	event.AmountMinor = -event.AmountMinor
+	if s.alterAmount {
+		event.AmountMinor++
+	}
+	event.Basis = sharedpb.Basis_BASIS_OPERATOR_ASSERTED
+	event.Description = req.Msg.Reason
+	return connect.NewResponse(&ledgerpb.ReversePostingResponse{Posting: &sharedpb.Posting{Id: event.Id, Event: event, Actor: invoiceWriterActor, ReversalOf: req.Msg.PostingId}}), nil
 }
 
 func TestGeneratedConnectInvoiceAdapterSendsTypedEventAndReversal(t *testing.T) {
@@ -75,12 +92,17 @@ func TestGeneratedConnectInvoiceAdapterSendsTypedEventAndReversal(t *testing.T) 
 	require.Equal(t, sharedpb.Basis_BASIS_AUTHORITATIVE, ingest.event.GetBasis())
 	require.True(t, ingest.event.GetOccurredAt().AsTime().Equal(line.OccurredAt))
 	require.True(t, ingest.event.GetFetchedAt().AsTime().Equal(now))
-	reversal, err := client.ReverseInvoice(ctx, postingID, "FIXTURE ONLY correction")
+	journal.original = ingest.event
+	correction := InvoiceReversal{PostingID: postingID, Reason: "FIXTURE ONLY correction", Original: InvoicePosting{Line: line, ExternalID: line.ExternalID(), Destination: InvoiceDestination{BookID: "book-fixture", AccountID: "account-fixture"}}}
+	reversal, err := client.ReverseInvoice(ctx, correction)
 	require.NoError(t, err)
 	require.Equal(t, "fixture-ledger-reversal", reversal)
 	require.Equal(t, postingID, journal.req.GetPostingId())
 	require.Equal(t, "FIXTURE ONLY correction", journal.req.GetReason())
 	require.Equal(t, "Bearer fixture-ledger-token", journal.token)
+	journal.alterAmount = true
+	_, err = client.ReverseInvoice(ctx, correction)
+	require.ErrorContains(t, err, "mismatched invoice reversal")
 	_, err = client.PostInvoice(ctx, InvoicePosting{Line: line, ExternalID: line.ExternalID(), Destination: InvoiceDestination{BookID: "book-fixture", AccountID: "other-account"}})
 	require.ErrorContains(t, err, "does not match the configured Money Ledger target")
 }

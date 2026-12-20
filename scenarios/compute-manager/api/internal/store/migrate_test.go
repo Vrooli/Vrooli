@@ -105,3 +105,29 @@ func TestMigrateCompatibilityBackfillsOnlyRecordedSourceAndPreservesRows(t *test
 		t.Fatalf("preserved %d rows, want 3", count)
 	}
 }
+
+func TestMigratePreservesTheUnknownDeadlineOfHistoricalReservations(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`CREATE TABLE reservations (
+ id TEXT PRIMARY KEY,intent_id TEXT NOT NULL,instance_id TEXT NOT NULL DEFAULT '',supersedes TEXT NOT NULL DEFAULT '',meter_key TEXT NOT NULL,state TEXT NOT NULL,held_at TEXT NOT NULL,settled_at TEXT NOT NULL DEFAULT '',quantity INTEGER NOT NULL DEFAULT 0);
+ INSERT INTO reservations(id,intent_id,meter_key,state,held_at,quantity) VALUES ('older','intent','compute_minutes','held','2026-01-01T00:00:00Z',60)`); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := apidb.EnsureSchemas(t.Context(), db, apidb.SchemaProviderFunc(Schema)); err != nil {
+			t.Fatal(err)
+		}
+		if err := MigrateCompatibility(t.Context(), db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var deadline string
+	var minutes int
+	if err := db.QueryRow("SELECT expires_at,quantity FROM reservations WHERE id='older' AND state='held'").Scan(&deadline, &minutes); err != nil || deadline != "" || minutes != 60 {
+		t.Fatalf("invented historical deadline or lost evidence: %q %d %v", deadline, minutes, err)
+	}
+}

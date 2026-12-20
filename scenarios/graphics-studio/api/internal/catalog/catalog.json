@@ -1,0 +1,2159 @@
+{
+  "version": 16,
+  "note": "Merged head catalog from seed versions 1 through 14.",
+  "surfaces": [
+    {
+      "id": "app-store-12.9-screenshot",
+      "name": "App Store 12.9-inch accepted screenshot size",
+      "kind": "store",
+      "width": 2048,
+      "height": 2732,
+      "placements": [
+        "device_center",
+        "caption_above_device",
+        "caption_below_device",
+        "caption_only"
+      ],
+      "authority": "Apple App Store Connect Help — Screenshot specifications (https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/); 2048x2732 portrait is accepted for the 13-inch iPad display and the legacy 12.9-inch display.",
+      "confirmed_on": "2026-11-24",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "app-store-6.5-screenshot",
+      "name": "App Store 6.5-inch screenshot",
+      "kind": "store",
+      "width": 1284,
+      "height": 2778,
+      "placements": [
+        "device_center",
+        "caption_above_device",
+        "caption_below_device",
+        "caption_only"
+      ],
+      "authority": "Apple App Store Connect Help — Screenshot specifications (https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/); 1284x2778 portrait is an accepted screenshot size for iPhone with Face ID (large display).",
+      "confirmed_on": "2026-11-24",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "app-store-6.7-screenshot",
+      "name": "App Store 6.7-inch screenshot",
+      "kind": "store",
+      "width": 1290,
+      "height": 2796,
+      "placements": [
+        "device_center",
+        "caption_above_device",
+        "caption_below_device",
+        "caption_only"
+      ],
+      "authority": "Apple App Store Connect Help — Screenshot specifications (https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/); 1290x2796 portrait is an accepted screenshot size for iPhone with Dynamic Island (large display).",
+      "confirmed_on": "2026-11-24",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "app-store-ipad-13-inch",
+      "name": "App Store iPad 13-inch display screenshot",
+      "kind": "store",
+      "width": 2064,
+      "height": 2752,
+      "placements": [
+        "device_center",
+        "caption_above_device",
+        "caption_below_device",
+        "caption_only"
+      ],
+      "authority": "Apple App Store Connect Help — Screenshot specifications (https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/); 13-inch iPad display is required for iPadOS apps and accepts 2064x2752 portrait or 2752x2064 landscape.",
+      "confirmed_on": "2026-11-24",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "app-store-iphone-dynamic-island-medium",
+      "name": "App Store iPhone Dynamic Island medium-display screenshot",
+      "kind": "store",
+      "width": 1206,
+      "height": 2622,
+      "placements": [
+        "device_center",
+        "caption_above_device",
+        "caption_below_device",
+        "caption_only"
+      ],
+      "authority": "Apple App Store Connect Help — Screenshot specifications (https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/); iPhone with Dynamic Island (medium display) is required and accepts 1206x2622 portrait or 2622x1206 landscape.",
+      "confirmed_on": "2026-11-24",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "email.header",
+      "name": "Email header band",
+      "kind": "email",
+      "width": 600,
+      "height": 240,
+      "placements": [
+        "full_bleed",
+        "caption_only"
+      ],
+      "authority": "600px email body width convention. Raster only: no CSS, no web fonts, no live export.",
+      "confirmed_on": "2026-08-12",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "play.feature-graphic",
+      "name": "Google Play feature graphic",
+      "kind": "store",
+      "width": 1024,
+      "height": 500,
+      "placements": [
+        "feature_graphic"
+      ],
+      "authority": "Google Play Console Help — Add preview assets to showcase your app (https://support.google.com/googleplay/android-developer/answer/9866151); feature graphic is required at exactly 1024x500 pixels, JPEG or 24-bit PNG without alpha.",
+      "confirmed_on": "2026-11-24",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "play.phone-screenshot",
+      "name": "Google Play phone screenshot",
+      "kind": "store",
+      "width": 1080,
+      "height": 1920,
+      "placements": [
+        "device_center",
+        "caption_above_device",
+        "caption_below_device",
+        "caption_only"
+      ],
+      "authority": "Google Play Console Help — Add preview assets to showcase your app (https://support.google.com/googleplay/android-developer/answer/9866151); 1080x1920 is within the 320–3840 pixel side limits and is 9:16 portrait.",
+      "confirmed_on": "2026-11-24",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "play.tablet-screenshot",
+      "name": "Google Play tablet screenshot",
+      "kind": "store",
+      "width": 1920,
+      "height": 1080,
+      "placements": [
+        "device_center",
+        "caption_above_device",
+        "caption_below_device",
+        "caption_only"
+      ],
+      "authority": "Google Play Console Help — Add preview assets to showcase your app (https://support.google.com/googleplay/android-developer/answer/9866151); 1920x1080 is within the 1080–7680 pixel large-screen range and is 16:9 landscape.",
+      "confirmed_on": "2026-11-24",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "social.og-card",
+      "name": "Open Graph link preview card",
+      "kind": "social",
+      "width": 1200,
+      "height": 630,
+      "placements": [
+        "full_bleed",
+        "type_mask"
+      ],
+      "authority": "Open Graph sharing convention (1.91:1). The og: protocol itself specifies no size; 1200x630 is the platform recommendation every major consumer follows.",
+      "confirmed_on": "2026-08-12",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "social.post-card",
+      "name": "Portrait feed post",
+      "kind": "social",
+      "width": 1080,
+      "height": 1350,
+      "placements": [
+        "full_bleed",
+        "caption_only"
+      ],
+      "authority": "Portrait feed post convention (4:5), the tallest crop the major feeds render without letterboxing.",
+      "confirmed_on": "2026-08-12",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "social.profile-banner",
+      "name": "Social profile header",
+      "kind": "social",
+      "width": 1500,
+      "height": 500,
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "authority": "Profile header convention (3:1). A platform convention rather than a submission requirement; the centre is the only region guaranteed to survive every crop.",
+      "confirmed_on": "2026-08-12",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "social.repo-preview",
+      "name": "Repository social preview",
+      "kind": "social",
+      "width": 1280,
+      "height": 640,
+      "placements": [
+        "full_bleed",
+        "caption_only"
+      ],
+      "authority": "GitHub Docs - Customizing your repository's social media preview (1280x640 recommended, 640x320 minimum)",
+      "confirmed_on": "2026-08-12",
+      "safe_zones": [],
+      "formats": ["image/jpeg", "image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+    {
+      "id": "web.auth-panel",
+      "name": "Authentication panel",
+      "kind": "product",
+      "width": 640,
+      "height": 900,
+      "placements": [
+        "split_panel",
+        "full_bleed"
+      ],
+      "authority": "Graphics Studio product geometry",
+      "confirmed_on": "2026-08-11",
+      "safe_zones": [],
+      "formats": ["image/png"],
+      "alpha_allowed": true,
+      "dpi": 72
+    },
+    {
+      "id": "web.error-page",
+      "name": "Error page",
+      "kind": "product",
+      "width": 1440,
+      "height": 900,
+      "placements": [
+        "full_bleed",
+        "type_mask"
+      ],
+      "authority": "Graphics Studio product geometry",
+      "confirmed_on": "2026-08-12",
+      "safe_zones": [],
+      "formats": ["image/png"],
+      "alpha_allowed": true,
+      "dpi": 72
+    },
+    {
+      "id": "web.footer-wash",
+      "name": "Closing footer wash",
+      "kind": "product",
+      "width": 1440,
+      "height": 360,
+      "placements": [
+        "corner_bleed",
+        "full_bleed"
+      ],
+      "authority": "Graphics Studio product geometry",
+      "confirmed_on": "2026-08-12",
+      "safe_zones": [],
+      "formats": ["image/png"],
+      "alpha_allowed": true,
+      "dpi": 72
+    },
+    {
+      "id": "web.hero",
+      "name": "Landing page hero",
+      "kind": "product",
+      "width": 1440,
+      "height": 720,
+      "placements": [
+        "full_bleed",
+        "split_panel",
+        "framed_inset",
+        "corner_bleed"
+      ],
+      "authority": "Graphics Studio product geometry",
+      "confirmed_on": "2026-08-11",
+      "safe_zones": [],
+      "formats": ["image/png"],
+      "alpha_allowed": true,
+      "dpi": 72
+    },
+    {
+      "id": "web.hero-mobile",
+      "name": "Mobile landing page hero",
+      "kind": "product",
+      "width": 390,
+      "height": 844,
+      "placements": [
+        "full_bleed",
+        "framed_inset"
+      ],
+      "authority": "Graphics Studio product geometry",
+      "confirmed_on": "2026-08-11",
+      "safe_zones": [],
+      "formats": ["image/png"],
+      "alpha_allowed": true,
+      "dpi": 72
+    },
+    {
+      "id": "web.pricing-band",
+      "name": "Pricing table backdrop",
+      "kind": "product",
+      "width": 1440,
+      "height": 520,
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "authority": "Graphics Studio product geometry",
+      "confirmed_on": "2026-08-12",
+      "safe_zones": [],
+      "formats": ["image/png"],
+      "alpha_allowed": true,
+      "dpi": 72
+    },
+    {
+      "id": "web.section-band",
+      "name": "Interstitial section band",
+      "kind": "product",
+      "width": 1440,
+      "height": 420,
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "authority": "Graphics Studio product geometry",
+      "confirmed_on": "2026-08-12",
+      "safe_zones": [],
+      "formats": ["image/png"],
+      "alpha_allowed": true,
+      "dpi": 72
+    },
+    {
+      "id": "app-store-6.9-screenshot",
+      "name": "Apple App Store iPhone 6.9-inch screenshot",
+      "kind": "store",
+      "width": 1320,
+      "height": 2868,
+      "placements": ["device_center","caption_above_device","caption_below_device","caption_only"],
+      "authority": "Apple App Store Connect Help — Screenshot specifications (https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/); 1320x2868 is an accepted iPhone 6.9-inch screenshot size.",
+      "confirmed_on": "2026-12-11",
+      "safe_zones": [],
+      "formats": ["image/jpeg","image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+
+    {
+      "id": "social.instagram-square",
+      "name": "Instagram square feed graphic",
+      "kind": "social",
+      "width": 1080,
+      "height": 1080,
+      "placements": ["full_bleed","caption_only"],
+      "authority": "Meta Ads Guide — Instagram Feed image specifications (https://business.facebook.com/business/ads-guide/update/image/instagram-feed); square 1080x1080 is a supported image surface.",
+      "confirmed_on": "2026-12-11",
+      "safe_zones": [],
+      "formats": ["image/jpeg","image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+
+    {
+      "id": "social.linkedin-single-image",
+      "name": "LinkedIn single-image ad",
+      "kind": "social",
+      "width": 1200,
+      "height": 628,
+      "placements": ["full_bleed","caption_only"],
+      "authority": "LinkedIn Help Center — Single image ads advertising specifications (https://www.linkedin.com/help/linkedin/answer/a426534); 1200x628 is the current recommended landscape size.",
+      "confirmed_on": "2026-12-11",
+      "safe_zones": [],
+      "formats": ["image/jpeg","image/png","image/gif"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+
+    {
+      "id": "social.x-image",
+      "name": "X image post",
+      "kind": "social",
+      "width": 1200,
+      "height": 675,
+      "placements": ["full_bleed","caption_only"],
+      "authority": "X Business — Creative ad specifications (https://business.x.com/en/help/campaign-setup/creative-ad-specifications-old); 1200x675 16:9 is a supported image size.",
+      "confirmed_on": "2026-12-11",
+      "safe_zones": [],
+      "formats": ["image/jpeg","image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+
+    {
+      "id": "social.tiktok-in-feed",
+      "name": "TikTok In-Feed creative",
+      "kind": "social",
+      "width": 1080,
+      "height": 1920,
+      "placements": ["full_bleed","caption_only"],
+      "authority": "TikTok for Business — Video advertising guide (https://ads.tiktok.com/business/en/guides/video-advertising-guide) and In-Feed safe-zone template (https://ads.tiktok.com/resources/help/article/tiktok-reservation-in-feed-ads-reach-frequency); 1080x1920 is recommended. Safe zones use a conservative default template and vary with captions and interactive add-ons.",
+      "confirmed_on": "2026-12-11",
+      "safe_zones": [{"id":"tiktok-text-upper","x":0.111111,"y":0.125,"width":0.777778,"height":0.3125},{"id":"tiktok-text-lower-left","x":0.111111,"y":0.4375,"width":0.666667,"height":0.21875}],
+      "formats": ["image/jpeg","image/png"],
+      "alpha_allowed": false,
+      "dpi": 72
+    },
+
+    {
+      "id": "poster.cover",
+      "name": "Poster sheet — cover",
+      "kind": "poster",
+      "width": 1080,
+      "height": 1440,
+      "placements": ["full_bleed","caption_only"],
+      "authority": "Vrooli design-intelligence list 13, item 110; see sources/L13.110.md. Specifies COVER at 1080x1440.",
+      "confirmed_on": "2026-12-11",
+      "safe_zones": [],
+      "formats": ["image/jpeg","image/png"],
+      "alpha_allowed": true,
+      "dpi": 300
+    },
+
+    {
+      "id": "poster.tall",
+      "name": "Poster sheet — tall",
+      "kind": "poster",
+      "width": 1214,
+      "height": 2048,
+      "placements": ["full_bleed","caption_only"],
+      "authority": "Vrooli design-intelligence list 13, item 110; see sources/L13.110.md. Specifies TALL at 1214x2048.",
+      "confirmed_on": "2026-12-11",
+      "safe_zones": [],
+      "formats": ["image/jpeg","image/png"],
+      "alpha_allowed": true,
+      "dpi": 300
+    },
+
+    {
+      "id": "poster.feed",
+      "name": "Poster sheet — feed",
+      "kind": "poster",
+      "width": 1080,
+      "height": 1350,
+      "placements": ["full_bleed","caption_only"],
+      "authority": "Vrooli design-intelligence list 13, item 110; see sources/L13.110.md. Specifies FEED at 1080x1350.",
+      "confirmed_on": "2026-12-11",
+      "safe_zones": [],
+      "formats": ["image/jpeg","image/png"],
+      "alpha_allowed": true,
+      "dpi": 300
+    }
+  ],
+  "styles": [
+    {
+      "id": "ascii-field",
+      "name": "ASCII Field",
+      "version": 2,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "demoscene",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "ascii_mosaic"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#0d1b12",
+        "$brand.background": "#d8f2c8"
+      },
+      "treatment_params": {
+        "ascii_mosaic": "{\"block_size_rel\": 0.035, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "field",
+        "conditioner": "",
+        "params_json": "{\"palette\": 1, \"balls\": 7, \"fuse\": 2.6, \"rim\": 0.5}"
+      }
+    },
+    {
+      "id": "aurora-mesh",
+      "name": "Aurora Mesh",
+      "version": 1,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "cyberpunk",
+      "strategy": "procedural",
+      "treatments": [],
+      "placements": [
+        "full_bleed",
+        "split_panel",
+        "corner_bleed"
+      ],
+      "treatment_params": {},
+      "regions": [
+        {
+          "x": 0.05,
+          "y": 0.24,
+          "width": 0.44,
+          "height": 0.44,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "mesh",
+        "conditioner": "",
+        "params_json": "{\"palette\": 1, \"focal_x\": 0.74, \"focal_y\": 0.3, \"smear\": 0.48, \"angle\": 28, \"blades\": 0.6}"
+      }
+    },
+    {
+      "id": "blueprint-truchet",
+      "name": "Blueprint Truchet",
+      "version": 1,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "neo_brutalist",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "dither_ordered"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#0b1440",
+        "$brand.background": "#dfe8fb"
+      },
+      "treatment_params": {
+        "dither_ordered": "{\"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "truchet",
+        "conditioner": "",
+        "params_json": "{\"palette\": 1, \"cells\": 4, \"line_width\": 0.28, \"detail\": 0.3}"
+      }
+    },
+    {
+      "id": "caption-wash-nebula",
+      "name": "Caption Wash Nebula",
+      "version": 1,
+      "role": "ambient",
+      "subject": "atmospheric",
+      "lineage": "metaphysical",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "scrim"
+      ],
+      "placements": [
+        "caption_below_device",
+        "caption_only"
+      ],
+      "inks": {
+        "$brand.primary": "#080b16"
+      },
+      "treatment_params": {
+        "scrim": "{\"color\": \"$brand.primary\", \"opacity\": 0.32, \"direction\": \"bottom\"}"
+      },
+      "regions": [
+        {
+          "x": 0.08,
+          "y": 0.72,
+          "width": 0.84,
+          "height": 0.2,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "nebula",
+        "conditioner": "",
+        "params_json": "{\"palette\": 0, \"focal_x\": 0.5, \"focal_y\": 0.3, \"core_size\": 0.3}"
+      }
+    },
+    {
+      "id": "city-pop-horizon",
+      "name": "City Pop Horizon",
+      "version": 1,
+      "role": "ambient",
+      "subject": "horizon",
+      "lineage": "city_pop",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "posterize",
+        "grain"
+      ],
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#14204d",
+        "$brand.background": "#ffd166"
+      },
+      "treatment_params": {
+        "posterize": "{\"levels\":7,\"dark\":\"$brand.primary\",\"light\":\"$brand.background\",\"normalize\":true}",
+        "grain": "{\"amount\":0.09,\"contrast_multiplier\":1.10,\"seed\":4}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5
+    },
+    {
+      "id": "constructivist-figure",
+      "name": "Constructivist Figure",
+      "version": 2,
+      "role": "ambient",
+      "subject": "figure",
+      "lineage": "constructivist",
+      "strategy": "synthesized",
+      "quality_tier": "local_model",
+      "treatments": [
+        "posterize"
+      ],
+      "placements": [
+        "framed_inset",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#a4161a",
+        "$brand.background": "#f5f0e6"
+      },
+      "generation": {
+        "prompt_template": "a non-identifiable silhouetted figure in flat geometric planes, steep diagonal composition, large areas of unbroken ground",
+        "negative": "recognisable face, portrait likeness, text, watermark"
+      },
+      "treatment_params": {
+        "posterize": "{\"levels\":4,\"dark\":\"$brand.primary\",\"light\":\"$brand.background\",\"normalize\":true}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5
+    },
+    {
+      "id": "cyanotype-arcade",
+      "name": "Cyanotype Arcade",
+      "version": 2,
+      "role": "ambient",
+      "subject": "statuary_architecture",
+      "lineage": "cyanotype",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "duotone",
+        "halftone"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel",
+        "framed_inset"
+      ],
+      "inks": {
+        "$brand.primary": "#1b3fbf",
+        "$brand.background": "#f5efdc"
+      },
+      "treatment_params": {
+        "duotone": "{\"dark\":\"$brand.primary\",\"light\":\"$brand.background\",\"normalize\":true}",
+        "halftone": "{\"lpi\": 72, \"angle\": 15, \"dot\": \"circle\", \"normalize\": true}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5
+    },
+    {
+      "id": "deep-field",
+      "name": "Deep Field",
+      "version": 1,
+      "role": "ambient",
+      "subject": "atmospheric",
+      "lineage": "metaphysical",
+      "strategy": "procedural",
+      "treatments": [],
+      "placements": [
+        "full_bleed",
+        "framed_inset"
+      ],
+      "treatment_params": {},
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.3,
+          "width": 0.4,
+          "height": 0.36,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "nebula",
+        "conditioner": "",
+        "params_json": "{\"palette\": 0, \"focal_x\": 0.7, \"focal_y\": 0.4, \"turbulence\": 0.8}"
+      }
+    },
+    {
+      "id": "demoscene-terrain",
+      "name": "Demoscene Terrain",
+      "version": 1,
+      "role": "ambient",
+      "subject": "geological",
+      "lineage": "demoscene",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "dither_ordered"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#06251d",
+        "$brand.background": "#a6f58f"
+      },
+      "treatment_params": {
+        "dither_ordered": "{\"dark\":\"$brand.primary\",\"light\":\"$brand.background\",\"normalize\":true}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5
+    },
+    {
+      "id": "device-stage-mesh",
+      "name": "Device Stage Mesh",
+      "version": 2,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "mid_century_modern",
+      "strategy": "procedural",
+      "treatments": [],
+      "placements": [
+        "device_center",
+        "caption_above_device"
+      ],
+      "treatment_params": {},
+      "regions": [
+        {
+          "x": 0.2,
+          "y": 0.16,
+          "width": 0.6,
+          "height": 0.68,
+          "kind": "occlusion",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "mesh",
+        "conditioner": "",
+        "params_json": "{\"palette\": 2, \"focal_x\": 0.5, \"focal_y\": 0.12, \"smear\": 0.34, \"angle\": 90, \"spread\": 0.04, \"blades\": 0.34, \"blade_scale\": 0.2}"
+      }
+    },
+    {
+      "id": "ember-cloud",
+      "name": "Ember Cloud",
+      "version": 1,
+      "role": "ambient",
+      "subject": "atmospheric",
+      "lineage": "wabi_sabi",
+      "strategy": "procedural",
+      "treatments": [],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "treatment_params": {},
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "nebula",
+        "conditioner": "",
+        "params_json": "{\"palette\": 1, \"dust\": 0.85, \"turbulence\": 0.95, \"core_size\": 0.42}"
+      }
+    },
+    {
+      "id": "ember-mesh",
+      "name": "Ember Mesh",
+      "version": 2,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "mid_century_modern",
+      "strategy": "procedural",
+      "treatments": [],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "treatment_params": {},
+      "regions": [
+        {
+          "x": 0.15,
+          "y": 0.0,
+          "width": 0.42,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#241008"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "mesh",
+        "conditioner": "",
+        "params_json": "{\"palette\": 0, \"focal_x\": 0.78, \"focal_y\": 0.22, \"smear\": 0.42, \"angle\": 34, \"blades\": 0.5, \"blade_scale\": 0.16}"
+      }
+    },
+    {
+      "id": "engraved-colonnade",
+      "name": "Engraved Colonnade",
+      "version": 3,
+      "role": "ambient",
+      "subject": "statuary_architecture",
+      "lineage": "scientific_plate",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "engraving"
+      ],
+      "placements": [
+        "framed_inset",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#2b2b28",
+        "$brand.background": "#efe9dc"
+      },
+      "treatment_params": {
+        "engraving": "{\"spacing_rel\": 0.0153, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#111827"
+        }
+      ],
+      "contrast_threshold": 4.5
+    },
+    {
+      "id": "engraved-colonnade-vector",
+      "name": "Engraved Colonnade (Vector)",
+      "version": 3,
+      "role": "ambient",
+      "subject": "statuary_architecture",
+      "lineage": "metaphysical",
+      "strategy": "vector",
+      "quality_tier": "procedural",
+      "treatments": [],
+      "plate_spec": [
+        {
+          "name": "distance",
+          "depth": 0,
+          "blend": "normal",
+          "planes": [
+            "distance",
+            "headland"
+          ],
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.04
+          }
+        },
+        {
+          "name": "arcade",
+          "depth": 1,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.22
+          }
+        },
+        {
+          "name": "canopy",
+          "depth": 2,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.46,
+            "ambient": "sway",
+            "ambient_seconds": 26,
+            "ambient_amplitude": 0.006
+          }
+        }
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel",
+        "framed_inset"
+      ],
+      "inks": {
+        "$brand.primary": "#12327a",
+        "$brand.background": "#efe7d3",
+        "$brand.accent": "#c9432f"
+      },
+      "treatment_params": {},
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.1,
+          "width": 0.42,
+          "height": 0.3,
+          "kind": "overlay",
+          "text_color": "#12327a"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "colonnade",
+        "conditioner": "",
+        "params_json": "{\"bays\": 3, \"horizon\": 0.60, \"focal_x\": 0.5}"
+      }
+    },
+    {
+      "id": "feature-band-mesh",
+      "name": "Feature Band Mesh",
+      "version": 2,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "bauhaus",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "posterize"
+      ],
+      "placements": [
+        "feature_graphic",
+        "full_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#12224a",
+        "$brand.background": "#f6efe0"
+      },
+      "treatment_params": {
+        "posterize": "{\"levels\": 7, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}"
+      },
+      "regions": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 0.52,
+          "height": 0.5,
+          "kind": "overlay",
+          "text_color": "#12224a"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "mesh",
+        "conditioner": "",
+        "params_json": "{\"palette\": 2, \"focal_x\": 0.12, \"focal_y\": 0.2, \"smear\": 0.6, \"angle\": 8, \"blades\": 0.45}"
+      }
+    },
+    {
+      "id": "filament-plot",
+      "name": "Filament Plot",
+      "version": 1,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "op_art",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "defocus"
+      ],
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "treatment_params": {
+        "defocus": "{\"radius_rel\": 0.015, \"blade_count\": 6}"
+      },
+      "regions": [
+        {
+          "x": 0.05,
+          "y": 0.3,
+          "width": 0.38,
+          "height": 0.36,
+          "kind": "overlay",
+          "text_color": "#eefaf8"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "attractor",
+        "conditioner": "",
+        "params_json": "{\"palette\": 0, \"zoom\": 1.7, \"focal_x\": 0.66, \"focal_y\": 0.46}"
+      }
+    },
+    {
+      "id": "glaze-mosaic",
+      "name": "Glaze Mosaic",
+      "version": 1,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "neo_brutalist",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "duotone",
+        "grain"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#1b2b3a",
+        "$brand.background": "#e8e2d4"
+      },
+      "treatment_params": {
+        "duotone": "{\"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}",
+        "grain": "{\"amount\": 0.05, \"contrast_multiplier\": 1.03, \"seed\": 23}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "voronoi",
+        "conditioner": "",
+        "params_json": ""
+      }
+    },
+    {
+      "id": "guided-botanical",
+      "name": "Guided Botanical",
+      "version": 3,
+      "role": "ambient",
+      "subject": "botanical",
+      "lineage": "art_nouveau",
+      "strategy": "guided",
+      "quality_tier": "local_model",
+      "treatments": [
+        "duotone",
+        "grain"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#14351f",
+        "$brand.background": "#f2ead6"
+      },
+      "treatment_params": {
+        "duotone": "{\"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}",
+        "grain": "{\"amount\": 0.07, \"contrast_multiplier\": 1.05, \"seed\": 3}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.24,
+          "width": 0.4,
+          "height": 0.42,
+          "kind": "overlay",
+          "text_color": "#f2ead6"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "terrain",
+        "conditioner": "depth",
+        "params_json": "{\"focal_x\": 0.68}"
+      },
+      "generation": {
+        "prompt_template": "dense botanical forms pressed flat against the picture plane, hard-edged overlapping leaves and stems filling the right two thirds, art nouveau linework, generous empty ground at left, no text, no people",
+        "negative": "text, watermark, signature, photorealistic skin, lens flare, flat colour blocks, empty frame"
+      }
+    },
+    {
+      "id": "guided-industrial",
+      "name": "Guided Industrial",
+      "version": 2,
+      "role": "ambient",
+      "subject": "industrial",
+      "lineage": "constructivist",
+      "strategy": "guided",
+      "quality_tier": "local_model",
+      "treatments": [
+        "duotone",
+        "grain"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#8c1b12",
+        "$brand.background": "#efe7d8"
+      },
+      "treatment_params": {
+        "duotone": "{\"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}",
+        "grain": "{\"seed\": 23, \"amount\": 0.06, \"contrast_multiplier\": 1.08}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.24,
+          "width": 0.4,
+          "height": 0.42,
+          "kind": "overlay",
+          "text_color": "#efe7d8"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "terrain",
+        "conditioner": "edge",
+        "params_json": ""
+      },
+      "generation": {
+        "prompt_template": "wide industrial hall, exposed steel trusses and clerestory light, heavy machinery in silhouette, deep atmospheric haze, dramatic side lighting, no text, no people",
+        "negative": "text, watermark, logo, signature, people, faces, blurry, low contrast"
+      }
+    },
+    {
+      "id": "guided-interior-riso",
+      "name": "Guided Interior Riso",
+      "version": 2,
+      "role": "ambient",
+      "subject": "interior",
+      "lineage": "riso_zine",
+      "strategy": "guided",
+      "quality_tier": "local_model",
+      "treatments": [
+        "dither_diffusion",
+        "grain"
+      ],
+      "placements": [
+        "full_bleed",
+        "framed_inset"
+      ],
+      "inks": {
+        "$brand.primary": "#2b3ea8",
+        "$brand.background": "#fbf3e2"
+      },
+      "treatment_params": {
+        "dither_diffusion": "{\"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}",
+        "grain": "{\"seed\": 31, \"amount\": 0.05, \"contrast_multiplier\": 1.04}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "arcade",
+        "conditioner": "edge",
+        "params_json": ""
+      },
+      "generation": {
+        "prompt_template": "sunlit modernist interior, tall windows, long shadows across a bare floor, a single chair, quiet and empty, no text, no people",
+        "negative": "text, watermark, logo, signature, people, faces, clutter"
+      }
+    },
+    {
+      "id": "iron-attractor",
+      "name": "Iron Attractor",
+      "version": 2,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "scientific_plate",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "stipple"
+      ],
+      "placements": [
+        "framed_inset",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#14161c",
+        "$brand.background": "#f4f1e8"
+      },
+      "treatment_params": {
+        "stipple": "{\"spacing_rel\": 0.008, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true, \"seed\": 11}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "attractor",
+        "conditioner": "",
+        "params_json": "{\"palette\": 1, \"zoom\": 2.1, \"density\": 2.2, \"variation\": 0.6}"
+      }
+    },
+    {
+      "id": "long-exposure-flow",
+      "name": "Long Exposure Flow",
+      "version": 2,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "art_deco",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "motion_blur",
+        "curve"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "treatment_params": {
+        "motion_blur": "{\"distance_rel\": 0.016, \"angle\": 18}",
+        "curve": "{\"exponent\": 0.96}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.28,
+          "width": 0.4,
+          "height": 0.38,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "flow",
+        "conditioner": "",
+        "params_json": "{\"turbulence\": 0.55, \"density\": 1.6, \"focal_x\": 0.62, \"focal_y\": 0.42}"
+      }
+    },
+    {
+      "id": "memphis-weave",
+      "name": "Memphis Weave",
+      "version": 3,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "memphis",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "displacement",
+        "posterize"
+      ],
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#2d1b4e",
+        "$brand.background": "#ffd6e8"
+      },
+      "treatment_params": {
+        "displacement": "{\"amplitude_rel\": 0.025, \"spacing_rel\": 0.036, \"seed\": 5}",
+        "posterize": "{\"levels\":6,\"dark\":\"$brand.primary\",\"light\":\"$brand.background\",\"normalize\":true}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "reaction",
+        "conditioner": "",
+        "params_json": ""
+      }
+    },
+    {
+      "id": "molten-terrain",
+      "name": "Molten Terrain",
+      "version": 1,
+      "role": "ambient",
+      "subject": "geological",
+      "lineage": "psychedelic",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "pixel_sort",
+        "grain"
+      ],
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "treatment_params": {
+        "pixel_sort": "{\"threshold\": 0.58, \"axis\": \"vertical\"}",
+        "grain": "{\"seed\": 7, \"amount\": 0.05, \"contrast_multiplier\": 1.05}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "terrain",
+        "conditioner": "",
+        "params_json": ""
+      }
+    },
+    {
+      "id": "night-contour",
+      "name": "Night Contour",
+      "version": 1,
+      "role": "ambient",
+      "subject": "cartographic",
+      "lineage": "technical_minimalism",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "bloom"
+      ],
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "treatment_params": {
+        "bloom": "{\"radius_rel\": 0.016, \"threshold\": 0.72}"
+      },
+      "regions": [
+        {
+          "x": 0.05,
+          "y": 0.26,
+          "width": 0.42,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#e6f6f4"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "contour",
+        "conditioner": "",
+        "params_json": "{\"palette\": 1, \"bands\": 20, \"relief\": 0.8, \"ink_strength\": 0.45}"
+      }
+    },
+    {
+      "id": "op-art-interior",
+      "name": "Op Art Interior",
+      "version": 5,
+      "role": "ambient",
+      "subject": "interior",
+      "lineage": "op_art",
+      "strategy": "guided",
+      "quality_tier": "frontier_model",
+      "treatments": [
+        "line_screen"
+      ],
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#141414",
+        "$brand.background": "#f2f2f2"
+      },
+      "treatment_params": {
+        "line_screen": "{\"spacing_rel\": 0.0181, \"angle\": 45, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "arcade",
+        "conditioner": "edge",
+        "params_json": ""
+      },
+      "generation": {
+        "prompt_template": "a high-contrast modernist interior, hard-edged vaulting and repeated columns receding, strong directional light, generous unbroken wall at left",
+        "negative": "text, watermark, signature, people, furniture clutter, lens flare",
+        "model": "",
+        "provider_url": "",
+        "credential": ""
+      }
+    },
+    {
+      "id": "pale-moon",
+      "name": "Pale Moon",
+      "version": 4,
+      "role": "focal",
+      "subject": "celestial",
+      "lineage": "wpa_poster",
+      "strategy": "vector",
+      "quality_tier": "procedural",
+      "treatments": [],
+      "placements": [
+        "full_bleed",
+        "framed_inset",
+        "type_mask"
+      ],
+      "inks": {
+        "$brand.primary": "#13275e",
+        "$brand.background": "#ece3cd",
+        "$brand.accent": "#c9432f"
+      },
+      "treatment_params": {},
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.08,
+          "width": 0.34,
+          "height": 0.24,
+          "kind": "overlay",
+          "text_color": "#ece3cd"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "radiant-orb",
+        "conditioner": "",
+        "params_json": "{\"orb_radius\": 0.34, \"focal_x\": 0.52, \"focal_y\": 0.44, \"ground\": 0.86, \"figure_x\": 0.30}"
+      },
+      "plate_spec": [
+        {
+          "name": "void",
+          "depth": 0,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.02
+          }
+        },
+        {
+          "name": "burst",
+          "depth": 1,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.08,
+            "ambient": "breathe",
+            "ambient_seconds": 32,
+            "ambient_amplitude": 0.012
+          }
+        },
+        {
+          "name": "orb",
+          "depth": 2,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.16
+          },
+          "planes": [
+            "orb",
+            "ground"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "relief-plate",
+      "name": "Relief Plate",
+      "version": 1,
+      "role": "ambient",
+      "subject": "cartographic",
+      "lineage": "scientific_plate",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "engraving"
+      ],
+      "placements": [
+        "framed_inset",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#22262e",
+        "$brand.background": "#f6f2e6"
+      },
+      "treatment_params": {
+        "engraving": "{\"spacing_rel\": 0.014, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "contour",
+        "conditioner": "",
+        "params_json": "{\"palette\": 0, \"bands\": 9, \"relief\": 0.3, \"line_weight\": 3.2}"
+      }
+    },
+    {
+      "id": "riso-horizon",
+      "name": "Riso Horizon",
+      "version": 1,
+      "role": "ambient",
+      "subject": "horizon",
+      "lineage": "riso_zine",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "dither_diffusion",
+        "grain"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#2b39a8",
+        "$brand.background": "#ffd9c7"
+      },
+      "treatment_params": {
+        "dither_diffusion": "{\"dark\":\"$brand.primary\",\"light\":\"$brand.background\",\"normalize\":true}",
+        "grain": "{\"amount\":0.05,\"contrast_multiplier\":1.0,\"seed\":11}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5
+    },
+    {
+      "id": "silk-drift",
+      "name": "Silk Drift",
+      "version": 1,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "frutiger_aero",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "duotone"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#101c3a",
+        "$brand.background": "#eef4f8"
+      },
+      "treatment_params": {
+        "duotone": "{\"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "flow",
+        "conditioner": "",
+        "params_json": ""
+      }
+    },
+    {
+      "id": "solar-bloom-horizon",
+      "name": "Solar Bloom Horizon",
+      "version": 2,
+      "role": "ambient",
+      "subject": "horizon",
+      "lineage": "solarpunk",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "bloom",
+        "grain",
+        "scrim"
+      ],
+      "placements": [
+        "full_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#1d4d2b",
+        "$brand.background": "#f7f3d8"
+      },
+      "treatment_params": {
+        "bloom": "{\"radius_rel\": 0.025, \"threshold\": 0.62}",
+        "grain": "{\"amount\":0.06,\"contrast_multiplier\":1.04,\"seed\":9}",
+        "scrim": "{\"color\":\"$brand.primary\",\"opacity\":0.55,\"direction\":\"left\"}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5
+    },
+    {
+      "id": "solar-mesh",
+      "name": "Solar Mesh",
+      "version": 1,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "psychedelic",
+      "strategy": "procedural",
+      "treatments": [],
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "treatment_params": {},
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "mesh",
+        "conditioner": "",
+        "params_json": "{\"palette\": 2, \"smear\": 0.92, \"angle\": 118, \"spread\": 0.3, \"blades\": 0.72, \"blade_scale\": 0.09}"
+      }
+    },
+    {
+      "id": "stipple-massif",
+      "name": "Stipple Massif",
+      "version": 3,
+      "role": "ambient",
+      "subject": "geological",
+      "lineage": "wpa_poster",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "stipple"
+      ],
+      "placements": [
+        "framed_inset",
+        "corner_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#23262f",
+        "$brand.background": "#f4f0e6"
+      },
+      "treatment_params": {
+        "stipple": "{\"spacing_rel\": 0.0097, \"seed\": 19, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#111827"
+        }
+      ],
+      "contrast_threshold": 4.5
+    },
+    {
+      "id": "store-tile-truchet",
+      "name": "Store Tile Truchet",
+      "version": 1,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "memphis",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "posterize",
+        "grain"
+      ],
+      "placements": [
+        "feature_graphic",
+        "caption_only"
+      ],
+      "inks": {
+        "$brand.primary": "#241f2e",
+        "$brand.background": "#ffeede"
+      },
+      "treatment_params": {
+        "posterize": "{\"levels\": 5, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}",
+        "grain": "{\"seed\": 19, \"amount\": 0.04, \"contrast_multiplier\": 1.02}"
+      },
+      "regions": [
+        {
+          "x": 0.18,
+          "y": 0.3,
+          "width": 0.64,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#241f2e"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "truchet",
+        "conditioner": "",
+        "params_json": "{\"palette\": 0, \"cells\": 4, \"focal_x\": 0.5, \"focal_y\": 0.5, \"detail\": 0.2}"
+      }
+    },
+    {
+      "id": "survey-relief",
+      "name": "Survey Relief",
+      "version": 3,
+      "role": "ambient",
+      "subject": "cartographic",
+      "lineage": "scientific_plate",
+      "strategy": "vector",
+      "quality_tier": "procedural",
+      "treatments": [],
+      "plate_spec": [
+        {
+          "name": "paper",
+          "depth": 0,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.0
+          }
+        },
+        {
+          "name": "contours",
+          "depth": 1,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.1
+          }
+        },
+        {
+          "name": "survey",
+          "depth": 2,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.2
+          }
+        }
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel",
+        "corner_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#123a6b",
+        "$brand.background": "#f1e7d2",
+        "$brand.accent": "#b1442c"
+      },
+      "treatment_params": {},
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.12,
+          "width": 0.38,
+          "height": 0.28,
+          "kind": "overlay",
+          "text_color": "#123a6b"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "contour-relief",
+        "conditioner": "",
+        "params_json": "{\"bands\": 24, \"relief\": 0.72}"
+      }
+    },
+    {
+      "id": "swiss-contour",
+      "name": "Swiss Contour",
+      "version": 2,
+      "role": "ambient",
+      "subject": "cartographic",
+      "lineage": "swiss_international",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "posterize",
+        "line_screen"
+      ],
+      "placements": [
+        "framed_inset",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#1c1c1c",
+        "$brand.background": "#f4f2ec"
+      },
+      "treatment_params": {
+        "posterize": "{\"levels\": 6, \"normalize\": true}",
+        "line_screen": "{\"spacing_rel\": 0.012, \"angle\": 0, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.2,
+          "width": 0.42,
+          "height": 0.36,
+          "kind": "overlay",
+          "text_color": "#1c1c1c"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "contour",
+        "conditioner": "",
+        "params_json": "{\"palette\": 0, \"bands\": 12, \"relief\": 0.4}"
+      }
+    },
+    {
+      "id": "synth-celestial",
+      "name": "Synthesized Celestial",
+      "version": 2,
+      "role": "ambient",
+      "subject": "celestial",
+      "lineage": "art_nouveau",
+      "strategy": "synthesized",
+      "quality_tier": "local_model",
+      "treatments": [
+        "curve",
+        "grain"
+      ],
+      "placements": [
+        "full_bleed",
+        "corner_bleed"
+      ],
+      "treatment_params": {
+        "curve": "{\"exponent\": 0.92}",
+        "grain": "{\"seed\": 41, \"amount\": 0.04, \"contrast_multiplier\": 1.03}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.3,
+          "width": 0.38,
+          "height": 0.36,
+          "kind": "overlay",
+          "text_color": "#ffffff"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "generation": {
+        "prompt_template": "art nouveau celestial chart, gilded constellations and a crescent moon over deep indigo, ornamental linework, engraved plate, no text, no people",
+        "negative": "text, watermark, logo, signature, people, faces, photorealistic"
+      }
+    },
+    {
+      "id": "technical-field",
+      "name": "Technical Field",
+      "version": 2,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "technical_minimalism",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "duotone",
+        "grain"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel",
+        "corner_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#101820",
+        "$brand.background": "#e8eef2"
+      },
+      "treatment_params": {
+        "duotone": "{\"dark\": \"$brand.primary\", \"light\": \"$brand.background\", \"normalize\": true}",
+        "grain": "{\"seed\": 5, \"amount\": 0.045, \"contrast_multiplier\": 1.04}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.26,
+          "width": 0.4,
+          "height": 0.4,
+          "kind": "overlay",
+          "text_color": "#101820"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "field",
+        "conditioner": "",
+        "params_json": "{\"palette\": 1, \"balls\": 9, \"fuse\": 2.4, \"turbulence\": 0.6}"
+      }
+    },
+    {
+      "id": "terrazzo-truchet",
+      "name": "Terrazzo Truchet",
+      "version": 1,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "bauhaus",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "curve"
+      ],
+      "placements": [
+        "full_bleed",
+        "framed_inset",
+        "corner_bleed"
+      ],
+      "treatment_params": {
+        "curve": "{\"exponent\": 0.78}"
+      },
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.28,
+          "width": 0.4,
+          "height": 0.36,
+          "kind": "overlay",
+          "text_color": "#1c2028"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "truchet",
+        "conditioner": "",
+        "params_json": "{\"palette\": 0, \"cells\": 5, \"line_width\": 0.22, \"detail\": 0.4}"
+      }
+    },
+    {
+      "id": "tidal-caustic",
+      "name": "Tidal Caustic",
+      "version": 3,
+      "role": "ambient",
+      "subject": "aquatic",
+      "lineage": "wabi_sabi",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "halftone"
+      ],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#12304f",
+        "$brand.background": "#f2ece0"
+      },
+      "treatment_params": {
+        "halftone": "{\"lpi\": 78, \"angle\": 15, \"dot\": \"circle\", \"normalize\": true, \"dark\": \"$brand.primary\", \"light\": \"$brand.background\"}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "caustics",
+        "conditioner": "",
+        "params_json": "{\"chop\": 0.45, \"depth\": 2.1}"
+      }
+    },
+    {
+      "id": "tidal-halftone",
+      "name": "Tidal Halftone",
+      "version": 4,
+      "role": "ambient",
+      "subject": "horizon",
+      "lineage": "riso_zine",
+      "strategy": "vector",
+      "quality_tier": "procedural",
+      "treatments": [],
+      "placements": [
+        "full_bleed",
+        "split_panel"
+      ],
+      "inks": {
+        "$brand.primary": "#123a8c",
+        "$brand.background": "#f0e8d6",
+        "$brand.accent": "#d4452c"
+      },
+      "treatment_params": {},
+      "regions": [
+        {
+          "x": 0.06,
+          "y": 0.62,
+          "width": 0.44,
+          "height": 0.26,
+          "kind": "overlay",
+          "text_color": "#f0e8d6"
+        }
+      ],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "halftone-horizon",
+        "conditioner": "",
+        "params_json": "{\"horizon\": 0.56, \"focal_x\": 0.68, \"cells\": 132}"
+      },
+      "plate_spec": [
+        {
+          "name": "paper",
+          "depth": 0,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.0
+          }
+        },
+        {
+          "name": "sky",
+          "depth": 1,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.07
+          }
+        },
+        {
+          "name": "headland",
+          "depth": 2,
+          "blend": "normal",
+          "opacity": 1.0,
+          "motion": {
+            "parallax": 0.28,
+            "ambient": "drift",
+            "ambient_seconds": 40,
+            "ambient_amplitude": 0.004
+          },
+          "planes": [
+            "headland",
+            "sea"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-mask-caustic",
+      "name": "Type Mask Caustic",
+      "version": 1,
+      "role": "ambient",
+      "subject": "aquatic",
+      "lineage": "art_deco",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "duotone"
+      ],
+      "placements": [
+        "type_mask",
+        "full_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#0a2a3c",
+        "$brand.accent": "#4ad0c0",
+        "$brand.background": "#f2fbfa"
+      },
+      "treatment_params": {
+        "duotone": "{\"dark\": \"$brand.primary\", \"mid\": \"$brand.accent\", \"light\": \"$brand.background\", \"mid_low\": 0.38, \"mid_high\": 0.66, \"normalize\": true}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "caustics",
+        "conditioner": "",
+        "params_json": ""
+      }
+    },
+    {
+      "id": "ukiyo-tide",
+      "name": "Ukiyo Tide",
+      "version": 3,
+      "role": "ambient",
+      "subject": "aquatic",
+      "lineage": "ukiyo_e",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "posterize",
+        "halftone"
+      ],
+      "placements": [
+        "full_bleed",
+        "framed_inset"
+      ],
+      "inks": {
+        "$brand.primary": "#1b3a5c",
+        "$brand.background": "#f6efdd"
+      },
+      "treatment_params": {
+        "posterize": "{\"levels\": 5, \"normalize\": true}",
+        "halftone": "{\"lpi\": 90, \"angle\": 45, \"dot\": \"circle\", \"dark\": \"$brand.primary\", \"light\": \"$brand.background\"}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "caustics",
+        "conditioner": "",
+        "params_json": "{\"chop\": 0.35, \"depth\": 2.6, \"focal_y\": 0.62}"
+      }
+    },
+    {
+      "id": "vaporwave-drift",
+      "name": "Vaporwave Drift",
+      "version": 2,
+      "role": "ambient",
+      "subject": "non_representational",
+      "lineage": "vaporwave",
+      "strategy": "procedural-treated",
+      "treatments": [
+        "aberration",
+        "bloom",
+        "scrim"
+      ],
+      "placements": [
+        "full_bleed"
+      ],
+      "inks": {
+        "$brand.primary": "#2a0f4a"
+      },
+      "treatment_params": {
+        "aberration": "{\"distance_rel\": 0.028}",
+        "bloom": "{\"radius_rel\": 0.0306, \"threshold\": 0.5}",
+        "scrim": "{\"color\": \"$brand.primary\", \"opacity\": 0.24, \"direction\": \"bottom\"}"
+      },
+      "regions": [],
+      "contrast_threshold": 4.5,
+      "scaffold": {
+        "preset": "flow",
+        "conditioner": "",
+        "params_json": "{\"turbulence\": 1.4, \"density\": 1.3}"
+      }
+    }
+  ]
+}

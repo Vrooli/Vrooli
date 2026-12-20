@@ -18,6 +18,11 @@ import (
 	"github.com/vrooli/api-core/schedule"
 )
 
+// maxRunDuration bounds provider work so a stuck graph or detector dependency
+// cannot hold the lifecycle admission fence indefinitely. Large repository
+// audits still have a generous window; callers may impose a shorter deadline.
+const maxRunDuration = 10 * time.Minute
+
 // Service is the application-layer surface for the audit domain.
 type Service interface {
 	Run(ctx context.Context, in RunInput) (Report, error)
@@ -67,6 +72,9 @@ func NewService(g graph.Service, d domains.Service, c conflicts.Service, verdict
 }
 
 func (s *service) Run(ctx context.Context, in RunInput) (Report, error) {
+	ctx, cancel := context.WithTimeout(ctx, maxRunDuration)
+	defer cancel()
+
 	scenario := strings.TrimSpace(in.Scenario)
 	if scenario == "" {
 		return Report{}, ErrInvalidRunRequest{Field: "scenario", Reason: "required"}

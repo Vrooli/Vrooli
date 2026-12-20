@@ -58,7 +58,7 @@ func TestJourneyFundingLedgerServer(t *testing.T) {
 	}
 	pathDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(path)))
 	config := map[string]string{"book": book.Id, "adapter": "journey-lpbs", "fixture_id": "money-ledger-test-sqlite:" + pathDigest}
-	for _, kind := range []string{"loss", "refund", "fee"} {
+	for _, kind := range []string{"loss", "refund", "fee", "compute_invoice"} {
 		account, err := journal.CreateAccount(ctx, book.Id, kind, ledgerpb.AccountKind_EXPENSE)
 		if err != nil {
 			t.Fatal(err)
@@ -82,14 +82,13 @@ func TestJourneyFundingLedgerServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	config["owner_token"] = identity.Owner()
+	config["invoice_token"] = identity.Service(authfixture.ComputeManagerInvoiceWriter, authfixture.ComputeInvoiceScope)
 	config["treasury_token"] = identity.Service(authfixture.TreasuryWriter, authfixture.WriteScope)
 	config["landing_page_token"] = identity.Service(authfixture.LandingPageWriter, authfixture.WriteScope)
 	gate := access.NewGate(authentication)
 	logger := log.New(io.Discard, "", 0)
 	srv := server.New(server.Deps{Clock: schedule.System(), Logger: logger, Gate: gate}, accessH.Module(gate, &browsersession.Edge{Resource: access.Resource, Accounts: func(context.Context) (browsersession.Accounts, error) { return identity.Accounts(), nil }}), ledgerH.Module(db, nil, logger), ingestH.Module(db, nil, logger))
-	stop := make(chan struct{})
 	mux := http.NewServeMux()
-	mux.HandleFunc("/__journey/stop", func(w http.ResponseWriter, r *http.Request) { close(stop) })
 	mux.HandleFunc("/__journey/identity", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"fixture_id": config["fixture_id"], "adapter_id": config["adapter"], "book_id": config["book"], "revenue_account_id": config["service_order_revenue"]})
@@ -100,5 +99,5 @@ func TestJourneyFundingLedgerServer(t *testing.T) {
 	config["url"] = httpServer.URL
 	payload, _ := json.Marshal(config)
 	fmt.Printf("LEDGER_FIXTURE=%s\n", payload)
-	<-stop
+	_, _ = io.Copy(io.Discard, os.Stdin)
 }

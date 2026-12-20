@@ -104,7 +104,14 @@
     "max_marks": 24,
     "max_attachments": 12,
     "max_mark_note": 200,
-    "operator_actors": ["local", "operator"]
+    "operator_actors": ["local", "operator", "operator-import"]
+  },
+  "shared_record": {
+    "note": "How a finding is written to the owner .deliverables record that tools/assessment and research climbs read. `decisions` maps a Book Studio verdict to the shared decision; one that approves is recorded only for a message with no marks, and only the operator approves or asks for a revision. `aspects` renames a facet where the shared vocabulary (tools/assessment/aspects.json) uses another id; a facet not listed keeps its own id. `source` is the shared writer's label for a verdict given in a review surface, `critic_source` for an agent's.",
+    "source": "hub",
+    "critic_source": "critic-file",
+    "decisions": {"keep": "approve", "revise": "revise", "reject": "revise", "discuss": "feedback_only"},
+    "aspects": {"typography": "type"}
   },
   "attachments": {
     "note": "Files attached to feedback live under <quality root>/attachments/<id>/. Media types are sniffed from the bytes; only the types below are served inline, everything else is a download. HTML, SVG and other script-capable types are never inline.",

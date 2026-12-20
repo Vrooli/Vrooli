@@ -2,10 +2,10 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { DataTable, type DataTableColumn } from "../../components/DataTable";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
-import { Badge } from "../../components/ui/badge";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { useApplyHistory } from "./controllers/useApplyController";
 import { statusToState, type ApplyState } from "./flow/transition";
 import type { ApplyRun } from "@vrooli/proto-types/architecture-cartographer/v1/apply/apply_pb";
@@ -71,7 +71,7 @@ export function ApplyHistoryPanel({ scenario, domain }: ApplyHistoryPanelProps) 
       header: "Status",
       cell: (row) => {
         const state = statusToState(row.status);
-        return <Badge variant="default">{t(STATE_LABEL_KEY[state])}</Badge>;
+        return <Badge tone="neutral">{t(STATE_LABEL_KEY[state])}</Badge>;
       },
     },
     {

@@ -46,7 +46,7 @@ seam, added deliberately with a decision behind it.
 | Platform descriptor | descriptor files | JSON | `data/platforms/*.json` | Versioned in git. | Formats, post types, preview-fit rules, local cadence policy, disclosure rules, retry policy, and an official-source provenance record. Runtime-resolved limits are intentionally not guessed. |
 | Warming program | descriptor files | JSON | `data/warming-programs/*.json` | Versioned in git. | Preconditions, sessions, phases, gates, graduation, and provenance. |
 | Operator state | channelmanager | SQLite JSON document | `api/internal/channelmanager/sqlite.go` | See state fields below. | The single `channel_manager_state` row is a durable projection, not a cache. |
-| Account activity ledger | channelmanager | `State.ActivityEvents` in the SQLite JSON document | `api/internal/channelmanager/ledger.go` | Permanent. | Append-only, chronological and redacted facts for lifecycle, queueing, BAS dispatch, manual verification, releases, and metrics. |
+| Account activity ledger | channelmanager | `State.ActivityEvents` in the SQLite JSON document | `api/internal/channelmanager/ledger.go` | Permanent. | Append-only, chronological and redacted facts for lifecycle, queueing, Device Control dispatch, manual verification, releases, and metrics. |
 
 ## Schema Map
 
@@ -81,7 +81,7 @@ without introducing in-process relocation, backfill, or compatibility logic.
 |---|---|---|---|
 | Identity | None. Retirement is a status. | Permanent, so that action history stays attributable. | None. |
 | Environment attestation | None. Re-attestation appends. | Permanent, with history. | Attestations are unverifiable by construction; see `ARCHITECTURE.md`. |
-| Action record, release record, activity ledger event | None. | Permanent — the evidence of what was done as this identity. | The ledger stores only redacted artifact references; raw BAS artifacts remain BAS-owned. |
+| Action record, release record, activity ledger event | None. | Permanent — the evidence of what was done as this identity. | The ledger stores only redacted artifact references; raw browser artifacts remain Device Control-owned. |
 | Metric observation | None. | Permanent; later analyses use the series. | None. |
 | Program observation | None. | Permanent, append-only. | None. |
 | Flag | Operator resolves it. | Until resolved. | Margin and run-length thresholds are unvalidated (`CHANMGR-P0-017`). |

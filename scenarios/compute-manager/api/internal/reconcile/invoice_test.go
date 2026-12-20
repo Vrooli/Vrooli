@@ -64,7 +64,7 @@ func (l *fixtureInvoiceLedger) PostInvoice(_ context.Context, posting InvoicePos
 	return id, nil
 }
 
-func (l *fixtureInvoiceLedger) ReverseInvoice(context.Context, string, string) (string, error) {
+func (l *fixtureInvoiceLedger) ReverseInvoice(context.Context, InvoiceReversal) (string, error) {
 	return "fixture-reversal", nil
 }
 
@@ -85,8 +85,8 @@ func invoiceFixtureDBAt(t *testing.T, dsn string) *sql.DB {
 	// Fixture-only approved CX23 booking. These values are not a provider quote
 	// and cannot be interpreted as live price evidence.
 	_, err = db.Exec(`
-	INSERT INTO instance_intents(id,idempotency_key,provider,state,instance_id,created_at) VALUES('intent-fixture','fixture-key','digitalocean','complete','instance-fixture','2026-11-23T00:00:00Z');
-	INSERT INTO instances(id,provider,provider_instance_id,state,reservation_id,expires_at,created_at) VALUES('instance-fixture','digitalocean','provider-vm-fixture','running','reservation-fixture','2026-12-01T00:00:00Z','2026-11-23T00:00:00Z');
+	INSERT INTO instance_intents(id,idempotency_key,provider,state,instance_id,requested_by,created_at) VALUES('intent-fixture','fixture-key','digitalocean','fulfilled','provider-vm-fixture','owner-fixture','2026-11-23T00:00:00Z');
+	INSERT INTO instances(id,provider,provider_instance_id,state,reservation_id,tenant,spend_idempotency_key,region,size,expires_at,created_at) VALUES('instance-fixture','digitalocean','provider-vm-fixture','running','reservation-fixture','owner-fixture','fixture-key','fixture','fixture-cx23','2026-12-01T00:00:00Z','2026-11-23T00:00:00Z');
 	INSERT INTO reservations(id,intent_id,instance_id,meter_key,state,held_at,quantity) VALUES('reservation-fixture','intent-fixture','instance-fixture','compute_minutes','held','2026-11-23T00:00:00Z',60);
 	INSERT INTO spend_quotes(id,idempotency_key,provider,region,size,ipv4,term,currency,server_minor,ipv4_minor,monthly_minor,tax_basis,source_version,observed_at,expires_at,state,quote_json,created_at) VALUES('quote-fixture','fixture-key','digitalocean','fixture','fixture-cx23',0,'fixture-only','USD',709,0,709,'fixture-only','fixture-catalogue','2026-11-23T00:00:00Z','2026-11-24T00:00:00Z','approved','{"fixture_only":true}','2026-11-23T00:00:00Z');
 	INSERT INTO spend_admissions(idempotency_key,quote_id,cap_currency,cap_monthly_minor,cap_tax_basis,decision,created_at) VALUES('fixture-key','quote-fixture','USD',709,'fixture-only','approved','2026-11-23T00:00:00Z');`)

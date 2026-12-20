@@ -10,7 +10,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-005",
       "category": "chart-generation.export",
-      "description": "Raster image export via browser-automation-studio CaptureService screenshot rendering",
+      "description": "Raster image export via device-control CaptureService screenshot rendering",
       "validation": [
         {
           "type": "test",

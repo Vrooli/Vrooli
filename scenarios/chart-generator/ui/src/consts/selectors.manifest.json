@@ -1,33 +1,97 @@
 {
-  "_note": "AUTO-GENERATED manifest of test selectors for UI automation. Generated from selectors.ts.",
-  "scenario": "chart-generator",
-  "generated_at": "2025-11-24T22:26:00.000Z",
-  "selectors": [
-    "TAB_CHARTS",
-    "TAB_STYLES",
-    "TAB_DATA",
-    "CHART_TYPE_BAR",
-    "CHART_TYPE_LINE",
-    "CHART_TYPE_PIE",
-    "CHART_TYPE_SCATTER",
-    "CHART_TYPE_AREA",
-    "CHART_TYPE_GANTT",
-    "CHART_TYPE_HEATMAP",
-    "CHART_TYPE_TREEMAP",
-    "CHART_TYPE_CANDLESTICK",
-    "STYLE_PROFESSIONAL",
-    "STYLE_LIGHT",
-    "STYLE_DARK",
-    "STYLE_CORPORATE",
-    "STYLE_MINIMAL",
-    "DATA_INPUT_TEXTAREA",
-    "DATA_VALIDATE_BUTTON",
-    "DATA_ERROR_MESSAGE",
-    "SAMPLE_DATA_BUTTON",
-    "CHART_PREVIEW_CONTAINER",
-    "CHART_SVG",
-    "EXPORT_PNG_BUTTON",
-    "EXPORT_SVG_BUTTON",
-    "API_STATUS_INDICATOR"
-  ]
+  "schemaVersion": 1,
+  "selectors": {
+    "TAB_CHARTS": {
+      "testId": "tab-charts",
+      "selector": "[data-testid=\"tab-charts\"]"
+    },
+    "TAB_STYLES": {
+      "testId": "tab-styles",
+      "selector": "[data-testid=\"tab-styles\"]"
+    },
+    "TAB_DATA": {
+      "testId": "tab-data",
+      "selector": "[data-testid=\"tab-data\"]"
+    },
+    "CHART_TYPE_BAR": {
+      "testId": "chart-type-bar",
+      "selector": "[data-testid=\"chart-type-bar\"]"
+    },
+    "CHART_TYPE_LINE": {
+      "testId": "chart-type-line",
+      "selector": "[data-testid=\"chart-type-line\"]"
+    },
+    "CHART_TYPE_PIE": {
+      "testId": "chart-type-pie",
+      "selector": "[data-testid=\"chart-type-pie\"]"
+    },
+    "CHART_TYPE_SCATTER": {
+      "testId": "chart-type-scatter",
+      "selector": "[data-testid=\"chart-type-scatter\"]"
+    },
+    "CHART_TYPE_AREA": {
+      "testId": "chart-type-area",
+      "selector": "[data-testid=\"chart-type-area\"]"
+    },
+    "STYLE_PROFESSIONAL": {
+      "testId": "style-professional",
+      "selector": "[data-testid=\"style-professional\"]"
+    },
+    "STYLE_DARK": {
+      "testId": "style-dark",
+      "selector": "[data-testid=\"style-dark\"]"
+    },
+    "STYLE_CORPORATE": {
+      "testId": "style-corporate",
+      "selector": "[data-testid=\"style-corporate\"]"
+    },
+    "STYLE_VIBRANT": {
+      "testId": "style-vibrant",
+      "selector": "[data-testid=\"style-vibrant\"]"
+    },
+    "STYLE_MINIMAL": {
+      "testId": "style-minimal",
+      "selector": "[data-testid=\"style-minimal\"]"
+    },
+    "DATA_INPUT_TEXTAREA": {
+      "testId": "data-input",
+      "selector": "[data-testid=\"data-input\"]"
+    },
+    "DATA_VALIDATE_BUTTON": {
+      "testId": "data-validate",
+      "selector": "[data-testid=\"data-validate\"]"
+    },
+    "DATA_ERROR_MESSAGE": {
+      "testId": "data-error",
+      "selector": "[data-testid=\"data-error\"]"
+    },
+    "SAMPLE_DATA_BUTTON": {
+      "testId": "sample-data",
+      "selector": "[data-testid=\"sample-data\"]"
+    },
+    "CHART_PREVIEW_CONTAINER": {
+      "testId": "chart-preview",
+      "selector": "[data-testid=\"chart-preview\"]"
+    },
+    "RENDERED_CHART": {
+      "testId": "rendered-chart",
+      "selector": "[data-testid=\"rendered-chart\"]"
+    },
+    "CHART_SVG": {
+      "testId": "chart-svg",
+      "selector": "[data-testid=\"chart-svg\"]"
+    },
+    "EXPORT_PNG_BUTTON": {
+      "testId": "export-png",
+      "selector": "[data-testid=\"export-png\"]"
+    },
+    "EXPORT_SVG_BUTTON": {
+      "testId": "export-svg",
+      "selector": "[data-testid=\"export-svg\"]"
+    }
+  },
+  "dynamicSelectors": {},
+  "sources": {
+    "ui/src/consts/selectors.ts": "d93580c60653cbbf2a3b3a006795a072139e703702428da125556aad0e2fb8e7"
+  }
 }

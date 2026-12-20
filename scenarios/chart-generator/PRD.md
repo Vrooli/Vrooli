@@ -62,7 +62,7 @@
 
 **Data Storage**: PostgreSQL for chart templates, custom styles, and generation history. Database-backed approach enables programmatic style creation and sharing across scenarios versus file-based templates.
 
-**Export Pipeline**: browser-automation-studio (BAS) CaptureService for PNG generation — the renderer serves the chart HTML over its own HTTP surface and calls BAS via Connect-RPC to screenshot it (800x600 default), with fallback to Go native generation when BAS is unavailable; native SVG output from D3.js; PDF export with vector graphics support.
+**Export Pipeline**: device-control (BAS) CaptureService for PNG generation — the renderer serves the chart HTML over its own HTTP surface and calls BAS via Connect-RPC to screenshot it (800x600 default), with fallback to Go native generation when BAS is unavailable; native SVG output from D3.js; PDF export with vector graphics support.
 
 **Performance Target**: <2000ms for complex charts with 1000+ data points. Current: 15-18ms typical generation time.
 
@@ -83,7 +83,7 @@
 - `n8n` – Chart generation pipeline orchestration (optional, fallback to direct API)
 
 **Scenario Dependencies**:
-- `browser-automation-studio` – PNG export via CaptureService screenshot (optional; falls back to Go native generation)
+- `device-control` – PNG export via CaptureService screenshot (optional; falls back to Go native generation)
 
 **Optional Resources**:
 - `minio` – Generated chart asset storage (fallback: local filesystem with cleanup policies)

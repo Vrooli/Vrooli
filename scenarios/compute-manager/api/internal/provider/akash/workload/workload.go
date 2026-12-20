@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"compute-manager/internal/provider/decimal"
 )
 
 const SDLVersion = "2.0"
@@ -22,7 +24,6 @@ const NetworkSandbox2 = "sandbox-2"
 
 var (
 	namePattern  = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
-	cpuRule      = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)?$`)
 	quantityRule = regexp.MustCompile(`^([1-9][0-9]*)(Mi|Gi|Ti)$`)
 	addressRule  = regexp.MustCompile(`^akash1[a-z0-9]{20,}$`)
 )
@@ -126,8 +127,8 @@ func normalize(p Profile) (Profile, error) {
 	if !pinnedImage(p.Image) {
 		return Profile{}, errors.New("Akash image must use an explicit tag or sha256 digest and cannot use latest")
 	}
-	cpu, ok := new(big.Rat).SetString(p.CPUUnits)
-	if !cpuRule.MatchString(p.CPUUnits) || !ok || cpu.Cmp(big.NewRat(1, 100)) < 0 || cpu.Cmp(big.NewRat(384, 1)) > 0 {
+	cpu, ok := decimal.Parse(p.CPUUnits)
+	if !ok || cpu.Cmp(big.NewRat(1, 100)) < 0 || cpu.Cmp(big.NewRat(384, 1)) > 0 {
 		return Profile{}, errors.New("Akash CPU units must be an exact decimal from 0.01 through 384")
 	}
 	if !validQuantity(p.Memory, 1<<20, 2<<40) {

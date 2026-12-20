@@ -61,26 +61,25 @@ item below has been completed by the accountable operator:
   is not enough.
 - Use a dedicated sanctioned test identity, never a production identity. Confirm
   its environment attestation and its credential-authority reference without printing a credential.
-- Create one BAS session profile for that identity only and choose one declared
-  profile key from `.vrooli/browser-automation-studio/consumer-declaration.json`.
-  Record the opaque BAS profile ID and an operator-reviewed persisted BAS workflow
+- Use an authenticated human session or the local owner CLI. Both services need their private listeners on the same installation.
+- Create one browser session profile for that identity only and choose one declared
+  profile key from `.vrooli/device-control/consumer-declaration.json`.
+  Record the opaque browser profile ID and an operator-reviewed persisted browser workflow
   UUID only in Channel Manager's runtime assignment. Do not reuse either reference
-  for another identity. The declaration is scenario-owned configuration, while BAS
+  for another identity. The declaration is scenario-owned configuration, while Device Control
   keeps the protected browser state in its own encrypted store.
-- Verify that the operator has the scoped credential-authority access required by the approved BAS
-  workflow. Channel Manager stores only the authority reference; credentials, cookies, and
-  session contents must not enter its database, API responses, or logs.
+- Verify that the operator has the scoped credential-authority access required by the approved Device Control
+  workflow. The workflow receives the queue ID as `ACTION_ID`. Channel Manager stores only the authority reference. Keep credentials, cookies and session contents out of its database, API responses and logs.
 - Queue one non-destructive, platform-approved test action through the normal
-  Channel Manager release path. Capture its action ID, BAS execution ID, timestamps,
+  Channel Manager release path. Capture its action ID, browser execution ID, timestamps,
   outcome URL or platform-post ID, and any artifacts in the action evidence. The
-  execution-review endpoint returns only BAS status and stable artifact identifiers;
-  it is never evidence that the platform action completed.
+  execution-review endpoint returns only Device Control status and stable artifact identifiers. Independently verify the platform result before marking the action complete.
 
 If dispatch, the workflow, or the authority read fails, leave the action uncompleted and
 use the permanent manual executor. If a live action succeeds unexpectedly or its
 account/environment becomes suspect, pause the identity immediately; quarantine it
 when the warming gate requires that terminal outcome. Record the incident and the
-action/BAS IDs in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md), preserve the
+action/Device Control IDs in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md), preserve the
 evidence, and do not retry browser execution until the accountable operator records
 a new decision. A live acceptance is complete only when the release receipt and any
 first-comment outcome are reconciled in Content Desk and the relevant requirement

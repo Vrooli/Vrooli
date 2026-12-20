@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"compute-manager/internal/capabilities"
@@ -234,7 +235,7 @@ func main() {
 	}
 	credits := integration.NewLPBSCredits(lpbsBaseURL, authConfig.OwnerBindings, credentials)
 	provisioner := &provision.Service{Billing: credits, PurchaseCheck: setup.PurchaseCheck(db.Primary(), setupCredentialConfigured), Intents: intents, Meter: meter.Service{Credits: credits, DB: db.Primary(), TenantCeilingMinutes: cfg.TenantCeilingMinutes, Now: time.Now}, MoneyCap: provision.MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Provider: cloudProvider, Providers: providers, Prices: setupCatalog, Effects: effects, Window: 24 * time.Hour, DB: db.Primary()}
-	bridge := &integration.BridgeClient{BaseURL: bridgeBaseURL, Token: func(context.Context) (string, error) { return os.Getenv("COMPUTE_MANAGER_API_TOKEN"), nil }}
+	bridge := &integration.BridgeClient{BaseURL: bridgeBaseURL, Token: func(context.Context) (string, error) { return os.Getenv("VROOLI_BRIDGE_API_TOKEN"), nil }}
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	if cfg.CleanupReminderOwner != "" {
 		tokens := hubsender.NewTokens("compute-manager", func(ctx context.Context) (string, error) {
@@ -245,13 +246,19 @@ func main() {
 	}
 	firstTouchVerifier := authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{Audience: "scenario-authenticator:compute-manager-adoption-first-touch", ExclusiveAudience: true, Kind: identity.ActorService})
 	deploymentLifecycleVerifier := authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{Audience: "scenario-authenticator:compute-manager-deployment-lifecycle", ExclusiveAudience: true, Kind: identity.ActorService})
-	instanceModule, err := instanceH.NewModuleWithRuntimeProvidersAndLifecycleAuth(providers, time.Now, &internalinstance.Repository{DB: db.Primary()}, provisioner, func(ctx context.Context, expiry time.Time) (string, error) {
-		key, _, err := bridge.GetOnboardingPublicKey(ctx)
-		if err != nil {
-			return "", err
+	var firstBoot func(context.Context, time.Time) (string, error)
+	// A purchase preview requires the Bridge owner configuration. Resolving
+	// the owner and issuing the key are reserved for an authorized operation.
+	if strings.TrimSpace(os.Getenv("VROOLI_BRIDGE_API_TOKEN")) != "" && strings.TrimSpace(bridgeBaseURL) != "" {
+		firstBoot = func(ctx context.Context, expiry time.Time) (string, error) {
+			key, fingerprint, err := bridge.GetOnboardingPublicKey(ctx)
+			if err != nil {
+				return "", err
+			}
+			return enroll.RenderFirstBoot(key, fingerprint, expiry)
 		}
-		return enroll.RenderFirstBoot(key, expiry)
-	}, bridge, firstTouchVerifier, func(ctx context.Context) (string, error) {
+	}
+	instanceModule, err := instanceH.NewModuleWithRuntimeProvidersAndLifecycleAuth(providers, time.Now, &internalinstance.Repository{DB: db.Primary()}, provisioner, firstBoot, bridge, firstTouchVerifier, func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, "vrooli-onboarding")
 	}, deploymentLifecycleVerifier)
 	if err != nil {
@@ -271,7 +278,7 @@ func main() {
 				if err := provisioner.RecoverRefusedHolds(workerCtx); err != nil {
 					slog.Error("refused reservation release failed", "error", err)
 				}
-				if err := instanceH.RetryPendingEnrollments(workerCtx, db.Primary(), bridge, time.Now); err != nil {
+				if err := instanceH.RetryPendingEnrollments(workerCtx, db.Primary(), bridge, effects, time.Now); err != nil {
 					slog.Error("enrollment retry sweep failed", "error", err)
 				}
 			}

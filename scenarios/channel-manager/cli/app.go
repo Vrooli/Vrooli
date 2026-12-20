@@ -2,6 +2,11 @@ package main
 
 import (
 	"channel-manager/cli/domains"
+	"github.com/vrooli/api-core/localhttp"
+	"github.com/vrooli/cli-core/cliutil"
+	"net/http"
+	"os"
+	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -35,7 +40,7 @@ func NewApp() (*App, error) {
 		}
 		return groups
 	}
-	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{
+	options := cliapp.StandardScenarioOptions{
 		Name:             appName,
 		Version:          appVersion,
 		Description:      "Channel Manager CLI",
@@ -47,7 +52,15 @@ func NewApp() (*App, error) {
 		AllowAnonymous:   true,
 		CommandGroups:    domains.CommandGroups,
 		SubcommandGroups: subcommandGroups,
-	})
+	}
+	// Managed agents keep their own scoped credentials on the network.
+	_, hasIdentity := os.LookupEnv(cliutil.EnvIdentityToken)
+	if localhttp.Supported && !hasIdentity && os.Getenv(cliutil.AgentSessionEnv) == "" && !cliutil.IsLikelyAgentContext() {
+		options.DefaultAPIBase = localhttp.BaseURL
+		options.DisableAPIPortDiscovery = true
+		options.HTTPClientOptions = cliutil.HTTPClientOptions{Client: &http.Client{Timeout: 30 * time.Second, Transport: localhttp.NewScenarioTransport(appName, true)}}
+	}
+	core, err := cliapp.NewStandardScenarioApp(options)
 	if err != nil {
 		return nil, err
 	}

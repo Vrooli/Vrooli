@@ -12,6 +12,7 @@ import (
 	"compute-manager/internal/provider"
 	"compute-manager/internal/provider/adoptedvps"
 	"compute-manager/internal/provider/akash"
+	akashclient "compute-manager/internal/provider/akash/client"
 	"compute-manager/internal/setup"
 	internalstore "compute-manager/internal/store"
 	"github.com/vrooli/vrooli/packages/provider-effect-gate"
@@ -56,7 +57,7 @@ func TestAdmissionConsumesFreshPriceFromSetupCatalogue(t *testing.T) {
 	fake := &provider.Fake{Now: func() time.Time { return now }}
 	selected := &sqliteAdmissionProvider{fake: fake, db: db}
 	credits := &sqliteAdmissionCredits{}
-	svc := Service{Intents: intent.Service{Store: intent.SQLStore{DB: db}, Provider: selected, Now: func() time.Time { return now }}, Meter: meter.Service{Credits: credits}, Prices: catalog, MoneyCap: MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Provider: selected, Effects: fixtureLiveEffects(), Window: time.Hour, DB: db, Now: func() time.Time { return now }}
+	svc := Service{Bootstrap: fixtureBootstrap, PurchaseCheck: fixtureProviderReady, Intents: intent.Service{Store: intent.SQLStore{DB: db}, Provider: selected, Now: func() time.Time { return now }}, Meter: meter.Service{Credits: credits}, Prices: catalog, MoneyCap: MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Provider: selected, Effects: fixtureLiveEffects(), Window: time.Hour, DB: db, Now: func() time.Time { return now }}
 	record, instance, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "setup-catalog-cx23", RequestedBy: "cd3-test", Provider: "hetzner", Spec: provider.Spec{Region: "nbg1", Size: "cx23"}}, 60)
 	if err != nil || record.State != intent.StateFulfilled || instance.ID == "" || selected.createCalls != 1 || !selected.admissionObserved {
 		t.Fatalf("record=%+v instance=%+v create=%d admitted-before-create=%t err=%v", record, instance, selected.createCalls, selected.admissionObserved, err)
@@ -159,7 +160,7 @@ func TestAdmissionConsumesPersistedDigitalOceanCatalogueFact(t *testing.T) {
 	fake := &provider.Fake{Now: func() time.Time { return now }}
 	selected := &sqliteAdmissionProvider{fake: fake, db: db, providerName: "digitalocean"}
 	credits := &sqliteAdmissionCredits{}
-	svc := Service{Intents: intent.Service{Store: intent.SQLStore{DB: db}, Provider: selected, Now: func() time.Time { return now }}, Meter: meter.Service{Credits: credits}, Prices: catalog, MoneyCap: MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Provider: selected, Effects: fixtureLiveEffects(), Window: time.Hour, DB: db, Now: func() time.Time { return now }}
+	svc := Service{Bootstrap: fixtureBootstrap, PurchaseCheck: fixtureProviderReady, Intents: intent.Service{Store: intent.SQLStore{DB: db}, Provider: selected, Now: func() time.Time { return now }}, Meter: meter.Service{Credits: credits}, Prices: catalog, MoneyCap: MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Provider: selected, Effects: fixtureLiveEffects(), Window: time.Hour, DB: db, Now: func() time.Time { return now }}
 	record, instance, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "setup-catalog-do-bundled", RequestedBy: "cd3-test", Provider: "digitalocean", Spec: provider.Spec{Region: "nyc1", Size: "s-2vcpu-4gb", IPv4: true}}, 60)
 	if err != nil || record.State != intent.StateFulfilled || instance.ID == "" || selected.createCalls != 1 || !selected.admissionObserved {
 		t.Fatalf("record=%+v instance=%+v create=%d admitted-before-create=%t err=%v", record, instance, selected.createCalls, selected.admissionObserved, err)
@@ -347,24 +348,45 @@ func TestAkashStubEffectGatePersistsQuoteAndRefusesBeforeProvider(t *testing.T) 
 }
 
 type akashProvisionClient struct {
-	calls int
-	req   akash.LeaseRequest
+	calls          int
+	req            akashclient.CreateRequest
+	lease          akashclient.Lease
+	lose, noSigner bool
 }
 
-func (c *akashProvisionClient) CreateLease(_ context.Context, req akash.LeaseRequest) (akash.LeaseReceipt, error) {
+func (c *akashProvisionClient) SignerConfigured(network, chain, owner, reference string) bool {
+	return !c.noSigner && network == "sandbox-2" && chain == "synthetic-sandbox" && owner == "akash1owner" && reference == akash.TestnetWalletCredentialRef
+}
+
+func (c *akashProvisionClient) CreateLease(_ context.Context, req akashclient.CreateRequest) (akashclient.Lease, error) {
 	c.calls++
 	c.req = req
-	return akash.LeaseReceipt{DeploymentID: "fixture-deployment", LeaseID: "fixture-lease", Provider: req.ProviderAddress, Endpoint: "https://fixture.invalid/app", IntentID: req.IntentID}, nil
+	c.lease = akashclient.Lease{Reference: akashclient.LeaseReference{Network: "sandbox-2", ChainID: "synthetic-sandbox", IntentID: req.IntentID, ID: req.LeaseID}, State: "active", Rate: req.ExpectedRate}
+	if c.lose {
+		return akashclient.Lease{}, akashclient.ErrCreateUnconfirmed
+	}
+	return c.lease, nil
 }
-func (*akashProvisionClient) GetLease(context.Context, string) (akash.LeaseReceipt, error) {
-	return akash.LeaseReceipt{}, nil
+func (c *akashProvisionClient) GetLease(_ context.Context, ref akashclient.LeaseReference) (akashclient.Lease, error) {
+	if c.lease.Reference != ref {
+		return akashclient.Lease{}, akashclient.ErrLeaseNotFound
+	}
+	return c.lease, nil
 }
-func (*akashProvisionClient) ListLeases(context.Context) ([]akash.LeaseReceipt, error) {
-	return nil, nil
+func (*akashProvisionClient) ListLeases(context.Context) ([]akashclient.Lease, error) {
+	panic("unbound list")
 }
-func (*akashProvisionClient) ReleaseLease(context.Context, string) error { return nil }
+func (*akashProvisionClient) ReleaseLease(context.Context, akashclient.LeaseReference) error {
+	panic("release")
+}
 
 func TestAkashLiveFixtureBindsPersistedIntentToProviderTargetReceipt(t *testing.T) {
+	for _, mode := range []string{"accepted", "missing-signer", "unconfirmed", "wrong-chain"} {
+		t.Run(mode, func(t *testing.T) { exerciseSandboxIntent(t, mode) })
+	}
+}
+
+func exerciseSandboxIntent(t *testing.T, mode string) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -379,22 +401,42 @@ func TestAkashLiveFixtureBindsPersistedIntentToProviderTargetReceipt(t *testing.
 	}
 	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
 	catalog := setup.Catalog{Repo: setup.NewRepository(db), Now: func() time.Time { return now }}
-	if err := catalog.Repo.PutPrice(context.Background(), syntheticAkashPriceFact(now, "testnet", "lease", "fixture-testnet-offer", "akash1fixture", "1000000", "uakt")); err != nil {
+	if err := catalog.Repo.PutPrice(context.Background(), syntheticAkashPriceFact(now, "sandbox-2", "lease", "fixture-testnet-offer", "akash1fixture", "1000000", "uakt")); err != nil {
 		t.Fatal(err)
 	}
 	effects, err := effectgate.New(effectgate.Config{Modes: map[string]effectgate.Mode{"akash": effectgate.Live}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := &akashProvisionClient{}
-	adapter := &akash.Adapter{Config: akash.Config{Network: "testnet", ChainID: "fixture-sandbox", Endpoint: "https://rpc.fixture.invalid", ProviderAddress: "akash1fixture", WalletCredentialRef: "credential-authority://compute-manager/akash-testnet-wallet"}, Gate: effects, Client: client, WalletConfigured: func(context.Context) (bool, error) { return true, nil }, Now: func() time.Time { return now }}
-	svc := Service{Intents: intent.Service{Store: intent.SQLStore{DB: db}, Provider: adapter, Now: func() time.Time { return now }}, Meter: meter.Service{Credits: &sqliteAdmissionCredits{}}, Prices: catalog, MoneyCap: MoneyCap{Currency: "USD", MonthlyMinor: 50_000_000, TaxBasis: "pre-tax"}, Provider: adapter, Effects: effects, Window: time.Hour, DB: db, Now: func() time.Time { return now }}
-	request := intent.Request{IdempotencyKey: "fixture-akash-live", RequestedBy: "cd9-test", Provider: "akash", Spec: provider.Spec{Region: "testnet", Size: "lease", Tags: syntheticAkashTags()}}
+	client := &akashProvisionClient{lose: mode == "unconfirmed", noSigner: mode == "missing-signer"}
+	adapter := &akash.Adapter{Config: akash.Config{Network: "sandbox-2", ChainID: "synthetic-sandbox", Endpoint: "https://rpc.fixture.invalid", ProviderAddress: "akash1owner", WalletCredentialRef: akash.TestnetWalletCredentialRef}, Gate: effects, SandboxClient: client, WalletConfigured: func(context.Context) (bool, error) { return true, nil }, Now: func() time.Time { return now }}
+	if mode == "wrong-chain" {
+		adapter.Config.ChainID = "other-sandbox"
+	}
+	credits := &sqliteAdmissionCredits{}
+	svc := Service{Intents: intent.Service{Store: intent.SQLStore{DB: db}, Provider: adapter, Now: func() time.Time { return now }}, Meter: meter.Service{Credits: credits}, Prices: catalog, MoneyCap: MoneyCap{Currency: "USD", MonthlyMinor: 50_000_000, TaxBasis: "pre-tax"}, Provider: adapter, Effects: effects, Window: time.Hour, DB: db, Now: func() time.Time { return now }}
+	request := intent.Request{IdempotencyKey: "fixture-akash-live", RequestedBy: "cd9-test", Provider: "akash", Spec: provider.Spec{Region: "sandbox-2", Size: "lease", Tags: syntheticAkashTags()}}
 	record, instance, err := svc.Create(context.Background(), request, 60)
-	if err != nil {
+	if mode == "missing-signer" || mode == "wrong-chain" {
+		if err == nil || credits.calls != 0 || client.calls != 0 || record.State != intent.StateRefused {
+			t.Fatalf("funding guard err=%v credits=%d creates=%d", err, credits.calls, client.calls)
+		}
+		return
+	}
+	if mode == "unconfirmed" {
+		if err == nil || record.State != intent.StateOpen || record.ReservationID == "" {
+			t.Fatalf("lost response discarded hold: %v", err)
+		}
+		recovered, readErr := svc.Intents.RecoverOpen(context.Background())
+		if readErr != nil || len(recovered) != 1 || credits.calls != 1 || client.calls != 1 {
+			t.Fatalf("readback=%v recovered=%d holds=%d creates=%d", readErr, len(recovered), credits.calls, client.calls)
+		}
+		record = recovered[0]
+		instance.ID = record.InstanceID
+	} else if err != nil {
 		t.Fatal(err)
 	}
-	wantRef := akash.TargetReference("fixture-sandbox", "fixture-deployment", "fixture-lease")
+	wantRef := akash.TargetReferenceForLease(client.lease.Reference)
 	if record.State != intent.StateFulfilled || record.InstanceID != wantRef || instance.ID != wantRef || client.calls != 1 || client.req.IntentID != record.ID {
 		t.Fatalf("record=%+v instance=%+v client calls=%d request=%+v", record, instance, client.calls, client.req)
 	}

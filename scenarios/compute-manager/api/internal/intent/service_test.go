@@ -203,3 +203,38 @@ func TestSQLStoreRejectsInvalidInitialAndPersistedStates(t *testing.T) {
 		t.Fatalf("Transition error = %v, want invalid transition", err)
 	}
 }
+
+func TestRecoveryIsolatesUnrelatedProviderAndAmbiguousInventory(t *testing.T) {
+	db := databasetest.NewSQLite(t)
+	ctx := t.Context()
+	if err := database.EnsureSchemas(ctx, db, database.SchemaProviderFunc(func() string { return schema() })); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2036, 9, 4, 3, 0, 0, 0, time.UTC)
+	fake := &provider.Fake{LoseCreateResponse: true, Now: func() time.Time { return now }}
+	store := SQLStore{DB: db}
+	svc := Service{Store: store, Provider: fake, Now: func() time.Time { return now }}
+	create := func(name, providerName string) Record {
+		now = now.Add(time.Minute)
+		record, err := svc.CreateIntent(ctx, Request{IdempotencyKey: name, Provider: providerName, RequestedBy: "owner", Spec: provider.Spec{Size: "small"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return record
+	}
+	create("offline", "unconfigured")
+	ambiguous := create("ambiguous", "fake")
+	healthy := create("eligible", "fake")
+	for _, item := range []struct{ id, tenant string }{{ambiguous.ID, "other-owner"}, {healthy.ID, "owner"}} {
+		if _, err := fake.Create(ctx, provider.Spec{Size: "small", Tags: map[string]string{"vrooli-intent-id": item.id, "vrooli-tenant": item.tenant}}); !errors.Is(err, provider.ErrCreateResponseLost) {
+			t.Fatal(err)
+		}
+	}
+	recovered, err := svc.RecoverOpen(ctx)
+	if err == nil || len(recovered) != 1 || recovered[0].ID != healthy.ID || recovered[0].State != StateFulfilled {
+		t.Fatalf("expected one independent recovery and unresolved provider errors, count=%d err=%v", len(recovered), err)
+	}
+	if pending, err := store.ListOpen(ctx); err != nil || len(pending) != 2 {
+		t.Fatalf("unresolved intents lost, err=%v", err)
+	}
+}

@@ -143,5 +143,5 @@ lockfiles yourself before committing. Scripts use `pnpm` directly (no
 
 ## Need Inspiration?
 
-Open `scenarios/browser-automation-studio/` to see the same template
+Open `scenarios/device-control/` to see the same template
 shape taken to completion.

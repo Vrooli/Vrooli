@@ -272,9 +272,9 @@ func (cp *ChartProcessor) ValidateData(ctx context.Context, req DataValidationRe
 	return &validation, nil
 }
 
-// GetAvailableStyles returns available chart styles (replaces style-management workflow)
-func (cp *ChartProcessor) GetAvailableStyles(ctx context.Context) (*StylesResponse, error) {
-	styles := []StyleInfo{
+// availableStyles is the catalog shared by the HTTP and processor surfaces.
+func availableStyles() []StyleInfo {
+	return []StyleInfo{
 		{
 			ID:          "professional",
 			Name:        "Professional",
@@ -312,6 +312,10 @@ func (cp *ChartProcessor) GetAvailableStyles(ctx context.Context) (*StylesRespon
 		},
 	}
 
+}
+
+func (cp *ChartProcessor) GetAvailableStyles(ctx context.Context) (*StylesResponse, error) {
+	styles := availableStyles()
 	return &StylesResponse{
 		Styles:    styles,
 		Count:     len(styles),

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/browserdeclaration"
+
 	"github.com/vrooli/api-core/schedule"
 
 	"channel-manager/internal/channelmanager/flow/generated"
@@ -292,7 +294,7 @@ type Action struct {
 	NextAttemptAt  time.Time    `json:"next_attempt_at"`
 }
 
-// BrowserDispatch is the minimum BAS adapter contract. Implementations receive
+// BrowserDispatch is the minimum browser adapter contract. Implementations receive
 // a profile reference and durable action ID only; they must never receive or
 // return browser cookies, passwords, or other credential material.
 type BrowserDispatch interface {
@@ -300,8 +302,8 @@ type BrowserDispatch interface {
 }
 
 // BrowserExecution is the bounded review projection Channel Manager may obtain
-// from BAS. It deliberately contains no storage state, credentials, or raw
-// evidence bytes: artifact identifiers are resolved only by BAS's own access
+// from Device Control. It deliberately contains no storage state, credentials, or raw
+// evidence bytes: artifact identifiers are resolved only by Device Control's own access
 // policy.
 type BrowserExecution struct {
 	ExecutionID  string   `json:"execution_id"`
@@ -430,7 +432,7 @@ type Service struct {
 	GateResults       map[string]map[string]GateResult
 	Releases          map[string]*ReleaseReceipt
 	Automation        map[string]AutomationAssignment
-	BASProfiles       map[string]BASProfileDeclaration
+	BrowserProfiles   map[string]browserdeclaration.Profile
 	MetricSamples     map[string]*MetricSample
 	Portfolio         PortfolioPolicy
 	ProgramOutcomes   []ProgramOutcome
@@ -517,7 +519,7 @@ func NewWithClock(platforms []Platform, programs []Program, clock schedule.Clock
 	if clock == nil {
 		clock = schedule.System()
 	}
-	s := &Service{clock: clock, Platforms: map[string]Platform{}, Programs: map[string]Program{}, Identities: map[string]*Identity{}, Actions: map[string]*Action{}, Observations: map[string][]Observation{}, Flags: map[string][]Flag{}, RunningPrograms: map[string]string{}, ProgramStartedAt: map[string]time.Time{}, GateResults: map[string]map[string]GateResult{}, Releases: map[string]*ReleaseReceipt{}, Automation: map[string]AutomationAssignment{}, BASProfiles: map[string]BASProfileDeclaration{}, MetricSamples: map[string]*MetricSample{}, ProgramOutcomes: []ProgramOutcome{}, EnvironmentChecks: map[string]EnvironmentLiveness{}, AssetPublications: map[string]string{}, ActivityEvents: []ActivityEvent{}}
+	s := &Service{clock: clock, Platforms: map[string]Platform{}, Programs: map[string]Program{}, Identities: map[string]*Identity{}, Actions: map[string]*Action{}, Observations: map[string][]Observation{}, Flags: map[string][]Flag{}, RunningPrograms: map[string]string{}, ProgramStartedAt: map[string]time.Time{}, GateResults: map[string]map[string]GateResult{}, Releases: map[string]*ReleaseReceipt{}, Automation: map[string]AutomationAssignment{}, BrowserProfiles: map[string]browserdeclaration.Profile{}, MetricSamples: map[string]*MetricSample{}, ProgramOutcomes: []ProgramOutcome{}, EnvironmentChecks: map[string]EnvironmentLiveness{}, AssetPublications: map[string]string{}, ActivityEvents: []ActivityEvent{}}
 	for _, p := range platforms {
 		if err := p.Valid(); err != nil {
 			return nil, err
@@ -537,13 +539,13 @@ func NewWithClock(platforms []Platform, programs []Program, clock schedule.Clock
 	return s, nil
 }
 
-// SetBASProfileDeclarations installs the non-secret, scenario-owned profile
+// SetBrowserProfileDeclarations installs the non-secret, scenario-owned profile
 // declaration after descriptors load. It is configuration, never persisted
 // account state.
-func (s *Service) SetBASProfileDeclarations(profiles map[string]BASProfileDeclaration) {
-	s.BASProfiles = make(map[string]BASProfileDeclaration, len(profiles))
+func (s *Service) SetBrowserProfileDeclarations(profiles map[string]browserdeclaration.Profile) {
+	s.BrowserProfiles = make(map[string]browserdeclaration.Profile, len(profiles))
 	for key, profile := range profiles {
-		s.BASProfiles[key] = profile
+		s.BrowserProfiles[key] = profile
 	}
 }
 
@@ -897,25 +899,26 @@ func (s *Service) Complete(id, evidence string, at time.Time) error {
 	return nil
 }
 
-// AssignAutomation records one BAS session-profile reference for an identity.
-// Reassignment is explicit and scopes which action kinds an operator accepts
-// for automation; absent or disabled assignments always retain manual work.
-func (s *Service) AssignAutomation(identityID, profileKey, profileRef, workflowRef string, enabledKinds []string, note string) error {
-	if s.Identities[identityID] == nil || profileKey == "" || profileRef == "" || workflowRef == "" || len(enabledKinds) == 0 {
-		return errors.New("automation assignment requires known identity, declared profile key, profile reference, workflow reference, and enabled action kinds")
+// Recheck live policy at dispatch because a queued assignment can outlast
+// a declaration, a platform permission or the operator's approval.
+func (s *Service) authorizeBrowser(identityID, profileKey string, enabledKinds []string) error {
+	account := s.Identities[identityID]
+	if account == nil {
+		return errors.New("browser assignment requires a known identity")
 	}
-	if _, declared := s.BASProfiles[profileKey]; !declared {
-		return fmt.Errorf("BAS profile key %q is not declared for Channel Manager", profileKey)
+	if account.Status == "retired" || account.Lifecycle == "retired" {
+		return ErrRetired
 	}
-	if s.Identities[identityID].D009AcceptanceRef == "" || s.Identities[identityID].AutomationMode != "operator-gated" {
+	if account.Status == "paused" || account.Status == "quarantined" {
+		return ErrPaused
+	}
+	if _, declared := s.BrowserProfiles[profileKey]; !declared {
+		return fmt.Errorf("browser profile key %q is not declared for Channel Manager", profileKey)
+	}
+	if strings.TrimSpace(account.D009AcceptanceRef) == "" || account.AutomationMode != "operator-gated" {
 		return errors.New("browser automation requires D-009 acceptance and operator-gated mode")
 	}
-	for otherIdentityID, assignment := range s.Automation {
-		if otherIdentityID != identityID && (assignment.ProfileRef == profileRef || assignment.ProfileKey == profileKey) {
-			return errors.New("BAS profile reference or declared profile key is already bound to another identity")
-		}
-	}
-	platform := s.platformFor(s.Identities[identityID])
+	platform := s.platformFor(account)
 	if platform.ManualHandoffOnly {
 		return errors.New("platform is configured for manual handoff only")
 	}
@@ -924,12 +927,30 @@ func (s *Service) AssignAutomation(identityID, profileKey, profileRef, workflowR
 			return fmt.Errorf("automation kind %q is not supported", kind)
 		}
 	}
+	return nil
+}
+
+// AssignAutomation records one browser session-profile reference for an identity.
+// Reassignment is explicit and scopes which action kinds an operator accepts
+// for automation; absent or disabled assignments always retain manual work.
+func (s *Service) AssignAutomation(identityID, profileKey, profileRef, workflowRef string, enabledKinds []string, note string) error {
+	if s.Identities[identityID] == nil || profileKey == "" || profileRef == "" || workflowRef == "" || len(enabledKinds) == 0 {
+		return errors.New("automation assignment requires known identity, declared profile key, profile reference, workflow reference, and enabled action kinds")
+	}
+	if err := s.authorizeBrowser(identityID, profileKey, enabledKinds); err != nil {
+		return err
+	}
+	for otherIdentityID, assignment := range s.Automation {
+		if otherIdentityID != identityID && (assignment.ProfileRef == profileRef || assignment.ProfileKey == profileKey) {
+			return errors.New("browser profile reference or declared profile key is already bound to another identity")
+		}
+	}
 	s.Automation[identityID] = AutomationAssignment{ProfileKey: profileKey, ProfileRef: profileRef, WorkflowRef: workflowRef, EnabledKinds: append([]string(nil), enabledKinds...), OperatorNote: note}
 	s.appendActivity(ActivityEvent{EventType: "automation.assigned", OccurredAt: s.clock.Now().UTC(), IdentityID: identityID, ActorType: "operator", Details: map[string]string{"profile_key": profileKey, "workflow_ref": workflowRef, "enabled_kinds": strings.Join(enabledKinds, ",")}})
 	return nil
 }
 
-// DispatchBrowser starts an already queued action through BAS. Dispatch failure
+// DispatchBrowser starts an already queued action through Device Control. Dispatch failure
 // is recorded on the action and leaves it actionable manually; it never marks
 // the platform action completed.
 func (s *Service) DispatchBrowser(ctx context.Context, actionID string, dispatcher BrowserDispatch) (string, error) {
@@ -947,6 +968,13 @@ func (s *Service) DispatchBrowser(ctx context.Context, actionID string, dispatch
 	if a.ExecutionID != "" {
 		return a.ExecutionID, nil
 	}
+	if err := s.authorizeBrowser(a.IdentityID, assignment.ProfileKey, []string{a.Kind}); err != nil {
+		return "", err
+	}
+	now := s.clock.Now()
+	if a.Window.After(now) || a.NextAttemptAt.After(now) {
+		return "", errors.New("browser action is not due yet")
+	}
 	executionID, artifacts, err := dispatcher.Dispatch(ctx, assignment.ProfileRef, assignment.WorkflowRef, a.ID)
 	if err != nil {
 		a.ExecutionError = err.Error()
@@ -956,6 +984,7 @@ func (s *Service) DispatchBrowser(ctx context.Context, actionID string, dispatch
 	}
 	a.ExecutionID = executionID
 	a.ExecutionError = ""
+	a.FailureClass = ""
 	s.appendActivity(ActivityEvent{EventType: "browser.dispatched", OccurredAt: s.clock.Now().UTC(), IdentityID: a.IdentityID, ActionID: a.ID, ExecutionID: executionID, ActorType: "operator", ExecutorType: "browser", CorrelationID: a.IdempotencyKey, ArtifactRefs: artifacts})
 	return executionID, nil
 }

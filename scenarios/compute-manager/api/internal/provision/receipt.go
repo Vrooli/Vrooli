@@ -55,8 +55,8 @@ func (s Service) GetSpendReceipt(ctx context.Context, idempotencyKey string) (Sp
 	}
 	var receipt SpendReceipt
 	var observedAt, expiresAt, createdAt string
-	var quoteJSON string
-	err := s.DB.QueryRowContext(ctx, `SELECT q.idempotency_key,q.provider,q.offer_id,q.region,q.size,q.ipv4,q.term,q.currency,q.server_minor,q.ipv4_minor,q.monthly_minor,q.tax_basis,q.source_url,q.source_version,q.observed_at,q.expires_at,q.state,q.reason,a.cap_currency,a.cap_monthly_minor,a.cap_tax_basis,a.decision,a.reason,q.created_at,COALESCE(i.state,''),COALESCE(i.instance_id,''),q.quote_json,COALESCE(i.requested_by,'') FROM spend_quotes q JOIN spend_admissions a ON a.idempotency_key=q.idempotency_key LEFT JOIN instance_intents i ON i.idempotency_key=q.idempotency_key WHERE q.idempotency_key=?`, idempotencyKey).Scan(&receipt.IdempotencyKey, &receipt.Provider, &receipt.OfferID, &receipt.Region, &receipt.Size, &receipt.IPv4, &receipt.Term, &receipt.Currency, &receipt.ServerMinor, &receipt.IPv4Minor, &receipt.MonthlyMinor, &receipt.TaxBasis, &receipt.SourceURL, &receipt.SourceVersion, &observedAt, &expiresAt, &receipt.QuoteState, &receipt.QuoteReason, &receipt.CapCurrency, &receipt.CapMonthly, &receipt.CapTaxBasis, &receipt.Decision, &receipt.AdmissionReason, &createdAt, &receipt.RequestState, &receipt.InstanceID, &quoteJSON, &receipt.Owner)
+	var quoteJSON, quoteID, admittedID string
+	err := s.DB.QueryRowContext(ctx, `SELECT q.id,a.quote_id,q.idempotency_key,q.provider,q.offer_id,q.region,q.size,q.ipv4,q.term,q.currency,q.server_minor,q.ipv4_minor,q.monthly_minor,q.tax_basis,q.source_url,q.source_version,q.observed_at,q.expires_at,q.state,q.reason,a.cap_currency,a.cap_monthly_minor,a.cap_tax_basis,a.decision,a.reason,q.created_at,COALESCE(i.state,''),COALESCE(i.instance_id,''),q.quote_json,COALESCE(i.requested_by,'') FROM spend_quotes q JOIN spend_admissions a ON a.idempotency_key=q.idempotency_key LEFT JOIN instance_intents i ON i.idempotency_key=q.idempotency_key WHERE q.idempotency_key=?`, idempotencyKey).Scan(&quoteID, &admittedID, &receipt.IdempotencyKey, &receipt.Provider, &receipt.OfferID, &receipt.Region, &receipt.Size, &receipt.IPv4, &receipt.Term, &receipt.Currency, &receipt.ServerMinor, &receipt.IPv4Minor, &receipt.MonthlyMinor, &receipt.TaxBasis, &receipt.SourceURL, &receipt.SourceVersion, &observedAt, &expiresAt, &receipt.QuoteState, &receipt.QuoteReason, &receipt.CapCurrency, &receipt.CapMonthly, &receipt.CapTaxBasis, &receipt.Decision, &receipt.AdmissionReason, &createdAt, &receipt.RequestState, &receipt.InstanceID, &quoteJSON, &receipt.Owner)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SpendReceipt{}, ErrSpendReceiptNotFound
 	}
@@ -66,9 +66,6 @@ func (s Service) GetSpendReceipt(ctx context.Context, idempotencyKey string) (Sp
 	var storedQuote StoredQuote
 	if err := json.Unmarshal([]byte(quoteJSON), &storedQuote); err != nil {
 		return SpendReceipt{}, errors.New("stored spend quote JSON is invalid")
-	}
-	if storedQuote.IdempotencyKey != receipt.IdempotencyKey || storedQuote.Provider != receipt.Provider || storedQuote.OfferID != receipt.OfferID || storedQuote.Region != receipt.Region || storedQuote.Currency != receipt.Currency || storedQuote.MonthlyMinor != receipt.MonthlyMinor || storedQuote.SourceURL != receipt.SourceURL || storedQuote.SourceVersion != receipt.SourceVersion {
-		return SpendReceipt{}, errors.New("stored spend quote JSON does not match indexed quote columns")
 	}
 	receipt.PayerReference = storedQuote.PayerReference()
 	receipt.PriceProvenanceJSON = storedQuote.PriceProvenanceJSON
@@ -85,7 +82,32 @@ func (s Service) GetSpendReceipt(ctx context.Context, idempotencyKey string) (Sp
 	if err != nil {
 		return SpendReceipt{}, errors.New("stored spend receipt has an invalid creation time")
 	}
+	if quoteID == "" || quoteID != admittedID || quoteID != storedQuote.ID || !receipt.matchesQuote(storedQuote) {
+		return SpendReceipt{}, errors.New("stored spend quote JSON does not match indexed quote columns or admission")
+	}
 	return receipt, nil
+}
+
+// A source snapshot is evidence only for the exact price and decision that
+// were recorded together. Historical receipts may be read after expiry.
+func (r SpendReceipt) matchesQuote(q StoredQuote) bool {
+	if r.Decision != q.State || r.AdmissionReason != q.Reason ||
+		r.QuoteState != q.State || r.QuoteReason != q.Reason ||
+		r.IdempotencyKey != q.IdempotencyKey || r.Provider != q.Provider ||
+		r.OfferID != q.OfferID || r.Region != q.Region || r.Size != q.Size ||
+		r.IPv4 != q.IPv4 || r.Term != q.Term || r.TaxBasis != q.TaxBasis ||
+		r.Currency != q.Currency || r.ServerMinor != q.ServerMinor || r.IPv4Minor != q.IPv4Minor ||
+		r.MonthlyMinor != q.MonthlyMinor || r.SourceURL != q.SourceURL || r.SourceVersion != q.SourceVersion ||
+		!r.ObservedAt.Equal(q.ObservedAt) || !r.ExpiresAt.Equal(q.ExpiresAt) || !r.CreatedAt.Equal(q.CreatedAt) {
+		return false
+	}
+	if r.Decision == "approved" {
+		return r.CapCurrency == q.Currency && r.CapTaxBasis == q.TaxBasis && r.CapMonthly > 0 &&
+			q.MonthlyMinor <= r.CapMonthly && q.ServerMinor >= 0 && q.IPv4Minor >= 0 &&
+			q.MonthlyMinor >= q.IPv4Minor && q.MonthlyMinor-q.IPv4Minor == q.ServerMinor &&
+			!q.ObservedAt.After(q.CreatedAt) && q.CreatedAt.Before(q.ExpiresAt)
+	}
+	return true
 }
 
 // ValidateAkashQuoteReplay ensures a successful request replay still observes

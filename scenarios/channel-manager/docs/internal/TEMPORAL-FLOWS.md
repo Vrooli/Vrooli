@@ -9,5 +9,5 @@
 
 ## Audit Notes
 
-- 2026-07-29: The account timeline is an append-only evidence stream, not a second action scheduler. `browser.dispatched` and `action.completed` are distinct events so an operator can distinguish BAS execution from manual verification. Actions retain the formally checked lifecycle as their mutable projection.
-- 2026-07-29: The ledger redacts credential-, cookie-, password-, and token-shaped details and artifact references before storage and presentation. Browser session material remains BAS-owned protected state.
+- 2026-07-29: The account timeline is an append-only evidence stream, not a second action scheduler. `browser.dispatched` and `action.completed` are distinct events so an operator can distinguish browser execution from manual verification. Actions retain the formally checked lifecycle as their mutable projection.
+- 2026-07-29: The ledger redacts credential-, cookie-, password-, and token-shaped details and artifact references before storage and presentation. Browser session material remains Device Control-owned protected state.

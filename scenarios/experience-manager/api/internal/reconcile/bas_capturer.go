@@ -336,7 +336,7 @@ func dataURLFromArtifact(ctx context.Context, baseURL string, artifact struct {
 	}
 	viewPath := strings.TrimSpace(artifact.Metadata["view_url"])
 	parsed, err := url.Parse(viewPath)
-	if err != nil || parsed.IsAbs() || parsed.Host != "" || !strings.HasPrefix(parsed.Path, "/api/v1/artifacts/") || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.EscapedPath() != parsed.Path {
+	if err != nil || parsed.IsAbs() || parsed.Host != "" || !strings.HasPrefix(parsed.Path, "/api/v1/browser/artifacts/") || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.EscapedPath() != parsed.Path {
 		return ""
 	}
 	pathParts := strings.Split(strings.TrimPrefix(parsed.Path, "/"), "/")

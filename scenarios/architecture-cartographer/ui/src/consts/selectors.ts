@@ -317,7 +317,6 @@ const literalSelectors = {
     },
     select: { root: "ui-select" },
     tabs: { root: "ui-tabs", list: "ui-tabs-list" },
-    tooltip: { root: "ui-tooltip" },
     checkbox: { root: "ui-checkbox" },
     radio: { root: "ui-radio" },
     code: { root: "ui-code" },

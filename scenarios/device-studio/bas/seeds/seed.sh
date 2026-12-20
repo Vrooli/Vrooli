@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${TEST_GENIE_TARGET_API_BASE:?Test Genie must provide the target API URL}"
-: "${TEST_GENIE_ROUTING_LEASE_ID:?Test Genie routed lease is required}"
-: "${TEST_GENIE_SCENARIO_DIR:?Test Genie must provide the scenario directory}"
+: "${TEST_GENIE_TARGET_API_BASE:?Workflow Health must provide the target API URL}"
+: "${TEST_GENIE_ROUTING_LEASE_ID:?Workflow Health routed lease is required}"
+: "${TEST_GENIE_SCENARIO_DIR:?Workflow Health must provide the scenario directory}"
 
-repo_root="${TEST_GENIE_REPO_ROOT:?Test Genie must provide the repository root}"
+repo_root="${TEST_GENIE_REPO_ROOT:?Workflow Health must provide the repository root}"
 cli_dir="$repo_root/scenarios/device-studio/cli"
-tmp_dir="$(mktemp -d)"
+state_root="${PLAYBOOKS_SEED_STATE_DIR:?Workflow Health must supply the private seed state directory}"
+[[ "$state_root" == /* && "$state_root" == "${VROOLI_STORAGE_ROOT:-}" &&
+   "${state_root##*/}" == "test-genie-playbooks-$TEST_GENIE_ROUTING_LEASE_ID" &&
+   -d "$state_root" && ! -L "$state_root" ]] || { echo 'expected the exact private seed lease' >&2; exit 2; }
+umask 077
+tmp_dir="$(mktemp -d "$state_root/.device-studio.XXXXXX")"
 trap 'rm -rf "$tmp_dir"' EXIT
-debug_file="/tmp/device-studio-e1-routed-seed-${TEST_GENIE_ROUTING_LEASE_ID}.log"
-printf 'lease=%s target=%s\n' "$TEST_GENIE_ROUTING_LEASE_ID" "$TEST_GENIE_TARGET_API_BASE" >"$debug_file"
-exec 2> >(tee -a "$debug_file" >&2)
 
 (
   cd "$cli_dir"
-  go build -o "$tmp_dir/device-studio" .
+  go build -mod=readonly -o "$tmp_dir/device-studio" .
 )
 
 export DEVICE_STUDIO_TEST_MODE=1
+export DEVICE_STUDIO_TEST_LEASE_ID="$TEST_GENIE_ROUTING_LEASE_ID"
 cli=("$tmp_dir/device-studio" --api-base "$TEST_GENIE_TARGET_API_BASE")
 create_json="$tmp_dir/create.json"
 list_before_json="$tmp_dir/list-before.json"
@@ -54,8 +57,8 @@ jq -e --arg id "$project_id" --arg name "E1 routed project renamed" --arg rev "$
 "${cli[@]}" projects list --json >"$list_after_json"
 jq -e --arg id "$project_id" --arg name "E1 routed project renamed" 'any(.projects[]; .id == $id and .name == $name)' "$list_after_json" >/dev/null
 
-state_path="$TEST_GENIE_SCENARIO_DIR/coverage/runtime/seed-state.json"
-mkdir -p "$(dirname "$state_path")"
+state_path="$state_root/seed-state.json"
+set -o noclobber
 jq -n \
   --arg project_id "$project_id" \
   --arg project_name "E1 routed project renamed" \

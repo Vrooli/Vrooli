@@ -57,7 +57,11 @@ func NewApp() (*App, error) {
 	}
 	core.HTTPClient.SetHeaderSource(func() map[string]string {
 		if os.Getenv(testModeEnv) == "1" {
-			return map[string]string{testModeHeader: "1"}
+			headers := map[string]string{testModeHeader: "1"}
+			if lease := os.Getenv("DEVICE_STUDIO_TEST_LEASE_ID"); lease != "" {
+				headers["X-Vrooli-Test-Lease-ID"] = lease
+			}
+			return headers
 		}
 		return nil
 	})

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -64,9 +63,13 @@ func (f fixturePrices) LookupPrice(_ context.Context, providerName, region, size
 	return item, nil
 }
 
+func fixtureProviderReady(context.Context, string, string, string) (bool, error) { return true, nil }
+
+func fixtureBootstrap(context.Context, time.Time) (string, error) { return "#!/bin/sh\nexit 0\n", nil }
+
 func fixtureService(st intent.Store, cr meter.Credits, p provider.Provider, db *sql.DB) Service {
 	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
-	return Service{Intents: intent.Service{Store: st, Provider: p, Now: func() time.Time { return now }}, Meter: meter.Service{Credits: cr}, Provider: p, Effects: fixtureLiveEffects(), Window: time.Hour, DB: db, Now: func() time.Time { return now }, Prices: fixturePrices{prices: map[string]PriceFact{
+	return Service{Bootstrap: fixtureBootstrap, PurchaseCheck: fixtureProviderReady, Intents: intent.Service{Store: st, Provider: p, Now: func() time.Time { return now }}, Meter: meter.Service{Credits: cr}, Provider: p, Effects: fixtureLiveEffects(), Window: time.Hour, DB: db, Now: func() time.Time { return now }, Prices: fixturePrices{prices: map[string]PriceFact{
 		// Fixture-only split costs; these are not live Hetzner price evidence.
 		"cx23": {Provider: "hetzner", OfferID: "cx23-nbg1", Region: "nbg1", Size: "cx23", Currency: "USD", ServerMinor: 649, IPv4Minor: 60, TaxBasis: "pre-tax", SourceURL: "https://fixture.invalid/prices", SourceVersion: "fixture-2026-11-23", ObservedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
 		"cx33": {Provider: "hetzner", OfferID: "cx33-nbg1", Region: "nbg1", Size: "cx33", Currency: "USD", ServerMinor: 899, IPv4Minor: 60, TaxBasis: "pre-tax", SourceURL: "https://fixture.invalid/prices", SourceVersion: "fixture-2026-11-23", ObservedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
@@ -115,12 +118,15 @@ type credits struct {
 	released bool
 }
 
-func (c *credits) ReserveCredits(context.Context, string, string, float64, time.Duration) (meter.Reservation, error) {
+func (c *credits) ReserveComputeMinutes(context.Context, string, string, int64, time.Duration) (meter.Reservation, error) {
 	*c.order = append(*c.order, "reserve")
 	if c.refuse {
 		return meter.Reservation{}, meter.ErrInsufficientCredits
 	}
-	return meter.Reservation{ID: "r1"}, nil
+	return meter.Reservation{ID: "r1", ExpiresAt: time.Now().UTC().Add(time.Hour)}, nil
+}
+func (*credits) RefreshReservation(context.Context, string, meter.Reservation, int64, time.Duration) (meter.Reservation, error) {
+	panic("unexpected refresh")
 }
 func (c *credits) ReleaseReservation(context.Context, string) error         { c.released = true; return nil }
 func (*credits) FinalizeReservation(context.Context, string, float64) error { return nil }
@@ -225,6 +231,7 @@ func TestCreatePersistsHeldReservationAndLinksInstance(t *testing.T) { // [REQ:C
 	cr := &credits{order: &order}
 	p := &orderedProvider{order: &order}
 	svc := fixtureService(st, cr, p, db)
+	svc.Intents.Store = intent.SQLStore{DB: db}
 	_, created, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "ledger", RequestedBy: "owner", Spec: provider.Spec{Region: "r", Size: "s"}}, 60)
 	if err != nil {
 		t.Fatal(err)
@@ -412,15 +419,24 @@ func TestCataloguePricingIsProviderNeutralAndGatedSourcesFailClosed(t *testing.T
 }
 
 type renewingCredits struct {
-	order []string
-	next  int
+	order     []string
+	onRefresh func()
 }
 
-func (c *renewingCredits) ReserveCredits(context.Context, string, string, float64, time.Duration) (meter.Reservation, error) {
-	c.next++
-	id := fmt.Sprintf("next-%d", c.next)
-	c.order = append(c.order, "reserve:"+id)
-	return meter.Reservation{ID: id}, nil
+func (c *renewingCredits) ReserveComputeMinutes(context.Context, string, string, int64, time.Duration) (meter.Reservation, error) {
+	panic("cannot buy another hold to refresh a full plan")
+}
+
+func (c *renewingCredits) RefreshReservation(_ context.Context, user string, previous meter.Reservation, quantity int64, window time.Duration) (meter.Reservation, error) {
+	if user != "owner" || quantity != 60 || window != time.Hour {
+		return meter.Reservation{}, errors.New("changed reservation scope")
+	}
+	c.order = append(c.order, "refresh:"+previous.ID)
+	if c.onRefresh != nil {
+		c.onRefresh()
+	}
+	previous.ExpiresAt = previous.ExpiresAt.Add(window / 2)
+	return previous, nil
 }
 func (c *renewingCredits) ReleaseReservation(_ context.Context, id string) error {
 	c.order = append(c.order, "release:"+id)
@@ -428,25 +444,21 @@ func (c *renewingCredits) ReleaseReservation(_ context.Context, id string) error
 }
 func (*renewingCredits) FinalizeReservation(context.Context, string, float64) error { return nil }
 
-func TestRenewReservationsHoldsSuccessorBeforeReleasingPredecessor(t *testing.T) { // [REQ:COMPUTEM-P0-006]
+func TestRenewReservationsKeepsTheOriginalHoldAndLease(t *testing.T) { // [REQ:COMPUTEM-P0-006]
 	db := renewalLedger(t, "running")
 	credits := &renewingCredits{}
-	if err := (Service{DB: db, Meter: meter.Service{Credits: credits}, Window: time.Hour, Now: renewalTime}).RenewReservations(context.Background()); err != nil {
-		t.Fatal(err)
+	svc := Service{DB: db, Meter: meter.Service{Credits: credits}, Window: time.Hour, Now: renewalTime}
+	for range 2 {
+		if err := svc.RenewReservations(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got, want := strings.Join(credits.order, ","), "reserve:next-1,release:old"; got != want {
+	if got, want := strings.Join(credits.order, ","), "refresh:old"; got != want {
 		t.Fatalf("credit order = %q, want %q", got, want)
 	}
-	var supersedes, state string
-	if err := db.QueryRow(`SELECT supersedes,state FROM reservations WHERE id='next-1'`).Scan(&supersedes, &state); err != nil {
-		t.Fatal(err)
-	}
-	if supersedes != "old" || state != "held" {
-		t.Fatalf("successor = %q/%q, want old/held", supersedes, state)
-	}
-	var current string
-	if err := db.QueryRow(`SELECT reservation_id FROM instances WHERE id='i1'`).Scan(&current); err != nil || current != "next-1" {
-		t.Fatalf("instance reservation = %q, %v", current, err)
+	var id, hold, lease string
+	if err := db.QueryRow(`SELECT r.id,r.expires_at,i.expires_at FROM instances i JOIN reservations r ON r.id=i.reservation_id WHERE i.id='i1' AND r.state='held'`).Scan(&id, &hold, &lease); err != nil || id != "old" || hold != "2026-09-04T02:00:00Z" || lease != "2026-09-05T00:00:00Z" {
+		t.Fatalf("id=%q hold=%q lease=%q err=%v", id, hold, lease, err)
 	}
 }
 
@@ -458,7 +470,7 @@ func renewalLedger(t *testing.T, state string) *sql.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Exec(`INSERT INTO reservations(id,intent_id,instance_id,meter_key,state,held_at,quantity) VALUES ('old','original','i1','compute_minutes','held','2026-09-04T00:00:00Z',60)`); err != nil {
+	if _, err = db.Exec(`INSERT INTO reservations(id,intent_id,instance_id,meter_key,state,held_at,expires_at,quantity) VALUES ('old','original','i1','compute_minutes','held','2026-09-04T00:30:00Z','2026-09-04T01:30:00Z',60)`); err != nil {
 		t.Fatal(err)
 	}
 	return db

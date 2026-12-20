@@ -9,9 +9,9 @@ metadata:
   tags: ["book", "interactive", "lesson", "workbook", "reader", "html", "print", "accessibility"]
   icon: "book-open"
   status: "active"
-  revision: 1
+  revision: 2
   createdAt: "2026-12-15T00:00:00Z"
-  updatedAt: "2026-12-15T00:00:00Z"
+  updatedAt: "2026-12-20T00:00:00Z"
   requires:
     scenarios: ["book-studio"]
     commands:
@@ -33,6 +33,12 @@ The capability is shared data, not a one-off HTML file:
 - Template/checks: `packages/book-interiors/templates/interactive-lesson.json` + applicable critic checks (offline/no-eval, direct answer route, practice/answer-key separation, writing space/retention, phone fit, print companion, accessibility).
 - Engine: `scenarios/book-studio/api/src/book_studio/engine/interactive_book.py` renders staged or chaptered self-contained HTML, its print PDF from Chromium/print CSS, a companion EPUB, structural audit and Playwright checks at 320/390/430/1024 px. Staged lesson kinds: `cover`, `intro`, `rule` (explanation + examples + pattern), `quiz` (questions with options, **no inline answers**), `task`/`write`/`role` (writing prompt, no inline model), and `keys` (model answers, explanations, return links). A quiz question `qid` must have a key item `key-{qid}`; a task page `id` must have a key item `key-{id}` or an item with `source` matching the page id.
 - Builder/store: `scenarios/book-studio/api/src/book_studio/interactive_builder.py` retains HTML/PDF/EPUB + audit/previews as immutable editions in the Book Studio store and refreshes the catalog.
+
+### Art direction and movement
+
+Apply [workbook composition](../book-studio-book-design/SKILL.md#workbook-composition) to each direction. Honor a preference for stillness, subtle transitions or expressive animation. When the brief leaves movement open, choose by what the reader is doing. A poster or writing exercise usually works best still. A short transition can keep a reader oriented between steps. A diagram might teach through a dramatic, reader-controlled replay of how a process unfolds.
+
+Keep the prompt, writing surface and focus stable as the reader works. Try the lesson with reduced motion and inspect the print companion. Show essential changes as labelled stages wherever animation is unavailable.
 
 ### Workflow
 

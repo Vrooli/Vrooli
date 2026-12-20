@@ -91,6 +91,10 @@ A mark points at one part of the book.
 every read and never stored. A message is the operator's when its `actor` is in
 `feedback.operator_actors`; an imported deliverable verdict is the operator's
 unless it names a judge other than the operator; anything else is an AI's.
+The API names the actor itself: a request that offers an agent identity token
+or a harness session (every `book-studio` CLI call made from a coding agent
+does) is written as `agent:<profile or harness>`, and only a request with
+neither is written as `local`.
 Wherever both have rated the same aspect of the same edition, the operator's
 rating is the one reported, however old it is.
 
@@ -109,6 +113,12 @@ are derived again from the patched message when their stored value still
 equals what the server derived before the patch (so changing the verdict from
 `discuss` to `keep` closes an untriaged message, but a severity someone chose
 stays). Sending `facets: []` or `title: null` asks for derivation.
+
+What a message says (`statement`, `decision`, `ratings`, `marks`) is changed
+only by an author of the same kind: an agent may triage the operator's
+message but not reword or re-score it, and the operator's client cannot
+re-score an AI's. The refusal is a 422 that names the fields; reply with a new
+message instead.
 
 Errors are plain text: `422 Could not create finding: <reason>` (or `Could
 not update finding: <reason>`), where the reason names the field, for example
@@ -178,6 +188,50 @@ exist.
 
 A finding may only name attachments uploaded for its own edition. Attachments
 no finding refers to after seven days are removed by `quality sync`.
+
+## The shared record
+
+A judgement given here is also written to the edition's owner `.deliverables`
+record through `tools/deliverable-records`, which is what `tools/assessment`
+and every research climb read. Book Studio keeps the thread, the exact marks,
+the pictures and the triage; the owner record keeps what was judged. Creating
+or patching a finding returns `shared_record`:
+
+| `status` | Meaning |
+|---|---|
+| `recorded` | New verdicts were appended; `recorded` lists their refs. |
+| `unchanged` | The owner record already says this. |
+| `none` | Nothing to record: the finding was imported from that record, carries only attachments, or is an agent's note without a score. |
+| `unregistered` | The edition has no deliverable record yet. The message is saved; it is recorded once the edition is registered. |
+| `error` | The shared writer refused; `error` says why. The message is saved. |
+
+One finding becomes these verdicts, each with the ref
+`book-studio:finding/<id>#<slot>@<time>`:
+
+- **`rating:<aspect>`**, one per score: `rate_only` with the `score`. The
+  overall score carries no `aspect`; a facet score carries the facet id, or
+  the shared name where `shared_record.aspects` renames it (`typography` is
+  `type`).
+- **`message`**, when there are words, a verdict or marks: the statement
+  (with each mark's note on its own line) as `note`, the marks as `parts`
+  (`kind` is the mark type, `ref` the cover, spread, page or image), and the
+  decision from `shared_record.decisions`: `keep` is `approve`, `revise` and
+  `reject` are `revise`, `discuss` is `feedback_only`.
+
+Three rules keep that honest. `keep` approves the version only when the
+message has no marks; with marks it is feedback on those parts. Only the
+operator approves or asks for a revision: an agent's finding is recorded under
+`critic:<actor>` as a rating or feedback, and only when it carries a score. A
+changed score or statement is appended as a later verdict that supersedes the
+earlier one; the owner record is append-only, so a score removed from a
+finding stays recorded as it was said.
+
+An approval makes the edition production-ready in the catalog, and a later
+rating or note does not revoke it: only the operator's latest `approve` or
+`revise` (or an explicit `publish_as_is`) decides. `book-studio quality sync`
+records anything that was missed and never writes twice (the worker command
+alone is `python3 -m book_studio.quality export-verdicts`);
+verdicts this bridge wrote are not imported back as findings.
 
 ## Review state
 

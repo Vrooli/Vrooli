@@ -9,13 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math/big"
 	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"compute-manager/internal/provider/decimal"
 )
 
 const (
@@ -25,8 +26,9 @@ const (
 )
 
 var (
-	ErrLeaseNotFound  = errors.New("Akash lease not found")
-	ErrAmbiguousLease = errors.New("Akash returned ambiguous lease readback")
+	ErrLeaseNotFound     = errors.New("Akash lease not found")
+	ErrCreateUnconfirmed = errors.New("Akash lease broadcast outcome is unconfirmed")
+	ErrAmbiguousLease    = errors.New("Akash returned ambiguous lease readback")
 )
 
 // Config pins all non-secret network identity. The REST and CometBFT RPC URLs
@@ -81,7 +83,7 @@ func (r Rate) Validate() error {
 	if strings.TrimSpace(r.Denom) == "" {
 		return errors.New("Akash lease price denomination is missing")
 	}
-	amount, ok := new(big.Rat).SetString(strings.TrimSpace(r.Amount))
+	amount, ok := decimal.Parse(r.Amount)
 	if !ok || amount.Sign() <= 0 {
 		return errors.New("Akash lease price must be a positive exact decimal")
 	}
@@ -171,6 +173,12 @@ func New(config Config, httpClient *http.Client, signer Signer) (*Client, error)
 	return &Client{config: config, http: &copyClient, signer: signer}, nil
 }
 
+// SignerConfigured reports only whether the selected sandbox has a matching
+// signing adapter. It never resolves a credential, queries a chain or signs.
+func (c *Client) SignerConfigured(network, chainID, owner, credential string) bool {
+	return c != nil && c.signer != nil && c.config.Network == network && c.config.ChainID == chainID && c.config.OwnerAddress == owner && c.config.CredentialRef == credential
+}
+
 func (c *Client) CreateLease(ctx context.Context, request CreateRequest) (Lease, error) {
 	if c == nil {
 		return Lease{}, errors.New("Akash testnet client is unavailable")
@@ -179,6 +187,9 @@ func (c *Client) CreateLease(ctx context.Context, request CreateRequest) (Lease,
 		return Lease{}, err
 	}
 	if existing, err := c.findExact(ctx, request.LeaseID, request.IntentID); err == nil {
+		if existing.State != "active" {
+			return Lease{}, errors.New("existing Akash lease is not active")
+		}
 		if request.ExpectedRate.Amount != "" && existing.Rate != request.ExpectedRate {
 			return Lease{}, errors.New("existing Akash lease price differs from the persisted expected bid")
 		}
@@ -196,22 +207,22 @@ func (c *Client) CreateLease(ctx context.Context, request CreateRequest) (Lease,
 		// tuple before returning an error, without issuing a second transaction.
 		lease, readErr := c.findExact(ctx, request.LeaseID, request.IntentID)
 		if readErr == nil {
-			if request.ExpectedRate.Amount != "" && lease.Rate != request.ExpectedRate {
-				return Lease{}, errors.New("Akash create response was lost and readback price differs from the persisted expected bid")
+			if lease.State != "active" || (request.ExpectedRate.Amount != "" && lease.Rate != request.ExpectedRate) {
+				return Lease{}, ErrCreateUnconfirmed
 			}
 			return lease, nil
 		}
-		return Lease{}, errors.Join(fmt.Errorf("broadcast Akash create-lease transaction: %w", broadcastErr), readErr)
+		return Lease{}, ErrCreateUnconfirmed
 	}
-	if receipt.Code != 0 || strings.TrimSpace(receipt.Hash) == "" {
+	if strings.TrimSpace(receipt.Hash) == "" {
+		return Lease{}, ErrCreateUnconfirmed
+	}
+	if receipt.Code != 0 {
 		return Lease{}, fmt.Errorf("Akash create-lease transaction was not accepted (code %d)", receipt.Code)
 	}
 	lease, err := c.findExact(ctx, request.LeaseID, request.IntentID)
-	if err != nil {
-		return Lease{}, fmt.Errorf("Akash create-lease transaction %s has no unique exact lease readback: %w", receipt.Hash, err)
-	}
-	if request.ExpectedRate.Amount != "" && lease.Rate != request.ExpectedRate {
-		return Lease{}, errors.New("Akash lease readback price differs from the persisted expected bid")
+	if err != nil || lease.State != "active" || (request.ExpectedRate.Amount != "" && lease.Rate != request.ExpectedRate) {
+		return Lease{}, ErrCreateUnconfirmed
 	}
 	return lease, nil
 }

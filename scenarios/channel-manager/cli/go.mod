@@ -1,11 +1,13 @@
 module channel-manager/cli
 
-go 1.25.0
+go 1.26.0
 
 require (
 	github.com/stretchr/testify v1.10.0
 	github.com/vrooli/cli-core v0.0.0
 )
+
+require golang.org/x/sys v0.50.0 // indirect
 
 require (
 	connectrpc.com/connect v1.19.2 // indirect
@@ -13,9 +15,10 @@ require (
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/pmezard/go-difflib v1.0.0 // indirect
 	github.com/santhosh-tekuri/jsonschema/v5 v5.3.1 // indirect
+	github.com/vrooli/api-core v0.0.0
 	github.com/vrooli/envkit-go v0.0.0 // indirect
 	github.com/vrooli/repo-contract-go v0.0.0 // indirect
-	google.golang.org/protobuf v1.36.11 // indirect
+	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 

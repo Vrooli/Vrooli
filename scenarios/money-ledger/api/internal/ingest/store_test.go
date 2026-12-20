@@ -47,9 +47,11 @@ func TestManualAdapterUsesOperatorBasisAndDeduplicates(t *testing.T) { // [REQ:C
 	require.False(t, duplicate)
 	require.Equal(t, sharedpb.Basis_BASIS_OPERATOR_ASSERTED, posting.Event.Basis)
 	require.EqualValues(t, 1, receipt.Written)
-	_, duplicate, _, err = s.IngestEvent(ctx, event, "operator")
+	_, duplicate, replay, err := s.IngestEvent(ctx, event, "operator")
 	require.NoError(t, err)
 	require.True(t, duplicate)
+	require.Equal(t, receipt.Id, replay.Id)
+	require.Equal(t, receipt.Written, replay.Written)
 }
 
 func TestIngestEventRecordsFailureWhenSourceIdentityPayloadChanges(t *testing.T) { // [REQ:CTR-004]

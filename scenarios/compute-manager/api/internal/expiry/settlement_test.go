@@ -53,7 +53,7 @@ func TestRentalSettlementResumesAfterSignInAndRestart(t *testing.T) {
 			t.Error(err)
 		}
 		settled <- amount.Actual
-		_, _ = w.Write([]byte(`{"reservation_id":"hold","status":"finalized"}`))
+		_, _ = w.Write([]byte(`{"reservation_id":"hold","status":"finalized","actual_amount":60}`))
 	}))
 	defer server.Close()
 	now := time.Date(2026, 9, 3, 1, 0, 0, 0, time.UTC)

@@ -33,6 +33,13 @@ type serverResponse struct {
 }
 type listResponse struct {
 	Servers []server `json:"servers"`
+	Meta    struct {
+		Pagination *struct {
+			Page int `json:"page"`
+			Next int `json:"next_page"`
+			Last int `json:"last_page"`
+		} `json:"pagination"`
+	} `json:"meta"`
 }
 type server struct {
 	ID        int       `json:"id"`
@@ -76,11 +83,24 @@ func (p *Provider) Create(ctx context.Context, spec provider.Spec) (provider.Ins
 		now = p.Now
 	}
 	body.Name = "vrooli-compute-" + strconv.FormatInt(now().UnixNano(), 10)
-	body.ServerType, body.Image, body.Location, body.UserData, body.Labels = spec.Size, spec.Image, spec.Region, spec.UserData, spec.Tags
+	body.ServerType, body.Image, body.Location, body.UserData = spec.Size, spec.Image, spec.Region, spec.UserData
+	// Labels are visible outside the account. Keep the local subject,
+	// idempotency key and internal expiration timestamp in the journal.
+	if id := spec.Tags["vrooli-intent-id"]; id != "" {
+		body.Labels = map[string]string{"vrooli-managed": "compute-manager", "vrooli-intent-id": id, "vrooli-binding": provider.RentalBinding(id, spec.Tags["vrooli-tenant"], spec.Tags["vrooli-request"])}
+	}
 	body.PublicNet.EnableIPv4, body.PublicNet.EnableIPv6 = spec.IPv4, false
 	var out serverResponse
 	if err := p.do(ctx, http.MethodPost, "/servers", body, &out); err != nil {
 		return provider.Instance{}, err
+	}
+	if out.Server.ID <= 0 || out.Server.Created.IsZero() || out.Server.Datacenter.Location.Name != spec.Region || out.Server.ServerType.Name != spec.Size {
+		return provider.Instance{}, provider.ErrCreateResponseLost
+	}
+	for key, value := range body.Labels {
+		if out.Server.Labels[key] != value {
+			return provider.Instance{}, provider.ErrCreateResponseLost
+		}
 	}
 	return p.mapServer(out.Server), nil
 }
@@ -98,19 +118,51 @@ func (p *Provider) Describe(ctx context.Context, id string) (provider.Instance, 
 		}
 		return provider.Instance{}, err
 	}
+	if strconv.Itoa(out.Server.ID) != id {
+		return provider.Instance{}, errors.New("provider readback returned another instance")
+	}
 	return p.mapServer(out.Server), nil
 }
 
 func (p *Provider) List(ctx context.Context) ([]provider.Instance, error) {
-	var out listResponse
-	if err := p.do(ctx, http.MethodGet, "/servers", nil, &out); err != nil {
-		return nil, err
+	// A resource can be on any page after a lost create reply. Never return
+	// a partial list as an authoritative inventory.
+	seen := map[int]bool{}
+	var items []provider.Instance
+	for page := 1; page <= 256; page++ {
+		path := "/servers"
+		if page > 1 {
+			path += "?page=" + strconv.Itoa(page)
+		}
+		var out listResponse
+		if err := p.do(ctx, http.MethodGet, path, nil, &out); err != nil {
+			return nil, err
+		}
+		if out.Servers == nil {
+			return nil, errors.New("Hetzner inventory missing servers")
+		}
+		for _, item := range out.Servers {
+			if item.ID <= 0 || seen[item.ID] {
+				return nil, errors.New("Hetzner inventory changed or returned an invalid ID")
+			}
+			seen[item.ID] = true
+			items = append(items, p.mapServer(item))
+		}
+		pagination := out.Meta.Pagination
+		if pagination == nil && page == 1 {
+			return items, nil
+		}
+		if pagination == nil || pagination.Page != page || (pagination.Last > 0 && pagination.Last < page) {
+			return nil, errors.New("inconsistent Hetzner inventory page")
+		}
+		if pagination.Next == 0 && pagination.Last <= page {
+			return items, nil
+		}
+		if pagination.Next != page+1 || pagination.Last == page {
+			return nil, errors.New("incomplete Hetzner inventory")
+		}
 	}
-	items := make([]provider.Instance, 0, len(out.Servers))
-	for _, item := range out.Servers {
-		items = append(items, p.mapServer(item))
-	}
-	return items, nil
+	return nil, errors.New("Hetzner inventory exceeded bounded page count")
 }
 
 func (p *Provider) Destroy(ctx context.Context, id string) error {

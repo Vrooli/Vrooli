@@ -188,6 +188,14 @@ func TestPurchaseReviewConnectWithSavedSetupEvidence(t *testing.T) {
 	}
 	save(setup.Evidence{ID: "probe:servers", State: setup.AccountUsable, Verified: true, CheckedAt: now})
 	prices := reviewFixture(s, selection)
+	prices.fact.OfferID = selection.Size
+	prices.fact.SourceURL = "https://api.hetzner.cloud/v1/pricing"
+	prices.fact.ObservedAt = now
+	prices.fact.ExpiresAt = now.Add(5 * time.Minute)
+	for _, probe := range []string{"locations", "server_types"} {
+		save(setup.Evidence{ID: "probe:" + probe, State: setup.Authenticated, Verified: true, CheckedAt: now})
+	}
+	save(setup.Evidence{ID: "price:" + selection.Region + ":" + selection.Size, State: setup.OfferAvailable, Verified: true, CheckedAt: now, SourceURL: prices.fact.SourceURL, SourceVersion: prices.fact.SourceVersion})
 	if err := repo.PutPrice(ctx, prices.fact); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +244,7 @@ func TestPurchaseReviewConnectWithSavedSetupEvidence(t *testing.T) {
 type previewPayer struct{ account, session string }
 
 func (p *previewPayer) Payer(string) (string, error) { return p.account, nil }
-func (p *previewPayer) VerifyPayer(_ context.Context, expected string) error {
+func (p *previewPayer) CheckComputeMinutes(_ context.Context, expected string, _ int64) error {
 	if p.session != expected {
 		return context.Canceled
 	}
@@ -290,9 +298,10 @@ func TestSubscriptionReferenceSurvivesAccountChange(t *testing.T) {
 
 type renewalCredits struct{ lifecycleCredits }
 
-func (c *renewalCredits) ReserveCredits(context.Context, string, string, float64, time.Duration) (meter.Reservation, error) {
+func (c *renewalCredits) RefreshReservation(_ context.Context, _ string, previous meter.Reservation, _ int64, window time.Duration) (meter.Reservation, error) {
 	c.reserved = true
-	return meter.Reservation{ID: "replacement-hold"}, nil
+	previous.ExpiresAt = previous.ExpiresAt.Add(window / 2)
+	return previous, nil
 }
 
 func TestRenewalPreservesOriginalSubscription(t *testing.T) {
@@ -328,5 +337,52 @@ func TestRenewalPreservesOriginalSubscription(t *testing.T) {
 	if err := s.provisioner.RenewReservations(ctx); err != nil {
 		t.Fatal(err)
 	}
-	check("replacement-hold")
+	check("reservation-1")
+	if !credits.reserved {
+		t.Fatal("original reservation did not refresh")
+	}
+}
+
+func TestReviewCountsExistingAndInFlightHoldsWithoutChangingCapacity(t *testing.T) {
+	s, fake, db, _ := managedFixture(t, false)
+	ctx := directOwnerContext("operator")
+	m := cloudSelection()
+	m.LifetimeSeconds = 45
+	reviewFixture(s, m)
+	clock := time.Now().UTC()
+	s.provisioner.Now = func() time.Time { return clock }
+	s.provisioner.Meter.TenantCeilingMinutes = 1
+	guard := meter.Service{TenantCeilingMinutes: 1, DB: db, Now: s.provisioner.Now}
+	hold, err := guard.AcquireCeilingHold(ctx, "operator", 1, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func() {
+		t.Helper()
+		reply, err := s.PreviewInstance(ctx, connect.NewRequest(&v1.PreviewInstanceRequest{Selection: m}))
+		if err != nil || reply.Msg.PurchaseReady || !reply.Msg.WithinCap || reply.Msg.ReviewDigest != "" || reply.Msg.UnavailableReason == "" {
+			t.Fatalf("no available minute for a 45 second request: %v %v", reply, err)
+		}
+		if used, err := meter.CeilingUsage(ctx, db, "operator", clock); err != nil || used != 1 {
+			t.Fatalf("preview altered capacity: %d %v", used, err)
+		}
+	}
+	check()
+	noSpend(t, db, fake)
+	clock = clock.Add(time.Minute)
+	reviewed(t, s, ctx, m)
+	noSpend(t, db, fake)
+	if err = guard.ReleaseCeilingHold(ctx, hold); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO instance_intents(id,idempotency_key,requested_by,provider,state,created_at) VALUES ('held-intent','held-key','operator','hetzner','open','2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO reservations(id,intent_id,meter_key,state,held_at,quantity) VALUES ('held','held-intent','compute_minutes','held','2026-01-01T00:00:00Z',1)`); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	if _, err = s.RequestInstance(ctx, connect.NewRequest(m)); err == nil || fake.CreateCalls != 0 {
+		t.Fatalf("obsolete review crossed admission: %v", err)
+	}
 }

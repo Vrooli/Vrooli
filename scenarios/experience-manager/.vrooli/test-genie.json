@@ -105,7 +105,7 @@
             "id": "L0",
             "name": "Capture unavailable",
             "status_label": "Unavailable",
-            "description": "No usable BAS accessibility capture is available.",
+            "description": "No usable Device Control accessibility capture is available.",
             "capability_summary": "Machine-tier experience claims cannot be checked against UI structure.",
             "next_unlock": "Capture the target page accessibility tree."
           },

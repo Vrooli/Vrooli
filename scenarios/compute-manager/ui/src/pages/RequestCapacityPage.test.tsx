@@ -26,7 +26,9 @@ const catalogue = (id = "hetzner") =>
         id,
         name: id,
         offers: [
-          { id: "cx23", cpu: "2 vCPU", memory: "4 GB", vcpuCount: 2, memoryGb: 4, regions: ["nbg1"] },
+          { id: "cx23", cpu: "2 vCPU", memory: "4 GB", vcpuCount: 2, memoryGb: 4, regions: ["nbg1"],
+            workloads: [{ scenario: "device-control", offerId: "website-verification", browserSlots: 1, executionSeconds: 45,
+              drainSeconds: 120, leaseSeconds: 3600, cpuMillis: 2000, memoryMib: 3072, image: "ubuntu-24.04" }] },
           { id: "cx33", regions: ["fsn1"] },
         ],
         billingFacts: {},
@@ -78,6 +80,21 @@ describe("RequestCapacityPage", () => {
   beforeEach(() => {
     vi.mocked(fetchProviderCatalogue).mockResolvedValue(catalogue());
     vi.mocked(previewInstance).mockImplementation((selection) => Promise.resolve(quote(selection)));
+  });
+
+  it("reviews one verification slot without acquiring a machine or overwriting user choices", async () => {
+    renderWithProviders(<RequestCapacityPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: strings.pages.request.compareWebsite }));
+    expect(screen.getByText(strings.pages.request.websiteTitle)).toBeVisible();
+    expect(screen.getByText(strings.pages.request.websiteDetails)).toBeVisible();
+    const field = screen.getByLabelText(strings.pages.request.image);
+    fireEvent.change(field, { target: { value: "my-other-image" } });
+    expect(screen.getByText(strings.pages.request.websiteLease)).toHaveAttribute("role", "alert");
+    await user.click(screen.getByRole("button", { name: strings.pages.request.removeJob }));
+    expect(field).toHaveValue("my-other-image");
+    expect(previewInstance).not.toHaveBeenCalled();
+    expect(requestInstance).not.toHaveBeenCalled();
   });
 
   it("compares the linked job with the offer without changing the rental or requesting a quote", async () => {

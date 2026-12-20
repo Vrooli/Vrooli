@@ -9,7 +9,7 @@
       "commands": [
         {
           "name": "validate",
-          "description": "Validate a scenario’s experience contract and reconcile its live UI through Browser Automation Studio when available. Use only with active capture admission.",
+          "description": "Validate a scenario’s experience contract and reconcile its live UI through Device Control when available. Use only with active capture admission.",
           "positionals": [
             {
               "name": "scenario",
@@ -870,7 +870,7 @@
     {
       "service": "ContractService",
       "method": "GetReadinessProfile",
-      "reason": "Machine-to-machine compiled projection consumed by Browser Automation Studio and UI Health; it intentionally has no user-facing Experience Manager CLI command."
+      "reason": "Machine-to-machine compiled projection consumed by Device Control and UI Health; it intentionally has no user-facing Experience Manager CLI command."
     }
   ],
   "measures": {

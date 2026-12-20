@@ -68,7 +68,7 @@ All RPCs use `POST /vrooli.money_ledger.v1.ingest.IngestService/<Method>`.
 |---|---|---|
 | `RegisterAdapter` | operator, treasury | Register a manual, file, or upstream adapter. |
 | `ListAdapters` | open | Read adapter availability and receipt metadata. |
-| `IngestEvent` | operator, treasury, landing-page-business-suite | Admit one typed event with amount, currency, basis, and provenance. Duplicate external IDs are reported without a second posting. |
+| `IngestEvent` | operator, treasury, landing-page-business-suite, scoped compute invoice writer | Commit one typed posting, audit and linked receipt together. Exact retries return the original posting and receipt with `duplicate=true`. The compute writer can use only its reserved adapter. |
 | `RunAdapter` | operator | Execute an adapter and retain failure/last-success evidence. |
 | `ImportFile` | operator | Import CSV through a registered file adapter. |
 | `ImportOperatorInputs` | operator | Rehearse or apply typed operator inputs; a rehearsal reads a host file, so it is the owner's too. |

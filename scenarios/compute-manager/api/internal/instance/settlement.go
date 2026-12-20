@@ -22,8 +22,7 @@ func (r Repository) RetrySettlements(ctx context.Context, provider string, now t
 	if finalize == nil {
 		return nil
 	}
-	// Match the whole ownership chain. Renewals point at a successor hold for
-	// the same intent, so the current instance pointer owns the reservation.
+	// Verify the owner, intent and the current instance reservation before retrying.
 	rows, err := r.DB.QueryContext(ctx, `SELECT op.idempotency_key,op.updated_at,i.created_at,i.destroyed_at,r.id,r.state
 `+ownedRental+` AND i.state='destroyed' AND i.destroyed_at<>''
  AND op.state IN ('failed','pending','ambiguous') AND r.state IN ('held','finalized') AND t.state='fulfilled'

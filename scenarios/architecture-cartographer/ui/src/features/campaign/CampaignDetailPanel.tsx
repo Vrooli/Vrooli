@@ -3,13 +3,15 @@ import * as React from "react";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Badge } from "../../components/ui/badge";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
-import { Card, CardBody, CardHeader, CardTitle } from "../../components/ui/card";
-import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
-import { LoadingState } from "../../components/LoadingState";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
 import { SeverityBadge, type SeverityLevel } from "../../components/SeverityBadge";
 import {
   RankProfile,
@@ -79,6 +81,8 @@ export function CampaignDetailPanel({ scenario, campaignId }: CampaignDetailPane
 
   const [report, setReport] = React.useState("");
   const [reauditError, setReauditError] = React.useState<string | null>(null);
+  const [pendingResolution, setPendingResolution] = React.useState<CampaignItem | null>(null);
+  const [resolutionNote, setResolutionNote] = React.useState("");
 
   if (status.isPending) {
     return (
@@ -117,8 +121,14 @@ export function CampaignDetailPanel({ scenario, campaignId }: CampaignDetailPane
   const pending = resolve.isPending || apply.isPending || close.isPending;
 
   const onResolve = (item: CampaignItem) => {
-    const note = window.prompt(t(strings.campaign.actions.resolveNotePrompt)) ?? "";
-    resolve.mutate({ stableId: item.stableId, note: note.trim() });
+    setResolutionNote("");
+    setPendingResolution(item);
+  };
+
+  const submitResolution = (note: string) => {
+    if (!pendingResolution) return;
+    resolve.mutate({ stableId: pendingResolution.stableId, note });
+    setPendingResolution(null);
   };
 
   const onReaudit = () => {
@@ -146,7 +156,7 @@ export function CampaignDetailPanel({ scenario, campaignId }: CampaignDetailPane
           <h3 id={`campaign-detail-${campaign.id}`} className="text-lg font-semibold">
             {campaign.name || t(strings.pages.campaign.unnamed)}
           </h3>
-          <Badge variant={isOpen ? "info" : "default"}>
+          <Badge tone={isOpen ? "info" : "neutral"}>
             {t(isOpen ? strings.campaign.lifecycle.open : strings.campaign.lifecycle.closed)}
           </Badge>
         </div>
@@ -190,7 +200,7 @@ export function CampaignDetailPanel({ scenario, campaignId }: CampaignDetailPane
             </select>
           </div>
         </CardHeader>
-        <CardBody data-testid={selectors.features.campaign.detail.worklist}>
+        <CardContent data-testid={selectors.features.campaign.detail.worklist}>
           {items.length === 0 ? (
             <div data-testid={selectors.features.campaign.detail.worklistEmpty}>
               <EmptyState title={t(strings.pages.campaign.detail.worklistEmpty)} />
@@ -209,12 +219,12 @@ export function CampaignDetailPanel({ scenario, campaignId }: CampaignDetailPane
                       <span className="font-mono text-xs text-app-muted-foreground">{item.source}</span>
                       <span className="text-sm font-medium">{item.code}</span>
                       <SeverityBadge level={level} label={t(SEVERITY_LABEL_KEY[level])} />
-                      <Badge variant="outline">{t(STATUS_LABEL_KEY[statusToState(item.status)])}</Badge>
+                      <Badge tone="neutral">{t(STATUS_LABEL_KEY[statusToState(item.status)])}</Badge>
                       {item.effort && item.effort !== "unspecified" ? (
-                        <Badge variant="outline" className="font-mono text-xs">{item.effort}</Badge>
+                        <Badge tone="neutral" className="font-mono text-xs">{item.effort}</Badge>
                       ) : null}
                       {item.regressed ? (
-                        <Badge variant="danger">{t(strings.pages.campaign.detail.regressedBadge)}</Badge>
+                        <Badge tone="danger">{t(strings.pages.campaign.detail.regressedBadge)}</Badge>
                       ) : null}
                     </div>
                     {item.message ? <p className="text-sm">{item.message}</p> : null}
@@ -267,7 +277,7 @@ export function CampaignDetailPanel({ scenario, campaignId }: CampaignDetailPane
               })}
             </ul>
           )}
-        </CardBody>
+        </CardContent>
       </Card>
 
       {isOpen ? (
@@ -275,7 +285,7 @@ export function CampaignDetailPanel({ scenario, campaignId }: CampaignDetailPane
           <CardHeader>
             <CardTitle>{t(strings.pages.campaign.detail.reauditHeading)}</CardTitle>
           </CardHeader>
-          <CardBody data-testid={selectors.features.campaign.detail.reaudit} className="flex flex-col gap-2">
+          <CardContent data-testid={selectors.features.campaign.detail.reaudit} className="flex flex-col gap-2">
             <p className="text-xs text-app-muted-foreground">
               {t(strings.pages.campaign.detail.reauditHint, { scenario })}
             </p>
@@ -331,11 +341,26 @@ export function CampaignDetailPanel({ scenario, campaignId }: CampaignDetailPane
                   : t(strings.pages.campaign.detail.closeButton)}
               </Button>
             </div>
-          </CardBody>
+          </CardContent>
         </Card>
       ) : (
         <p className="text-sm text-app-muted-foreground">{t(strings.pages.campaign.detail.closedNote)}</p>
       )}
+      <AlertDialog
+        open={pendingResolution !== null}
+        title={t(strings.campaign.actions.resolveNotePrompt)}
+        description="Add an optional note explaining how this item was resolved."
+        confirmLabel="Resolve item"
+        cancelLabel="Resolve without note"
+        busy={resolve.isPending}
+        onConfirm={() => submitResolution(resolutionNote.trim())}
+        onCancel={() => submitResolution("")}
+      >
+        <label className="grid gap-2 text-sm">
+          <span>Resolution note</span>
+          <Input value={resolutionNote} onChange={(event) => setResolutionNote(event.target.value)} />
+        </label>
+      </AlertDialog>
     </article>
   );
 }

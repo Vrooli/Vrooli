@@ -12,12 +12,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/api-core/browserdeclaration"
+
 	assetstudio "channel-manager/integrations/assetstudio"
 	contentdesk "channel-manager/integrations/contentdesk"
 	core "channel-manager/internal/channelmanager"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/scheduletest"
 	channelmanagerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager"
 	channelmanagerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager/channelmanager_v1connect"
@@ -86,7 +89,7 @@ func TestEligibilityAndReleaseOverConnect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service.SetBASProfileDeclarations(map[string]core.BASProfileDeclaration{"operator-account": {Key: "operator-account", WorkflowRef: "declared-workflow"}})
+	service.SetBrowserProfileDeclarations(map[string]browserdeclaration.Profile{"operator-account": {Key: "operator-account", WorkflowRef: "declared-workflow"}})
 	if err = service.CreateIdentity(core.Identity{ID: "active", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", LaneGrants: []string{"main"}, Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
 		t.Fatal(err)
 	}
@@ -232,6 +235,7 @@ func TestIdentityMetadataUpdateAndRetirementOverHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	router := mux.NewRouter()
+	router.Use(browserOperatorFixture)
 	Module(service, core.NewStore(db)).Mount(router)
 	call := func(method, path string, body any) *httptest.ResponseRecorder {
 		raw, _ := json.Marshal(body)
@@ -435,13 +439,49 @@ func TestReleasePreviewOverHTTP(t *testing.T) {
 }
 
 // [REQ:CHANMGR-P1-001] The generated operator contract persists one opaque
-// profile reference, then dispatches only a durable due action to BAS.
+// profile reference, then dispatches only a durable due action to Device Control.
+func browserOperatorFixture(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := identity.WithPrincipal(r.Context(), identity.Principal{Kind: identity.ActorHuman, Subject: "operator", Verified: true, Source: identity.SourceScenarioAuthenticator})
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func TestBrowserAuthorityRequiredOnBothTransports(t *testing.T) {
+	h := &api{}
+	for _, p := range []identity.Principal{
+		{},
+		{Kind: identity.ActorAgent, Subject: "agent", Verified: true},
+		{Kind: identity.ActorHuman, Subject: "human", Source: identity.SourceUIFailOpen, Verified: true},
+		{Kind: identity.ActorHuman, Subject: "human", Source: identity.SourceScenarioAuthenticator, Verified: true, ExpiresAt: time.Now().Add(-time.Hour)},
+	} {
+		ctx := identity.WithPrincipal(t.Context(), p)
+		if _, err := h.AssignAutomation(ctx, connect.NewRequest(&channelmanagerv1.AssignAutomationRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("assignment: %v", err)
+		}
+		if _, err := h.DispatchBrowserAction(ctx, connect.NewRequest(&channelmanagerv1.DispatchBrowserActionRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("dispatch: %v", err)
+		}
+		if _, err := h.GetBrowserExecutionReview(ctx, connect.NewRequest(&channelmanagerv1.GetBrowserExecutionReviewRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("review: %v", err)
+		}
+		for _, handle := range []http.HandlerFunc{h.assignAutomation, h.dispatchBrowser, h.createIdentity, h.updateIdentity} {
+			req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/", strings.NewReader(`{"automation_mode":"operator-gated"}`))
+			res := httptest.NewRecorder()
+			handle(res, req)
+			if res.Code != http.StatusForbidden {
+				t.Fatalf("unguarded endpoint returned %d", res.Code)
+			}
+		}
+	}
+}
+
 func TestBrowserAutomationOverConnect(t *testing.T) {
 	service, err := core.New([]core.Platform{{ID: "x", DailyCeiling: 3, ActionKinds: []string{"engage"}, Formats: testFormats()}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	service.SetBASProfileDeclarations(map[string]core.BASProfileDeclaration{"operator-account": {Key: "operator-account", WorkflowRef: "declared-workflow"}})
+	service.SetBrowserProfileDeclarations(map[string]browserdeclaration.Profile{"operator-account": {Key: "operator-account", WorkflowRef: "declared-workflow"}})
 	if err = service.CreateIdentity(core.Identity{ID: "active", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", LaneGrants: []string{"main"}, Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
 		t.Fatal(err)
 	}
@@ -458,27 +498,27 @@ func TestBrowserAutomationOverConnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	router := mux.NewRouter()
-	moduleWithDependencies(service, core.NewStore(db), nil, browserStub{id: "bas-execution-1"}).Mount(router)
-	server := httptest.NewServer(router)
+	moduleWithDependencies(service, core.NewStore(db), nil, browserStub{id: "browser-execution-1"}).Mount(router)
+	server := httptest.NewServer(browserOperatorFixture(router))
 	defer server.Close()
 	client := channelmanagerconnect.NewChannelManagerServiceClient(http.DefaultClient, server.URL)
 	if _, err = client.AssignAutomation(t.Context(), connect.NewRequest(&channelmanagerv1.AssignAutomationRequest{IdentityId: "active", ConsumerProfileKey: "operator-account", SessionProfileRef: "profile-active", WorkflowRef: "workflow-active", EnabledActionKinds: []string{"engage"}, OperatorNote: "synthetic acceptance"})); err != nil {
 		t.Fatal(err)
 	}
 	dispatch, err := client.DispatchBrowserAction(t.Context(), connect.NewRequest(&channelmanagerv1.DispatchBrowserActionRequest{ActionId: action.ID}))
-	if err != nil || dispatch.Msg.ExecutionId != "bas-execution-1" {
+	if err != nil || dispatch.Msg.ExecutionId != "browser-execution-1" {
 		t.Fatalf("dispatch=%v err=%v", dispatch, err)
 	}
 }
 
-// [REQ:CHANMGR-P1-001] BAS review uses the generic execution/evidence
+// [REQ:CHANMGR-P1-001] browser review uses the generic execution/evidence
 // boundary and cannot promote browser completion into platform completion.
 func TestBrowserExecutionReviewOverHTTP(t *testing.T) {
 	service, err := core.New([]core.Platform{{ID: "x", DailyCeiling: 3, ActionKinds: []string{"engage"}, Formats: testFormats()}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	service.SetBASProfileDeclarations(map[string]core.BASProfileDeclaration{"operator-account": {Key: "operator-account", WorkflowRef: "declared-workflow"}})
+	service.SetBrowserProfileDeclarations(map[string]browserdeclaration.Profile{"operator-account": {Key: "operator-account", WorkflowRef: "declared-workflow"}})
 	if err = service.CreateIdentity(core.Identity{ID: "active", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
 		t.Fatal(err)
 	}
@@ -497,13 +537,13 @@ func TestBrowserExecutionReviewOverHTTP(t *testing.T) {
 	if _, err = db.Exec(core.Schema()); err != nil {
 		t.Fatal(err)
 	}
-	browser := inspectingBrowserStub{browserStub: browserStub{id: "bas-execution-review"}, review: core.BrowserExecution{Status: "execution_status_completed", ArtifactRefs: []string{"artifact-safe"}}}
+	browser := inspectingBrowserStub{browserStub: browserStub{id: "browser-execution-review"}, review: core.BrowserExecution{Status: "execution_status_completed", ArtifactRefs: []string{"artifact-safe"}}}
 	router := mux.NewRouter()
 	moduleWithDependencies(service, core.NewStore(db), nil, browser).Mount(router)
 	if _, err = service.DispatchBrowser(t.Context(), action.ID, browser); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(router)
+	server := httptest.NewServer(browserOperatorFixture(router))
 	defer server.Close()
 	client := channelmanagerconnect.NewChannelManagerServiceClient(http.DefaultClient, server.URL)
 	review, err := client.GetBrowserExecutionReview(t.Context(), connect.NewRequest(&channelmanagerv1.GetBrowserExecutionReviewRequest{ActionId: action.ID}))
@@ -624,5 +664,55 @@ func TestRecordMetricRequiresCompletedReleaseAndRetriesIdempotently(t *testing.T
 	}
 	if deliverer.metric.ID != "sample-zero" || deliverer.metric.Value != 0 || deliverer.metric.DraftID != "draft-metric-record" {
 		t.Fatalf("delivered metric=%#v", deliverer.metric)
+	}
+}
+
+type disconnectedBrowser struct{ cancel context.CancelFunc }
+
+func (b disconnectedBrowser) Dispatch(context.Context, string, string, string) (string, []string, error) {
+	b.cancel()
+	return "", nil, context.Canceled
+}
+func TestBrowserDispatchPersistsFallbackAfterDisconnect(t *testing.T) {
+	config := []core.Platform{{ID: "x", DailyCeiling: 3, ActionKinds: []string{"engage"}, Formats: testFormats()}}
+	svc, err := core.New(config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetBrowserProfileDeclarations(map[string]browserdeclaration.Profile{"operator-account": {Key: "operator-account", WorkflowRef: "approved-workflow"}})
+	if err := svc.CreateIdentity(core.Identity{ID: "active", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", LaneGrants: []string{"main"}, Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.AssignAutomation("active", "operator-account", "profile", "workflow", []string{"engage"}, "approved"); err != nil {
+		t.Fatal(err)
+	}
+	action, err := svc.Enqueue("active", "engage", time.Now().UTC(), 1, "queued")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(core.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h := api{service: svc, store: core.NewStore(db), browser: disconnectedBrowser{cancel}}
+	if _, err = h.dispatchAndRecord(ctx, action.ID); err == nil {
+		t.Fatal("disconnected browser was treated as confirmed")
+	}
+	after, err := core.New(config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.Load(t.Context(), after); err != nil {
+		t.Fatal(err)
+	}
+	loaded := after.Actions[action.ID]
+	if loaded == nil || loaded.Status != core.Scheduled || loaded.FailureClass != "manual_fallback" || loaded.ExecutionID != "" {
+		t.Fatalf("fallback lost after disconnect: %+v", loaded)
 	}
 }

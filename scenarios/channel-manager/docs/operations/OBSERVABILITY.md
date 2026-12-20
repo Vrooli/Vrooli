@@ -67,7 +67,7 @@ handles them).
 |---|---|---|
 | No platform metric ingestion | Every observation is entered by hand at P0, so baselines are only as regular as the operator. | `CHANMGR-P1-007` for published-post metrics; automated capture of per-identity reach has no requirement yet and probably needs the browser executor. |
 | AI-navigation fraction unmeasurable until P1 | The revenue hypothesis cannot be evaluated at all. | `CHANMGR-P1-001`. |
-| No cost telemetry | Cannot evaluate the allowance economics flagged in `../business/MONETIZATION.md` — specifically whether identity count needs to be a pricing dimension. | When BAS credit consumption becomes attributable per identity. |
+| No cost telemetry | Cannot evaluate the allowance economics flagged in `../business/MONETIZATION.md` — specifically whether identity count needs to be a pricing dimension. | When Device Control credit consumption becomes attributable per identity. |
 | Warming efficacy unmeasurable | The capability kill signal cannot be evaluated without several identities and a control. | Several graduated identities plus at least one that posted without warming. |
 
 ## Cross-References

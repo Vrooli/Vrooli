@@ -58,6 +58,7 @@ type fakeCapacityBroker struct {
 	resourceErr error
 	verdict     capacity.Verdict
 	releaseRuns int
+	reconciles  int
 	acquires    int
 	noReclaim   bool
 	reattaches  int
@@ -109,6 +110,7 @@ func (b *fakeCapacityBroker) ListDiskJobs(context.Context, string, bool) ([]capa
 	return b.jobs, nil
 }
 func (b *fakeCapacityBroker) ReconcileDiskJob(context.Context, string, capacity.DiskJobRecoveryEvidence) (capacity.DiskJobReceipt, error) {
+	b.reconciles++
 	return b.disk.receipt, nil
 }
 func (b *fakeCapacityBroker) ReleaseRun(context.Context, string, string) error {
@@ -221,5 +223,53 @@ func TestBrokerAdmissionReattachesExactPersistedPairAndDiskLease(t *testing.T) {
 	}
 	if resource.releases != 1 || disk.releases != 1 || broker.releaseRuns != 1 {
 		t.Fatalf("reattached lease was not fully released: resource=%#v disk=%#v release runs=%d", resource, disk, broker.releaseRuns)
+	}
+}
+
+func TestOnlyExactGuestMayReconcileUnfinishedCleanup(t *testing.T) {
+	const id = "qemu-a88b0c23873ac2439ada936b"
+	dir := filepath.Join(t.TempDir(), id)
+	job := capacity.DiskJobReceipt{
+		ID: "unsettled", OwnerID: capacityOwnerID, JobID: id, Status: "reconciled", CleanupVerified: false,
+		Paths:       []capacity.DiskJobPathReceipt{{Path: dir, PeakBytes: 1 << 30}},
+		Filesystems: []capacity.DiskJobFilesystem{{FloorBytes: 50 << 30}},
+	}
+	fake := &fakeCapacityBroker{disk: &fakeDiskLease{receipt: job}, jobs: []capacity.DiskJobReceipt{job}}
+	a := NewBrokerAdmission(fake)
+	ctx := t.Context()
+	rc, found, err := a.FindOrphan(ctx, id, dir)
+	if err != nil || !found {
+		t.Fatalf("missed lapsed job %v", err)
+	}
+	for _, mutate := range []func(*CapacityReceipt){
+		func(r *CapacityReceipt) { r.ResourceOwnerID = "compute-manager:other:local-qemu" },
+		func(r *CapacityReceipt) { r.DiskJobID = "other" },
+		func(r *CapacityReceipt) { r.DiskPath = filepath.Join(t.TempDir(), id) },
+		func(r *CapacityReceipt) { r.DiskLeaseID = "foreign" },
+		func(r *CapacityReceipt) { r.DiskPeakBytes++ },
+		func(r *CapacityReceipt) { r.DiskFloorBytes++ },
+	} {
+		changed := rc
+		mutate(&changed)
+		if err := a.Reconcile(ctx, changed); err == nil {
+			t.Fatal("mismatched proof released capacity")
+		}
+	}
+	if fake.releaseRuns != 0 || fake.reconciles != 0 {
+		t.Fatal("touching foreign receipts must have no cleanup effects")
+	}
+	if err := a.Reconcile(ctx, rc); err == nil {
+		t.Fatal("unverified cleanup reported success")
+	}
+	fake.disk.receipt.CleanupVerified = true
+	if err := a.Reconcile(ctx, rc); err != nil {
+		t.Fatal(err)
+	}
+	if fake.reconciles != 1 {
+		t.Fatalf("verified recovery repeated %d times", fake.reconciles)
+	}
+	fake.jobs = append(fake.jobs, job)
+	if _, _, err := a.FindOrphan(ctx, id, dir); err == nil {
+		t.Fatal("accepted two different outstanding claims")
 	}
 }

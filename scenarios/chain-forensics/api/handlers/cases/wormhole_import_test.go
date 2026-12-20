@@ -30,7 +30,7 @@ func TestImportCaseServesRetainedWormholeBaseArbitrumCorrelation(t *testing.T) {
 	require.NoError(t, err)
 	repo := internalcases.NewSQLiteRepository(handle, scheduletest.New(testTime()))
 	h := NewHandler(repo, log.New(io.Discard, "", 0))
-	evidenceDir := filepath.Join("..", "..", "..", "..", "..", "packages", "chain-forensics", "evidence", "cf6-wormhole-live-pair-20261114")
+	evidenceDir := filepath.Join("..", "..", "..", "..", "..", "packages", "chain-forensics", "testdata", "cf6-wormhole-live-pair-20261114")
 
 	operation := readEvidenceSource(t, evidenceDir, "wormholescan-operation.json", "wormholescan-index", "https://api.wormholescan.io/api/v1/operations/30/0000000000000000000000008d2de8d2f73f1f4cab472ac9a881c9b123c79627/86175", "GET", "Public indexer metadata identifies the paired source/destination transaction; raw chain RPC receipts remain primary.")
 	baseSource, baseBlockSource, baseReceipt, baseTimestamp := readEvidenceReceipt(t, evidenceDir, "base-source-receipt.json", "base-source-block.json", "base-source", "https://mainnet.base.org")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"github.com/vrooli/api-core/operatordecision"
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/setup"
 	setupconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/setup/setup_v1connect"
+	"github.com/vrooli/vrooli/scenarios/compute-manager/workloads"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -68,9 +70,17 @@ func PurchaseCheck(database db, configured CredentialConfiguredResolver) func(co
 			return false, nil
 		}
 		for _, offer := range item.Offers {
-			if offer.ID == size && slices.Contains(offer.Regions, region) {
+			if offer.matches(region, size) {
 				r, err := s.readiness(ctx, *item)
-				return err == nil && r.PurchaseEnabled && r.CredentialStatus == "configured", err
+				if err != nil || !r.PurchaseEnabled || r.CredentialStatus != "configured" {
+					return false, err
+				}
+				for _, p := range r.Prices {
+					if p.Region == region && p.Size == size && p.Provider == providerID {
+						return true, nil
+					}
+				}
+				return false, nil
 			}
 		}
 		return false, nil
@@ -144,6 +154,22 @@ func (s *service) VerifyProvider(ctx context.Context, req *connect.Request[setup
 	if err := s.requireConsoleStepsComplete(ctx, *item); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
+	region, size := req.Msg.GetRegion(), req.Msg.GetSize()
+	if (region == "") != (size == "") || (size != "" && !slices.ContainsFunc(item.Offers, func(o Offer) bool { return o.matches(region, size) })) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("select a listed region and size together"))
+	}
+	// Fail closed during re-verification, including cancellation or a lost
+	// credential. The first account probe is required for every purchase.
+	for _, probe := range item.Probes {
+		if err := s.repo.PutEvidence(ctx, item.ID, Evidence{ID: "probe:" + probe.ID, State: probeState(probe.ID), Detail: "Provider permission awaits verification.", CheckedAt: s.now().UTC()}); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
+	if size != "" {
+		if err := s.repo.PutEvidence(ctx, item.ID, Evidence{ID: "price:" + region + ":" + size, State: OfferAvailable, Detail: "Price awaits verification.", CheckedAt: s.now().UTC()}); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
 	if s.resolve == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("credential authority is unavailable"))
 	}
@@ -158,17 +184,14 @@ func (s *service) VerifyProvider(ctx context.Context, req *connect.Request[setup
 	}
 	all := true
 	for _, probe := range item.Probes {
-		var output map[string]any
+		var output json.RawMessage
 		err := provider.DoJSONRequest(ctx, func(context.Context) (string, error) { return secret, nil }, s.client, base, base, vendor, http.MethodGet, probe.Path, nil, &output)
-		state := Authenticated
-		verified := err == nil
+		state := probeState(probe.ID)
+		verified := err == nil && confirmsProbe(*item, probe.ID, output, region, size)
 		detail := "Provider API accepted the read-only request."
-		if err != nil {
+		if !verified {
 			all = false
-			detail = "Probe unknown; the provider API did not verify this permission."
-		}
-		if probe.ID == "servers" || probe.ID == "droplets" {
-			state = AccountUsable
+			detail = "The provider did not confirm this permission or the selected catalog entry."
 		}
 		e := Evidence{ID: "probe:" + probe.ID, State: state, Verified: verified, Detail: detail, CheckedAt: s.now().UTC(), SourceURL: base + probe.Path}
 		if putErr := s.repo.PutEvidence(ctx, item.ID, e); putErr != nil {
@@ -212,6 +235,12 @@ func (s *service) readiness(ctx context.Context, item Provider) (*setupv1.Provid
 	if err != nil {
 		return nil, err
 	}
+	now := s.now().UTC()
+	observations := make(map[string]Evidence, len(evidence))
+	for _, e := range evidence {
+		observations[e.ID] = e
+	}
+	prices = verifiedPrices(prices, observations, now)
 	byStep := map[string]StepRecord{}
 	var active StepRecord
 	for _, step := range steps {
@@ -254,30 +283,23 @@ func (s *service) readiness(ctx context.Context, item Provider) (*setupv1.Provid
 	} else if consoleComplete {
 		current = CredentialNeeded
 		if credentialPresent {
-			verified := map[State]bool{}
-			for _, e := range evidence {
-				freshProbe := !strings.HasPrefix(e.ID, "probe:") || (!e.CheckedAt.After(s.now()) && s.now().Sub(e.CheckedAt) <= 5*time.Minute)
-				if e.Verified && freshProbe {
-					verified[e.State] = true
+			all := len(item.Probes) > 0
+			for _, probe := range item.Probes {
+				e := observations["probe:"+probe.ID]
+				if !e.Verified || e.State != probeState(probe.ID) || e.CheckedAt.After(now) || now.Sub(e.CheckedAt) >= providerFreshness {
+					all = false
+					continue
 				}
-			}
-			freshOffer := false
-			for _, fact := range prices {
-				if s.now().Before(fact.ExpiresAt) && fact.SourceURL != "" && fact.SourceVersion != "" {
-					freshOffer = true
-					break
-				}
-			}
-			if verified[Authenticated] {
 				current = Authenticated
 			}
-			if verified[AccountUsable] {
+			if all {
 				current = AccountUsable
+				if len(prices) > 0 {
+					current = OfferAvailable
+				}
 			}
-			if freshOffer && current == AccountUsable {
-				current = OfferAvailable
-			}
-			if verified[PaymentValid] && current == OfferAvailable {
+			payment := observations["console:payment"]
+			if payment.Verified && payment.State == PaymentValid && !payment.CheckedAt.IsZero() && !payment.CheckedAt.After(now) && current == OfferAvailable {
 				current = PaymentValid
 			}
 		}
@@ -407,6 +429,9 @@ func providerProto(item Provider) *setupv1.Provider {
 		entry := &setupv1.Offer{
 			Id: offer.ID, Label: offer.Label, Regions: offer.Regions,
 			VcpuCount: offer.VCPUCount, MemoryGb: offer.MemoryGB,
+		}
+		if workloads.EligibleOffer(item.ID, offer.ID) {
+			entry.Workloads = []*setupv1.Workload{workloads.Verification()}
 		}
 		if offer.VCPUCount > 0 {
 			unit := "vCPU"

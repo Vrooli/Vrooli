@@ -5,10 +5,12 @@
     "requirement": "BH-UX-004",
     "version": "1",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
       "reset": "none",
       "surface": "findings"
     },
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1280,

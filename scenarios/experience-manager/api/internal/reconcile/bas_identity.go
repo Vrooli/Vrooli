@@ -11,9 +11,9 @@ import (
 
 const (
 	basCapturePrincipal          = "experience-manager-bas-capture"
-	basCaptureAudience           = "scenario-authenticator:browser-automation-studio"
-	basCaptureScope              = "browser-automation-studio:capture"
-	basCaptureCredentialIdentity = "scenario-authenticator/service-principal/experience-manager-bas-capture/browser-automation-studio"
+	basCaptureAudience           = "scenario-authenticator:device-control"
+	basCaptureScope              = "device-control:capture"
+	basCaptureCredentialIdentity = "scenario-authenticator/service-principal/experience-manager-bas-capture/device-control"
 )
 
 // NewBASCaptureTokens creates a lazily exchanged, exact-identity token source.

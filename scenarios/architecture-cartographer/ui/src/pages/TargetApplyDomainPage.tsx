@@ -5,8 +5,8 @@ import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { useScenarioPath } from "../hooks/useScenarioPath";
 import { ApplyWorkspace } from "../features/apply/ApplyWorkspace";
-import { ErrorBoundary } from "../components/ErrorBoundary";
-import { ErrorState } from "../components/ErrorState";
+import { ErrorBoundary } from "../components/AppErrorBoundary";
+import { RequestErrorNotice as ErrorState } from "../components/RequestErrorNotice";
 
 export function TargetApplyDomainPage() {
   const { t } = useTranslation();

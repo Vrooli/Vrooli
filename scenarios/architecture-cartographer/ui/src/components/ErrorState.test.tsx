@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen, fireEvent } from "@testing-library/react";
 
 import { selectors } from "../consts/selectors";
-import { ErrorState } from "./ErrorState";
+import { RequestErrorNotice as ErrorState } from "./RequestErrorNotice";
 
 describe("ErrorState", () => {
   it("renders title and message with role=alert", () => {

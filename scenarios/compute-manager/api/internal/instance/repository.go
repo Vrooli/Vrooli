@@ -31,8 +31,23 @@ type Repository struct {
 	}
 }
 
+// InsertRental creates the initial expiry record in the same transaction
+// as the reservation and intent. A colliding provider ID must never update
+// some other tenant's machine.
+func (r Repository) InsertRental(ctx context.Context, item Record) error {
+	return r.write(ctx, item, true)
+}
+
 func (r Repository) Save(ctx context.Context, item Record) error {
-	_, err := r.DB.ExecContext(ctx, `INSERT INTO instances (id,provider,provider_instance_id,state,region,size,image,address,ssh_user,ssh_port,bridge_machine_id,tenant,reservation_id,spend_idempotency_key,expires_at,created_at,running_at,destroyed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,address=excluded.address,ssh_user=excluded.ssh_user,ssh_port=excluded.ssh_port,bridge_machine_id=excluded.bridge_machine_id,reservation_id=excluded.reservation_id,spend_idempotency_key=excluded.spend_idempotency_key,expires_at=excluded.expires_at,running_at=excluded.running_at,destroyed_at=excluded.destroyed_at`, item.ID, item.Provider, item.ProviderInstanceID, item.State, item.Region, item.Size, item.Image, item.Address, item.SSHUser, item.SSHPort, item.BridgeMachineID, item.Tenant, item.ReservationID, item.SpendIdempotencyKey, format(item.ExpiresAt), format(item.CreatedAt), format(item.RunningAt), format(item.DestroyedAt))
+	return r.write(ctx, item, false)
+}
+
+func (r Repository) write(ctx context.Context, item Record, initial bool) error {
+	statement := `INSERT INTO instances (id,provider,provider_instance_id,state,region,size,image,address,ssh_user,ssh_port,bridge_machine_id,tenant,reservation_id,spend_idempotency_key,expires_at,created_at,running_at,destroyed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+	if !initial {
+		statement += ` ON CONFLICT(id) DO UPDATE SET state=excluded.state,address=excluded.address,ssh_user=excluded.ssh_user,ssh_port=excluded.ssh_port,bridge_machine_id=excluded.bridge_machine_id,reservation_id=excluded.reservation_id,spend_idempotency_key=excluded.spend_idempotency_key,expires_at=excluded.expires_at,running_at=excluded.running_at,destroyed_at=excluded.destroyed_at`
+	}
+	_, err := r.DB.ExecContext(ctx, statement, item.ID, item.Provider, item.ProviderInstanceID, item.State, item.Region, item.Size, item.Image, item.Address, item.SSHUser, item.SSHPort, item.BridgeMachineID, item.Tenant, item.ReservationID, item.SpendIdempotencyKey, format(item.ExpiresAt), format(item.CreatedAt), format(item.RunningAt), format(item.DestroyedAt))
 	if err != nil {
 		return err
 	}

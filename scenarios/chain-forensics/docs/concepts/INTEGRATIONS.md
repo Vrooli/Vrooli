@@ -1,31 +1,65 @@
 # Integrations — Chain Forensics
 
-## Public data providers
+## Purpose Of This Document
 
-| Provider | Use | Terms/limits | Fallback |
+This guide distinguishes runtime chain readers from proposed sources and states
+their configuration, limits, and failure behavior.
+
+## Dependency Inventory
+
+| Kind | Dependency | Contract |
+|---|---|---|
+| Vrooli resource | None | SQLite is in-process; no shared resource is declared. |
+| Vrooli scenario | None | No scenario dependency is declared. |
+| Third-party API | Public chain readers | Keyless, read-only HTTPS endpoints; details below. |
+
+## Vrooli Resources
+
+None are declared. The API uses scenario-owned SQLite and does not require a
+shared database, queue, cache, or provider daemon.
+
+## Scenario Dependencies
+
+None are declared in `.vrooli/service.json`.
+
+## Third-Party Services
+
+| Service | Runtime use | Default endpoint | Status and limits |
 |---|---|---|---|
-| [mempool.space REST](https://mempool.space/docs/api/rest) | BTC address, transaction, and block observations | Keyless public read API; shared service, no SLA. Bound/cool down requests, cache immutable transaction bodies, honor HTTP failures. No broadcast endpoints. | Serve verified local capture with stale-source marker; allow operator-configured self-hosted Esplora later. |
-| [Blockscout API](https://docs.blockscout.com/devs/apis) | EVM reads only after an eligible no-key endpoint is verified | Do not rely on Pro/keyed routes; never treat raw JSON-RPC as indexed address history. Use known contracts and bounded block ranges. | Expose history as incomplete rather than silently omit it. |
-| [Public Ethereum JSON-RPC](https://ethereum.org/developers/docs/apis/json-rpc/) | Chain IDs, block headers, receipts, bounded logs | Keyless public endpoints vary in rate limits and retention; no indexing guarantee. No new credentials. | Cache captured facts; mark scan bounds and missing intervals. |
-| [Base public RPC](https://docs.base.org/base-chain/api-reference/ethereum-json-rpc-api) | Base native and ERC-20 logs | Read-only public RPC; no SLA or arbitrary historical address index. Keep `eth_getLogs` bounded to known contract and block ranges. | Same incomplete-range behavior as Ethereum. |
-| [Solana public RPC docs](https://github.com/solana-foundation/developer-content/tree/main/docs/rpc) | Finalized transaction/signature reads; SPL and Pump-style instructions | Shared endpoint is rate-limited and not production infrastructure. Use finalized commitment, exponential backoff, and explicit history gaps. The canonical docs site returned HTTP 429 during local link validation. | Reuse cached responses or report unavailable. |
+| [mempool.space REST](https://mempool.space/docs/api/rest) | Bitcoin confirmed transaction and address-history reads | `https://mempool.space/api` | Integrated; bounded read-only requests, shared-endpoint pacing, cached captures, response provenance. No broadcast operation. |
+| Public EVM JSON-RPC | Ethereum, Base, and Arbitrum transaction receipts and blocks; Ethereum and Base wallet snapshots | Ethereum: `https://ethereum-rpc.publicnode.com`; Base: `https://mainnet.base.org`; Arbitrum: `https://arb1.arbitrum.io/rpc` | Integrated; read-only methods, bounded requests, per-origin pacing and brief reorg-aware transaction caching. These endpoints do not provide indexed address history. |
+| Solana JSON-RPC | Finalized transactions, signature pages, and SPL token-account reads | Transaction/token reads: `https://api.mainnet-beta.solana.com`; signature history: `https://api.mainnet.solana.com` | Integrated; finalized reads, bounded pages, per-origin pacing and cached captures. History gaps remain explicit. |
+| Blockscout | None | None | Not integrated. There is no Blockscout client or configured endpoint; do not present it as an available source. |
 
-Across and Wormhole joins use published protocol documentation plus on-chain
-source/destination events; hosted tracker APIs are not required. Pump-style
-parsing uses the [published Pump program docs](https://github.com/pump-fun/pump-public-docs)
-and transaction instructions. These specs are schemas/decoding references, not
-proof that a wallet has a real-world owner.
+EVM and Solana endpoint overrides are listed in
+[reference/configuration.md](../reference/configuration.md). Overrides must be
+HTTPS endpoints without embedded credentials, query strings, or fragments.
+No provider credentials are configured or required by these readers.
 
-All provider access is free, keyless, read-only, and rate-aware. No paid
-indexers, account-gated endpoints, credentials, external contact, transaction
-broadcasting, or upload of packet contents is in scope. Provider terms and
-endpoint reachability must be rechecked before each new adapter is promoted.
+Across and Wormhole correlations use published protocol documentation and
+on-chain source/destination events; hosted tracker APIs are not required.
+Pump-style parsing uses the [published Pump program documentation](https://github.com/pump-fun/pump-public-docs)
+and transaction instructions. These sources describe protocol data; they do
+not prove a wallet's real-world owner or intent.
 
-## Internal composition
+Public endpoints are shared services without an availability guarantee. Their
+current terms, limits, and reachability must be reviewed before promoting a new
+adapter. No account creation, paid indexer, credential, transaction broadcast,
+or upload of private case packets is part of this integration surface.
 
-The scenario owns persistence, adapters, cases, and private packets. A
-deterministic Go library owns chain-neutral evidence contracts, graph building,
-and explainable confidence grades. The target external consumer is Crypto
-Infrastructure CI2; its repository path is currently absent, so an integration
-stub here would not count as consumer evidence.
+## Failure Modes
 
+| Failure | Behavior |
+|---|---|
+| Provider timeout, HTTP error, or malformed response | The capture returns an error; the case is not merged with partial provider data. Existing case evidence remains available. |
+| HTTP 429 with `Retry-After` | The shared origin limiter observes the cooldown. The failed request is not retried automatically. |
+| Incomplete or unavailable chain history | Preserve known scan bounds and history gaps; do not imply complete address history from transaction-only JSON-RPC. |
+| Recent EVM reorganization | Receipt and block hashes are checked together; a mismatch fails the capture for a later retry. |
+
+## Cross-References
+
+- [Configuration](../reference/configuration.md) — endpoint overrides and CLI setup.
+- [DOMAINS.md](DOMAINS.md) — source acquisition and evidence boundaries.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — package and service ownership.
+- [FLOWS.md](FLOWS.md) — capture and case-update order.
+- [DATA.md](DATA.md) — retained provider provenance and completeness.

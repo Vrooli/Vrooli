@@ -117,8 +117,16 @@ func (r Repository) ReleaseRental(ctx context.Context, claim Release, p provider
 	// Consume the dispatch right before contacting the provider. A crash
 	// after this write can only be recovered through readback.
 	dispatch, err := r.DB.ExecContext(ctx, `UPDATE release_operations SET reason='awaiting provider readback'
- WHERE idempotency_key=? AND instance_id=? AND owner=? AND provider=? AND provider_instance_id=? AND state='pending' AND reason=''`,
-		claim.Key, claim.InstanceID, claim.Owner, claim.Provider, claim.ProviderInstanceID)
+ WHERE idempotency_key=? AND instance_id=? AND owner=? AND provider=? AND provider_instance_id=? AND action=? AND state='pending' AND reason=''
+ AND EXISTS (SELECT 1 FROM instances i WHERE i.id=release_operations.instance_id
+  AND i.tenant=release_operations.owner AND i.provider=release_operations.provider
+  AND i.provider_instance_id=release_operations.provider_instance_id
+  AND i.reservation_id=? AND i.created_at=? AND i.destroyed_at IN ('','1970-01-01T00:00:00Z')
+  AND i.state NOT IN ('destroyed','INSTANCE_STATE_DESTROYED')
+  AND (release_operations.action='release' OR (release_operations.action='expire'
+    AND i.state IN ('running','INSTANCE_STATE_RUNNING') AND julianday(i.expires_at)<=julianday(?))))`,
+		claim.Key, claim.InstanceID, claim.Owner, claim.Provider, claim.ProviderInstanceID, claim.Action,
+		reservation, format(created), format(now().UTC()))
 	if err != nil {
 		return Release{}, err
 	}

@@ -442,6 +442,12 @@
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
+      "id": "c03-e14",
+      "source": "request-cpu-only",
+      "target": "assert-cpu-tier",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
       "id": "c03-e15",
       "source": "assert-cpu-tier",
       "target": "run-inpaint",

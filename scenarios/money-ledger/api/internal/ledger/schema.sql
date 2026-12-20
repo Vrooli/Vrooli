@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS adapter_status (adapter_id TEXT PRIMARY KEY, reason T
 CREATE TABLE IF NOT EXISTS ledger_audit (id TEXT PRIMARY KEY, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, actor TEXT NOT NULL, reason TEXT NOT NULL, prior_value TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS adapters (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, last_success_at TEXT, availability_reason TEXT NOT NULL DEFAULT '', cursor TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS ingest_receipts (id TEXT PRIMARY KEY, adapter_id TEXT NOT NULL REFERENCES adapters(id), from_at TEXT, to_at TEXT, read_count INTEGER NOT NULL DEFAULT 0, written_count INTEGER NOT NULL DEFAULT 0, skipped_duplicates INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, error TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS posting_ingest_receipts (posting_id TEXT PRIMARY KEY REFERENCES postings(id), receipt_id TEXT NOT NULL UNIQUE REFERENCES ingest_receipts(id));
 CREATE INDEX IF NOT EXISTS idx_ingest_receipts_adapter_created ON ingest_receipts(adapter_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS postings_account_time ON postings(account_id, occurred_at);
 CREATE INDEX IF NOT EXISTS postings_book_time ON postings(book_id, occurred_at);

@@ -159,61 +159,23 @@ reconciliation signal and never a control.
 
 ### A destroy that fails or times out
 
-**This is the most expensive failure in the design, and it is expensive
-because of a decision made deliberately elsewhere: destroy is the only
-stop.** There is no pause to fall back to, because a stopped instance
-still bills at the full rate on most providers surveyed. So a destroy
-that does not happen is not a degraded state that costs a little. It is
-an instance billing at the full rate for as long as nobody notices, and
-the scenario has no second lever to pull.
+A failed destroy can still cost money. Keep the original release key.
+An untouched pending claim can resume after a crash. Once dispatch was
+recorded, verify the exact provider ID without another delete. A timeout,
+rate limit, accepted request or missing inventory row leaves the outcome
+uncertain. Escalate continued visibility to the owner. An exact absence
+permits settlement. Recover a failed settlement under the original hold.
+[The operator procedure](../operations/RUNBOOK.md#verify-the-instance-side-drain)
+also covers a stalled sweeper. Bridge trust cleanup is separate.
 
-The handling rules:
+### Enrollment failures before and after acquisition
 
-| Situation | Response |
-|---|---|
-| `Destroy` returns `ErrNotFound` | **Success.** The instance is gone, which is the outcome we wanted. Record `destroyed_at`, settle usage, and move on. Treating this as a failure is how a retry loop gets stuck on an instance that no longer exists. |
-| `Destroy` times out | The outcome is unknown and the cost clock may still be running. Do not mark the instance destroyed. Retry with backoff, and confirm with `Describe` rather than assuming. An unconfirmed destroy is not a destroy. |
-| `Destroy` returns a rate limit | Retry with backoff. Destroys are the calls that should keep their retry budget when a sweep has to shed work, because every other call can wait and this one is accruing charges. |
-| `Destroy` fails repeatedly | Escalate rather than give up quietly. A destroy that has exhausted retries is an operator-visible condition with a currency value attached, not a log line. It belongs in the operator surface next to the instance it concerns. |
-| The instance was already destroyed locally | Idempotent. Do not settle twice; a reservation reaches exactly one terminal state. |
-
-Two ordering notes carry over from the retire flow. Node revocation
-precedes destruction, so a machine is never unreachable while still
-trusted; a revocation failure must not silently skip the destroy that
-follows it. And settlement happens in the destroy path rather than in a
-later batch, because a settlement that can be dropped is a charge that
-never happens.
-
-### Enrollment failure degrades, it does not fail the create
-
-Enrollment is what makes an instance useful. It is not what makes it
-cost money. Blocking creation on the trust plane would make capacity
-unavailable for a reason unrelated to capacity, so an enrollment
-failure after the instance is running is not an error the caller sees
-as a failure.
-
-What happens instead: the instance is created, metered and expiring as
-normal, its enrollment is queued for retry, and it is visibly flagged
-as not enrolled. The operator surface must render an un-enrolled state
-as a state rather than as an error, because it is one.
-
-There is exactly one enrollment condition that refuses instead, and it
-refuses before anything is created rather than after. The bridge
-onboarding public key has to be embedded in the first-boot
-configuration at create time and cannot be retrofitted, so when the key
-cache is cold and bridge is unreachable, provisioning refuses with
-`enroll.ErrOnboardingKeyUnavailable`. Creating a machine that could
-never be enrolled by the unattended path would be worse than refusing,
-because it costs money and cannot become useful.
-
-This is the only place in the scenario where a bridge failure blocks,
-and it blocks in the cheap direction.
-
-The contrast worth keeping in mind: the business suite is the one
-dependency that fails closed, because a machine that boots unmetered is
-cost with no compensating action available afterwards. Bridge degrades.
-Treasury refuses agent-initiated requests only. Getting these three
-wrong in either direction is either an outage or an unmetered bill.
+Without a usable owner-authorized Bridge key and fixed deadline, refuse
+the purchase as `refused_bootstrap` before the reservation. If the server
+already exists, preserve billing and original expiry while enrollment
+is pending. An ambiguous dispatch needs the original Bridge operation.
+A stale or conflicting binding needs explicit owner review. Suppress
+deployment settings until an active, online, trusted membership matches.
 
 ### What must never reach an error path
 
@@ -256,7 +218,7 @@ service method.
 ## Cross-references
 
 - [`PROBLEMS.md`](PROBLEMS.md): the reference client that collapses refusals into faults, the ten-minute reservation window, and the refund path that silently does nothing
-- [`DECISIONS.md`](DECISIONS.md): why destroy is the only stop, why the business suite fails closed, and why bridge degrades
+- [`DECISIONS.md`](DECISIONS.md) records the distinct failure modes before and after allocation
 - [`SEAMS.md`](SEAMS.md): the boundaries these errors cross
 - [`SECURITY.md`](SECURITY.md): the credential handling rules the error paths must not break
 - [`../concepts/FLOWS.md`](../concepts/FLOWS.md): the orderings a failure has to unwind correctly

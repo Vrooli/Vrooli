@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	machinesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/machines"
@@ -25,14 +28,24 @@ type OnboardingEvidence struct {
 }
 
 func (c *BridgeClient) clients() (onboardconnect.OnboardServiceClient, machinesconnect.MachineServiceClient, error) {
-	if strings.TrimSpace(c.BaseURL) == "" {
-		return nil, nil, fmt.Errorf("vrooli-bridge base URL is not configured")
+	u, err := url.Parse(c.BaseURL)
+	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+		return nil, nil, fmt.Errorf("a trusted Bridge origin is required")
+	}
+	if u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback())) {
+		return nil, nil, fmt.Errorf("Bridge requires HTTPS outside loopback")
 	}
 	httpClient := c.Client
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
-	return onboardconnect.NewOnboardServiceClient(httpClient, strings.TrimRight(c.BaseURL, "/")), machinesconnect.NewMachineServiceClient(httpClient, strings.TrimRight(c.BaseURL, "/")), nil
+	// Never replay a Bridge mutation or forward service credentials on a redirect.
+	bound := *httpClient
+	bound.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	if bound.Timeout <= 0 {
+		bound.Timeout = 30 * time.Second
+	}
+	return onboardconnect.NewOnboardServiceClient(&bound, strings.TrimRight(c.BaseURL, "/")), machinesconnect.NewMachineServiceClient(&bound, strings.TrimRight(c.BaseURL, "/")), nil
 }
 
 func (c *BridgeClient) GetOnboardingPublicKey(ctx context.Context) (string, string, error) {
@@ -52,9 +65,46 @@ func (c *BridgeClient) GetOnboardingPublicKey(ctx context.Context) (string, stri
 }
 
 func (c *BridgeClient) CreateMachine(ctx context.Context, host string) (string, error) {
+	machine, err := c.createMachine(ctx, host)
+	return machine.GetId(), err
+}
+
+// RegisterRental checks the actual returned Machine. Bridge deduplicates
+// active locator claims, so a successful CreateMachine may describe another
+// customer's previous rental of the same address.
+func (c *BridgeClient) RegisterRental(ctx context.Context, host string, since time.Time, readOnly bool) (string, error) {
+	ip, err := netip.ParseAddr(host)
+	if err != nil || !ip.Is4() || !ip.IsGlobalUnicast() || ip.IsPrivate() || netip.MustParsePrefix("100.64.0.0/10").Contains(ip) || since.IsZero() {
+		return "", fmt.Errorf("public rental IPv4 and creation time are required")
+	}
+	var machine *machinesv1.Machine
+	if readOnly {
+		fleet, err := c.FleetMachines(ctx)
+		if err != nil {
+			return "", err
+		}
+		machine, err = activeMachine(fleet, host)
+		if err != nil {
+			return "", err
+		}
+	} else {
+		machine, err = c.createMachine(ctx, host)
+		if err != nil {
+			return "", err
+		}
+	}
+	if machine.GetId() == "" || machine.GetLifecycle() != "active" || !machine.GetCreatedAt().IsValid() || machine.GetCreatedAt().AsTime().Before(since) ||
+		len(machine.GetLocators()) != 1 || machine.Locators[0].GetKind() != "ip" || machine.Locators[0].GetValue() != host ||
+		machine.GetEnrollmentGeneration() != 0 || len(machine.NodeLineage) != 0 {
+		return "", fmt.Errorf("no fresh unclaimed Bridge machine matches the rental")
+	}
+	return machine.Id, nil
+}
+
+func (c *BridgeClient) createMachine(ctx context.Context, host string) (*machinesv1.Machine, error) {
 	_, machines, err := c.clients()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	kind := "hostname"
 	if net.ParseIP(strings.TrimSpace(host)) != nil {
@@ -62,16 +112,16 @@ func (c *BridgeClient) CreateMachine(ctx context.Context, host string) (string, 
 	}
 	req := connect.NewRequest(&machinesv1.CreateMachineRequest{Locators: []*machinesv1.ConnectionLocator{{Kind: kind, Value: strings.TrimSpace(host), Ordinal: 0}}})
 	if err := c.authorize(ctx, req.Header()); err != nil {
-		return "", err
+		return nil, err
 	}
 	resp, err := machines.CreateMachine(ctx, req)
 	if err != nil {
-		return "", fmt.Errorf("create bridge machine: %w", err)
+		return nil, fmt.Errorf("create bridge machine: %w", err)
 	}
 	if resp.Msg.GetMachine() == nil {
-		return "", fmt.Errorf("bridge returned no machine")
+		return nil, fmt.Errorf("bridge returned no machine")
 	}
-	return resp.Msg.GetMachine().GetId(), nil
+	return resp.Msg.GetMachine(), nil
 }
 
 // FleetMachines reads the owner inventory once, including the durable enrollment lineage.
@@ -98,12 +148,17 @@ func (c *BridgeClient) FindMachine(ctx context.Context, host string) (string, bo
 	if err != nil {
 		return "", false, err
 	}
+	match, err := activeMachine(machines, host)
+	return match.GetId(), match.GetId() != "", err
+}
+
+func activeMachine(machines []*machinesv1.Machine, host string) (*machinesv1.Machine, error) {
 	wantHost := strings.TrimSpace(host)
 	wantKind := "hostname"
 	if net.ParseIP(wantHost) != nil {
 		wantKind = "ip"
 	}
-	match := ""
+	var match *machinesv1.Machine
 	for _, machine := range machines {
 		if machine.GetLifecycle() != "active" {
 			continue
@@ -112,13 +167,13 @@ func (c *BridgeClient) FindMachine(ctx context.Context, host string) (string, bo
 			if locator.GetKind() != wantKind || strings.TrimSpace(locator.GetValue()) != wantHost {
 				continue
 			}
-			if match != "" && match != machine.GetId() {
-				return "", false, fmt.Errorf("bridge inventory has multiple exact host matches")
+			if match != nil && match.GetId() != machine.GetId() {
+				return nil, fmt.Errorf("bridge inventory has multiple exact host matches")
 			}
-			match = machine.GetId()
+			match = machine
 		}
 	}
-	return match, match != "", nil
+	return match, nil
 }
 
 // ArchiveMachine releases the Bridge attachment while preserving its durable
@@ -258,7 +313,7 @@ func (c *BridgeClient) startOnboarding(ctx context.Context, host, user, machineI
 		return "", err
 	}
 	resp, err := onboard.StartOnboarding(ctx, req)
-	if err != nil {
+	if err != nil || strings.TrimSpace(resp.Msg.GetOpId()) == "" {
 		// Do not propagate transport details that could contain request data.
 		return "", fmt.Errorf("start bridge onboarding failed")
 	}
@@ -267,14 +322,12 @@ func (c *BridgeClient) startOnboarding(ctx context.Context, host, user, machineI
 
 func (c *BridgeClient) authorize(ctx context.Context, headers interface{ Set(string, string) }) error {
 	if c.Token == nil {
-		return nil
+		return fmt.Errorf("Bridge owner authorization is unavailable")
 	}
 	token, err := c.Token(ctx)
-	if err != nil {
-		return fmt.Errorf("resolve bridge token: %w", err)
+	if err != nil || strings.TrimSpace(token) == "" || token != strings.TrimSpace(token) {
+		return fmt.Errorf("Bridge owner authorization is unavailable")
 	}
-	if strings.TrimSpace(token) != "" {
-		headers.Set("Authorization", "Bearer "+token)
-	}
+	headers.Set("Authorization", "Bearer "+token)
 	return nil
 }

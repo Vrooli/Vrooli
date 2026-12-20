@@ -4,6 +4,10 @@
 
 Durable marketing control-plane data for approval-gated outreach. This is scenario-owned state, not a temporary work/research folder. It never sends and holds no send credential.
 
+Every prepared packet and proposed post is registered as a reviewable `copy` deliverable owned by Prose Studio
+(`scenarios/prose-studio/scripts/copy_deliverables.py`), and the operator reviews and rates them at Prose Studio's
+`/review` surface. This topic owns the campaign, lead and rule data; Prose Studio owns the prose and its review.
+
 ## Layout
 
 | Path | Purpose |

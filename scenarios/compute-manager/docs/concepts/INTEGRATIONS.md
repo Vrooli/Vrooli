@@ -17,7 +17,7 @@ nobody chose.
 | Dependency | Kind | Required | Startup policy | On failure |
 |---|---|---|---|---|
 | `landing-page-business-suite` | scenario | yes | `must_start` | **Fail closed.** Provisioning refuses |
-| `vrooli-bridge` | scenario | yes | `try_start` | Degrade **while the onboarding key is cached**; refuse to create when it is not |
+| `vrooli-bridge` | scenario | yes | `try_start` | Refuse new cloud purchases without first boot. Queue enrollment of a machine already allocated. |
 | `treasury` | scenario | no | `ignore` | Agent-initiated provisioning refuses; operator path continues |
 | `offer-desk` | scenario | no | `ignore` | No runtime effect |
 | Cloud provider HTTP API | third party | yes, per adapter | n/a | Provisioning fails; existing instances are unaffected |
@@ -42,11 +42,8 @@ The credit reservation and settlement surface. Hosted compute is cost-bearing,
 so a reservation must be obtained server-side **before** a provider is called,
 and settled when the instance is destroyed.
 
-This is the single dependency that fails closed rather than degrading, and the
-reasoning is worth keeping: a machine that boots without a reservation is cost
-that grows by the hour and cannot be recovered after the fact. There is no
-compensating action later. Refusing to provision is recoverable; provisioning
-unmetered is not.
+Without a verified reservation this scenario refuses a new rental. Existing
+instances still need release and finalization when the service returns.
 
 The surface to call is `POST /api/v1/usage/reservations`, then
 `POST /api/v1/usage/reservations/{id}/finalize` or `.../release`. In Go those
@@ -70,24 +67,15 @@ this scenario must not paper over them:
   production callers, so a customer top-up buys a balance nothing decrements.
   This does not block provisioning, but it does block a top-up product.
 
-### vrooli-bridge — the one that degrades
+### vrooli-bridge
 
-Node identity, pairing, first touch and dispatch. This scenario creates a bridge
-Machine record with the instance address as a locator, then starts bridge
-onboarding.
-
-It degrades rather than refuses because blocking capacity on the trust plane
-would make capacity unavailable for a reason unrelated to capacity. An instance
-whose enrollment is queued is still created, still metered, still expiring on
-schedule, and visibly flagged as not yet enrolled.
-
-**This scenario contains no SSH implementation.** First touch is bridge's, and
-it works without a password because the instance's first-boot configuration
-already carries bridge's onboarding public key.
-
-Bridge now publishes its onboarding public key through an owner-gated wire
-contract. The remaining gap for unattended enrollment (`OT-P0-005`) is
-provider-live proof that a real host reaches the online state.
+First touch, node identity, pairing and dispatch belong to Bridge. A new
+cloud rental needs a fresh owner-authorized Ed25519 onboarding key and
+matching fingerprint to prepare the shutdown timer and first boot.
+After allocation, a Bridge outage leaves a paid rental and pending
+enrollment. Recover the same operation. Scenario to Cloud separately
+verifies current membership before deployment review.
+See the [unattended enrollment procedure](../operations/RUNBOOK.md#first-unattended-enrollment).
 
 ### treasury — conditional
 
@@ -130,7 +118,7 @@ readiness differ; registration alone does not mean a provider is ready for use.
 | `digitalocean` | DigitalOcean API; scoped token resolved through Credential Authority at call time | Registered remote provider. Setup verification is read-only; provisioning goes through the admission and reservation path. |
 | `adopted-vps` | An existing operator-owned machine | Records an explicitly supplied target and declared cost. It does not create, inventory, or destroy the external machine; destroy is refused. |
 | `local-qemu` | Local QEMU process and host capacity broker | Registered for `headless-linux` and `desktop-linux`; requires capacity admission and stays unavailable if capacity recovery or admission is unavailable. |
-| `akash` | Akash `sandbox-2` adapter | Registered but stub-gated. Setup actions and read-only probes are disabled, and no valid price fact exists, so provisioning is blocked. This is not a live Akash integration. |
+| `akash` | Akash `sandbox-2` adapter | Credential status and typed bid, signer and lease checks have local fixture coverage. The runtime lacks an authorized signer, approved bid and verified provider. Spending and customer placement remain disabled. |
 
 Provider terms, resale suitability, prices, and payment requirements are not
 established by this runtime contract. Review current provider and service
@@ -140,8 +128,8 @@ Never infer commercial approval from an adapter being registered.
 Cloud credentials resolve through Credential Authority at call time; provider
 tokens are not stored in this scenario's database, process environment, or a
 command line. See
-[../reference/configuration.md](../reference/configuration.md). Akash remains
-stub-gated, while adopted-VPS and local-QEMU do not use cloud-provider API
+[../reference/configuration.md](../reference/configuration.md). Akash spending remains
+disabled, while adopted-VPS and local-QEMU do not use cloud-provider API
 tokens.
 
 ## Future Consumers
@@ -174,14 +162,14 @@ figures as everything else rather than hiding in a separate budget.
 | Failure | Effect | Response |
 |---|---|---|
 | Business suite unreachable | No reservation can be obtained | Refuse provisioning. Existing instances continue and settle when it returns |
-| Bridge unreachable | New instances cannot enroll | Create and meter anyway; queue enrollment; flag the instance as not enrolled |
-| Bridge onboarding-key endpoint absent | Unattended enrollment impossible | Blocked upstream. Do not substitute a password path |
+| Bridge unreachable before allocation | Cannot prepare first boot | Refuse before reserving or calling the provider |
+| Bridge unavailable after allocation | Enrollment remains pending | Keep the original deadline. Verify the original operation before any retry. |
 | Treasury unreachable | Agent spend cannot be authorised | Refuse agent-initiated requests only |
-| Provider API returns an error | Provisioning fails | Mark the intent abandoned; release the reservation; leave nothing behind |
+| Provider create outcome unclear | Possible billable resource | Keep the hold and the original intent. Reconcile that provider identity without another create. |
 | **Provider call succeeds, response lost** | An instance exists that we may not know about | The intent was written first, so reconciliation matches it. This is the failure the intent-before-action rule exists for |
-| Provider API rate limits | Provisioning slows | Back off; never retry a create without the original idempotency key |
+| Provider API rate limits | Reads slow down | Back off reads. Reconcile any dispatched mutation under the original receipt. |
 | Reconciler finds an unaccounted instance | Cost with no owner | Report it. Never destroy automatically. Mark, then let an operator sweep |
-| Reconciler itself is down | Divergence accumulates silently | Instances still drain, because expiry is enforced on the instance as well |
+| Reconciler itself is down | Divergence can grow | Inspect expiry and release separately. Guest shutdown cannot stop provider billing. |
 | Provider billing disagrees with our meter | Possible revenue or cost error | Alarm. Provider billing is a reconciliation signal and never a control, because it lags by hours to more than a day |
 
 ## Cross-References

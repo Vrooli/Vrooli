@@ -1,7 +1,7 @@
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { useEvents } from "./controllers/useAnalyticsController";
 import { EventKind } from "@vrooli/proto-types/architecture-cartographer/v1/analytics/analytics_pb";
 

@@ -32,6 +32,7 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make status                     Show scenario runtime status\n"
 	@printf "  make logs                       Show scenario logs\n"
 	@printf "  make test                       Run scenario tests\n"
+	@printf "  make verification-guest         Exercise one admitted offline Linux worker and checkout\n"
 	@printf "  make temporal-models            Check formal temporal-model artifacts\n"
 	@printf "  make open                       Open the scenario in a browser\n"
 	@printf "  make orient                     Show generated-scenario orientation progress\n"
@@ -87,3 +88,7 @@ endpoints: ## Regenerate .vrooli/endpoints.json from API modules (validated agai
 run: start
 
 dev: start
+
+.PHONY: verification-guest
+verification-guest: ## Boot one offline, bounded verification worker with synthetic authorities
+	@bash scripts/qualify-verification-guest.sh

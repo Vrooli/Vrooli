@@ -15,6 +15,7 @@ import (
 	_ "github.com/lib/pq"
 	"github.com/rs/cors"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/devrouting"
 
 	chartsSchema "chart-generator-api/internal/charts"
 	"github.com/vrooli/api-core/health"
@@ -48,15 +49,6 @@ type ErrorResponse struct {
 	Message string `json:"message"`
 	Type    string `json:"type"`
 	Code    string `json:"code,omitempty"`
-}
-
-// StyleResponse represents available chart styles
-type StyleResponse struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Category    string `json:"category"`
-	Description string `json:"description"`
-	IsDefault   bool   `json:"is_default"`
 }
 
 var chartProcessor *ChartProcessor
@@ -144,7 +136,7 @@ func main() {
 	// Interactive chart endpoint (P1 feature - animation and interactivity)
 	r.HandleFunc("/api/v1/charts/interactive", generateInteractiveChartHandler).Methods("POST")
 
-	// Serve generated chart files so browser-automation-studio can screenshot
+	// Serve generated chart files so device-control can screenshot
 	// PNG exports (it navigates to scenario=chart-generator,path=<renderedURLPrefix>...).
 	// Read-only GET of the dedicated render root; must precede the UI catch-all.
 	if err := os.MkdirAll(renderRootDir, 0o755); err != nil {
@@ -173,7 +165,7 @@ func main() {
 		AllowedHeaders: []string{"*"},
 	})
 
-	handler := c.Handler(r)
+	handler := c.Handler(devrouting.WithIsolatedRoutes(r, nil, chartPreviewRoutes))
 
 	// Start server with graceful shutdown
 	cleanup := func(ctx context.Context) error {
@@ -189,6 +181,15 @@ func main() {
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
+}
+
+// The editor renders charts entirely in the browser. Its isolated preview
+// exposes only the product palette. Saved styles, export and rendering jobs
+// remain outside the browser workflow.
+func chartPreviewRoutes(devrouting.Workspace) http.Handler {
+	r := http.NewServeMux()
+	r.HandleFunc("GET /api/v1/styles", getStylesHandler)
+	return r
 }
 
 // createHealthHandler creates the health endpoint handler using api-core/health.
@@ -322,29 +323,7 @@ func getChartHandler(w http.ResponseWriter, r *http.Request) {
 
 // getStylesHandler returns available chart styles
 func getStylesHandler(w http.ResponseWriter, r *http.Request) {
-	styles := []StyleResponse{
-		{
-			ID:          "professional",
-			Name:        "Professional",
-			Category:    "business",
-			Description: "Clean, corporate styling perfect for business reports",
-			IsDefault:   true,
-		},
-		{
-			ID:          "minimal",
-			Name:        "Minimal",
-			Category:    "clean",
-			Description: "Ultra-clean, distraction-free design",
-			IsDefault:   false,
-		},
-		{
-			ID:          "vibrant",
-			Name:        "Vibrant",
-			Category:    "creative",
-			Description: "Bold, eye-catching colors for presentations",
-			IsDefault:   false,
-		},
-	}
+	styles := availableStyles()
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{

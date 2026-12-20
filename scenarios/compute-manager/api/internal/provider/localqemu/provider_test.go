@@ -227,3 +227,12 @@ func TestLocalQEMURequiresNonRootProvisioningUser(t *testing.T) {
 		t.Fatalf("validateProvisioning error = %v, want ErrInvalidRequest", err)
 	}
 }
+
+func TestGuestSSHForwardUsesOnlyLoopback(t *testing.T) {
+	for _, profile := range []Profile{ProfileHeadlessLinux, ProfileDesktopLinux} {
+		cmd := strings.Join(commandFor("qemu", Request{Profile: profile, SSHPort: 3022}), " ")
+		if strings.Count(cmd, "hostfwd=") != 1 || !strings.Contains(cmd, "hostfwd=tcp:127.0.0.1:3022-:22") {
+			t.Fatalf("guest SSH must be confined to loopback, got %s", cmd)
+		}
+	}
+}

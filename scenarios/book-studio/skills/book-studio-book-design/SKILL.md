@@ -9,9 +9,9 @@ metadata:
   tags: ["book", "cover", "picture-book", "print", "workbook", "comic", "typesetting"]
   icon: "book-open"
   status: "active"
-  revision: 2
+  revision: 3
   createdAt: "2026-12-11T00:00:00Z"
-  updatedAt: "2026-12-15T00:00:00Z"
+  updatedAt: "2026-12-20T00:00:00Z"
   requires:
     scenarios: ["book-studio"]
     commands: []
@@ -51,6 +51,12 @@ Read `references/index.md` and the reference for the exact book type before desi
 ### Asset generation routes and styles
 
 Do not guess how art should be generated. Read `packages/asset-generation` (or the dedicated skills `book-studio-cover-design`, `book-studio-illustration-design` and `book-studio-interactive-design`): it declares the options (`image-tools-ai` for raster/painterly/photo/character art, `programmatic-vector` for geometric/type-led/diagram/ornament work, `live-type-composition` always for text, `deterministic-ops` for prep/checks, `prose-studio` for durable book prose, `interactive-web-book` + `browser-print-pdf` for web-first interactive lessons/readers with print companions), justified defaults, 28 cover + 28 illustration styles referencing `templates/design/aesthetics`, and 3 interactive delivery styles (query live with `node packages/asset-generation/bin/generation.mjs styles list` and `interactive list`). Compose prompts and seeded form choices with `node packages/asset-generation/bin/generation.mjs compose ...`; covers default to multiple distinct style directions and interactive books default to two deliberate variants. Never treat the procedural placeholder art in test fixtures as generated illustration quality.
+
+### Workbook composition
+
+Use Fieldwork’s editorial approach for digital workbooks, print companions and companion posters. Compose the opener as a poster. Pair a decisive crop with a live headline whose line breaks follow the shape of the quiet space. For example, leave a red canoe visible against open water, pick up its red in the lesson number and align the caption with the prompt below. Carry that alignment and accent into practice pages, giving the largest share of space to the reader’s work. Choose imagery and type for this subject and audience.
+
+Check the sequence at thumbnail size for a clear change of pace from opener to exercise. At reading size, try a full response and check that the prompt stays legible and the answer has room.
 
 ### Native book structure, interiors and text quality
 

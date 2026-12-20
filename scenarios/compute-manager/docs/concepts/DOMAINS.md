@@ -26,7 +26,7 @@ change here starts to look like one of those, it belongs in the other scenario.
 | meter | Reserves credit before provisioning, re-reserves on a heartbeat, settles on teardown, and is the only domain that writes money | `reservations` | service | mutation, validation | reservation, settlement, meter key | api/internal/meter, api/handlers/meter, cli/domains/meter |
 | reconcile | Compares provider inventory against local records in both directions and reports divergence | `reconcile_findings` | reporting | aggregation, validation | orphan, unaccounted, divergence | api/internal/reconcile |
 | expiry | Destroys instances past their lifetime and renders the instance-side drain timer | none | mutation | orchestration | expiry, lifetime, drain | api/internal/expiry |
-| enroll | Hands a booted instance to the bridge onboarding contract so it becomes a trusted node | `bridge_key_cache` | orchestration | service | enrollment, first boot, locator | api/internal/enroll, api/handlers/enroll, cli/domains/enroll |
+| enroll | Validate and render first boot. The instance owner tracks Bridge operations. | none | orchestration | service | enrollment, first boot, locator | api/internal/enroll, api/handlers/instance |
 | presentation | Renders inventory, elapsed cost and remaining lifetime, and owns the cross-domain read model the dashboard consumes | none | query | aggregation | inventory, elapsed cost, expiring soon | api/handlers/inventory, ui/src/features/inventory |
 | health | Liveness and readiness for the scenario itself, and the capability descriptor surface | none | reporting | infrastructure | health, readiness | api/handlers/health, api/handlers/capabilities, ui/src/features/health |
 
@@ -122,44 +122,19 @@ Owns `OT-P0-003` and `OT-P1-003`.
 
 ### expiry
 
-Two enforcement points for one guarantee.
-
-The scenario sweeps for instances past their lifetime and destroys them. The
-instance also carries a timer, installed in its first-boot configuration. The
-second one exists because the first cannot run when this scenario is down, and
-an unbounded instance costs money for as long as nobody notices.
-
-The instance-side timer is a **bounded lease that the instance renews**, not a
-copy of the full lifetime. That distinction is what makes extension possible at
-all: this scenario holds no execution channel into a running machine, so a timer
-written once at first boot could never be moved. As a renewing lease it fires by
-default and is deferred by a renewal the instance collects on its own outbound
-check, which keeps the drain guarantee and still lets an operator extend.
+The sweeper records an expiry claim and releases the provider resource.
+First boot separately installs a persistent guest timer at the original UTC
+deadline. A power-off does not guarantee provider absence. Confirm the
+provider identity and settle through the original reservation.
 
 Owns `OT-P0-004`.
 
 ### enroll
 
-Delegation, and the domain most likely to be misunderstood as more than it is.
-
-It renders a first-boot configuration carrying the bridge's onboarding public
-key, then creates the bridge Machine record with the instance address as a
-locator and starts bridge onboarding. Because the instance already trusts that
-key, passwordless access works on first contact, so **no secret crosses any
-wire** and no interactive step is needed. The public key itself does travel,
-from bridge to this scenario and from this scenario into the provider's
-create call, which is what a public key is for.
-
-The key must be embedded at create time and cannot be retrofitted afterwards,
-so this domain caches it rather than fetching it on the provisioning path. A
-warm cache is what makes the bridge dependency a degrade rather than a hard
-stop: enrollment can queue and retry, but an instance created with no key in
-its first-boot configuration can never be enrolled by the unattended path.
-When the cache is cold and bridge is unreachable, provisioning refuses instead
-of creating a machine it could never enroll.
-
-**This domain contains no SSH implementation and never will.** First touch,
-bootstrap and node trust belong to `vrooli-bridge`.
+The renderer validates Bridge's owner-authorized public key and fingerprint
+and prepares the shutdown guard before the provider can allocate a machine.
+The instance owner tracks the enrollment queue and recovery. Bridge owns
+first touch, SSH and trust. See [the integration](INTEGRATIONS.md#vrooli-bridge).
 
 Owns `OT-P0-005` and `OT-P1-001`.
 
