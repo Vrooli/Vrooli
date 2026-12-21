@@ -78,6 +78,12 @@ stripe trigger checkout.session.completed
 
 ## Subscription verification
 
+Customers use the authenticated `AccountService/GetMySubscription` or
+`AccountService/GetEntitlements` procedure for the current account.
+`VerifySubscription` and `CancelSubscription` require administrator step-up.
+Only Stripe subscriptions participate in these two operations. Cancellation
+rejects ambiguous matches before contacting Stripe.
+
 `VerifySubscription` accepts `user_identity` (a normalized email or Stripe
 customer ID) and returns the cached subscription state. Webhook updates refresh
 the cache; a stale cache may trigger a provider refresh within the documented

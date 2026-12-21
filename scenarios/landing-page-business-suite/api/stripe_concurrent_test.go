@@ -40,6 +40,7 @@ func TestConcurrent_WebhookVsUserCancel(t *testing.T) {
 			last_login_at TIMESTAMP
 		);
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -178,6 +179,7 @@ func TestConcurrent_MultipleWebhooksSameSubscription(t *testing.T) {
 			last_login_at TIMESTAMP
 		);
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -192,6 +194,7 @@ func TestConcurrent_MultipleWebhooksSameSubscription(t *testing.T) {
 			updated_at TIMESTAMP DEFAULT NOW()
 		);
 		CREATE TABLE checkout_sessions (
+            business_account_id VARCHAR(255),
 			id SERIAL PRIMARY KEY,
 			session_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_email VARCHAR(255),
@@ -317,6 +320,7 @@ func TestConcurrent_CreditsAndSubscription(t *testing.T) {
 			last_login_at TIMESTAMP
 		);
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -471,6 +475,7 @@ func TestConcurrent_EmailMigration_DuringPaymentWebhook(t *testing.T) {
 			last_login_at TIMESTAMP
 		);
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -641,6 +646,7 @@ func TestConcurrent_SubscriptionStatusChange_DuringDownloadAuth(t *testing.T) {
 			last_login_at TIMESTAMP
 		);
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),

@@ -50,7 +50,7 @@ func (s *StripeService) VerifySubscriptionContext(ctx context.Context, userIdent
 	err := s.db.QueryRowContext(ctx, `
 		SELECT status, canceled_at, updated_at, price_id, plan_tier, bundle_key, subscription_id
 		FROM subscriptions
-		WHERE customer_email = $1 OR customer_id = $1
+		WHERE source='stripe' AND (customer_email = $1 OR customer_id = $1)
 		ORDER BY updated_at DESC
 		LIMIT 1
 	`, user).Scan(&status, &canceledAt, &updatedAt, &priceID, &planTier, &bundleKey, &subscriptionID)
@@ -148,11 +148,6 @@ func (s *StripeService) CancelSubscription(userIdentity string) (*landing_page_b
 
 func (s *StripeService) CancelSubscriptionContext(ctx context.Context, userIdentity string) (*landing_page_business_suite_v1.CancelSubscriptionResponse, error) {
 	return s.subscriptionManagementService().Cancel(ctx, userIdentity)
-}
-
-// CreateBillingPortalSession creates a Stripe billing portal session for subscription management.
-func (s *StripeService) CreateBillingPortalSession(ctx context.Context, userIdentity string, returnURL string) (*landing_page_business_suite_v1.BillingPortalResponse, error) {
-	return s.subscriptionManagementService().CreateBillingPortalSession(ctx, userIdentity, returnURL)
 }
 
 func (s *StripeService) CreateBillingPortalSessionForBusinessAccount(ctx context.Context, userIdentity, accountID, returnURL string) (*landing_page_business_suite_v1.BillingPortalResponse, error) {

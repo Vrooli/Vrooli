@@ -17,19 +17,6 @@ var allowedPlanTiers = map[string]int32{
 	"free": 0, "solo": 1, "pro": 2, "studio": 3, "business": 4, "credits": 5, "donation": 6,
 }
 
-var approvedCreditTopupAmountsCents = map[int64]struct{}{
-	1_000:  {},
-	5_000:  {},
-	10_000: {},
-}
-
-// IsApprovedCreditTopupAmount enforces the initial fixed-price credit policy.
-// Variable-amount and other prices must not enter the customer top-up rail.
-func IsApprovedCreditTopupAmount(amountCents int64) bool {
-	_, ok := approvedCreditTopupAmountsCents[amountCents]
-	return ok
-}
-
 func EnsureStripePriceMatchesBundle(bundle *shared.Bundle, price *StripePriceImport) error {
 	if price == nil {
 		return nil
@@ -297,16 +284,11 @@ func ValidatePlanTierConstraints(plan *shared.PlanOption) error {
 		if plan.BillingInterval != shared.BillingInterval_BILLING_INTERVAL_ONE_TIME {
 			return fmt.Errorf("%s plans must use one_time billing_interval", plan.PlanTier)
 		}
-		if plan.PlanTier == "credits" {
-			if plan.IsVariableAmount {
-				return fmt.Errorf("credit top-up plans must use fixed Stripe prices")
-			}
-			if !IsApprovedCreditTopupAmount(plan.AmountCents) {
-				return fmt.Errorf("credit top-up amount_cents must be one of 1000, 5000, or 10000")
-			}
+		if plan.PlanTier == "credits" && !plan.IsVariableAmount && plan.AmountCents <= 0 {
+			return fmt.Errorf("fixed credit top-up amount_cents must be > 0")
 		}
 	}
-	return nil
+	return validateVariablePlan(plan)
 }
 
 // NormalizeBundle canonicalizes and validates a bundle loaded from catalog storage.
@@ -355,11 +337,17 @@ func NormalizePlanOption(plan *shared.PlanOption, bundleKey string) error {
 	if plan == nil {
 		return fmt.Errorf("plan is required")
 	}
-	priceID, err := NormalizeStripePriceID(plan.StripePriceId)
-	if err != nil {
-		return err
+	if plan.IsVariableAmount {
+		// Server-priced plans have no provider price; their key is a catalog
+		// key validated with the rest of the variable-amount shape.
+		plan.StripePriceId = strings.TrimSpace(plan.StripePriceId)
+	} else {
+		priceID, err := NormalizeStripePriceID(plan.StripePriceId)
+		if err != nil {
+			return err
+		}
+		plan.StripePriceId = priceID
 	}
-	plan.StripePriceId = priceID
 	name, err := NormalizePlanName(plan.PlanName)
 	if err != nil {
 		return err
@@ -529,7 +517,7 @@ func BuildPricingOverview(bundle *shared.Bundle, plans []*shared.PlanOption) (*s
 	if bundle == nil {
 		return nil, fmt.Errorf("bundle not configured")
 	}
-	monthly, yearly, creditTopups := make([]*shared.PlanOption, 0), make([]*shared.PlanOption, 0), make([]*shared.PlanOption, 0)
+	monthly, yearly, creditTopups, supporterContributions := make([]*shared.PlanOption, 0), make([]*shared.PlanOption, 0), make([]*shared.PlanOption, 0), make([]*shared.PlanOption, 0)
 	for _, plan := range plans {
 		if !plan.DisplayEnabled && strings.ToLower(strings.TrimSpace(plan.PlanTier)) != "free" {
 			continue
@@ -540,16 +528,30 @@ func BuildPricingOverview(bundle *shared.Bundle, plans []*shared.PlanOption) (*s
 		case shared.BillingInterval_BILLING_INTERVAL_YEAR:
 			yearly = append(yearly, proto.Clone(plan).(*shared.PlanOption))
 		case shared.BillingInterval_BILLING_INTERVAL_ONE_TIME:
-			if (plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP || strings.EqualFold(plan.PlanTier, "credits")) &&
-				!plan.IsVariableAmount && IsApprovedCreditTopupAmount(plan.AmountCents) {
+			switch {
+			case (plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP || strings.EqualFold(plan.PlanTier, "credits")) &&
+				creditTopupPurchasable(plan):
 				creditTopups = append(creditTopups, proto.Clone(plan).(*shared.PlanOption))
+			case plan.Kind == shared.PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION &&
+				!plan.IsVariableAmount && plan.AmountCents > 0:
+				supporterContributions = append(supporterContributions, proto.Clone(plan).(*shared.PlanOption))
 			}
 		}
 	}
 	sortPlanOptions(monthly)
 	sortPlanOptions(yearly)
 	sortPlanOptions(creditTopups)
-	return &shared.PricingOverview{Bundle: proto.Clone(bundle).(*shared.Bundle), Monthly: monthly, Yearly: yearly, CreditTopups: creditTopups, UpdatedAt: timestamppb.Now()}, nil
+	sortPlanOptions(supporterContributions)
+	return &shared.PricingOverview{Bundle: proto.Clone(bundle).(*shared.Bundle), Monthly: monthly, Yearly: yearly, CreditTopups: creditTopups, SupporterContributions: supporterContributions, UpdatedAt: timestamppb.Now()}, nil
+}
+
+// creditTopupPurchasable admits fixed packs with a positive catalog price and
+// variable top-ups with a valid range into the customer credit rail.
+func creditTopupPurchasable(plan *shared.PlanOption) bool {
+	if plan.IsVariableAmount {
+		return ValidateAmountRange(plan.VariableAmount) == nil
+	}
+	return plan.AmountCents > 0
 }
 
 // BuildBundleCatalog projects every catalog price for administrative operations.

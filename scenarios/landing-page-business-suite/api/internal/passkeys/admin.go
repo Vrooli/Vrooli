@@ -31,7 +31,7 @@ type AdminCredentialRecord struct {
 	BackupState  sql.NullString
 	Credential   webauthn.Credential
 }
-type AdminCredentials struct{ DB CredentialStore }
+type AdminCredentials struct{ CredentialRepository }
 
 func (r *AdminCredentials) HasTOTP(ctx context.Context, adminID int64) (bool, error) {
 	var enabled bool
@@ -75,6 +75,7 @@ func (r *AdminCredentials) List(ctx context.Context, adminID int64) ([]AdminCred
 		if err := rows.Scan(&v.ID, &v.Nickname, &v.CreatedAt, &v.LastUsedAt, &v.BackupState, &id, &key, &v.Credential.Authenticator.SignCount); err != nil {
 			return nil, err
 		}
+		restoreBackupFlags(&v.Credential, v.BackupState)
 		v.Credential.ID, v.Credential.PublicKey = id, key
 		out = append(out, v)
 	}
@@ -88,9 +89,7 @@ func (r *AdminCredentials) Save(ctx context.Context, adminID int64, rpID, nickna
 	if len([]rune(nickname)) > 64 {
 		return "", fmt.Errorf("passkey nickname must be 1-64 characters")
 	}
-	id := uuid.NewString()
-	_, err := r.DB.ExecContext(ctx, `INSERT INTO admin_passkeys (id, admin_id, credential_id, public_key, sign_count, rp_id, nickname) VALUES ($1,$2,$3,$4,$5,$6,$7)`, id, adminID, credential.ID, credential.PublicKey, credential.Authenticator.SignCount, rpID, nickname)
-	return id, err
+	return r.change(ctx, false, `INSERT INTO admin_passkeys (id, admin_id, credential_id, public_key, sign_count, rp_id, nickname, backup_state) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, (SELECT email FROM admin_users WHERE id = $2)`, uuid.NewString(), adminID, credential.ID, credential.PublicKey, credential.Authenticator.SignCount, rpID, nickname, backupState(credential.Flags))
 }
 func (r *AdminCredentials) Rename(ctx context.Context, adminID int64, id, nickname string) error {
 	if n := len([]rune(strings.TrimSpace(nickname))); n < 1 || n > 64 {
@@ -107,18 +106,11 @@ func (r *AdminCredentials) Rename(ctx context.Context, adminID int64, id, nickna
 	return nil
 }
 func (r *AdminCredentials) Revoke(ctx context.Context, adminID int64, id string) error {
-	result, err := r.DB.ExecContext(ctx, `UPDATE admin_passkeys SET revoked_at = NOW() WHERE id = $1 AND admin_id = $2 AND revoked_at IS NULL`, id, adminID)
-	if err != nil {
-		return err
-	}
-	n, _ := result.RowsAffected()
-	if n != 1 {
-		return sql.ErrNoRows
-	}
-	return nil
+	_, err := r.change(ctx, true, `UPDATE admin_passkeys SET revoked_at = NOW() WHERE id = $1 AND admin_id = $2 AND revoked_at IS NULL RETURNING id, (SELECT email FROM admin_users WHERE id = $2)`, id, adminID)
+	return err
 }
 func (r *AdminCredentials) RecordUse(ctx context.Context, credential webauthn.Credential) error {
-	result, err := r.DB.ExecContext(ctx, `UPDATE admin_passkeys SET sign_count = $1, last_used_at = NOW() WHERE credential_id = $2 AND revoked_at IS NULL`, credential.Authenticator.SignCount, credential.ID)
+	result, err := r.DB.ExecContext(ctx, `UPDATE admin_passkeys SET sign_count = $1, backup_state = $3, last_used_at = NOW() WHERE credential_id = $2 AND revoked_at IS NULL`, credential.Authenticator.SignCount, credential.ID, backupState(credential.Flags))
 	if err != nil {
 		return err
 	}

@@ -42,10 +42,25 @@ type ServiceOrderRefundLedgerWriter interface {
 // Refund records one full refund for a reconciled local test capture. The
 // provider key and Ledger event are derived from durable order facts so both
 // effects can be retried after an uncertain response.
-func (s *ServiceOrderSandbox) Refund(ctx context.Context, orderID string) (*ServiceOrder, error) {
-	order, err := s.Get(ctx, byOrderID(orderID, ""))
+func (s *ServiceOrders) Refund(ctx context.Context, orderID string) (*ServiceOrder, error) {
+	return s.refund(ctx, orderID, false)
+}
+
+func (s *ServiceOrders) refund(ctx context.Context, orderID string, resumeOnly bool) (*ServiceOrder, error) {
+	load := s.Get
+	if resumeOnly {
+		load = s.loadRecord
+	}
+	order, err := load(ctx, byOrderID(orderID, ""))
 	if err != nil {
 		return nil, err
+	}
+	if resumeOnly {
+		if order.OfferID != WebsiteVerificationOffer || order.OfferVersion != 1 || !localTestDoor(order.Door) ||
+			(order.State != ServiceOrderRefundPending && order.State != ServiceOrderRefunded) {
+			return nil, ErrServiceOrderRefundConflict
+		}
+		order.JobInput = nil
 	}
 	if order.State == ServiceOrderRefunded {
 		return publicOrder(order), nil
@@ -98,14 +113,17 @@ func (s *ServiceOrderSandbox) Refund(ctx context.Context, orderID string) (*Serv
 	if err := s.completeRefund(ctx, order.ID, receipt); err != nil {
 		return nil, fmt.Errorf("%w: store Ledger receipt: %v", ErrServiceOrderRefundPending, err)
 	}
-	refunded, err := s.getOrder(ctx, order.ID)
+	refunded, err := load(ctx, byOrderID(order.ID, ""))
 	if err != nil {
 		return nil, fmt.Errorf("%w: read order: %v", ErrServiceOrderRefundPending, err)
 	}
-	return refunded, nil
+	if resumeOnly {
+		refunded.JobInput = nil
+	}
+	return publicOrder(refunded), nil
 }
 
-func (s *ServiceOrderSandbox) requestRefund(ctx context.Context, order *serviceOrderRecord) error {
+func (s *ServiceOrders) requestRefund(ctx context.Context, order *serviceOrderRecord) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -144,7 +162,7 @@ func (s *ServiceOrderSandbox) requestRefund(ctx context.Context, order *serviceO
 	return tx.Commit()
 }
 
-func (s *ServiceOrderSandbox) recordRefund(ctx context.Context, orderID string, receipt ServiceOrderRefundReceipt) error {
+func (s *ServiceOrders) recordRefund(ctx context.Context, orderID string, receipt ServiceOrderRefundReceipt) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -174,7 +192,7 @@ func (s *ServiceOrderSandbox) recordRefund(ctx context.Context, orderID string, 
 	return tx.Commit()
 }
 
-func (s *ServiceOrderSandbox) refundMoneyEvent(ctx context.Context, order *serviceOrderRecord) (*sharedpb.MoneyEvent, error) {
+func (s *ServiceOrders) refundMoneyEvent(ctx context.Context, order *serviceOrderRecord) (*sharedpb.MoneyEvent, error) {
 	var refundID string
 	var occurred time.Time
 	if err := s.db.QueryRowContext(ctx, `SELECT refund_id,refunded_at FROM service_order_refunds WHERE order_id=$1`, order.ID).Scan(&refundID, &occurred); err != nil {
@@ -190,22 +208,20 @@ func (s *ServiceOrderSandbox) refundMoneyEvent(ctx context.Context, order *servi
 	}, nil
 }
 
-func (s *ServiceOrderSandbox) completeRefund(ctx context.Context, orderID string, receipt ServiceOrderLedgerReceipt) error {
+func (s *ServiceOrders) completeRefund(ctx context.Context, orderID string, receipt ServiceOrderLedgerReceipt) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
-	var existing sql.NullString
-	if err := tx.QueryRowContext(ctx, `SELECT refund_ledger_posting_id FROM service_order_refunds WHERE order_id=$1 FOR UPDATE`, orderID).Scan(&existing); err != nil {
+	var existing, existingReceipt sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT refund_ledger_posting_id,refund_ledger_receipt_id FROM service_order_refunds WHERE order_id=$1 FOR UPDATE`, orderID).Scan(&existing, &existingReceipt); err != nil {
 		return err
 	}
-	if existing.Valid {
-		// Money Ledger may issue a new ingest receipt for a duplicate request.
-		// Keep the first acknowledgment committed to this order.
-		if existing.String != receipt.PostingID {
-			return errors.New("Money Ledger returned a different refund posting for the same order")
+	if existing.Valid || existingReceipt.Valid {
+		if existing.String != receipt.PostingID || existingReceipt.String != receipt.ReceiptID {
+			return errors.New("Money Ledger returned a different refund posting or receipt for the same order")
 		}
 		return tx.Commit()
 	}

@@ -1,4 +1,4 @@
-import { MemoryRouter, Routes } from 'react-router-dom';
+import { Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders } from "@vrooli/api-base/testing";
@@ -19,7 +19,7 @@ vi.mock('../../shared/api', async () => {
 });
 
 function renderRoute(route: string) {
-  const routes = <MemoryRouter initialEntries={[route]}><Routes>{userAuthRoutes}</Routes></MemoryRouter>;
+  const routes = <Routes>{userAuthRoutes}</Routes>;
   if (route.startsWith('/admin/')) {
     window.history.replaceState({}, '', route);
     mockCheckAdminSession.mockResolvedValue({ authenticated: false, reset_enabled: false });
@@ -56,12 +56,12 @@ describe('userAuthRoutes', () => {
       .mockResolvedValueOnce({ sessions: [{ id: 'new-session', deviceLabel: 'New buyer device', current: true }] });
     mockListPasskeys.mockResolvedValue({ passkeys: [] });
     function account(id: string) {
-      return <MemoryRouter initialEntries={['/account/security']}><UserAuthContext.Provider value={{
+      return <UserAuthContext.Provider value={{
         isAuthenticated: true, isSessionLoading: false, user: { id, email: `${id}@buyer-entry.invalid`, email_verified: true },
         logout: () => Promise.resolve(), refreshSession: () => Promise.resolve(),
-      }}><Routes>{userAuthRoutes}</Routes></UserAuthContext.Provider></MemoryRouter>;
+      }}><Routes>{userAuthRoutes}</Routes></UserAuthContext.Provider>;
     }
-    const view = renderWithProviders(account('old-buyer'));
+    const view = renderWithProviders(account('old-buyer'), { route: '/account/security' });
     expect(await screen.findByText('Old buyer device · This device')).toBeInTheDocument();
     view.rerender(account('new-buyer'));
     expect(screen.queryByText('Old buyer device · This device')).not.toBeInTheDocument();

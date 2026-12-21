@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"landing-page-business-suite-api/internal/administration"
+	"landing-page-business-suite-api/internal/adminsecurity"
 	"landing-page-business-suite-api/internal/emaildelivery"
 	"landing-page-business-suite-api/internal/experimentation"
 	"landing-page-business-suite-api/internal/logx"
@@ -143,9 +144,7 @@ func NewEmailService() *EmailService {
 			FromName:  fromName,
 		}
 		logx.Info("sendgrid_configured", map[string]interface{}{
-			"level":      "info",
-			"from_email": fromEmail,
-			"from_name":  fromName,
+			"level": "info",
 		})
 	} else {
 		logx.Info("sendgrid_not_configured", map[string]interface{}{
@@ -339,15 +338,13 @@ func (s *EmailService) Send(config *SMTPConfig, to, subject, body string) error 
 	err := sender(addr, auth, config.From, []string{to}, []byte(msg))
 	if err != nil {
 		logx.Error("email_send_failed", map[string]interface{}{
-			"to":    to,
-			"error": err.Error(),
+			"outcome": "unconfirmed",
 		})
 		return err
 	}
 
 	logx.Info("email_sent", map[string]interface{}{
-		"to":      to,
-		"subject": subject,
+		"outcome": "accepted",
 	})
 
 	return nil
@@ -487,35 +484,30 @@ func (s *EmailService) sendViaSendGridWithMetadata(ctx context.Context, to, subj
 
 // SendSecurityNotification sends a tracking-free administrator security
 // notice using a distinct provider category.
-func (s *EmailService) SendSecurityNotification(ctx context.Context, to, event, detail string) error {
+func (s *EmailService) SendSecurityNotification(ctx context.Context, to string, notice adminsecurity.Notice) error {
+	if s == nil {
+		return errors.New("security email service is unavailable")
+	}
+	msg, err := s.adminSecurityMessage(to, notice)
+	if err != nil {
+		return err
+	}
+	if s.mailer != nil {
+		return s.mailer.Enqueue(ctx, msg)
+	}
+	_, err = s.sendViaSendGridCategory(ctx, to, msg.Subject, msg.TextBody, msg.HTMLBody, "", "lpbs-admin-security")
+	return err
+}
+
+func (s *EmailService) adminSecurityMessage(to string, notice adminsecurity.Notice) (emaildelivery.Message, error) {
+	dedupe, detail, err := notice.Content(to)
+	if err != nil {
+		return emaildelivery.Message{}, err
+	}
 	subject := "LPBS administrator security alert"
-	textBody := fmt.Sprintf("Security event: %s\n\n%s", event, detail)
-	htmlBody := fmt.Sprintf("<p>Security event: <strong>%s</strong></p><p>%s</p>", html.EscapeString(event), html.EscapeString(detail))
-	if s.mailer != nil {
-		dedupe := fmt.Sprintf("security:%s:%s:%x", strings.ToLower(strings.TrimSpace(to)), event, sha256.Sum256([]byte(detail)))
-		return s.mailer.Enqueue(ctx, emaildelivery.Message{DedupeKey: dedupe, IdempotencyKey: dedupe, Purpose: emaildelivery.PurposeSecurity, Recipient: to, Sender: s.senderIdentity(), Subject: subject, TextBody: textBody, HTMLBody: htmlBody, TemplateRef: "security.alert", Priority: 80})
-	}
-	_, err := s.sendViaSendGridCategory(ctx, to, subject, textBody, htmlBody, "", "lpbs-admin-security")
-	return err
-}
-
-func (s *EmailService) SendPasskeyNotification(ctx context.Context, to, event, detail string) error {
-	return s.sendPasskeyNotification(ctx, to, event, detail)
-}
-
-func (s *EmailService) sendPasskeyNotification(ctx context.Context, to, event, detail string) error {
-	subject := "A passkey was added to your account"
-	if event == "passkey_removed" {
-		subject = "A passkey was removed from your account"
-	}
-	textBody := fmt.Sprintf("%s\n\n%s\n\nReview your account security at /account/security.", subject, detail)
-	htmlBody := fmt.Sprintf("<p>%s</p><p>%s</p><p>Review your account security at <a href=\"/account/security\">/account/security</a>.</p>", html.EscapeString(subject), html.EscapeString(detail))
-	if s.mailer != nil {
-		dedupe := fmt.Sprintf("passkey:%s:%s:%x", strings.ToLower(strings.TrimSpace(to)), event, sha256.Sum256([]byte(detail)))
-		return s.mailer.Enqueue(ctx, emaildelivery.Message{DedupeKey: dedupe, IdempotencyKey: dedupe, Purpose: emaildelivery.PurposePasskey, Recipient: to, Sender: s.senderIdentity(), Subject: subject, TextBody: textBody, HTMLBody: htmlBody, TemplateRef: "passkey.notice", Priority: 60})
-	}
-	_, err := s.sendViaSendGridCategory(ctx, to, subject, textBody, htmlBody, "", "lpbs-auth")
-	return err
+	textBody := detail + "\n\nIf you did not authorize this change, contact your administrator through a trusted channel."
+	htmlBody := "<p>" + html.EscapeString(detail) + "</p><p>If you did not authorize this change, contact your administrator through a trusted channel.</p>"
+	return emaildelivery.Message{DedupeKey: dedupe, IdempotencyKey: dedupe, Purpose: emaildelivery.PurposeSecurity, Recipient: to, Sender: s.senderIdentity(), Subject: subject, TextBody: textBody, HTMLBody: htmlBody, TemplateRef: "security.alert", Priority: 80}, nil
 }
 
 func (s *EmailService) senderIdentity() string {
@@ -597,33 +589,15 @@ func (s *EmailService) sendViaSendGridCategory(ctx context.Context, to, subject,
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		logx.Error("sendgrid_request_failed", map[string]interface{}{
-			"error": err.Error(),
-			"to":    to,
-		})
-		return nil, fmt.Errorf("SendGrid request failed: %w", err)
+		logx.Error("sendgrid_request_failed", map[string]interface{}{"outcome": "unknown"})
+		return nil, errors.New("SendGrid handoff unconfirmed")
 	}
 	defer resp.Body.Close()
-
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		bodyBytes, _ := io.ReadAll(resp.Body)
-		bodyStr := strings.TrimSpace(string(bodyBytes))
-		if len(bodyStr) > 500 {
-			bodyStr = bodyStr[:500] + "..."
-		}
-		logx.Error("sendgrid_api_error", map[string]interface{}{
-			"status": resp.StatusCode,
-			"body":   bodyStr,
-			"to":     to,
-		})
-		return nil, fmt.Errorf("SendGrid API error: %d - %s", resp.StatusCode, bodyStr)
+		logx.Error("sendgrid_api_error", map[string]interface{}{"status": resp.StatusCode})
+		return nil, mailResponseError("SendGrid", resp)
 	}
-
-	logx.Info("magic_link_sent", map[string]interface{}{
-		"level": "info",
-		"to":    to,
-	})
-
+	logx.Info("sendgrid_accepted", map[string]interface{}{"status": resp.StatusCode})
 	return &administration.SignInDelivery{Provider: emaildelivery.ProviderSendGrid, ProviderMessageID: strings.TrimSpace(resp.Header.Get("X-Message-Id"))}, nil
 }
 
@@ -703,6 +677,9 @@ func (s *EmailService) sendViaMailgun(ctx context.Context, to, sender, subject, 
 	form.Set("to", to)
 	form.Set("subject", subject)
 	form.Set("text", textContent)
+	// These transactional messages must stay tracking-free even if tracking
+	// was enabled at the sending domain.
+	form.Set("o:tracking", "no")
 	if strings.TrimSpace(htmlContent) != "" {
 		form.Set("html", htmlContent)
 	}
@@ -719,17 +696,13 @@ func (s *EmailService) sendViaMailgun(ctx context.Context, to, sender, subject, 
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("Mailgun request failed: %w", err)
+		return nil, errors.New("Mailgun handoff unconfirmed")
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		bodyText := strings.TrimSpace(string(body))
-		if len(bodyText) > 500 {
-			bodyText = bodyText[:500] + "..."
-		}
-		return nil, fmt.Errorf("Mailgun API error: %d - %s", resp.StatusCode, bodyText)
+		return nil, mailResponseError("Mailgun", resp)
 	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 	var response struct {
 		ID string `json:"id"`
 	}

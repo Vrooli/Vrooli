@@ -104,3 +104,10 @@ func TestAccountFundingEventReplayPreservesOriginalGrant(t *testing.T) {
 		})
 	}
 }
+
+func TestAccountFundingEventReplayKeepsExactIntegerMetadata(t *testing.T) {
+	stored := []byte(`{"reference": 9007199254740993}`)
+	if !sameGrantMetadata(stored, []byte(`{"reference":9007199254740993}`)) || sameGrantMetadata(stored, []byte(`{"reference":9007199254740992}`)) {
+		t.Fatal("grant identity lost precision")
+	}
+}

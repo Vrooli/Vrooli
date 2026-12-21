@@ -194,6 +194,7 @@ func TestHandleStripeWebhookCreditTopup(t *testing.T) {
 				"customer_email": "credits@example.com",
 				"subscription":   "",
 				"amount_total":   1000,
+				"currency":       "usd",
 				"payment_status": "paid",
 			},
 		},
@@ -230,7 +231,7 @@ func TestHandleStripeWebhookCreditTopup(t *testing.T) {
 	}
 	livePayload, _ := json.Marshal(map[string]interface{}{
 		"id": "evt_credits_topup_live_123", "type": "checkout.session.completed", "livemode": true,
-		"data": map[string]interface{}{"object": map[string]interface{}{"id": liveSession.SessionId, "customer_email": "credits-live@example.com", "subscription": "", "amount_total": 1000, "payment_status": "paid"}},
+		"data": map[string]interface{}{"object": map[string]interface{}{"id": liveSession.SessionId, "customer_email": "credits-live@example.com", "subscription": "", "currency": "usd", "amount_total": 1000, "payment_status": "paid"}},
 	})
 	liveReq := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/stripe", bytes.NewReader(livePayload))
 	liveReq.Header.Set("Stripe-Signature", signStripePayload(t, livePayload, "", "whsec_handlers"))

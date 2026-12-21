@@ -77,12 +77,7 @@ func checkoutOnSpine(t *testing.T, s *spine) *checkoutFixture {
 	topup := commerce.NewCreditTopupService(plans, commerce.NewCreditWalletService(s.db), nil)
 	webhook := commerce.NewStripeWebhookService(commerce.StripeWebhookOptions{DB: s.db, Provider: journeyStripeCharge{}, PlanService: plans, Config: func() commerce.StripeWebhookConfig {
 		return commerce.StripeWebhookConfig{WebhookSecret: "whsec_journey", HasWebhook: true}
-	}, LoadCheckoutSession: commerce.NewStripeRepository(s.db).LoadCheckoutSession, ExtractAmount: func(obj map[string]interface{}, session *commerce.CheckoutSessionRecord) int64 {
-		if amount, ok := obj["amount_total"].(float64); ok {
-			return int64(amount)
-		}
-		return session.AmountCents.Int64
-	}, HandleCreditTopupContext: topup.ApplyContext})
+	}, HandleCreditTopupTx: topup.ApplyTx})
 	return &checkoutFixture{s: s, webhook: webhook, plan: price, plans: plans}
 }
 func (c *checkoutFixture) event(t *testing.T, id, kind, payment string) {
@@ -364,7 +359,7 @@ func (c *checkoutFixture) createSpecCheckout(t *testing.T, session string) {
 }
 func (c *checkoutFixture) paymentSpecEvent(t *testing.T, session, eventID string, event paymentSpecEvent) error {
 	t.Helper()
-	object := map[string]any{"id": session, "payment_intent": "pi_" + session, "customer_email": "actor@example.invalid", "payment_status": event.Payment, "amount_total": c.plan.AmountCents}
+	object := map[string]any{"id": session, "payment_intent": "pi_" + session, "customer_email": "actor@example.invalid", "payment_status": event.Payment, "currency": "usd", "amount_total": c.plan.AmountCents}
 	if event.InvalidSignature {
 		body, err := json.Marshal(map[string]any{"id": eventID, "type": event.Kind, "livemode": false, "data": map[string]any{"object": object}})
 		if err != nil {

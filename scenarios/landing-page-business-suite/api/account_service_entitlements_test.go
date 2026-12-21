@@ -255,12 +255,13 @@ func TestAccountServiceEntitlementsStayBoundToBusinessAccount(t *testing.T) {
 	}
 	if _, err := db.Exec(`
 		INSERT INTO credit_funding_lots (business_account_id, source_kind, provider, provider_ref, livemode, settlement_state, granted, remaining, status, created_at)
-		VALUES ($1, 'credit_topup', 'fixture', 'account-a-attributed-grant', TRUE, 'settled', 1200000, 1200000, 'open', NOW())
+		VALUES ($1, 'credit_topup', 'fixture', 'account-a-attributed-grant', FALSE, 'settled', 1200000, 1200000, 'open', NOW())
 	`, accountA); err != nil {
 		t.Fatalf("failed to seed attributed account funding: %v", err)
 	}
 
-	accountService := newAccountServiceWithTestPlanStore(t, db)
+	plans := commerce.NewPlanStoreWithOptions(commerce.PlanStoreOptions{BundleKey: "business_suite", DisplayEnv: "test"})
+	accountService := commerce.NewService(db, commerce.NewPlanServiceWithPlanStore(plans), commerce.Runtime{LiveMode: false})
 	accountAEntitlements, err := accountService.GetEntitlementsForBusinessAccountContext(context.Background(), email, accountA)
 	if err != nil {
 		t.Fatalf("account A entitlements failed: %v", err)

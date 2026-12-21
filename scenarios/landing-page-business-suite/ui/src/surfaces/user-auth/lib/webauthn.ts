@@ -30,6 +30,7 @@ export function toCreationOptions(options: Record<string, unknown>): PublicKeyCr
   if (user?.id && typeof user.id === 'string') user.id = base64urlToBytes(user.id);
   const challenge = publicKey.challenge;
   if (typeof challenge === 'string') publicKey.challenge = base64urlToBytes(challenge);
+  decodeDescriptors(publicKey.excludeCredentials);
   assertChallenge(publicKey);
   return publicKey as unknown as PublicKeyCredentialCreationOptions;
 }
@@ -38,17 +39,16 @@ export function toCreationOptions(options: Record<string, unknown>): PublicKeyCr
 export function toRequestOptions(options: Record<string, unknown>): PublicKeyCredentialRequestOptions {
   const publicKey = (options.publicKey && typeof options.publicKey === 'object' ? options.publicKey : options) as Record<string, unknown>;
   if (typeof publicKey.challenge === 'string') publicKey.challenge = base64urlToBytes(publicKey.challenge);
-  const allowCredentials = publicKey.allowCredentials;
-  if (Array.isArray(allowCredentials)) {
-    publicKey.allowCredentials = allowCredentials.map((credential) => {
-      if (!credential || typeof credential !== 'object') return credential;
-      const entry = credential as Record<string, unknown>;
-      if (typeof entry.id === 'string') entry.id = base64urlToBytes(entry.id);
-      return entry;
-    });
-  }
+  decodeDescriptors(publicKey.allowCredentials);
   assertChallenge(publicKey);
   return publicKey as unknown as PublicKeyCredentialRequestOptions;
+}
+
+function decodeDescriptors(descriptors: unknown) {
+  if (!Array.isArray(descriptors)) return;
+  for (const entry of descriptors) {
+    if (typeof entry?.id === 'string') entry.id = base64urlToBytes(entry.id);
+  }
 }
 
 function assertChallenge(publicKey: Record<string, unknown>): void {

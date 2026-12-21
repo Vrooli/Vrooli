@@ -345,9 +345,10 @@ export function createCheckoutSession(payload: {
   });
 }
 
-export function createCreditsCheckoutSession(payload: { price_id: string; customer_email: string; success_url?: string; cancel_url?: string; business_account_id?: string; attribution?: AttributionContext }) {
+/** amount_cents is the chosen amount for a variable-amount top-up; omit it for fixed packs. */
+export function createCreditsCheckoutSession(payload: { price_id: string; customer_email: string; amount_cents?: number; success_url?: string; cancel_url?: string; business_account_id?: string; attribution?: AttributionContext }) {
   return paymentsClient.createCheckoutSession({
-    priceId: payload.price_id, customerEmail: payload.customer_email, successUrl: payload.success_url ?? '', cancelUrl: payload.cancel_url ?? '', sessionKind: SessionKind.CREDITS_TOPUP, businessAccountId: payload.business_account_id ?? '', visitorId: payload.attribution?.visitor_id ?? '', sessionId: payload.attribution?.session_id ?? '', variantSlug: payload.attribution?.variant_slug ?? '', landingPath: payload.attribution?.landing_path ?? '', utmSource: payload.attribution?.utm_source ?? '', utmMedium: payload.attribution?.utm_medium ?? '', utmCampaign: payload.attribution?.utm_campaign ?? '', deviceClass: '',
+    priceId: payload.price_id, amountCents: BigInt(payload.amount_cents ?? 0), customerEmail: payload.customer_email, successUrl: payload.success_url ?? '', cancelUrl: payload.cancel_url ?? '', sessionKind: SessionKind.CREDITS_TOPUP, businessAccountId: payload.business_account_id ?? '', visitorId: payload.attribution?.visitor_id ?? '', sessionId: payload.attribution?.session_id ?? '', variantSlug: payload.attribution?.variant_slug ?? '', landingPath: payload.attribution?.landing_path ?? '', utmSource: payload.attribution?.utm_source ?? '', utmMedium: payload.attribution?.utm_medium ?? '', utmCampaign: payload.attribution?.utm_campaign ?? '', deviceClass: '',
   }).then((resp: CreateCheckoutSessionResponse) => {
     const validated = parseOrNull(CheckoutSessionSchema, normalizeCheckoutSession(resp.session), 'CheckoutSession');
     if (!validated) {

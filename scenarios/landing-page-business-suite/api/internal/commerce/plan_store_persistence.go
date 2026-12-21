@@ -100,6 +100,9 @@ func (ps *PlanStore) loadFromData(path string, data []byte) error {
 		if planFile.IntroType != "" {
 			plan.IntroType = MapIntroPricingType(planFile.IntroType)
 		}
+		if r := planFile.VariableAmount; r != nil {
+			plan.VariableAmount = &shared.AmountRange{MinCents: r.MinCents, MaxCents: r.MaxCents, StepCents: r.StepCents, DefaultCents: r.DefaultCents}
+		}
 		if planFile.Metadata != nil {
 			plan.Metadata = convertMetadataToProto(planFile.Metadata)
 		}
@@ -158,6 +161,9 @@ func (ps *PlanStore) savePlansLocked() error {
 		}
 		if plan.IntroType != shared.IntroPricingType_INTRO_PRICING_TYPE_UNSPECIFIED {
 			planFile.IntroType = IntroPricingTypeString(plan.IntroType)
+		}
+		if r := plan.GetVariableAmount(); r != nil {
+			planFile.VariableAmount = &amountRangeFileFormat{MinCents: r.MinCents, MaxCents: r.MaxCents, StepCents: r.StepCents, DefaultCents: r.DefaultCents}
 		}
 		if plan.Metadata != nil {
 			planFile.Metadata = convertProtoMetadataToMap(plan.Metadata)

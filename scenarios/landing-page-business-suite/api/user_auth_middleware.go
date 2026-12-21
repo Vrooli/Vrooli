@@ -161,6 +161,10 @@ func (s *Server) requireUserAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if err := s.userAuthService.ValidateSession(r.Context(), claims.SessionID); err != nil {
+			if !errors.Is(err, administration.ErrSessionExpired) && !errors.Is(err, administration.ErrSessionRevoked) {
+				writeJSONError(w, http.StatusServiceUnavailable, "Session check is temporarily unavailable. Please try again.", ApiErrorTypeServerError)
+				return
+			}
 			message := "Session has been revoked. Please log in again."
 			reason := "session_revoked"
 			if errors.Is(err, administration.ErrSessionExpired) {
@@ -187,7 +191,7 @@ func (s *Server) requireRecentUserAuth(next http.HandlerFunc) http.HandlerFunc {
 			writeJSONErrorReason(w, http.StatusForbidden, "Recent reauthentication is required", ApiErrorTypeForbidden, "reauthentication_required")
 			return
 		}
-		recent, err := s.accountSecurityService.IsRecent(r.Context(), claims.SessionID)
+		recent, err := s.accountSecurityService.IsRecent(r.Context(), claims.UserID, claims.SessionID)
 		if err != nil || !recent {
 			w.Header().Set("X-Lpbs-Auth-Reason", "reauthentication_required")
 			writeJSONErrorReason(w, http.StatusForbidden, "Recent reauthentication is required", ApiErrorTypeForbidden, "reauthentication_required")

@@ -39,7 +39,7 @@ func TestNativeGrantNoSessionBeforeExchangeAndReplayRevokesSession(t *testing.T)
 	redirectURI := "http://127.0.0.1:43111/callback"
 	deps := userAuthHandlerDependencies(auth, nil)
 	repo := nativegrants.NewRepository(db)
-	requestBody, _ := json.Marshal(map[string]string{"token": signInToken, "code_challenge": challenge, "code_challenge_method": "S256", "redirect_uri": redirectURI})
+	requestBody, _ := json.Marshal(map[string]string{"token": signInToken, "state": "native-state", "code_challenge": challenge, "code_challenge_method": "S256", "redirect_uri": redirectURI})
 	authorize := httptest.NewRecorder()
 	adminhandler.AuthorizeWithPKCE(deps, repo).ServeHTTP(authorize, httptest.NewRequest(http.MethodPost, "/api/v1/auth/authorize", bytes.NewReader(requestBody)))
 	if authorize.Code != http.StatusOK {
@@ -54,6 +54,9 @@ func TestNativeGrantNoSessionBeforeExchangeAndReplayRevokesSession(t *testing.T)
 	parsed, err := url.Parse(redirect.RedirectURL)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if parsed.Query().Get("state") != "native-state" {
+		t.Fatal("native state was not preserved")
 	}
 	code := parsed.Query().Get("code")
 	if code == "" {

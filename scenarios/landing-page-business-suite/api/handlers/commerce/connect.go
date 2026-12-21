@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -20,44 +22,17 @@ import (
 // Payments is the billing-domain capability exposed through the generated
 // LandingPagePaymentsService contract.
 type Payments interface {
-	CreateCheckoutSession(string, string, string, string) (*lpbsv1.CheckoutSession, error)
-	VerifySubscription(string) (*shared.SubscriptionStatus, error)
-	CancelSubscription(string) (*lpbsv1.CancelSubscriptionResponse, error)
-	CreateBillingPortalSession(context.Context, string, string) (*lpbsv1.BillingPortalResponse, error)
-}
-
-type ContextPayments interface {
+	CreateCheckoutSessionWithAttributionContext(context.Context, commerce.CheckoutItem, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
+	CreateCheckoutSessionForBusinessAccountWithAttributionContext(context.Context, commerce.CheckoutItem, string, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
 	VerifySubscriptionContext(context.Context, string) (*shared.SubscriptionStatus, error)
 	CancelSubscriptionContext(context.Context, string) (*lpbsv1.CancelSubscriptionResponse, error)
-}
-
-type AttributedPayments interface {
-	CreateCheckoutSessionWithAttribution(string, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
-}
-
-type AccountScopedPayments interface {
-	CreateCheckoutSessionForBusinessAccount(string, string, string, string, string) (*lpbsv1.CheckoutSession, error)
-	CreateCheckoutSessionForBusinessAccountWithAttribution(string, string, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
-}
-
-type ContextCheckoutPayments interface {
-	CreateCheckoutSessionContext(context.Context, string, string, string, string) (*lpbsv1.CheckoutSession, error)
-}
-
-type ContextAttributedPayments interface {
-	CreateCheckoutSessionWithAttributionContext(context.Context, string, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
-}
-
-type ContextAccountScopedPayments interface {
-	CreateCheckoutSessionForBusinessAccountContext(context.Context, string, string, string, string, string) (*lpbsv1.CheckoutSession, error)
-	CreateCheckoutSessionForBusinessAccountWithAttributionContext(context.Context, string, string, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
+	CreateBillingPortalSessionForBusinessAccount(context.Context, string, string, string) (*lpbsv1.BillingPortalResponse, error)
 }
 
 type ConnectDependencies struct {
 	Payments               Payments
 	ValidateEmail          func(string) (string, error)
-	NormalizeRedirect      func(string) (string, error)
-	ValidateOptionalURL    func(string) (string, error)
+	PublicBaseURL          string
 	UserEmail              func(context.Context) string
 	UserID                 func(context.Context) string
 	ResolveBusinessAccount func(context.Context, string, string, string) (businessaccount.Account, error)
@@ -74,7 +49,41 @@ func invalidArgument(format string, args ...any) error {
 }
 
 func internal(operation string, err error) error {
-	return connect.NewError(connect.CodeInternal, fmt.Errorf("%s: %w", operation, err))
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	return connect.NewError(connect.CodeInternal, fmt.Errorf("could not %s", operation))
+}
+
+// billingReturn binds every browser return to the configured public site.
+// Empty portal returns delegate to the provider's configured default.
+func (h *ConnectHandler) billingReturn(raw, fallback string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		raw = fallback
+	}
+	if raw == "" {
+		return "", nil
+	}
+	base, err := url.Parse(h.deps.PublicBaseURL)
+	if err != nil || base.Hostname() == "" || base.User != nil || base.RawQuery != "" || base.Fragment != "" {
+		return "", errors.New("billing public origin unavailable")
+	}
+	local := strings.EqualFold(base.Hostname(), "localhost") || net.ParseIP(base.Hostname()).IsLoopback()
+	if base.Scheme != "https" && !(local && base.Scheme == "http") {
+		return "", errors.New("billing requires a secure public origin")
+	}
+	dest, err := url.Parse(raw)
+	if err != nil || dest.User != nil || dest.Opaque != "" || strings.Contains(dest.Path, `\`) || strings.HasPrefix(dest.Path, "//") || strings.HasPrefix(raw, "//") {
+		return "", errors.New("invalid billing return")
+	}
+	if !dest.IsAbs() && !strings.HasPrefix(raw, "/") {
+		return "", errors.New("billing return must be a site path or absolute URL")
+	}
+	if dest.IsAbs() && (dest.Scheme != base.Scheme || !strings.EqualFold(dest.Host, base.Host)) {
+		return "", errors.New("billing return must stay on the public site")
+	}
+	return base.ResolveReference(dest).String(), nil
 }
 
 func (h *ConnectHandler) CreateCheckoutSession(ctx context.Context, request *connect.Request[lpbsv1.CreateCheckoutSessionRequest]) (*connect.Response[lpbsv1.CreateCheckoutSessionResponse], error) {
@@ -83,9 +92,16 @@ func (h *ConnectHandler) CreateCheckoutSession(ctx context.Context, request *con
 	if priceID == "" {
 		return nil, invalidArgument("price_id is required")
 	}
+	if input.GetAmountCents() < 0 {
+		return nil, invalidArgument("amount_cents must not be negative")
+	}
+	item := commerce.CheckoutItem{PriceID: priceID, AmountCents: input.GetAmountCents()}
 	email := strings.TrimSpace(input.GetCustomerEmail())
-	if input.GetSessionKind() == lpbsv1.SessionKind_SESSION_KIND_CREDITS_TOPUP && email == "" {
-		return nil, invalidArgument("customer_email is required for credit purchases")
+	businessAccountID := strings.TrimSpace(input.GetBusinessAccountId())
+	// A selected business account supplies the authoritative billing email
+	// below; only an account-less credit purchase must name its buyer.
+	if input.GetSessionKind() == lpbsv1.SessionKind_SESSION_KIND_CREDITS_TOPUP && email == "" && businessAccountID == "" {
+		return nil, invalidArgument("customer_email is required for credit purchases without a business account")
 	}
 	if email != "" {
 		var err error
@@ -94,7 +110,6 @@ func (h *ConnectHandler) CreateCheckoutSession(ctx context.Context, request *con
 			return nil, invalidArgument("invalid customer_email: %v", err)
 		}
 	}
-	businessAccountID := strings.TrimSpace(input.GetBusinessAccountId())
 	if businessAccountID != "" {
 		if h.deps.UserID == nil || h.deps.UserEmail == nil || h.deps.ResolveBusinessAccount == nil {
 			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authenticated business account required"))
@@ -112,45 +127,23 @@ func (h *ConnectHandler) CreateCheckoutSession(ctx context.Context, request *con
 		// email cannot redirect a purchase to another commercial subject.
 		email = account.BillingEmail
 	}
-	successURL, err := h.deps.NormalizeRedirect(input.GetSuccessUrl())
+	successURL, err := h.billingReturn(input.GetSuccessUrl(), "/thank-you?type=checkout")
 	if err != nil {
 		return nil, invalidArgument("invalid success_url: %v", err)
 	}
-	cancelURL, err := h.deps.NormalizeRedirect(input.GetCancelUrl())
+	cancelURL, err := h.billingReturn(input.GetCancelUrl(), "/checkout")
 	if err != nil {
 		return nil, invalidArgument("invalid cancel_url: %v", err)
 	}
 	var session *lpbsv1.CheckoutSession
+	attribution := commerce.Attribution{VisitorID: input.GetVisitorId(), SessionID: input.GetSessionId(), VariantSlug: input.GetVariantSlug(), LandingPath: input.GetLandingPath(), DeviceClass: input.GetDeviceClass(), UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign()}
 	if businessAccountID != "" {
-		attributed, ok := h.deps.Payments.(AccountScopedPayments)
-		if !ok {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("account-scoped checkout unavailable"))
-		}
-		attribution := commerce.Attribution{VisitorID: input.GetVisitorId(), SessionID: input.GetSessionId(), VariantSlug: input.GetVariantSlug(), LandingPath: input.GetLandingPath(), DeviceClass: input.GetDeviceClass(), UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign()}
-		if contextual, ok := h.deps.Payments.(ContextAccountScopedPayments); ok {
-			session, err = contextual.CreateCheckoutSessionForBusinessAccountWithAttributionContext(ctx, priceID, successURL, cancelURL, email, businessAccountID, attribution)
-		} else {
-			session, err = attributed.CreateCheckoutSessionForBusinessAccountWithAttribution(priceID, successURL, cancelURL, email, businessAccountID, attribution)
-		}
-	} else if attributed, ok := h.deps.Payments.(AttributedPayments); ok {
-		attribution := commerce.Attribution{VisitorID: input.GetVisitorId(), SessionID: input.GetSessionId(), VariantSlug: input.GetVariantSlug(), LandingPath: input.GetLandingPath(), DeviceClass: input.GetDeviceClass(), UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign()}
-		if _, ok := h.deps.Payments.(ContextCheckoutPayments); ok {
-			if contextAttributed, ok := h.deps.Payments.(ContextAttributedPayments); ok {
-				session, err = contextAttributed.CreateCheckoutSessionWithAttributionContext(ctx, priceID, successURL, cancelURL, email, attribution)
-			} else {
-				// Preserve attribution when an older provider only implements the
-				// context-free attributed capability.
-				session, err = attributed.CreateCheckoutSessionWithAttribution(priceID, successURL, cancelURL, email, attribution)
-			}
-		} else {
-			session, err = attributed.CreateCheckoutSessionWithAttribution(priceID, successURL, cancelURL, email, attribution)
-		}
+		session, err = h.deps.Payments.CreateCheckoutSessionForBusinessAccountWithAttributionContext(ctx, item, successURL, cancelURL, email, businessAccountID, attribution)
 	} else {
-		if contextual, ok := h.deps.Payments.(ContextCheckoutPayments); ok {
-			session, err = contextual.CreateCheckoutSessionContext(ctx, priceID, successURL, cancelURL, email)
-		} else {
-			session, err = h.deps.Payments.CreateCheckoutSession(priceID, successURL, cancelURL, email)
-		}
+		session, err = h.deps.Payments.CreateCheckoutSessionWithAttributionContext(ctx, item, successURL, cancelURL, email, attribution)
+	}
+	if errors.Is(err, commerce.ErrInvalidPurchaseAmount) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err != nil {
 		return nil, internal("create checkout session", err)
@@ -163,13 +156,7 @@ func (h *ConnectHandler) VerifySubscription(ctx context.Context, request *connec
 	if identity == "" {
 		return nil, invalidArgument("user_identity is required")
 	}
-	var status *shared.SubscriptionStatus
-	var err error
-	if contextual, ok := h.deps.Payments.(ContextPayments); ok {
-		status, err = contextual.VerifySubscriptionContext(ctx, identity)
-	} else {
-		status, err = h.deps.Payments.VerifySubscription(identity)
-	}
+	status, err := h.deps.Payments.VerifySubscriptionContext(ctx, identity)
 	if err != nil {
 		return nil, internal("verify subscription", err)
 	}
@@ -181,13 +168,7 @@ func (h *ConnectHandler) CancelSubscription(ctx context.Context, request *connec
 	if identity == "" {
 		return nil, invalidArgument("user_identity is required")
 	}
-	var response *lpbsv1.CancelSubscriptionResponse
-	var err error
-	if contextual, ok := h.deps.Payments.(ContextPayments); ok {
-		response, err = contextual.CancelSubscriptionContext(ctx, identity)
-	} else {
-		response, err = h.deps.Payments.CancelSubscription(identity)
-	}
+	response, err := h.deps.Payments.CancelSubscriptionContext(ctx, identity)
 	if err != nil {
 		return nil, internal("cancel subscription", err)
 	}
@@ -199,53 +180,44 @@ func (h *ConnectHandler) GetBillingPortal(ctx context.Context, request *connect.
 	if user == "" {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
 	}
-	returnURL, err := h.deps.ValidateOptionalURL(request.Msg.GetReturnUrl())
+	returnURL, err := h.billingReturn(request.Msg.GetReturnUrl(), "")
 	if err != nil {
 		return nil, invalidArgument("invalid return URL: %v", err)
 	}
-	var response *lpbsv1.BillingPortalResponse
-	if h.deps.ResolveBusinessAccount != nil {
-		if h.deps.UserID == nil {
-			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
-		}
-		userID := strings.TrimSpace(h.deps.UserID(ctx))
-		if userID == "" {
-			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
-		}
-		account, resolveErr := h.deps.ResolveBusinessAccount(ctx, userID, user, "")
-		if resolveErr != nil || account.ID == "" || account.BillingEmail == "" {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("personal account is unavailable"))
-		}
-		payments, ok := h.deps.Payments.(interface {
-			CreateBillingPortalSessionForBusinessAccount(context.Context, string, string, string) (*lpbsv1.BillingPortalResponse, error)
-		})
-		if !ok {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("account-scoped billing portal unavailable"))
-		}
-		response, err = payments.CreateBillingPortalSessionForBusinessAccount(ctx, account.BillingEmail, account.ID, returnURL)
-	} else {
-		response, err = h.deps.Payments.CreateBillingPortalSession(ctx, user, returnURL)
+	if h.deps.UserID == nil || h.deps.ResolveBusinessAccount == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("account-scoped billing portal unavailable"))
 	}
+	userID := strings.TrimSpace(h.deps.UserID(ctx))
+	if userID == "" {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+	}
+	account, err := h.deps.ResolveBusinessAccount(ctx, userID, user, "")
+	if err != nil || account.ID == "" || account.BillingEmail == "" {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("personal account is unavailable"))
+	}
+	response, err := h.deps.Payments.CreateBillingPortalSessionForBusinessAccount(ctx, account.BillingEmail, account.ID, returnURL)
 	if err != nil {
 		return nil, internal("create billing portal", err)
 	}
 	return connect.NewResponse(response), nil
 }
 
-// RegisterConnectRoutes mounts each generated procedure independently so its
-// authorization matches the pre-existing operation, rather than applying one
-// blanket policy to a mixed public/authenticated service.
+// Only checkout supports anonymous access. Arbitrary Stripe lookups and
+// cancellation require administrator verification. Customers read their own
+// plan through AccountService, which resolves membership on the server.
 func RegisterConnectRoutes(router *mux.Router, deps ConnectDependencies, requireUserAuth, requireAdmin func(http.HandlerFunc) http.HandlerFunc) {
 	_, service := lpbsconnect.NewLandingPagePaymentsServiceHandler(NewConnectHandler(deps))
-	mount := func(path string, middleware func(http.HandlerFunc) http.HandlerFunc) {
-		handler := http.HandlerFunc(service.ServeHTTP)
-		if middleware != nil {
-			handler = middleware(handler)
-		}
-		router.Handle(path, handler).Methods(http.MethodPost)
+	checkout := http.HandlerFunc(service.ServeHTTP)
+	if deps.OptionalUserAuth != nil {
+		checkout = deps.OptionalUserAuth(checkout)
 	}
-	mount(lpbsconnect.LandingPagePaymentsServiceCreateCheckoutSessionProcedure, deps.OptionalUserAuth)
-	mount(lpbsconnect.LandingPagePaymentsServiceVerifySubscriptionProcedure, nil)
+	router.Handle(lpbsconnect.LandingPagePaymentsServiceCreateCheckoutSessionProcedure, checkout).Methods(http.MethodPost)
+	mount := func(path string, authorize func(http.HandlerFunc) http.HandlerFunc) {
+		if authorize != nil {
+			router.Handle(path, authorize(service.ServeHTTP)).Methods(http.MethodPost)
+		}
+	}
+	mount(lpbsconnect.LandingPagePaymentsServiceVerifySubscriptionProcedure, requireAdmin)
 	mount(lpbsconnect.LandingPagePaymentsServiceCancelSubscriptionProcedure, requireAdmin)
 	billingAuth := requireUserAuth
 	if deps.RequireRecentAuth != nil {

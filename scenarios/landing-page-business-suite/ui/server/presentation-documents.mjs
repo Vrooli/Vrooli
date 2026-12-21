@@ -10,6 +10,12 @@ const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const detailRoute = /^\/apps\/[a-z0-9][a-z0-9-]*$/;
 const downloadRoute = /^\/apps\/[a-z0-9][a-z0-9-]*\/download$/;
 const sitePages = new Map([['/contact', 'Contact'], ['/privacy', 'Privacy Policy'], ['/terms', 'Terms and Conditions']]);
+// Serve these complete HTML documents unchanged, including their relative
+// links. Their only runtime metadata comes from the same branding owner.
+const verificationPages = new Map([
+  ['/services/website-verification/', 'services/website-verification/index.html'],
+  ['/services/website-verification/agents/', 'services/website-verification/agents/index.html'],
+]);
 const serviceOfferRoute = '/services/company-market-scan';
 const privateRoute = /^\/(?:admin(?:\/|$)|login$|auth(?:\/|$)|account(?:\/|$)|checkout$|service-checkout$|feedback$)/;
 const field = (value, camel, snake) => value?.[camel] ?? value?.[snake];
@@ -166,6 +172,14 @@ export function createPresentationDocuments({ apiBase, readIndex, fetchImplement
     const url = new URL(req.originalUrl || req.url, 'http://document.invalid');
     const path = url.pathname;
     const routing = routingHeaders(req);
+    if (path.startsWith('/services/website-verification/sample/')) {
+      res.setHeader('X-Robots-Tag', 'noindex');
+      return next();
+    }
+    if (verificationPages.has(path + '/') || (path.endsWith('/index.html') && verificationPages.has(path.slice(0, -10)))) {
+      res.setHeader('Location', (path.endsWith('/index.html') ? './' : path + '/') + url.search);
+      return res.status(308).type('text/plain').send('Use the canonical page route');
+    }
     if (path === '/index.html') {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Location', './' + url.search);
@@ -220,12 +234,28 @@ export function createPresentationDocuments({ apiBase, readIndex, fetchImplement
         status = error.status === 404 ? 404 : 503;
         head = { title: status === 404 ? 'Page not found' : 'Page temporarily unavailable', description: '', locale: 'en', noindex: true };
       }
-    } else if (sitePages.has(path)) {
+    } else if (sitePages.has(path) || verificationPages.has(path)) {
       let base = '';
       try {
         const result = await publicRPC(apiBase, BRANDING, {}, fetchImplementation, routing);
         base = canonicalBase(field(result.branding, 'canonicalBaseUrl', 'canonical_base_url'));
       } catch { /* Keep legal pages accessible when Branding is unavailable. */ }
+      if (verificationPages.has(path)) {
+        if (!base || request.variant || routing['x-vrooli-test-mode'] === '1') {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
+        try {
+          let html = await readIndex(verificationPages.get(path));
+          if (base) {
+            const canonical = escapeHtml(base + path);
+            html = html.replace('</head>', () => `<link rel="canonical" href="${canonical}"><meta property="og:url" content="${canonical}"></head>`);
+          }
+          return res.status(200).type('html').send(html);
+        } catch {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+          return res.status(503).type('text/plain').send('Page temporarily unavailable');
+        }
+      }
       head = { title: sitePages.get(path), description: '', locale: 'en', canonical: base ? base + path : '', canonicalBaseUrl: base, noindex: false };
     } else if (!privateRoute.test(path)) {
       status = 404; head.title = 'Page not found';

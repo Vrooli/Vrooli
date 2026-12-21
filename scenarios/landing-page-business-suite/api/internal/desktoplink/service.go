@@ -8,12 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
-	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
+
+	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 )
 
 var (
@@ -104,7 +103,7 @@ func (s *Service) StatusForLocal(ctx context.Context, principal, installationID,
 
 func validAuthorizationRequest(req AuthorizationRequest) bool {
 	resource := strings.TrimSpace(req.Resource)
-	if !identifierPattern.MatchString(strings.TrimSpace(req.LPBSUserID)) || !identifierPattern.MatchString(strings.TrimSpace(req.BusinessAccountID)) || !identifierPattern.MatchString(strings.TrimSpace(req.InstallationID)) || !identifierPattern.MatchString(resource) || !validResourceAudience(resource, req.Audience) || !validPKCEChallenge(req.CodeChallenge) || !validLoopbackRedirect(req.RedirectURI) || len(req.Scopes) == 0 || len(req.Scopes) > 32 {
+	if !identifierPattern.MatchString(strings.TrimSpace(req.LPBSUserID)) || !identifierPattern.MatchString(strings.TrimSpace(req.BusinessAccountID)) || !identifierPattern.MatchString(strings.TrimSpace(req.InstallationID)) || !identifierPattern.MatchString(resource) || !validResourceAudience(resource, req.Audience) || !credentialclient.ValidS256Challenge(req.CodeChallenge) || credentialclient.ValidateLoopbackRedirect(req.RedirectURI) != nil || len(req.Scopes) == 0 || len(req.Scopes) > 32 {
 		return false
 	}
 	seen := make(map[string]struct{}, len(req.Scopes))
@@ -125,31 +124,6 @@ func validResourceAudience(resource, audience string) bool {
 	resource = strings.TrimSpace(resource)
 	audience = strings.TrimSpace(audience)
 	return identifierPattern.MatchString(resource) && audience == "scenario:"+resource
-}
-
-func validPKCEChallenge(value string) bool {
-	if len(value) < 43 || len(value) > 128 {
-		return false
-	}
-	for _, char := range value {
-		if !(char >= 'A' && char <= 'Z' || char >= 'a' && char <= 'z' || char >= '0' && char <= '9' || strings.ContainsRune("-._~", char)) {
-			return false
-		}
-	}
-	return true
-}
-
-func validLoopbackRedirect(raw string) bool {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Scheme != "http" || parsed.User != nil || parsed.Path == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return false
-	}
-	ip := net.ParseIP(parsed.Hostname())
-	if ip == nil || !ip.IsLoopback() {
-		return false
-	}
-	port, err := strconv.Atoi(parsed.Port())
-	return err == nil && port > 0 && port < 65536 && parsed.Hostname() != "0.0.0.0"
 }
 
 func randomSecret() (string, error) {

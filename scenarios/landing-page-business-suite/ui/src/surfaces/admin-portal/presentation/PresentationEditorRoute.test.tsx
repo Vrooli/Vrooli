@@ -305,6 +305,6 @@ describe('authenticated presentation editor', () => {
   it('shows configured application copy without hardcoded public product names', async () => {
     mount(); const text = (await source()).value;
     expect(text).toContain('Configured private app');
-    expect(document.body).not.toHaveTextContent(/Aquila|Graphics Studio|Browser Automation Studio/);
+    expect(document.body).not.toHaveTextContent(/Aquila|Graphics Studio|Device Control/);
   });
 });

@@ -526,6 +526,7 @@ func (s *LimitsService) GetAppLimits(ctx context.Context, appBundleKey string) (
 			limit.AppBundleKey = &appKey.String
 		}
 
+		presentLimit(&limit)
 		result[limit.TierID] = append(result[limit.TierID], limit)
 	}
 

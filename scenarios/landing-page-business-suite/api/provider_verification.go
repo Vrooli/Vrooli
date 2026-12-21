@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -168,53 +167,19 @@ func (s *Server) dispatchProviderAlert(ctx context.Context, transport *opsalert.
 	if s.routedDB == nil {
 		return nil
 	}
-	alerts := commerce.ProviderCredentialAlert{DB: s.routedDB}
+	alerts := commerce.OperatorAlerts{DB: s.routedDB}
 	alertType := "provider_credential_unusable:" + result.Provider
 	window := time.Now().UTC().Truncate(providerAlertWindow)
-	body, err := json.Marshal(map[string]any{
-		"type":     alertType,
-		"scenario": "landing-page-business-suite",
-		"details": map[string]any{
-			"provider":   result.Provider,
-			"capability": result.Capability,
-			"detail":     result.Detail,
-			"checked_at": result.CheckedAt,
-		},
+	url, enabled, err := alerts.Webhook(ctx)
+	if err != nil {
+		return err
+	}
+	if !enabled {
+		url = ""
+	}
+	return alerts.Dispatch(ctx, transport, url, window, alertType, map[string]any{
+		"provider": result.Provider, "capability": result.Capability, "checked_at": result.CheckedAt,
 	})
-	if err != nil {
-		return err
-	}
-	inserted, err := alerts.Record(ctx, alertType, window, body)
-	if err != nil {
-		return err
-	}
-	if !inserted {
-		// Already alerted in this window.
-		return nil
-	}
-	url, enabled := s.operatorAlertWebhook(ctx)
-	if !enabled || url == "" {
-		_ = alerts.SetDispatchStatus(context.WithoutCancel(ctx), alertType, window, "skipped", "no operator webhook is configured")
-		return nil
-	}
-	if transport == nil {
-		transport = opsalert.New()
-	}
-	if sendErr := transport.Send(ctx, url, body); sendErr != nil {
-		_ = alerts.SetDispatchStatus(context.WithoutCancel(ctx), alertType, window, "failed", sendErr.Error())
-		return sendErr
-	}
-	_ = alerts.SetDispatchStatus(context.WithoutCancel(ctx), alertType, window, "sent", nil)
-	return nil
-}
-
-// operatorAlertWebhook reads the operator's alert destination.
-func (s *Server) operatorAlertWebhook(ctx context.Context) (string, bool) {
-	if s.routedDB == nil {
-		return "", false
-	}
-	url, enabled := (commerce.ProviderCredentialAlert{DB: s.routedDB}).Webhook(ctx)
-	return strings.TrimSpace(url), enabled
 }
 
 // startProviderVerification runs the periodic verification loop and returns a

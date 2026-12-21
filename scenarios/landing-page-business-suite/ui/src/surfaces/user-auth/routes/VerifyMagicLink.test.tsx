@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { UserAuthProvider } from '../../../app/providers/UserAuthProvider';
 import { useUserAuth } from '../../../app/providers/useUserAuth';
 import { renderWithProviders } from '@vrooli/api-base/testing';
@@ -28,7 +28,6 @@ const issueDesktopLink = vi.mocked(api.issueDesktopLink);
 const listBusinessAccounts = vi.mocked(api.listBusinessAccounts);
 
 const signedIn: api.SignInResult = {
-  access_token: 'access-token', refresh_token: 'refresh-token', expires_at: '2030-01-01T00:00:00Z', token_type: 'Bearer',
   user: { id: 'user-1', email: 'buyer@example.com', email_verified: true },
 };
 
@@ -45,7 +44,7 @@ function SessionWitness() {
 }
 
 function renderVerify(token = 'valid-token', redirectTo = vi.fn()) {
-  renderWithProviders(<MemoryRouter initialEntries={[`/auth/verify?token=${token}`]}><UserAuthProvider><VerifyMagicLink redirectTo={redirectTo} /><SessionWitness /></UserAuthProvider></MemoryRouter>);
+  renderWithProviders(<UserAuthProvider><VerifyMagicLink redirectTo={redirectTo} /><SessionWitness /></UserAuthProvider>, { route: `/auth/verify?token=${token}` });
   return redirectTo;
 }
 
@@ -54,6 +53,30 @@ describe('VerifyMagicLink', () => {
     vi.clearAllMocks();
     localStorage.clear();
     getUserMe.mockResolvedValue({ user: signedIn.user });
+  });
+
+  it.each(['#token=fragment-proof', '?token=legacy-proof'])('cleans the link before preview and waits for confirmation (%s)', async suffix => {
+    const route = '/auth/verify' + suffix;
+    const original = window.location.href;
+    window.history.replaceState(null, '', route);
+    try {
+      previewSignIn.mockImplementationOnce(async () => {
+        expect(window.location.search + window.location.hash).toBe('');
+        return browserPreview;
+      });
+      renderWithProviders(<UserAuthProvider><VerifyMagicLink /></UserAuthProvider>, { route });
+      await screen.findByTestId('confirm-sign-in');
+      expect(previewSignIn).toHaveBeenCalledWith(suffix.slice(7), expect.any(String));
+      expect(verifyMagicLink).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, '', original);
+    }
+  });
+
+  it('rejects conflicting proofs without previewing either one', async () => {
+    renderVerify('first#token=second');
+    await screen.findByTestId('verify-error');
+    expect(previewSignIn).not.toHaveBeenCalled();
   });
 
   it('rejects an absent token before any network access', async () => {
@@ -140,13 +163,11 @@ describe('VerifyMagicLink', () => {
   it.each(['/account/security', 'https://other.example/'])('honors a safe magic-link destination and rejects an external one: %s', async (next) => {
     previewSignIn.mockResolvedValue(browserPreview);
     verifyMagicLink.mockResolvedValue(signedIn);
-    renderWithProviders(<MemoryRouter initialEntries={[`/auth/verify?token=valid-token&next=${encodeURIComponent(next)}`]}>
-      <UserAuthProvider><Routes>
+    renderWithProviders(<UserAuthProvider><Routes>
         <Route path="/auth/verify" element={<VerifyMagicLink />} />
         <Route path="/account/security" element={<h1>Requested security</h1>} />
         <Route path="/account" element={<h1>Default account</h1>} />
-      </Routes></UserAuthProvider>
-    </MemoryRouter>);
+      </Routes></UserAuthProvider>, { route: `/auth/verify?token=valid-token&next=${encodeURIComponent(next)}` });
     fireEvent.click(await screen.findByTestId('confirm-sign-in'));
     expect(await screen.findByRole('heading', { name: next.startsWith('/') ? 'Requested security' : 'Default account' }, { timeout: 2500 })).toBeInTheDocument();
     expect(verifyMagicLink).toHaveBeenCalledTimes(1);
@@ -227,13 +248,11 @@ describe('VerifyMagicLink', () => {
     previewSignIn.mockResolvedValue(browserPreview);
     let resolveProof!: (value: api.SignInResult) => void;
     verifyMagicLink.mockReturnValueOnce(new Promise((resolve) => { resolveProof = resolve; }));
-    renderWithProviders(<MemoryRouter initialEntries={['/auth/verify?token=valid-token&next=%2Faccount%2Fsecurity']}>
-      <UserAuthProvider><Routes>
+    renderWithProviders(<UserAuthProvider><Routes>
         <Route path="/auth/verify" element={<VerifyMagicLink />} />
         <Route path="/auth/login" element={<h1>Chosen email sign-in</h1>} />
         <Route path="/account/security" element={<h1>Unwanted delayed destination</h1>} />
-      </Routes></UserAuthProvider>
-    </MemoryRouter>);
+      </Routes></UserAuthProvider>, { route: '/auth/verify?token=valid-token&next=%2Faccount%2Fsecurity' });
     fireEvent.click(await screen.findByTestId('confirm-sign-in'));
     fireEvent.click(screen.getByRole('link', { name: 'Use a different email' }));
     await act(async () => { resolveProof(signedIn); await Promise.resolve(); });

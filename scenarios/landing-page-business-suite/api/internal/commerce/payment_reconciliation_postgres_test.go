@@ -2,41 +2,15 @@ package commerce
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"testing"
 	"time"
-
-	_ "github.com/lib/pq"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
 func TestPaymentReconciliationPostgresLeaseAndCursorSurviveStoreReopen(t *testing.T) {
 	ctx := context.Background()
-	container, err := postgres.Run(ctx, "postgres:16-alpine", postgres.WithDatabase("lpbs_reconcile_test"), postgres.WithUsername("lpbs"), postgres.WithPassword("test-only"))
-	if err != nil {
-		t.Fatalf("start isolated PostgreSQL test fixture: %v", err)
-	}
-	t.Cleanup(func() { _ = container.Terminate(context.Background()) })
-	connection, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("postgres", connection)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		if err := db.PingContext(ctx); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("isolated PostgreSQL fixture did not accept connections")
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	open := reconciliationFixture(t, "lpbs_reconcile_test")
+	db := open()
 	if _, err := db.Exec(FinancialSchema()); err != nil {
 		t.Fatalf("apply isolated in-memory test schema: %v", err)
 	}

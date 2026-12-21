@@ -15,6 +15,7 @@ type CredentialStore interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
 }
 
 type CredentialRecord struct {
@@ -26,7 +27,44 @@ type CredentialRecord struct {
 	Credential  webauthn.Credential
 }
 
-type Credentials struct{ DB CredentialStore }
+type Change struct {
+	ID, Recipient string
+	Removed       bool
+}
+
+type Credentials struct{ CredentialRepository }
+
+type CredentialRepository struct {
+	DB          CredentialStore
+	Enqueue     func(context.Context, *sql.Tx, Change) error
+	AfterCommit func(context.Context, Change)
+}
+
+// Read the current address from the same database snapshot as the change.
+// Network delivery must never run inside this transaction.
+func (r *CredentialRepository) change(ctx context.Context, removed bool, query string, args ...any) (string, error) {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	change := Change{Removed: removed}
+	if err := tx.QueryRowContext(ctx, query, args...).Scan(&change.ID, &change.Recipient); err != nil {
+		return "", err
+	}
+	if r.Enqueue != nil {
+		if err := r.Enqueue(ctx, tx, change); err != nil {
+			return "", fmt.Errorf("queue passkey notice: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	if r.AfterCommit != nil {
+		r.AfterCommit(ctx, change)
+	}
+	return change.ID, nil
+}
 
 func (r *Credentials) UserForCredential(ctx context.Context, credentialID []byte) (string, error) {
 	var userID string
@@ -47,6 +85,7 @@ func (r *Credentials) List(ctx context.Context, userID string) ([]CredentialReco
 		if err := rows.Scan(&record.ID, &record.Nickname, &record.CreatedAt, &record.LastUsedAt, &record.BackupState, &credentialID, &publicKey, &record.Credential.Authenticator.SignCount); err != nil {
 			return nil, err
 		}
+		restoreBackupFlags(&record.Credential, record.BackupState)
 		record.Credential.ID, record.Credential.PublicKey = credentialID, publicKey
 		result = append(result, record)
 	}
@@ -60,13 +99,11 @@ func (r *Credentials) Save(ctx context.Context, userID, rpID, nickname string, c
 	if len([]rune(nickname)) > 64 {
 		return "", fmt.Errorf("passkey nickname must be 1-64 characters")
 	}
-	id := uuid.NewString()
-	_, err := r.DB.ExecContext(ctx, `INSERT INTO user_passkeys (id, user_id, credential_id, public_key, sign_count, rp_id, nickname) VALUES ($1, $2, $3, $4, $5, $6, $7)`, id, userID, credential.ID, credential.PublicKey, credential.Authenticator.SignCount, rpID, nickname)
-	return id, err
+	return r.change(ctx, false, `INSERT INTO user_passkeys (id, user_id, credential_id, public_key, sign_count, rp_id, nickname, backup_state) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, (SELECT email FROM users WHERE id = $2)`, uuid.NewString(), userID, credential.ID, credential.PublicKey, credential.Authenticator.SignCount, rpID, nickname, backupState(credential.Flags))
 }
 
 func (r *Credentials) RecordUse(ctx context.Context, credential webauthn.Credential) error {
-	result, err := r.DB.ExecContext(ctx, `UPDATE user_passkeys SET sign_count = $1, last_used_at = NOW() WHERE credential_id = $2 AND revoked_at IS NULL`, credential.Authenticator.SignCount, credential.ID)
+	result, err := r.DB.ExecContext(ctx, `UPDATE user_passkeys SET sign_count = $1, backup_state = $3, last_used_at = NOW() WHERE credential_id = $2 AND revoked_at IS NULL`, credential.Authenticator.SignCount, credential.ID, backupState(credential.Flags))
 	if err != nil {
 		return err
 	}
@@ -93,13 +130,23 @@ func (r *Credentials) Rename(ctx context.Context, userID, id, nickname string) e
 }
 
 func (r *Credentials) Revoke(ctx context.Context, userID, id string) error {
-	result, err := r.DB.ExecContext(ctx, `UPDATE user_passkeys SET revoked_at = NOW() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`, id, userID)
-	if err != nil {
-		return err
+	_, err := r.change(ctx, true, `UPDATE user_passkeys SET revoked_at = NOW() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING id, (SELECT email FROM users WHERE id = $2)`, id, userID)
+	return err
+}
+
+// Backup eligibility is fixed at registration. Backup state may change on
+// each verified assertion. Older rows have no recorded eligibility.
+func backupState(flags webauthn.CredentialFlags) string {
+	if !flags.BackupEligible {
+		return "device_bound"
 	}
-	count, _ := result.RowsAffected()
-	if count != 1 {
-		return sql.ErrNoRows
+	if flags.BackupState {
+		return "backed_up"
 	}
-	return nil
+	return "eligible"
+}
+
+func restoreBackupFlags(credential *webauthn.Credential, state sql.NullString) {
+	credential.Flags.BackupEligible = state.Valid && (state.String == "eligible" || state.String == "backed_up")
+	credential.Flags.BackupState = state.Valid && state.String == "backed_up"
 }

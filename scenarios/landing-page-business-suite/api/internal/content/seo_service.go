@@ -251,7 +251,7 @@ func (s *SEOService) sitemapPaths(ctx context.Context) ([]string, error) {
 
 // SitePagePaths are the indexable site-owned pages every deployment serves
 // alongside its published presentation routes.
-var SitePagePaths = []string{"/contact", "/privacy", "/terms"}
+var SitePagePaths = []string{"/contact", "/privacy", "/terms", "/services/website-verification/", "/services/website-verification/agents/"}
 
 func trustedCanonicalBaseURL(branding SEOBranding) (string, error) {
 	if branding.CanonicalBaseURL == nil {
@@ -327,6 +327,10 @@ func safePublicPath(path string) (string, bool) {
 		if clean == blocked || strings.HasPrefix(clean, blocked+"/") {
 			return "", false
 		}
+	}
+	// The verification documents are directories with relative proof links.
+	if slices.Contains(SitePagePaths, clean+"/") {
+		return clean + "/", true
 	}
 	return clean, clean != ""
 }

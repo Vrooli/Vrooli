@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"crypto/x509"
-	"encoding/json"
+
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -20,16 +20,23 @@ import (
 // Receipt payloads never provide certificates, OAuth credentials, or identity
 // bindings.
 func newReceiptValidators(auth *administration.UserAuthService, plans *commerce.PlanService) commerce.ReceiptValidators {
+	live := isProductionEnvironment()
+	offer := func(key commerce.StoreProduct) (commerce.StoreOffer, error) {
+		if key.Sandbox == live {
+			return commerce.StoreOffer{}, commerce.ErrReceiptInvalid
+		}
+		return plans.ResolveStoreOffer(key)
+	}
 	return commerce.ReceiptValidators{
 		"apple": commerce.AppleSignedTransactionValidator{
 			RootCertificate:  loadAppleRootCertificate(),
 			ExpectedBundleID: strings.TrimSpace(resolveConfig("APPLE_BUNDLE_ID")),
-			ProductPlans:     loadAppleProductPlans(plans),
+			Offer:            offer,
 			ResolveIdentity:  resolveStoreIdentity(auth),
 		},
 		"google": commerce.GooglePlayDeveloperValidator{
 			PackageName:     strings.TrimSpace(resolveConfig("GOOGLE_PLAY_PACKAGE_NAME")),
-			ProductID:       strings.TrimSpace(resolveConfig("GOOGLE_PLAY_PRODUCT_ID")),
+			Offer:           offer,
 			OAuthToken:      resolveGoogleOAuthToken,
 			ResolveIdentity: resolveStoreIdentity(auth),
 		},
@@ -50,37 +57,6 @@ func loadAppleRootCertificate() *x509.Certificate {
 		return nil
 	}
 	return certificate
-}
-
-func loadAppleProductPlans(plans *commerce.PlanService) map[string]string {
-	result := make(map[string]string)
-	if raw := strings.TrimSpace(resolveConfig("APPLE_PRODUCT_PLANS")); raw != "" {
-		if err := json.Unmarshal([]byte(raw), &result); err == nil {
-			return result
-		}
-	}
-	// A plan catalog may carry the external store product in metadata. Read it
-	// only at startup; the receipt validator remains independent of pricing
-	// persistence after construction.
-	if plans == nil {
-		return result
-	}
-	overview, err := plans.GetPricingOverview()
-	if err != nil || overview == nil {
-		return result
-	}
-	plansToInspect := append(append([]*commerce.PlanOption{}, overview.Monthly...), overview.Yearly...)
-	for _, plan := range plansToInspect {
-		if plan == nil || plan.Metadata == nil {
-			continue
-		}
-		value, ok := plan.Metadata["apple_product_id"]
-		if !ok || value == nil || strings.TrimSpace(value.GetStringValue()) == "" {
-			continue
-		}
-		result[value.GetStringValue()] = plan.PlanTier
-	}
-	return result
 }
 
 func resolveGoogleOAuthToken(ctx context.Context) (string, error) {

@@ -25,10 +25,7 @@ type StripeWebhookService struct {
 	planService                *PlanService
 	getConfig                  func() StripeWebhookConfig
 	normalizeEmailFn           func(string) string
-	loadCheckoutSession        func(string) (*CheckoutSessionRecord, error)
-	loadCheckoutSessionContext func(context.Context, string) (*CheckoutSessionRecord, error)
-	extractAmount              func(map[string]interface{}, *CheckoutSessionRecord) int64
-	handleCreditTopupContext   func(context.Context, string, int64, *PlanOption, string, map[string]interface{}) error
+	handleCreditTopupTx        func(context.Context, *sql.Tx, string, int64, *PlanOption, string, map[string]interface{}) error
 	refreshSubscription        func(string, string) (*shared.SubscriptionStatus, error)
 	refreshSubscriptionContext func(context.Context, string, string) (*shared.SubscriptionStatus, error)
 	persistSubscription        func(string, *StripeSubscription) (*shared.SubscriptionStatus, error)
@@ -72,10 +69,7 @@ type StripeWebhookOptions struct {
 	PlanService                *PlanService
 	Config                     func() StripeWebhookConfig
 	NormalizeEmail             func(string) string
-	LoadCheckoutSession        func(string) (*CheckoutSessionRecord, error)
-	LoadCheckoutSessionContext func(context.Context, string) (*CheckoutSessionRecord, error)
-	ExtractAmount              func(map[string]interface{}, *CheckoutSessionRecord) int64
-	HandleCreditTopupContext   func(context.Context, string, int64, *PlanOption, string, map[string]interface{}) error
+	HandleCreditTopupTx        func(context.Context, *sql.Tx, string, int64, *PlanOption, string, map[string]interface{}) error
 	RefreshSubscription        func(string, string) (*shared.SubscriptionStatus, error)
 	RefreshSubscriptionContext func(context.Context, string, string) (*shared.SubscriptionStatus, error)
 	PersistSubscription        func(string, *StripeSubscription) (*shared.SubscriptionStatus, error)
@@ -91,32 +85,14 @@ type StripeWebhookOptions struct {
 func NewStripeWebhookService(options StripeWebhookOptions) *StripeWebhookService {
 	return &StripeWebhookService{
 		db: options.DB, provider: options.Provider, planService: options.PlanService, getConfig: options.Config,
-		normalizeEmailFn: options.NormalizeEmail, loadCheckoutSession: options.LoadCheckoutSession, loadCheckoutSessionContext: options.LoadCheckoutSessionContext,
-		extractAmount: options.ExtractAmount, handleCreditTopupContext: options.HandleCreditTopupContext,
+		normalizeEmailFn:    options.NormalizeEmail,
+		handleCreditTopupTx: options.HandleCreditTopupTx,
 		refreshSubscription: options.RefreshSubscription, refreshSubscriptionContext: options.RefreshSubscriptionContext,
 		persistSubscription: options.PersistSubscription, persistSubscriptionContext: options.PersistSubscriptionContext,
 		checkIntroEligibility: options.CheckIntroEligibility, markIntroUsed: options.MarkIntroUsed,
 		extractIntroCoupon: options.ExtractIntroCoupon, logIntroAnomaly: options.LogIntroAnomaly,
 		logf: options.Log, logErrorf: options.LogError,
 	}
-}
-
-func withTransaction(ctx context.Context, db StripeStore, fn func(*sql.Tx) error) (err error) {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if err != nil {
-			_ = tx.Rollback()
-		}
-	}()
-	if err = fn(tx); err != nil {
-		_ = tx.Rollback()
-		return err
-	}
-	err = tx.Commit()
-	return err
 }
 
 // copyTrafficAttribution copies the first-touch tuple from the originating
@@ -244,16 +220,24 @@ func (s *StripeWebhookService) VerifyWebhookSignature(payload []byte, signature 
 		return false
 	}
 
-	var timestamp, sig string
+	var timestamp string
+	var signatures []string
 	for _, part := range parts {
+		part = strings.TrimSpace(part)
 		if strings.HasPrefix(part, "t=") {
+			if timestamp != "" {
+				return false
+			}
 			timestamp = strings.TrimPrefix(part, "t=")
+			if timestamp == "" {
+				return false
+			}
 		} else if strings.HasPrefix(part, "v1=") {
-			sig = strings.TrimPrefix(part, "v1=")
+			signatures = append(signatures, strings.TrimPrefix(part, "v1="))
 		}
 	}
 
-	if timestamp == "" || sig == "" {
+	if timestamp == "" || len(signatures) == 0 {
 		return false
 	}
 
@@ -284,15 +268,22 @@ func (s *StripeWebhookService) VerifyWebhookSignature(payload []byte, signature 
 	// Construct signed payload: timestamp.payload
 	signedPayload := timestamp + "." + string(payload)
 
-	for _, secret := range []string{cfg.WebhookSecret, cfg.AdditionalWebhookSecret} {
+	for index, secret := range []string{cfg.WebhookSecret, cfg.AdditionalWebhookSecret} {
 		if secret == "" {
 			continue
 		}
 		mac := hmac.New(sha256.New, []byte(secret))
 		mac.Write([]byte(signedPayload))
 		expectedSig := hex.EncodeToString(mac.Sum(nil))
-		if hmac.Equal([]byte(sig), []byte(expectedSig)) {
-			return true
+		for _, sig := range signatures {
+			if hmac.Equal([]byte(sig), []byte(expectedSig)) {
+				if index == 0 {
+					return true
+				}
+				// Only the temporary test listener supplies the second secret.
+				var event stripeEventEnvelope
+				return json.Unmarshal(payload, &event) == nil && event.LiveMode != nil && !*event.LiveMode
+			}
 		}
 	}
 	return false
@@ -327,12 +318,11 @@ func (s *StripeWebhookService) ApplyReconciliationEvent(ctx context.Context, exp
 	if ctx == nil || !expected.Cursor.Valid() || expected.Type == "" || expected.ObjectID == "" || len(expected.Payload) == 0 {
 		return "", ErrInvalidReconciliationEvent
 	}
-	var event stripeEventEnvelope
-	if err := json.Unmarshal(expected.Payload, &event); err != nil {
-		return "", fmt.Errorf("decode Stripe reconciliation event: %w", err)
+	event, err := decodeStripeReconciliationEvent(expected.Payload)
+	if err != nil {
+		return "", err
 	}
-	createdAt := time.Unix(event.Created, 0).UTC().Truncate(time.Microsecond)
-	if event.ID != expected.Cursor.EventID || event.Type != expected.Type || event.LiveMode != expected.LiveMode || event.Data.Object.ID != expected.ObjectID || !createdAt.Equal(expected.Cursor.CreatedAt.UTC().Truncate(time.Microsecond)) {
+	if event.Cursor.Compare(expected.Cursor) != 0 || event.Type != expected.Type || event.LiveMode != expected.LiveMode || event.ObjectID != expected.ObjectID {
 		return "", ErrInvalidReconciliationEvent
 	}
 	processed, err := s.processEventPayload(ctx, expected.Payload)
@@ -349,7 +339,7 @@ type stripeEventEnvelope struct {
 	ID       string `json:"id"`
 	Type     string `json:"type"`
 	Created  int64  `json:"created"`
-	LiveMode bool   `json:"livemode"`
+	LiveMode *bool  `json:"livemode"`
 	Data     struct {
 		Object struct {
 			ID string `json:"id"`
@@ -387,7 +377,10 @@ func (s *StripeWebhookService) processEventPayload(ctx context.Context, body []b
 	if !ok {
 		return false, errors.New("missing event object")
 	}
-	eventLiveMode, _ := event["livemode"].(bool)
+	eventLiveMode, hasMode := event["livemode"].(bool)
+	if _, supplied := event["livemode"]; !hasMode && (supplied || obj["payment_status"] != nil) {
+		return false, errors.New("invalid or missing payment event livemode")
+	}
 	link, err := stripeTestOutcomeLink(stripeObjectOutcomeMetadata(eventType, obj), eventLiveMode)
 	if err != nil {
 		return false, err
@@ -422,6 +415,9 @@ func (s *StripeWebhookService) processEventPayload(ctx context.Context, body []b
 		handlerErr = s.handleCustomerUpdated(ctx, obj)
 	case "invoice.paid":
 		handlerErr = s.handleInvoicePaid(ctx, obj)
+		if handlerErr == nil {
+			handlerErr = s.grantInvoiceCredits(ctx, obj, eventLiveMode, hasMode)
+		}
 	case "invoice.payment_failed":
 		handlerErr = s.handleInvoicePaymentFailed(ctx, obj)
 	default:
@@ -454,6 +450,67 @@ func (s *StripeWebhookService) BillingIntervalDuration(interval shared.BillingIn
 	return s.billingIntervalDuration(interval)
 }
 
+// A paid top-up always needs the provider total. For other checkouts,
+// a reported zero (for example a trial) takes precedence over the list price.
+func checkoutAmount(obj map[string]any, session *CheckoutSessionRecord, topup bool) (int64, error) {
+	total, present := obj["amount_total"]
+	if present || topup {
+		return validStripeMinorAmount(total)
+	}
+	if amount, ok := obj["amount"]; ok {
+		return validStripeMinorAmount(amount)
+	}
+	if session.AmountCents.Valid {
+		return session.AmountCents.Int64, nil
+	}
+	return 0, nil
+}
+
+// verifyPaidTopup proves a paid top-up is one the catalog sells: the currency
+// matches, the paid total is an amount the plan accepts, and for a variable
+// top-up the paid total equals the amount the customer chose at checkout as
+// recorded both locally and on the provider session.
+func verifyPaidTopup(obj map[string]any, session *CheckoutSessionRecord, plan *PlanOption, paidCents int64, currency string) error {
+	if currency == "" || !strings.EqualFold(currency, plan.Currency) {
+		return errors.New("paid top-up currency does not match the catalog")
+	}
+	if err := ValidatePlanAmount(plan, paidCents); err != nil {
+		return fmt.Errorf("paid top-up does not match the catalog: %w", err)
+	}
+	if !plan.IsVariableAmount {
+		return nil
+	}
+	recorded, recordedOK := requestedAmount(session.Metadata[requestedAmountMetadataKey])
+	providerMetadata, _ := obj["metadata"].(map[string]any)
+	carried, carriedOK := requestedAmount(providerMetadata[requestedAmountMetadataKey])
+	if !recordedOK || !carriedOK || recorded != paidCents || carried != paidCents {
+		return errors.New("paid top-up does not match the requested amount")
+	}
+	return nil
+}
+
+// requestedAmount reads a whole-cent amount from local JSON metadata (number)
+// or provider metadata (decimal string).
+func requestedAmount(value any) (int64, bool) {
+	switch v := value.(type) {
+	case string:
+		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		return n, err == nil && n > 0
+	case float64:
+		n := int64(v)
+		return n, float64(n) == v && n > 0
+	case int64:
+		return v, v > 0
+	case int:
+		return int64(v), v > 0
+	case json.Number:
+		n, err := v.Int64()
+		return n, err == nil && n > 0
+	default:
+		return 0, false
+	}
+}
+
 func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj map[string]interface{}, stripeEventID string, eventLiveMode bool) error {
 	sessionID, ok := obj["id"].(string)
 	if !ok {
@@ -467,33 +524,7 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
 	// Normalize email for consistency
 	customerEmail = s.normalizeEmail(customerEmail)
 
-	// Link user account to Stripe customer (creates user if not exists)
-	if customerEmail != "" && customerID != "" {
-		if err := NewAccountLinkService(s.db).LinkUserToStripeCustomerContext(ctx, customerEmail, customerID); err != nil {
-			s.logError("link_stripe_customer_failed", map[string]interface{}{
-				"email":       customerEmail,
-				"customer_id": customerID,
-				"error":       err.Error(),
-			})
-			// Continue - don't fail checkout for this
-		} else {
-			s.log("stripe_customer_linked", map[string]interface{}{
-				"level":       "info",
-				"email":       customerEmail,
-				"customer_id": customerID,
-			})
-		}
-	}
-
-	var sessionRec *CheckoutSessionRecord
-	var err error
-	if s.loadCheckoutSessionContext != nil {
-		sessionRec, err = s.loadCheckoutSessionContext(ctx, sessionID)
-	} else if s.loadCheckoutSession != nil {
-		sessionRec, err = s.loadCheckoutSession(sessionID)
-	} else {
-		return errors.New("checkout session loader unavailable")
-	}
+	sessionRec, err := NewStripeRepository(s.db).LoadCheckoutSession(ctx, sessionID)
 	if err != nil {
 		return err
 	}
@@ -520,82 +551,112 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
 		}
 	}
 
-	amountCents := s.extractAmount(obj, sessionRec)
+	topup := plan != nil && plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP
+	supporter := plan != nil && plan.Kind == shared.PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION
+	if sessionRec.SessionType == "credits_topup" && !topup {
+		return errors.New("checkout credit plan unavailable")
+	}
+	// A completion can precede settlement. Leave delayed payments open for
+	// the provider's subsequent payment success event.
+	if obj["payment_status"] == "unpaid" || topup && obj["payment_status"] != "paid" {
+		return nil
+	}
 
-	switch {
-	case plan != nil && plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP:
-		// A completed checkout can still be awaiting delayed payment. Only
-		// Stripe's paid state grants a settled lot; the success event retries
-		// this same stored checkout after settlement.
-		if obj["payment_status"] != "paid" {
-			return nil
+	amountCents, err := checkoutAmount(obj, sessionRec, topup)
+	if err != nil {
+		return err
+	}
+	currency, _ := obj["currency"].(string)
+	// Every checkout has one transactional claim, even when different event
+	// IDs race. The grant and conversion must commit with that claim.
+	var tx *sql.Tx
+	account := strings.TrimSpace(sessionRec.BusinessAccountID.String)
+	if topup {
+		if err := verifyPaidTopup(obj, sessionRec, plan, amountCents, currency); err != nil {
+			return err
 		}
-		metadata := map[string]interface{}{"session_id": sessionID, "livemode": eventLiveMode, "payment_intent_id": stripeReference(obj["payment_intent"]), "paid_amount_minor": amountCents, "paid_currency": plan.Currency}
-		if sessionRec.BusinessAccountID.Valid && strings.TrimSpace(sessionRec.BusinessAccountID.String) != "" {
-			metadata["business_account_id"] = strings.TrimSpace(sessionRec.BusinessAccountID.String)
+		if s.handleCreditTopupTx == nil {
+			return errors.New("credit top-up handler unavailable")
 		}
-		var err error
-		if s.handleCreditTopupContext == nil {
-			err = errors.New("credit top-up handler unavailable")
-		} else {
-			err = s.handleCreditTopupContext(ctx, customerEmail, amountCents, plan, stripeEventID, metadata)
+		if !sessionRec.BusinessAccountID.Valid || account == "" {
+			return ErrBusinessAccountRequired
 		}
+		var finish func()
+		tx, finish, err = beginWalletTransaction(ctx, s.db, account, nil)
 		if err != nil {
 			return err
 		}
-		if _, err := s.db.ExecContext(ctx, `
-			UPDATE checkout_sessions
-			SET status = $1, subscription_id = $2, customer_id = $3, customer_email = $4, completed_at = $5, updated_at = $5
-			WHERE session_id = $6
-		`, "complete", subscriptionID, customerID, customerEmail, time.Now(), sessionID); err != nil {
+		defer finish()
+	} else {
+		tx, err = s.db.BeginTx(ctx, nil)
+		if err != nil {
 			return err
 		}
-		return withTransaction(ctx, s.db, func(tx *sql.Tx) error {
-			return recordConversion(ctx, tx, sessionRec, amountCents, "usd", sessionRec.SessionType, eventLiveMode)
-		})
-	case plan != nil && plan.Kind == shared.PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION:
-		if _, err := s.db.ExecContext(ctx, `
-			UPDATE checkout_sessions
-			SET status = $1, subscription_id = $2, customer_id = $3, customer_email = $4, completed_at = $5, updated_at = $5
-			WHERE session_id = $6
-		`, "complete", subscriptionID, customerID, customerEmail, time.Now(), sessionID); err != nil {
+		defer tx.Rollback()
+	}
+	result, err := tx.ExecContext(ctx, `
+    UPDATE checkout_sessions
+    SET status = $1, subscription_id = $2, customer_id = $3, customer_email = $4, completed_at = $5, updated_at = $5
+    WHERE session_id = $6 AND status <> $1
+      AND business_account_id IS NOT DISTINCT FROM $7
+      AND price_id IS NOT DISTINCT FROM $8
+ `, "complete", subscriptionID, customerID, customerEmail, time.Now(), sessionID, sessionRec.BusinessAccountID, sessionRec.PriceID)
+	if err != nil {
+		return err
+	}
+	claimed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if claimed == 0 {
+		var status string
+		if err := tx.QueryRowContext(ctx, "SELECT status FROM checkout_sessions WHERE session_id=$1", sessionID).Scan(&status); err != nil {
 			return err
 		}
-		s.log("supporter contribution received", map[string]interface{}{
-			"session_id": sessionID,
-			"email":      customerEmail,
-			"amount":     amountCents,
-		})
-		return withTransaction(ctx, s.db, func(tx *sql.Tx) error {
-			return recordConversion(ctx, tx, sessionRec, amountCents, "usd", sessionRec.SessionType, eventLiveMode)
-		})
-	default:
-		// Delayed-payment subscription checkouts can complete before Stripe
-		// collects payment. Keep the checkout open for async_payment_succeeded.
-		if obj["payment_status"] == "unpaid" {
+		if status == "complete" {
 			return nil
 		}
-		return withTransaction(ctx, s.db, func(tx *sql.Tx) error {
-			// Separate Stripe events can describe the same checkout. Claim
-			// completion in the transaction that grants the subscription.
-			result, err := tx.ExecContext(ctx, `
-				UPDATE checkout_sessions
-				SET status = $1, subscription_id = $2, customer_id = $3, customer_email = $4, completed_at = $5, updated_at = $5
-				WHERE session_id = $6 AND status <> $1
-			`, "complete", subscriptionID, customerID, customerEmail, time.Now(), sessionID)
-			if err != nil {
-				return err
-			}
-			claimed, err := result.RowsAffected()
-			if err != nil || claimed == 0 {
-				return err
-			}
-			if err := s.handleSubscriptionCompletion(ctx, tx, subscriptionID, customerID, customerEmail, plan, sessionRec); err != nil {
-				return err
-			}
-			return recordConversion(ctx, tx, sessionRec, amountCents, "usd", sessionRec.SessionType, eventLiveMode)
-		})
+		return errors.New("checkout account or price changed during settlement")
 	}
+	switch {
+	case topup:
+		metadata := map[string]interface{}{"session_id": sessionID, "livemode": eventLiveMode, "payment_intent_id": stripeReference(obj["payment_intent"]), "paid_amount_minor": amountCents, "paid_currency": plan.Currency, "business_account_id": account}
+		if err := s.handleCreditTopupTx(ctx, tx, customerEmail, amountCents, plan, stripeEventID, metadata); err != nil {
+			return err
+		}
+	case !supporter:
+		if err := s.handleSubscriptionCompletion(ctx, tx, subscriptionID, customerID, customerEmail, plan, sessionRec); err != nil {
+			return err
+		}
+	}
+	if currency == "" {
+		currency = "usd"
+	}
+	if err := recordConversion(ctx, tx, sessionRec, amountCents, currency, sessionRec.SessionType, eventLiveMode); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	// Link user account to Stripe customer (creates user if not exists)
+	if customerEmail != "" && customerID != "" {
+		if err := NewAccountLinkService(s.db).LinkUserToStripeCustomerContext(ctx, customerEmail, customerID); err != nil {
+			s.logError("link_stripe_customer_failed", map[string]interface{}{
+				"email":       customerEmail,
+				"customer_id": customerID,
+				"error":       err.Error(),
+			})
+			// Continue - don't fail checkout for this
+		} else {
+			s.log("stripe_customer_linked", map[string]interface{}{
+				"level":       "info",
+				"email":       customerEmail,
+				"customer_id": customerID,
+			})
+		}
+	}
+
+	return nil
 }
 
 func (s *StripeWebhookService) handleSubscriptionCompletion(ctx context.Context, tx *sql.Tx, subscriptionID, customerID, customerEmail string, plan *PlanOption, session *CheckoutSessionRecord) error {
@@ -863,14 +924,12 @@ func (s *StripeWebhookService) extractInvoicePriceID(obj map[string]interface{})
 	if !ok {
 		return ""
 	}
-	price, ok := first["price"].(map[string]interface{})
-	if !ok {
-		return ""
-	}
-	if id, ok := price["id"].(string); ok {
+	if id := stripeReference(first["price"]); id != "" {
 		return id
 	}
-	return ""
+	pricing, _ := first["pricing"].(map[string]any)
+	details, _ := pricing["price_details"].(map[string]any)
+	return stripeReference(details["price"])
 }
 
 func (s *StripeWebhookService) persistInvoiceStatus(subscriptionID, customerID, customerEmail, priceID, status string) error {

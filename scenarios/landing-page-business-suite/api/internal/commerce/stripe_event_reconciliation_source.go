@@ -258,30 +258,19 @@ sendLoop:
 }
 
 func decodeStripeReconciliationEvent(raw []byte) (PaymentReconciliationEvent, error) {
-	var envelope struct {
-		ID      string          `json:"id"`
-		Type    string          `json:"type"`
-		Created int64           `json:"created"`
-		Live    bool            `json:"livemode"`
-		Data    json.RawMessage `json:"data"`
-	}
+	var envelope stripeEventEnvelope
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return PaymentReconciliationEvent{}, fmt.Errorf("decode Stripe event envelope: %w", err)
 	}
-	var data struct {
-		Object struct {
-			ID string `json:"id"`
-		} `json:"object"`
+	if envelope.LiveMode == nil {
+		return PaymentReconciliationEvent{}, ErrInvalidReconciliationEvent
 	}
-	if err := json.Unmarshal(envelope.Data, &data); err != nil {
-		return PaymentReconciliationEvent{}, fmt.Errorf("decode Stripe event object identity: %w", err)
-	}
-	if envelope.ID == "" || envelope.Type == "" || envelope.Created <= 0 || strings.TrimSpace(data.Object.ID) == "" {
+	if envelope.ID == "" || envelope.Type == "" || envelope.Created <= 0 || strings.TrimSpace(envelope.Data.Object.ID) == "" {
 		return PaymentReconciliationEvent{}, errors.New("Stripe event is missing its ID, type, creation time or object ID")
 	}
 	return PaymentReconciliationEvent{
 		Cursor:   PaymentReconciliationCursor{CreatedAt: time.Unix(envelope.Created, 0).UTC(), EventID: envelope.ID},
-		LiveMode: envelope.Live, Type: envelope.Type, ObjectID: data.Object.ID, Payload: append([]byte(nil), raw...),
+		LiveMode: *envelope.LiveMode, Type: envelope.Type, ObjectID: envelope.Data.Object.ID, Payload: append([]byte(nil), raw...),
 	}, nil
 }
 

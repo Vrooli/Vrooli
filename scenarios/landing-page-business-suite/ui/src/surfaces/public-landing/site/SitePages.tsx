@@ -8,27 +8,31 @@ import { Markdown } from './Markdown';
 import { parseMarkdown, slugify } from './markdownParse';
 import { defaultLegalMarkdown, renderLegalTokens, type LegalDocumentKind } from './legalTemplates';
 
-type ThankYouKind = 'message' | 'refund' | 'checkout' | 'waitlist';
+type ThankYouKind = 'message' | 'refund' | 'checkout' | 'waitlist' | 'credits';
 
 export function ThankYouPage() {
   const [params] = useSearchParams();
   const requested = params.get('type') ?? (params.get('checkout') === 'success' ? 'checkout' : 'message');
-  const kind: ThankYouKind = (['message', 'refund', 'checkout', 'waitlist'] as const).find(value => value === requested) ?? 'message';
+  const kind: ThankYouKind = (['message', 'refund', 'checkout', 'waitlist', 'credits'] as const).find(value => value === requested) ?? 'message';
+  // A purchase started in one of our apps returns here; the app notices the
+  // new balance on its own, so the visitor only needs to go back to it.
+  const fromApp = kind === 'credits' && params.get('origin') === 'app';
   const copy = siteCopy.thankYou;
+  const message = fromApp ? copy.creditsFromApp : copy[kind];
   const identity = useSiteIdentity();
   const id = useId();
   return <SiteShell meta={{ title: copy.title, description: copy.description, noindex: true }} width="narrow" identity={identity}>
     <section className="site-card site-status-card" aria-labelledby={`${id}-heading`} data-thank-you={kind}>
       <span className="site-status-mark site-status-success" aria-hidden="true"><Check /></span>
       <p className="eyebrow">{copy.eyebrow}</p>
-      <h1 id={`${id}-heading`}>{copy[kind].heading}</h1>
-      <p className="site-lede">{copy[kind].body}</p>
-      <div className="site-actions">
-        {kind === 'checkout'
+      <h1 id={`${id}-heading`}>{message.heading}</h1>
+      <p className="site-lede">{message.body}</p>
+      {!fromApp && <div className="site-actions">
+        {kind === 'checkout' || kind === 'credits'
           ? <Link className="button button-primary" to="/account">{copy.account}<ArrowRight aria-hidden="true" /></Link>
           : <Link className="button button-primary" to="/">{copy.home}<ArrowRight aria-hidden="true" /></Link>}
-        {kind === 'checkout' && <Link className="button button-secondary" to="/">{copy.home}</Link>}
-      </div>
+        {(kind === 'checkout' || kind === 'credits') && <Link className="button button-secondary" to="/">{copy.home}</Link>}
+      </div>}
       {identity.contactEmail && <p className="site-status-foot">{copy.questions} <a href={`mailto:${identity.contactEmail}`}>{identity.contactEmail}</a></p>}
     </section>
   </SiteShell>;

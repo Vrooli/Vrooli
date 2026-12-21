@@ -1,21 +1,12 @@
 package delivery
 
-import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"testing"
-)
+import "testing"
 
 func TestDefaultDownloadSeedPreservesExactFallbackCatalog(t *testing.T) {
 	apps, err := DefaultDownloadSeed()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(apps) != 19 {
-		t.Fatalf("download seed contains %d apps, want 19", len(apps))
-	}
-
 	keys := make([]string, 0, len(apps))
 	for _, app := range apps {
 		if app.BundleKey != "business_suite" {
@@ -24,9 +15,9 @@ func TestDefaultDownloadSeedPreservesExactFallbackCatalog(t *testing.T) {
 		keys = append(keys, app.AppKey)
 	}
 	wantKeys := []string{
-		"browser-automation-studio", "landing-page-business-suite", "web-console", "audio-tools",
+		"device-control", "landing-page-business-suite", "web-console", "audio-tools",
 		"git-control-tower", "agent-manager", "swarm-manager", "prompt-manager", "app-library",
-		"scenario-to-plugin", "vrooli-onboarding", "vrooli-bridge", "notification-hub", "device-control",
+		"scenario-to-plugin", "vrooli-onboarding", "vrooli-bridge", "notification-hub",
 		"switchboard", "treasury", "system-monitor", "portal", "vrooli-memory",
 	}
 	if got, want := keys, wantKeys; len(got) != len(want) {
@@ -39,17 +30,9 @@ func TestDefaultDownloadSeedPreservesExactFallbackCatalog(t *testing.T) {
 		}
 	}
 
-	bas := apps[0]
-	if bas.AppKey != "browser-automation-studio" || bas.Metadata["enabled"] != false || bas.Metadata["catalog_status"] != "planned" {
-		t.Fatalf("BAS availability changed: %#v", bas)
-	}
-	if len(bas.Platforms) != 3 {
-		t.Fatalf("BAS platform count = %d, want 3", len(bas.Platforms))
-	}
-	for _, platform := range bas.Platforms {
-		if !platform.RequiresEntitlement {
-			t.Fatalf("BAS platform %q lost entitlement gating", platform.Platform)
-		}
+	control := apps[0]
+	if control.Name != "Device Control" || control.Metadata["enabled"] != false || control.Metadata["catalog_status"] != "planned" || len(control.Platforms) != 0 {
+		t.Fatalf("seed cannot advertise an unreleased installer: %#v", control)
 	}
 	if len(apps[1].Platforms) != 0 || len(apps[2].Platforms) != 0 {
 		t.Fatalf("hosted apps unexpectedly gained installer records")
@@ -71,16 +54,9 @@ func TestDefaultDownloadSeedPreservesExactFallbackCatalog(t *testing.T) {
 		t.Fatalf("platform catalog row is misbranded: %#v", platform)
 	}
 
-	var value any
-	if err := json.Unmarshal(downloadSeedJSON, &value); err != nil {
-		t.Fatal(err)
-	}
-	canonical, err := json.Marshal(value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := sha256.Sum256(canonical)
-	if got, want := hex.EncodeToString(digest[:]), "156b8a792ca08672fb0d455cacd34d5f0dfefd9ac755308da1cf437ac656069c"; got != want {
-		t.Fatalf("embedded delivery seed digest = %s, want %s", got, want)
+	for _, app := range apps {
+		if app.Metadata["enabled"] == false && len(app.Platforms) > 0 {
+			t.Fatalf("inactive app %s advertises a download", app.AppKey)
+		}
 	}
 }

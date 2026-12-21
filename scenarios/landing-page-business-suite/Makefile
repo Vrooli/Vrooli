@@ -87,3 +87,8 @@ endpoints: ## Regenerate .vrooli/endpoints.json from API modules (validated agai
 run: start
 
 dev: start
+
+.PHONY: verification-discovery
+verification-discovery: ## Compare the staged verification offer with the public guide and example reports
+	@node --test scripts/sync-verification-offer.test.mjs
+	@cd api && GOWORK=off go test -p 1 ./internal/verificationpages ./cmd/project-verification-sample -run '^Test(ServedVerificationExample|PublicVerificationSampleRejectsPrivateOrStaleBytes)$$' -count=1

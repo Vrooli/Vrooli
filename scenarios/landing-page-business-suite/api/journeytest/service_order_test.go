@@ -18,6 +18,8 @@ import (
 	"time"
 
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
+	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"landing-page-business-suite-api/internal/commerce"
 )
@@ -110,6 +112,11 @@ func (orderBoundVerifier) Verify(_ context.Context, order commerce.ServiceOrder)
 }
 
 type offerFixture struct {
+	CheckoutMode string `json:"checkout_mode"`
+	Approval     string `json:"operator_approval"`
+	Legal        struct {
+		Status string `json:"status"`
+	} `json:"legal"`
 	ID          string `json:"id"`
 	Version     int    `json:"version"`
 	X402PriceID string `json:"x402_price_id"`
@@ -139,7 +146,7 @@ func loadCompanyMarketScan(t *testing.T) offerFixture {
 	return offer
 }
 
-func newServiceOrderSandbox(t *testing.T, verifier commerce.ServiceOrderVerifier, provider *sandboxProvider) (*commerce.ServiceOrderSandbox, map[string]string) {
+func newServiceOrderSandbox(t *testing.T, verifier commerce.ServiceOrderVerifier, provider *sandboxProvider) (*commerce.ServiceOrders, map[string]string) {
 	t.Helper()
 	c := newSpine(t)
 	config := startFundingLedger(t)
@@ -169,7 +176,7 @@ func newServiceOrderSandbox(t *testing.T, verifier commerce.ServiceOrderVerifier
 	provider.treasuryBook = config["book"]
 	provider.treasuryAccount = config["service_order_revenue"]
 	service, err := commerce.NewServiceOrderSandbox(commerce.ServiceOrderSandboxOptions{
-		DB: c.db, Provider: provider, Verifier: verifier, Ledger: writer, TreasuryReceipts: provider,
+		DB: c.db, Provider: provider, Bindings: []commerce.ServiceOrderBinding{commerce.CompanyMarketScanBinding(verifier, false)}, Ledger: writer, TreasuryReceipts: provider,
 		LedgerTarget: commerce.ServiceOrderLedgerTarget{FixtureID: config["fixture_id"], AdapterID: config["adapter"], BookID: config["book"], RevenueAccountID: config["service_order_revenue"]},
 	})
 	if err != nil {
@@ -189,7 +196,7 @@ func TestServiceOrderSandboxRetriesRefusalsAndLedgerReplay(t *testing.T) {
 		t.Fatal("Money Ledger writer accepted a mismatched fixture identity")
 	}
 	offer := loadCompanyMarketScan(t)
-	request := commerce.BeginServiceOrderRequest{Quote: commerce.ServiceOrderQuote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency}, Door: "browser", IdempotencyKey: "journey-retry-key", JobInput: json.RawMessage(`{"sector":"battery storage"}`)}
+	request := commerce.BeginServiceOrderRequest{Quote: servicequote.Quote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency}, Door: "browser", IdempotencyKey: "journey-retry-key", JobInput: json.RawMessage(`{"sector":"battery storage"}`)}
 	first, err := service.Begin(ctx, request)
 	if err != nil {
 		t.Fatal(err)
@@ -258,7 +265,7 @@ func TestServiceOrderSandboxFourDoorContractUsesOneOfferAndFourReceipts(t *testi
 			runID = "00000000-0000-4000-8000-000000000402"
 		}
 		request := commerce.BeginServiceOrderRequest{
-			Quote: commerce.ServiceOrderQuote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency, X402PriceID: offer.X402PriceID},
+			Quote: servicequote.Quote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency, X402PriceID: offer.X402PriceID},
 			Door:  door, IdempotencyKey: key, JobInput: jobInput, PaymentSignature: paymentSignature, AgentManagerRunID: runID,
 		}
 		first, err := service.Begin(ctx, request)
@@ -360,7 +367,7 @@ func TestServiceOrderVerificationFailureVoidsWithoutCapture(t *testing.T) {
 	provider := &sandboxProvider{voidErrorOnce: true}
 	service, _ := newServiceOrderSandbox(t, fixedVerifier(false), provider)
 	offer := loadCompanyMarketScan(t)
-	order, err := service.Begin(context.Background(), commerce.BeginServiceOrderRequest{Quote: commerce.ServiceOrderQuote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency}, Door: "browser", IdempotencyKey: "verification-failure", JobInput: json.RawMessage(`{"sector":"battery storage"}`)})
+	order, err := service.Begin(context.Background(), commerce.BeginServiceOrderRequest{Quote: servicequote.Quote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency}, Door: "browser", IdempotencyKey: "verification-failure", JobInput: json.RawMessage(`{"sector":"battery storage"}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +428,7 @@ document.querySelector('#ledger').onclick=async()=>{let r=await fetch('/api/reco
 			return
 		}
 		jobInput, _ := json.Marshal(map[string]string{"sector": body.Sector})
-		order, err := service.Begin(ctx, commerce.BeginServiceOrderRequest{Quote: commerce.ServiceOrderQuote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency}, Door: "browser", IdempotencyKey: body.Key, JobInput: jobInput})
+		order, err := service.Begin(ctx, commerce.BeginServiceOrderRequest{Quote: servicequote.Quote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency}, Door: "browser", IdempotencyKey: body.Key, JobInput: jobInput})
 		if err != nil {
 			writeJourneyOrder(w, order, err)
 			return
@@ -490,12 +497,16 @@ document.querySelector('#ledger').onclick=async()=>{let r=await fetch('/api/reco
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !replay.Duplicate || replay.PostingID != postings.Msg.Postings[0].Id {
-		t.Fatalf("Money Ledger replay did not preserve the original posting: %+v", replay)
+	order, err := service.GetOrder(ctx, orderIDs[0])
+	if err != nil {
+		t.Fatal(err)
 	}
-	changedEvent := *postings.Msg.Postings[0].Event
+	if !replay.Duplicate || replay.PostingID != postings.Msg.Postings[0].Id || replay.ReceiptID != order.LedgerReceiptID {
+		t.Fatalf("Money Ledger replay did not preserve the original posting and receipt: %+v", replay)
+	}
+	changedEvent := proto.CloneOf(postings.Msg.Postings[0].Event)
 	changedEvent.AmountMinor++
-	if _, err := writer.IngestSandboxCapture(ctx, &changedEvent); err == nil || !strings.Contains(err.Error(), "same adapter_id and external_id already exists with a different payload") {
+	if _, err := writer.IngestSandboxCapture(ctx, changedEvent); err == nil || !strings.Contains(err.Error(), "same adapter_id and external_id already exists with a different payload") {
 		t.Fatalf("Money Ledger accepted a changed payload under the captured external ID: %v", err)
 	}
 }

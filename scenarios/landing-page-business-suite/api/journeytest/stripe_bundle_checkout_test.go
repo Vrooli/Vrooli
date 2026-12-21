@@ -54,20 +54,21 @@ func exerciseBundleCheckout(t *testing.T, c *checkoutFixture, ledger map[string]
 		form, err := url.ParseQuery(string(raw))
 		if err != nil || form.Get("customer_email") != email || form.Get("mode") != "subscription" ||
 			form.Get("line_items[0][price]") != plan.StripePriceId || form.Get("metadata[lpbs_py1_test_run_id]") != runID ||
-			form.Get("subscription_data[metadata][lpbs_py1_test_outcome]") != outcome {
+			form.Get("subscription_data[metadata][lpbs_py1_test_outcome]") != outcome ||
+			form.Get("metadata[business_account_id]") != "account" || form.Get("subscription_data[metadata][business_account_id]") != "account" {
 			return nil, fmt.Errorf("bundle checkout lost price, test-run attribution, or buyer identity")
 		}
 		return json.Marshal(map[string]any{"id": sessionID, "status": "open", "url": "https://checkout.example.invalid/bundle", "amount_total": plan.AmountCents, "customer_email": email})
 	})
 	checkout := commerce.NewCheckoutService(commerce.CheckoutServiceOptions{Store: c.s.db, Plans: c.plans, Requester: provider})
-	started, err := checkout.CreateWithAttribution(ctx, plan.StripePriceId, "/success", "/cancel", email, commerce.Attribution{StripeTestRunID: runID, StripeTestOutcome: outcome})
+	started, err := checkout.CreateForBusinessAccountWithAttribution(ctx, commerce.CheckoutItem{PriceID: plan.StripePriceId}, "/success", "/cancel", email, "account", commerce.Attribution{StripeTestRunID: runID, StripeTestOutcome: outcome})
 	if err != nil || started.GetSessionId() != sessionID || started.GetAmountCents() != plan.AmountCents || requests != 1 {
 		t.Fatalf("start bundle checkout: %+v, provider requests=%d, err=%v", started, requests, err)
 	}
 	object := map[string]any{
 		"id": sessionID, "customer_email": email, "customer": "cus_test_local_bundle", "subscription": subscriptionID,
 		"payment_status": "unpaid", "amount_total": plan.AmountCents, "currency": "usd",
-		"metadata": map[string]string{"lpbs_py1_test_run_id": runID, "lpbs_py1_test_outcome": outcome},
+		"metadata": map[string]string{"lpbs_py1_test_run_id": runID, "lpbs_py1_test_outcome": outcome, "business_account_id": "account"},
 	}
 	if err := handleSignedPY1LifecycleWebhook(t, c.webhook, "whsec_journey", eventID+"_unpaid", "checkout.session.completed", object); err != nil {
 		t.Fatal(err)

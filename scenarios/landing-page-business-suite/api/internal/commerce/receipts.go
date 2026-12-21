@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 var (
@@ -17,6 +18,7 @@ var (
 // Receipt is the platform-neutral input accepted by the purchase rail seam.
 // The token is verified by the selected platform validator before persistence.
 type Receipt struct {
+	Restore           bool
 	Source            string
 	Token             string
 	UserIdentity      string
@@ -26,6 +28,7 @@ type Receipt struct {
 // NormalizedSubscription is the only shape the commerce core consumes. Once
 // normalized, entitlement resolution is deliberately unaware of the source.
 type NormalizedSubscription struct {
+	ExpiresAt            time.Time
 	SubscriptionID       string
 	ExternalSubscription string
 	UserIdentity         string
@@ -102,10 +105,30 @@ func (v StripeReceiptValidator) Validate(ctx context.Context, receipt Receipt) (
 	return v.Verify.Validate(ctx, receipt)
 }
 
-// RegisterReceipt persists a normalized receipt result on the authenticated,
-// server-resolved business account. The source/external pair is unique, so
-// replaying a receipt is rejected rather than refreshing an existing row or
-// silently creating a second subscription.
+// Apple renewals share the original transaction ID. Play renewals share
+// the purchase token digest. Keep the first subscription ID stable on Play.
+// A concurrent renewal can only move the same active purchase forward.
+const renewalGuard = `
+ WHERE subscriptions.source=excluded.source
+ AND subscriptions.business_account_id=excluded.business_account_id
+ AND subscriptions.customer_email=excluded.customer_email
+ AND subscriptions.status='active' AND excluded.status='active'
+ AND subscriptions.plan_tier=excluded.plan_tier AND subscriptions.price_id=excluded.price_id
+ AND subscriptions.bundle_key=excluded.bundle_key
+ AND subscriptions.receipt_expires_ms < excluded.receipt_expires_ms`
+
+const appleRenewal = `
+ ON CONFLICT(subscription_id) DO UPDATE SET
+ external_subscription_id=excluded.external_subscription_id,
+ receipt_expires_ms=excluded.receipt_expires_ms, updated_at=CURRENT_TIMESTAMP` + renewalGuard + `
+ AND subscriptions.external_subscription_id<>excluded.external_subscription_id`
+
+const playRenewal = `
+ ON CONFLICT(source,external_subscription_id) WHERE external_subscription_id IS NOT NULL
+ DO UPDATE SET receipt_expires_ms=excluded.receipt_expires_ms, updated_at=CURRENT_TIMESTAMP` + renewalGuard
+
+// RegisterReceipt revalidates with the provider even on restore. An explicit
+// restore of the current period reads the entitlement without changing it.
 func (s *Service) RegisterReceipt(ctx context.Context, validators ReceiptValidators, receipt Receipt) (*EntitlementPayload, error) {
 	user := s.normalizeEmail(receipt.UserIdentity)
 	accountID := strings.TrimSpace(receipt.BusinessAccountID)
@@ -122,19 +145,52 @@ func (s *Service) RegisterReceipt(ctx context.Context, validators ReceiptValidat
 	if normalized.SubscriptionID == "" || normalized.ExternalSubscription == "" {
 		return nil, ErrReceiptInvalid
 	}
+	source := strings.ToLower(strings.TrimSpace(receipt.Source))
+	var deadline *int64
+	if source == "apple" || source == "google" {
+		ms := normalized.ExpiresAt.UnixMilli()
+		if ms <= time.Now().UnixMilli() {
+			return nil, ErrReceiptInvalid
+		}
+		deadline = &ms
+	}
+	conflict := " ON CONFLICT DO NOTHING"
+	switch source {
+	case "apple":
+		conflict = appleRenewal
+	case "google":
+		conflict = playRenewal
+	}
 	result, err := s.db.ExecContext(ctx, `
-		INSERT INTO subscriptions (subscription_id, customer_email, business_account_id, status, source, external_subscription_id, plan_tier, price_id, bundle_key, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
-		ON CONFLICT DO NOTHING
-	`, normalized.SubscriptionID, user, accountID, normalized.Status, strings.ToLower(receipt.Source), normalized.ExternalSubscription, normalized.PlanTier, normalized.PriceID, normalized.BundleKey)
+		INSERT INTO subscriptions (subscription_id, customer_email, business_account_id, status, source, external_subscription_id, plan_tier, price_id, bundle_key, receipt_expires_ms, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+	`+conflict, normalized.SubscriptionID, user, accountID, normalized.Status, source, normalized.ExternalSubscription, normalized.PlanTier, normalized.PriceID, normalized.BundleKey, deadline)
 	if err != nil {
 		return nil, fmt.Errorf("persist validated receipt: %w", err)
 	}
-	if rows, rowsErr := result.RowsAffected(); rowsErr == nil && rows == 0 {
-		return nil, ErrReceiptReplay
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return nil, err
+	}
+	if rows == 0 {
+		if !receipt.Restore || deadline == nil {
+			return nil, ErrReceiptReplay
+		}
+		var current bool
+		err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM subscriptions
+ WHERE source=$1 AND external_subscription_id=$2 AND business_account_id=$3 AND customer_email=$4
+ AND status='active' AND receipt_expires_ms=$5 AND price_id=$6 AND plan_tier=$7 AND bundle_key=$8
+ AND (source='google' OR subscription_id=$9))`, source, normalized.ExternalSubscription, accountID, user, deadline, normalized.PriceID, normalized.PlanTier, normalized.BundleKey, normalized.SubscriptionID).Scan(&current)
+		if err != nil {
+			return nil, err
+		}
+		if !current {
+			return nil, ErrReceiptBound
+		}
 	}
 	s.cacheMutex.Lock()
 	delete(s.cache, user)
+	delete(s.cache, accountID+"\x00"+user)
 	s.cacheMutex.Unlock()
 	return s.GetEntitlementsForBusinessAccountContext(ctx, user, accountID)
 }

@@ -86,7 +86,7 @@ func (s *spine) keyFixture(t *testing.T, f keyFacts) keyFixture {
 	s.keySQL(t, `INSERT INTO business_account_members(business_account_id,user_id,role) VALUES('account','actor','owner') ON CONFLICT DO NOTHING`)
 	store := aidoor.KeyStore{DB: s.db}
 	issue := func() aidoor.Key {
-		k, err := store.IssueDevice(context.Background(), "account", "actor", "journey", 10000)
+		k, err := store.IssueDevice(context.Background(), "account", "actor", s.key.App, 10000)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -233,7 +233,7 @@ func (s *spine) replayKeyEvent(t *testing.T, fxt keyFixture, f keyFacts, e keyEv
 	switch e.Name {
 	case "issue":
 		if f.Kind == "device" {
-			_, err := (aidoor.KeyStore{DB: s.db}).IssueDevice(context.Background(), "account", "actor", "journey", 10000)
+			_, err := (aidoor.KeyStore{DB: s.db}).IssueDevice(context.Background(), "account", "actor", s.key.App, 10000)
 			status = 200
 			if err != nil {
 				status = 403

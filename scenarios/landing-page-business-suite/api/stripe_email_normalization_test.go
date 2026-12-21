@@ -243,6 +243,7 @@ func TestVerifySubscription_MixedCaseMatch(t *testing.T) {
 	_, err := db.Exec(`
 		DROP TABLE IF EXISTS subscriptions CASCADE;
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),

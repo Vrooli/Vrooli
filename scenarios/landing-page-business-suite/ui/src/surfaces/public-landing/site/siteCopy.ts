@@ -43,6 +43,8 @@ export const siteCopy = {
     refund: { heading: 'Refund request received.', body: 'We will confirm by email within 1–2 business days. Approved refunds reach your account in 5–7 business days.' },
     checkout: { heading: 'Check your subscription.', body: 'Open your account to see your current plan and app access.' },
     waitlist: { heading: 'You are on the list.', body: 'We will email you once — when it is ready.' },
+    credits: { heading: 'Your credits are on the way.', body: 'Your payment went through. Your credits will show in your account within a minute or two.' },
+    creditsFromApp: { heading: 'Your credits are added.', body: 'Your payment went through. You can close this tab and go back to the app — it will carry on by itself.' },
     home: 'Back to home', contact: 'Contact us', account: 'View your account',
     questions: 'Questions?',
   },

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders as render } from "@vrooli/api-base/testing";
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ActionDialogProvider } from '../../../shared/ui/ActionDialogProvider';
 import { AppLimitsSettings } from './AppLimitsSettings';
 import * as limitsHook from '../hooks/useAppLimitsForm';
 
@@ -12,7 +13,7 @@ vi.mock('../../../shared/ui/useNotifications', () => ({ useNotifications: () => 
 
 function formState(overrides: Record<string, unknown> = {}) {
   return {
-    selectedApp: 'browser-automation-studio', limits: {}, editedValues: {}, newLimit: { tier_id: 'solo', limit_key: '', display_dollars: '' }, limitKeys: new Set(),
+    appKeys: ['device-control', 'web-console'], selectedApp: 'device-control', limits: {}, editedValues: {}, newLimit: { tier_id: 'solo', limit_key: '', display_dollars: '' }, limitKeys: new Set(),
     loading: false, saving: null, showAddLimit: false, setSelectedApp: vi.fn(), setEditedValue: vi.fn(), setNewLimit: vi.fn(), setShowAddLimit: vi.fn(),
     handleSave: vi.fn().mockResolvedValue({ success: true, message: 'Limit saved' }), handleAddLimit: vi.fn().mockResolvedValue({ success: true, message: 'Limit created' }),
     handleDeleteLimit: vi.fn().mockResolvedValue({ success: true, message: 'Limit deleted' }), refreshLimits: vi.fn(), resetNewLimitForm: vi.fn(), clearEditedValue: vi.fn(),
@@ -21,7 +22,7 @@ function formState(overrides: Record<string, unknown> = {}) {
 }
 
 describe('AppLimitsSettings', () => {
-  beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('confirm', vi.fn(() => true)); });
+  beforeEach(() => { vi.clearAllMocks(); });
 
   it('shows loading and directs an operator to create the first app-specific limit', () => {
     vi.mocked(limitsHook.useAppLimitsForm).mockReturnValue(formState({ loading: true }));
@@ -35,15 +36,33 @@ describe('AppLimitsSettings', () => {
     expect(state.setShowAddLimit).toHaveBeenCalledWith(true);
   });
 
+  it('allows a catalog retry without offering edits on a failed read', () => {
+    const state = formState({ loadFailed: true, selectedApp: '', appKeys: [], refreshLimits: vi.fn() });
+    vi.mocked(limitsHook.useAppLimitsForm).mockReturnValue(state);
+    const { rerender } = render(<AppLimitsSettings />);
+    expect(screen.queryByText('Add First Limit')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(state.refreshLimits).toHaveBeenCalledOnce();
+    const ready = formState();
+    vi.mocked(limitsHook.useAppLimitsForm).mockReturnValue(ready);
+    rerender(<AppLimitsSettings />);
+    fireEvent.change(screen.getByLabelText('Application'), { target: { value: 'web-console' } });
+    expect(ready.setSelectedApp).toHaveBeenCalledWith('web-console');
+  });
+
   it('edits, saves, and confirms deletion of a tier limit with result feedback', async () => {
     const limit = { id: 'limit-1', tier_id: 'solo', limit_type: 'cost_based', limit_key: 'api_calls', limit_value: 10000000, cost_multiplier: 1000000, reset_period: 'monthly', created_at: '', updated_at: '' } as const;
     const state = formState({ limits: { solo: [limit] }, limitKeys: new Set(['api_calls']) });
     vi.mocked(limitsHook.useAppLimitsForm).mockReturnValue(state);
-    render(<AppLimitsSettings />);
+    render(<ActionDialogProvider><AppLimitsSettings /></ActionDialogProvider>);
     fireEvent.change(screen.getByLabelText('Limit'), { target: { value: '12.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete api_calls limit for Solo' }));
-    await waitFor(() => { expect(state.handleSave).toHaveBeenCalledWith('solo', limit); });
+    expect(state.handleDeleteLimit).not.toHaveBeenCalled();
+    expect(await screen.findByText(/api_calls limit for device-control on tier solo/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => { expect(state.handleDeleteLimit).toHaveBeenCalledWith('solo', 'api_calls'); });
+    expect(state.handleSave).toHaveBeenCalledWith('solo', limit);
     expect(state.setEditedValue).toHaveBeenCalledWith('solo:api_calls', '12.00');
     expect(state.handleDeleteLimit).toHaveBeenCalledWith('solo', 'api_calls');
     expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'success', message: 'Limit saved' }));

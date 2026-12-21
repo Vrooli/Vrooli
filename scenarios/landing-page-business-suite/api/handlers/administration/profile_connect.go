@@ -12,6 +12,7 @@ import (
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	lpbsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/landing_page_business_suite_v1connect"
 	"golang.org/x/crypto/bcrypt"
+	"landing-page-business-suite-api/internal/adminsecurity"
 )
 
 // ProfileConnectHandler exposes the administrator identity settings through
@@ -111,6 +112,9 @@ func (h *ProfileConnectHandler) UpdateAdminProfile(ctx context.Context, request 
 			h.deps.Log("admin_sessions_invalidated_on_password_change", map[string]any{"level": "info", "email": currentEmail, "sessions_revoked": affected, "security": true})
 		}
 	}
+	// The profile write is already committed. A later session rotation
+	// failure must not silence the alert to the previous address.
+	h.recordProfileChange(ctx, r, currentSessionID, profile.Email, targetEmail, targetHash != profile.PasswordHash)
 	if rotator, ok := h.deps.Auth.(SessionRotator); ok && currentSessionID != "" {
 		rotatedID, rotateErr := rotator.RotateSession(ctx, currentSessionID, currentEmail, targetEmail)
 		if rotateErr != nil {
@@ -124,28 +128,6 @@ func (h *ProfileConnectHandler) UpdateAdminProfile(ctx context.Context, request 
 		h.deps.LogError("session_save_after_profile_update_failed", map[string]any{"error": err.Error()})
 	}
 	h.deps.Log("admin_profile_updated", map[string]any{"level": "info", "changed_email": targetEmail != profile.Email, "changed_secret": targetHash != profile.PasswordHash})
-	currentSessionID, _ = session.Values["session_id"].(string)
-	event := "password_changed"
-	if targetEmail != profile.Email {
-		event = "email_changed"
-	}
-	if h.deps.SecurityEvents != nil {
-		_ = h.deps.SecurityEvents.Record(ctx, event, targetEmail, currentSessionID, r.RemoteAddr, r.UserAgent(), map[string]any{"old_email": profile.Email})
-	}
-	if h.deps.Notifier != nil {
-		detail := "The administrator credentials were changed."
-		if targetEmail != profile.Email {
-			detail = "The administrator email address was changed."
-		}
-		if err := h.deps.Notifier.Notify(ctx, targetEmail, "admin_profile_changed", detail); err != nil && h.deps.SecurityEvents != nil {
-			_ = h.deps.SecurityEvents.Record(ctx, "notify_failed", targetEmail, currentSessionID, r.RemoteAddr, r.UserAgent(), map[string]any{"event": event, "error": err.Error()})
-		}
-		if targetEmail != profile.Email {
-			if err := h.deps.Notifier.Notify(ctx, profile.Email, "admin_profile_changed", detail); err != nil && h.deps.SecurityEvents != nil {
-				_ = h.deps.SecurityEvents.Record(ctx, "notify_failed", profile.Email, currentSessionID, r.RemoteAddr, r.UserAgent(), map[string]any{"event": event, "error": err.Error()})
-			}
-		}
-	}
 	response := connect.NewResponse(&lpbsv1.UpdateAdminProfileResponse{Profile: profileMessage(profileResponse(h.deps, targetEmail, targetHash))})
 	copyHeaders(response.Header(), w.Header())
 	return response, nil
@@ -161,3 +143,31 @@ func RegisterProfileConnectRoutes(router *mux.Router, deps ProfileDependencies, 
 }
 
 var _ lpbsconnect.AdminProfileServiceHandler = (*ProfileConnectHandler)(nil)
+
+func (h *ProfileConnectHandler) recordProfileChange(ctx context.Context, r *http.Request, sessionID, previous, current string, passwordChanged bool) {
+	kind := adminsecurity.PasswordChanged
+	recipients := []string{previous}
+	if previous != current {
+		kind = adminsecurity.EmailChanged
+		if passwordChanged {
+			kind = adminsecurity.EmailAndPasswordChanged
+		}
+		recipients = append(recipients, current)
+	}
+	if h.deps.SecurityEvents != nil {
+		event := "password_changed"
+		if previous != current {
+			event = "email_changed"
+		}
+		_ = h.deps.SecurityEvents.Record(ctx, event, current, sessionID, r.RemoteAddr, r.UserAgent(), map[string]any{"old_email": previous, "password_changed": passwordChanged})
+	}
+	if h.deps.Notifier == nil {
+		return
+	}
+	notice := adminsecurity.NewNotice(kind)
+	for _, email := range recipients {
+		if err := h.deps.Notifier.SendSecurityNotification(ctx, email, notice); err != nil && h.deps.SecurityEvents != nil {
+			_ = h.deps.SecurityEvents.Record(ctx, "notify_failed", email, sessionID, r.RemoteAddr, r.UserAgent(), map[string]any{"event": kind})
+		}
+	}
+}

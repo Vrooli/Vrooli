@@ -148,7 +148,7 @@ func (r PaymentReconciliationRunner) Run(ctx context.Context, interval time.Dura
 	defer ticker.Stop()
 	for {
 		report, runErr := r.RunOnce(ctx)
-		if runErr != nil && !errors.Is(runErr, ErrReconciliationLeaseHeld) && !errors.Is(runErr, context.Canceled) && !errors.Is(runErr, context.DeadlineExceeded) {
+		if runErr != nil && !errors.Is(runErr, ErrReconciliationLeaseHeld) && !errors.Is(runErr, ErrStripeWebhookReceiptBusy) && !errors.Is(runErr, context.Canceled) && !errors.Is(runErr, context.DeadlineExceeded) {
 			if r.OnError != nil {
 				r.OnError(runErr)
 			}

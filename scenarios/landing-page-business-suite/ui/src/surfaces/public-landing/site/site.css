@@ -385,3 +385,17 @@
 .presentation-page.site-page .site-service-checkout-channel > strong { color: var(--ink); font-size: 16px; }
 .presentation-page.site-page .site-service-checkout-channel > small { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .presentation-page.site-page .site-service-checkout-receipt { display: grid; gap: 4px; width: 100%; padding: 14px; border: 1px solid rgb(94 234 212 / .32); border-radius: 12px; background: rgb(13 148 136 / .1); color: #99f6e4; line-height: 1.5; overflow-wrap: anywhere; }
+
+.presentation-page.site-page .site-offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+.presentation-page.site-page .site-offer {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.presentation-page.site-page .site-offer .button { white-space: normal; text-align: center; }

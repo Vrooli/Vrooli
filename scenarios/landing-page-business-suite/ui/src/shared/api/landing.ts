@@ -97,6 +97,17 @@ function normalizeMetadata(value: unknown): JsonRecord | undefined {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, metadataValue(item)]));
 }
 
+/** A malformed range fails closed: no customer-chosen amount without valid bounds. */
+function normalizeAmountRange(value: unknown): PlanOption['variable_amount'] {
+  const range = asRecord(value);
+  const read = (snake: string, camel: string) => {
+    const amount = Number(field(range, snake, camel));
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error(`Invalid pricing amount: variable_amount.${snake}`);
+    return amount;
+  };
+  return { min_cents: read('min_cents', 'minCents'), max_cents: read('max_cents', 'maxCents'), step_cents: read('step_cents', 'stepCents'), default_cents: read('default_cents', 'defaultCents') };
+}
+
 function normalizePlanOption(value: unknown): PlanOption {
   const plan = asRecord(value);
   // Monetary input must never become a plausible zero-price offer on a
@@ -109,6 +120,7 @@ function normalizePlanOption(value: unknown): PlanOption {
     }
   }
   const metadata = field(plan, 'metadata', 'metadata');
+  const range = field(plan, 'variable_amount', 'variableAmount');
   const introType = normalizeEnum(field(plan, 'intro_type', 'introType'), 'INTRO_PRICING_TYPE');
   return {
     plan_name: stringValue(field(plan, 'plan_name', 'planName')),
@@ -128,6 +140,7 @@ function normalizePlanOption(value: unknown): PlanOption {
     bonus_type: stringValue(field(plan, 'bonus_type', 'bonusType')) || undefined,
     kind: normalizeEnum(field(plan, 'kind', 'kind'), 'PLAN_KIND', 'subscription'),
     is_variable_amount: booleanValue(field(plan, 'is_variable_amount', 'isVariableAmount')),
+    variable_amount: range == null ? undefined : normalizeAmountRange(range),
     display_enabled: booleanValue(field(plan, 'display_enabled', 'displayEnabled')),
     bundle_key: stringValue(field(plan, 'bundle_key', 'bundleKey')) || undefined,
     display_weight: numberValue(field(plan, 'display_weight', 'displayWeight')),

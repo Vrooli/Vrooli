@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/vrooli/packages/proto/contracts/moneyledger"
 	ingestpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest"
 	ingestconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest/ingest_v1connect"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -143,12 +143,8 @@ func dispatchFundingLedger(ctx context.Context, db UsageStore, live bool, connec
 		if err != nil {
 			return sent, err
 		}
-		posting, receipt := response.Msg.GetPosting(), response.Msg.GetReceipt()
-		accepted := posting.GetEvent()
-		if posting.GetId() == "" || receipt.GetId() == "" || receipt.GetStatus() != "succeeded" ||
-			accepted.GetExternalId() != event.GetExternalId() || accepted.GetBookId() != event.GetBookId() || accepted.GetAccountId() != event.GetAccountId() ||
-			accepted.GetAdapterId() != event.GetAdapterId() || accepted.GetAmountMinor() != event.GetAmountMinor() || accepted.GetCurrency() != event.GetCurrency() || accepted.GetCategory() != event.GetCategory() || !proto.Equal(accepted.GetCreditLotTransition(), transition) {
-			return sent, fmt.Errorf("funding Ledger did not return the matching accepted posting and receipt")
+		if err := moneyledger.VerifyAcceptance(event, "landing-page-business-suite", response.Msg); err != nil {
+			return sent, fmt.Errorf("funding Ledger acceptance: %w", err)
 		}
 		if _, err = db.ExecContext(ctx, `UPDATE funding_ledger_outbox SET delivered_at=NOW() WHERE id=$1 AND delivered_at IS NULL`, p.id); err != nil {
 			return sent, err

@@ -51,6 +51,7 @@ CREATE TABLE users (
 )`,
 	accountLinkSubscriptions: `DROP TABLE IF EXISTS subscriptions CASCADE;
 CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 	id SERIAL PRIMARY KEY,
 	subscription_id VARCHAR(255) UNIQUE NOT NULL,
 	customer_id VARCHAR(255),
@@ -164,6 +165,7 @@ func TestAccountLink_CheckoutCompleted_LinksAccount(t *testing.T) {
 DROP TABLE IF EXISTS checkout_sessions CASCADE;
 
 		CREATE TABLE checkout_sessions (
+            business_account_id VARCHAR(255),
 			id SERIAL PRIMARY KEY,
 			session_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_email VARCHAR(255),
@@ -308,6 +310,7 @@ DROP TABLE IF EXISTS checkout_sessions CASCADE;
 				"customer_email": "credits@example.com",
 				"customer":       "cus_credits_link",
 				"amount_total":   1000,
+				"currency":       "usd",
 				"payment_status": "paid",
 			},
 		},

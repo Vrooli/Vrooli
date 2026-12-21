@@ -106,6 +106,15 @@ func (s *Server) stripeOutcomeReplay(ctx context.Context) (*monetization.StripeO
 			mismatches = append(mismatches, "catalog contains an empty plan")
 			continue
 		}
+		if plan.GetIsVariableAmount() {
+			// Server-priced top-ups have no provider price object: checkout
+			// prices them on the bundle product within the catalog range.
+			report.Catalog.PriceReconciliations = append(report.Catalog.PriceReconciliations, monetization.PriceReconciliation{
+				PlanName: plan.GetPlanName(), PlanTier: plan.GetPlanTier(), Kind: plan.GetKind().String(), PriceID: plan.GetStripePriceId(), Status: "server_priced",
+				ExpectedCurrency: plan.GetCurrency(), ExpectedInterval: commerce.BillingIntervalLabel(plan.GetBillingInterval()),
+			})
+			continue
+		}
 		if strings.TrimSpace(plan.StripePriceId) == "" {
 			mismatches = append(mismatches, "catalog entry without Stripe price ID")
 			report.Catalog.PriceReconciliations = append(report.Catalog.PriceReconciliations, monetization.PriceReconciliation{

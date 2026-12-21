@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -27,6 +28,13 @@ type webhookTopupWalletProbe struct {
 	txnType, source string
 	event           string
 	metadata        map[string]interface{}
+}
+
+func (w *webhookTopupWalletProbe) AddCreditsForBusinessAccountTx(ctx context.Context, tx *sql.Tx, account, email string, amount int64, txnType, source, event string, metadata map[string]interface{}) error {
+	if tx == nil {
+		return fmt.Errorf("missing checkout transaction")
+	}
+	return w.AddCreditsForBusinessAccountContext(ctx, account, email, amount, txnType, source, event, metadata)
 }
 
 func (w *webhookTopupWalletProbe) AddCreditsForBusinessAccountContext(ctx context.Context, account, email string, amount int64, txnType, source, event string, metadata map[string]interface{}) error {
@@ -180,7 +188,6 @@ func TestHandleWebhook_CheckoutCompletedTopupPassesRequestContextAndAttribution(
 	require.NoError(t, err)
 
 	plans := commerce.NewPlanServiceWithPlanStore(globalTestPlanStore)
-	repository := commerce.NewStripeRepository(db)
 	secret := "whsec_context_topup"
 	type contextKey struct{}
 	wantContextValue := "selected-request-pool"
@@ -192,23 +199,13 @@ func TestHandleWebhook_CheckoutCompletedTopupPassesRequestContextAndAttribution(
 		Config: func() commerce.StripeWebhookConfig {
 			return commerce.StripeWebhookConfig{WebhookSecret: secret, HasWebhook: true}
 		},
-		LoadCheckoutSessionContext: func(ctx context.Context, id string) (*commerce.CheckoutSessionRecord, error) {
-			if ctx.Value(contextKey{}) != wantContextValue {
-				t.Errorf("checkout loader context value = %v", ctx.Value(contextKey{}))
-			}
-			return repository.LoadCheckoutSession(id)
-		},
-		ExtractAmount: func(obj map[string]interface{}, _ *commerce.CheckoutSessionRecord) int64 {
-			amount, _ := obj["amount_total"].(float64)
-			return int64(amount)
-		},
-		HandleCreditTopupContext: topup.ApplyContext,
+		HandleCreditTopupTx: topup.ApplyTx,
 	})
 	body, signature := buildContextTopupEvent(t, secret, "evt_context_topup", "cs_context_topup")
 	ctx := context.WithValue(context.Background(), contextKey{}, wantContextValue)
 	require.NoError(t, service.HandleWebhookContext(ctx, body, signature))
 	if wallet.ctx == nil || wallet.ctx.Value(contextKey{}) != wantContextValue {
-		t.Fatalf("CreditTopupService.ApplyContext did not preserve request context: %v", wallet.ctx)
+		t.Fatalf("CreditTopupService.ApplyTx did not preserve request context: %v", wallet.ctx)
 	}
 	if wallet.account != "acct_context_topup" || wallet.email != "buyer@example.test" || wallet.amount != 1000 || wallet.txnType != "credit_topup" || wallet.source != "stripe" || wallet.event != "evt_context_topup" || wallet.metadata["business_account_id"] != "acct_context_topup" || wallet.metadata["session_id"] != "cs_context_topup" || wallet.metadata["livemode"] != false || wallet.metadata["payment_intent_id"] != "pi_context_topup" {
 		t.Fatalf("contextual wallet attribution = %#v", wallet)
@@ -225,18 +222,12 @@ func TestHandleWebhook_CheckoutCompletedTopupRequiresContextualHandler(t *testin
 	_, err := db.Exec(`INSERT INTO checkout_sessions(session_id,customer_email,price_id,status,session_type,amount_cents,business_account_id) VALUES('cs_context_topup_missing','buyer@example.test','price_context_topup_missing','pending','credits_topup',1000,'acct_context_topup')`)
 	require.NoError(t, err)
 	plans := commerce.NewPlanServiceWithPlanStore(globalTestPlanStore)
-	repository := commerce.NewStripeRepository(db)
 	secret := "whsec_context_topup_missing"
 	service := commerce.NewStripeWebhookService(commerce.StripeWebhookOptions{
 		DB:          db,
 		PlanService: plans,
 		Config: func() commerce.StripeWebhookConfig {
 			return commerce.StripeWebhookConfig{WebhookSecret: secret, HasWebhook: true}
-		},
-		LoadCheckoutSession: repository.LoadCheckoutSession,
-		ExtractAmount: func(obj map[string]interface{}, _ *commerce.CheckoutSessionRecord) int64 {
-			amount, _ := obj["amount_total"].(float64)
-			return int64(amount)
 		},
 	})
 	body, signature := buildContextTopupEvent(t, secret, "evt_context_topup_missing", "cs_context_topup_missing")
@@ -257,10 +248,13 @@ func buildContextTopupEvent(t *testing.T, secret, eventID, sessionID string) ([]
 		}},
 	})
 	require.NoError(t, err)
+	return body, signTopupFixture(secret, body)
+}
+func signTopupFixture(secret string, body []byte) string {
 	timestamp := fmt.Sprintf("%d", time.Now().Unix())
 	mac := hmac.New(sha256.New, []byte(secret))
 	_, _ = mac.Write([]byte(timestamp + "." + string(body)))
-	return body, fmt.Sprintf("t=%s,v1=%s", timestamp, hex.EncodeToString(mac.Sum(nil)))
+	return fmt.Sprintf("t=%s,v1=%s", timestamp, hex.EncodeToString(mac.Sum(nil)))
 }
 
 // TestHandleCheckoutCompleted_SubscriptionBranch_HappyPath_UsesSingleTx
@@ -497,4 +491,58 @@ func TestHandleCheckoutCompleted_RetryAfterRollback_Succeeds(t *testing.T) {
 	var subStatus string
 	require.NoError(t, db.QueryRow(`SELECT status FROM subscriptions WHERE subscription_id = $1`, "sub_retry_after_rb").Scan(&subStatus))
 	assert.Equal(t, "active", subStatus)
+}
+
+func TestCheckoutTopupCommitsOnceAcrossEventsAndConversionFailure(t *testing.T) {
+	db := setupTestDB(t)
+	resetStripeTestData(t, db)
+	const secret = "whsec_atomic_topup"
+	const checkout = "cs_atomic_topup"
+	const account = "acct_atomic_topup"
+	const email = "buyer@example.test"
+	product := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_atomic_topup", "test", 100, 1, "credits")
+	insertBundlePrice(t, db, product, "price_atomic_topup", "Credits", "credits", "one_time", "usd", 1000, false, "", 0, 0, "", 0, 0, 1, 1, "none", "credits_topup", map[string]interface{}{})
+	seedBusinessAccountCreditEmail(t, db, account, email)
+	_, err := db.Exec(`INSERT INTO checkout_sessions(session_id,customer_email,price_id,status,session_type,amount_cents,business_account_id) VALUES($1,$2,'price_atomic_topup','pending','credits_topup',1000,$3)`, checkout, email, account)
+	require.NoError(t, err)
+	service := ConfigureStripeService(t, db, DefaultStripeTestConfig().WithKeys("pk_test_atomic", "sk_test_atomic", secret), nil)
+	first, sig := buildContextTopupEvent(t, secret, "evt_atomic_first", checkout)
+	second, otherSig := buildContextTopupEvent(t, secret, "evt_atomic_second", checkout)
+	check := func(wantStatus string, wantCount int) {
+		t.Helper()
+		var status string
+		var grants, lots, conversions int
+		require.NoError(t, db.QueryRow(`SELECT status,
+      (SELECT count(*) FROM business_account_credit_transactions WHERE business_account_id=$2 AND source='stripe'),
+      (SELECT count(*) FROM credit_funding_lots WHERE business_account_id=$2),
+      (SELECT count(*) FROM metrics_events WHERE event_id='conversion:'||$1)
+      FROM checkout_sessions WHERE session_id=$1`, checkout, account).Scan(&status, &grants, &lots, &conversions))
+		assert.Equal(t, wantStatus, status)
+		assert.Equal(t, wantCount, grants, "wallet postings")
+		assert.Equal(t, wantCount, lots, "funding lots")
+		assert.Equal(t, wantCount, conversions, "conversions")
+	}
+	for i, pair := range [][2]string{{`"usd"`, `"eur"`}, {`"amount_total":1000`, `"amount_total":0`}, {`"amount_total":1000`, `"unrelated":1000`}, {`"livemode":false`, `"livemode":null`}} {
+		invalid := bytes.Replace(first, []byte(pair[0]), []byte(pair[1]), 1)
+		invalid = bytes.Replace(invalid, []byte("evt_atomic_first"), []byte(fmt.Sprintf("evt_invalid_%d", i)), 1)
+		require.Error(t, service.HandleWebhook(invalid, signTopupFixture(secret, invalid)))
+		check("pending", 0)
+	}
+	_, err = db.Exec(`ALTER TABLE metrics_events ADD CONSTRAINT fixture_reject_conversion CHECK(event_id <> 'conversion:cs_atomic_topup') NOT VALID`)
+	require.NoError(t, err)
+	require.ErrorContains(t, service.HandleWebhook(first, sig), "fixture_reject_conversion")
+	check("pending", 0)
+	_, err = db.Exec(`ALTER TABLE metrics_events DROP CONSTRAINT fixture_reject_conversion`)
+	require.NoError(t, err)
+	results := make(chan error, 2)
+	go func() { results <- service.HandleWebhook(first, sig) }()
+	go func() { results <- service.HandleWebhook(second, otherSig) }()
+	for range 2 {
+		require.NoError(t, <-results)
+	}
+	require.NoError(t, service.HandleWebhook(first, sig))
+	check("complete", 1)
+	var attempts int
+	require.NoError(t, db.QueryRow("SELECT sum(attempts) FROM stripe_webhook_events WHERE status='processed' AND stripe_object_id=$1", checkout).Scan(&attempts))
+	require.Equal(t, 3, attempts)
 }

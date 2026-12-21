@@ -219,3 +219,49 @@ func TestEntryCanonical(t *testing.T) {
 		}
 	}
 }
+
+func TestWebsiteVerificationPublicDocuments(t *testing.T) {
+	handler := newUIHandlerWithOptions("public", http.NotFoundHandler(), nil, func() string { return "https://configured.test/" })
+	for _, path := range []string{"/services/website-verification/", "/services/website-verification/agents/"} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest("GET", "https://untrusted.example"+path, nil))
+		body := res.Body.String()
+		if res.Code != 200 || !strings.Contains(body, `rel="canonical" href="https://configured.test`+path+`"`) ||
+			!strings.Contains(body, "offer.json") || strings.Contains(body, "<base ") || res.Header().Get("X-Verification-Rehearsal") != "" {
+			t.Errorf("expected an indexable static document with relative evidence links at %s, got HTTP %d", path, res.Code)
+		}
+	}
+}
+
+func TestWebsiteVerificationPreviewCanonicalAndIndexing(t *testing.T) {
+	const route = "/services/website-verification/"
+	const configured = "https://public.test"
+	for _, c := range []struct {
+		origin, path, testMode, robots string
+		status                         int
+	}{
+		{"", route, "", "noindex, nofollow", 200},
+		{"https://example.com", route + "agents/", "", "noindex, nofollow", 200},
+		{configured, route + "?variant=trial", "", "noindex, nofollow", 200},
+		{configured, route + "agents/?variant_slug=trial", "", "noindex, nofollow", 200},
+		{configured, route, "1", "noindex, nofollow", 200},
+		{configured, route + "?utm_medium=local", "", "", 200},
+		{configured, route + "sample/before/report.zip", "", "noindex", 200},
+		{configured, route + "index.html", "", "", 301},
+		{configured, route + "agents", "", "", 301},
+	} {
+		t.Run(c.origin+c.path+c.testMode, func(t *testing.T) {
+			handler := newUIHandlerWithOptions("public", http.NotFoundHandler(), nil, func() string { return c.origin })
+			res := httptest.NewRecorder()
+			req := httptest.NewRequest("GET", "https://untrusted.invalid"+c.path, nil)
+			req.Header.Set("X-Vrooli-Test-Mode", c.testMode)
+			handler.ServeHTTP(res, req)
+			if res.Code != c.status || res.Header().Get("X-Robots-Tag") != c.robots || strings.Contains(res.Body.String(), "untrusted.invalid") || strings.Contains(res.Header().Get("Location"), "untrusted.invalid") {
+				t.Fatalf("unexpected preview response status=%d headers=%v", res.Code, res.Header())
+			}
+			if c.origin != configured && strings.Contains(res.Body.String(), `rel="canonical"`) {
+				t.Fatal("unconfigured service exposed a canonical URL")
+			}
+		})
+	}
+}

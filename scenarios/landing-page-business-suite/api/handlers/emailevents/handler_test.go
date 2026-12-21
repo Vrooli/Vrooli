@@ -41,9 +41,12 @@ func TestHandlerRejectsUnsignedAndAcceptsSignedBatch(t *testing.T) {
 	defer db.Close()
 	requestID := "11111111-1111-1111-1111-111111111111"
 	body, _ := json.Marshal([]email.Event{{Event: "delivered", Timestamp: now.Unix(), Email: "user@example.com", SGEventID: "evt-delivered", SGMessageID: "msg.abc", CustomArgs: map[string]string{"lpbs_sign_in_request_id": requestID}}})
-	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO auth_email_events")).WithArgs("evt-delivered", "msg.abc", requestID, "delivered", "", now.Unix(), "user@example.com", "delivered", sqlmock.AnyArg(), sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(regexp.QuoteMeta("UPDATE auth_tokens SET provider_status")).WithArgs("delivered", now.Unix(), "", "delivered", requestID).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectBegin()
+	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO auth_email_events")).WithArgs("evt-delivered", "msg.abc", requestID, "delivered", "", now.Unix(), "user@example.com", "delivered", sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("WITH confirmed AS").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(regexp.QuoteMeta("UPDATE auth_tokens SET provider_status")).WithArgs("delivered", now.Unix(), "", "delivered", requestID, "msg.abc", "user@example.com").WillReturnResult(sqlmock.NewResult(0, 1))
 
+	mock.ExpectCommit()
 	h := Handler(Dependencies{Store: &email.Repository{DB: db}, PublicKey: func() string { return publicKey }, Now: func() time.Time { return now }})
 	unsigned := httptest.NewRecorder()
 	h.ServeHTTP(unsigned, httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/sendgrid", bytes.NewReader(body)))

@@ -267,3 +267,46 @@ func TestOperationsSchemaIncludesStripeWebhookInbox(t *testing.T) {
 		t.Fatal("operations schema omitted the Stripe inbox or PY1 economic/ledger outbox receipt")
 	}
 }
+
+func TestWebhookRotatingSignaturesBindOriginalBody(t *testing.T) {
+	service := NewStripeWebhookService(StripeWebhookOptions{Config: func() StripeWebhookConfig { return StripeWebhookConfig{WebhookSecret: "fixture", HasWebhook: true} }})
+	body := []byte(`{"id":"event"}`)
+	for _, offset := range []time.Duration{0, -time.Hour, time.Hour} {
+		stamp := strconv.FormatInt(time.Now().Add(offset).Unix(), 10)
+		mac := hmac.New(sha256.New, []byte("fixture"))
+		fmt.Fprintf(mac, "%s.%s", stamp, body)
+		valid := "v1=" + hex.EncodeToString(mac.Sum(nil))
+		for _, pair := range []string{valid + ",v1=other", "v1=other, " + valid} {
+			header := "t=" + stamp + "," + pair
+			if service.VerifyWebhookSignature(body, header) != (offset == 0) {
+				t.Fatal("unexpected rotation result", offset)
+			}
+			if service.VerifyWebhookSignature(append(body, ' '), header) || service.VerifyWebhookSignature(body, header+",t="+stamp) {
+				t.Fatal("accepted changed bytes or ambiguous timestamp")
+			}
+		}
+	}
+}
+
+func TestWebhookCheckoutAmountUsesProviderTotal(t *testing.T) {
+	session := &CheckoutSessionRecord{AmountCents: sql.NullInt64{Int64: 9900, Valid: true}}
+	for _, tc := range []struct {
+		obj     map[string]any
+		topup   bool
+		want    int64
+		invalid bool
+	}{
+		{map[string]any{"amount_total": float64(0), "amount": float64(4900)}, false, 0, false},
+		{map[string]any{"amount_total": float64(4900)}, true, 4900, false},
+		{map[string]any{"amount": float64(4900)}, false, 4900, false},
+		{nil, false, 9900, false}, {nil, true, 0, true},
+		{map[string]any{"amount_total": 1.5}, true, 0, true},
+		{map[string]any{"amount_total": float64(-1)}, false, 0, true},
+		{map[string]any{"amount_total": "4900"}, true, 0, true},
+	} {
+		got, err := checkoutAmount(tc.obj, session, tc.topup)
+		if got != tc.want || (err != nil) != tc.invalid {
+			t.Errorf("%+v got %d, %v", tc, got, err)
+		}
+	}
+}

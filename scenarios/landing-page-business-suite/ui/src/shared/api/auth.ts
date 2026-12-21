@@ -205,7 +205,7 @@ export interface MagicLinkResponse {
   message: string;
 }
 
-export interface VerifyMagicLinkResponse extends UserAuthTokens {
+export interface VerifyMagicLinkResponse {
   user: UserAuthUser;
 }
 
@@ -261,6 +261,10 @@ export interface SignInContext {
   audience?: string;
   scopes?: string[];
   business_account_id?: string;
+  /** Registered first-party client id; selects presentation only, never trust. */
+  client?: string;
+  /** Why the person is signing in (for example "credits"); presentation only. */
+  purpose?: string;
 }
 
 export interface SignInStarted {
@@ -297,24 +301,21 @@ export async function previewSignIn(token: string, browserBinding?: string): Pro
   return apiPost<SignInPreview>('/auth/magic-link/preview', { token, ...(browserBinding ? { browser_binding: browserBinding } : {}) });
 }
 
-/** Complete sign-in with the emailed link after the person confirms. */
-export async function verifyMagicLink(token: string, browserBinding?: string): Promise<SignInResult> {
-  const resp = await apiPost<SignInResult>('/auth/verify', { token, ...(browserBinding ? { browser_binding: browserBinding } : {}) });
+// The cookie is the website session. Project only fields used by browser
+// continuations, even when an older server still includes bearer credentials.
+async function verifyWebsiteProof(endpoint: string, proof: Record<string, string | undefined>): Promise<SignInResult> {
+  const resp = await apiPost<SignInResult>(endpoint, { ...proof, cookie_only: true });
   const validated = parseOrNull(VerifyMagicLinkResponseSchema, resp, 'VerifyMagicLinkResponse');
-  if (!validated) {
-    throw new Error('Invalid verify magic link response from API');
-  }
-  return { ...resp, ...validated };
+  if (!validated) throw new Error('Invalid sign-in response from API');
+  return { user: validated.user, same_browser: resp.same_browser, context: resp.context };
 }
 
-/** Complete sign-in with the emailed code from the requesting browser. */
-export async function verifySignInCode(email: string, code: string, browserBinding: string): Promise<SignInResult> {
-  const resp = await apiPost<SignInResult>('/auth/verify-code', { email, code, browser_binding: browserBinding });
-  const validated = parseOrNull(VerifyMagicLinkResponseSchema, resp, 'VerifyMagicLinkResponse');
-  if (!validated) {
-    throw new Error('Invalid verify code response from API');
-  }
-  return { ...resp, ...validated };
+export function verifyMagicLink(token: string, browserBinding?: string): Promise<SignInResult> {
+  return verifyWebsiteProof('/auth/verify', { token, browser_binding: browserBinding });
+}
+
+export function verifySignInCode(email: string, code: string, browserBinding: string): Promise<SignInResult> {
+  return verifyWebsiteProof('/auth/verify-code', { email, code, browser_binding: browserBinding });
 }
 
 /** Proof accepted by the native-app authorization endpoint. */
@@ -361,27 +362,23 @@ export async function refreshUserTokens(refreshToken: string): Promise<UserAuthT
   });
 }
 
-let refreshFlight: Promise<UserAuthTokens | null> | null = null;
+let refreshFlight: Promise<void> | null = null;
 
 /** Serialize browser refreshes across tabs when navigator.locks is available. */
-export function refreshSessionOnce(): Promise<UserAuthTokens | null> {
+export function refreshSessionOnce(): Promise<void> {
   const refresh = async () => {
     try {
       await getUserMe();
-		return null;
     } catch (error) {
       if (!isApiError(error, 'unauthorized')) throw error;
-      return refreshUserTokens('');
+      await apiPost('/auth/refresh', {});
     }
   };
   if (!refreshFlight) {
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-		// Web Locks resolves with the callback's settled result; the DOM typing
-		// nests the callback's promise, so `then` flattens it for the type too.
-		refreshFlight = locks
-		  ? locks.request('lpbs-refresh', refresh).then((tokens) => tokens)
-      : refresh();
-		void refreshFlight.then(() => { refreshFlight = null; }, () => { refreshFlight = null; });
+    refreshFlight = locks ? locks.request('lpbs-refresh', refresh).then(() => {}) : refresh();
+    const clear = () => { refreshFlight = null; };
+    void refreshFlight.then(clear, clear);
   }
   return refreshFlight;
 }
@@ -415,4 +412,24 @@ export async function getUserMe(): Promise<UserAuthMeResponse> {
     }
     return validated;
   });
+}
+
+export interface HostedReview {
+  client: string;
+  tenant: string;
+  installation: string;
+  principal: string;
+  workspace: string;
+  scope: string;
+  account: string;
+  expires_at: string;
+  revision: string;
+}
+
+export function reviewHostedAccount(requestId: string) {
+  return apiPost<HostedReview>('/auth/hosted/consent', { action: 'review', request_id: requestId });
+}
+
+export function decideHostedAccount(requestId: string, revision: string, action: 'approve' | 'deny') {
+  return apiPost<void>('/auth/hosted/consent', { action, request_id: requestId, revision });
 }

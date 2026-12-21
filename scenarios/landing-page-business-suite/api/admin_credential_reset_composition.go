@@ -31,7 +31,7 @@ func (s *Server) adminCredentialResetDependencies() adminhttp.AdminCredentialRes
 		PutAuthority:        administration.PutAuthorityCredential,
 		RevokeOtherSessions: s.adminAuth().RevokeOtherSessions,
 		SecurityEvents:      &adminsecurity.Repository{DB: store},
-		Notifier:            securityNotifier{s.emailService},
+		Notifier:            s.emailService,
 		WriteError:          writeJSONError,
 		Log:                 logx.Info,
 		LogError:            logx.Error,

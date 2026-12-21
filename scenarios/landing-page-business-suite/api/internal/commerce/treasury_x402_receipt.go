@@ -2,10 +2,8 @@ package commerce
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -126,9 +124,7 @@ func (r *TreasuryX402ReceiptReader) ReadAccepted(ctx context.Context, externalID
 		return TreasuryX402Receipt{}, fmt.Errorf("Treasury x402 receipt lookup returned HTTP %d", response.StatusCode)
 	}
 	var receipt TreasuryX402Receipt
-	decoder := json.NewDecoder(io.LimitReader(response.Body, 64<<10))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&receipt); err != nil {
+	if err := readTreasuryReceipt(response.Body, &receipt); err != nil {
 		return TreasuryX402Receipt{}, fmt.Errorf("decode Treasury x402 receipt: %w", err)
 	}
 	if receipt.ExternalID != externalID || strings.TrimSpace(receipt.PostingID) == "" || strings.TrimSpace(receipt.ReceiptID) == "" || receipt.AcceptedAt.IsZero() || receipt.AmountMinor <= 0 || receipt.Currency == "" || receipt.Basis == "" {

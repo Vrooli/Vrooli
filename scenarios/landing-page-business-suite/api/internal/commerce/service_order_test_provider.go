@@ -61,25 +61,25 @@ func (p *LocalTestServiceOrderProvider) Refund(_ context.Context, request Servic
 }
 
 type ServiceOrderProviderRouter struct {
-	LocalTest ServiceOrderSandboxProvider
-	Treasury  ServiceOrderSandboxProvider
+	LocalTest ServiceOrderProvider
+	Treasury  ServiceOrderProvider
 }
 
-func NewServiceOrderProviderRouter(localTest, treasury ServiceOrderSandboxProvider) (*ServiceOrderProviderRouter, error) {
+func NewServiceOrderProviderRouter(localTest, treasury ServiceOrderProvider) (*ServiceOrderProviderRouter, error) {
 	if localTest == nil || treasury == nil {
 		return nil, errors.New("service-order provider router requires local test and Treasury providers")
 	}
 	return &ServiceOrderProviderRouter{LocalTest: localTest, Treasury: treasury}, nil
 }
 
-func (p *ServiceOrderProviderRouter) provider(door string) (ServiceOrderSandboxProvider, error) {
+func (p *ServiceOrderProviderRouter) provider(door string) (ServiceOrderProvider, error) {
 	if p == nil {
 		return nil, errors.New("service-order provider router is unavailable")
 	}
 	if localTestDoor(door) {
 		return p.LocalTest, nil
 	}
-	if door == ServiceOrderDoorAgentRun {
+	if x402Door(door) {
 		return p.Treasury, nil
 	}
 	return nil, errors.New("unsupported service-order payment door")

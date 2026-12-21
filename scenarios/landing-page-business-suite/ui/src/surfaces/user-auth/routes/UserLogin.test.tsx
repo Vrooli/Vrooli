@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { UserAuthProvider } from '../../../app/providers/UserAuthProvider';
 import { useUserAuth } from '../../../app/providers/useUserAuth';
 import { renderWithProviders } from '@vrooli/api-base/testing';
+import HostedConsent from './HostedConsent';
 import { isValidEmail, UserLogin } from './UserLogin';
 import * as webauthn from '../lib/webauthn';
 import * as api from '../../../shared/api';
@@ -12,6 +13,8 @@ vi.mock('../../../shared/api', async () => {
   const actual = await vi.importActual<typeof import('../../../shared/api')>('../../../shared/api');
   return {
     ...actual,
+    reviewHostedAccount: vi.fn(),
+    decideHostedAccount: vi.fn(),
     getUserMe: vi.fn(),
     refreshSessionOnce: vi.fn(),
     requestMagicLink: vi.fn(),
@@ -32,12 +35,11 @@ const issueDesktopLink = vi.mocked(api.issueDesktopLink);
 const getSignInDeliveryStatus = vi.mocked(api.getSignInDeliveryStatus);
 
 const signedIn: api.SignInResult = {
-  access_token: 'a', refresh_token: 'r', expires_at: '2030-01-01T00:00:00Z', token_type: 'Bearer',
   user: { id: 'u1', email: 'buyer@example.com', email_verified: true },
 };
 
 function renderLogin(route = '/auth/login', redirectTo = vi.fn()) {
-  renderWithProviders(<MemoryRouter initialEntries={[route]}><UserAuthProvider><UserLogin redirectTo={redirectTo} /></UserAuthProvider></MemoryRouter>);
+  renderWithProviders(<UserAuthProvider><UserLogin redirectTo={redirectTo} /></UserAuthProvider>, { route: route });
   return redirectTo;
 }
 
@@ -68,11 +70,25 @@ describe('UserLogin', () => {
     renderLogin();
     fireEvent.click(screen.getByTestId('submit-button'));
     expect(await screen.findByText('Email is required')).toBeInTheDocument();
+    expect(screen.getByTestId('email-input')).toHaveAccessibleDescription('Email is required');
+    expect(screen.getByTestId('email-input')).toBeInvalid();
 
     fireEvent.change(screen.getByTestId('email-input'), { target: { value: 'invalid-address' } });
     fireEvent.click(screen.getByTestId('submit-button'));
     expect(await screen.findByText('Please enter a valid email address')).toBeInTheDocument();
     expect(requestMagicLink).not.toHaveBeenCalled();
+  });
+
+  it('keeps email usable and unmarked after a passkey service failure', async () => {
+    vi.spyOn(webauthn, 'isPasskeySupported').mockReturnValue(true);
+    vi.spyOn(api, 'beginPasskeyAuthentication').mockRejectedValue(new Error('Passkey request failed (503)'));
+    renderLogin();
+    fireEvent.click(screen.getByTestId('passkey-sign-in-button'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t finish passkey sign-in');
+    expect(screen.getByTestId('email-input')).toBeValid();
+    expect(screen.getByTestId('email-input')).not.toHaveAttribute('aria-describedby');
+    await submitEmail();
+    expect(requestMagicLink).toHaveBeenCalledTimes(1);
   });
 
   it('requests a code with a normalized address and a persistent browser binding', async () => {
@@ -97,6 +113,54 @@ describe('UserLogin', () => {
     expect(await screen.findByRole('heading', { name: 'You’re signed in' })).toBeInTheDocument();
   });
 
+  it('returns from a hosted request through browser email verification to explicit consent', async () => {
+    const id = 'b'.repeat(43);
+    vi.mocked(api.reviewHostedAccount).mockResolvedValue({
+      account: signedIn.user.email, client: 'web-console', tenant: 'Personal', installation: 'Study laptop',
+      workspace: 'Workspace', principal: 'local', revision: 'version', scope: 'account:read',
+      expires_at: new Date(Date.now() + 240000).toISOString(),
+    });
+    verifySignInCode.mockResolvedValue(signedIn);
+    renderWithProviders(<UserAuthProvider><Routes>
+      <Route path="/auth/login" element={<UserLogin />} />
+      <Route path="/auth/hosted" element={<HostedConsent />} />
+    </Routes></UserAuthProvider>, { route: '/auth/hosted#' + id });
+    await screen.findByTestId('email-input');
+    await submitEmail();
+    expect(requestMagicLink.mock.calls[0]?.[1]?.context).toBeUndefined();
+    fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
+    const approve = await screen.findByRole('button', { name: 'Allow read-only access' }, { timeout: 2500 });
+    expect(api.reviewHostedAccount).toHaveBeenCalledWith(id);
+    expect(api.decideHostedAccount).not.toHaveBeenCalled();
+    fireEvent.click(approve);
+    expect(await screen.findByRole('heading', { name: 'Access approved' })).toBeInTheDocument();
+    expect(api.decideHostedAccount).toHaveBeenCalledWith(id, 'version', 'approve');
+  });
+
+  it('signs a new visitor in and returns to a machine connection without the passkey interstitial', async () => {
+    vi.spyOn(webauthn, 'isPasskeySupported').mockReturnValue(true);
+    vi.spyOn(webauthn, 'isConditionalAvailable').mockResolvedValue(false);
+    const id = 'c'.repeat(43);
+    vi.mocked(api.reviewHostedAccount).mockResolvedValue({
+      account: signedIn.user.email, client: 'web-console', tenant: 'Personal', installation: 'Study laptop',
+      workspace: 'Workspace', principal: 'local', revision: 'version', scope: 'account:connect',
+      expires_at: new Date(Date.now() + 240000).toISOString(),
+    });
+    verifySignInCode.mockResolvedValue(signedIn);
+    renderWithProviders(<UserAuthProvider><Routes>
+      <Route path="/auth/login" element={<UserLogin />} />
+      <Route path="/auth/hosted" element={<HostedConsent />} />
+    </Routes></UserAuthProvider>, { route: '/auth/hosted#' + id });
+    await screen.findByTestId('email-input');
+    await submitEmail();
+    fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
+    const approve = await screen.findByRole('button', { name: 'Allow Aquila to use credits' }, { timeout: 2500 });
+    expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();
+    fireEvent.click(approve);
+    expect(await screen.findByRole('heading', { name: 'Computer connected' })).toBeInTheDocument();
+    expect(api.decideHostedAccount).toHaveBeenCalledWith(id, 'version', 'approve');
+  });
+
   it('updates shared session state before entering the requested protected page', async () => {
     verifySignInCode.mockResolvedValue(signedIn);
     function ProtectedDestination() {
@@ -105,12 +169,10 @@ describe('UserLogin', () => {
         ? <h1>Buyer security for {auth.user?.email}</h1>
         : <Navigate to="/auth/login" replace />;
     }
-    renderWithProviders(<MemoryRouter initialEntries={['/auth/login?next=%2Faccount%2Fsecurity']}>
-      <UserAuthProvider><Routes>
+    renderWithProviders(<UserAuthProvider><Routes>
         <Route path="/auth/login" element={<UserLogin />} />
         <Route path="/account/security" element={<ProtectedDestination />} />
-      </Routes></UserAuthProvider>
-    </MemoryRouter>);
+      </Routes></UserAuthProvider>, { route: '/auth/login?next=%2Faccount%2Fsecurity' });
     await submitEmail();
     fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
     expect(await screen.findByRole('heading', { name: 'Buyer security for buyer@example.com' }, { timeout: 2500 })).toBeInTheDocument();
@@ -186,11 +248,12 @@ describe('UserLogin', () => {
   });
 
   it('shows provider delivery feedback in the code step and polls with the browser binding', async () => {
-    getSignInDeliveryStatus.mockResolvedValue({ status: 'delivered', reasonClass: '', expiresAt: undefined } as any);
+    getSignInDeliveryStatus.mockResolvedValue({ $typeName: 'landing_page_business_suite.v1.GetSignInDeliveryStatusResponse', status: 'delivered', reasonClass: '', expiresAt: undefined } as any);
     renderLogin();
     await submitEmail();
     expect(await screen.findByText('Delivered to your mail server')).toBeInTheDocument();
     expect(getSignInDeliveryStatus).toHaveBeenCalledWith('buyer@example.com');
+    expect(screen.getByTestId('code-input')).toHaveAccessibleDescription('Delivered to your mail server');
     expect(screen.getByText('Delivered to your mail server').closest('[aria-live="polite"]')).not.toBeNull();
   });
 
@@ -201,8 +264,56 @@ describe('UserLogin', () => {
     fireEvent.change(screen.getByTestId('code-input'), { target: { value: '999999' } });
 
     expect(await screen.findByText(/That code isn’t right/)).toBeInTheDocument();
+    expect(screen.getByTestId('code-input')).toHaveAccessibleDescription(/That code isn’t right/);
+    expect(screen.getByTestId('code-input')).toHaveFocus();
     expect(screen.getByTestId('code-input')).toHaveValue('');
     expect(screen.getByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
+  });
+
+  it('recomputes resend and expiry after the phone suspends timers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const start = Date.now();
+      requestMagicLink.mockResolvedValueOnce({message: 'sent', expires_at: new Date(start + 900000).toISOString()});
+      getSignInDeliveryStatus.mockResolvedValue({status: 'delivered', reasonClass: ''} as any);
+      renderLogin();
+      await submitEmail();
+      await screen.findByText('Delivered to your mail server');
+      vi.setSystemTime(start + 46000);
+      fireEvent(document, new Event('visibilitychange'));
+      expect(screen.getByTestId('resend-button')).toBeEnabled();
+      vi.setSystemTime(start + 901000);
+      fireEvent(window, new Event('pageshow'));
+      expect(screen.getByText(/This code has expired/)).toBeVisible();
+      expect(screen.queryByText('Delivered to your mail server')).toBeNull();
+      fireEvent.click(screen.getByTestId('resend-button'));
+      await waitFor(() => expect(screen.getByTestId('resend-button')).toBeDisabled());
+      expect(screen.queryByText(/This code has expired/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not reopen code entry when a resend returns after changing address', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    try {
+      renderLogin();
+      await submitEmail();
+      for (let second = 0; second < 46; second++) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      }
+      let finish!: () => void;
+      requestMagicLink.mockImplementationOnce(() => new Promise(resolve => {
+        finish = () => resolve({message: 'sent', expires_at: '2030-01-01T00:15:00Z'});
+      }));
+      fireEvent.click(screen.getByTestId('resend-button'));
+      fireEvent.click(screen.getByText('Use a different email'));
+      await act(async () => { finish(); });
+      expect(screen.getByTestId('email-input')).toBeEnabled();
+      expect(screen.queryByTestId('code-input')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('holds resend behind a cooldown, then sends again and keeps earlier codes valid', async () => {
@@ -220,6 +331,30 @@ describe('UserLogin', () => {
       fireEvent.click(screen.getByTestId('resend-button'));
       expect(await screen.findByText(/Earlier codes still work/)).toBeInTheDocument();
       expect(requestMagicLink).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([46, 121])('reports rejection on resend after %i seconds and ignores stale delivery', async seconds => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let finishFirst!: () => void;
+      getSignInDeliveryStatus.mockImplementationOnce(() => new Promise(resolve => {
+        finishFirst = () => resolve({ $typeName: 'landing_page_business_suite.v1.GetSignInDeliveryStatusResponse', status: 'delivered', reasonClass: '', expiresAt: undefined });
+      }));
+      renderLogin();
+      await submitEmail();
+      for (let second = 0; second < seconds; second++) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+      }
+      expect(getSignInDeliveryStatus).toHaveBeenCalledTimes(1);
+      getSignInDeliveryStatus.mockResolvedValue({ $typeName: 'landing_page_business_suite.v1.GetSignInDeliveryStatusResponse', status: 'rejected', reasonClass: 'internal_label', expiresAt: undefined });
+      fireEvent.click(screen.getByTestId('resend-button'));
+      expect(await screen.findByText(/couldn’t deliver this code/)).toBeInTheDocument();
+      await act(async () => { finishFirst(); });
+      expect(screen.getByText(/couldn’t deliver this code/)).not.toHaveTextContent('internal_label');
+      expect(screen.queryByText(/Delivered to/)).toBeNull();
     } finally {
       vi.useRealTimers();
     }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -104,7 +105,7 @@ func (h *x402JourneyTreasury) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		}
 		h.settlementExecutions++
 		h.mu.Unlock()
-		txID := "tx:" + admissionID
+		txID := fmt.Sprintf("0x%x", sha256.Sum256([]byte(admissionID)))
 		externalID := "treasury-x402-inflow:" + txID
 		now := time.Now().UTC()
 		event := &sharedpb.MoneyEvent{ExternalId: externalID, AdapterId: h.adapter, BookId: h.book, AccountId: h.account, AmountMinor: 4900, Currency: "USD", OccurredAt: timestamppb.New(now), FetchedAt: timestamppb.New(now), Basis: sharedpb.Basis_BASIS_DERIVED, Description: "TEST ONLY Treasury local-fork seller capture simulation; no real funds moved", Category: "test.service_order.treasury_x402"}
@@ -204,7 +205,7 @@ func TestServiceOrderTreasuryX402LinksOneAcceptedSellerPostingAfterVerification(
 	}
 	verifier := &serviceOrderJourneyVerifier{fail: make(map[string]bool)}
 	service, err := commerce.NewServiceOrderSandbox(commerce.ServiceOrderSandboxOptions{
-		DB: spine.db, Provider: provider, Verifier: verifier, Ledger: writer, TreasuryReceipts: receiptClient,
+		DB: spine.db, Provider: provider, Bindings: []commerce.ServiceOrderBinding{commerce.CompanyMarketScanBinding(verifier, false)}, Ledger: writer, TreasuryReceipts: receiptClient,
 		LedgerTarget: commerce.ServiceOrderLedgerTarget{FixtureID: config["fixture_id"], AdapterID: config["adapter"], BookID: config["book"], RevenueAccountID: config["service_order_revenue"]},
 	})
 	if err != nil {
@@ -212,7 +213,7 @@ func TestServiceOrderTreasuryX402LinksOneAcceptedSellerPostingAfterVerification(
 	}
 	offer := loadCompanyMarketScan(t)
 	request := commerce.BeginServiceOrderRequest{
-		Quote: commerce.ServiceOrderQuote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency, X402PriceID: offer.X402PriceID},
+		Quote: servicequote.Quote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency, X402PriceID: offer.X402PriceID},
 		Door:  commerce.ServiceOrderDoorAgentRun, AgentManagerRunID: "1b2be756-60d8-4865-9c28-0e1c13a75485", IdempotencyKey: "treasury-x402-order-one", PaymentSignature: "test signed payment one",
 		JobInput: json.RawMessage(`{"sector":"battery storage"}`),
 	}

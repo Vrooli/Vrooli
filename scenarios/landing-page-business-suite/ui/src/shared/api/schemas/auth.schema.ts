@@ -48,7 +48,7 @@ export const MagicLinkResponseSchema = z.object({
 });
 
 // Verify magic link response schema
-export const VerifyMagicLinkResponseSchema = UserAuthTokensSchema.extend({
+export const VerifyMagicLinkResponseSchema = z.object({
   user: UserAuthUserSchema,
 });
 

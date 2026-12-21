@@ -45,6 +45,12 @@ export const PlanOptionSchema = z.object({
   bonus_type: z.string().optional(),
   kind: PlanKindSchema.optional(),
   is_variable_amount: z.boolean().optional(),
+  variable_amount: z.object({
+    min_cents: z.number().int().positive(),
+    max_cents: z.number().int().positive(),
+    step_cents: z.number().int().positive(),
+    default_cents: z.number().int().positive(),
+  }).optional(),
   display_enabled: z.boolean().default(false),
   bundle_key: z.string().optional(),
   display_weight: z.number().default(0),

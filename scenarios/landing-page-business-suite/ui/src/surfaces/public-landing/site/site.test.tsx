@@ -160,6 +160,8 @@ describe('contact page', () => {
 describe('thank-you page', () => {
   it.each([
     ['/thank-you?type=checkout', 'Check your subscription.'],
+    ['/thank-you?type=credits', 'Your credits are on the way.'],
+    ['/thank-you?type=credits&origin=app', 'Your credits are added.'],
     ['/thank-you?type=message', 'Message received.'],
     ['/thank-you?type=unknown', 'Message received.'],
   ])('confirms %s', async (path, heading) => {
@@ -168,6 +170,13 @@ describe('thank-you page', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
     const links = await screen.findAllByRole('link', { name: 'hello@northwind.test' });
     for (const link of links) expect(link).toHaveAttribute('href', 'mailto:hello@northwind.test');
+  });
+
+  it('tells a visitor who bought credits from an app to close the tab and go back', async () => {
+    renderAt('/thank-you?type=credits&origin=app');
+    await settle();
+    expect(screen.getByText(/close this tab and go back to the app/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /View your account/ })).not.toBeInTheDocument();
   });
 });
 

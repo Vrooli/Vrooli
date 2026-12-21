@@ -12,6 +12,14 @@ import signal from '../presentation/fixtures/signal.json';
 import { publicHref } from '../presentation/publicIntegration';
 import { recordPresentationExposure } from '../../../shared/api/landing';
 vi.mock('../../../shared/api/landing', () => ({ recordPresentationExposure: vi.fn().mockResolvedValue({ recorded: true }) }));
+function pendingExposure() {
+  let release = () => {};
+  const promise = new Promise<Awaited<ReturnType<typeof recordPresentationExposure>>>(resolve => {
+    release = () => { resolve({ $typeName: 'landing_page_business_suite.v1.RecordPresentationExposureResponse', recorded: true }); };
+  });
+  return { promise, finish: async () => { release(); await promise; } };
+}
+
 const fontDescriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
 function installFonts(statuses: FontFaceLoadStatus[] = ['loaded'], ready: Promise<unknown> = Promise.resolve(), family = 'PresentationSans') {
   const faces = statuses.map(status => ({ family, status }));
@@ -41,7 +49,7 @@ function mount(config: LandingConfigResponse | null = publicConfig(), path = '/'
     return <MemoryRouter basename="/proxy" initialEntries={['/proxy' + path]}><LandingVariantContext.Provider value={value}><PublicLanding /></LandingVariantContext.Provider></MemoryRouter>;
   };
   const mounted = render(tree(config, overrides), { withoutRouter: true });
-  return { ...mounted, update: (nextConfig: LandingConfigResponse, nextOverrides = overrides) => mounted.rerender(tree(nextConfig, nextOverrides)) };
+  return { ...mounted, update: (nextConfig: LandingConfigResponse, nextOverrides = overrides) => { mounted.rerender(tree(nextConfig, nextOverrides)); } };
 }
 function tagTutorialVisit(overrides: Record<string, string> = {}) {
   sessionStorage.setItem('metrics_campaign', JSON.stringify({
@@ -83,7 +91,7 @@ describe('canonical public landing integration', () => {
     const following = tabs[(initial + 2) % tabs.length]!;
     fireEvent.click(next);
     expect(metrics.track).toHaveBeenCalledTimes(1);
-    expect(metrics.track).toHaveBeenLastCalledWith('artifacts', { route: '/', revision: expect.any(String) });
+    expect(metrics.track).toHaveBeenLastCalledWith('artifacts', { route: '/', revision: signal.presentation.diagnostics.resolved_revision });
     expect(current).toHaveAttribute('aria-selected', 'false');
     fireEvent.keyDown(next, { key: 'ArrowRight' });
     expect(following).toHaveAttribute('aria-selected', 'true');
@@ -116,13 +124,13 @@ describe('canonical public landing integration', () => {
     expect(screen.getByRole('tab', { name: /the code/i })).toHaveAttribute('aria-selected', 'true');
     if (tagged) {
       expect(metrics.track).toHaveBeenCalledExactlyOnceWith('artifacts', {
-        route, revision: expect.any(String), element_type: 'artifact_preview', artifact_id: 'code',
+        route, revision: signal.presentation.diagnostics.resolved_revision, element_type: 'artifact_preview', artifact_id: 'code',
       });
     } else {
       expect(metrics.mounted).toHaveBeenLastCalledWith(undefined);
       expect(metrics.track.mock.calls).toEqual([
-        ['artifacts', { route, revision: expect.any(String) }],
-        ['artifacts', { route, revision: expect.any(String) }],
+        ['artifacts', { route, revision: signal.presentation.diagnostics.resolved_revision }],
+        ['artifacts', { route, revision: signal.presentation.diagnostics.resolved_revision }],
       ]);
     }
   });
@@ -220,10 +228,10 @@ describe('canonical public landing integration', () => {
     else exposure.mockRejectedValueOnce(new Error('revision changed'));
     mount(config, route, { visitorId: 'server_visitor' });
     expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: false }));
-    await waitFor(() => expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({
+    await waitFor(() => { expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({
       ready: true,
       data: verified ? { presentation_ready: true, route, revision: 'revision-1', weight_fingerprint: 'weights' } : {},
-    })));
+    })); });
   });
   it('revalidates a new visitor and revision even when their weights are identical', async () => {
     tagTutorialVisit();
@@ -235,33 +243,31 @@ describe('canonical public landing integration', () => {
     };
     const response = { $typeName: 'landing_page_business_suite.v1.RecordPresentationExposureResponse' as const, recorded: true };
     const exposure = vi.mocked(recordPresentationExposure);
-    let finishOldVisitor = () => {};
-    let finishNewRevision = () => {};
+    const oldVisitor = pendingExposure();
+    const newRevision = pendingExposure();
     exposure.mockResolvedValueOnce(response)
-      .mockImplementationOnce(() => new Promise(resolve => { finishOldVisitor = () => resolve(response); }))
-      .mockImplementationOnce(() => new Promise(resolve => { finishNewRevision = () => resolve(response); }));
+      .mockReturnValueOnce(oldVisitor.promise)
+      .mockReturnValueOnce(newRevision.promise);
     const first = config('revision-1');
     const page = mount(first, route, { visitorId: 'first_visitor' });
-    await waitFor(() => expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true })));
+    await waitFor(() => { expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true })); });
     page.update(first, { visitorId: 'second_visitor' });
-    await waitFor(() => expect(exposure).toHaveBeenCalledTimes(2));
+    await waitFor(() => { expect(exposure).toHaveBeenCalledTimes(2); });
     expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: false }));
 
     page.update(config('revision-2'), { visitorId: 'second_visitor' });
-    await waitFor(() => expect(exposure).toHaveBeenCalledTimes(3));
-    await act(async () => finishOldVisitor());
+    await waitFor(() => { expect(exposure).toHaveBeenCalledTimes(3); });
+    await act(oldVisitor.finish);
     expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: false }));
-    await act(async () => finishNewRevision());
-    expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true, data: expect.objectContaining({ revision: 'revision-2' }) }));
+    await act(newRevision.finish);
+    expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true, data: { presentation_ready: true, route, revision: 'revision-2', weight_fingerprint: 'same-weights' } }));
   });
   it('discards a late Aquila exposure after virtual navigation while keeping the destination CTA', async () => {
     tagTutorialVisit();
     const route = '/apps/aquila';
     const finish = vi.mocked(recordPresentationExposure);
-    let finishPreviousRoute = () => {};
-    finish.mockImplementationOnce(() => new Promise(resolve => {
-      finishPreviousRoute = () => resolve({ $typeName: 'landing_page_business_suite.v1.RecordPresentationExposureResponse', recorded: true });
-    }));
+    const previousRoute = pendingExposure();
+    finish.mockReturnValueOnce(previousRoute.promise);
     function ConfiguredPage() {
       const { pathname } = useLocation();
       const config = publicConfig(pathname);
@@ -271,12 +277,12 @@ describe('canonical public landing integration', () => {
     }
     const router = createMemoryRouter([{ path: '*', element: <ConfiguredPage /> }], { initialEntries: [route] });
     render(<RouterProvider router={router} />, { withoutRouter: true });
-    await waitFor(() => expect(finish).toHaveBeenCalledTimes(1));
+    await waitFor(() => { expect(finish).toHaveBeenCalledTimes(1); });
     await act(async () => { await router.navigate('/apps/example'); });
-    await act(async () => finishPreviousRoute());
+    await act(previousRoute.finish);
     expect(metrics.mounted).toHaveBeenLastCalledWith(undefined);
     const detail = screen.getByRole('link', { name: 'Configured detail' });
-    detail.addEventListener('click', event => event.preventDefault());
+    detail.addEventListener('click', event => { event.preventDefault(); });
     fireEvent.click(detail);
     expect(metrics.track).toHaveBeenLastCalledWith(expect.any(String), { route: '/apps/example', revision: 'revision-1' });
   });
@@ -302,6 +308,7 @@ describe('canonical public landing integration', () => {
     mount(publicConfig(route), route);
     expect(screen.getByRole('heading', { name: 'Published ' + route })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Configured detail' })).toHaveAttribute('href', '/proxy/apps/example');
+    expect(screen.getByRole('link', { name: 'Verify an AI-built website' })).toHaveAttribute('href', '/proxy/services/website-verification/');
     expect(document.querySelector('link[rel="canonical"]')).toBeNull();
     expect(document.title).toBe('Configured ' + route);
     expect(document.querySelector('meta[name="description"]')).toHaveAttribute('content', 'Description en');

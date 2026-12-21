@@ -466,7 +466,13 @@ func (s *UserAuthService) GenerateAccessToken(userID, email, sessionID string) (
 	if signer == nil {
 		return "", time.Time{}, errors.New("consumer signing key is unavailable")
 	}
+	// Only subscription relying parties belong here. A session audience does
+	// not grant scenario authority or authorize a metered operation.
 	claims := consumeridentity.Claims{
+		Audience: consumeridentity.Audience{
+			"scenario:landing-page-business-suite", "scenario:ai-gateway", "scenario:audio-tools",
+			"scenario:compute-manager", "scenario:search-hub",
+		},
 		Subject:   userID,
 		UserID:    userID,
 		Email:     email,
@@ -484,6 +490,9 @@ func (s *UserAuthService) GenerateAccessToken(userID, email, sessionID string) (
 // ValidateSession checks server-side revocation and both customer expiry
 // limits. JWT validity alone is not sufficient for an active session.
 func (s *UserAuthService) ValidateSession(ctx context.Context, sessionID string) error {
+	if sessionID == "" {
+		return ErrSessionRevoked
+	}
 	var revoked bool
 	var expiresAt, absoluteExpiresAt time.Time
 	err := s.db.QueryRowContext(ctx, `SELECT revoked, expires_at, absolute_expires_at FROM user_sessions WHERE id = $1`, sessionID).Scan(&revoked, &expiresAt, &absoluteExpiresAt)

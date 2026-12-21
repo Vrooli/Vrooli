@@ -268,18 +268,21 @@ func ReportUsage(svc *commerce.UsageService, deps UsageDependencies) http.Handle
 				return
 			}
 		}
-		for i := range requests {
-			if err := svc.RecordUsage(r.Context(), requests[i]); err != nil {
-				deps.LogError("report_usage_failed", map[string]any{"error": err.Error(), "user_identity": userIdentity, "limit_key": requests[i].LimitKey, "operation_id": requests[i].OperationID})
-				if errors.Is(err, commerce.ErrDirectUsageScopeUnavailable) {
-					deps.WriteError(w, http.StatusServiceUnavailable, err.Error(), "billing_scope_unavailable")
-				} else if errors.Is(err, commerce.ErrDirectUsageAuthorityUnavailable) {
-					deps.WriteError(w, http.StatusServiceUnavailable, commerce.ErrDirectUsageAuthorityUnavailable.Error(), "meter_authority_unavailable")
-				} else {
-					deps.WriteError(w, http.StatusBadRequest, err.Error(), "validation")
-				}
-				return
+		if err := svc.RecordUsageBatch(r.Context(), requests); err != nil {
+			switch {
+			case errors.Is(err, commerce.ErrDirectUsageScopeUnavailable):
+				deps.WriteError(w, http.StatusServiceUnavailable, err.Error(), "billing_scope_unavailable")
+			case errors.Is(err, commerce.ErrDirectUsageAuthorityUnavailable):
+				deps.WriteError(w, http.StatusServiceUnavailable, commerce.ErrDirectUsageAuthorityUnavailable.Error(), "meter_authority_unavailable")
+			case errors.Is(err, commerce.ErrUsageOperationConflict):
+				deps.WriteError(w, http.StatusConflict, commerce.ErrUsageOperationConflict.Error(), "usage_operation_conflict")
+			case errors.Is(err, commerce.ErrUsagePersistence):
+				deps.LogError("report_usage_failed", map[string]any{"phase": "persistence", "code": "usage_unavailable"})
+				deps.WriteError(w, http.StatusServiceUnavailable, commerce.ErrUsagePersistence.Error(), "usage_unavailable")
+			default:
+				deps.WriteError(w, http.StatusBadRequest, err.Error(), "validation")
 			}
+			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(map[string]any{"success": true, "recorded": len(requests)}); err != nil {
@@ -347,11 +350,17 @@ func CheckLimit(svc *commerce.UsageService, deps UsageDependencies) http.Handler
 			deps.WriteError(w, http.StatusUnauthorized, "Authentication required", "unauthorized")
 			return
 		}
-		tier, limitKey := r.URL.Query().Get("tier"), r.URL.Query().Get("limit_key")
+		limitKey := r.URL.Query().Get("limit_key")
 		if limitKey == "" {
 			deps.WriteError(w, http.StatusBadRequest, "limit_key is required", "validation")
 			return
 		}
+		tier, err := quotaTier(r.Context(), userIdentity, deps)
+		if err != nil {
+			deps.WriteError(w, http.StatusServiceUnavailable, "Subscription service unavailable", "server_error")
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
 		canProceed, remaining, err := svc.CheckLimit(r.Context(), userIdentity, tier, limitKey, 1)
 		if err != nil {
 			deps.LogError("check_limit_failed", map[string]any{"error": err.Error(), "user_identity": userIdentity, "limit_key": limitKey})
@@ -366,15 +375,16 @@ func CheckLimit(svc *commerce.UsageService, deps UsageDependencies) http.Handler
 }
 
 type reservationRequest struct {
-	LimitKey      string `json:"limit_key"`
-	Amount        int64  `json:"amount"`
-	WindowSeconds int64  `json:"window_seconds,omitempty"`
+	ExpectedUserID *string `json:"expected_user_id,omitempty"`
+	LimitKey       string  `json:"limit_key"`
+	Amount         int64   `json:"amount"`
+	WindowSeconds  int64   `json:"window_seconds,omitempty"`
 }
 
 // ReserveCredits exposes the authenticated reservation boundary. Tier is
 // resolved from LPBS subscription state; clients cannot choose a stronger
 // plan by putting one in the request body.
-func ReserveCredits(svc *commerce.UsageService, accountSvc *commerce.Service, deps UsageDependencies) http.HandlerFunc {
+func ReserveCredits(svc *commerce.UsageService, deps UsageDependencies) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userIdentity := deps.UserEmail(r.Context())
 		if userIdentity == "" {
@@ -382,54 +392,82 @@ func ReserveCredits(svc *commerce.UsageService, accountSvc *commerce.Service, de
 			return
 		}
 		var request reservationRequest
-		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+		if err := decoder.Decode(&request); err != nil || decoder.Decode(new(any)) != io.EOF {
 			deps.WriteError(w, http.StatusBadRequest, "Invalid request body", "validation")
 			return
 		}
-		tier := ""
-		if deps.SubscriptionTier != nil {
-			var err error
-			tier, err = quotaTier(r.Context(), userIdentity, deps)
-			if err != nil {
-				deps.WriteError(w, http.StatusServiceUnavailable, "Subscription service unavailable", "server_error")
-				return
-			}
-		} else if accountSvc != nil {
-			subscription, err := accountSvc.GetSubscriptionContext(r.Context(), userIdentity)
-			if err != nil {
-				deps.WriteError(w, http.StatusServiceUnavailable, "Subscription service unavailable", "server_error")
-				return
-			}
-			if subscription != nil {
-				tier = subscription.GetPlanTier()
-			}
+		// An integration may constrain the payer, never supply its authority.
+		if expected := request.ExpectedUserID; expected != nil && (deps.UserID == nil || *expected == "" || deps.UserID(r.Context()) != *expected) {
+			deps.WriteError(w, http.StatusForbidden, "Reservation account does not match the authenticated session", "forbidden")
+			return
+		}
+		tier, err := quotaTier(r.Context(), userIdentity, deps)
+		if err != nil {
+			deps.WriteError(w, http.StatusServiceUnavailable, "Subscription service unavailable", "server_error")
+			return
 		}
 		if request.WindowSeconds < 0 || request.WindowSeconds > int64((24*time.Hour)/time.Second) {
 			deps.WriteError(w, http.StatusBadRequest, "reservation window exceeds maximum of 24h0m0s", "reservation")
 			return
 		}
-		kind, err := svc.MeterKind(r.Context(), tier, request.LimitKey)
+		if keys := r.Header.Values("Idempotency-Key"); len(keys) > 1 || (len(keys) == 1 && strings.TrimSpace(keys[0]) == "") {
+			deps.WriteError(w, http.StatusBadRequest, "Supply one nonempty Idempotency-Key", "validation")
+			return
+		}
+		hold, err := svc.ReserveQuota(r.Context(), commerce.QuotaRequest{
+			Actor: userIdentity, Tier: tier, LimitKey: request.LimitKey, Amount: request.Amount,
+			Window: time.Duration(request.WindowSeconds) * time.Second, IdempotencyKey: r.Header.Get("Idempotency-Key"),
+		})
 		if err != nil {
-			deps.WriteError(w, http.StatusServiceUnavailable, "Meter limit authority is unavailable", "server_error")
+			reservationError(w, deps, err, "reserve_quota_failed")
 			return
 		}
-		if kind != "count_based" {
-			deps.WriteError(w, http.StatusServiceUnavailable, "Verified billing scope is unavailable", "server_error")
+		writeReservationJSON(w, hold)
+	}
+}
+
+// RefreshReservation extends only the authenticated subject's active hold.
+// No provider lease or additional allowance is created by this operation.
+func RefreshReservation(svc *commerce.UsageService, deps UsageDependencies) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		actor := deps.UserEmail(r.Context())
+		if actor == "" {
+			deps.WriteError(w, http.StatusUnauthorized, "Authentication required", "unauthorized")
 			return
 		}
-		reservationID, err := svc.ReserveQuota(r.Context(), userIdentity, tier, request.LimitKey, request.Amount, time.Duration(request.WindowSeconds)*time.Second)
+		var request struct {
+			ExpectedUserID string    `json:"expected_user_id"`
+			LimitKey       string    `json:"limit_key"`
+			Amount         int64     `json:"amount"`
+			WindowSeconds  int64     `json:"window_seconds"`
+			PreviousExpiry time.Time `json:"previous_expiry"`
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&request); err != nil || decoder.Decode(new(any)) != io.EOF ||
+			request.LimitKey != "compute_minutes" || request.Amount < 1 || request.WindowSeconds < 2 ||
+			request.WindowSeconds > 86400 || request.PreviousExpiry.IsZero() {
+			deps.WriteError(w, http.StatusBadRequest, "Use the previous compute reservation and its expiry", "validation")
+			return
+		}
+		if deps.UserID == nil || request.ExpectedUserID == "" || deps.UserID(r.Context()) != request.ExpectedUserID {
+			deps.WriteError(w, http.StatusForbidden, "Reservation account does not match the authenticated session", "forbidden")
+			return
+		}
+		tier, err := quotaTier(r.Context(), actor, deps)
 		if err != nil {
-			status := http.StatusBadRequest
-			if strings.Contains(strings.ToLower(err.Error()), "insufficient credits") {
-				status = http.StatusPaymentRequired
-			} else if !strings.Contains(strings.ToLower(err.Error()), "required") && !strings.Contains(strings.ToLower(err.Error()), "positive") {
-				status = http.StatusInternalServerError
-			}
-			deps.LogError("reserve_credits_failed", map[string]any{"error": err.Error(), "user_identity": userIdentity, "limit_key": request.LimitKey})
-			deps.WriteError(w, status, err.Error(), "reservation")
+			deps.WriteError(w, http.StatusServiceUnavailable, "Subscription service unavailable", "server_error")
 			return
 		}
-		writeReservationJSON(w, map[string]any{"reservation_id": reservationID, "status": "pending"})
+		hold, err := svc.RefreshQuota(r.Context(), mux.Vars(r)["reservationID"], request.PreviousExpiry, commerce.QuotaRequest{
+			Actor: actor, Tier: tier, LimitKey: request.LimitKey, Amount: request.Amount, Window: time.Duration(request.WindowSeconds) * time.Second,
+		})
+		if err != nil {
+			reservationError(w, deps, err, "refresh_reservation_failed")
+			return
+		}
+		writeReservationJSON(w, hold)
 	}
 }
 
@@ -441,10 +479,15 @@ func FinalizeReservation(svc *commerce.UsageService, deps UsageDependencies) htt
 			return
 		}
 		var request struct {
-			ActualAmount int64 `json:"actual_amount"`
+			ActualAmount *int64 `json:"actual_amount"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+		if err := decoder.Decode(&request); err != nil || decoder.Decode(new(any)) != io.EOF {
 			deps.WriteError(w, http.StatusBadRequest, "Invalid request body", "validation")
+			return
+		}
+		if request.ActualAmount == nil {
+			deps.WriteError(w, http.StatusBadRequest, "actual_amount is required", "validation")
 			return
 		}
 		reservationID := mux.Vars(r)["reservationID"]
@@ -453,11 +496,11 @@ func FinalizeReservation(svc *commerce.UsageService, deps UsageDependencies) htt
 			deps.WriteError(w, http.StatusServiceUnavailable, "Subscription service unavailable", "server_error")
 			return
 		}
-		if err := svc.FinalizeQuota(r.Context(), userIdentity, tier, reservationID, request.ActualAmount); err != nil {
+		if err := svc.FinalizeQuota(r.Context(), userIdentity, tier, reservationID, *request.ActualAmount); err != nil {
 			reservationError(w, deps, err, "finalize_reservation_failed")
 			return
 		}
-		writeReservationJSON(w, map[string]any{"reservation_id": reservationID, "status": "finalized"})
+		writeReservationJSON(w, map[string]any{"reservation_id": reservationID, "status": "finalized", "actual_amount": *request.ActualAmount})
 	}
 }
 
@@ -497,20 +540,30 @@ func quotaTier(ctx context.Context, identity string, deps UsageDependencies) (st
 }
 
 func reservationError(w http.ResponseWriter, deps UsageDependencies, err error, event string) {
-	status := http.StatusInternalServerError
-	code := "server_error"
-	if errors.Is(err, commerce.ErrReservationNotOwned) {
-		status, code = http.StatusForbidden, "forbidden"
-	} else if strings.Contains(strings.ToLower(err.Error()), "required") || strings.Contains(strings.ToLower(err.Error()), "non-negative") {
-		status, code = http.StatusBadRequest, "validation"
-	} else if errors.Is(err, sql.ErrNoRows) || strings.Contains(strings.ToLower(err.Error()), "not found") {
-		status, code = http.StatusNotFound, "not_found"
+	w.Header().Set("Cache-Control", "no-store")
+	status, code, message := http.StatusInternalServerError, "server_error", "Unable to confirm the reservation"
+	switch {
+	case errors.Is(err, commerce.ErrQuotaInput):
+		status, code, message = http.StatusBadRequest, "validation", "Invalid reservation terms"
+	case errors.Is(err, commerce.ErrQuotaExhausted):
+		status, code, message = http.StatusPaymentRequired, "quota_exhausted", "Subscription quota limit exceeded"
+	case errors.Is(err, commerce.ErrQuotaUnavailable):
+		status, code, message = http.StatusServiceUnavailable, "quota_unavailable", "Verified billing scope is unavailable"
+	case errors.Is(err, commerce.ErrQuotaConflict):
+		status, code, message = http.StatusConflict, "reservation_conflict", "Reservation state, deadline, or terms changed"
+	case errors.Is(err, commerce.ErrReservationNotOwned):
+		status, code, message = http.StatusForbidden, "forbidden", "This reservation belongs to another account or application"
+	case errors.Is(err, sql.ErrNoRows):
+		status, code, message = http.StatusNotFound, "not_found", "Reservation not found"
 	}
-	deps.LogError(event, map[string]any{"error": err.Error()})
-	deps.WriteError(w, status, err.Error(), code)
+	if status >= 500 && deps.LogError != nil {
+		deps.LogError(event, map[string]any{"error": err.Error()})
+	}
+	deps.WriteError(w, status, message, code)
 }
 
 func writeReservationJSON(w http.ResponseWriter, value any) {
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(value)
 }

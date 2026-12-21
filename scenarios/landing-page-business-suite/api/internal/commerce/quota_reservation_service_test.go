@@ -22,7 +22,7 @@ func TestQuotaReservationTransitionMatrix(t *testing.T) {
 
 func TestQuotaOwnerRejectsCreditKindBeforePersistence(t *testing.T) {
 	owner := NewQuotaReservationService(nil, fixedAccountLimits{value: 100}, "sqlite", nil)
-	if _, err := owner.Reserve(context.Background(), "member@example.test", "pro", "ai_credits", 1, 0); err == nil {
+	if _, err := owner.Reserve(context.Background(), QuotaRequest{Actor: "member@example.test", Tier: "pro", LimitKey: "ai_credits", Amount: 1}); err == nil {
 		t.Fatal("credit units must never enter the non-credit quota owner")
 	}
 }

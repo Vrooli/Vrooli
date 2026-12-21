@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { canonicalBase, createPresentationDocuments, injectPresentationHead, presentationHead, presentationVisitor } from './presentation-documents.mjs';
 import { createLandingServer } from '../server.js';
@@ -66,6 +67,40 @@ test('LP-PRES-009: admin and unknown paths never request a public assignment', a
   for (const route of ['/assets/app.js', '/public/icon.svg', '/api/health', '/health', '/config', '/embedded/app']) assert.equal((await run.request(route)).next, true);
   assert.equal((await run.request('/', 'POST')).next, true);
   assert.equal(run.calls.length, 0);
+});
+
+test('the website verification documents expose their evidence before JavaScript', async () => {
+  const route = '/services/website-verification/';
+  const docs = createPresentationDocuments({
+    apiBase: 'http://127.0.0.1:9876',
+    readIndex: file => readFile(new URL('../public/' + file, import.meta.url), 'utf8'),
+    fetchImplementation: async () => Response.json(branding),
+  });
+  for (const path of [route, route + 'agents/']) {
+    const res = responseRecorder();
+    await docs({ method: 'GET', originalUrl: path }, res, assert.fail);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['X-Robots-Tag'], undefined);
+    const { document } = new JSDOM(res.body, { url: 'https://client.test' + path }).window;
+    assert.equal(document.querySelector('link[rel="canonical"]').href, 'https://suite.example/base' + path);
+    assert.equal(document.querySelector('link[rel="alternate"]').href, 'https://client.test' + route + 'offer.json');
+    if (path === route) {
+      const service = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent);
+      assert.equal(service['@type'], 'Service');
+      assert(!service.offers);
+      assert(service.description.includes('Public checkout is closed.'));
+      assert.equal(document.querySelector('#service data').value,'100');
+      const scores = document.querySelectorAll('#report table a');
+      assert.equal(scores.length,4);
+      for (const a of scores) assert(a.getAttribute('aria-label').startsWith(a.textContent.trim()));
+      assert.equal(document.querySelectorAll('#report a[download]').length, 2);
+      assert(document.querySelector('#checkout').hidden);
+      assert.equal(document.querySelector('section#private').getAttribute('aria-labelledby'),'own');
+      assert.equal(document.querySelector('.shot.original img').getAttribute('fetchpriority'),'high');
+      assert.equal(document.querySelector('.shot.repair img').getAttribute('loading'),'lazy');
+    }
+    assert.ok(document.querySelector(path === route ? 'a[href="sample/after/comparison.json"]' : '#ci'));
+  }
 });
 
 test('company market scan offer is indexable and publishes machine-readable alternates', async () => {
@@ -296,4 +331,34 @@ test('utility documents use public Branding without a landing assignment', async
   }
   assert.ok(run.calls.every(call => call.url.endsWith('/GetPublicBranding')));
   for (const base of ['https://example.com', 'https://EXAMPLE.NET.', 'https://www.example.org:443/a']) assert.equal(canonicalBase(base), '');
+});
+
+test('website verification indexes only configured public documents and canonical paths', async () => {
+  const route = '/services/website-verification/';
+  const source = file => readFile(new URL('../public/' + file, import.meta.url), 'utf8');
+  for (const [path, origin, testMode, status, robots, target] of [
+    [route, '', '', 200, 'noindex, nofollow'],
+    [route + 'agents/', 'https://example.com', '', 200, 'noindex, nofollow'],
+    [route + '?variant=test', 'https://public.test', '', 200, 'noindex, nofollow'],
+    [route + 'agents/?variant_slug=trial', 'https://public.test', '', 200, 'noindex, nofollow'],
+    [route, 'https://public.test', '1', 200, 'noindex, nofollow'],
+    [route + '?utm_medium=local', 'https://public.test', '', 200, undefined],
+    [route + 'agents/index.html', '', '', 308, undefined, './'],
+    [route.slice(0,-1), '', '', 308, undefined, route],
+  ]) {
+    const docs = createPresentationDocuments({
+      apiBase:'http://127.0.0.1:9876', readIndex:source,
+      fetchImplementation: async () => Response.json({ branding:{canonicalBaseUrl:origin} }),
+    });
+    const response = responseRecorder();
+    await docs({method:'GET', originalUrl:path, headers:{host:'untrusted.invalid','x-vrooli-test-mode':testMode}},response,assert.fail);
+    assert.equal(response.statusCode,status,path);
+    assert.equal(response.headers['X-Robots-Tag'],robots,path);
+    assert.equal(response.headers.Location,target,path);
+    assert(!response.body.includes('untrusted.invalid'));
+    if (origin !== 'https://public.test') assert(!response.body.includes('rel="canonical"'));
+  }
+  const sample = await harness().request(route+'sample/after/report.zip');
+  assert(sample.next);
+  assert.equal(sample.headers['X-Robots-Tag'], 'noindex');
 });

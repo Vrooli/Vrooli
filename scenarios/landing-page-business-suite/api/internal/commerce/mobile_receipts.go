@@ -10,7 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
+
 	"strings"
 	"time"
 )
@@ -22,7 +22,7 @@ import (
 type AppleSignedTransactionValidator struct {
 	RootCertificate  *x509.Certificate
 	ExpectedBundleID string
-	ProductPlans     map[string]string
+	Offer            ResolveStoreOffer
 	ResolveIdentity  func(context.Context, string) (string, error)
 	Now              func() time.Time
 }
@@ -33,6 +33,7 @@ type appleJWSHeader struct {
 }
 
 type appleSignedTransaction struct {
+	Environment           string `json:"environment"`
 	TransactionID         string `json:"transactionId"`
 	OriginalTransactionID string `json:"originalTransactionId"`
 	BundleID              string `json:"bundleId"`
@@ -57,15 +58,15 @@ func (v AppleSignedTransactionValidator) Validate(ctx context.Context, receipt R
 	if json.Unmarshal(payload, &transaction) != nil || transaction.TransactionID == "" || transaction.OriginalTransactionID == "" || transaction.ProductID == "" || transaction.AppAccountToken == "" {
 		return NormalizedSubscription{}, ErrReceiptInvalid
 	}
-	if v.ExpectedBundleID != "" && transaction.BundleID != v.ExpectedBundleID {
+	if v.ExpectedBundleID == "" || transaction.BundleID != v.ExpectedBundleID || (transaction.Environment != "Production" && transaction.Environment != "Sandbox") || v.Offer == nil {
 		return NormalizedSubscription{}, ErrReceiptInvalid
 	}
-	plan, ok := v.ProductPlans[transaction.ProductID]
-	if !ok {
+	plan, err := v.Offer(StoreProduct{Sandbox: transaction.Environment == "Sandbox", Store: "apple", ProductID: transaction.ProductID})
+	if err != nil {
 		return NormalizedSubscription{}, ErrReceiptInvalid
 	}
 	identity, err := v.ResolveIdentity(ctx, transaction.AppAccountToken)
-	if err != nil || !strings.EqualFold(strings.TrimSpace(identity), strings.TrimSpace(receipt.UserIdentity)) {
+	if err != nil || strings.TrimSpace(identity) == "" || !strings.EqualFold(strings.TrimSpace(identity), strings.TrimSpace(receipt.UserIdentity)) {
 		return NormalizedSubscription{}, ErrReceiptBound
 	}
 	now := time.Now().UTC()
@@ -80,9 +81,10 @@ func (v AppleSignedTransactionValidator) Validate(ctx context.Context, receipt R
 		ExternalSubscription: transaction.TransactionID,
 		UserIdentity:         receipt.UserIdentity,
 		Status:               "active",
-		PlanTier:             plan,
-		PriceID:              transaction.ProductID,
-		BundleKey:            "business_suite",
+		PlanTier:             plan.Tier,
+		PriceID:              plan.PriceID,
+		BundleKey:            plan.BundleKey,
+		ExpiresAt:            time.UnixMilli(transaction.ExpiresDate).UTC(),
 	}, nil
 }
 
@@ -167,34 +169,43 @@ func joseECDSASignatureToASN1(raw []byte) []byte {
 // account credentials remain server-only and never enter a scenario client.
 type GooglePlayDeveloperValidator struct {
 	PackageName     string
-	ProductID       string
+	Offer           ResolveStoreOffer
 	OAuthToken      func(context.Context) (string, error)
 	ResolveIdentity func(context.Context, string) (string, error)
 	Client          *http.Client
 	Now             func() time.Time
 }
 
-type googleProductPurchase struct {
-	PurchaseState               int    `json:"purchaseState"`
-	AcknowledgementState        int    `json:"acknowledgementState"`
-	OrderID                     string `json:"orderId"`
-	ProductID                   string `json:"productId"`
-	PurchaseToken               string `json:"purchaseToken"`
-	ObfuscatedExternalAccountID string `json:"obfuscatedExternalAccountId"`
-	ExpiryTimeMillis            string `json:"expiryTimeMillis"`
+type playSubscription struct {
+	State               string    `json:"subscriptionState"`
+	Acknowledgement     string    `json:"acknowledgementState"`
+	TestPurchase        *struct{} `json:"testPurchase"`
+	LinkedPurchaseToken string    `json:"linkedPurchaseToken"`
+	Account             struct {
+		ID string `json:"obfuscatedExternalAccountId"`
+	} `json:"externalAccountIdentifiers"`
+	Items []struct {
+		ProductID string    `json:"productId"`
+		OrderID   string    `json:"latestSuccessfulOrderId"`
+		Expiry    time.Time `json:"expiryTime"`
+		Offer     struct {
+			BasePlanID string `json:"basePlanId"`
+			OfferID    string `json:"offerId"`
+		} `json:"offerDetails"`
+	} `json:"lineItems"`
 }
 
 // Validate performs the server-to-server purchase lookup and normalizes the
 // verified result. A pending, refunded, expired, or unbound purchase fails.
 func (v GooglePlayDeveloperValidator) Validate(ctx context.Context, receipt Receipt) (NormalizedSubscription, error) {
-	if strings.ToLower(strings.TrimSpace(receipt.Source)) != "google" || strings.TrimSpace(receipt.Token) == "" || v.PackageName == "" || v.ProductID == "" || v.OAuthToken == nil || v.ResolveIdentity == nil {
+	if strings.ToLower(strings.TrimSpace(receipt.Source)) != "google" || strings.TrimSpace(receipt.Token) == "" || v.PackageName == "" || v.Offer == nil || v.OAuthToken == nil || v.ResolveIdentity == nil {
 		return NormalizedSubscription{}, ErrReceiptInvalid
 	}
 	token, err := v.OAuthToken(ctx)
-	if err != nil {
+	if err != nil || strings.TrimSpace(token) == "" {
 		return NormalizedSubscription{}, ErrReceiptInvalid
 	}
-	endpoint := "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + url.PathEscape(v.PackageName) + "/purchases/subscriptions/" + url.PathEscape(v.ProductID) + "/tokens/" + url.PathEscape(receipt.Token)
+	endpoint := "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + url.PathEscape(v.PackageName) + "/purchases/subscriptionsv2/tokens/" + url.PathEscape(receipt.Token)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return NormalizedSubscription{}, ErrReceiptInvalid
@@ -216,21 +227,26 @@ func (v GooglePlayDeveloperValidator) Validate(ctx context.Context, receipt Rece
 	if err != nil {
 		return NormalizedSubscription{}, ErrReceiptInvalid
 	}
-	var purchase googleProductPurchase
-	if json.Unmarshal(body, &purchase) != nil || purchase.PurchaseState != 0 || purchase.OrderID == "" || purchase.PurchaseToken != receipt.Token || purchase.ProductID != "" && purchase.ProductID != v.ProductID || purchase.ObfuscatedExternalAccountID == "" {
+	var purchase playSubscription
+	// Only accept settled single-plan subscriptions. Replacements require
+	// reconciliation with the previous token before granting new access.
+	if json.Unmarshal(body, &purchase) != nil || purchase.State != "SUBSCRIPTION_STATE_ACTIVE" || purchase.Acknowledgement != "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED" || purchase.LinkedPurchaseToken != "" || len(purchase.Items) != 1 || purchase.Account.ID == "" {
 		return NormalizedSubscription{}, ErrReceiptInvalid
 	}
-	identity, err := v.ResolveIdentity(ctx, purchase.ObfuscatedExternalAccountID)
-	if err != nil || !strings.EqualFold(strings.TrimSpace(identity), strings.TrimSpace(receipt.UserIdentity)) {
+	item := purchase.Items[0]
+	if item.OrderID == "" || item.ProductID == "" || item.Offer.BasePlanID == "" || !item.Expiry.After(v.now()) {
+		return NormalizedSubscription{}, ErrReceiptInvalid
+	}
+	plan, err := v.Offer(StoreProduct{Sandbox: purchase.TestPurchase != nil, Store: "google", ProductID: item.ProductID, BasePlanID: item.Offer.BasePlanID, OfferID: item.Offer.OfferID})
+	if err != nil {
+		return NormalizedSubscription{}, ErrReceiptInvalid
+	}
+	identity, err := v.ResolveIdentity(ctx, purchase.Account.ID)
+	if err != nil || strings.TrimSpace(identity) == "" || !strings.EqualFold(strings.TrimSpace(identity), strings.TrimSpace(receipt.UserIdentity)) {
 		return NormalizedSubscription{}, ErrReceiptBound
 	}
-	if purchase.ExpiryTimeMillis != "" {
-		expires, parseErr := strconv.ParseInt(purchase.ExpiryTimeMillis, 10, 64)
-		if parseErr != nil || !time.UnixMilli(expires).After(v.now()) {
-			return NormalizedSubscription{}, ErrReceiptInvalid
-		}
-	}
-	return NormalizedSubscription{SubscriptionID: purchase.OrderID, ExternalSubscription: purchase.PurchaseToken, UserIdentity: receipt.UserIdentity, Status: "active", PlanTier: "pro", PriceID: v.ProductID, BundleKey: "business_suite"}, nil
+	digest := sha256.Sum256([]byte(receipt.Token))
+	return NormalizedSubscription{SubscriptionID: item.OrderID, ExternalSubscription: "play:" + base64.RawURLEncoding.EncodeToString(digest[:]), UserIdentity: receipt.UserIdentity, Status: "active", PlanTier: plan.Tier, PriceID: plan.PriceID, BundleKey: plan.BundleKey, ExpiresAt: item.Expiry.UTC()}, nil
 }
 
 func (v GooglePlayDeveloperValidator) now() time.Time {

@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	adminhttp "landing-page-business-suite-api/handlers/administration"
+	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
@@ -137,5 +140,68 @@ func TestRefreshAfterAbsoluteExpiryRevokesSession(t *testing.T) {
 	}
 	if !revoked {
 		t.Fatal("absolute-expired refresh did not revoke the session")
+	}
+}
+
+// A failed write must leave the original cookie usable, with no history row
+// that could start a grace period before a real rotation.
+func TestCookieRefreshFailureKeepsSessionRetryable(t *testing.T) {
+	t.Setenv("TEST_DATABASE_URL", "")
+	db := setupTestDB(t)
+	ctx := context.Background()
+	svc := newUserAuthServiceForTest(db, NewEmailService())
+	user, err := svc.GetOrCreateUser(ctx, "refresh-rollback@example.invalid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair, err := svc.CreateSession(ctx, user, "127.0.0.1", "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := administration.HashToken(pair.RefreshToken)
+	if _, err = db.Exec(`ALTER TABLE user_sessions ADD CONSTRAINT fixture_rotation_failure CHECK (false) NOT VALID`); err != nil {
+		t.Fatal(err)
+	}
+	refresh := func(proof string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest("POST", "/api/v1/auth/refresh", nil)
+		_, name, _ := adminhttp.AuthCookieNames(isSecureCookiesEnabled())
+		req.AddCookie(&http.Cookie{Name: name, Value: proof})
+		w := httptest.NewRecorder()
+		handleTokenRefresh(svc)(w, req)
+		return w
+	}
+	_, _, hint := adminhttp.AuthCookieNames(isSecureCookiesEnabled())
+	req := httptest.NewRequest("POST", "/api/v1/auth/refresh", nil)
+	req.AddCookie(&http.Cookie{Name: hint, Value: "1"})
+	w := httptest.NewRecorder()
+	handleTokenRefresh(svc)(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("hint without proof should require sign-in, got %d", w.Code)
+	}
+	failed := refresh(pair.RefreshToken)
+	if failed.Code != http.StatusServiceUnavailable || len(failed.Result().Cookies()) != 0 {
+		t.Errorf("failed rotation changed cookies: status=%d cookies=%d", failed.Code, len(failed.Result().Cookies()))
+	}
+	var retired bool
+	if err = db.QueryRow("SELECT EXISTS(SELECT FROM refresh_token_history WHERE refresh_token_hash=$1)", hash).Scan(&retired); err != nil || retired {
+		t.Errorf("retired before commit: %v %v", retired, err)
+	}
+	if _, err = db.Exec("ALTER TABLE user_sessions DROP CONSTRAINT fixture_rotation_failure"); err != nil {
+		t.Fatal(err)
+	}
+	winner := refresh(pair.RefreshToken)
+	if winner.Code != 200 || len(winner.Result().Cookies()) != 3 {
+		t.Fatal("original session could not recover")
+	}
+	late := refresh(pair.RefreshToken)
+	if late.Code != 200 || len(late.Result().Cookies()) != 2 {
+		t.Fatalf("unexpected grace response: %d cookies=%d", late.Code, len(late.Result().Cookies()))
+	}
+	if _, err = db.Exec("UPDATE user_sessions SET revoked=TRUE WHERE user_id=$1", user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if refresh(pair.RefreshToken).Code != http.StatusUnauthorized {
+		t.Fatal("grace survived revocation")
 	}
 }

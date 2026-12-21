@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"landing-page-business-suite-api/internal/emaildelivery"
 	"landing-page-business-suite-api/internal/logx"
 )
 
@@ -25,10 +26,11 @@ func (s *Server) startAuthJanitor() func() {
 				return
 			case <-ticker.C:
 				runCtx, done := context.WithTimeout(ctx, 30*time.Second)
-				purges := []struct {
+				type purgeTask struct {
 					name string
 					fn   func(context.Context) (int64, error)
-				}{
+				}
+				purges := []purgeTask{
 					{"sign_ins", s.userAuthService.PurgeExpiredSignIns},
 					{"user_sessions", s.userAuthService.PurgeEndedUserSessions},
 					{"refresh_token_history", s.userAuthService.PurgeRefreshHistory},
@@ -48,12 +50,18 @@ func (s *Server) startAuthJanitor() func() {
 						return result.RowsAffected()
 					}},
 				}
-				if s.nativeGrants != nil {
-					purges = append(purges, struct {
-						name string
-						fn   func(context.Context) (int64, error)
-					}{"native_auth_grants", s.nativeGrants.PurgeExpired})
+				if s.accountSecurityService != nil {
+					purges = append(purges, purgeTask{"provider_link_intents", s.accountSecurityService.PurgeProviderLinks})
 				}
+				if s.nativeGrants != nil {
+					purges = append(purges,
+						purgeTask{"native_auth_grants", s.nativeGrants.PurgeExpired},
+						purgeTask{"hosted_account_approvals", s.nativeGrants.PurgeExpiredHosted},
+					)
+				}
+				purges = append(purges, purgeTask{"auth_email_payloads", func(ctx context.Context) (int64, error) {
+					return emaildelivery.PurgeAuthPayloads(ctx, s.db)
+				}})
 				for _, purge := range purges {
 					removed, err := purge.fn(runCtx)
 					if err != nil {

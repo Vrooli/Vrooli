@@ -98,6 +98,7 @@ export function getEntitlements() {
       display_credits_multiplier: 1,
     } : undefined;
     const validated = parseOrNull(EntitlementPayloadSchema, {
+      billing_sources: resp.billingSources,
       status: resp.status,
       plan_tier: resp.planTier,
       price_id: resp.priceId,

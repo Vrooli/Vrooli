@@ -124,7 +124,7 @@ func TestSEOServiceSitemapIsWellFormedAndEscapesLocations(t *testing.T) {
 	for _, entry := range document.URLs {
 		locations = append(locations, entry.Location)
 	}
-	want := []string{"https://example.test/", "https://example.test/contact", "https://example.test/offers/a&b", "https://example.test/privacy", "https://example.test/terms"}
+	want := []string{"https://example.test/", "https://example.test/contact", "https://example.test/offers/a&b", "https://example.test/privacy", "https://example.test/services/website-verification/", "https://example.test/services/website-verification/agents/", "https://example.test/terms"}
 	if !slices.Equal(locations, want) {
 		t.Fatalf("decoded sitemap URLs = %#v, want %#v", locations, want)
 	}

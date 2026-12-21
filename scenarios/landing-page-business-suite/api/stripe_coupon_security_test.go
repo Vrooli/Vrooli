@@ -174,6 +174,7 @@ func TestCoupon_EmailMigration_IntroFlagCarriesOver(t *testing.T) {
 			updated_at TIMESTAMP DEFAULT NOW()
 		);
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -255,6 +256,7 @@ func TestCoupon_EmailMigration_BothUsedIntro(t *testing.T) {
 			updated_at TIMESTAMP DEFAULT NOW()
 		);
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -320,6 +322,7 @@ func TestCancelSubscription_StripeFailure_NoLocalUpdate(t *testing.T) {
 	_, err := db.Exec(`
 		DROP TABLE IF EXISTS subscriptions CASCADE;
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -360,9 +363,7 @@ func TestCancelSubscription_StripeFailure_NoLocalUpdate(t *testing.T) {
 	assert.Nil(t, canceledAt, "canceled_at should still be NULL after Stripe failure")
 }
 
-// TestCancelSubscription_StripeSuccess_BothUpdated verifies successful cancellation
-// updates both Stripe and local DB.
-func TestCancelSubscription_StripeSuccess_BothUpdated(t *testing.T) {
+func TestCancelSubscriptionRequiresSingleStripePlan(t *testing.T) {
 	db := setupTestDB(t)
 	resetStripeTestData(t, db)
 
@@ -373,6 +374,7 @@ func TestCancelSubscription_StripeSuccess_BothUpdated(t *testing.T) {
 	_, err := db.Exec(`
 		DROP TABLE IF EXISTS subscriptions CASCADE;
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -390,8 +392,16 @@ func TestCancelSubscription_StripeSuccess_BothUpdated(t *testing.T) {
 		"sub_success_cancel", "success@example.com", "active")
 	require.NoError(t, err)
 
-	// Create a mock Stripe server that returns success
+	_, err = db.Exec(`INSERT INTO subscriptions(subscription_id,customer_email,status,source,created_at)
+ VALUES ('store','success@example.com','active','apple',NOW()+INTERVAL '1 hour'),
+ ('only-store','store@example.com','active','google',NOW()),
+ ('first','mixed@example.com','active','stripe',NOW()),
+ ('second','mixed@example.com','trialing','stripe',NOW())`)
+	require.NoError(t, err)
+	var calls atomic.Int32
 	mockStripe := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		assert.Equal(t, "/v1/subscriptions/sub_success_cancel", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"id":"sub_success_cancel","status":"active","cancel_at_period_end":true}`)
 	}))
@@ -399,12 +409,19 @@ func TestCancelSubscription_StripeSuccess_BothUpdated(t *testing.T) {
 
 	service := ConfigureStripeService(t, db, DefaultStripeTestConfig(), mockStripe)
 
+	for _, email := range []string{"store@example.com", "mixed@example.com"} {
+		_, err := service.CancelSubscription(email)
+		require.Error(t, err)
+	}
+	require.Zero(t, calls.Load())
 	// Cancel subscription
 	result, err := service.CancelSubscription("success@example.com")
 	require.NoError(t, err)
 	assert.NotNil(t, result)
 
-	// Verify DB was updated
+	require.Equal(t, int32(1), calls.Load())
+	// Scheduling cancellation must preserve access through the paid period.
+
 	var status string
 	var canceledAt *time.Time
 	err = db.QueryRow(`SELECT status, canceled_at FROM subscriptions WHERE subscription_id = $1`, "sub_success_cancel").Scan(&status, &canceledAt)

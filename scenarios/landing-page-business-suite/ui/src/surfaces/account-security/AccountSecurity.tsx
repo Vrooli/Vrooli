@@ -1,38 +1,51 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { Link, Navigate } from 'react-router-dom';
-import { beginPasskeyRegistration, completeAccountReauthentication, finishPasskeyRegistration, listAccountSessions, listPasskeys, renamePasskey, revokeAccountSession, revokeOtherAccountSessions, startAccountReauthentication, type AccountSession } from '../../shared/api';
+import { beginPasskeyRegistration, completeAccountReauthentication, finishPasskeyRegistration, listAccountSessions, listPasskeys, renamePasskey, revokePasskey, type PasskeySummary, revokeAccountSession, revokeOtherAccountSessions, startAccountReauthentication, type AccountSession, type LinkedSignInProvider, removeProviderLink } from '../../shared/api';
 import { credentialToJSON, isPasskeySupported, toCreationOptions, toRequestOptions } from '../user-auth/lib/webauthn';
 import { useUserAuth } from '../../app/providers/useUserAuth';
 import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
-import { useActionDialogs } from '../../shared/ui/ActionDialogProvider';
+import { Button } from '../../shared/ui/button';
+import { Input } from '../../shared/ui/input';
+
+function passkeyOptions(raw: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(raw);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid passkey options');
+  return value as Record<string, unknown>;
+}
 
 export function AccountSecurity() {
-  const { requestText } = useActionDialogs();
   const { isAuthenticated, isSessionLoading, user } = useUserAuth();
   const accountId = user?.id ?? null;
+  if (isSessionLoading) return <main className="auth-shell"><p>Loading your account…</p></main>;
+  if (!isAuthenticated) return <Navigate to="/auth/login?next=%2Faccount%2Fsecurity" replace />;
+
+  if (!accountId) return <main role="alert">We could not identify your account. Please sign in again.</main>;
+  // Reset private data and pending dialogs together when the signed-in account changes.
+  return <SecuritySettings key={accountId} />;
+}
+
+function providerLabel(provider: LinkedSignInProvider) {
+  if (provider.issuer === 'https://accounts.google.com') return 'Google';
+  if (provider.issuer === 'https://appleid.apple.com') return 'Apple';
+  return provider.issuer;
+}
+
+function SecuritySettings() {
+  const [providers, setProviders] = useState<LinkedSignInProvider[]>([]);
+  const [removing, setRemoving] = useState<LinkedSignInProvider | null>(null);
   const [sessions, setSessions] = useState<AccountSession[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [reauthOpen, setReauthOpen] = useState(false);
+  const [verification, setVerification] = useState<Awaited<ReturnType<typeof startAccountReauthentication>> | null>(null);
+  const [verifyError, setVerifyError] = useState('');
+  const codeInput = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState('');
-  const [passkeys, setPasskeys] = useState<Array<{ id: string; nickname: string }>>([]);
-  const [reauthPasskey, setReauthPasskey] = useState<{ optionsJson: string; ceremonyId: string } | null>(null);
-
   useEffect(() => {
-    // Private account data belongs to one identity: drop it when the
-    // authoritative account changes, and ignore responses for a previous one.
-    setSessions([]);
-    setPasskeys([]);
-    setMessage('');
-    if (!isAuthenticated || !accountId) return;
     let current = true;
-    void listAccountSessions().then((response) => { if (current) setSessions(response.sessions); }).catch(() => { if (current) setMessage('We could not load your active sessions.'); });
-    void listPasskeys().then((response) => { if (current) setPasskeys(response.passkeys.map((p) => ({ id: p.id, nickname: p.nickname }))); }).catch(() => undefined);
+    void listAccountSessions().then((response) => { if (current) { setSessions(response.sessions); setProviders(response.providers ?? []); } }).catch(() => { if (current) setMessage('We could not load your active sessions.'); });
     return () => { current = false; };
-  }, [isAuthenticated, accountId]);
-
-  if (isSessionLoading) return <main className="auth-shell"><p>Loading your account…</p></main>;
-  if (!isAuthenticated) return <Navigate to="/auth/login?next=%2Faccount%2Fsecurity" replace />;
+  }, []);
 
   const revoke = async (session: AccountSession) => {
     setBusy(true);
@@ -45,18 +58,6 @@ export function AccountSecurity() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const addPasskey = async () => {
-    if (!isPasskeySupported()) { setMessage('This browser does not support passkeys.'); return; }
-    setBusy(true); setMessage('');
-    try {
-      const begin = await beginPasskeyRegistration();
-      const credential = await navigator.credentials.create({ publicKey: toCreationOptions(JSON.parse(begin.optionsJson)) });
-      if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey was created');
-      const saved = await finishPasskeyRegistration(JSON.stringify(credentialToJSON(credential)), begin.ceremonyId);
-      setPasskeys((current) => [...current, { id: saved.id, nickname: saved.nickname || 'Passkey' }]); setMessage('Passkey added.');
-    } catch { setMessage('Passkey registration was cancelled or rejected.'); } finally { setBusy(false); }
   };
 
   const revokeOthers = async () => {
@@ -73,89 +74,262 @@ export function AccountSecurity() {
     }
   };
 
-  const reauthenticate = async () => {
+  const closeVerification = () => {
+    setVerification(null);
+    setRemoving(null);
+    setCode('');
+    setVerifyError('');
+  };
+
+  const openReauthentication = async (provider: LinkedSignInProvider | null = null) => {
     setBusy(true);
     setMessage('');
     try {
-      await completeAccountReauthentication(code);
-      setReauthOpen(false);
+      setVerification(await startAccountReauthentication());
+      setRemoving(provider);
+    } catch (error) {
+      setMessage(error instanceof ConnectError && error.code === Code.ResourceExhausted
+        ? 'Too many requests. Wait 15 minutes before trying again.'
+        : 'We could not start identity verification. Please try again.');
+    } finally { setBusy(false); }
+  };
+
+  const verify = async (method: 'email' | 'passkey') => {
+    if (!verification || busy) return;
+    setBusy(true);
+    setVerifyError('');
+    try {
+      const complete = async () => {
+        if (method === 'email') return completeAccountReauthentication(code);
+        const credential = await navigator.credentials.get({ publicKey: toRequestOptions(passkeyOptions(verification.passkeyOptionsJson)) });
+        if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey assertion');
+        return completeAccountReauthentication('', '', new TextEncoder().encode(JSON.stringify(credentialToJSON(credential))), verification.passkeyCeremonyId);
+      };
+      if (!(await complete()).reauthenticated) throw new Error('Verification was not confirmed');
+      closeVerification();
+      if (removing) {
+        try {
+          if (!(await removeProviderLink(removing.id)).removed) throw new Error('Removal not confirmed');
+          setProviders(current => current.filter(item => item.id !== removing.id));
+          setMessage(`${providerLabel(removing)} was disconnected. You can still sign in by email.`);
+        } catch {
+          setMessage('We could not confirm the change. Reload this page to check your sign-in methods.');
+        }
+      } else setMessage('Identity verified for the next few minutes.');
+    } catch (error) {
+      const limited = error instanceof ConnectError && error.code === Code.ResourceExhausted;
+      setVerifyError(limited ? 'Too many attempts. Wait 15 minutes, then request another code.'
+        : method === 'passkey' ? 'Passkey verification failed. Try the code from your email.'
+        : 'We could not verify that code. Check your email and try again.');
       setCode('');
-      setMessage('Identity verified for the next few minutes.');
-    } catch {
-      setMessage('That verification code was not accepted.');
+      codeInput.current?.focus();
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <main className="mx-auto max-w-xl px-5 py-8" aria-labelledby="account-security-title">
+      <section className="space-y-4 [overflow-wrap:anywhere]">
+        <Link to="/" className="auth-back-link">Back to home</Link>
+        <p className="auth-eyebrow">Account</p>
+        <h1 id="account-security-title" className="text-3xl font-semibold">Security</h1>
+        <p className="auth-subtitle">Manage your passkeys and sign out devices you no longer use.</p>
+        {message && <p role="status" className="auth-status">{message}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => void revokeOthers()} disabled={busy}>Sign out elsewhere</Button>
+          <Button variant="secondary" onClick={() => { void openReauthentication(); }} disabled={busy}>Verify identity</Button>
+        </div>
+        <PasskeySettings busy={busy} setBusy={setBusy} />
+        {providers.length > 0 && <section aria-labelledby="linked-title" className="space-y-2">
+          <h2 className="text-xl font-semibold" id="linked-title">Linked sign-in methods</h2>
+          <ul className="divide-y">
+            {providers.map(provider => <li key={provider.id} className="flex items-center justify-between gap-3 py-3">
+              <div><strong>{providerLabel(provider)}</strong>
+                {provider.linkedAt && <p className="text-sm">Linked {new Date(Number(provider.linkedAt.seconds) * 1000).toLocaleString()}</p>}
+              </div>
+              <Button variant="outline" disabled={busy} aria-label={`Disconnect ${providerLabel(provider)}`} onClick={() => void openReauthentication(provider)}>Disconnect</Button>
+            </li>)}
+          </ul>
+        </section>}
+        <h2 className="text-xl font-semibold" id="sessions-title">Active sessions</h2>
+        <ul aria-labelledby="sessions-title">
+          {sessions.map((session) => (
+            <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border py-3">
+              <div>
+                <strong>{session.deviceLabel || 'Unknown device'}{session.current ? ' · This device' : ''}</strong>
+                <span className="block text-sm">{session.ipHint && session.ipHint !== 'unknown' ? session.ipHint + ' · ' : ''}{session.authMethod === 'email_code' ? 'Email code' : session.authMethod === 'email_link' ? 'Email link' : session.authMethod === 'passkey' ? 'Passkey' : session.authMethod === 'hosted_read' ? 'Connected app' : session.authMethod === 'hosted_connect' ? 'Connected computer' : 'Other sign-in'}</span>
+              </div>
+              {!session.current && <Button variant="outline" onClick={() => void revoke(session)} disabled={busy}>Revoke</Button>}
+            </li>
+          ))}
+        </ul>
+        {sessions.length === 0 && <p>No active sessions were found.</p>}
+        {verification && <ResponsiveDialog
+          open
+          onClose={() => { if (!busy) closeVerification(); }}
+          contentPadding="comfortable"
+          title={removing ? `Disconnect ${providerLabel(removing)}?` : 'Verify your identity'}
+          initialFocusRef={codeInput}
+          closeLabel="Close identity verification"
+          size="sm"
+          contentClassName="space-y-3"
+        >
+          {removing && <p>You can still sign in by email. Your subscription and credits won’t change.</p>}
+          <p>{removing ? 'Enter the six-digit code we emailed you to confirm disconnection.' : 'Check your sign-in email for a six-digit code. Enter it here to verify this session.'}</p>
+          <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (code.length === 6) void verify('email'); }}>
+            <label htmlFor="reauth-code">Verification code</label>
+            <Input ref={codeInput} id="reauth-code" value={code} onChange={event => { setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6)); setVerifyError(''); }} readOnly={busy} inputMode="numeric" autoComplete="one-time-code" aria-describedby={verifyError ? 'reauth-error' : undefined} />
+            {verifyError && <p id="reauth-error" role="alert">{verifyError}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" disabled={busy || code.length !== 6}>{removing ? 'Verify and disconnect' : 'Continue'}</Button>
+              {!removing && verification.passkeyOptionsJson && verification.passkeyCeremonyId && isPasskeySupported() &&
+                <Button type="button" variant="secondary" onClick={() => void verify('passkey')} disabled={busy}>Use a passkey</Button>}
+              <Button type="button" variant="outline" onClick={closeVerification} disabled={busy}>Cancel</Button>
+            </div>
+          </form>
+        </ResponsiveDialog>}
+      </section>
+    </main>
+  );
+}
+
+type PasskeyAction = { kind: 'rename' | 'remove'; passkey: PasskeySummary };
+
+function PasskeySettings({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean) => void }) {
+  const [passkeys, setPasskeys] = useState<PasskeySummary[]>([]);
+  const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [message, setMessage] = useState('');
+  const [action, setAction] = useState<PasskeyAction | null>(null);
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (load !== 'loading') return;
+    let current = true;
+    void listPasskeys().then((response) => {
+      if (!current) return;
+      setPasskeys(response.passkeys);
+      setLoad('ready');
+    }).catch(() => { if (current) setLoad('failed'); });
+    return () => { current = false; };
+  }, [load]);
+
+  const addPasskey = async () => {
+    if (!isPasskeySupported()) { setMessage('This browser does not support passkeys.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const begin = await beginPasskeyRegistration();
+      const credential = await navigator.credentials.create({ publicKey: toCreationOptions(passkeyOptions(begin.optionsJson)) });
+      if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey was created');
+      const saved = await finishPasskeyRegistration(JSON.stringify(credentialToJSON(credential)), begin.ceremonyId);
+      setPasskeys((current) => [...current, saved]);
+      setMessage('Passkey added.');
+    } catch (error) {
+      setMessage(error instanceof DOMException && error.name === 'InvalidStateError'
+        ? 'This device already has a passkey for your account.'
+        : 'Passkey registration didn’t finish. Choose Verify identity, then try again.');
     } finally {
       setBusy(false);
     }
   };
 
-  const reauthenticateWithPasskey = async () => {
-    if (!reauthPasskey || !isPasskeySupported()) return;
-    setBusy(true); setMessage('');
-    try {
-      const credential = await navigator.credentials.get({ publicKey: toRequestOptions(JSON.parse(reauthPasskey.optionsJson)) });
-      if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey assertion');
-      await completeAccountReauthentication('', '', new Uint8Array(new TextEncoder().encode(JSON.stringify(credentialToJSON(credential)))), reauthPasskey.ceremonyId);
-      setReauthOpen(false); setReauthPasskey(null); setMessage('Identity verified for the next few minutes.');
-    } catch { setMessage('That passkey verification was not accepted.'); } finally { setBusy(false); }
+
+  const open = (kind: PasskeyAction['kind'], passkey: PasskeySummary) => {
+    setMessage('');
+    setError('');
+    setName(passkey.nickname || 'Passkey');
+    setAction({ kind, passkey });
   };
 
-  const openReauthentication = async () => {
-    setReauthOpen(true);
+  const removing = action?.kind === 'remove';
+  const nickname = name.trim();
+  const valid = nickname.length > 0 && Array.from(nickname).length <= 64;
+  const submit = async () => {
+    if (!action || busy || (!removing && !valid)) return;
+    const { id } = action.passkey;
+    setBusy(true);
+    setError('');
     try {
-      const started = await startAccountReauthentication();
-      if (started.passkeyOptionsJson && started.passkeyCeremonyId) setReauthPasskey({ optionsJson: started.passkeyOptionsJson, ceremonyId: started.passkeyCeremonyId });
-    } catch { setMessage('We could not start identity verification.'); }
+      if (removing) {
+        const { revoked } = await revokePasskey(id);
+        if (!revoked) throw new Error('Removal unconfirmed');
+        setPasskeys((current) => current.filter((item) => item.id !== id));
+        setMessage('Passkey removed.');
+        requestAnimationFrame(() => heading.current?.focus());
+      } else {
+        const { passkey } = await renamePasskey(id, nickname);
+        if (!passkey || passkey.id !== id) throw new Error('Rename unconfirmed');
+        setPasskeys((current) => current.map((item) => item.id === id ? { ...item, nickname: passkey.nickname } : item));
+        setMessage('Passkey renamed.');
+      }
+      setAction(null);
+    } catch {
+      setError(removing
+        ? 'We couldn’t confirm removal. Cancel, choose Verify identity, then try again.'
+        : 'We couldn’t save this name. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <main className="auth-shell" aria-labelledby="account-security-title">
-      <section className="auth-card account-security-card">
-        <Link to="/" className="auth-back-link">Back to home</Link>
-        <p className="auth-eyebrow">Account</p>
-        <h1 id="account-security-title">Security</h1>
-        <p className="auth-subtitle">Review where your account is signed in and sign out devices you no longer use.</p>
-        {message && <p role="status" className="auth-status">{message}</p>}
-        <div className="account-security-actions">
-          <button type="button" className="button button-secondary" onClick={() => void revokeOthers()} disabled={busy}>Sign out elsewhere</button>
-          <button type="button" className="button button-secondary" onClick={() => { void openReauthentication(); }} disabled={busy}>Verify identity</button>
-        </div>
-        <section aria-labelledby="passkeys-title" className="mt-8">
-          <h2 id="passkeys-title">Passkeys</h2>
-          <p className="auth-subtitle">Use a device passkey for faster sign-in.</p>
-          {isPasskeySupported() && <button type="button" className="button button-secondary" onClick={() => void addPasskey()} disabled={busy}>Add a passkey</button>}
-          <ul aria-label="Saved passkeys" className="account-session-list">{passkeys.map((passkey) => <li key={passkey.id} className="account-session-row"><strong>{passkey.nickname}</strong><button type="button" className="button button-quiet" disabled={busy} onClick={() => { void (async () => { const next = await requestText('Rename passkey', 'Passkey name', passkey.nickname); if (next) await renamePasskey(passkey.id, next).then(() => setPasskeys((current) => current.map((item) => item.id === passkey.id ? { ...item, nickname: next } : item))); })(); }}>Rename</button><button type="button" className="button button-quiet" disabled={busy} onClick={() => void import('../../shared/api').then(({ revokePasskey }) => revokePasskey(passkey.id)).then(() => setPasskeys((current) => current.filter((item) => item.id !== passkey.id)))}>Remove</button></li>)}</ul>
-        </section>
-        <ul className="account-session-list" aria-label="Active sessions">
-          {sessions.map((session) => (
-            <li key={session.id} className="account-session-row">
-              <div>
-                <strong>{session.deviceLabel || 'Unknown device'}{session.current ? ' · This device' : ''}</strong>
-                <span>{session.ipHint || 'Unknown location'} · {session.authMethod || 'Email sign-in'}</span>
+    <section aria-labelledby="passkeys-title" className="space-y-3 border-y border-app-border py-5">
+      <h2 id="passkeys-title" ref={heading} tabIndex={-1} className="text-xl font-semibold">Passkeys</h2>
+      {load === 'loading' && <p role="status">Loading passkeys…</p>}
+      {load === 'failed' && <>
+        <p role="alert">We couldn’t load your passkeys.</p>
+        <Button variant="outline" onClick={() => { setLoad('loading'); }}>Try again</Button>
+      </>}
+      {load === 'ready' && <>
+        {passkeys.length === 0 && <p>No passkeys saved.</p>}
+        {isPasskeySupported()
+          ? <Button variant="secondary" onClick={() => void addPasskey()} disabled={busy}>Add a passkey</Button>
+          : <p>To add a passkey, open this page in a browser that supports passkeys.</p>}
+        {message && <p role="status">{message}</p>}
+        <ul aria-label="Saved passkeys">
+          {passkeys.map((passkey) => (
+            <li key={passkey.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <strong id={`key-${passkey.id}`} className="[overflow-wrap:anywhere]">{passkey.nickname || 'Passkey'}</strong>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" aria-describedby={`key-${passkey.id}`} disabled={busy} onClick={() => { open('rename', passkey); }}>Rename</Button>
+                <Button variant="outline" aria-describedby={`key-${passkey.id}`} disabled={busy} onClick={() => { open('remove', passkey); }}>Remove</Button>
               </div>
-              {!session.current && <button type="button" className="button button-quiet" onClick={() => void revoke(session)} disabled={busy}>Revoke</button>}
             </li>
           ))}
         </ul>
-        {sessions.length === 0 && <p>No active sessions were found.</p>}
-        {reauthOpen && <ResponsiveDialog
-          open
-          onClose={() => { if (!busy) { setReauthOpen(false); setCode(''); } }}
-          title="Verify your identity"
-          closeLabel="Close identity verification"
-          size="sm"
-          contentClassName="space-y-3"
-        >
-          <p>We sent a one-time code to your sign-in email.</p>
-          <label htmlFor="reauth-code">Verification code</label>
-          <input id="reauth-code" value={code} onChange={(event) => setCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" />
-          <div className="account-security-actions">
-            <button type="button" className="button button-primary" onClick={() => void reauthenticate()} disabled={busy || code.trim() === ''}>Continue</button>
-            {reauthPasskey && isPasskeySupported() && <button type="button" className="button button-secondary" onClick={() => void reauthenticateWithPasskey()} disabled={busy}>Use a passkey</button>}
-            <button type="button" className="button button-quiet" onClick={() => setReauthOpen(false)} disabled={busy}>Cancel</button>
+      </>}
+      {action && <ResponsiveDialog
+        open
+        title={removing ? 'Remove passkey?' : 'Rename passkey'}
+        closeLabel="Close passkey settings"
+        onClose={() => { if (!busy) setAction(null); }}
+        initialFocusRef={removing ? cancel : input}
+        size="sm"
+        contentPadding="comfortable"
+        avoidKeyboard
+      >
+        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+          {removing ? (
+            <p className="[overflow-wrap:anywhere]">You won’t be able to sign in with <strong>{name}</strong> on any device. Make sure you can use another sign-in method first.</p>
+          ) : <>
+            <label className="grid gap-2">Passkey name
+              <Input ref={input} value={name} disabled={busy} aria-invalid={!valid} aria-describedby="name-hint"
+                onChange={(event) => { setName(event.target.value); setError(''); }} />
+            </label>
+            <p id="name-hint">Use 1 to 64 characters.</p>
+          </>}
+          {error && <p role="alert">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button ref={cancel} variant="outline" disabled={busy} onClick={() => { setAction(null); }}>Cancel</Button>
+            <Button type="submit" variant={removing ? 'destructive' : 'default'} disabled={busy || (!removing && !valid)}>
+              {removing ? 'Remove passkey' : 'Save'}
+            </Button>
           </div>
-        </ResponsiveDialog>}
-      </section>
-    </main>
+        </form>
+      </ResponsiveDialog>}
+    </section>
   );
 }
 

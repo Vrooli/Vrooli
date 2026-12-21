@@ -125,23 +125,6 @@ func registerPasskeyRoutes(s *Server) {
 	if s.passkeyService == nil {
 		return
 	}
-	loadUser := func(ctx context.Context, id, email string) (passkeyinternal.User, error) {
-		if id == "" {
-			return passkeyinternal.User{}, errors.New("customer user is unavailable")
-		}
-		handle := sha256.Sum256([]byte("lpbs-webauthn-user:" + id))
-		user := passkeyinternal.User{ID: id, Handle: handle[:], Email: email}
-		if s.passkeyCredentials != nil {
-			records, err := s.passkeyCredentials.List(ctx, id)
-			if err != nil {
-				return passkeyinternal.User{}, err
-			}
-			for _, record := range records {
-				user.Credentials = append(user.Credentials, record.Credential)
-			}
-		}
-		return user, nil
-	}
 	_, handler := lpbsconnect.NewPasskeyServiceHandler(passkeyhttp.New(passkeyhttp.Dependencies{
 		Service:      s.passkeyService,
 		Challenges:   s.passkeyChallenges,
@@ -152,7 +135,7 @@ func registerPasskeyRoutes(s *Server) {
 			if id == "" || email == "" {
 				return passkeyinternal.User{}, errors.New("customer session is not authenticated")
 			}
-			return loadUser(ctx, id, email)
+			return passkeyUserForAccount(ctx, s.passkeyCredentials, id, email)
 		},
 		DiscoverableUser: func(ctx context.Context, credentialID, _ []byte) (passkeyinternal.User, error) {
 			userID, err := s.passkeyCredentials.UserForCredential(ctx, credentialID)
@@ -163,7 +146,7 @@ func registerPasskeyRoutes(s *Server) {
 			if err != nil || user == nil {
 				return passkeyinternal.User{}, errors.New("customer user is unavailable")
 			}
-			return loadUser(ctx, user.ID, user.Email)
+			return passkeyUserForAccount(ctx, s.passkeyCredentials, user.ID, user.Email)
 		},
 		EstablishSession: func(ctx context.Context, user passkeyinternal.User, userAgent string, response *connect.Response[lpbsv1.FinishPasskeyAuthenticationResponse]) error {
 			account, err := s.userAuthService.GetUserByID(ctx, user.ID)
@@ -178,11 +161,7 @@ func registerPasskeyRoutes(s *Server) {
 			if err != nil {
 				return err
 			}
-			secure := isSecureCookiesEnabled()
-			access, refresh, hint := adminhttp.AuthCookieNames(secure)
-			response.Header().Add("Set-Cookie", (&http.Cookie{Name: access, Value: pair.AccessToken, Path: "/", Expires: pair.ExpiresAt, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
-			response.Header().Add("Set-Cookie", (&http.Cookie{Name: refresh, Value: pair.RefreshToken, Path: "/api/v1/auth", Expires: pair.SessionExpiresAt, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
-			response.Header().Add("Set-Cookie", (&http.Cookie{Name: hint, Value: "1", Path: "/", Expires: pair.SessionExpiresAt, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
+			adminhttp.SetAuthHeaders(response.Header(), pair, isSecureCookiesEnabled())
 			return nil
 		},
 		IssueNativeGrant: func(ctx context.Context, userID, rawContext, binding, userAgent string) (string, error) {
@@ -201,9 +180,6 @@ func registerPasskeyRoutes(s *Server) {
 			return code, nil
 		},
 		Throttle: s.authThrottle,
-		Notify: func(ctx context.Context, email, event, detail string) error {
-			return s.emailService.SendPasskeyNotification(ctx, email, event, detail)
-		},
 	}))
 	throttled := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		allowed, err := s.authThrottle.Allow(r.Context(), authadmin.ThrottleBucket("passkey-ip", getClientIP(r)), authadmin.ThrottleRule{Limit: 30, Window: 15 * time.Minute})
@@ -231,6 +207,9 @@ func registerPasskeyRoutes(s *Server) {
 }
 
 func passkeyUserForAccount(ctx context.Context, credentials *passkeyinternal.Credentials, id, email string) (passkeyinternal.User, error) {
+	if id == "" {
+		return passkeyinternal.User{}, errors.New("customer user is unavailable")
+	}
 	handle := sha256.Sum256([]byte("lpbs-webauthn-user:" + id))
 	user := passkeyinternal.User{ID: id, Handle: handle[:], Email: email}
 	if credentials == nil {
@@ -412,7 +391,9 @@ func registerHealthRoutes(s *Server) {
 		}
 		return nil
 	})
-	healthHandler := health.New().Version("1.0.0").Check(health.DB(s.primaryDB()), health.Critical).Check(adminMFAPolicyCheck, health.Optional).Check(s.signInDeliveryCheck(), health.Optional).Check(s.signInEmailDNSCheck(), health.Optional).Check(s.paymentsCheck(), health.Optional).Check(s.signInProviderCredentialCheck(), health.Optional).Check(s.providerCredentialCheck("payments_credentials", providerprobe.ProviderStripe), health.Optional).Handler()
+	healthHandler := health.New().Version("1.0.0").
+		Metric("hosted_web_console_registered", func(time.Time) any { return s.hostedWebConsoleRegistered }).
+		Check(health.DB(s.primaryDB()), health.Critical).Check(adminMFAPolicyCheck, health.Optional).Check(s.signInDeliveryCheck(), health.Optional).Check(s.signInEmailDNSCheck(), health.Optional).Check(s.paymentsCheck(), health.Optional).Check(s.signInProviderCredentialCheck(), health.Optional).Check(s.providerCredentialCheck("payments_credentials", providerprobe.ProviderStripe), health.Optional).Handler()
 	s.router.HandleFunc("/health", healthHandler).Methods("GET")
 	s.router.HandleFunc("/api/v1/health", healthHandler).Methods("GET")
 }
@@ -460,6 +441,11 @@ func registerAuthRoutes(s *Server) {
 	s.router.HandleFunc("/api/v1/auth/authorize", adminhttp.AuthorizeWithPKCE(deps, s.nativeGrants)).Methods("GET", "POST")
 	s.router.HandleFunc("/api/v1/auth/token", adminhttp.ExchangeAuthorizationCode(deps, s.nativeGrants)).Methods("POST")
 	s.router.HandleFunc("/api/v1/auth/refresh", adminhttp.RefreshTokens(deps)).Methods("POST")
+	s.registerHostedDevices()
+	// Only an authenticated website session may review or decide an existing request.
+	if s.nativeGrants != nil {
+		s.router.HandleFunc("/api/v1/auth/hosted/consent", s.requireRecentUserAuth(adminhttp.HostedConsent(deps, s.nativeGrants, getUserEmail))).Methods("POST")
+	}
 	// Protected auth endpoints (require user auth)
 	s.router.HandleFunc("/api/v1/auth/logout", s.requireUserAuth(adminhttp.LogoutUser(deps))).Methods("POST")
 	s.router.HandleFunc("/api/v1/auth/me", s.requireUserAuth(adminhttp.Me(deps))).Methods("GET")
@@ -592,7 +578,7 @@ func registerEntitlementRoute(s *Server) {
 
 func registerBillingRoutes(s *Server) {
 	// Generated Connect payment procedures preserve the public checkout,
-	// authenticated portal, and admin cancellation boundaries.
+	// authenticated portal, and admin Stripe lookup and cancellation boundaries.
 	billingDeps := billingConnectDependencies(s.stripeService, s.businessAccounts)
 	billingDeps.RequireRecentAuth = s.requireRecentUserAuth
 	billingDeps.OptionalUserAuth = s.optionalUserAuth
@@ -725,7 +711,7 @@ func registerContentRoutes(s *Server) {
 
 func registerMetricsRoutes(s *Server) {
 	metricsDeps := metricsConnectDependencies(s.metricsService)
-	metricsDeps.TestCommerce = s.serviceOrderHTTP != nil
+	metricsDeps.TestCommerce = s.serviceOrderHTTP != nil && !isProductionEnvironment()
 	metricshttp.RegisterConnectRoutes(s.router, metricsDeps, s.requireMetricsReader)
 }
 
@@ -755,16 +741,7 @@ func registerCreditsRoutes(s *Server) {
 	// from the verified access token; no shared service credential is accepted.
 	usageDeps := usageHTTPDependencies()
 	usageDeps.UserID = getUserID
-	usageDeps.SubscriptionTier = func(ctx context.Context, identity string) (string, error) {
-		subscription, err := s.accountService.GetSubscriptionContext(ctx, identity)
-		if err != nil {
-			return "", err
-		}
-		if subscription == nil || strings.TrimSpace(subscription.GetPlanTier()) == "" {
-			return "free", nil
-		}
-		return subscription.GetPlanTier(), nil
-	}
+	usageDeps.SubscriptionTier = s.accountService.QuotaTier
 	usageDeps.ResolveBusinessAccount = func(ctx context.Context, userID, email, requestedID string) (string, error) {
 		account, err := s.businessAccounts.ResolveForUser(ctx, userID, email, requestedID)
 		if err != nil {
@@ -773,8 +750,9 @@ func registerCreditsRoutes(s *Server) {
 		return account.ID, nil
 	}
 	s.router.HandleFunc("/api/v1/usage/report", s.requireUserAuth(billinghttp.ReportUsage(s.usageService, usageDeps))).Methods("POST")
-	s.router.HandleFunc("/api/v1/usage/reservations", s.requireUserAuth(billinghttp.ReserveCredits(s.usageService, s.accountService, usageDeps))).Methods("POST")
+	s.router.HandleFunc("/api/v1/usage/reservations", s.requireUserAuth(billinghttp.ReserveCredits(s.usageService, usageDeps))).Methods("POST")
 	s.router.HandleFunc("/api/v1/usage/reservations/{reservationID}/finalize", s.requireUserAuth(billinghttp.FinalizeReservation(s.usageService, usageDeps))).Methods("POST")
+	s.router.HandleFunc("/api/v1/usage/reservations/{reservationID}/refresh", s.requireUserAuth(billinghttp.RefreshReservation(s.usageService, usageDeps))).Methods("POST")
 	s.router.HandleFunc("/api/v1/usage/reservations/{reservationID}/release", s.requireUserAuth(billinghttp.ReleaseReservation(s.usageService, usageDeps))).Methods("POST")
 	s.router.HandleFunc("/api/v1/usage/summary", s.requireUserAuth(billinghttp.GetUsageSummary(s.usageService, s.accountService, usageDeps))).Methods("GET")
 	s.router.HandleFunc("/api/v1/usage/business-account-summary", s.requireUserAuth(billinghttp.GetBusinessAccountUsageSummary(s.usageService, s.accountService, usageDeps))).Methods("GET")

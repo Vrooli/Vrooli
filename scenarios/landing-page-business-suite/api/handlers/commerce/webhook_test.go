@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"landing-page-business-suite-api/internal/commerce"
 )
 
 func TestWebhookRejectsOversizedBodyBeforeService(t *testing.T) {
@@ -85,5 +87,19 @@ func TestWebhookPassesRawSignedPayloadUnchangedToProcessor(t *testing.T) {
 	Webhook(deps).ServeHTTP(httptest.NewRecorder(), req)
 	if !bytes.Equal(gotBody, wantBody) || gotSignature != wantSignature {
 		t.Fatalf("processor got body %q and signature %q; want exact body %q and signature %q", gotBody, gotSignature, wantBody, wantSignature)
+	}
+}
+
+func TestWebhookRetriesInFlightReceipt(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/", bytes.NewBufferString("{}"))
+	req.Header.Set("Stripe-Signature", "fixture")
+	w := httptest.NewRecorder()
+	Webhook(WebhookDependencies{
+		Handle:     func(context.Context, []byte, string) error { return commerce.ErrStripeWebhookReceiptBusy },
+		WriteError: func(w http.ResponseWriter, status int, _, _ string) { w.WriteHeader(status) },
+		WriteJSON:  func(http.ResponseWriter, any) { t.Fatal("acknowledged an uncommitted event") },
+	})(w, req)
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status %d", w.Code)
 	}
 }

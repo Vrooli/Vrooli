@@ -311,6 +311,11 @@ describe('common API utilities', () => {
       });
     });
 
+    it('accepts a completed decision with an empty response body', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+      await expect(apiCall('/auth/hosted/consent')).resolves.toBeUndefined();
+    });
+
     it('returns undefined for a successful compatibility response without a JSON reader', async () => {
       fetchMock.mockResolvedValue({ ok: true, status: 204, statusText: 'No Content' });
       await expect(apiCall('/empty-response')).resolves.toBeUndefined();

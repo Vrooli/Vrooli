@@ -57,7 +57,7 @@ func (s *AccountLinkService) LookupCustomerID(userIdentity string) string {
 	err := s.db.QueryRow(`
 		SELECT customer_id
 		FROM subscriptions
-		WHERE customer_email = $1 OR customer_id = $1
+		WHERE source='stripe' AND (customer_email = $1 OR customer_id = $1)
 		ORDER BY updated_at DESC
 		LIMIT 1
 	`, normalizeEmail(userIdentity)).Scan(&customerID)
@@ -85,7 +85,7 @@ func (s *AccountLinkService) LookupCheckoutCustomer(ctx context.Context, userIde
 	err := s.db.QueryRowContext(ctx, `
 		SELECT candidate.customer_id
 		FROM subscriptions candidate
-		WHERE (candidate.customer_email = $1 OR candidate.customer_id = $1)
+		WHERE candidate.source='stripe' AND (candidate.customer_email = $1 OR candidate.customer_id = $1)
 		  AND COALESCE(candidate.customer_id, '') <> ''
 		  `+scope+`
 		  AND NOT EXISTS (

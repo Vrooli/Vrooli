@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
 	"google.golang.org/protobuf/encoding/protojson"
 	metricshttp "landing-page-business-suite-api/handlers/metrics"
 	"landing-page-business-suite-api/handlers/serviceorders"
@@ -140,13 +141,13 @@ func TestServiceOrderReactPhoneCheckoutBrowserJourney(t *testing.T) {
 		defer offerDesk.Close()
 		offerDeskURL = offerDesk.URL
 	}
-	offers, err := commerce.NewOfferDeskServiceOrderSource(offerDeskURL, &http.Client{Timeout: 5 * time.Second})
+	offers, err := servicequote.NewClient(offerDeskURL, &http.Client{Timeout: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
 	runtime, err := commerce.NewServiceOrderSandbox(commerce.ServiceOrderSandboxOptions{
 		DB: spine.db, Provider: commerce.NewLocalTestServiceOrderProvider(),
-		Verifier: delivery, Ledger: ledgerWriter,
+		Bindings: []commerce.ServiceOrderBinding{commerce.CompanyMarketScanBinding(delivery, false)}, Ledger: ledgerWriter,
 		LedgerTarget: commerce.ServiceOrderLedgerTarget{
 			FixtureID: ledgerConfig["fixture_id"], AdapterID: ledgerConfig["adapter"],
 			BookID: ledgerConfig["book"], RevenueAccountID: ledgerConfig["service_order_revenue"],

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	admin "landing-page-business-suite-api/internal/administration"
+	"landing-page-business-suite-api/internal/adminsecurity"
 
 	"github.com/gorilla/sessions"
 	"golang.org/x/crypto/bcrypt"
@@ -92,9 +93,6 @@ type (
 	DeviceDetector interface {
 		IsNewDevice(context.Context, string, string, string) (bool, error)
 	}
-	SecurityNotifier interface {
-		Notify(context.Context, string, string, string) error
-	}
 	Dependencies struct {
 		Auth           AuthService
 		Throttle       AdminThrottle
@@ -110,7 +108,7 @@ type (
 		LogError       func(string, map[string]any)
 		SecurityEvents SecurityEvents
 		DeviceDetector DeviceDetector
-		Notifier       SecurityNotifier
+		Notifier       adminsecurity.Notifier
 	}
 )
 
@@ -293,8 +291,8 @@ func LoginSession(r *http.Request, w http.ResponseWriter, request LoginRequest, 
 		if newDevice, detectErr := deps.DeviceDetector.IsNewDevice(ctx, request.Email, r.UserAgent(), deps.ClientIP(r)); detectErr == nil && newDevice {
 			recordEvent("new_device_login", id, nil)
 			if deps.Notifier != nil {
-				if notifyErr := deps.Notifier.Notify(ctx, request.Email, "new_device_login", "A new administrator login was detected."); notifyErr != nil {
-					recordEvent("new_device_login", id, map[string]any{"notify_failed": notifyErr.Error()})
+				if notifyErr := deps.Notifier.SendSecurityNotification(ctx, request.Email, adminsecurity.NoticeFor(adminsecurity.NewDevice, id)); notifyErr != nil {
+					recordEvent("notify_failed", id, map[string]any{"event": "new_device_login"})
 				}
 			}
 		}

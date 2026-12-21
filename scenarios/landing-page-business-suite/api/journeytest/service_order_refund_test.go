@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,8 +54,8 @@ type inFlightRefundResult struct {
 	release chan struct{}
 }
 
-func (r inFlightRefundResult) ResolveServiceOrderQuote(context.Context, string, int) (commerce.ServiceOrderQuote, error) {
-	return commerce.ServiceOrderQuote{}, errors.New("quote lookup is outside this result request")
+func (r inFlightRefundResult) ResolveServiceOrderQuote(context.Context, string, int) (servicequote.Quote, error) {
+	return servicequote.Quote{}, errors.New("quote lookup is outside this result request")
 }
 
 func (r inFlightRefundResult) ReadResult(ctx context.Context, _ commerce.ServiceOrder) (serviceorders.DeliveryResult, error) {
@@ -82,7 +83,7 @@ func TestServiceOrderRefundRetryPreservesOneAcceptedRefundAndOriginalCapture(t *
 		t.Fatal(err)
 	}
 	opts := commerce.ServiceOrderSandboxOptions{
-		DB: spine.db, Provider: provider, Verifier: orderBoundVerifier{}, Ledger: ledger,
+		DB: spine.db, Provider: provider, Bindings: []commerce.ServiceOrderBinding{commerce.CompanyMarketScanBinding(orderBoundVerifier{}, false)}, Ledger: ledger,
 		LedgerTarget: commerce.ServiceOrderLedgerTarget{
 			FixtureID: fixture["fixture_id"], AdapterID: fixture["adapter"], BookID: fixture["book"], RevenueAccountID: fixture["service_order_revenue"],
 		},
@@ -93,7 +94,7 @@ func TestServiceOrderRefundRetryPreservesOneAcceptedRefundAndOriginalCapture(t *
 	}
 	offer := loadCompanyMarketScan(t)
 	order, err := service.Begin(ctx, commerce.BeginServiceOrderRequest{
-		Quote: commerce.ServiceOrderQuote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency},
+		Quote: servicequote.Quote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency},
 		Door:  commerce.ServiceOrderDoorBrowser, IdempotencyKey: "service-order-refund-journey", JobInput: json.RawMessage(`{"sector":"battery storage"}`),
 	})
 	if err != nil {
@@ -125,6 +126,7 @@ func TestServiceOrderRefundRetryPreservesOneAcceptedRefundAndOriginalCapture(t *
 	resultReply := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
 		request := httptest.NewRequestWithContext(resultCtx, http.MethodGet, "/api/v1/service-orders/"+order.ID+"/result", nil)
+		request.Host = "127.0.0.1:8080"
 		request.RemoteAddr = "127.0.0.1:45000"
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)

@@ -93,8 +93,9 @@ func TestFlow_NewUser_IntroPricing_FullCycle(t *testing.T) {
 
 	// Step 3: Simulate checkout.session.completed webhook with intro coupon
 	event := map[string]interface{}{
-		"id":   "evt_intro_flow_complete",
-		"type": "checkout.session.completed",
+		"id":       "evt_intro_flow_complete",
+		"livemode": false,
+		"type":     "checkout.session.completed",
 		"data": map[string]interface{}{
 			"object": map[string]interface{}{
 				"id":             "cs_intro_flow",
@@ -296,6 +297,7 @@ func TestFlow_CreditPurchase_BalanceUpdated(t *testing.T) {
 				"customer_email": "credits@example.com",
 				"customer":       "cus_credits_flow",
 				"amount_total":   1000,
+				"currency":       "usd",
 				"payment_status": "paid",
 			},
 		},
@@ -344,6 +346,7 @@ func TestFlow_SubscriptionCancel_StatusUpdated(t *testing.T) {
 	_, err := db.Exec(`
 		DROP TABLE IF EXISTS subscriptions CASCADE;
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -417,6 +420,7 @@ func TestFlow_EmailChange_AllTablesMigrated(t *testing.T) {
 			last_login_at TIMESTAMP
 		);
 		CREATE TABLE subscriptions (
+			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			id SERIAL PRIMARY KEY,
 			subscription_id VARCHAR(255) UNIQUE NOT NULL,
 			customer_id VARCHAR(255),
@@ -727,6 +731,7 @@ func TestFlow_WebhookRetry_Idempotent(t *testing.T) {
 				"customer_email": "retry@example.com",
 				"customer":       "cus_retry",
 				"amount_total":   1000,
+				"currency":       "usd",
 				"payment_status": "paid",
 			},
 		},

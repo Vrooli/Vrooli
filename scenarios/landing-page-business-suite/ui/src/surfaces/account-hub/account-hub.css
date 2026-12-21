@@ -39,3 +39,7 @@
 .presentation-page .credits-table-wrap table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
 .presentation-page .credits-table-wrap th,.presentation-page .credits-table-wrap td{padding:15px 12px;border-bottom:1px solid var(--line)}
 .presentation-page .credits-table-wrap thead{color:var(--muted);font:12px var(--mono)}
+.presentation-page .credits-chosen-topup{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.presentation-page .credits-chosen-topup label{grid-column:1/-1;font:600 15px/1.4 var(--display)}
+.presentation-page .credits-chosen-topup input{min-width:0;max-width:12rem;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit}
+.presentation-page .credits-chosen-topup .account-fine{grid-column:1/-1;margin:0}

@@ -139,7 +139,7 @@ func TestCountQuotaTransportPreservesWindowAndAuthenticatedSubject(t *testing.T)
 		`CREATE TABLE subscription_tier_limits(id TEXT,tier_id TEXT,limit_type TEXT,limit_key TEXT,limit_value INTEGER,cost_multiplier INTEGER,app_bundle_key TEXT,reset_period TEXT,created_at DATETIME,updated_at DATETIME)`,
 		`INSERT INTO subscription_tier_limits VALUES('count','pro','count_based','compute_minutes',100,0,NULL,'monthly',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),('cost','pro','cost_based','ai_credits',100,1000000,NULL,'monthly',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
 		`CREATE TABLE usage_records(user_identity TEXT,billing_period TEXT,limit_key TEXT,usage_amount INTEGER,app_bundle_key TEXT,last_operation_at DATETIME,updated_at DATETIME,UNIQUE(user_identity,billing_period,limit_key,app_bundle_key))`,
-		`CREATE TABLE credit_reservations(id TEXT PRIMARY KEY,user_identity TEXT,billing_period TEXT,limit_key TEXT,reserved_amount INTEGER,status TEXT,expires_at DATETIME,created_at DATETIME,finalized_at DATETIME)`,
+		`CREATE TABLE credit_reservations(id TEXT PRIMARY KEY,user_identity TEXT,billing_period TEXT,limit_key TEXT,reserved_amount INTEGER,actual_amount INTEGER,window_seconds INTEGER NOT NULL DEFAULT 0,app_bundle_key TEXT NOT NULL DEFAULT '',status TEXT,expires_at DATETIME,created_at DATETIME,finalized_at DATETIME)`,
 	} {
 		if _, err := db.Exec(query); err != nil {
 			t.Fatal(err)
@@ -148,9 +148,16 @@ func TestCountQuotaTransportPreservesWindowAndAuthenticatedSubject(t *testing.T)
 	service := commerce.NewUsageServiceWithOptions(commerce.UsageServiceOptions{DB: db, LimitsService: commerce.NewLimitsService(db, "sqlite", nil), Dialect: "sqlite"})
 	deps, status, message := usageTestDependencies(t, "owner@example.test")
 	deps.SubscriptionTier = func(context.Context, string) (string, error) { return "pro", nil }
+	deps.UserID = func(context.Context) string { return "account-a" }
+	mismatch := httptest.NewRequest(http.MethodPost, "/usage/reservations", strings.NewReader(`{"expected_user_id":"account-b","amount":60,"limit_key":"compute_minutes"}`))
+	ReserveCredits(service, deps).ServeHTTP(httptest.NewRecorder(), mismatch)
+	if *status != http.StatusForbidden {
+		t.Fatalf("wrong quota owner accepted: %d", *status)
+	}
+	*status = 0
 	response := httptest.NewRecorder()
 	before := time.Now()
-	ReserveCredits(service, nil, deps).ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/usage/reservations", strings.NewReader(`{"limit_key":"compute_minutes","amount":60,"window_seconds":3600,"tier":"business"}`)))
+	ReserveCredits(service, deps).ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/usage/reservations", strings.NewReader(`{"expected_user_id":"account-a","limit_key":"compute_minutes","amount":60,"window_seconds":3600,"tier":"business"}`)))
 	if *status != 0 {
 		t.Fatalf("quota reserve status=%d message=%s", *status, *message)
 	}
@@ -172,7 +179,7 @@ func TestCountQuotaTransportPreservesWindowAndAuthenticatedSubject(t *testing.T)
 	if actor != "owner@example.test" || expires.Sub(before) < 59*time.Minute || expires.Sub(before) > 61*time.Minute {
 		t.Fatalf("actor=%s custom expiration=%s", actor, expires.Sub(before))
 	}
-	ReserveCredits(service, nil, deps).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/usage/reservations", strings.NewReader(`{"limit_key":"compute_minutes","amount":41}`)))
+	ReserveCredits(service, deps).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/usage/reservations", strings.NewReader(`{"limit_key":"compute_minutes","amount":41}`)))
 	if *status != http.StatusPaymentRequired {
 		t.Fatalf("pending quota hold must enforce server tier, status=%d message=%s", *status, *message)
 	}
@@ -190,6 +197,26 @@ func TestCountQuotaTransportPreservesWindowAndAuthenticatedSubject(t *testing.T)
 	if *status != 0 {
 		t.Fatalf("quota finalization status=%d message=%s", *status, *message)
 	}
+	for _, test := range []struct {
+		body string
+		want int
+	}{
+		{`{"actual_amount":30}`, 0}, {`{"actual_amount":31}`, http.StatusConflict}, {`{}`, http.StatusBadRequest}, {`{"actual_amount":null}`, http.StatusBadRequest},
+	} {
+		*status = 0
+		retry := mux.SetURLVars(httptest.NewRequest(http.MethodPost, "/finalize", strings.NewReader(test.body)), map[string]string{"reservationID": reservation.ID})
+		FinalizeReservation(service, deps).ServeHTTP(httptest.NewRecorder(), retry)
+		if *status != test.want {
+			t.Fatalf("retry %s: status %d want %d", test.body, *status, test.want)
+		}
+	}
+	*status = 0
+	lateRelease := mux.SetURLVars(httptest.NewRequest(http.MethodPost, "/release", nil), map[string]string{"reservationID": reservation.ID})
+	ReleaseReservation(service, deps).ServeHTTP(httptest.NewRecorder(), lateRelease)
+	if *status != http.StatusConflict {
+		t.Fatalf("release after settlement returned %d", *status)
+	}
+	*status = 0
 	var amount int64
 	if err := db.QueryRow(`SELECT usage_amount FROM usage_records WHERE user_identity='owner@example.test'`).Scan(&amount); err != nil {
 		t.Fatal(err)
@@ -200,7 +227,7 @@ func TestCountQuotaTransportPreservesWindowAndAuthenticatedSubject(t *testing.T)
 	// Releasing another count reservation preserves the authenticated subject
 	// and leaves finalized usage unchanged.
 	response = httptest.NewRecorder()
-	ReserveCredits(service, nil, deps).ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/usage/reservations", strings.NewReader(`{"limit_key":"compute_minutes","amount":40}`)))
+	ReserveCredits(service, deps).ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/usage/reservations", strings.NewReader(`{"limit_key":"compute_minutes","amount":40}`)))
 	if *status != 0 {
 		t.Fatalf("second count reserve status=%d message=%s", *status, *message)
 	}
@@ -222,7 +249,7 @@ func TestCountQuotaTransportPreservesWindowAndAuthenticatedSubject(t *testing.T)
 	// No funding tables exist in this fixture: either touching lots or routing
 	// cost units to quota accounting would violate this observable contract.
 	*status = 0
-	ReserveCredits(service, nil, deps).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/usage/reservations", strings.NewReader(`{"limit_key":"ai_credits","amount":1}`)))
+	ReserveCredits(service, deps).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/usage/reservations", strings.NewReader(`{"limit_key":"ai_credits","amount":1}`)))
 	if *status != http.StatusServiceUnavailable || *message != "Verified billing scope is unavailable" {
 		t.Fatalf("cost-based request status=%d message=%s", *status, *message)
 	}

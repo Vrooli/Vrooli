@@ -22,9 +22,9 @@ Companion documents:
 
 ## 1. Why this subsystem exists and what it must never do
 
-Email is the only entry point to this product. A customer signs in with a code
-delivered by email; there is no password. If email does not leave the building,
-the product cannot acquire or serve a single customer.
+A new customer can sign in with an email code. Customers with enrolled
+passkeys can also use them where enabled. A mail outage still blocks anyone
+who needs a code for sign-in or verification.
 
 On 2026-09-16 the production deployment at `vrooli.com` stopped delivering
 sign-in email and reported healthy for hours. The cause was a rejected SMTP
@@ -34,7 +34,8 @@ subsystem exists in its current form, and it produces the three rules that
 outrank every other consideration here.
 
 **Invariant 1 — Never report a success you did not achieve.**
-No function returns a nil error for an email it did not hand to a provider.
+A successful enqueue confirms that the outbox committed. Only a provider
+response can establish acceptance.
 An unconfigured provider is an error, not a silent no-op. A development
 environment that needs mail uses a development provider that durably records
 the message, never a branch that pretends.
@@ -47,8 +48,12 @@ separately, displayed separately, and never collapsed into one boolean.
 **Invariant 3 — Never send the same message twice.**
 Once any provider has accepted a message, delivery is that provider's
 responsibility. The system must not submit the same message to a second
-provider because the first has not yet confirmed. A customer who receives two
-sign-in codes is locked out, because only one matches the stored token.
+provider because the first has not yet confirmed. A customer-requested resend creates
+a separate challenge. Earlier codes remain valid in their requesting browser
+until expiry or the first successful claim for that address. The worker checks
+the linked challenge before quota reservation on each attempt. A missing,
+malformed, expired or retired challenge closes the queued message without
+submission. A message already in transit can still arrive after redemption.
 
 ---
 
@@ -102,7 +107,7 @@ flowchart TB
 
 | Component | Owns |
 | --- | --- |
-| `mailer.Enqueue` | The only way to request an email. Validates purpose and template, computes the dedupe key, writes the outbox row. |
+| `Mailer.Enqueue` and `EnqueueTx` | Check required fields and supported purpose, cap notice lifetime, and insert the intent under the caller’s dedupe key. Use the latter inside an existing transaction. |
 | Outbox | One row per message we intend to send. Written in the caller's transaction. |
 | Worker | Claims a row, drives the attempt, settles the outcome, schedules retries. |
 | Router | Decides which provider, and records why. Consults the registry, quotas, credential verdicts and DNS verdicts. |
@@ -129,7 +134,7 @@ stateDiagram-v2
   waiting --> claimed: capacity returned
   waiting --> expired: the token it carries is dead
   unknown --> submitted: reconciled with the same provider
-  unknown --> claimed: confirmed it was never sent
+  unknown --> claimed: confirmed unsent and safe to resubmit with retained payload
   submitted --> delivered: recipient server accepted it
   submitted --> deferred: recipient server is busy
   deferred --> delivered: provider retried successfully
@@ -152,6 +157,29 @@ The correct handling is to hold the message in `unknown`, keep its quota
 reservation, and reconcile with the **same** provider using the same
 idempotency key or a status lookup. Absence from a delayed provider log is not
 proof of rejection.
+
+For sign-in and magic-link mail, an uncertain attempt stays available for
+correlation by provider identifiers. The worker never selects it for another
+send. If a fresh message is needed, issue a new challenge. Do not put an
+uncertain row back into the queue by editing its status.
+
+### Dispatch order and rendered credentials
+
+Among ready messages the worker orders by availability time with one second
+of priority per point, bounded between zero and 100 seconds. A sign-in at
+priority 100 can pass a priority 40 notice that became ready less than a
+minute earlier. Older notices eventually move ahead of new sign-ins. Workers
+skip rows locked by competing claims.
+
+Sign-in subjects can contain a code. Treat them with the same care as plain
+text and HTML. The [hourly authentication janitor](../../api/auth_janitor.go)
+calls [PurgeAuthPayloads](../../api/internal/emaildelivery/retention.go) to
+empty all three for sign-in and magic-link rows in accepted, failed, expired,
+suppressed or unknown states. This preserves deduplication, callback matching
+and attempt history. Pending, retry and claimed messages still need their
+payloads. Monitor worker progress and janitor failures separately. Cleanup
+depends on a successful sweep and does not erase recipients, provider copies
+or backups.
 
 ### Submission outcomes
 
@@ -350,6 +378,36 @@ and billing-anchored months.
 
 A sign-in message that would arrive after its token dies is worthless. Expire it
 and tell the customer, rather than delivering a code that cannot work.
+
+### Security notice identity
+
+The [administrator notice catalog](../../api/internal/adminsecurity/notice.go)
+owns the fixed copy. Passkey changes and new-device logins use a hash of
+the credential row or session identifier. For other changes the handler
+creates one occurrence after the write succeeds. Reuse that same notice for
+both addresses on an email change and for retries. The key binds the event
+kind to a digest of the occurrence and normalized address. Two changes with
+identical wording must still produce two alerts.
+
+With the outbox enabled, customer and administrator passkey registration
+and removal commit together with their notice. The mutation returns the
+current owner address and credential row ID in one statement. A failed queue
+write leaves the key unchanged. If removal fails, the key may still work.
+Retry after restoring the queue and verify the active key list. A provider
+outage alone does not prevent a local queue write. Direct delivery runs
+after commit and lacks this guarantee.
+
+Other administrator changes still commit separately from the notification.
+If a profile write succeeds but session rotation fails, both addresses still
+receive an enqueue attempt. Check `notify_failed` events for failed attempts.
+An interruption between commit and enqueue still needs reconciliation.
+
+The outbox sets a 24-hour maximum for new security, passkey and contact
+intents. Earlier deadlines take precedence. Existing rows without an expiry
+require separate review. The [Mailgun messages API](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages)
+accepts `o:tracking=no` to disable tracking per message. The transactional
+adapter sets it explicitly. SendGrid security messages disable click, open
+and subscription tracking.
 
 ### Retry
 

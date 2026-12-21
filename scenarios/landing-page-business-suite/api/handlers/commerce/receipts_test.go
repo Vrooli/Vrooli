@@ -36,12 +36,15 @@ func TestRegisterReceiptUsesAuthenticatedIdentity(t *testing.T) {
 		},
 	})
 
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/subscriptions/receipts", strings.NewReader(`{"source":"apple","token":"signed","user_identity":"attacker@example.com","business_account_id":"account-1"}`))
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/subscriptions/receipts", strings.NewReader(`{"restore":true,"source":"apple","token":"signed","user_identity":"attacker@example.com","business_account_id":"account-1"}`))
 	response := httptest.NewRecorder()
 	handler(response, request)
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+	}
+	if !got.Restore {
+		t.Fatal("missing explicit restore intent")
 	}
 	if got.UserIdentity != "authenticated@example.com" {
 		t.Fatalf("receipt identity = %q, want authenticated identity", got.UserIdentity)

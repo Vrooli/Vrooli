@@ -850,8 +850,8 @@ func TestSendViaSendGrid_APIError(t *testing.T) {
 
 	if err := svc.sendViaSendGrid("to@example.com", "subject", "text", "html"); err == nil {
 		t.Fatal("expected SendGrid API error")
-	} else if !strings.Contains(err.Error(), "Invalid email") {
-		t.Fatalf("expected provider error detail, got: %v", err)
+	} else if err.Error() != "SendGrid returned HTTP 400" {
+		t.Fatal("expected only provider and HTTP status in diagnostics")
 	}
 }
 
@@ -897,7 +897,7 @@ func TestMailgunAPI_VerifiesAndSendsWithAPIKey(t *testing.T) {
 	if delivery.Provider != "mailgun" || delivery.ProviderMessageID != "<mailgun-message-123>" {
 		t.Fatalf("delivery = %+v", delivery)
 	}
-	for field, want := range map[string]string{"from": "noreply@vrooli.com", "to": "user@example.com", "subject": "Sign in", "text": "plain body", "html": "<p>html body</p>"} {
+	for field, want := range map[string]string{"from": "noreply@vrooli.com", "to": "user@example.com", "subject": "Sign in", "text": "plain body", "html": "<p>html body</p>", "o:tracking": "no"} {
 		got := ""
 		if values := receivedForm[field]; len(values) > 0 {
 			got = values[0]

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, Laptop, Mail, RotateCw, ShieldCheck } from 'lucide-react';
 import { AuthPageLayout } from '../../../shared/ui/AuthPageLayout';
 import {
@@ -17,10 +17,11 @@ import {
 import { useUserAuth } from '../../../app/providers/useUserAuth';
 import { useSiteIdentity } from '../../public-landing/site/useSiteIdentity';
 import { CodeInput } from '../components/CodeInput';
-import { SignInAside } from '../components/SignInAside';
+import { SignInAsideFor } from '../components/SignInAsideFor';
+import { resolveSignInPresentation } from '../apps/registry';
 import { AccountChooser } from '../components/AccountChooser';
 import { getBrowserBinding } from '../lib/browserBinding';
-import { contextProblem, describeScope, flowForContext, safeNextPath, signInContextFromSearch } from '../lib/signInContext';
+import { contextProblem, describeScope, flowForContext, hostedReturnPath, safeNextPath, signInContextFromSearch } from '../lib/signInContext';
 import { continueDesktopLink, finishDesktopLink, redirectBrowser, type Redirect } from '../lib/completeSignIn';
 import { mailShortcutFor } from '../lib/mailProviders';
 import { credentialToJSON, isConditionalAvailable, isPasskeySupported, toCreationOptions, toRequestOptions } from '../lib/webauthn';
@@ -58,23 +59,30 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
   const context = useMemo(() => signInContextFromSearch(searchParams), [searchParams]);
   const flow = flowForContext(context);
   const problem = context ? contextProblem(context) : null;
-  const nextPath = safeNextPath(searchParams.get('next'));
+  const nextPath = hostedReturnPath(safeNextPath(searchParams.get('next')), useLocation().hash);
   const siteName = identity.brandName || 'your account';
-  const appName = context?.app || siteName;
+  // Which app sent the person here and why: chooses the aside and headline,
+  // never the checks below.
+  const presentation = useMemo(() => resolveSignInPresentation({ context, search: searchParams, fallbackName: siteName }), [context, searchParams, siteName]);
+  const appName = presentation.appName;
+  const purposeCopy = flow === 'desktop_link' ? undefined : presentation.copy;
 
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [sessionRetry, setSessionRetry] = useState({ offerPasskey: true, verificationUncertain: false });
   const [savePasskeyPrompt, setSavePasskeyPrompt] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
-  const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState<{ resendAt: number; expiresAt: number }>();
+  const [now, setNow] = useState(Date.now);
+  const cooldown = challenge ? Math.max(0, Math.ceil((challenge.resendAt - now) / 1000)) : 0;
+  const expired = !!challenge && now >= challenge.expiresAt;
   const [accounts, setAccounts] = useState<BusinessAccount[]>([]);
-  const [deliveryStatus, setDeliveryStatus] = useState<{ status: string; reasonClass: string }>({ status: 'pending', reasonClass: '' });
+  const [deliveryStatus, setDeliveryStatus] = useState('pending');
   const [choosingId, setChoosingId] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const submittingCode = useRef(false);
@@ -84,13 +92,19 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
   const deliveryPollingStopped = useRef(false);
   const conditionalAbort = useRef<AbortController | null>(null);
 
+  // A visitor returning to an app approval goes straight back to it; the
+  // optional passkey offer would be an extra screen in the middle of consent.
+  const returningToApproval = nextPath.startsWith('/auth/hosted#');
+  // The same holds for a visit with a purpose (adding credits): the person is
+  // mid-task, so the offer would only stand between them and it.
+  const midTask = returningToApproval || Boolean(presentation.purpose);
   const offerSavePrompt = useCallback(() => {
-    if (flow !== 'browser' || !isPasskeySupported()) return false;
+    if (flow !== 'browser' || midTask || !isPasskeySupported()) return false;
     try {
       const dismissedAt = Number(localStorage.getItem('lpbs.passkey.not-now-at') || '0');
       return !dismissedAt || Date.now() - dismissedAt > 30 * 24 * 60 * 60 * 1000;
     } catch { return false; }
-  }, [flow]);
+  }, [flow, midTask]);
 
   // Verification has already issued the cookie. A failed session read must
   // retry that read, never consume the proof again or request another email.
@@ -114,6 +128,7 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
   }, [email, navigate, nextPath, offerSavePrompt, refreshSession]);
 
   const signInWithPasskey = useCallback(async () => {
+    setEmailError(null);
     if (!isPasskeySupported()) {
       setError('Passkeys are not available in this browser. Continue with email instead.');
       return;
@@ -140,8 +155,6 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
     } catch (err) {
       if (err instanceof DOMException && err.name === 'NotAllowedError') {
         setError('Passkey sign-in was cancelled. You can continue with email.');
-      } else if (err instanceof Error) {
-        setError(err.message);
       } else {
         setError('We couldn’t finish passkey sign-in. Please try email instead.');
       }
@@ -151,49 +164,75 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
   // eslint-disable-next-line react-hooks/exhaustive-deps -- connectDesktop reads the same context and redirect.
   }, [context, flow, completeBrowserSignIn, redirectTo]);
 
+  // A phone may suspend timers while the user opens their mail app.
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = window.setTimeout(() => { setCooldown((value) => value - 1); }, 1000);
-    return () => { window.clearTimeout(timer); };
-  }, [cooldown]);
+    if (step !== 'code' || !challenge) return;
+    let timer: number;
+    const sync = () => {
+      window.clearTimeout(timer);
+      const time = Date.now();
+      setNow(time);
+      const remaining = challenge.resendAt - time;
+      const delay = remaining > 0 ? Math.min(1000, remaining) : challenge.expiresAt - time;
+      if (delay > 0) timer = window.setTimeout(sync, Math.min(delay, 2147483647));
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pageshow', sync);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('pageshow', sync);
+    };
+  }, [step, challenge]);
 
   const sendCode = useCallback(async (address: string, isResend: boolean) => {
+    const attempt = codeAttempt.current;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const started = await requestMagicLink(address, { browserBinding: getBrowserBinding(), context });
-      setExpiresAt(started.expires_at ?? null);
-      setCooldown(RESEND_COOLDOWN_SECONDS);
+      if (attempt !== codeAttempt.current) return;
+      const received = Date.now();
+      setNow(received);
+      setChallenge({
+        resendAt: received + RESEND_COOLDOWN_SECONDS * 1000,
+        expiresAt: Date.parse(started.expires_at ?? ''),
+      });
       setCode('');
-      setDeliveryStatus({ status: 'pending', reasonClass: '' });
+      setDeliveryStatus('pending');
       deliveryPollingStopped.current = false;
       setStep('code');
-      if (isResend) setNotice('We sent a new code. Earlier codes still work until they expire.');
+      if (isResend) setNotice('New code requested. Earlier codes still work until they expire.');
     } catch (err) {
-      setError(describeRequestError(err));
+      if (attempt === codeAttempt.current) setError(describeRequestError(err));
     } finally {
-      setBusy(false);
+      if (attempt === codeAttempt.current) setBusy(false);
     }
   }, [context]);
 
   useEffect(() => {
-    if (step !== 'code' || !email) return;
+    if (step !== 'code' || !email || expired) return;
     let stopped = false;
+    let reading = false;
     const poll = async () => {
-      if (deliveryPollingStopped.current) return;
+      if (stopped || reading || deliveryPollingStopped.current) return;
+      reading = true;
       try {
         const result = await getSignInDeliveryStatus(email);
-        if (!stopped) setDeliveryStatus({ status: result.status, reasonClass: result.reasonClass });
+        if (!stopped && !deliveryPollingStopped.current) setDeliveryStatus(result.status);
       } catch {
         // Delivery feedback is advisory; code verification remains available.
+      } finally {
+        reading = false;
       }
     };
     void poll();
     const timer = window.setInterval(() => { void poll(); }, 5_000);
-    const timeout = window.setTimeout(() => { window.clearInterval(timer); }, 120_000);
+    const timeout = window.setTimeout(() => { stopped = true; window.clearInterval(timer); }, 120_000);
     return () => { stopped = true; window.clearInterval(timer); window.clearTimeout(timeout); };
-  }, [email, step]);
+  }, [email, step, challenge, expired]);
 
   useEffect(() => {
     if (step !== 'email' || !isPasskeySupported()) return;
@@ -201,20 +240,26 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
     const controller = new AbortController();
     conditionalAbort.current = controller;
     void isConditionalAvailable().then(async (available) => {
-      if (!available || stopped || /^\d+\.\d+\.\d+\.\d+$/.test(window.location.hostname)) return;
+      if (!available || stopped || controller.signal.aborted || /^\d+\.\d+\.\d+\.\d+$/.test(window.location.hostname)) return;
+      let selected = false;
       try {
         const started = await beginPasskeyAuthentication(context ? JSON.stringify(context) : '', controller.signal);
         // Conditional mediation and the abort signal belong to the credential
         // request, not to its publicKey options.
         const assertion = await navigator.credentials.get({ publicKey: toRequestOptions(JSON.parse(started.optionsJson)), mediation: 'conditional', signal: controller.signal });
-        if (stopped || !(assertion instanceof PublicKeyCredential)) return;
+        if (stopped || controller.signal.aborted || !(assertion instanceof PublicKeyCredential)) return;
+        selected = true;
         const finished = await finishPasskeyAuthentication(JSON.stringify(credentialToJSON(assertion)), started.ceremonyId, context ? JSON.stringify(context) : '');
-        if (!finished.authenticated || stopped) return;
+        if (stopped || controller.signal.aborted) return;
+        if (!finished.authenticated) throw new Error('Passkey rejected');
         if (flow === 'native_app' && finished.redirectUrl) { setStep('done'); redirectTo(finished.redirectUrl); return; }
         if (flow === 'desktop_link' && context) { await connectDesktop(); return; }
         await completeBrowserSignIn(false);
-      } catch (err) {
-        if (!(err instanceof DOMException && (err.name === 'AbortError' || err.name === 'NotAllowedError'))) setError('Passkey sign-in was not accepted. Continue with email.');
+      } catch {
+        // A background availability check is not a sign-in attempt.
+        if (selected && !stopped && !controller.signal.aborted) {
+          setError('Passkey sign-in was not accepted. Continue with email.');
+        }
       }
     });
     return () => { stopped = true; controller.abort(); if (conditionalAbort.current === controller) conditionalAbort.current = null; };
@@ -224,17 +269,19 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
   const handleEmailSubmit = (event: FormEvent) => {
     event.preventDefault();
     conditionalAbort.current?.abort();
+    setError(null);
     const address = email.trim().toLowerCase();
     if (!address) {
-      setError('Email is required');
+      setEmailError('Email is required');
       emailRef.current?.focus();
       return;
     }
     if (!isValidEmail(address)) {
-      setError('Please enter a valid email address');
+      setEmailError('Please enter a valid email address');
       emailRef.current?.focus();
       return;
     }
+    setEmailError(null);
     setEmail(address);
     void sendCode(address, false);
   };
@@ -339,13 +386,12 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
   };
 
   const expiryText = useMemo(() => {
-    if (!expiresAt) return 'The code expires in 15 minutes.';
-    const time = new Date(expiresAt);
+    const time = new Date(challenge?.expiresAt ?? NaN);
     if (Number.isNaN(time.getTime())) return 'The code expires in 15 minutes.';
     return `The code expires at ${time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
-  }, [expiresAt]);
+  }, [challenge]);
 
-  const aside = <SignInAside appName={siteName} />;
+  const aside = <SignInAsideFor presentation={presentation} siteName={siteName} stage={step === 'done' ? 'done' : step === 'code' ? 'verify' : 'start'} />;
   const mailShortcut = mailShortcutFor(email);
 
   if (problem) {
@@ -427,7 +473,14 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
           aria-busy={busy}
           onSubmit={(event) => { event.preventDefault(); void submitCode(code); }}
         >
-          <button type="button" className="auth-back" onClick={() => { codeAttempt.current += 1; setStep('email'); setError(null); setNotice(null); }}>
+          <button type="button" className="auth-back" onClick={() => {
+            codeAttempt.current += 1;
+            setBusy(submittingCode.current);
+            setChallenge(undefined);
+            setStep('email');
+            setError(null);
+            setNotice(null);
+          }}>
             <ArrowLeft aria-hidden="true" />Use a different email
           </button>
           <span className="auth-badge" aria-hidden="true"><Mail /></span>
@@ -444,22 +497,24 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
             invalid={Boolean(error)}
             autoFocus
             label="6-digit sign-in code"
-            describedBy={error ? 'auth-code-error' : 'auth-code-hint'}
+            describedBy="auth-code-feedback"
             testId="code-input"
           />
 
-          <div className="auth-feedback" aria-live="polite">
+          <div id="auth-code-feedback" className="auth-feedback" aria-live="polite">
             {error
-              ? <p className="auth-alert" id="auth-code-error" role="alert"><AlertCircle aria-hidden="true" />{error}</p>
-              : notice
+              ? <p className="auth-alert" role="alert"><AlertCircle aria-hidden="true" />{error}</p>
+              : expired
+                ? <p className="auth-alert" role="status"><AlertCircle aria-hidden="true" />This code has expired. Request another code to continue.</p>
+              : notice && !['delivered', 'rejected', 'deferred'].includes(deliveryStatus)
                 ? <p className="auth-notice"><CheckCircle2 aria-hidden="true" />{notice}</p>
-                : deliveryStatus.status === 'delivered'
+                : deliveryStatus === 'delivered'
                   ? <p className="auth-notice"><CheckCircle2 aria-hidden="true" />Delivered to your mail server</p>
-                  : deliveryStatus.status === 'rejected'
-                    ? <p className="auth-alert" role="status"><AlertCircle aria-hidden="true" />Your mail server rejected this message. Check the address or try another email{deliveryStatus.reasonClass ? ` (${deliveryStatus.reasonClass})` : ''}.</p>
-                    : deliveryStatus.status === 'deferred'
+                  : deliveryStatus === 'rejected'
+                    ? <p className="auth-alert" role="status"><AlertCircle aria-hidden="true" />We couldn’t deliver this code. Check the address or request another code.</p>
+                    : deliveryStatus === 'deferred'
                       ? <p className="auth-alert" role="status"><AlertCircle aria-hidden="true" />Your mail server is delaying this message.</p>
-                      : <p className="auth-hint" id="auth-code-hint">{expiryText} You can also open the link in the email on this device.</p>}
+                      : <p className="auth-hint">{expiryText} You can also open the link in the email on this device.</p>}
           </div>
 
           <button type="submit" className="button button-primary auth-submit" disabled={busy || code.length !== 6} data-testid="verify-code-button">
@@ -493,8 +548,8 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
     <AuthPageLayout pageTitle={flow === 'desktop_link' ? `Connect ${appName}` : 'Sign in'} aside={aside} stepKey="email">
       <form className="auth-step" onSubmit={handleEmailSubmit} noValidate aria-busy={busy}>
         <header className="auth-head">
-          <h1>{flow === 'browser' ? `Sign in to ${siteName}` : `Continue to ${appName}`}</h1>
-          <p>{flow === 'browser' ? 'Enter your email. We’ll send a code. New here? This creates your account.' : `Sign in with your ${siteName} account to continue.`}</p>
+          <h1>{purposeCopy ? purposeCopy.headline : flow === 'browser' ? `Sign in to ${siteName}` : `Continue to ${appName}`}</h1>
+          <p>{purposeCopy ? purposeCopy.lede : flow === 'browser' ? 'Enter your email. We’ll send a code. New here? This creates your account.' : `Sign in with your ${siteName} account to continue.`}</p>
         </header>
 
         {context && flow === 'desktop_link' && (
@@ -520,7 +575,8 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
           </div>
         )}
 
-        <div className="site-field auth-field" data-invalid={Boolean(error)}>
+        {error && <p className="auth-alert" role="alert"><AlertCircle aria-hidden="true" />{error}</p>}
+        <div className="site-field auth-field" data-invalid={Boolean(emailError)}>
           <label htmlFor="email">Email address</label>
           <div className="site-input-icon">
             <Mail aria-hidden="true" />
@@ -530,20 +586,20 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
               type="email"
               name="email"
               value={email}
-              onChange={(event) => { setEmail(event.target.value); if (error) setError(null); }}
+              onChange={(event) => { setEmail(event.target.value); setEmailError(null); setError(null); }}
               placeholder="you@example.com"
               disabled={busy}
-                  autoComplete="email webauthn"
+              autoComplete="email webauthn"
               inputMode="email"
               autoCapitalize="none"
               spellCheck={false}
               autoFocus
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? 'email-error' : undefined}
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? 'email-error' : undefined}
               data-testid="email-input"
             />
           </div>
-          {error && <p className="site-field-error" id="email-error" role="alert"><AlertCircle aria-hidden="true" />{error}</p>}
+          {emailError && <p className="site-field-error" id="email-error" role="alert"><AlertCircle aria-hidden="true" />{emailError}</p>}
         </div>
 
         <button type="submit" disabled={busy} data-testid="submit-button" className="button button-primary auth-submit">

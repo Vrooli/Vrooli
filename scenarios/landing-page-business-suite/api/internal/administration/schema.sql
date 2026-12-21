@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS email_outbox (
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_email_outbox_dispatch ON email_outbox(status, available_at, priority DESC, requested_at);
+CREATE INDEX IF NOT EXISTS idx_email_outbox_signin_request ON email_outbox ((template_data->>'auth_token_id')) WHERE template_ref='auth.sign-in';
 CREATE INDEX IF NOT EXISTS idx_email_outbox_recipient ON email_outbox(recipient, requested_at DESC);
 CREATE TABLE IF NOT EXISTS email_attempts (
   id BIGSERIAL PRIMARY KEY,

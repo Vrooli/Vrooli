@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 	admin "landing-page-business-suite-api/internal/administration"
+	"landing-page-business-suite-api/internal/adminsecurity"
 )
 
 type fakeAdminCredentialStore struct {
@@ -46,6 +47,8 @@ type credentialResetCapture struct {
 	revokedEmail   string
 	revokeCalls    int
 	events         []string
+	recipients     []string
+	notices        []adminsecurity.Notice
 }
 
 func newCredentialResetDeps(t *testing.T, store *fakeAdminCredentialStore, isService bool, capture *credentialResetCapture) AdminCredentialResetDependencies {
@@ -69,7 +72,7 @@ func newCredentialResetDeps(t *testing.T, store *fakeAdminCredentialStore, isSer
 			return 1, nil
 		},
 		SecurityEvents: fakeSecurityEvents{recorded: &capture.events},
-		Notifier:       fakeSecurityNotifier{},
+		Notifier:       fakeSecurityNotifier{capture},
 		WriteError: func(w http.ResponseWriter, status int, message, kind string) {
 			w.WriteHeader(status)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": message, "type": kind})
@@ -88,9 +91,13 @@ func (f fakeSecurityEvents) Record(_ context.Context, event, _ string, _ string,
 	return nil
 }
 
-type fakeSecurityNotifier struct{}
+type fakeSecurityNotifier struct{ capture *credentialResetCapture }
 
-func (fakeSecurityNotifier) Notify(context.Context, string, string, string) error { return nil }
+func (f fakeSecurityNotifier) SendSecurityNotification(_ context.Context, to string, n adminsecurity.Notice) error {
+	f.capture.recipients = append(f.capture.recipients, to)
+	f.capture.notices = append(f.capture.notices, n)
+	return nil
+}
 
 func credentialResetRequest(t *testing.T, body string) *http.Request {
 	t.Helper()
@@ -117,7 +124,7 @@ func TestResetAdminCredentialRejectsBrowserSession(t *testing.T) {
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", recorder.Code)
 	}
-	if store.updateCalls != 0 || capture.authorityCalls != 0 {
+	if store.updateCalls != 0 || capture.authorityCalls != 0 || len(capture.notices) != 0 {
 		t.Fatal("a browser session must not reset the administrator credential")
 	}
 }
@@ -167,7 +174,7 @@ func TestResetAdminCredentialRejectsWeakPassword(t *testing.T) {
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", recorder.Code)
 	}
-	if store.updateCalls != 0 || capture.authorityCalls != 0 {
+	if store.updateCalls != 0 || capture.authorityCalls != 0 || len(capture.notices) != 0 {
 		t.Fatal("a rejected password must not mutate state")
 	}
 }
@@ -180,6 +187,9 @@ func TestResetAdminCredentialCanChangeEmail(t *testing.T) {
 	ResetAdminCredential(deps)(recorder, credentialResetRequest(t, `{"email":"admin@localhost","new_email":"ops@example.com"}`))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s, want 200", recorder.Code, recorder.Body.String())
+	}
+	if strings.Join(capture.recipients, ",") != "admin@localhost,ops@example.com" || capture.notices[0] != capture.notices[1] || capture.notices[0].Kind() != adminsecurity.CredentialReset {
+		t.Fatal("both addresses must receive the same reset occurrence")
 	}
 	if store.updatedEmail != "ops@example.com" {
 		t.Fatalf("updated email = %q", store.updatedEmail)

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	"landing-page-business-suite-api/internal/commerce"
@@ -73,46 +72,8 @@ func (s *StripeService) webhookService() *commerce.StripeWebhookService {
 			s.mu.RUnlock()
 			return commerce.StripeWebhookConfig{WebhookSecret: cfg.webhookSecret, AdditionalWebhookSecret: testWebhookSecret, HasWebhook: cfg.hasWebhook || testWebhookSecret != ""}
 		},
-		NormalizeEmail: NormalizeEmail,
-		LoadCheckoutSession: func(id string) (*commerce.CheckoutSessionRecord, error) {
-			record, err := s.loadCheckoutSession(id)
-			if err != nil {
-				return nil, err
-			}
-			return &commerce.CheckoutSessionRecord{
-				SessionID: record.SessionID, Status: record.Status, PriceID: record.PriceID,
-				SessionType: record.SessionType.String, AmountCents: record.AmountCents,
-				ScheduleID: record.ScheduleID, CustomerID: record.CustomerID,
-				CustomerEmail: record.CustomerEmail, BusinessAccountID: record.BusinessAccountID, SubscriptionID: record.SubscriptionID,
-				Metadata: record.Metadata,
-			}, nil
-		},
-		LoadCheckoutSessionContext: func(ctx context.Context, id string) (*commerce.CheckoutSessionRecord, error) {
-			record, err := s.loadCheckoutSessionContext(ctx, id)
-			if err != nil {
-				return nil, err
-			}
-			return &commerce.CheckoutSessionRecord{
-				SessionID: record.SessionID, Status: record.Status, PriceID: record.PriceID,
-				SessionType: record.SessionType.String, AmountCents: record.AmountCents,
-				ScheduleID: record.ScheduleID, CustomerID: record.CustomerID,
-				CustomerEmail: record.CustomerEmail, BusinessAccountID: record.BusinessAccountID, SubscriptionID: record.SubscriptionID,
-				Metadata: record.Metadata,
-			}, nil
-		},
-		ExtractAmount: func(obj map[string]interface{}, record *commerce.CheckoutSessionRecord) int64 {
-			var legacy *checkoutSessionRecord
-			if record != nil {
-				legacy = &checkoutSessionRecord{
-					SessionID: record.SessionID, Status: record.Status, PriceID: record.PriceID,
-					SessionType: sql.NullString{String: record.SessionType, Valid: record.SessionType != ""}, AmountCents: record.AmountCents,
-					ScheduleID: record.ScheduleID, CustomerID: record.CustomerID,
-					CustomerEmail: record.CustomerEmail, SubscriptionID: record.SubscriptionID,
-				}
-			}
-			return s.extractAmount(obj, legacy)
-		},
-		HandleCreditTopupContext:   s.handleCreditTopupContext,
+		NormalizeEmail:             NormalizeEmail,
+		HandleCreditTopupTx:        commerce.NewCreditTopupService(s.planService, s.creditWallet, logx.Error).ApplyTx,
 		RefreshSubscriptionContext: s.refreshSubscriptionFromStripeContext,
 		PersistSubscriptionContext: s.persistSubscriptionFromStripeContext,
 		CheckIntroEligibility:      s.checkIntroEligibility,
@@ -168,8 +129,8 @@ type StripeSubscriptionService interface {
 	// CancelSubscription cancels the subscription for a user.
 	CancelSubscription(userIdentity string) (*landing_page_business_suite_v1.CancelSubscriptionResponse, error)
 
-	// CreateBillingPortalSession creates a Stripe billing portal session for subscription management.
-	CreateBillingPortalSession(ctx context.Context, userIdentity, returnURL string) (*landing_page_business_suite_v1.BillingPortalResponse, error)
+	// A portal must be scoped to the authenticated account.
+	CreateBillingPortalSessionForBusinessAccount(ctx context.Context, userIdentity, accountID, returnURL string) (*landing_page_business_suite_v1.BillingPortalResponse, error)
 }
 
 // StripeWebhookService handles incoming Stripe webhooks.

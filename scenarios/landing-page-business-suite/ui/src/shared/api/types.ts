@@ -87,6 +87,13 @@ export interface PlanDisplayMetadata {
   [key: string]: unknown;
 }
 
+export interface AmountRange {
+  min_cents: number;
+  max_cents: number;
+  step_cents: number;
+  default_cents: number;
+}
+
 export interface PlanOption {
   plan_name: string;
   plan_tier: string;
@@ -105,6 +112,8 @@ export interface PlanOption {
   bonus_type?: string;
   kind?: string;
   is_variable_amount?: boolean;
+  /** Customer-chosen amount bounds; present only on variable-amount plans. */
+  variable_amount?: AmountRange;
   display_enabled: boolean;
   bundle_key?: string;
   display_weight: number;
@@ -449,6 +458,7 @@ export interface CreditInfo {
 }
 
 export interface EntitlementPayload {
+  billing_sources?: string[];
   status: string;
   plan_tier?: string;
   price_id?: string;

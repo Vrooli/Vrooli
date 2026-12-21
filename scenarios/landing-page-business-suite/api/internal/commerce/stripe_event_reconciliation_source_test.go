@@ -13,8 +13,6 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/lib/pq"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	_ "modernc.org/sqlite"
 )
 
@@ -266,32 +264,7 @@ func TestStripeDurableBackfillResumesScanAndReplaysReferencesAfterRestart(t *tes
 
 func TestStripeDurableBackfillPostgresSchemaAndRestart(t *testing.T) {
 	ctx := context.Background()
-	container, err := postgres.Run(ctx, "postgres:16-alpine", postgres.WithDatabase("lpbs_backfill_test"), postgres.WithUsername("lpbs"), postgres.WithPassword("test-only"))
-	if err != nil {
-		t.Fatalf("start isolated PostgreSQL fixture: %v", err)
-	}
-	t.Cleanup(func() { _ = container.Terminate(context.Background()) })
-	connection, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		t.Fatal(err)
-	}
-	open := func() *sql.DB {
-		db, err := sql.Open("postgres", connection)
-		if err != nil {
-			t.Fatal(err)
-		}
-		deadline := time.Now().Add(10 * time.Second)
-		for {
-			if err := db.PingContext(ctx); err == nil {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatal("isolated PostgreSQL fixture did not accept connections")
-			}
-			time.Sleep(100 * time.Millisecond)
-		}
-		return db
-	}
+	open := reconciliationFixture(t, "lpbs_backfill_test")
 	db := open()
 	if _, err := db.Exec(FinancialSchema()); err != nil {
 		t.Fatalf("apply declarative backfill schema: %v", err)
@@ -332,5 +305,41 @@ func TestStripeDurableBackfillPostgresSchemaAndRestart(t *testing.T) {
 	var startingAfter string
 	if err := db.QueryRow(`SELECT scan_active,scan_complete,starting_after FROM payment_reconciliation_backfill_state WHERE scope_id=$1`, stripeEventBackfillScope).Scan(&active, &complete, &startingAfter); err != nil || !complete || active || startingAfter != "evt_1" {
 		t.Fatalf("backfill completion state: active=%t complete=%t after=%q err=%v", active, complete, startingAfter, err)
+	}
+}
+
+func TestStripeReconciliationMatchesReencodedEventWithoutRounding(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(stripeWebhookReceiptsSchema); err != nil {
+		t.Fatal(err)
+	}
+	webhook := &StripeWebhookService{db: db}
+	raw := []byte(`{"id":"evt_wire","type":"future.event","created":123,"livemode":false,"data":{"object":{"id":"obj_wire","amount":9007199254740993}}}`)
+	if ok, err := webhook.processEventPayload(t.Context(), raw); err != nil || !ok {
+		t.Fatalf("first delivery: %v", err)
+	}
+	event, err := decodeStripeReconciliationEvent([]byte(`{ "livemode":false,"created":123,"data":{"object":{"amount":9007199254740993,"id":"obj_wire"}}, "id":"evt_wire","type":"future.event" }`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := webhook.ApplyReconciliationEvent(t.Context(), event); err != nil || got != PaymentReconciliationReplay {
+		t.Fatalf("reencoded replay: %q %v", got, err)
+	}
+	event.Payload = []byte(strings.Replace(string(event.Payload), "9007199254740993", "9007199254740992", 1))
+	if _, err := webhook.ApplyReconciliationEvent(t.Context(), event); err == nil {
+		t.Fatal("changed amount was silently rounded")
+	}
+}
+
+func TestStripeReconciliationRequiresExplicitMode(t *testing.T) {
+	for _, mode := range []string{"", `"livemode":null,`, `"livemode":"false",`} {
+		raw := []byte(`{` + mode + `"id":"evt_mode","type":"future.event","created":123,"data":{"object":{"id":"obj"}}}`)
+		if _, err := decodeStripeReconciliationEvent(raw); err == nil {
+			t.Errorf("accepted mode %q", mode)
+		}
 	}
 }

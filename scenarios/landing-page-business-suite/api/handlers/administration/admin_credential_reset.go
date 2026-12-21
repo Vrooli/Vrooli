@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 	admin "landing-page-business-suite-api/internal/administration"
+	"landing-page-business-suite-api/internal/adminsecurity"
 )
 
 // AdminCredentialResetService is the narrow store boundary for operator
@@ -35,7 +36,7 @@ type AdminCredentialResetDependencies struct {
 	PutAuthority        func(key, value string) error
 	RevokeOtherSessions func(context.Context, string, string) (int64, error)
 	SecurityEvents      SecurityEvents
-	Notifier            SecurityNotifier
+	Notifier            adminsecurity.Notifier
 	WriteError          func(http.ResponseWriter, int, string, string)
 	Log                 func(string, map[string]any)
 	LogError            func(string, map[string]any)
@@ -160,9 +161,10 @@ func ResetAdminCredential(deps AdminCredentialResetDependencies) http.HandlerFun
 		}
 		deps.Log("admin_credential_reset_by_operator", map[string]any{"level": "warn", "email": email, "email_changed": emailChanged, "password_changed": newPassword != "", "authority_updated": authorityUpdated})
 		deps.recordSecurityEvent(r, "admin_credential_reset", email, detail)
-		deps.notify(r, profile.Email, "admin_credential_reset", "Your administrator credentials were reset by an operator.")
+		notice := adminsecurity.NewNotice(adminsecurity.CredentialReset)
+		deps.notify(r, profile.Email, notice)
 		if emailChanged {
-			deps.notify(r, targetEmail, "admin_credential_reset", "Your administrator sign-in email was set by an operator.")
+			deps.notify(r, targetEmail, notice)
 		}
 
 		writeMFAJSON(w, map[string]any{
@@ -181,11 +183,11 @@ func (deps AdminCredentialResetDependencies) recordSecurityEvent(r *http.Request
 	_ = deps.SecurityEvents.Record(r.Context(), event, email, "", r.RemoteAddr, r.UserAgent(), detail)
 }
 
-func (deps AdminCredentialResetDependencies) notify(r *http.Request, email, event, detail string) {
+func (deps AdminCredentialResetDependencies) notify(r *http.Request, email string, notice adminsecurity.Notice) {
 	if deps.Notifier == nil {
 		return
 	}
-	if err := deps.Notifier.Notify(r.Context(), email, event, detail); err != nil {
-		deps.recordSecurityEvent(r, event, email, map[string]any{"notify_failed": err.Error()})
+	if err := deps.Notifier.SendSecurityNotification(r.Context(), email, notice); err != nil {
+		deps.recordSecurityEvent(r, "notify_failed", email, map[string]any{"event": notice.Kind()})
 	}
 }

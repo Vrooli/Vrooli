@@ -12,12 +12,10 @@ import (
 	"time"
 
 	adminhttp "landing-page-business-suite-api/handlers/administration"
-	adminpasskeyhttp "landing-page-business-suite-api/handlers/adminpasskeys"
 	"landing-page-business-suite-api/internal/administration"
 	"landing-page-business-suite-api/internal/adminsecurity"
 	"landing-page-business-suite-api/internal/envx"
 	"landing-page-business-suite-api/internal/logx"
-	passkeyinternal "landing-page-business-suite-api/internal/passkeys"
 
 	"github.com/vrooli/api-core/lpbsidentity"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
@@ -233,13 +231,11 @@ func (s *Server) adminSessionDependencies() adminhttp.Dependencies {
 	} else {
 		store = s.db
 	}
-	credentialStore := passkeyinternal.CredentialStore(s.primaryDB())
-	adminPasskeys := adminpasskeyhttp.New(adminpasskeyhttp.Dependencies{Service: s.passkeyService, Challenges: s.passkeyChallenges, Credentials: &passkeyinternal.AdminCredentials{DB: credentialStore}, PublicOrigin: resolvePublicBaseURL(), MFARequired: adminhttp.AdminMFARequired, SecurityEvents: &adminsecurity.Repository{DB: store}, Notifier: securityNotifier{s.emailService}})
 	return adminhttp.Dependencies{
 		Auth:           s.adminAuth(),
 		Throttle:       s.authThrottleOrNil(),
 		MFA:            s.adminSecondFactor(),
-		Passkeys:       adminPasskeys,
+		Passkeys:       s.adminPasskeyHandler(),
 		Sessions:       s.sessionManager,
 		GenerateID:     generateSessionID,
 		Now:            time.Now,
@@ -250,7 +246,7 @@ func (s *Server) adminSessionDependencies() adminhttp.Dependencies {
 		LogError:       logx.Error,
 		SecurityEvents: &adminsecurity.Repository{DB: store},
 		DeviceDetector: &adminsecurity.Repository{DB: store},
-		Notifier:       securityNotifier{s.emailService},
+		Notifier:       s.emailService,
 	}
 }
 
@@ -267,7 +263,7 @@ func (s *Server) adminProfileDependencies() adminhttp.ProfileDependencies {
 		DefaultPassword: func() string { return resolveSecret("ADMIN_DEFAULT_PASSWORD") },
 		ValidateEmail:   func(email string) error { _, err := ValidateEmail(email); return err },
 		Log:             logx.Info, LogError: logx.Error,
-		SecurityEvents: &adminsecurity.Repository{DB: store}, Notifier: securityNotifier{s.emailService},
+		SecurityEvents: &adminsecurity.Repository{DB: store}, Notifier: s.emailService,
 	}
 }
 

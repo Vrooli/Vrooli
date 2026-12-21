@@ -21,7 +21,7 @@ const copy = {
   planLoading: 'Checking your plan…',
   seePlans: 'See plans',
   manageBilling: 'Manage billing',
-  billingNote: 'Invoices, payment method, plan changes, and cancellation are handled in the secure Stripe billing portal.',
+  billingNote: 'View invoices, update your payment method, or cancel your web subscription in Stripe.',
   billingFailed: 'The billing portal could not be opened. If this keeps happening, verify your identity under Security and try again.',
   billingCycle: (day: number) => `Billing cycle starts on day ${String(day)} of each month.`,
   credits: 'Credits',
@@ -96,6 +96,9 @@ export function AccountHub() {
   const entitlements = currentPlan?.status === 'ready' ? currentPlan.entitlements : null;
   const subscription = entitlements?.subscription;
   const hasPlan = subscription && ['active', 'trialing', 'past_due'].includes(subscription.status);
+  const sources = new Set(entitlements?.billing_sources);
+  const webBilling = sources.has('stripe');
+  const unknownBilling = !sources.size || [...sources].some(source => !['stripe', 'apple', 'google'].includes(source));
   const billingCycleStart = entitlements?.billing_cycle_start ?? 0;
   const includedAppKeys = new Set(entitlements?.app_access?.map(grant => grant.app_key));
   const includedAppNames = Array.from(includedAppKeys, key => (
@@ -131,10 +134,14 @@ export function AccountHub() {
             <p className="account-plan-name">{tierName(subscription.plan_tier) || 'Subscription'}
               <span className="account-chip" data-status={subscription.status}>{copy.statuses[subscription.status] ?? subscription.status}</span></p>
             {includedAppNames.length > 0 && <p className="account-fine">Includes {includedAppNames.join(', ')}.</p>}
-            {billingCycleStart > 0 && <p className="account-fine">{copy.billingCycle(billingCycleStart)}</p>}
-            <p className="account-fine">{copy.billingNote}</p>
+            {webBilling && sources.size === 1 && billingCycleStart > 0 && <p className="account-fine">{copy.billingCycle(billingCycleStart)}</p>}
+            {webBilling && sources.size === 1 && <p className="account-fine">{copy.billingNote}</p>}
+            {sources.size > 1 && <p className="account-fine">Each provider bills separately. Manage each subscription where you bought it.</p>}
+            {unknownBilling && <p className="account-fine">Check your purchase receipt to find the billing provider.</p>}
             <div className="account-card-actions">
-              <button type="button" className="button button-primary" onClick={() => { void openBillingPortal(); }} disabled={portalBusy}>{copy.manageBilling}</button>
+              {webBilling && <button type="button" className="button button-primary" onClick={() => { void openBillingPortal(); }} disabled={portalBusy}>{sources.size > 1 ? 'Manage Stripe billing' : copy.manageBilling}</button>}
+              {sources.has('apple') && <a className="button button-secondary" href="https://support.apple.com/en-us/118428">Apple subscription help</a>}
+              {sources.has('google') && <a className="button button-secondary" href="https://play.google.com/store/account/subscriptions">Manage in Google Play</a>}
               <Link className="button button-secondary" to="/#plans">{copy.seePlans}</Link>
             </div>
           </>

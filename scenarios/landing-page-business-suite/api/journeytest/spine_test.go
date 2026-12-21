@@ -12,10 +12,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -105,29 +108,104 @@ func newSpine(t *testing.T, observe ...func([]byte)) *spine {
 	return &spine{trace: trace, db: db, server: server, key: key, gateway: gateway, dbURL: url}
 }
 
+// Build the schema once in a private template. No test or worker receives
+// the template connection, and each clone gets its own keys and funding rows.
+type journeyCluster struct {
+	container *postgres.PostgresContainer
+	admin     *sql.DB
+	endpoint  url.URL
+	template  string
+	next      atomic.Uint64
+}
+
+var openJourneyCluster func() (*journeyCluster, error)
+
+func (c *journeyCluster) start() (*journeyCluster, error) {
+	ctx := context.Background()
+	if os.Getenv("VROOLI_VERIFICATION_GUEST_LPBS") == "1" {
+		// The offline guest has a private, RAM-backed PostgreSQL cluster.
+		// It accepts local sockets only. Never resolve another database.
+		if !inVerificationGuest() {
+			return nil, fmt.Errorf("missing isolated checkout guest")
+		}
+		const admin = "postgres://journey@/postgres?host=/run/verification-orders/db&sslmode=disable"
+		db, err := sql.Open("postgres", admin)
+		if err != nil {
+			return nil, err
+		}
+		defer db.Close()
+		c.template = fmt.Sprintf("guest_journey_%d", os.Getpid())
+		if _, err = db.ExecContext(ctx, "CREATE DATABASE "+c.template); err != nil {
+			return nil, err
+		}
+		return c.initialize(ctx, strings.Replace(admin, "/postgres?", "/"+c.template+"?", 1))
+	}
+	c.template = "journey"
+	var err error
+	c.container, err = postgres.Run(ctx, "postgres:16-alpine", postgres.WithDatabase(c.template), postgres.WithUsername("journey"), postgres.WithPassword("isolated-fixture-password"), postgres.BasicWaitStrategies())
+	if err != nil {
+		return nil, err
+	}
+	dsn, err := c.container.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		return nil, err
+	}
+	return c.initialize(ctx, dsn)
+}
+
+func (c *journeyCluster) initialize(ctx context.Context, dsn string) (*journeyCluster, error) {
+	template, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return nil, err
+	}
+	defer template.Close()
+	for _, schema := range []string{businessaccount.Schema(), commerce.FinancialSchema(), commerce.OperationsSchema(), aidoor.Schema()} {
+		if _, err := template.ExecContext(ctx, schema); err != nil {
+			return nil, err
+		}
+	}
+	adminURL, err := url.Parse(dsn)
+	if err != nil {
+		return nil, err
+	}
+	c.endpoint = *adminURL
+	adminURL.Path = "/postgres"
+	c.admin, err = sql.Open("postgres", adminURL.String())
+	return c, err
+}
+
+func (c *journeyCluster) close() {
+	if c.admin != nil {
+		_ = c.admin.Close()
+	}
+	if c.container != nil {
+		_ = c.container.Terminate(context.Background())
+	}
+}
+
 func newSpineDB(t *testing.T) *spine {
 	t.Helper()
 	ctx := context.Background()
-	container, err := postgres.Run(ctx, "postgres:16-alpine", postgres.WithDatabase("journey"), postgres.WithUsername("journey"), postgres.WithPassword("isolated-fixture-password"), postgres.BasicWaitStrategies())
+	cluster, err := openJourneyCluster()
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = container.Terminate(context.Background()) })
-
-	url, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
+	name := fmt.Sprintf("journey_%d", cluster.next.Add(1))
+	if _, err := cluster.admin.ExecContext(ctx, "CREATE DATABASE "+name+" TEMPLATE "+cluster.template); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("postgres", url)
+	t.Cleanup(func() {
+		if _, err := cluster.admin.Exec("DROP DATABASE " + name + " WITH (FORCE)"); err != nil {
+			t.Error(err)
+		}
+	})
+	endpoint := cluster.endpoint
+	endpoint.Path = "/" + name
+	db, err := sql.Open("postgres", endpoint.String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	for _, schema := range []string{businessaccount.Schema(), commerce.FinancialSchema(), commerce.OperationsSchema(), aidoor.Schema()} {
-		if _, err := db.Exec(schema); err != nil {
-			t.Fatal(err)
-		}
-	}
 	now := time.Now().UTC()
 	for _, query := range []string{
 		`INSERT INTO business_accounts(id,display_name,billing_email) VALUES('account','Journey','actor@example.invalid')`,
@@ -147,17 +225,47 @@ func newSpineDB(t *testing.T) *spine {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &spine{db: db, key: key, dbURL: url}
+	return &spine{db: db, key: key, dbURL: endpoint.String()}
+}
+
+// Share the compiled test binary. Each journey owns a new process,
+// upstream, SQLite file and shutdown sequence.
+var gatewayBinary func() (string, error)
+
+func TestMain(m *testing.M) {
+	cluster := new(journeyCluster)
+	openJourneyCluster = sync.OnceValues(cluster.start)
+	defer cluster.close()
+	dir, err := os.MkdirTemp("", "lpbs-journey-")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(dir)
+	gatewayBinary = sync.OnceValues(func() (string, error) {
+		binary, err := filepath.Abs(filepath.Join(dir, "gateway.test"))
+		if err != nil {
+			return "", err
+		}
+		build := exec.Command("go", "test", "-c", "-o", binary, "./handlers/routing")
+		build.Dir = "../../../ai-gateway/api"
+		build.Env = append(os.Environ(), "GOWORK=off")
+		if out, err := build.CombinedOutput(); err != nil {
+			return "", fmt.Errorf("compile journey gateway: %w: %s", err, out)
+		}
+		return binary, nil
+	})
+	m.Run()
 }
 
 func startGateway(t *testing.T, upstream string) string {
 	t.Helper()
-	dir, err := filepath.Abs("../../../ai-gateway/api")
+	binary, err := gatewayBinary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("go", "test", "./handlers/routing", "-run", "^TestJourneyGatewayServer$", "-count=1", "-v", "-timeout", "20m")
-	cmd.Dir = dir
+	cmd := exec.Command(binary, "-test.run=^TestJourneyGatewayServer$", "-test.v", "-test.timeout=20m")
+	// Preserve go test's package working directory for resource resolution.
+	cmd.Dir = "../../../ai-gateway/api/handlers/routing"
 	cmd.Env = append(os.Environ(), "GOWORK=off", "VROOLI_JOURNEY_UPSTREAM="+upstream, "VROOLI_JOURNEY_GATEWAY_DB="+filepath.Join(t.TempDir(), "gateway.db"))
 	input, err := cmd.StdinPipe()
 	if err != nil {
@@ -230,5 +338,25 @@ func TestJ2_RequestThroughRealLPBSAndRealGatewayStreams(t *testing.T) {
 	s.trace.require(t, "accepted", "plan", "reserve", "dispatch", "receive", "commit")
 	if charged != 200 || allocated != 200 || remaining != 9800 {
 		t.Fatalf("ledger charged=%d allocated=%d remaining=%d; want 200,200,9800", charged, allocated, remaining)
+	}
+}
+
+func TestJourneyDatabaseIsolation(t *testing.T) {
+	first := newSpineDB(t)
+	if _, err := first.db.Exec("UPDATE credit_funding_lots SET remaining=1"); err != nil {
+		t.Fatal(err)
+	}
+	second := newSpineDB(t)
+	if first.dbURL == second.dbURL {
+		t.Fatal("journeys share a database")
+	}
+	for _, tc := range []struct {
+		fixture *spine
+		want    int
+	}{{first, 1}, {second, 10000}} {
+		var got int
+		if err := tc.fixture.db.QueryRow("SELECT remaining FROM credit_funding_lots WHERE provider_ref='fixture-payment'").Scan(&got); err != nil || got != tc.want {
+			t.Fatalf("remaining=%d want=%d error=%v", got, tc.want, err)
+		}
 	}
 }

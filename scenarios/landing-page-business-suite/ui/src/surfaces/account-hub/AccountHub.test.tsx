@@ -47,7 +47,7 @@ function mount(session = auth) {
 beforeEach(() => {
   mocks.getEntitlements.mockReset();
   mocks.portal.mockReset();
-  mocks.getEntitlements.mockResolvedValue({ status: 'active', plan_tier: 'pro', features: [], subscription: { status: 'active', plan_tier: 'pro' } });
+  mocks.getEntitlements.mockResolvedValue({ billing_sources: ['stripe'], status: 'active', plan_tier: 'pro', features: [], subscription: { status: 'active', plan_tier: 'pro' } });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -63,6 +63,25 @@ describe('account hub', () => {
     expect(screen.getByText('Verified')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
   });
+  it.each([['apple'], ['google'], ['unknown'], [undefined]])('does not send %s customers to Stripe', async source => {
+    mocks.getEntitlements.mockResolvedValue({ billing_sources: source ? [source] : [], status: 'active', features: [], subscription: { status: 'active', plan_tier: 'pro' } });
+    mount();
+    await screen.findByText('Pro');
+    expect(screen.queryByRole('button', { name: /Manage.*billing/ })).toBeNull();
+    expect(screen.queryByText(/Stripe/)).toBeNull();
+    if (source === 'apple') expect(screen.getByRole('link', { name: 'Apple subscription help' })).toHaveAttribute('href', 'https://support.apple.com/en-us/118428');
+    else if (source === 'google') expect(screen.getByRole('link', { name: 'Manage in Google Play' })).toHaveAttribute('href', 'https://play.google.com/store/account/subscriptions');
+    else expect(screen.getByText(/Check your purchase receipt/)).toBeVisible();
+  });
+
+  it('separates concurrent store and website subscriptions', async () => {
+    mocks.getEntitlements.mockResolvedValue({ billing_sources: ['stripe', 'google'], status: 'active', features: [], subscription: { status: 'active' } });
+    mount();
+    expect(await screen.findByText(/Each provider bills separately/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Manage Stripe billing' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Manage in Google Play' })).toBeVisible();
+  });
+
   it('invites a visitor without a subscription to see plans instead of inventing one', async () => {
     mocks.getEntitlements.mockResolvedValue({ status: 'inactive', features: [], subscription: { status: 'inactive' } });
     mount();

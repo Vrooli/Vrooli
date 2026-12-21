@@ -3,10 +3,15 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	maildns "github.com/vrooli/vrooli/packages/maildns-go"
 	"landing-page-business-suite-api/internal/emaildelivery"
 	"landing-page-business-suite-api/internal/logx"
@@ -32,7 +37,19 @@ func (a emailDeliveryAdapter) Send(ctx context.Context, provider emaildelivery.P
 		}
 		return classifyEmailTransportError(err)
 	case "sendgrid_http":
-		delivery, err := a.service.sendViaSendGridCategory(ctx, message.Recipient, message.Subject, message.TextBody, message.HTMLBody, message.IdempotencyKey, string(message.Purpose))
+		// Provider callbacks correlate to the auth token row, never to a
+		// token-derived outbox deduplication key.
+		var requestID string
+		if message.Purpose == emaildelivery.PurposeSignIn && message.TemplateRef == "auth.sign-in" {
+			var metadata struct {
+				ID string `json:"auth_token_id"`
+			}
+			if json.Unmarshal(message.TemplateData, &metadata) != nil || uuid.Validate(metadata.ID) != nil {
+				return emaildelivery.Outcome{Kind: emaildelivery.OutcomePermanent, Detail: "invalid_signin_metadata"}
+			}
+			requestID = metadata.ID
+		}
+		delivery, err := a.service.sendViaSendGridCategory(ctx, message.Recipient, message.Subject, message.TextBody, message.HTMLBody, requestID, string(message.Purpose))
 		if err == nil {
 			return emaildelivery.Outcome{Kind: emaildelivery.OutcomeAccepted, ProviderMessageID: delivery.ProviderMessageID}
 		}
@@ -46,7 +63,7 @@ func (a emailDeliveryAdapter) Send(ctx context.Context, provider emaildelivery.P
 		if !config.IsConfigured() {
 			return emaildelivery.Outcome{Kind: emaildelivery.OutcomePermanent, Detail: "smtp sender configuration is incomplete"}
 		}
-		if err := a.service.sendSMTPMultipartWithIdempotency(config, message.Recipient, message.Subject, message.TextBody, message.HTMLBody, message.IdempotencyKey); err != nil {
+		if err := a.service.sendSMTPMultipartWithIdempotency(config, message.Recipient, message.Subject, message.TextBody, message.HTMLBody, message.DedupeKey); err != nil {
 			return classifyEmailTransportError(err)
 		}
 		return emaildelivery.Outcome{Kind: emaildelivery.OutcomeAccepted}
@@ -63,19 +80,40 @@ func (a emailDeliveryAdapter) Send(ctx context.Context, provider emaildelivery.P
 	}
 }
 
+// Only a typed provider response establishes a rejection. In particular,
+// arbitrary diagnostic text must never authorize another submission.
+type mailHTTPError struct {
+	provider string
+	status   int
+	retryAt  time.Time
+}
+
+func mailResponseError(provider string, resp *http.Response) *mailHTTPError {
+	e := &mailHTTPError{provider: provider, status: resp.StatusCode}
+	raw := resp.Header.Get("Retry-After")
+	if seconds, err := strconv.ParseUint(raw, 10, 32); err == nil {
+		e.retryAt = time.Now().UTC().Add(time.Duration(seconds) * time.Second)
+	} else if at, err := http.ParseTime(raw); err == nil {
+		e.retryAt = at
+	}
+	return e
+}
+
+func (e *mailHTTPError) Error() string {
+	return fmt.Sprintf("%s returned HTTP %d", e.provider, e.status)
+}
+
 func classifyEmailTransportError(err error) emaildelivery.Outcome {
-	detail := strings.TrimSpace(err.Error())
-	if detail == "" {
-		detail = "email transport failed"
+	var response *mailHTTPError
+	if errors.As(err, &response) {
+		switch {
+		case response.status == http.StatusTooManyRequests && (response.provider == "SendGrid" || response.provider == "Mailgun"):
+			return emaildelivery.Outcome{Kind: emaildelivery.OutcomeTemporary, Detail: "rate_limited", RetryAt: response.retryAt}
+		case response.status >= 400 && response.status < 500 && response.status != http.StatusRequestTimeout && response.status != http.StatusTooManyRequests:
+			return emaildelivery.Outcome{Kind: emaildelivery.OutcomePermanent, Detail: "provider_rejected"}
+		}
 	}
-	lower := strings.ToLower(detail)
-	if strings.Contains(lower, "timeout") || strings.Contains(lower, "context deadline") || strings.Contains(lower, "connection reset") || strings.Contains(lower, "context canceled") || strings.Contains(lower, "http 5") {
-		return emaildelivery.Outcome{Kind: emaildelivery.OutcomeUnknown, Detail: detail}
-	}
-	if strings.Contains(lower, "429") || strings.Contains(lower, "rate limit") || strings.Contains(lower, "temporarily") {
-		return emaildelivery.Outcome{Kind: emaildelivery.OutcomeTemporary, Detail: detail}
-	}
-	return emaildelivery.Outcome{Kind: emaildelivery.OutcomePermanent, Detail: detail}
+	return emaildelivery.Outcome{Kind: emaildelivery.OutcomeUnknown, Detail: "acceptance_unknown"}
 }
 
 type emailCredentialChecker struct{ service *EmailService }
@@ -94,16 +132,16 @@ func (c emailQuotaChecker) Available(ctx context.Context, provider emaildelivery
 		if ceiling <= 0 {
 			continue
 		}
-		var used, persistedCeiling int
-		err := c.db.QueryRowContext(ctx, `SELECT used_count, ceiling FROM email_quota_windows WHERE provider_id=$1 AND window_key=$2 AND window_ends_at > NOW()`, provider.ID, period).Scan(&used, &persistedCeiling)
+		var used int
+		err := c.db.QueryRowContext(ctx, `SELECT used_count FROM email_quota_windows WHERE provider_id=$1 AND window_key=$2 AND window_ends_at > NOW()`, provider.ID, period).Scan(&used)
 		if err == sql.ErrNoRows {
 			continue
 		}
 		if err != nil {
 			return false, "quota state could not be read"
 		}
-		if persistedCeiling > 0 && used >= persistedCeiling {
-			return false, fmt.Sprintf("%s quota exhausted (%d/%d)", period, used, persistedCeiling)
+		if used >= ceiling {
+			return false, fmt.Sprintf("%s quota exhausted (%d/%d)", period, used, ceiling)
 		}
 	}
 	return true, "quota available"
@@ -121,6 +159,9 @@ func (c emailCircuitChecker) Available(ctx context.Context, provider emaildelive
 	}
 	var openUntil sql.NullTime
 	err := c.db.QueryRowContext(ctx, `SELECT open_until FROM email_provider_circuits WHERE provider_id=$1`, provider.ID).Scan(&openUntil)
+	if err != nil && err != sql.ErrNoRows {
+		return false, "provider circuit state could not be read"
+	}
 	if err == sql.ErrNoRows || !openUntil.Valid || !openUntil.Time.After(time.Now().UTC()) {
 		return true, "provider circuit is closed"
 	}
@@ -178,7 +219,7 @@ func (c emailDNSChecker) Verify(ctx context.Context, provider emaildelivery.Prov
 
 func providerMailDNSRequirements(provider emaildelivery.Provider) []maildns.ProviderRequirement {
 	spf, _ := provider.DNSRequirements["spf_mechanism"].(string)
-	requirement := maildns.ProviderRequirement{Name: provider.ID, SPFMechanism: spf}
+	requirement := maildns.ProviderRequirement{Name: provider.ID, SPFMechanism: strings.TrimSpace(spf), RequireSenderAuth: true}
 	if dkim, ok := provider.DNSRequirements["dkim"].([]any); ok {
 		for _, raw := range dkim {
 			entry, _ := raw.(map[string]any)
@@ -209,11 +250,10 @@ func startEmailDeliveryWorker(db interface {
 			return emailDeliveryAdapter{service: service}
 		},
 		Now: time.Now,
+		OnRetry: func(failures int, delay time.Duration) {
+			logx.Error("email_delivery_worker_retry", map[string]interface{}{"consecutive_failures": failures, "delay_ms": delay.Milliseconds()})
+		},
 	}
-	go func() {
-		if err := worker.Run(ctx, 2*time.Second); err != nil && ctx.Err() == nil {
-			logx.Error("email_delivery_worker_stopped", map[string]interface{}{"error": err.Error()})
-		}
-	}()
+	go func() { _ = worker.Run(ctx, 2*time.Second) }()
 	return cancel
 }

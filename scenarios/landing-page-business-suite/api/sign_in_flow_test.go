@@ -13,6 +13,7 @@ import (
 
 	"github.com/vrooli/api-core/database"
 	adminhttp "landing-page-business-suite-api/handlers/administration"
+	"landing-page-business-suite-api/internal/accountsecurity"
 	"landing-page-business-suite-api/internal/administration"
 )
 
@@ -220,14 +221,14 @@ func TestUndeliveredSignInIsReportedUsableAndVisibleInHealth(t *testing.T) {
 	service, captured := signInServiceWithCapture(t, db, failingSignInSender{})
 	ctx := context.Background()
 	_, err := service.RequestSignIn(ctx, administration.SignInRequest{Email: email, BrowserBinding: testBinding})
-	if !errors.Is(err, administration.ErrDeliveryUnavailable) {
+	if !errors.Is(err, administration.ErrDeliveryUnavailable) || strings.Contains(err.Error(), "provider down") {
 		t.Fatalf("delivery failure reported as %v", err)
 	}
 	if _, err := service.VerifySignIn(ctx, administration.SignInVerification{Token: captured.token}); err != nil {
 		t.Fatalf("an undelivered link should remain usable for retry: %v", err)
 	}
 	health, err := service.DeliveryHealth(ctx, time.Hour)
-	if err != nil || health.Failed == 0 || health.LastFailure == nil || !strings.Contains(health.LastError, "provider down") {
+	if err != nil || health.Failed == 0 || health.LastFailure == nil || health.LastError != "provider_unavailable" {
 		t.Fatalf("health = %+v err=%v", health, err)
 	}
 }
@@ -291,5 +292,247 @@ func TestSignInRequestHandlerEnforcesDurablePerEmailLimit(t *testing.T) {
 		if status != http.StatusOK {
 			t.Fatalf("statuses = %v", statuses)
 		}
+	}
+}
+
+// A resend leaves both messages usable, but they belong to one sign-in.
+// Exercise the website and native grant paths against the same database.
+func TestSignInRedemptionAcrossGenerations(t *testing.T) {
+	db := setupTestDB(t)
+	ctx := context.Background()
+	const email = "resend-claim@example.invalid"
+	defer cleanupUserTestData(t, db, email)
+	service, captured := signInServiceWithCapture(t, db, recordingSignInSender{})
+	issue := func() capturedSignIn {
+		t.Helper()
+		if _, err := service.RequestSignIn(ctx, administration.SignInRequest{Email: email, BrowserBinding: testBinding}); err != nil {
+			t.Fatal(err)
+		}
+		return *captured
+	}
+	code := func(c capturedSignIn) administration.SignInVerification {
+		return administration.SignInVerification{Email: email, Code: c.code, BrowserBinding: testBinding}
+	}
+	link := func(c capturedSignIn) administration.SignInVerification {
+		return administration.SignInVerification{Token: c.token}
+	}
+
+	t.Run("failed sibling retirement leaves both available", func(t *testing.T) {
+		first, second := issue(), issue()
+		// A disposable constraint rejects only the sibling update. No token may
+		// be spent or session issued when retirement fails.
+		if _, err := db.Exec(`ALTER TABLE auth_tokens ADD CONSTRAINT fixture_retire_sibling CHECK (email <> 'resend-claim@example.invalid' OR used_at IS NULL OR request_context IS NULL)`); err != nil {
+			t.Fatal(err)
+		}
+		defer db.Exec("ALTER TABLE auth_tokens DROP CONSTRAINT fixture_retire_sibling")
+		if _, err := db.Exec(`UPDATE auth_tokens SET request_context='{}' WHERE token_hash=$1`, administration.HashToken(second.token)); err != nil {
+			t.Fatal(err)
+		}
+		if result, err := service.VerifySignIn(ctx, code(first)); err == nil || result != nil {
+			t.Error("issued a session despite a failed retirement")
+		}
+		var unused int
+		if err := db.QueryRow("SELECT count(*) FROM auth_tokens WHERE email=$1 AND used_at IS NULL", email).Scan(&unused); err != nil || unused != 2 {
+			t.Fatalf("unused=%d err=%v", unused, err)
+		}
+	})
+	t.Run("expiry and recovery", func(t *testing.T) {
+		expired := issue()
+		if _, err := db.Exec("UPDATE auth_tokens SET expires_at=NOW()-INTERVAL '1 minute' WHERE email=$1", email); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.VerifySignIn(ctx, link(expired)); !errors.Is(err, administration.ErrTokenExpired) {
+			t.Fatalf("expired link: %v", err)
+		}
+		if _, err := service.VerifySignIn(ctx, code(expired)); !errors.Is(err, administration.ErrCodeInvalid) {
+			t.Fatalf("expired code: %v", err)
+		}
+		if _, err := service.VerifySignIn(ctx, code(issue())); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, same := range []bool{true, false} {
+		name := "different emails"
+		if same {
+			name = "same email"
+		}
+		t.Run(name, func(t *testing.T) {
+			first := issue()
+			second := first
+			if !same {
+				second = issue()
+			}
+			start := make(chan struct{})
+			done := make(chan error, 2)
+			go func() { <-start; _, err := service.VerifySignIn(ctx, code(first)); done <- err }()
+			go func() { <-start; _, err := service.VerifySignInWithoutSession(ctx, link(second)); done <- err }()
+			close(start)
+			successes := 0
+			for range 2 {
+				err := <-done
+				if err == nil {
+					successes++
+				} else if !errors.Is(err, administration.ErrTokenUsed) && !errors.Is(err, administration.ErrCodeInvalid) {
+					t.Errorf("unexpected loser: %v", err)
+				}
+			}
+			if successes != 1 {
+				t.Fatalf("got %d successful redemptions", successes)
+			}
+			for _, message := range []capturedSignIn{first, second} {
+				if _, err := service.PreviewSignIn(ctx, message.token, testBinding); !errors.Is(err, administration.ErrTokenUsed) {
+					t.Fatalf("unretired proof: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestSignInAttemptBudgetAcrossReplicas(t *testing.T) {
+	db := setupTestDB(t)
+	ctx := context.Background()
+	const email = "budget@example.invalid"
+	bucket := administration.ThrottleBucket("sign-in-code", email)
+	rule := administration.ThrottleRule{Limit: 5, Window: 15 * time.Minute}
+	// Each caller owns its own process-local fallback; only PostgreSQL is shared.
+	start := make(chan struct{})
+	results := make(chan bool, 16)
+	for range cap(results) {
+		go func() {
+			limiter := administration.NewAuthThrottle(db)
+			<-start
+			allowed, err := limiter.Allow(ctx, bucket, rule)
+			if err != nil {
+				t.Errorf("unexpected fallback: %v", err)
+			}
+			results <- allowed
+		}()
+	}
+	close(start)
+	accepted := 0
+	for range cap(results) {
+		if <-results {
+			accepted++
+		}
+	}
+	if accepted != rule.Limit {
+		t.Errorf("accepted %d attempts for limit %d", accepted, rule.Limit)
+	}
+	service, _ := signInServiceWithCapture(t, db, recordingSignInSender{})
+	deps := userAuthHandlerDependencies(service, nil)
+	deps.Throttle = administration.NewAuthThrottle(db)
+	verify := func() *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/code", strings.NewReader(`{"email":"Budget@example.invalid","browser_binding":"`+testBinding+`","code":"111111"}`))
+		adminhttp.VerifySignInCode(deps).ServeHTTP(recorder, request)
+		return recorder
+	}
+	if rec := verify(); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Errorf("expected bounded retry, status %d", rec.Code)
+	}
+	if _, err := db.Exec("UPDATE auth_rate_events SET created_at=NOW()-INTERVAL '16 minutes' WHERE bucket=$1", bucket); err != nil {
+		t.Fatal(err)
+	}
+	if rec := verify(); rec.Code != http.StatusUnauthorized {
+		t.Errorf("expected verification after cooldown, status %d", rec.Code)
+	}
+}
+
+func TestSignInVerificationStaysWithOriginalSession(t *testing.T) {
+	db := setupTestDB(t)
+	ctx := context.Background()
+	const email = "verify-session@example.invalid"
+	defer cleanupUserTestData(t, db, email)
+	service, captured := signInServiceWithCapture(t, db, recordingSignInSender{})
+	security := accountsecurity.NewService(accountsecurity.Options{Store: db, Auth: service})
+	user, err := service.GetOrCreateUser(ctx, email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := func() string {
+		pair, err := service.CreateSession(ctx, user, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pair.SessionID
+	}
+	first, second := session(), session()
+	if err := security.RecordReauthentication(ctx, user.ID, first, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := security.StartReauthentication(ctx, user.ID, first, testBinding, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	proof := *captured
+	if proof.token != "" || len(proof.code) != 6 {
+		t.Fatal("expected a code-only verification")
+	}
+	if _, err := service.VerifySignIn(ctx, administration.SignInVerification{Email: email, Code: proof.code, BrowserBinding: testBinding}); !errors.Is(err, administration.ErrCodeInvalid) {
+		t.Fatalf("verification cannot start a session: %v", err)
+	}
+	verify := func(session, address, binding, code string) error {
+		_, err := security.Reauthenticate(ctx, user.ID, session, address, code, binding, "", "")
+		return err
+	}
+	if err := verify(second, email, testBinding, proof.code); err == nil {
+		t.Fatal("verified another session")
+	}
+	if err := verify(first, "other@example.invalid", testBinding, proof.code); err == nil {
+		t.Fatal("accepted another email")
+	}
+	if err := verify(first, email, testBinding+"-other", proof.code); err == nil {
+		t.Fatal("verified another browser")
+	}
+	if err := verify(first, email, testBinding, proof.code); err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(first, email, testBinding, proof.code); err == nil {
+		t.Fatal("accepted the same verification twice")
+	}
+	var method string
+	if err := db.QueryRow("SELECT verification_method FROM user_sessions WHERE id=$1", first).Scan(&method); err != nil || method != "email_code" {
+		t.Fatalf("latest verification method %q: %v", method, err)
+	}
+	if _, err := service.RequestSignIn(ctx, administration.SignInRequest{Email: email, BrowserBinding: testBinding}); err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(first, email, testBinding, captured.code); !errors.Is(err, administration.ErrCodeInvalid) {
+		t.Fatalf("sign-in code crossed into verification: %v", err)
+	}
+	if err := verify(first, email, testBinding, captured.code); !errors.Is(err, administration.ErrThrottled) {
+		t.Fatalf("unbounded verification attempts: %v", err)
+	}
+	if _, err := service.VerifySignIn(ctx, administration.SignInVerification{Token: captured.token}); err != nil {
+		t.Fatalf("independent sign-in: %v", err)
+	}
+}
+
+func TestSignInRequestSamePublicResultForNewAndExistingAddress(t *testing.T) {
+	db := setupTestDB(t)
+	ctx := context.Background()
+	const known = "known-user@example.invalid"
+	const fresh = "new-user@example.invalid"
+	service, _ := signInServiceWithCapture(t, db, recordingSignInSender{})
+	if _, err := service.GetOrCreateUser(ctx, known); err != nil {
+		t.Fatal(err)
+	}
+	deps := userAuthHandlerDependencies(service, nil)
+	deps.Throttle = administration.NewAuthThrottle(db)
+	var previous string
+	for _, email := range []string{known, fresh} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("POST", "/api/v1/auth/magic-link", strings.NewReader(`{"email":"`+email+`","browser_binding":"`+testBinding+`"}`))
+		adminhttp.RequestMagicLink(deps).ServeHTTP(rec, req)
+		var body map[string]string
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &body) != nil || len(body) != 3 || body["message"] == "" || body["request_id"] == "" || body["expires_at"] == "" || strings.Contains(rec.Body.String(), email) {
+			t.Fatal("unexpected public sign-in result")
+		}
+		if previous != "" && previous != body["message"] {
+			t.Fatal("response depends on registration")
+		}
+		previous = body["message"]
+	}
+	if userExists(t, db, fresh) {
+		t.Fatal("request alone created an account")
 	}
 }

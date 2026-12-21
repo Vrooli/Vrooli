@@ -16,7 +16,7 @@ func newAccountService(db commerce.Store, planService *commerce.PlanService, lim
 		limitsSvc = limits[0]
 	}
 	return commerce.NewService(db, planService, commerce.Runtime{
-		CacheTTL: accountCacheTTL(), LeaseTTL: entitlementLeaseTTL(), LimitsService: limitsSvc, NormalizeEmail: NormalizeEmail, Log: logx.Info,
+		LiveMode: isProductionEnvironment(), CacheTTL: accountCacheTTL(), LeaseTTL: entitlementLeaseTTL(), LimitsService: limitsSvc, NormalizeEmail: NormalizeEmail, Log: logx.Info,
 	})
 }
 

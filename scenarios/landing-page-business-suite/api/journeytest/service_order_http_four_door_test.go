@@ -17,6 +17,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/scheduletest"
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
+	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
 	"google.golang.org/protobuf/encoding/protojson"
 	"landing-page-business-suite-api/handlers/serviceorders"
 	"landing-page-business-suite-api/internal/commerce"
@@ -47,7 +48,7 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 		_ = json.NewEncoder(w).Encode(map[string]any{"offer": offer})
 	}))
 	defer offerDesk.Close()
-	offers, err := commerce.NewOfferDeskServiceOrderSource(offerDesk.URL, offerDesk.Client())
+	offers, err := servicequote.NewClient(offerDesk.URL, offerDesk.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 	service, err := commerce.NewServiceOrderSandbox(commerce.ServiceOrderSandboxOptions{
 		DB:               spine.db,
 		Provider:         provider,
-		Verifier:         delivery,
+		Bindings:         []commerce.ServiceOrderBinding{commerce.CompanyMarketScanBinding(delivery, false)},
 		Ledger:           lpbsLedgerWriter,
 		TreasuryReceipts: treasuryReceiptClient,
 		LedgerTarget: commerce.ServiceOrderLedgerTarget{
@@ -168,7 +169,7 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 				t.Fatalf("verify/capture did not complete before reconciliation: %+v", verified)
 			}
 			if door.name == commerce.ServiceOrderDoorAgentRun {
-				serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/reconcile", "", http.StatusUnprocessableEntity)
+				serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/reconcile", "", http.StatusServiceUnavailable)
 				_, pendingBody := serviceOrderHTTPCall(t, api.Client(), http.MethodGet, api.URL+"/api/v1/service-orders/"+first.ID, "", http.StatusOK)
 				pending := decodeServiceOrderHTTPResponse(t, pendingBody)
 				if pending.State != commerce.ServiceOrderLedgerPending || pending.LedgerPostingID != "" {

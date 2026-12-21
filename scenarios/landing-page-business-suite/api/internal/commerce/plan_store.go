@@ -104,7 +104,16 @@ type planFileFormat struct {
 	IntroPeriods           int32                  `json:"intro_periods,omitempty"`
 	IntroPriceLookupKey    string                 `json:"intro_price_lookup_key,omitempty"`
 	IsVariableAmount       bool                   `json:"is_variable_amount"`
+	VariableAmount         *amountRangeFileFormat `json:"variable_amount,omitempty"`
 	Metadata               map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// amountRangeFileFormat is the catalog form of a customer-chosen amount range.
+type amountRangeFileFormat struct {
+	MinCents     int64 `json:"min_cents"`
+	MaxCents     int64 `json:"max_cents"`
+	StepCents    int64 `json:"step_cents"`
+	DefaultCents int64 `json:"default_cents"`
 }
 
 // PlansFileFormat and its component aliases are intentionally exposed only
@@ -112,9 +121,10 @@ type planFileFormat struct {
 // and test fixtures that must serialize the catalog without duplicating its
 // on-disk contract.
 type (
-	PlansFileFormat  = plansFileFormat
-	BundleFileFormat = bundleFileFormat
-	PlanFileFormat   = planFileFormat
+	PlansFileFormat       = plansFileFormat
+	BundleFileFormat      = bundleFileFormat
+	PlanFileFormat        = planFileFormat
+	AmountRangeFileFormat = amountRangeFileFormat
 )
 
 // NewPlanStore creates a new PlanStore with path to the JSON file.

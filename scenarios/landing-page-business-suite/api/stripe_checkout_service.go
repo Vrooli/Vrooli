@@ -72,12 +72,10 @@ func (s *StripeService) CreateCheckoutSessionContext(ctx context.Context, priceI
 	return s.checkoutService().Create(ctx, priceID, successURL, cancelURL, customerEmail)
 }
 
-func (s *StripeService) CreateCheckoutSessionWithAttribution(priceID, successURL, cancelURL, customerEmail string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
-	return s.checkoutService().CreateWithAttribution(context.Background(), priceID, successURL, cancelURL, customerEmail, attribution)
-}
-
-func (s *StripeService) CreateCheckoutSessionWithAttributionContext(ctx context.Context, priceID, successURL, cancelURL, customerEmail string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
-	return s.checkoutService().CreateWithAttribution(ctx, priceID, successURL, cancelURL, customerEmail, attribution)
+// CreateCheckoutSessionWithAttributionContext is the public checkout path. The
+// item carries the customer's chosen amount for a variable-amount plan.
+func (s *StripeService) CreateCheckoutSessionWithAttributionContext(ctx context.Context, item commerce.CheckoutItem, successURL, cancelURL, customerEmail string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
+	return s.checkoutService().CreateWithAttribution(ctx, item, successURL, cancelURL, customerEmail, attribution)
 }
 
 // CreateTestOutcomeCheckoutSession is an internal-only path for the Test Genie
@@ -92,7 +90,7 @@ func (s *StripeService) CreateTestOutcomeCheckoutSession(ctx context.Context, pr
 	if !strings.HasPrefix(config.secretKey, "sk_test_") && !strings.HasPrefix(config.secretKey, "rk_test_") {
 		return nil, fmt.Errorf("test outcome checkout requires an authority-resolved Stripe test key")
 	}
-	return s.checkoutService().CreateWithAttribution(ctx, priceID, successURL, cancelURL, customerEmail, commerce.Attribution{
+	return s.checkoutService().CreateWithAttribution(ctx, commerce.CheckoutItem{PriceID: priceID}, successURL, cancelURL, customerEmail, commerce.Attribution{
 		StripeTestRunID: runID, StripeTestOutcome: outcome,
 	})
 }
@@ -109,10 +107,6 @@ func (s *StripeService) CreateCheckoutSessionForBusinessAccountContext(ctx conte
 	return s.checkoutService().CreateForBusinessAccount(ctx, priceID, successURL, cancelURL, customerEmail, businessAccountID)
 }
 
-func (s *StripeService) CreateCheckoutSessionForBusinessAccountWithAttribution(priceID, successURL, cancelURL, customerEmail, businessAccountID string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
-	return s.checkoutService().CreateForBusinessAccountWithAttribution(context.Background(), priceID, successURL, cancelURL, customerEmail, businessAccountID, attribution)
-}
-
-func (s *StripeService) CreateCheckoutSessionForBusinessAccountWithAttributionContext(ctx context.Context, priceID, successURL, cancelURL, customerEmail, businessAccountID string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
-	return s.checkoutService().CreateForBusinessAccountWithAttribution(ctx, priceID, successURL, cancelURL, customerEmail, businessAccountID, attribution)
+func (s *StripeService) CreateCheckoutSessionForBusinessAccountWithAttributionContext(ctx context.Context, item commerce.CheckoutItem, successURL, cancelURL, customerEmail, businessAccountID string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
+	return s.checkoutService().CreateForBusinessAccountWithAttribution(ctx, item, successURL, cancelURL, customerEmail, businessAccountID, attribution)
 }

@@ -838,6 +838,13 @@
         "cwd": "api"
       }
     },
+    "ui-assets": {
+      "role": "asset",
+      "build": {
+        "kind": "pnpm_vite",
+        "dir": "ui"
+      }
+    },
     "ui": {
       "role": "ui",
       "build": {

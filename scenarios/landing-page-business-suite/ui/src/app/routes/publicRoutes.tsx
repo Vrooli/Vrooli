@@ -10,6 +10,7 @@ const PublicLanding = lazy(() =>
     default: module.PublicLanding,
   }))
 );
+const PricingPage = lazy(() => import('../../surfaces/public-landing/routes/PricingPage'));
 const CheckoutPage = lazy(() =>
   import('../../surfaces/public-landing/routes/CheckoutPage').then((module) => ({
     default: module.CheckoutPage,
@@ -49,6 +50,7 @@ export const publicRoutes = (
     <Route path="/" element={<PublicRoute name="PublicLanding"><PublicLanding /></PublicRoute>} />
     <Route path="/apps/:slug" element={<PublicRoute name="AppDetail"><PublicLanding /></PublicRoute>} />
     <Route path="/apps/:slug/download" element={<PublicRoute name="AppDownload"><DownloadPage /></PublicRoute>} />
+    <Route path="/pricing" element={<PublicRoute name="Pricing"><PricingPage /></PublicRoute>} />
     <Route path="/checkout" element={<PublicRoute name="Checkout"><CheckoutPage /></PublicRoute>} />
     <Route path="/service-checkout" element={<PublicRoute name="ServiceCheckout"><ServiceCheckoutPage /></PublicRoute>} />
     <Route path="/services/company-market-scan" element={<PublicRoute name="CompanyMarketScan"><ServiceOfferPage /></PublicRoute>} />

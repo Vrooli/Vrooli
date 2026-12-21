@@ -24,8 +24,8 @@ export function CodeInput({ value, onChange, onComplete, length = 6, disabled, i
   const lastCompleted = useRef('');
 
   useEffect(() => {
-    if (autoFocus) inputRef.current?.focus();
-  }, [autoFocus]);
+    if (autoFocus && !disabled) inputRef.current?.focus();
+  }, [autoFocus, disabled]);
 
   useEffect(() => {
     if (value.length < length) lastCompleted.current = '';

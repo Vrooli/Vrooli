@@ -245,7 +245,7 @@ func TestVerifyWebhookSignature(t *testing.T) {
 func TestEphemeralStripeWebhookSecretPreservesAuthorityWebhookVerification(t *testing.T) {
 	db := setupTestDB(t)
 	service := ConfigureStripeService(t, db, DefaultStripeTestConfig().WithKeys("pk_test_valid", "sk_test_valid", "whsec_authority"), nil)
-	payload := []byte(`{"id":"evt_test","type":"customer.updated","data":{"object":{}}}`)
+	payload := []byte(`{"id":"evt_test","livemode":false,"type":"customer.updated","data":{"object":{}}}`)
 	timestamp := fmt.Sprintf("%d", time.Now().Unix())
 	signatureFor := func(secret string) string {
 		mac := hmac.New(sha256.New, []byte(secret))
@@ -260,6 +260,14 @@ func TestEphemeralStripeWebhookSecretPreservesAuthorityWebhookVerification(t *te
 	if !service.VerifyWebhookSignature(payload, signatureFor("whsec_cli_listener")) {
 		t.Fatal("listener webhook signature was rejected")
 	}
+	payload = []byte(`{"id":"evt_live","livemode":true,"type":"customer.updated","data":{"object":{}}}`)
+	if service.VerifyWebhookSignature(payload, signatureFor("whsec_cli_listener")) {
+		t.Fatal("listener authenticated a live event")
+	}
+	if !service.VerifyWebhookSignature(payload, signatureFor("whsec_authority")) {
+		t.Fatal("authority lost live event authentication")
+	}
+	payload = []byte(`{"id":"evt_test","livemode":false,"type":"customer.updated","data":{"object":{}}}`)
 	restore()
 	if !service.VerifyWebhookSignature(payload, signatureFor("whsec_authority")) {
 		t.Fatal("authority webhook signature was rejected after the test listener closed")
@@ -374,6 +382,12 @@ func TestVerifySubscription(t *testing.T) {
 	`, "sub_test_123", "active@example.com", "active")
 	if err != nil {
 		t.Fatalf("Failed to insert subscription: %v", err)
+	}
+
+	_, err = db.Exec(`INSERT INTO subscriptions(subscription_id,customer_email,status,source,updated_at)
+ VALUES('mobile-order','active@example.com','canceled','apple',NOW()+INTERVAL '1 hour')`)
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	stripeServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1028,61 +1042,6 @@ func TestHandleWebhook_LifecycleEvents(t *testing.T) {
 // Helper Function Tests
 // ============================================================================
 
-func TestParseStripeAmount_Float64(t *testing.T) {
-	db := setupTestDB(t)
-
-	service := NewStripeService(db)
-
-	result := service.parseStripeAmount(float64(4900))
-	if result != 4900 {
-		t.Errorf("expected 4900, got %d", result)
-	}
-}
-
-func TestParseStripeAmount_Int64(t *testing.T) {
-	db := setupTestDB(t)
-
-	service := NewStripeService(db)
-
-	result := service.parseStripeAmount(int64(4900))
-	if result != 4900 {
-		t.Errorf("expected 4900, got %d", result)
-	}
-}
-
-func TestParseStripeAmount_JSONNumber(t *testing.T) {
-	db := setupTestDB(t)
-
-	service := NewStripeService(db)
-
-	result := service.parseStripeAmount(json.Number("4900"))
-	if result != 4900 {
-		t.Errorf("expected 4900, got %d", result)
-	}
-}
-
-func TestParseStripeAmount_String(t *testing.T) {
-	db := setupTestDB(t)
-
-	service := NewStripeService(db)
-
-	result := service.parseStripeAmount("4900")
-	if result != 4900 {
-		t.Errorf("expected 4900, got %d", result)
-	}
-}
-
-func TestParseStripeAmount_InvalidType(t *testing.T) {
-	db := setupTestDB(t)
-
-	service := NewStripeService(db)
-
-	result := service.parseStripeAmount(struct{}{})
-	if result != 0 {
-		t.Errorf("expected 0 for invalid type, got %d", result)
-	}
-}
-
 func TestBillingIntervalDuration_Year(t *testing.T) {
 	db := setupTestDB(t)
 
@@ -1119,40 +1078,6 @@ func TestBillingIntervalDuration_Default(t *testing.T) {
 	}
 }
 
-func TestExtractAmount_FromAmountTotal(t *testing.T) {
-	db := setupTestDB(t)
-
-	service := NewStripeService(db)
-
-	obj := map[string]interface{}{
-		"amount_total": float64(4900),
-	}
-
-	result := service.extractAmount(obj, nil)
-	if result != 4900 {
-		t.Errorf("expected 4900, got %d", result)
-	}
-}
-
-func TestExtractAmount_FallbackToSession(t *testing.T) {
-	db := setupTestDB(t)
-
-	service := NewStripeService(db)
-
-	obj := map[string]interface{}{}
-	session := &checkoutSessionRecord{
-		AmountCents: struct {
-			Int64 int64
-			Valid bool
-		}{Int64: 9900, Valid: true},
-	}
-
-	result := service.extractAmount(obj, session)
-	if result != 9900 {
-		t.Errorf("expected 9900, got %d", result)
-	}
-}
-
 func TestMaskValue_ShortValue(t *testing.T) {
 	result := maskValue("abc")
 	if result != "abc" {
@@ -1177,9 +1102,6 @@ func TestMaskValue_EmptyValue(t *testing.T) {
 // TestCreditTopup_NilBundle_ReturnsError verifies that credit topup returns an
 // explicit error when the bundle product is not configured.
 func TestCreditTopup_NilBundle_ReturnsError(t *testing.T) {
-	db := setupTestDB(t)
-	resetStripeTestData(t, db)
-
 	// Create an empty plan store (no bundle configured) - GetBundleProduct returns nil
 	emptyStore := NewPlanStoreWithOptions(commerce.PlanStoreOptions{
 		PlansPath:  "", // No file - empty store
@@ -1188,7 +1110,7 @@ func TestCreditTopup_NilBundle_ReturnsError(t *testing.T) {
 	})
 
 	planService := NewPlanServiceWithPlanStore(emptyStore)
-	service := NewStripeServiceWithSettings(db, planService, NewPaymentSettingsService(db))
+	service := commerce.NewCreditTopupService(planService, nil, nil)
 
 	// Create a mock plan for credit topup
 	plan := &commerce.PlanOption{
@@ -1197,7 +1119,7 @@ func TestCreditTopup_NilBundle_ReturnsError(t *testing.T) {
 		Kind:          shared.PlanKind_PLAN_KIND_CREDITS_TOPUP,
 	}
 
-	err := service.handleCreditTopupContext(context.Background(), "test@example.com", 1000, plan, "evt_test", nil)
+	err := service.ApplyContext(context.Background(), "test@example.com", 1000, plan, "evt_test", nil)
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "bundle product not configured")

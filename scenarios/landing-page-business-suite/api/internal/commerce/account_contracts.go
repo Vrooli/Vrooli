@@ -12,6 +12,7 @@ import shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-busin
 
 // EntitlementPayload is used by bundled apps to unlock features.
 type EntitlementPayload struct {
+	BillingSources    []string                           `json:"billing_sources,omitempty"`
 	UserIdentity      string                             `json:"user_identity,omitempty"`
 	Status            string                             `json:"status"`
 	PlanTier          string                             `json:"plan_tier,omitempty"`

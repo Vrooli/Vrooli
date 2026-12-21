@@ -1,6 +1,12 @@
 {
   "principals": [
     {
+      "name": "landing-page-business-suite-verifications",
+      "resource": "device-control",
+      "audience": "scenario-authenticator:device-control",
+      "scopes": ["device-control:verifications.run"]
+    },
+    {
       "name": "landing-page-business-suite-treasury-x402-order",
       "resource": "treasury-x402-order",
       "audience": "scenario-authenticator:treasury-x402-order",

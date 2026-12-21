@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, CheckCircle2, Clock3, Laptop, LinkIcon, RefreshCw, ShieldAlert, UserRound } from 'lucide-react';
 import { AuthPageLayout } from '../../../shared/ui/AuthPageLayout';
 import {
@@ -13,7 +13,8 @@ import {
 } from '../../../shared/api';
 import { useUserAuth } from '../../../app/providers/useUserAuth';
 import { useSiteIdentity } from '../../public-landing/site/useSiteIdentity';
-import { SignInAside } from '../components/SignInAside';
+import { SignInAsideFor } from '../components/SignInAsideFor';
+import { resolveSignInPresentation } from '../apps/registry';
 import { AccountChooser } from '../components/AccountChooser';
 import { getBrowserBinding } from '../lib/browserBinding';
 import { contextProblem, safeNextPath } from '../lib/signInContext';
@@ -60,12 +61,31 @@ const FAILURE_TITLES: Record<Failure, string> = {
 };
 
 export function VerifyMagicLink({ redirectTo = redirectBrowser }: { redirectTo?: Redirect }) {
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  // A second email opened on this route needs its own preview and confirmation.
+  return <LinkConfirmation key={location.key} redirectTo={redirectTo} />;
+}
+
+function LinkConfirmation({ redirectTo }: { redirectTo: Redirect }) {
+  const { search, hash } = useLocation();
+  const searchParams = new URLSearchParams(search);
   const navigate = useNavigate();
   const identity = useSiteIdentity();
   const { refreshSession, user } = useUserAuth();
   const nextPath = safeNextPath(searchParams.get('next'));
-  const token = searchParams.get('token')?.trim() ?? '';
+  const proofs = [...new URLSearchParams(hash.slice(1)).getAll('token'), ...searchParams.getAll('token')];
+  const token = proofs.length === 1 ? proofs[0]?.trim() ?? '' : '';
+
+  // Replace the browser entry without starting another router navigation.
+  // Reload requires reopening the email. No proof is stored in history state.
+  useLayoutEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.search !== search || url.hash !== hash) return;
+    if (!url.searchParams.has('token') && !hash) return;
+    url.searchParams.delete('token');
+    url.hash = '';
+    window.history.replaceState(window.history.state, '', url);
+  }, [search, hash]);
   const siteName = identity.brandName || 'your account';
   const [state, setState] = useState<ViewState>({ status: 'loading' });
   const [choosingId, setChoosingId] = useState<string | null>(null);
@@ -100,7 +120,9 @@ export function VerifyMagicLink({ redirectTo = redirectBrowser }: { redirectTo?:
   }, []);
 
   const appContext = state.status === 'confirm' || state.status === 'working' ? state.preview.context : undefined;
-  const appName = appContext?.app || siteName;
+  // The stored context brings the app's look back with the emailed link.
+  const presentation = useMemo(() => resolveSignInPresentation({ context: appContext, fallbackName: siteName }), [appContext, siteName]);
+  const appName = presentation.appName;
 
   const completeBrowserSignIn = useCallback(async (preview: SignInPreview, verificationUncertain = false, expectedEmail?: string) => {
     setState({ status: 'working', preview });
@@ -192,7 +214,8 @@ export function VerifyMagicLink({ redirectTo = redirectBrowser }: { redirectTo?:
     }
   };
 
-  const aside = useMemo(() => <SignInAside appName={siteName} />, [siteName]);
+  const stage = state.status === 'done' ? 'done' : 'verify';
+  const aside = useMemo(() => <SignInAsideFor presentation={presentation} siteName={siteName} stage={stage} />, [presentation, siteName, stage]);
 
   if (state.status === 'loading') {
     return (

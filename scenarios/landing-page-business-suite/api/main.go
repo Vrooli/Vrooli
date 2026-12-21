@@ -95,6 +95,7 @@ type Server struct {
 	backdropResolver         func(context.Context) (string, error)
 	backdropHTTPClient       *http.Client
 	serviceOrderHTTP         http.Handler
+	sweepVerifications       func(context.Context) (commerce.VerificationCleanup, error)
 	bridgeAdmin              *bridgeadmin.Service
 	presentationAssetHandler http.Handler
 	presentationMediaHandler *presentationmedia.Handler
@@ -109,30 +110,32 @@ type Server struct {
 	// Remote profile service (admin-managed remote connections)
 	remoteProfileService *administration.RemoteProfileService
 	// User authentication services
-	userAuthService           *administration.UserAuthService
-	nativeGrants              *nativegrants.Repository
-	userManagementService     *administration.UserManagementService
-	accountSecurityService    *accountsecurity.Service
-	passkeyService            *passkeys.Service
-	passkeyChallenges         *passkeys.Repository
-	passkeyCredentials        *passkeys.Credentials
-	mailDNSService            *maildns.Service
-	providerVerification      *providerVerificationCache
-	businessAccounts          businessaccount.Repository
-	desktopLinkService        *desktoplink.Service
-	desktopLinkVerifier       authn.TokenVerifier
-	servicePrincipalVerifier  authn.TokenVerifier
-	magicLinkLimiter          *RateLimiter
-	authThrottle              *administration.AuthThrottle
-	adminMFA                  *administration.AdminMFA
-	stopAuthJanitor           func()
-	stopAuthDeliveryAlerts    func()
-	stopEmailDeliveryWorker   func()
-	stopProviderChecks        func()
-	stopCreditMaintenance     func()
-	stopPaymentReconciliation func()
-	stopBatchRecovery         func()
-	hostedSpeechBatches       []hostedSpeechBatch
+	userAuthService            *administration.UserAuthService
+	hostedWebConsoleRegistered bool
+	nativeGrants               *nativegrants.Repository
+	userManagementService      *administration.UserManagementService
+	accountSecurityService     *accountsecurity.Service
+	passkeyService             *passkeys.Service
+	passkeyChallenges          *passkeys.Repository
+	passkeyCredentials         *passkeys.Credentials
+	mailDNSService             *maildns.Service
+	providerVerification       *providerVerificationCache
+	businessAccounts           businessaccount.Repository
+	desktopLinkService         *desktoplink.Service
+	desktopLinkVerifier        authn.TokenVerifier
+	servicePrincipalVerifier   authn.TokenVerifier
+	magicLinkLimiter           *RateLimiter
+	authThrottle               *administration.AuthThrottle
+	adminMFA                   *administration.AdminMFA
+	stopAuthJanitor            func()
+	stopAuthDeliveryAlerts     func()
+	stopEmailDeliveryWorker    func()
+	stopProviderChecks         func()
+	stopCreditMaintenance      func()
+	stopPaymentReconciliation  func()
+	stopBatchRecovery          func()
+	stopVerificationCleanup    func()
+	hostedSpeechBatches        []hostedSpeechBatch
 	// AI MeteredInferenceProvider service
 	meteredInferenceService *intelligence.MeteredInferenceService
 	meteredInferenceHandler *aihandler.Handler
@@ -236,6 +239,9 @@ func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Ser
 		return nil, err
 	}
 	logx.Info("server_initialization_started", nil)
+	if err := validateRehearsalEnvironment(); err != nil {
+		return nil, err
+	}
 	if err := validateProductionCredentials(); err != nil {
 		return nil, err
 	}
@@ -426,7 +432,7 @@ func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Ser
 		return nil, fmt.Errorf("failed to initialize remote profile service: %w", err)
 	}
 	logx.Info("server_remote_profile_service_initialized", nil)
-	usageService := newRuntimeUsageService(routedDB, limitsService, "postgres")
+	usageService := newRuntimeUsageService(routedDB, limitsService, "postgres", planService.BundleKey())
 
 	// Initialize user authentication services
 	consumerSigningKeyPEM, keyErr := resolveConsumerSigningKey()
@@ -526,7 +532,7 @@ func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Ser
 		return nil, fmt.Errorf("failed to publish consumer key set: %w", err)
 	}
 	userManagementService := administration.NewUserManagementService(routedDB)
-	accountSecurityService := accountsecurity.NewService(accountsecurity.Options{Store: routedDB, Auth: userAuthService, ReauthMaxAge: sessionConfig.ReauthMaxAge})
+	accountSecurityService := accountsecurity.NewService(accountsecurity.Options{LinkNotice: providerLinkNotice(emailService, resolvePublicBaseURL()), Store: routedDB, Auth: userAuthService, ReauthMaxAge: sessionConfig.ReauthMaxAge})
 	passkeyConfig, err := passkeys.LoadConfig(resolvePublicBaseURL(), resolveConfig("EMAIL_FROM_NAME"), runtimeEnvironment() == "production" || runtimeEnvironment() == "prod")
 	if err != nil {
 		return nil, fmt.Errorf("initialize WebAuthn configuration: %w", err)
@@ -538,6 +544,7 @@ func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Ser
 	logx.Info("webauthn_rp_configured", map[string]interface{}{"rp_id": passkeyConfig.RPID, "origins": passkeyConfig.RPOrigins})
 	mailDNSService := maildns.New(maildns.NetResolver{Resolver: net.DefaultResolver})
 	nativeGrantsRepository := nativegrants.NewRepository(routedDB)
+	nativeGrantsRepository.SetConnectSessionLifetime(sessionConfig.IdleTTL, sessionConfig.AbsoluteTTL)
 	businessAccounts := businessaccount.NewSQLRepository(routedDB)
 	desktopLinkService := desktoplink.NewService(desktoplink.NewSQLRepository(routedDB))
 	desktopLinkIssuer := resolveConfig("LPBS_DESKTOP_LINK_AUTH_ISSUER")
@@ -625,7 +632,7 @@ func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Ser
 		accountSecurityService:   accountSecurityService,
 		passkeyService:           passkeyService,
 		passkeyChallenges:        &passkeys.Repository{DB: routedDB},
-		passkeyCredentials:       &passkeys.Credentials{DB: routedDB},
+		passkeyCredentials:       newPasskeyCredentials(routedDB, emailService, resolvePublicBaseURL()),
 		mailDNSService:           mailDNSService,
 		providerVerification:     newProviderVerificationCache(),
 		nativeGrants:             nativeGrantsRepository,
@@ -756,16 +763,17 @@ func resolveConsumerSigningKey() (string, error) {
 // newRuntimeUsageService supplies process configuration at the composition
 // boundary. Commerce owns usage rules; this function owns only environment and
 // logging policy needed to start the process.
-func newRuntimeUsageService(db commerce.UsageStore, limitsSvc commerce.LimitsServicer, dialect string) *commerce.UsageService {
+func newRuntimeUsageService(db commerce.UsageStore, limitsSvc commerce.LimitsServicer, dialect, bundleKey string) *commerce.UsageService {
 	liveMode := isProductionEnvironment()
 	var storeContexts func(context.Context) ([]context.Context, error)
 	if routed, ok := db.(*database.RoutedDB); ok {
-		storeContexts = runtimeFundingLedgerStoreContexts(routed)
+		storeContexts = runtimeCommerceStoreContexts(routed)
 	}
 	fundingSink := runtimeFundingLedgerSinkConfig()
 	return commerce.NewUsageServiceWithOptions(commerce.UsageServiceOptions{
 		DB:                         db,
 		LimitsService:              limitsSvc,
+		QuotaBundleKey:             bundleKey,
 		Dialect:                    dialect,
 		Log:                        logx.Info,
 		InsufficientCredits:        intelligence.ErrInsufficientCredits,
@@ -800,11 +808,11 @@ func runtimeFundingLedgerSinkConfig() *commerce.FundingLedgerSinkConfig {
 	return config
 }
 
-// runtimeFundingLedgerStoreContexts keeps the ledger dispatcher on the same
-// supported storage routes as its outbox. A normal worker tick always checks
+// runtimeCommerceStoreContexts keeps seller cleanup and ledger dispatch
+// on the same supported routes as their stores. A normal worker tick always checks
 // primary and, when present, pins the active test lease. A worker already
 // carrying test-mode context stays on that one request store.
-func runtimeFundingLedgerStoreContexts(routed *database.RoutedDB) func(context.Context) ([]context.Context, error) {
+func runtimeCommerceStoreContexts(routed *database.RoutedDB) func(context.Context) ([]context.Context, error) {
 	return func(ctx context.Context) ([]context.Context, error) {
 		if ctx == nil {
 			ctx = context.Background()
@@ -899,6 +907,9 @@ func (s *Server) Router() http.Handler {
 
 // Cleanup releases resources when the server shuts down
 func (s *Server) Cleanup() error {
+	if s.stopVerificationCleanup != nil {
+		s.stopVerificationCleanup()
+	}
 	if s.stopBatchRecovery != nil {
 		s.stopBatchRecovery()
 	}
@@ -1077,6 +1088,7 @@ func main() {
 	srv.stopCreditMaintenance = srv.usageService.StartReservationCleanup(time.Minute)
 	srv.stopPaymentReconciliation = srv.startPaymentReconciliation()
 	srv.stopBatchRecovery = srv.startBatchRecovery(time.Minute)
+	srv.stopVerificationCleanup = srv.startVerificationCleanup()
 
 	if err := server.Run(server.Config{
 		Handler: apihttp.TestModeMiddleware(srv.Router()),

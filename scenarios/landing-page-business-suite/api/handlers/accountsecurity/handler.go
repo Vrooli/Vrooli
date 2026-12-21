@@ -3,7 +3,7 @@ package accountsecurity
 import (
 	"context"
 	"errors"
-	"fmt"
+	admin "landing-page-business-suite-api/internal/administration"
 	"net/http"
 	"strings"
 	"time"
@@ -52,7 +52,29 @@ func (h *Handler) ListSessions(ctx context.Context, _ *connect.Request[lpbsv1.Li
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&lpbsv1.ListSessionsResponse{Sessions: sessions}), nil
+	providers, err := h.deps.Service.ProviderLinks(ctx, userID, sessionID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("could not load linked sign-in methods"))
+	}
+	response := &lpbsv1.ListSessionsResponse{Sessions: sessions}
+	for _, provider := range providers {
+		response.Providers = append(response.Providers, &lpbsv1.LinkedSignInProvider{Id: provider.ID, Issuer: provider.Issuer, LinkedAt: timestamppb.New(provider.LinkedAt)})
+	}
+	return connect.NewResponse(response), nil
+}
+
+func (h *Handler) RemoveProviderLink(ctx context.Context, req *connect.Request[lpbsv1.RemoveProviderLinkRequest]) (*connect.Response[lpbsv1.RemoveProviderLinkResponse], error) {
+	userID, _, sessionID, err := h.identity(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.deps.Service.DisconnectProvider(ctx, userID, sessionID, req.Msg.GetId()); err != nil {
+		if errors.Is(err, security.ErrSubjectUnavailable) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("verify your email and check this sign-in method is still linked"))
+		}
+		return nil, connect.NewError(connect.CodeInternal, errors.New("could not remove sign-in method"))
+	}
+	return connect.NewResponse(&lpbsv1.RemoveProviderLinkResponse{Removed: true}), nil
 }
 
 func (h *Handler) RevokeSession(ctx context.Context, req *connect.Request[lpbsv1.RevokeSessionRequest]) (*connect.Response[lpbsv1.RevokeSessionResponse], error) {
@@ -92,14 +114,18 @@ func (h *Handler) StartReauthentication(ctx context.Context, req *connect.Reques
 		return nil, err
 	}
 	expiresAt, err := h.deps.Service.StartReauthentication(ctx, userID, sessionID, req.Header().Get("X-Lpbs-Browser-Binding"), "", "")
+	if errors.Is(err, admin.ErrThrottled) {
+		return nil, connect.NewError(connect.CodeResourceExhausted, admin.ErrThrottled)
+	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, connect.NewError(connect.CodeInternal, errors.New("unable to start identity verification"))
 	}
 	response := &lpbsv1.StartReauthenticationResponse{ExpiresAt: timestamppb.New(expiresAt)}
 	if h.deps.StartPasskey != nil {
-		options, ceremony, passkeyExpires, passkeyErr := h.deps.StartPasskey(ctx, userID, req.Header().Get("X-Lpbs-Browser-Binding"))
+		options, ceremony, passkeyExpires, passkeyErr := h.deps.StartPasskey(ctx, userID, sessionID+":"+req.Header().Get("X-Lpbs-Browser-Binding"))
 		if passkeyErr != nil {
-			return nil, connect.NewError(connect.CodeInternal, errors.New("unable to start passkey reauthentication"))
+			// Email verification is already queued and usable independently.
+			return connect.NewResponse(response), nil
 		}
 		response.PasskeyOptionsJson, response.PasskeyCeremonyId = options, ceremony
 		if !passkeyExpires.IsZero() && passkeyExpires.Before(expiresAt) {
@@ -114,36 +140,27 @@ func (h *Handler) Reauthenticate(ctx context.Context, req *connect.Request[lpbsv
 	if err != nil {
 		return nil, err
 	}
+	binding := req.Header().Get("X-Lpbs-Browser-Binding")
+	var now time.Time
 	if len(req.Msg.GetPasskeyAssertion()) > 0 {
-		if h.deps.VerifyPasskey == nil || strings.TrimSpace(req.Msg.GetPasskeyCeremonyId()) == "" {
+		if h.deps.VerifyPasskey == nil || strings.TrimSpace(req.Msg.GetPasskeyCeremonyId()) == "" || admin.SignInBindingHash(binding) == "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("passkey reauthentication ceremony is not valid"))
 		}
-		now, err := h.deps.VerifyPasskey(ctx, userID, sessionID, req.Header().Get("X-Lpbs-Browser-Binding"), req.Msg.GetPasskeyCeremonyId(), req.Msg.GetPasskeyAssertion(), req.Header().Get("User-Agent"))
-		if err != nil {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("reauthentication failed"))
-		}
-		accessToken, _, tokenErr := h.deps.Service.IssueAccessToken(ctx, userID, sessionID)
-		if tokenErr != nil {
-			return nil, connect.NewError(connect.CodeInternal, errors.New("issue reauthenticated access token"))
-		}
-		response := connect.NewResponse(&lpbsv1.ReauthenticateResponse{AuthenticatedAt: timestamppb.New(now), Reauthenticated: true})
-		secure := h.deps.SecureCookies != nil && h.deps.SecureCookies()
-		name := "access_token"
-		if secure {
-			name = "__Host-access_token"
-		}
-		response.Header().Add("Set-Cookie", (&http.Cookie{Name: name, Value: accessToken, Path: "/", HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
-		return response, nil
+		now, err = h.deps.VerifyPasskey(ctx, userID, sessionID, sessionID+":"+binding, req.Msg.GetPasskeyCeremonyId(), req.Msg.GetPasskeyAssertion(), req.Header().Get("User-Agent"))
+	} else {
+		now, err = h.deps.Service.Reauthenticate(ctx, userID, sessionID, req.Msg.GetEmail(), req.Msg.GetCode(), binding, "", "")
 	}
-	now, err := h.deps.Service.Reauthenticate(ctx, userID, sessionID, req.Msg.GetEmail(), req.Msg.GetCode(), req.Header().Get("X-Lpbs-Browser-Binding"), "", "")
+	if errors.Is(err, admin.ErrThrottled) {
+		return nil, connect.NewError(connect.CodeResourceExhausted, admin.ErrThrottled)
+	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("reauthentication failed: %w", err))
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("reauthentication failed"))
 	}
 	accessToken, _, tokenErr := h.deps.Service.IssueAccessToken(ctx, userID, sessionID)
 	if tokenErr != nil {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("issue reauthenticated access token: %w", tokenErr))
+		return nil, connect.NewError(connect.CodeInternal, errors.New("issue reauthenticated access token"))
 	}
-	response := connect.NewResponse(&lpbsv1.ReauthenticateResponse{AuthenticatedAt: timestamppb.New(now)})
+	response := connect.NewResponse(&lpbsv1.ReauthenticateResponse{AuthenticatedAt: timestamppb.New(now), Reauthenticated: true})
 	secure := h.deps.SecureCookies != nil && h.deps.SecureCookies()
 	name := "access_token"
 	if secure {

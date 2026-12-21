@@ -105,6 +105,10 @@ func isPageLikePath(path string) bool {
 // socialImageAttr matches same-origin social preview image tags in the entry document.
 var socialImageAttr = regexp.MustCompile(`(<meta (?:property="og:image"|name="twitter:image") content=")\.?(/[^"]*)(")`)
 
+func isVerificationDocument(path string) bool {
+	return path == "/services/website-verification/" || path == "/services/website-verification/agents/"
+}
+
 var publicDocument = regexp.MustCompile(`^/(?:apps/[a-z0-9][a-z0-9-]*|contact|privacy|terms)?$`)
 var placeholderHost = regexp.MustCompile(`(?i)(^|[.])example[.](com|net|org)[.]?$`)
 
@@ -119,24 +123,31 @@ func canonicalOrigin(base string) string {
 
 func serveSPAIndex(w http.ResponseWriter, r *http.Request, root string, status int, canonicalBase string) {
 	indexPath := filepath.Join(root, "index.html")
+	verification := isVerificationDocument(r.URL.Path)
+	if verification {
+		indexPath = filepath.Join(root, r.URL.Path, "index.html")
+	}
+	indexable := verification || publicDocument.MatchString(r.URL.Path)
 	data, err := os.ReadFile(indexPath)
 	if err != nil {
 		http.Error(w, "Application not built. Run build command first.", http.StatusNotFound)
 		return
 	}
 	html := string(data)
-	if !strings.Contains(strings.ToLower(html), "<base ") {
+	if !verification && !strings.Contains(strings.ToLower(html), "<base ") {
 		html = strings.Replace(html, "<head>", "<head><base href=\"/\">", 1)
 	}
-	if origin := canonicalOrigin(canonicalBase); origin != "" {
+	origin := canonicalOrigin(canonicalBase)
+	if origin != "" {
 		html = socialImageAttr.ReplaceAllString(html, "${1}"+strings.ReplaceAll(htmlstd.EscapeString(origin), "$", "$$")+"${2}${3}")
-		if status == http.StatusOK && publicDocument.MatchString(r.URL.Path) {
+		if status == http.StatusOK && indexable {
 			canonical := htmlstd.EscapeString(origin + r.URL.Path)
 			tags := `<meta name="presentation-canonical-base" content="` + htmlstd.EscapeString(origin) + `"><link rel="canonical" href="` + canonical + `"><meta property="og:url" content="` + canonical + `">`
 			html = strings.Replace(html, "</head>", tags+"</head>", 1)
 		}
 	}
-	if status != http.StatusOK || r.URL.Query().Get("variant") != "" || r.URL.Query().Get("variant_slug") != "" || (!publicDocument.MatchString(r.URL.Path) && r.URL.Path != "/services/company-market-scan") {
+	privatePreview := verification && (origin == "" || r.Header.Get("X-Vrooli-Test-Mode") == "1")
+	if privatePreview || status != http.StatusOK || r.URL.Query().Get("variant") != "" || r.URL.Query().Get("variant_slug") != "" || (!indexable && r.URL.Path != "/services/company-market-scan") {
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -271,7 +282,7 @@ func newUIHandlerWithOptions(root string, apiProxy http.Handler, presentationChe
 		// The UI is a client-routed application. Serve its entry document for
 		// known public routes so a direct download/detail link can be opened or
 		// refreshed instead of being mistaken for a missing static file.
-		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.URL.Path == "/" {
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && (r.URL.Path == "/" || isVerificationDocument(r.URL.Path)) {
 			serveIndex(w, r, http.StatusOK)
 			return
 		}
@@ -289,6 +300,9 @@ func newUIHandlerWithOptions(root string, apiProxy http.Handler, presentationChe
 					return
 				}
 			}
+		}
+		if strings.HasPrefix(r.URL.Path, "/services/website-verification/sample/") {
+			w.Header().Set("X-Robots-Tag", "noindex")
 		}
 		files.ServeHTTP(w, r)
 	})

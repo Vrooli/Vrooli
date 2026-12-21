@@ -594,3 +594,46 @@ func TestHandleCheckLimit_ResponseFormat(t *testing.T) {
 		t.Error("Response missing 'limit_key' field")
 	}
 }
+
+func TestHandleReportUsage_AtomicReceiptsAcrossReorderedRetries(t *testing.T) {
+	svc, _, db := createTestUsageService(t)
+	defer db.Close()
+	handler := usageReportHandler(svc)
+	first := "11111111-1111-1111-1111-111111111111"
+	second := "22222222-2222-2222-2222-222222222222"
+	third := "33333333-3333-3333-3333-333333333333"
+	request := func(id *string, n int64) commerce.UsageReportRequest {
+		return commerce.UsageReportRequest{LimitKey: "compute_minutes", Amount: n, OperationID: id}
+	}
+	send := func(want int, events ...commerce.UsageReportRequest) {
+		t.Helper()
+		body, err := json.Marshal(events)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		handler(w, httptest.NewRequest(http.MethodPost, "/api/v1/usage/report", bytes.NewReader(body)))
+		testutil.RequireHTTPStatus(t, w, want)
+	}
+	total := func(want int) {
+		t.Helper()
+		var got int
+		if err := db.QueryRow("SELECT sum(usage_amount) FROM usage_records").Scan(&got); err != nil || got != want {
+			t.Fatalf("recorded %d units, want %d, err=%v", got, want, err)
+		}
+	}
+	send(200, request(&first, 2))
+	send(200, request(&second, 3))
+	send(200, request(&first, 2))
+	total(5)
+	send(409, request(&third, 4), request(&first, 3))
+	total(5)
+	send(200, request(&third, 4))
+	total(9)
+	send(200, request(&second, 3), request(&third, 4), request(&first, 2))
+	total(9)
+	var count int
+	if err := db.QueryRow("SELECT count(*) FROM direct_usage_receipts").Scan(&count); err != nil || count != 3 {
+		t.Fatalf("receipt count %d, err=%v", count, err)
+	}
+}

@@ -77,6 +77,7 @@ export const CreditInfoSchema = z.object({
 
 // Entitlement payload schema
 export const EntitlementPayloadSchema = z.object({
+  billing_sources: z.array(z.string()).optional(),
   status: z.string(),
   plan_tier: z.string().optional(),
   price_id: z.string().optional(),

@@ -2,15 +2,11 @@ package commerce
 
 import (
 	"context"
-	"database/sql"
 	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
-
-	_ "github.com/lib/pq"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
 type incidentHTTPClient struct{ calls atomic.Int64 }
@@ -26,27 +22,8 @@ func (c *incidentHTTPClient) Do(req *http.Request) (*http.Response, error) {
 
 func TestPaymentReconciliationIncidentLifecycleAndAlertOutboxRestart(t *testing.T) {
 	ctx := context.Background()
-	container, err := postgres.Run(ctx, "postgres:16-alpine", postgres.WithDatabase("lpbs_incidents_test"), postgres.WithUsername("lpbs"), postgres.WithPassword("test-only"))
-	if err != nil {
-		t.Fatalf("start isolated PostgreSQL test fixture: %v", err)
-	}
-	t.Cleanup(func() { _ = container.Terminate(context.Background()) })
-	connection, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("postgres", connection)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	deadline := time.Now().Add(10 * time.Second)
-	for db.PingContext(ctx) != nil {
-		if time.Now().After(deadline) {
-			t.Fatal("isolated PostgreSQL fixture did not accept connections")
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	open := reconciliationFixture(t, "lpbs_incidents_test")
+	db := open()
 	if _, err := db.Exec(FinancialSchema()); err != nil {
 		t.Fatalf("apply isolated schema: %v", err)
 	}

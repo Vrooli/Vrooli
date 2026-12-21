@@ -32,3 +32,35 @@ Personal-email credit grant, debit, balance fallback and reservation authority a
 `limit_type` describes the meter (`cost_based` or `count_based`); `app_bundle_key` describes its scope. The exact legacy `app_specific/ai_credits` row is interpreted as money only with a nonempty app scope and valid positive conversion. Other ambiguous legacy rows, duplicate same-scope caps, and conflicting meter or conversion declarations fail closed. A credit operation must satisfy both its global cap and exact app cap when app-scoped. The dollar app-limit editor writes explicit `cost_based` plus app scope; count values remain counts.
 
 Public device issuance creates a global account credential after membership verification; requested app metadata cannot grant billing authority. Global credentials can spend when no app cap requires a verified binding. Trusted app-bound credentials enforce both global and exact-app caps. The immutable key scope follows planning, reservation, dispatch, replay and settlement. `internal/aidoor/recovery.go` reconciles durable Gateway receipts after disconnect or process loss; an unknown provider outcome retains the hold. See [AI credit admission and settlement](../internal/TEMPORAL-FLOWS.md#ai-credit-admission-and-settlement).
+
+## Direct global counts and retries
+
+`POST /api/v1/usage/report` admits only an authenticated personal global count
+under an authoritative tier. It cannot spend business credits, infer app billing
+permission or bypass cost and reservation policy. The body cannot select a
+different subject. LPBS validates the entire batch before writing.
+
+Use one immutable UUID per event. `direct_usage_receipts` binds a digest of
+that identifier to the canonical authenticated request digest and original
+billing period. Receipt creation and monthly increments commit in one database
+transaction. The original event can be retried after later operations, a
+connection loss or a change of month. Identical retries acknowledge the same
+event without incrementing the total. A changed subject, amount, operation or
+metadata returns 409 and rolls back the batch. HTTP 503 means authority or
+persistence is unresolved. Reports without a key count as separate observations
+and must never be retried automatically.
+
+Older monthly rows only recorded the last operation. They cannot prove the
+absence of an earlier charge or the exact units for a surviving key. A surviving
+historical key without a receipt is held as a conflict. Keep older unresolved
+outboxes isolated and follow the [offline review procedure](../../../../packages/monetization-go/docs/OUTBOX-RECOVERY.md).
+Never replay them into the new receipt store as a migration.
+
+Check the receiver against disposable PostgreSQL from the LPBS API directory.
+
+```sh
+TEST_DATABASE_URL= GOWORK=off go test -race -p 1 ./internal/commerce \
+  -run '^TestDirectUsageReceiptsPostgres$' -count=1
+TEST_DATABASE_URL= GOWORK=off go test -p 1 . \
+  -run '^Test(DirectUsageOutbox|HandleReportUsage_AtomicReceipts)' -count=1
+```

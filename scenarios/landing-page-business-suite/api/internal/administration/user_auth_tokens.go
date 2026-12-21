@@ -30,42 +30,18 @@ func (s *UserAuthService) RefreshTokensFromSource(ctx context.Context, refreshTo
 	tokenHash := HashToken(refreshToken)
 
 	// Find session by refresh token hash
-	var sessionID, userID, familyID string
+	var sessionID, userID string
 	var expiresAt, absoluteExpiresAt time.Time
 	var revoked bool
 
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, user_id, refresh_token_family_id, expires_at, absolute_expires_at, revoked
+		SELECT id, user_id, expires_at, absolute_expires_at, revoked
 		FROM user_sessions
 		WHERE refresh_token_hash = $1
-	`, tokenHash).Scan(&sessionID, &userID, &familyID, &expiresAt, &absoluteExpiresAt, &revoked)
+	`, tokenHash).Scan(&sessionID, &userID, &expiresAt, &absoluteExpiresAt, &revoked)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		var historySession, historyUser, historyFamily string
-		var retiredAt, historyExpires, historyAbsolute time.Time
-		var historyRevoked bool
-		historyErr := s.db.QueryRowContext(ctx, `
-			SELECT h.session_id, s.user_id, h.family_id, h.retired_at, s.expires_at, s.absolute_expires_at, s.revoked
-			FROM refresh_token_history h JOIN user_sessions s ON s.id = h.session_id
-			WHERE h.refresh_token_hash = $1
-		`, tokenHash).Scan(&historySession, &historyUser, &historyFamily, &retiredAt, &historyExpires, &historyAbsolute, &historyRevoked)
-		if historyErr == nil {
-			now := time.Now().UTC()
-			if source == RefreshSourceCookie && !historyRevoked && now.Before(historyExpires) && now.Before(historyAbsolute) && now.Sub(retiredAt) <= s.refreshGrace {
-				user, userErr := s.GetUserByID(ctx, historyUser)
-				if userErr != nil {
-					return nil, fmt.Errorf("get user for refresh grace: %w", userErr)
-				}
-				accessToken, accessExpiresAt, tokenErr := s.GenerateAccessToken(user.ID, user.Email, historySession)
-				if tokenErr != nil {
-					return nil, tokenErr
-				}
-				return &TokenPair{AccessToken: accessToken, ExpiresAt: accessExpiresAt, TokenType: "Bearer", SessionExpiresAt: historyExpires, GraceResponse: true}, nil
-			}
-			_, _ = s.db.ExecContext(ctx, `UPDATE user_sessions SET revoked = TRUE, revoked_at = NOW(), revoked_reason = 'reuse' WHERE refresh_token_family_id = $1`, historyFamily)
-			return nil, ErrSessionRevoked
-		}
-		return nil, ErrTokenInvalid
+		return s.resolveRetiredRefresh(ctx, tokenHash, source)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("query session: %w", err)
@@ -97,46 +73,41 @@ func (s *UserAuthService) RefreshTokensFromSource(ctx context.Context, refreshTo
 	}
 	newRefreshToken := hex.EncodeToString(newRefreshBytes)
 	newRefreshHash := HashToken(newRefreshToken)
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO refresh_token_history (refresh_token_hash, session_id, family_id) VALUES ($1, $2, $3) ON CONFLICT (refresh_token_hash) DO NOTHING`, tokenHash, sessionID, familyID); err != nil {
-		return nil, fmt.Errorf("retire refresh token: %w", err)
+	// Sign before replacing the only credential the client can present.
+	accessToken, accessExpiresAt, err := s.GenerateAccessToken(user.ID, user.Email, sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("generate access token: %w", err)
 	}
 
-	// Update session with new refresh token and extend expiry (use UTC for consistent timezone handling)
 	newExpiresAt := time.Now().UTC().Add(s.idleTTL)
 	if newExpiresAt.After(absoluteExpiresAt) {
 		newExpiresAt = absoluteExpiresAt
 	}
+	// Only the winning update retires the previous proof. Use the same
+	// statement for both writes so a failure leaves the session retryable.
+	// A matching history row from an interrupted legacy rotation starts its
+	// grace period at the actual handoff.
 	result, err := s.db.ExecContext(ctx, `
-		UPDATE user_sessions
-		SET refresh_token_hash = $1, expires_at = $2, last_used_at = NOW()
-		WHERE id = $3 AND refresh_token_hash = $4 AND revoked = FALSE
-	`, newRefreshHash, newExpiresAt, sessionID, tokenHash)
+ WITH rotated AS (
+  UPDATE user_sessions SET refresh_token_hash=$1, expires_at=$2, last_used_at=NOW()
+  WHERE id=$3 AND refresh_token_hash=$4 AND revoked=FALSE
+    AND expires_at>clock_timestamp() AND absolute_expires_at>clock_timestamp()
+  RETURNING id,refresh_token_family_id
+ )
+ INSERT INTO refresh_token_history(refresh_token_hash,session_id,family_id,retired_at)
+ SELECT $4,id,refresh_token_family_id,clock_timestamp() FROM rotated
+ ON CONFLICT (refresh_token_hash) DO UPDATE SET retired_at=EXCLUDED.retired_at
+ WHERE refresh_token_history.session_id=EXCLUDED.session_id AND refresh_token_history.family_id=EXCLUDED.family_id`,
+		newRefreshHash, newExpiresAt, sessionID, tokenHash)
 	if err != nil {
-		return nil, fmt.Errorf("update session: %w", err)
+		return nil, fmt.Errorf("rotate session: %w", err)
 	}
-	if rows, rowsErr := result.RowsAffected(); rowsErr != nil {
-		return nil, fmt.Errorf("inspect rotated session: %w", rowsErr)
-	} else if rows != 1 {
-		// Another request won the single-use rotation race. Treat the old
-		// credential as a replay and revoke the whole family, including the
-		// winner's newly-issued credential.
-		if source == RefreshSourceCookie {
-			var retiredAt time.Time
-			if graceErr := s.db.QueryRowContext(ctx, `SELECT retired_at FROM refresh_token_history WHERE refresh_token_hash = $1`, tokenHash).Scan(&retiredAt); graceErr == nil && time.Since(retiredAt) <= s.refreshGrace {
-				accessToken, accessExpiresAt, tokenErr := s.GenerateAccessToken(user.ID, user.Email, sessionID)
-				if tokenErr == nil {
-					return &TokenPair{AccessToken: accessToken, ExpiresAt: accessExpiresAt, TokenType: "Bearer", SessionExpiresAt: newExpiresAt, GraceResponse: true}, nil
-				}
-			}
-		}
-		_, _ = s.db.ExecContext(ctx, `UPDATE user_sessions SET revoked = TRUE, revoked_at = NOW(), revoked_reason = 'reuse' WHERE refresh_token_family_id = $1`, familyID)
-		return nil, ErrSessionRevoked
-	}
-
-	// Generate new access token
-	accessToken, accessExpiresAt, err := s.GenerateAccessToken(user.ID, user.Email, sessionID)
+	rows, err := result.RowsAffected()
 	if err != nil {
-		return nil, fmt.Errorf("generate access token: %w", err)
+		return nil, fmt.Errorf("inspect rotated session: %w", err)
+	}
+	if rows != 1 {
+		return s.resolveRetiredRefresh(ctx, tokenHash, source)
 	}
 
 	return &TokenPair{
@@ -146,6 +117,40 @@ func (s *UserAuthService) RefreshTokensFromSource(ctx context.Context, refreshTo
 		TokenType:        "Bearer",
 		SessionExpiresAt: newExpiresAt,
 	}, nil
+}
+
+// A lost rotation race and a later replay must evaluate the same durable
+// retirement, revocation and expiry facts. Only browser cookies have grace.
+func (s *UserAuthService) resolveRetiredRefresh(ctx context.Context, hash string, source RefreshSource) (*TokenPair, error) {
+	var session, user, family string
+	var retired, expires, absolute time.Time
+	var revoked bool
+	err := s.db.QueryRowContext(ctx, `
+ SELECT h.session_id, s.user_id, h.family_id, h.retired_at, s.expires_at, s.absolute_expires_at, s.revoked
+ FROM refresh_token_history h JOIN user_sessions s ON s.id=h.session_id AND s.refresh_token_family_id=h.family_id
+ WHERE h.refresh_token_hash=$1`, hash).Scan(&session, &user, &family, &retired, &expires, &absolute, &revoked)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrTokenInvalid
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read refresh history: %w", err)
+	}
+	now := time.Now().UTC()
+	if source == RefreshSourceCookie && !revoked && now.Before(expires) && now.Before(absolute) && now.Sub(retired) <= s.refreshGrace {
+		owner, err := s.GetUserByID(ctx, user)
+		if err != nil {
+			return nil, fmt.Errorf("get user for refresh grace: %w", err)
+		}
+		access, until, err := s.GenerateAccessToken(owner.ID, owner.Email, session)
+		if err != nil {
+			return nil, err
+		}
+		return &TokenPair{AccessToken: access, ExpiresAt: until, TokenType: "Bearer", SessionExpiresAt: expires, GraceResponse: true}, nil
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE user_sessions SET revoked=TRUE,revoked_at=NOW(),revoked_reason='reuse' WHERE refresh_token_family_id=$1 AND revoked=FALSE`, family); err != nil {
+		return nil, fmt.Errorf("revoke replayed session: %w", err)
+	}
+	return nil, ErrSessionRevoked
 }
 
 // ValidateAccessToken validates a JWT access token and returns the claims.
@@ -164,12 +169,17 @@ func (s *UserAuthService) ValidateAccessToken(tokenString string) (*UserClaims, 
 		}
 		return nil, ErrTokenInvalid
 	}
+	// A delegated credit assertion is never a customer session.
+	if claims.Credit != nil {
+		return nil, ErrTokenInvalid
+	}
 	return &UserClaims{UserID: claims.UserID, Email: claims.Email, SessionID: claims.SessionID, RegisteredClaims: registeredClaims(claims)}, nil
 }
 
 func registeredClaims(claims consumeridentity.Claims) jwt.RegisteredClaims {
 	return jwt.RegisteredClaims{
 		Issuer:    claims.Issuer,
+		Audience:  jwt.ClaimStrings(claims.Audience),
 		Subject:   claims.Subject,
 		ExpiresAt: jwt.NewNumericDate(time.Unix(claims.ExpiresAt, 0)),
 		IssuedAt:  jwt.NewNumericDate(time.Unix(claims.IssuedAt, 0)),

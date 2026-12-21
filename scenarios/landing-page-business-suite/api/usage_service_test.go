@@ -41,6 +41,12 @@ func createTestUsageDB(t *testing.T) *sql.DB {
 			UNIQUE(tier_id, limit_type, limit_key, app_bundle_key)
 		);
 
+		CREATE TABLE IF NOT EXISTS direct_usage_receipts (
+		  operation_sha256 TEXT PRIMARY KEY,
+		  terms_sha256 TEXT NOT NULL,
+		  billing_period TEXT NOT NULL,
+		  recorded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
 		CREATE TABLE usage_records (
 			id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
 			user_identity TEXT NOT NULL,
@@ -77,6 +83,9 @@ func createTestUsageDB(t *testing.T) *sql.DB {
 			billing_period TEXT NOT NULL,
 			limit_key TEXT NOT NULL,
 			reserved_amount INTEGER NOT NULL,
+			actual_amount INTEGER,
+			window_seconds INTEGER NOT NULL DEFAULT 0,
+			app_bundle_key TEXT NOT NULL DEFAULT '',
 			status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'finalized', 'released', 'expired')),
 			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 			finalized_at TIMESTAMP,
@@ -370,7 +379,7 @@ func TestUsageService_GetUsage_ReturnsCorrectPeriod(t *testing.T) {
 	_, err := db.Exec(`
 		INSERT INTO usage_records (user_identity, billing_period, limit_key, usage_amount, app_bundle_key)
 		VALUES (?, ?, ?, ?, ?)
-	`, "user@example.com", currentPeriod, "compute_minutes", 250000, "browser-automation-studio")
+	`, "user@example.com", currentPeriod, "compute_minutes", 250000, "device-control")
 	if err != nil {
 		t.Fatalf("Failed to seed usage: %v", err)
 	}
@@ -991,15 +1000,16 @@ func TestUsageService_CountQuotaLifecycle(t *testing.T) {
 		amount     int64
 		window     time.Duration
 	}{{"", "compute_minutes", 1, 0}, {"user@example.com", "", 1, 0}, {"user@example.com", "compute_minutes", 0, 0}, {"user@example.com", "compute_minutes", -1, 0}, {"user@example.com", "compute_minutes", 1, -time.Second}, {"user@example.com", "compute_minutes", 1, 25 * time.Hour}} {
-		if _, err := svc.ReserveQuota(ctx, test.actor, "solo", test.key, test.amount, test.window); err == nil {
+		if _, err := svc.ReserveQuota(ctx, commerce.QuotaRequest{Actor: test.actor, Tier: "solo", LimitKey: test.key, Amount: test.amount, Window: test.window}); err == nil {
 			t.Errorf("invalid quota input accepted: %+v", test)
 		}
 	}
-	id, err := svc.ReserveQuota(ctx, "user@example.com", "solo", "compute_minutes", 60, time.Hour)
+	hold, err := svc.ReserveQuota(ctx, commerce.QuotaRequest{Actor: "user@example.com", Tier: "solo", LimitKey: "compute_minutes", Amount: 60, Window: time.Hour})
+	id := hold.ID
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.ReserveQuota(ctx, "user@example.com", "solo", "compute_minutes", 41, 0); err == nil {
+	if _, err := svc.ReserveQuota(ctx, commerce.QuotaRequest{Actor: "user@example.com", Tier: "solo", LimitKey: "compute_minutes", Amount: 41}); err == nil {
 		t.Fatal("pending capacity must count against quota")
 	}
 	if err := svc.FinalizeQuota(ctx, "other@example.com", "solo", id, 30); err == nil {
@@ -1034,17 +1044,17 @@ func TestUsageService_CountQuotaLifecycle(t *testing.T) {
 	if err := svc.FinalizeQuota(ctx, "user@example.com", "solo", id, 31); err == nil {
 		t.Fatal("terminal count reservation changed")
 	}
-	second, err := svc.ReserveQuota(ctx, "user@example.com", "solo", "compute_minutes", 40, 0)
+	second, err := svc.ReserveQuota(ctx, commerce.QuotaRequest{Actor: "user@example.com", Tier: "solo", LimitKey: "compute_minutes", Amount: 40})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.ReleaseQuota(ctx, "user@example.com", "solo", second); err != nil {
+	if err := svc.ReleaseQuota(ctx, "user@example.com", "solo", second.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.ReleaseQuota(ctx, "user@example.com", "solo", second); err != nil {
+	if err := svc.ReleaseQuota(ctx, "user@example.com", "solo", second.ID); err != nil {
 		t.Fatal("release retry should preserve terminal state", err)
 	}
-	if err := svc.FinalizeQuota(ctx, "user@example.com", "solo", second, 1); err == nil {
+	if err := svc.FinalizeQuota(ctx, "user@example.com", "solo", second.ID, 1); err == nil {
 		t.Fatal("released quota finalized")
 	}
 	var amount int64
@@ -1066,7 +1076,7 @@ func TestUsageService_CountQuotaLifecycle(t *testing.T) {
 func TestUsageService_CountQuotaRejectsCreditKind(t *testing.T) {
 	svc, db := createTestUsageServiceWithMock(t, &MockLimitsService{})
 	defer db.Close()
-	if _, err := svc.ReserveQuota(context.Background(), "user@example.com", "solo", "ai_credits", 1, 0); err == nil {
+	if _, err := svc.ReserveQuota(context.Background(), commerce.QuotaRequest{Actor: "user@example.com", Tier: "solo", LimitKey: "ai_credits", Amount: 1}); err == nil {
 		t.Fatal("quota owner accepted a cost-based meter")
 	}
 	var count int

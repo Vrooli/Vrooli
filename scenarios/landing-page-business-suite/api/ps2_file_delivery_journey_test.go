@@ -17,6 +17,7 @@ import (
 
 	"github.com/gorilla/mux"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
+	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
 	"google.golang.org/protobuf/encoding/protojson"
 	"landing-page-business-suite-api/handlers/serviceorders"
 	"landing-page-business-suite-api/internal/commerce"
@@ -24,12 +25,12 @@ import (
 )
 
 type testFilingBriefOffers struct {
-	canonical commerce.ServiceOrderOfferSource
+	canonical servicequote.Source
 }
 
-func (s testFilingBriefOffers) ResolveServiceOrderQuote(ctx context.Context, id string, version int) (commerce.ServiceOrderQuote, error) {
+func (s testFilingBriefOffers) ResolveServiceOrderQuote(ctx context.Context, id string, version int) (servicequote.Quote, error) {
 	if id == "filing-brief" && version == 1 {
-		return commerce.ServiceOrderQuote{OfferID: id, OfferVersion: version, AmountMinor: 3300, Currency: "USD"}, nil
+		return servicequote.Quote{OfferID: id, OfferVersion: version, AmountMinor: 3300, Currency: "USD"}, nil
 	}
 	return s.canonical.ResolveServiceOrderQuote(ctx, id, version)
 }
@@ -53,7 +54,7 @@ func TestPS2InputSpecificResultsSurviveReaderRestart(t *testing.T) {
 	ledger := &artifactJourneyLedger{}
 	provider := commerce.NewLocalTestServiceOrderProvider()
 	options := commerce.ServiceOrderSandboxOptions{
-		DB: db, Provider: provider, Verifier: verifier, Ledger: ledger,
+		DB: db, Provider: provider, Bindings: []commerce.ServiceOrderBinding{commerce.CompanyMarketScanBinding(verifier, false)}, Ledger: ledger,
 		LedgerTarget: commerce.ServiceOrderLedgerTarget{FixtureID: "money-ledger-test-sqlite:artifact-journey", AdapterID: "fixture", BookID: "fixture", RevenueAccountID: "fixture"},
 	}
 	runtime, err := commerce.NewServiceOrderSandbox(options)
@@ -63,8 +64,8 @@ func TestPS2InputSpecificResultsSurviveReaderRestart(t *testing.T) {
 	if runtime.SupportsOffer("filing-brief", 1) {
 		t.Fatal("an unsigned private fixture must not appear in the default runtime")
 	}
-	options.InputBindings = []commerce.ServiceOrderInputBinding{{
-		OfferID: "filing-brief", Version: 1,
+	options.Bindings = append(options.Bindings, commerce.ServiceOrderBinding{
+		OfferID: "filing-brief", Version: 1, Verifier: verifier,
 		Validate: func(input json.RawMessage) error {
 			var fields map[string]string
 			if json.Unmarshal(input, &fields) != nil || len(fields) != 1 || fields["issuer"] != "NVDA" {
@@ -72,16 +73,16 @@ func TestPS2InputSpecificResultsSurviveReaderRestart(t *testing.T) {
 			}
 			return nil
 		},
-	}}
+	})
 	runtime, err = commerce.NewServiceOrderSandbox(options)
 	if err != nil {
 		t.Fatal(err)
 	}
 	offerDesk := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"offer":{"id":"company-market-scan","version":1,"proposed_price":{"amount_minor":4900,"currency":"USD"},"x402_price_id":"company-market-scan-v1"}}`))
+		_, _ = w.Write([]byte(`{"offer":{"checkout_mode":"test","operator_approval":"pending","legal":{"status":"open"},"id":"company-market-scan","version":1,"proposed_price":{"amount_minor":4900,"currency":"USD"},"x402_price_id":"company-market-scan-v1"}}`))
 	}))
 	defer offerDesk.Close()
-	canonical, err := commerce.NewOfferDeskServiceOrderSource(offerDesk.URL, offerDesk.Client())
+	canonical, err := servicequote.NewClient(offerDesk.URL, offerDesk.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +155,9 @@ func TestPS2InputSpecificResultsSurviveReaderRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	options.Verifier = restarted
+	for i := range options.Bindings {
+		options.Bindings[i].Verifier = restarted
+	}
 	readerRuntime, err := commerce.NewServiceOrderSandbox(options)
 	if err != nil {
 		t.Fatal(err)
@@ -168,6 +171,7 @@ func TestPS2InputSpecificResultsSurviveReaderRestart(t *testing.T) {
 	for _, done := range orders {
 		for range 2 {
 			request := httptest.NewRequest(http.MethodGet, "/api/v1/service-orders/"+done.order.ID+"/result", nil)
+			request.Host = "127.0.0.1:8080"
 			request.RemoteAddr = "127.0.0.1:40000"
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, request)

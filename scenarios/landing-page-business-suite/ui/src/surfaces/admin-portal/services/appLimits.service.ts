@@ -1,21 +1,5 @@
-import type { TierLimit, TierLimitUpdate } from '../../../shared/api';
-import {
-  getAppLimits,
-  updateTierLimit as apiUpdateTierLimit,
-  createTierLimit as apiCreateTierLimit,
-  deleteTierLimit as apiDeleteTierLimit,
-} from '../../../shared/api';
-import { TIER_OPTIONS } from '../../../shared/lib/tierUtils';
-
-/**
- * App options for app-specific limits configuration
- */
-export const APP_OPTIONS = [
-  { value: 'browser-automation-studio', label: 'Browser Automation Studio' },
-  // Future apps can be added here
-] as const;
-
-export type AppOption = (typeof APP_OPTIONS)[number];
+import type { TierLimit } from '../../../shared/api';
+import { parseEditedValue } from '../../../shared/lib/tierUtils';
 
 /**
  * Form state for creating a new limit
@@ -35,7 +19,6 @@ export const DEFAULT_NEW_LIMIT: NewLimitFormState = {
   display_dollars: '',
 };
 
-
 /**
  * Collect all unique limit keys across tiers
  */
@@ -49,13 +32,12 @@ export function collectLimitKeys(limits: Record<string, TierLimit[]>): Set<strin
   return limitKeys;
 }
 
-
 function costLimitValue(input: string): number | null {
-  const value = input.trim().toLowerCase();
-  if (value === 'unlimited' || value === '-1') return -1;
-  const dollars = Number(value);
-  const units = Math.round(dollars * 100 * 1000000);
-  return Number.isFinite(dollars) && dollars >= 0 && Number.isSafeInteger(units) ? units : null;
+  const value = parseEditedValue(input);
+  if (value === null) return null;
+  if ('isUnlimited' in value) return -1;
+  const units = Math.round(value.displayDollars * 100_000_000);
+  return Number.isSafeInteger(units) ? units : null;
 }
 
 /**
@@ -90,62 +72,6 @@ export function buildCreateLimitPayload(
     reset_period: 'monthly',
   };
 }
-
-
-/**
- * Get the selected app label
- */
-export function getSelectedAppLabel(selectedApp: string): string {
-  const app = APP_OPTIONS.find((a) => a.value === selectedApp);
-  return app?.label || selectedApp;
-}
-
-// API wrapper functions for cleaner abstraction
-
-/**
- * Fetch app limits from API
- */
-export async function fetchAppLimits(
-  appBundleKey: string
-): Promise<Record<string, TierLimit[]>> {
-  const response = await getAppLimits(appBundleKey);
-  return response.limits;
-}
-
-/**
- * Update a tier limit via API
- */
-export async function saveTierLimit(
-  tierID: string,
-  limitKey: string,
-  update: TierLimitUpdate,
-  selectedApp: string
-): Promise<TierLimit> {
-  return apiUpdateTierLimit(tierID, limitKey, update, selectedApp);
-}
-
-/**
- * Create a new tier limit via API
- */
-export async function createNewTierLimit(
-  limit: Partial<TierLimit>
-): Promise<TierLimit> {
-  return apiCreateTierLimit(limit);
-}
-
-/**
- * Delete a tier limit via API
- */
-export async function removeTierLimit(
-  tierID: string,
-  limitKey: string,
-  appBundleKey?: string
-): Promise<void> {
-  return apiDeleteTierLimit(tierID, limitKey, appBundleKey);
-}
-
-// Re-export TIER_OPTIONS for convenience
-export { TIER_OPTIONS };
 
 /** Presentation follows the declared server meter kind; app scope alone never
  * establishes currency units. The server owns the legacy AI-cap mapping. */

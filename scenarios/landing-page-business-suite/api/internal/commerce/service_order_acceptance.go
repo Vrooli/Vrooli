@@ -12,7 +12,7 @@ import (
 var ErrServiceOrderResultNotIssued = errors.New("service order result must be issued before buyer acceptance")
 
 // ServiceOrderResultAcceptance is the buyer's acknowledgment of the issued
-// sandbox result. Capture, refund, and bank receipts have their own records.
+// private result. Capture, refund, and bank receipts have their own records.
 type ServiceOrderResultAcceptance struct {
 	OrderID      string    `json:"order_id"`
 	ResultSHA256 string    `json:"result_sha256"`
@@ -21,7 +21,7 @@ type ServiceOrderResultAcceptance struct {
 	Mode         string    `json:"mode"`
 }
 
-func (s *ServiceOrderSandbox) AcceptResult(ctx context.Context, orderID, bearer, digest string) (*ServiceOrderResultAcceptance, error) {
+func (s *ServiceOrders) AcceptResult(ctx context.Context, orderID, bearer, digest string) (*ServiceOrderResultAcceptance, error) {
 	parsed, err := uuid.Parse(orderID)
 	if err != nil {
 		return nil, sql.ErrNoRows
@@ -53,10 +53,13 @@ func (s *ServiceOrderSandbox) AcceptResult(ctx context.Context, orderID, bearer,
 	if state == ServiceOrderRefundPending || state == ServiceOrderRefunded {
 		return nil, ErrServiceOrderResultRefunded
 	}
-	if mode != serviceOrderSandboxMode || state != ServiceOrderReconciled {
+	if mode != s.Mode() || state != ServiceOrderReconciled {
 		return nil, ErrServiceOrderResultNotIssued
 	}
 
+	if err := s.checkResultAccess(ctx, tx, orderID); err != nil {
+		return nil, err
+	}
 	var verified, issued sql.NullString
 	var refundRequested bool
 	err = tx.QueryRowContext(ctx, `SELECT binding.verified_result_sha256, issued.payload_sha256,

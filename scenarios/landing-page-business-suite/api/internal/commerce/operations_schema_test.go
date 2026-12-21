@@ -10,7 +10,7 @@ func TestOperationsSchemaOwnsCommerceRuntimeTables(t *testing.T) {
 	if strings.Contains(sql, "alter table") || strings.Contains(sql, "drop table") {
 		t.Fatal("commerce runtime schema must be declarative; additive columns belong in CREATE definitions")
 	}
-	for _, table := range []string{"usage_records", "usage_events", "credit_reservations", "api_keys", "users", "auth_tokens", "user_sessions"} {
+	for _, table := range []string{"direct_usage_receipts", "usage_records", "usage_events", "credit_reservations", "api_keys", "users", "auth_tokens", "user_sessions"} {
 		if !strings.Contains(sql, "create table if not exists "+table) {
 			t.Errorf("missing %s", table)
 		}

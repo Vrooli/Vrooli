@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 	"landing-page-business-suite-api/internal/administration"
+	"landing-page-business-suite-api/internal/adminsecurity"
 )
 
 type (
@@ -43,7 +44,7 @@ type ProfileDependencies struct {
 	Log             func(string, map[string]any)
 	LogError        func(string, map[string]any)
 	SecurityEvents  SecurityEvents
-	Notifier        SecurityNotifier
+	Notifier        adminsecurity.Notifier
 }
 
 func profileSessionEmail(deps ProfileDependencies, r *http.Request) (string, bool) {

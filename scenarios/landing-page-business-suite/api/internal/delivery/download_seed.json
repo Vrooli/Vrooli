@@ -1,60 +1,22 @@
 [
   {
     "bundle_key": "business_suite",
-    "app_key": "browser-automation-studio",
-    "name": "Browser Automation Studio",
-    "tagline": "Browser workflows and replay evidence",
-    "description": "A separate staged product for visual browser workflows, testing, and replay evidence.",
-    "install_overview": "Pick your OS, download the installer, and sign in with the email tied to your plan to unlock entitlement-gated downloads.",
-    "install_steps": [
-      "Download the installer for your OS",
-      "Launch the setup wizard and finish the install",
-      "Sign in with your subscription email to unlock the workspace"
-    ],
+    "app_key": "device-control",
+    "name": "Device Control",
+    "tagline": "Show it once. Run it again.",
+    "description": "Record a browser or device journey, replay a release check and review the evidence with an agent.",
+    "install_overview": "Connect a device or start an isolated browser in your local Vrooli workspace.",
+    "install_steps": [],
     "storefronts": [],
     "metadata": {
       "enabled": false,
       "catalog_status": "planned",
-      "source": "offer-desk"
+      "source": "offer-desk",
+      "feature_gates": [
+        "subscription"
+      ]
     },
-    "platforms": [
-      {
-        "bundle_key": "business_suite",
-        "app_key": "browser-automation-studio",
-        "platform": "windows",
-        "artifact_url": "https://downloads.vrooli.local/business-suite/win/VrooliBusinessSuiteSetup.exe",
-        "release_version": "1.0.0",
-        "release_notes": "Initial Browser Automation Studio release.",
-        "requires_entitlement": true,
-        "metadata": {
-          "size_mb": 210
-        }
-      },
-      {
-        "bundle_key": "business_suite",
-        "app_key": "browser-automation-studio",
-        "platform": "mac",
-        "artifact_url": "https://downloads.vrooli.local/business-suite/mac/VrooliBusinessSuite.dmg",
-        "release_version": "1.0.0",
-        "release_notes": "Universal build for Apple Silicon and Intel.",
-        "requires_entitlement": true,
-        "metadata": {
-          "size_mb": 190
-        }
-      },
-      {
-        "bundle_key": "business_suite",
-        "app_key": "browser-automation-studio",
-        "platform": "linux",
-        "artifact_url": "https://downloads.vrooli.local/business-suite/linux/vrooli-business-suite.tar.gz",
-        "release_version": "1.0.0",
-        "release_notes": "AppImage bundle tested on Ubuntu/Debian.",
-        "requires_entitlement": true,
-        "metadata": {
-          "size_mb": 205
-        }
-      }
-    ]
+    "platforms": []
   },
   {
     "bundle_key": "business_suite",
@@ -292,25 +254,6 @@
     "tagline": "Keep important work moving",
     "description": "Route reliable notifications across the workflows your business depends on.",
     "install_overview": "Hosted capability; channels and release links are configured through admin settings.",
-    "install_steps": [],
-    "storefronts": [],
-    "metadata": {
-      "enabled": false,
-      "catalog_status": "planned",
-      "source": "offer-desk",
-      "feature_gates": [
-        "subscription"
-      ]
-    },
-    "platforms": []
-  },
-  {
-    "bundle_key": "business_suite",
-    "app_key": "device-control",
-    "name": "Device Control",
-    "tagline": "Bring useful local actions into your workflows",
-    "description": "Coordinate approved device and local-machine actions from Vrooli workflows.",
-    "install_overview": "Local capability; desktop release links are configured after qualification.",
     "install_steps": [],
     "storefronts": [],
     "metadata": {

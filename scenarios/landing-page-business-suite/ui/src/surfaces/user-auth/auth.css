@@ -64,7 +64,7 @@
 .presentation-page.site-page .auth-badge svg { width: 24px; height: 24px; }
 
 .presentation-page.site-page .auth-back {
-  justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin: -6px 0 -4px -6px; padding: 6px 8px; border: 0; border-radius: 8px;
+  min-height: 44px; justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin: -6px 0 -4px -6px; padding: 6px 8px; border: 0; border-radius: 8px;
   background: transparent; color: var(--muted); font: 500 13.5px/1 var(--sans); cursor: pointer; transition: color .15s, background .15s;
 }
 .presentation-page.site-page .auth-back svg { width: 16px; height: 16px; transition: transform .15s; }
@@ -83,7 +83,7 @@
 
 .presentation-page.site-page .auth-secondary-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
 .presentation-page.site-page .auth-link {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 10px; margin-inline: -10px; border: 0; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; margin-inline: -10px; border: 0; border-radius: 8px;
   background: transparent; color: var(--ink); font: 500 14px/1.2 var(--sans); text-decoration: none; cursor: pointer; transition: background .15s, color .15s;
 }
 .presentation-page.site-page .auth-link svg { width: 15px; height: 15px; color: var(--accent); }
@@ -296,3 +296,17 @@
 .presentation-page.site-page .auth-alert-locked { background: rgb(251 191 36 / .08); border-color: rgb(251 191 36 / .34); color: #fdf6e3; }
 .presentation-page.site-page .auth-alert-network svg,
 .presentation-page.site-page .auth-alert-locked svg { color: #fcd34d; }
+
+.presentation-page.site-page .hosted-account { overflow-wrap: anywhere; }
+.presentation-page.site-page .hosted-destination {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.presentation-page.site-page .hosted-destination dt { color: var(--muted); }
+.presentation-page.site-page .hosted-destination dd { margin: 0; overflow-wrap: anywhere; }
+.presentation-page.site-page .hosted-destination code { font: 600 18px var(--mono); letter-spacing: .08em; }
+.presentation-page.site-page details > .hosted-destination { margin-top: 12px; }

@@ -47,6 +47,7 @@ type Credits struct {
 }
 
 type Entitlements struct {
+	BillingSources    []string
 	Status            string
 	PlanTier          string
 	PriceID           string
@@ -110,7 +111,7 @@ func (h *Handler) GetEntitlements(ctx context.Context, _ *connect.Request[lpbsv1
 	if payload.BillingCycleStart < -1<<31 || payload.BillingCycleStart > 1<<31-1 {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("billing cycle start is outside the protocol range"))
 	}
-	return connect.NewResponse(&lpbsv1.GetEntitlementsResponse{Status: payload.Status, PlanTier: payload.PlanTier, PriceId: payload.PriceID, Features: payload.Features, Credits: payload.Credits, Subscription: payload.Subscription, BillingCycleStart: int32(payload.BillingCycleStart), AppAccess: payload.AppAccess}), nil
+	return connect.NewResponse(&lpbsv1.GetEntitlementsResponse{Status: payload.Status, PlanTier: payload.PlanTier, PriceId: payload.PriceID, Features: payload.Features, Credits: payload.Credits, Subscription: payload.Subscription, BillingCycleStart: int32(payload.BillingCycleStart), AppAccess: payload.AppAccess, BillingSources: payload.BillingSources}), nil
 }
 
 // GetCommercialContext returns account facts plus server-selected,

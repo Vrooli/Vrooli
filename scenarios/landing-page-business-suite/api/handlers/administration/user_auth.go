@@ -60,10 +60,12 @@ type (
 		ExpiresAt string `json:"expires_at,omitempty"`
 	}
 	SignInTokenRequest struct {
+		CookieOnly     bool   `json:"cookie_only,omitempty"`
 		Token          string `json:"token"`
 		BrowserBinding string `json:"browser_binding,omitempty"`
 	}
 	SignInCodeRequest struct {
+		CookieOnly     bool   `json:"cookie_only,omitempty"`
 		Email          string `json:"email"`
 		Code           string `json:"code"`
 		BrowserBinding string `json:"browser_binding"`
@@ -72,10 +74,6 @@ type (
 		RefreshToken string `json:"refresh_token"`
 	}
 )
-
-// Code guesses are bounded per address so the six-digit space cannot be
-// searched: five wrong codes per fifteen minutes.
-var signInCodeGuesses = admin.ThrottleRule{Limit: 5, Window: 15 * time.Minute}
 
 // Machine-readable reasons carried beside the shared error_type vocabulary.
 const (
@@ -104,7 +102,7 @@ func RequestMagicLink(deps UserAuthDependencies) http.HandlerFunc {
 		}
 		ip := deps.ClientIP(r)
 		if !allowSignIn(r.Context(), deps, email, ip) {
-			deps.Log("magic_link_rate_limited", map[string]any{"level": "warn", "email": email})
+			deps.Log("magic_link_rate_limited", map[string]any{"level": "warn"})
 			writeAuthError(w, http.StatusTooManyRequests, "Too many sign-in requests. Please wait a few minutes and try again.", "rate_limited", reasonRateLimited, 15*time.Minute)
 			return
 		}
@@ -118,11 +116,11 @@ func RequestMagicLink(deps UserAuthDependencies) http.HandlerFunc {
 			deps.WriteError(w, http.StatusBadRequest, "This sign-in request came from an unsupported app. Start again from the app.", "validation")
 			return
 		case errors.Is(err, admin.ErrDeliveryUnavailable):
-			deps.LogError("magic_link_delivery_unavailable", map[string]any{"error": err.Error(), "email": email})
+			deps.LogError("magic_link_delivery_unavailable", map[string]any{"level": "error"})
 			writeAuthError(w, http.StatusServiceUnavailable, "We couldn't send your sign-in email right now. Please try again in a few minutes.", "server_error", reasonDeliveryUnavailable, time.Minute)
 			return
 		default:
-			deps.LogError("magic_link_request_failed", map[string]any{"error": err.Error(), "email": email})
+			deps.LogError("magic_link_request_failed", map[string]any{"level": "error"})
 			deps.WriteError(w, http.StatusInternalServerError, "We couldn't start sign-in. Please try again.", "server_error")
 			return
 		}
@@ -164,8 +162,7 @@ func VerifyMagicLink(deps UserAuthDependencies) http.HandlerFunc {
 			writeSignInFailure(w, deps, err, "magic_link_verify_failed")
 			return
 		}
-		SetAuthCookies(w, result.Tokens, deps.SecureCookies(), deps.Now())
-		writeJSON(w, signInResponse(result), deps, "encode_response_failed")
+		writeSignIn(w, r, deps, result, request.CookieOnly)
 	}
 }
 
@@ -189,8 +186,8 @@ func VerifySignInCode(deps UserAuthDependencies) http.HandlerFunc {
 			writeAuthError(w, http.StatusBadRequest, "Enter the 6-digit code from your email.", "validation", reasonCodeInvalid, 0)
 			return
 		}
-		if !allowThrottle(r.Context(), deps, admin.ThrottleBucket("sign-in-code", email), signInCodeGuesses) {
-			writeAuthError(w, http.StatusTooManyRequests, "Too many incorrect codes. Request a new code in a few minutes.", "rate_limited", reasonRateLimited, signInCodeGuesses.Window)
+		if !allowThrottle(r.Context(), deps, admin.ThrottleBucket("sign-in-code", email), admin.SignInCodeAttempts) {
+			writeAuthError(w, http.StatusTooManyRequests, "Too many incorrect codes. Request a new code in a few minutes.", "rate_limited", reasonRateLimited, admin.SignInCodeAttempts.Window)
 			return
 		}
 		result, err := deps.Service.VerifySignIn(r.Context(), admin.SignInVerification{
@@ -201,8 +198,7 @@ func VerifySignInCode(deps UserAuthDependencies) http.HandlerFunc {
 			writeSignInFailure(w, deps, err, "sign_in_code_verify_failed")
 			return
 		}
-		SetAuthCookies(w, result.Tokens, deps.SecureCookies(), deps.Now())
-		writeJSON(w, signInResponse(result), deps, "encode_response_failed")
+		writeSignIn(w, r, deps, result, request.CookieOnly)
 	}
 }
 
@@ -258,13 +254,22 @@ func writeAuthError(w http.ResponseWriter, status int, message, errorType, reaso
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": message, "error_type": errorType, "reason": reason, "retryable": retryable})
 }
 
-func signInResponse(result *admin.SignInResult) map[string]any {
-	out := tokenResponse(result.Tokens, result.User)
+// Website callers receive identity and continuation metadata only. Preserve
+// the token response for non-browser clients such as the account CLI.
+func writeSignIn(w http.ResponseWriter, r *http.Request, deps UserAuthDependencies, result *admin.SignInResult, cookieOnly bool) {
+	SetAuthCookies(w, result.Tokens, deps.SecureCookies(), deps.Now())
+	out := map[string]any{}
+	if !cookieOnly && r.Header.Get("Sec-Fetch-Site") == "" && r.Header.Get("Origin") == "" {
+		out = tokenResponse(result.Tokens, nil)
+	}
+	if result.User != nil {
+		out["user"] = sessionUser(result.User)
+	}
 	out["same_browser"] = result.SameBrowser
 	if len(result.Context) > 0 {
 		out["context"] = result.Context
 	}
-	return out
+	writeJSON(w, out, deps, "encode_response_failed")
 }
 
 func RefreshTokens(deps UserAuthDependencies) http.HandlerFunc {
@@ -281,6 +286,10 @@ func RefreshTokens(deps UserAuthDependencies) http.HandlerFunc {
 			}
 		}
 		if refreshToken == "" {
+			if _, err := r.Cookie(authCookieNames(deps.SecureCookies()).Hint); err == nil {
+				deps.WriteError(w, http.StatusUnauthorized, "Please sign in again.", "unauthorized")
+				return
+			}
 			deps.WriteError(w, http.StatusBadRequest, "Refresh token is required", "validation")
 			return
 		}
@@ -292,18 +301,22 @@ func RefreshTokens(deps UserAuthDependencies) http.HandlerFunc {
 		if err != nil {
 			message, status := authError(err, "Session has expired. Please log in again.", "Session has been revoked. Please log in again.", "Invalid refresh token. Please log in again.", "Failed to refresh session. Please log in again.")
 			if status == http.StatusInternalServerError {
-				deps.LogError("token_refresh_failed", map[string]any{"error": err.Error()})
+				deps.LogError("token_refresh_failed", map[string]any{"reason": "session_unavailable"})
+				deps.WriteError(w, http.StatusServiceUnavailable, "Session refresh is temporarily unavailable. Please try again.", "server_error")
+				return
 			}
-			ClearAuthCookies(w, deps.SecureCookies())
+			if source == admin.RefreshSourceCookie {
+				ClearAuthCookies(w, deps.SecureCookies())
+			}
 			deps.WriteError(w, status, message, "unauthorized")
 			return
 		}
 		SetAuthCookies(w, pair, deps.SecureCookies(), deps.Now())
-		response := tokenResponse(pair, nil)
-		if pair.GraceResponse {
-			delete(response, "refresh_token")
-			delete(response, "token_type")
+		if source == admin.RefreshSourceCookie {
+			writeJSON(w, map[string]any{"expires_at": pair.ExpiresAt.Format(time.RFC3339)}, deps, "encode_response_failed")
+			return
 		}
+		response := tokenResponse(pair, nil)
 		writeJSON(w, response, deps, "encode_response_failed")
 	}
 }
@@ -328,6 +341,7 @@ func LogoutUser(deps UserAuthDependencies) http.HandlerFunc {
 
 func Me(deps UserAuthDependencies) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		userID := deps.UserID(r.Context())
 		if userID == "" {
 			deps.WriteError(w, http.StatusUnauthorized, "Not authenticated", "unauthorized")
@@ -344,6 +358,12 @@ func Me(deps UserAuthDependencies) http.HandlerFunc {
 }
 
 func SetAuthCookies(w http.ResponseWriter, pair *admin.TokenPair, secure bool, now time.Time) {
+	SetAuthHeaders(w.Header(), pair, secure)
+}
+
+// SetAuthHeaders applies the same session policy to HTTP and Connect responses.
+func SetAuthHeaders(header http.Header, pair *admin.TokenPair, secure bool) {
+	header.Set("Cache-Control", "no-store")
 	names := authCookieNames(secure)
 	sessionExpiresAt := pair.SessionExpiresAt
 	if sessionExpiresAt.IsZero() {
@@ -351,13 +371,18 @@ func SetAuthCookies(w http.ResponseWriter, pair *admin.TokenPair, secure bool, n
 	}
 	// #nosec G124 -- secure is explicitly derived from the deployment's HTTPS policy;
 	// forcing it in local HTTP development would make the authentication flow unusable.
-	http.SetCookie(w, &http.Cookie{Name: names.Access, Value: pair.AccessToken, Path: "/", Expires: pair.ExpiresAt, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode})
-	// #nosec G124 -- see the deployment-policy rationale above.
-	http.SetCookie(w, &http.Cookie{Name: names.Refresh, Value: pair.RefreshToken, Path: "/api/v1/auth", Expires: sessionExpiresAt, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode})
-	http.SetCookie(w, &http.Cookie{Name: names.Hint, Value: "1", Path: "/", Expires: sessionExpiresAt, Secure: secure, SameSite: http.SameSiteLaxMode})
+	header.Add("Set-Cookie", (&http.Cookie{Name: names.Access, Value: pair.AccessToken, Path: "/", Expires: pair.ExpiresAt, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
+	// A concurrent refresh already rotated the credential. A late grace
+	// response must leave the winning tab’s cookie intact.
+	if !pair.GraceResponse {
+		// #nosec G124 -- see the deployment-policy rationale above.
+		header.Add("Set-Cookie", (&http.Cookie{Name: names.Refresh, Value: pair.RefreshToken, Path: "/api/v1/auth", Expires: sessionExpiresAt, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
+	}
+	header.Add("Set-Cookie", (&http.Cookie{Name: names.Hint, Value: "1", Path: "/", Expires: sessionExpiresAt, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
 }
 
 func ClearAuthCookies(w http.ResponseWriter, secure bool) {
+	w.Header().Set("Cache-Control", "no-store")
 	names := authCookieNames(secure)
 	// #nosec G124 -- deletion must exactly match the deployment-selected Secure attribute.
 	http.SetCookie(w, &http.Cookie{Name: names.Access, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode})
@@ -390,7 +415,7 @@ func FormatNullableTime(value *time.Time) any {
 
 func authError(err error, expired, used, invalid, internal string) (string, int) {
 	switch {
-	case errors.Is(err, admin.ErrTokenExpired):
+	case errors.Is(err, admin.ErrTokenExpired), errors.Is(err, admin.ErrSessionExpired):
 		return expired, http.StatusUnauthorized
 	case errors.Is(err, admin.ErrTokenUsed), errors.Is(err, admin.ErrSessionRevoked):
 		return used, http.StatusUnauthorized
@@ -401,10 +426,14 @@ func authError(err error, expired, used, invalid, internal string) (string, int)
 	}
 }
 
+func sessionUser(user *admin.User) map[string]any {
+	return map[string]any{"id": user.ID, "email": user.Email, "email_verified": user.EmailVerified}
+}
+
 func tokenResponse(pair *admin.TokenPair, user *admin.User) map[string]any {
 	out := map[string]any{"access_token": pair.AccessToken, "refresh_token": pair.RefreshToken, "expires_at": pair.ExpiresAt.Format(time.RFC3339), "token_type": pair.TokenType}
 	if user != nil {
-		out["user"] = map[string]any{"id": user.ID, "email": user.Email, "email_verified": user.EmailVerified}
+		out["user"] = sessionUser(user)
 	}
 	return out
 }

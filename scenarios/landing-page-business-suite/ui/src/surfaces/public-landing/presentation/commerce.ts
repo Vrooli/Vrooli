@@ -32,10 +32,13 @@ function planDisplay(plan: PlanOption): OwnerPlanDisplay {
   };
 }
 
+export function planAppKeys(plan: PlanOption | undefined): string[] {
+  const scope = plan?.metadata?.app_entitlements;
+  return scope && typeof scope === 'object' && !Array.isArray(scope) ? Object.keys(scope).sort() : [];
+}
+
 function appCoverage(plan: PlanOption, presentation: Presentation): Pick<OwnerPrice, 'appKeys' | 'appNames'> {
-  const scope = plan.metadata?.app_entitlements;
-  if (!scope || typeof scope !== 'object' || Array.isArray(scope)) return {};
-  const appKeys = Object.keys(scope).sort();
+  const appKeys = planAppKeys(plan);
   if (!appKeys.length) return {};
   const namesByKey = new Map(presentation.spotlights?.map(app => [app.app_key, app.name]));
   const names = appKeys.map(key => namesByKey.get(key));

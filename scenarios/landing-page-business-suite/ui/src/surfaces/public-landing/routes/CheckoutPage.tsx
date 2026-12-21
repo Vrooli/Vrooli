@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lock, RefreshCw, SearchX, Sparkles, WifiOff } from 'lucide-react';
+import { listBusinessAccounts, type BusinessAccount } from '../../../shared/api/auth';
 import { SiteShell } from '../site/SiteShell';
-import { formatOwnerPrice } from '../presentation/commerce';
+import { formatOwnerPrice, planAppKeys } from '../presentation/commerce';
 import { createCheckoutSession, getPlans, isApiError, type PlanOption, type PricingOverview } from '../../../shared/api';
 import { getAttributionContext } from '../../../shared/lib/attribution';
 
@@ -24,13 +25,8 @@ function getPlanFeatures(plan: PlanOption): string[] {
     : [];
 }
 
-function checkoutAppKeys(plan: PlanOption | undefined): string[] {
-  const scope = plan?.metadata?.app_entitlements;
-  return scope && typeof scope === 'object' && !Array.isArray(scope) ? Object.keys(scope).sort() : [];
-}
-
 function checkoutOfferName(plan: PlanOption | undefined, bundleName: string | undefined): string {
-  if (plan && checkoutAppKeys(plan).length) {
+  if (plan && planAppKeys(plan).length) {
     return plan.plan_name.trim() || 'the selected plan';
   }
   return bundleName?.trim() || 'the selected plan';
@@ -106,7 +102,9 @@ export function CheckoutPage() {
   const [params] = useSearchParams();
   const priceParam = params.get('price_id') || '';
   const planParam = params.get('plan')?.trim().toLowerCase() || '';
-  const businessAccountId = params.get('business_account_id')?.trim() || undefined;
+  const requestedAccount = params.get('business_account_id')?.trim() || undefined;
+  const [wallets, setWallets] = useState<BusinessAccount[] | null>(null);
+  const [approved, setApproved] = useState<{price: string; account: string} | null>(null);
   const freeRequested = planParam === 'free';
 
   const [pricing, setPricing] = useState<PricingOverview | null>(null);
@@ -164,13 +162,26 @@ export function CheckoutPage() {
       if (names.length) return names.length === 1 ? names[0] : undefined;
       const tiers = candidates.filter((plan) => plan.plan_tier.trim().toLowerCase() === planParam);
       if (tiers.length <= 1) return tiers[0];
-      const scopes = new Set(tiers.map((plan) => JSON.stringify(checkoutAppKeys(plan))));
+      const scopes = new Set(tiers.map((plan) => JSON.stringify(planAppKeys(plan))));
       const monthly = tiers.filter((plan) => plan.billing_interval === 'month');
       // Existing tier links prefer monthly when the yearly offer covers the same apps.
       return scopes.size === 1 && monthly.length === 1 ? monthly[0] : undefined;
     }
     return undefined;
   }, [planParam, pricing, priceParam]);
+  const needsWallet = Boolean(selectedPlan && selectedPlan.monthly_included_credits > 0 && pricing?.bundle.metadata?.subscription_credits === true);
+  const businessAccountId = needsWallet
+    ? (approved?.price === selectedPlan?.stripe_price_id ? approved?.account : undefined)
+    : requestedAccount;
+  useEffect(() => {
+    if (!needsWallet) return;
+    let active = true;
+    void listBusinessAccounts().then(accounts => {
+      if (active) setWallets(accounts.filter(a => !requestedAccount || a.id === requestedAccount));
+    }).catch(() => { if (active) setWallets([]); });
+    return () => { active = false; };
+  }, [needsWallet, requestedAccount]);
+
   const selectedPlanFeatures = useMemo(
     () => (selectedPlan ? getPlanFeatures(selectedPlan) : []),
     [selectedPlan],
@@ -179,7 +190,7 @@ export function CheckoutPage() {
   useEffect(() => {
     let cancelled = false;
     const startCheckout = async () => {
-      if (freeRequested || !selectedPlan || startedRef.current) return;
+      if (freeRequested || !selectedPlan || (needsWallet && !businessAccountId) || startedRef.current) return;
       startedRef.current = true;
       setSubmitting(true);
       setSessionError(null);
@@ -225,7 +236,7 @@ export function CheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [attemptKey, businessAccountId, freeRequested, selectedPlan]);
+  }, [attemptKey, businessAccountId, freeRequested, selectedPlan, needsWallet]);
 
   const back = <button type="button" className="button button-secondary" onClick={() => { navigate('/'); }}><ArrowLeft aria-hidden="true" />Back to home</button>;
   const status = (props: { icon: ReactNode; tone?: 'warning' | 'danger' | 'success'; title: string; body: ReactNode; actions: ReactNode }) => (
@@ -283,9 +294,11 @@ export function CheckoutPage() {
       <div className="site-checkout">
         <header className="site-hero">
           <p className="eyebrow">Secure checkout</p>
-          <h1>You&apos;re almost there.</h1>
+          <h1>{needsWallet ? 'Review your subscription' : <>You&apos;re almost there.</>}</h1>
           <p className="site-lede">
-            We&apos;re sending you to Stripe to finish payment. Stripe will collect your email during checkout.
+            {needsWallet
+              ? 'Your subscription renews monthly until you cancel. You can manage billing from your account.'
+              : <>We&apos;re sending you to Stripe to finish payment. Stripe will collect your email during checkout.</>}
           </p>
         </header>
 
@@ -295,7 +308,7 @@ export function CheckoutPage() {
               <>
                 <div className="site-checkout-plan-head">
                   <div>
-                    <p className="site-checkout-kicker">{selectedPlan.plan_tier.toUpperCase()}</p>
+                    <p className="site-checkout-kicker">{needsWallet && pricing?.bundle.environment === 'test' ? 'Stripe test mode' : selectedPlan.plan_tier.toUpperCase()}</p>
                     <h2>{selectedPlan.plan_name}</h2>
                   </div>
                   <div className="site-checkout-price">
@@ -323,7 +336,18 @@ export function CheckoutPage() {
           </section>
 
           <section className="site-card site-checkout-status" aria-live="polite">
-            {sessionError ? (
+            {needsWallet && !businessAccountId && selectedPlan && pricing ? (
+              <>
+                <h2>Choose where your credits go</h2>
+                <p>{(selectedPlan.monthly_included_credits * pricing.bundle.display_credits_multiplier).toLocaleString()} {pricing.bundle.display_credits_label} with each monthly payment. Unused credits carry over.</p>
+                {wallets === null ? <p role="status">Checking accounts…</p> : wallets.length ? wallets.map(wallet => (
+                  <button key={wallet.id} type="button" className="button button-primary"
+                    onClick={() => setApproved({ price: selectedPlan.stripe_price_id, account: wallet.id })}>
+                    Continue to Stripe for {wallet.display_name}
+                  </button>
+                )) : <Link className="button button-primary" to={'/auth/login?next=' + encodeURIComponent(window.location.pathname + window.location.search)}>Sign in to choose an account</Link>}
+              </>
+            ) : sessionError ? (
               <>
                 <div className="site-alert" data-tone={sessionError.type === 'network' ? 'warning' : 'danger'} role="alert">
                   {sessionError.type === 'network' ? <WifiOff aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}

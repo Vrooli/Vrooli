@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -32,13 +33,14 @@ type moneyLedgerTestFixtureIdentity struct {
 
 func NewMoneyLedgerTestFixtureWriter(endpoint, fixtureID string) (*MoneyLedgerTestFixtureWriter, error) {
 	parsed, err := url.Parse(endpoint)
-	if err != nil || parsed.Scheme != "http" || !isLoopbackHost(parsed.Hostname()) {
+	if err != nil || parsed.Scheme != "http" || !isLoopbackHost(parsed.Hostname()) || parsed.User != nil ||
+		(parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
 		return nil, errors.New("Money Ledger test fixture endpoint must be a loopback HTTP URL")
 	}
-	if !strings.HasPrefix(fixtureID, "money-ledger-test-sqlite:") {
+	if suffix, ok := strings.CutPrefix(fixtureID, "money-ledger-test-sqlite:"); !ok || strings.TrimSpace(suffix) == "" {
 		return nil, errors.New("Money Ledger target is not an isolated SQLite journey fixture")
 	}
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Get(strings.TrimRight(endpoint, "/") + "/__journey/identity")
 	if err != nil {
 		return nil, errors.New("could not prove the Money Ledger isolated journey fixture identity")
@@ -48,7 +50,9 @@ func NewMoneyLedgerTestFixtureWriter(endpoint, fixtureID string) (*MoneyLedgerTe
 		return nil, errors.New("Money Ledger endpoint did not expose the isolated journey identity")
 	}
 	var identity moneyLedgerTestFixtureIdentity
-	if err := json.NewDecoder(response.Body).Decode(&identity); err != nil || identity.FixtureID != fixtureID {
+	body, err := io.ReadAll(io.LimitReader(response.Body, (8<<10)+1))
+	if err != nil || len(body) > 8<<10 || json.Unmarshal(body, &identity) != nil || identity.FixtureID != fixtureID ||
+		strings.TrimSpace(identity.AdapterID) == "" || strings.TrimSpace(identity.BookID) == "" || strings.TrimSpace(identity.RevenueAccountID) == "" {
 		return nil, errors.New("Money Ledger endpoint identity does not match the requested isolated fixture")
 	}
 	return &MoneyLedgerTestFixtureWriter{client: ingestconnect.NewIngestServiceClient(client, strings.TrimRight(endpoint, "/")), identity: identity}, nil
@@ -84,6 +88,9 @@ func isLoopbackHost(host string) bool {
 }
 
 func (w *MoneyLedgerTestFixtureWriter) IngestSandboxCapture(ctx context.Context, event *sharedpb.MoneyEvent) (ServiceOrderLedgerReceipt, error) {
+	if err := validateSandboxCaptureEvent(event); err != nil {
+		return ServiceOrderLedgerReceipt{}, err
+	}
 	return w.ingestSandboxEvent(ctx, event)
 }
 
@@ -97,6 +104,9 @@ func (w *MoneyLedgerTestFixtureWriter) IngestSandboxRefund(ctx context.Context, 
 func (w *MoneyLedgerTestFixtureWriter) ingestSandboxEvent(ctx context.Context, event *sharedpb.MoneyEvent) (ServiceOrderLedgerReceipt, error) {
 	if w == nil || w.client == nil {
 		return ServiceOrderLedgerReceipt{}, errors.New("Money Ledger test fixture writer is unavailable")
+	}
+	if err := w.ValidatePY1Target(PY1TestLedgerTarget{AdapterID: event.GetAdapterId(), BookID: event.GetBookId(), RevenueAccountID: event.GetAccountId()}); err != nil {
+		return ServiceOrderLedgerReceipt{}, err
 	}
 	response, err := w.client.IngestEvent(ctx, connect.NewRequest(&ingestpb.IngestEventRequest{Event: event}))
 	if err != nil {

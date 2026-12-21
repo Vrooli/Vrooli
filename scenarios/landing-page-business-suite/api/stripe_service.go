@@ -2,13 +2,11 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -37,14 +35,7 @@ type StripeService struct {
 
 // StripeServiceStore is the transaction-capable persistence boundary shared by
 // checkout, subscription, credit, coupon, and webhook workflows.
-type StripeServiceStore interface {
-	QueryRow(string, ...any) *sql.Row
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-	Exec(string, ...any) (sql.Result, error)
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-	Begin() (*sql.Tx, error)
-	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
-}
+type StripeServiceStore = commerce.StripeStore
 
 // SetPaymentAnomaly wires the anomaly service after construction. Required
 // because PaymentAnomalyService is constructed alongside StripeService but the
@@ -479,97 +470,4 @@ func classifyStripeError(err error) (int, string, string, bool) {
 	}
 
 	return http.StatusInternalServerError, ApiErrorTypeServerError, "Stripe request failed. Please try again.", false
-}
-
-// --- Shared types and helpers used by multiple service files ---
-
-type checkoutSessionRecord struct {
-	SessionID            string
-	Status               string
-	PriceID              sql.NullString
-	SessionType          sql.NullString
-	AmountCents          sql.NullInt64
-	ScheduleID           sql.NullString
-	CustomerID           sql.NullString
-	CustomerEmail        sql.NullString
-	BusinessAccountID    sql.NullString
-	SubscriptionID       sql.NullString
-	Metadata             map[string]interface{}
-	VisitorID            sql.NullString
-	AttributionSessionID sql.NullString
-	VariantSlug          sql.NullString
-	LandingPath          sql.NullString
-	DeviceClass          sql.NullString
-	UTMSource            sql.NullString
-	UTMMedium            sql.NullString
-	UTMCampaign          sql.NullString
-	ReferrerKind         sql.NullString
-	CountryCode          sql.NullString
-}
-
-func (s *StripeService) loadCheckoutSession(sessionID string) (*checkoutSessionRecord, error) {
-	return s.loadCheckoutSessionContext(context.Background(), sessionID)
-}
-
-func (s *StripeService) loadCheckoutSessionContext(ctx context.Context, sessionID string) (*checkoutSessionRecord, error) {
-	record := &checkoutSessionRecord{}
-	err := s.db.QueryRowContext(ctx, `
-		SELECT session_id, status, price_id, session_type, amount_cents, schedule_id, customer_id, customer_email, subscription_id
-		FROM checkout_sessions
-		WHERE session_id = $1
-	`, sessionID).Scan(
-		&record.SessionID,
-		&record.Status,
-		&record.PriceID,
-		&record.SessionType,
-		&record.AmountCents,
-		&record.ScheduleID,
-		&record.CustomerID,
-		&record.CustomerEmail,
-		&record.SubscriptionID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	// Older test fixtures and pre-migration databases may not have the
-	// account column. The account-scoped production schema does; the best
-	// effort fallback preserves compatibility for unscoped legacy checkouts.
-	_ = s.db.QueryRowContext(ctx, `SELECT business_account_id FROM checkout_sessions WHERE session_id = $1`, sessionID).Scan(&record.BusinessAccountID)
-	var metadata []byte
-	_ = s.db.QueryRowContext(ctx, `SELECT metadata, visitor_id, attribution_session_id, variant_slug, landing_path, device_class, utm_source, utm_medium, utm_campaign, referrer_kind, country_code FROM checkout_sessions WHERE session_id = $1`, sessionID).Scan(&metadata, &record.VisitorID, &record.AttributionSessionID, &record.VariantSlug, &record.LandingPath, &record.DeviceClass, &record.UTMSource, &record.UTMMedium, &record.UTMCampaign, &record.ReferrerKind, &record.CountryCode)
-	if len(metadata) > 0 {
-		_ = json.Unmarshal(metadata, &record.Metadata)
-	}
-	return record, nil
-}
-
-func (s *StripeService) extractAmount(obj map[string]interface{}, session *checkoutSessionRecord) int64 {
-	if amount := s.parseStripeAmount(obj["amount_total"]); amount != 0 {
-		return amount
-	}
-	if amount := s.parseStripeAmount(obj["amount"]); amount != 0 {
-		return amount
-	}
-	if session != nil && session.AmountCents.Valid {
-		return session.AmountCents.Int64
-	}
-	return 0
-}
-
-func (s *StripeService) parseStripeAmount(value interface{}) int64 {
-	switch v := value.(type) {
-	case float64:
-		return int64(v)
-	case int64:
-		return v
-	case json.Number:
-		if parsed, err := v.Int64(); err == nil {
-			return parsed
-		}
-	case string:
-		if parsed, err := strconv.ParseInt(v, 10, 64); err == nil {
-			return parsed
-		}
-	}
-	return 0
 }

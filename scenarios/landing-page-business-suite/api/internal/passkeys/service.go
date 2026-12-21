@@ -30,7 +30,7 @@ func (s *Service) BeginRegistration(user User) (options []byte, session *webauth
 	if s == nil || s.RP == nil {
 		return nil, nil, fmt.Errorf("WebAuthn service unavailable")
 	}
-	creation, session, err := s.RP.BeginRegistration(user)
+	creation, session, err := s.RP.BeginRegistration(user, webauthn.WithExclusions(webauthn.Credentials(user.Credentials).CredentialDescriptors()))
 	if err != nil {
 		return nil, nil, err
 	}

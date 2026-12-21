@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders as render } from "@vrooli/api-base/testing";
-import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { UserAuthProvider } from './UserAuthProvider';
 import { useUserAuth } from './useUserAuth';
 
@@ -21,12 +21,13 @@ vi.mock('../../shared/api', () => ({
 }));
 
 function UserAuthConsumer() {
-  const { isAuthenticated, isSessionLoading, logout, refreshSession, user } = useUserAuth();
+  const { isAuthenticated, isSessionLoading, sessionError, logout, refreshSession, user } = useUserAuth();
 
   return (
     <div>
       <p data-testid="authenticated">{String(isAuthenticated)}</p>
       <p data-testid="loading">{String(isSessionLoading)}</p>
+      <p data-testid="session-error">{sessionError}</p>
       <p data-testid="email">{user?.email ?? 'none'}</p>
       <button type="button" onClick={() => void refreshSession()}>
         Refresh
@@ -97,10 +98,10 @@ describe('UserAuthProvider', () => {
       if (auth.isSessionLoading) return <p>Checking reopened session</p>;
       return auth.isAuthenticated ? <h1>Security for {auth.user?.email}</h1> : <Navigate to="/auth/login" replace />;
     }
-    render(<MemoryRouter initialEntries={['/account/security']}><UserAuthProvider><Routes>
+    render(<UserAuthProvider><Routes>
       <Route path="/account/security" element={<ProtectedPage />} />
       <Route path="/auth/login" element={<h1>Sign in again</h1>} />
-    </Routes></UserAuthProvider></MemoryRouter>);
+    </Routes></UserAuthProvider>, { initialEntries: ['/account/security'] });
     expect(screen.getByText('Checking reopened session')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Sign in again' })).not.toBeInTheDocument();
     resolveSession({ user });
@@ -123,7 +124,7 @@ describe('UserAuthProvider', () => {
     expect(mockGetUserMe).toHaveBeenCalledTimes(2);
   });
 
-  it('marks the session unauthenticated when the existing cookie is not authorized', async () => {
+  it('hides private state and permits retry after a network interruption', async () => {
     vi.spyOn(document, 'cookie', 'get').mockReturnValue('lpbs_session_hint=1');
     mockGetUserMe.mockRejectedValueOnce(new Error('network unavailable'));
 
@@ -137,6 +138,10 @@ describe('UserAuthProvider', () => {
     });
 
     expect(screen.getByTestId('authenticated')).toHaveTextContent('false');
+    expect(screen.getByTestId('session-error')).toHaveTextContent('unavailable');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(screen.getByTestId('email')).toHaveTextContent(user.email));
+    expect(screen.getByTestId('session-error')).toBeEmptyDOMElement();
     expect(mockRefreshSessionOnce).not.toHaveBeenCalled();
   });
 

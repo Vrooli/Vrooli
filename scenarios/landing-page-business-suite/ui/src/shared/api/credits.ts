@@ -112,8 +112,13 @@ export async function toggleAPIKey(provider: string, active: boolean): Promise<v
 
 // Tier Limits Management
 
-export async function getAllTierLimits(): Promise<{ limits: Record<string, TierLimit[]> }> {
-  return apiGet<{ limits: Record<string, TierLimit[]> }>('/api/v1/admin/tiers/limits');
+export interface LimitCatalog {
+  app_keys: string[];
+  limits: Record<string, TierLimit[]>;
+}
+
+export async function getAllTierLimits(): Promise<LimitCatalog> {
+  return apiGet<LimitCatalog>('/api/v1/admin/tiers/limits');
 }
 
 export async function getTierLimits(tierID: string): Promise<{ tier_id: string; limits: TierLimit[] }> {

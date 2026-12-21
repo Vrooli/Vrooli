@@ -2,6 +2,11 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { renderWithProviders } from "@vrooli/api-base/testing";
+import { listBusinessAccounts } from '../../../shared/api/auth';
+vi.mock('../../../shared/api/auth', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../shared/api/auth')>(), listBusinessAccounts: vi.fn(),
+}));
+import PricingPage from './PricingPage';
 import { CheckoutPage } from './CheckoutPage';
 import * as api from '../../../shared/api';
 import type { PricingOverview } from '../../../shared/api';
@@ -76,6 +81,28 @@ describe('CheckoutPage', () => {
     vi.clearAllMocks();
     getPlans.mockResolvedValue(pricing);
     createCheckoutSession.mockImplementation(() => new Promise(() => undefined));
+  });
+
+  it('links the individual offer from pricing to the exact checkout without starting payment', async () => {
+    const app = { ...pricing.monthly[0]!, bundle_key: pricing.bundle.bundle_key, metadata: { app_entitlements: { 'web-console': {} } } };
+    getPlans.mockResolvedValue({ ...pricing, monthly: [app], bundle: { ...pricing.bundle, metadata: { subscription_credits: true } } });
+    renderWithProviders(<PricingPage />, { route: '/pricing' });
+    expect(await screen.findByRole('link', { name: 'Review Solo Monthly' })).toHaveAttribute('href', '/checkout?price_id=price_solo');
+    expect(screen.getByText('100 credits per month')).toBeVisible();
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('reviews monthly credits and binds the selected wallet before contacting Stripe', async () => {
+    getPlans.mockResolvedValue({ ...pricing, bundle: { ...pricing.bundle, metadata: { subscription_credits: true } } });
+    vi.mocked(listBusinessAccounts).mockResolvedValue([{ id: 'acct_test', display_name: 'Studio', role: 'owner' }]);
+    renderCheckout();
+    const confirm = await screen.findByRole('button', { name: 'Continue to Stripe for Studio' });
+    expect(screen.getByText(/100 credits with each monthly payment/)).toBeVisible();
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
+      business_account_id: 'acct_test', price_id: 'price_solo',
+    })));
   });
 
   it.each(['Orion Workspace', ''])('uses commerce-owned bundle identity in terms, or generic copy when absent: %s', name => {

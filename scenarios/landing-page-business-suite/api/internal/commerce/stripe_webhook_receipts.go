@@ -1,17 +1,23 @@
 package commerce
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 )
 
 const stripeWebhookProcessingLeaseSeconds = int64(300)
+
+// Only a processed receipt is an acknowledged replay. Competing claims
+// must leave both the webhook retry and the reconciliation cursor open.
+var ErrStripeWebhookReceiptBusy = errors.New("Stripe webhook receipt is being processed")
 
 var ErrStripeWebhookReceiptClaimLost = errors.New("Stripe webhook receipt claim was lost")
 
@@ -111,6 +117,24 @@ func stripeObjectID(object map[string]interface{}) string {
 	return strings.TrimSpace(value)
 }
 
+// Stripe API retrieval and signed delivery may encode the same event with
+// different whitespace and field order. Preserve numeric literals exactly.
+// Signature verification always uses the original bytes before this step.
+func stripeReceiptDigest(body []byte) (string, error) {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	var event map[string]any
+	if err := decoder.Decode(&event); err != nil {
+		return "", err
+	}
+	normalized, err := json.Marshal(event)
+	if err != nil {
+		return "", err
+	}
+	digest := sha256.Sum256(normalized)
+	return hex.EncodeToString(digest[:]), nil
+}
+
 func (s *StripeWebhookService) beginWebhookReceipt(ctx context.Context, eventID, eventType, objectID string, livemode bool, body []byte, link *StripeTestOutcomeLink) (string, bool, error) {
 	if s == nil || s.db == nil {
 		return "", false, errors.New("Stripe webhook receipt store is unavailable")
@@ -120,8 +144,10 @@ func (s *StripeWebhookService) beginWebhookReceipt(ctx context.Context, eventID,
 		return "", false, fmt.Errorf("create Stripe webhook receipt claim: %w", err)
 	}
 	claimToken := hex.EncodeToString(claim[:])
-	digest := sha256.Sum256(body)
-	digestHex := hex.EncodeToString(digest[:])
+	digestHex, err := stripeReceiptDigest(body)
+	if err != nil {
+		return "", false, fmt.Errorf("normalize Stripe receipt: %w", err)
+	}
 	runID, outcome := "", ""
 	if link != nil {
 		runID, outcome = link.RunID, link.Outcome
@@ -145,7 +171,13 @@ func (s *StripeWebhookService) beginWebhookReceipt(ctx context.Context, eventID,
 			return "", false, fmt.Errorf("load Stripe webhook receipt: %w", err)
 		}
 		if !strings.EqualFold(strings.TrimSpace(oldDigest), digestHex) {
-			return "", false, errors.New("Stripe event ID was replayed with a different payload")
+			// Existing receipts used the raw payload hash. Only an exact
+			// byte match can identify one without the original payload.
+			raw := sha256.Sum256(body)
+			if oldDigest != hex.EncodeToString(raw[:]) {
+				return "", false, errors.New("Stripe event ID was replayed with a different payload")
+			}
+			digestHex = oldDigest
 		}
 		if oldStatus == "processed" {
 			return "", false, nil
@@ -160,7 +192,7 @@ func (s *StripeWebhookService) beginWebhookReceipt(ctx context.Context, eventID,
 				return "", false, fmt.Errorf("inspect stale Stripe webhook receipt: %w", err)
 			}
 			if rows != 1 {
-				return "", false, nil
+				return "", false, ErrStripeWebhookReceiptBusy
 			}
 		}
 	}
@@ -177,7 +209,7 @@ func (s *StripeWebhookService) beginWebhookReceipt(ctx context.Context, eventID,
 		return "", false, fmt.Errorf("inspect Stripe webhook receipt claim: %w", err)
 	}
 	if rows != 1 {
-		return "", false, nil
+		return "", false, ErrStripeWebhookReceiptBusy
 	}
 	return claimToken, true, nil
 }

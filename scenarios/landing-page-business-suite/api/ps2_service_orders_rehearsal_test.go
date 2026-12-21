@@ -128,3 +128,45 @@ func TestPS2RehearsalFileVerifierBindsWorkbookBytesToManifest(t *testing.T) {
 		t.Fatalf("changed workbook remained deliverable: %d bytes, error %v", len(result.Body), err)
 	}
 }
+
+func TestRehearsalCannotRunWithProductionSignals(t *testing.T) {
+	t.Setenv("VROOLI_ENVIRONMENT", "development")
+	t.Setenv("LPBS_ENVIRONMENT", "test")
+	t.Setenv("STRIPE_MODE", "test")
+	t.Setenv("VROOLI_RUNTIME_RELEASE_ID", "")
+	t.Setenv("LPBS_SERVICE_ORDER_TEST_MODE", "1")
+	if err := validateRehearsalEnvironment(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"VROOLI_ENVIRONMENT", " Production "}, {"LPBS_ENVIRONMENT", "PROD"},
+		{"VROOLI_ENVIRONMENT", "staging"}, {"LPBS_ENVIRONMENT", "unknown"},
+		{"STRIPE_MODE", "live"}, {"STRIPE_MODE", "invalid"}, {"VROOLI_RUNTIME_RELEASE_ID", "release"},
+	} {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			blocked := validateRehearsalEnvironment()
+			if blocked == nil {
+				t.Fatal("rehearsal accepted a production or ambiguous mode")
+			}
+			if err := configurePS2ServiceOrders(nil); err == nil || err.Error() != blocked.Error() {
+				t.Fatal("checkout reached configuration before validating the rehearsal")
+			}
+			if _, err := openLPBSRehearsalAuthority(); err == nil || err.Error() != blocked.Error() {
+				t.Fatal("credential path reached before validating the rehearsal")
+			}
+		})
+	}
+}
+
+func TestRehearsalOriginsAreLocal(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"http://127.0.0.1:41000": true, "https://[::1]:443/": true,
+		"https://example.invalid": false, "http://localhost": false, "http://user@127.0.0.1": false,
+		"https://127.0.0.1/private": false, "https://127.0.0.1?route": false, "http://10.0.0.1": false,
+	} {
+		if got := localRehearsalOrigin(raw); got != want {
+			t.Errorf("origin %q got %t", raw, got)
+		}
+	}
+}

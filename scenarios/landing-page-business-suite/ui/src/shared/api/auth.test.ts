@@ -251,10 +251,6 @@ describe('auth API', () => {
       it('sends the token and browser binding in a POST body, never the URL', async () => {
         const response: VerifyMagicLinkResponse = {
           user: { id: '123', email: 'user@example.com', email_verified: true },
-          access_token: 'access_token_value',
-          refresh_token: 'refresh_token_value',
-          expires_at: '2025-01-01T00:00:00Z',
-          token_type: 'Bearer',
         };
         fetchMock.mockResolvedValue(mockResponses.success(response));
 
@@ -264,11 +260,11 @@ describe('auth API', () => {
         expect(url).toContain('/auth/verify');
         expect(url).not.toContain('token');
         expect(init.method).toBe('POST');
-        expect(parseJsonBody(init.body)).toEqual({ token: 'token+with=special&chars', browser_binding: 'binding-value' });
+        expect(parseJsonBody(init.body)).toEqual({ token: 'token+with=special&chars', browser_binding: 'binding-value', cookie_only: true });
       });
 
-      it('returns user and tokens on success', async () => {
-        const response: VerifyMagicLinkResponse = {
+      it('discards credentials returned by older servers', async () => {
+        const response = {
           user: {
             id: '123',
             email: 'user@example.com',
@@ -286,8 +282,8 @@ describe('auth API', () => {
 
         expect(result.user.id).toBe('123');
         expect(result.user.email).toBe('user@example.com');
-        expect(result.access_token).toBe('access_token');
-        expect(result.refresh_token).toBe('refresh_token');
+        expect(result).not.toHaveProperty('access_token');
+        expect(result).not.toHaveProperty('refresh_token');
       });
 
       it('throws on invalid token', async () => {

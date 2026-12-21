@@ -351,7 +351,7 @@ func TestStripeRepository_CheckoutSessionOperations(t *testing.T) {
 		}
 
 		// Verify insertion
-		loaded, err := repo.LoadCheckoutSession("cs_new_session")
+		loaded, err := repo.LoadCheckoutSession(context.Background(), "cs_new_session")
 		if err != nil {
 			t.Fatalf("failed to load: %v", err)
 		}
@@ -380,7 +380,7 @@ func TestStripeRepository_CheckoutSessionOperations(t *testing.T) {
 			t.Fatalf("failed to update: %v", err)
 		}
 
-		loaded, err := repo.LoadCheckoutSession("cs_new_session")
+		loaded, err := repo.LoadCheckoutSession(context.Background(), "cs_new_session")
 		if err != nil {
 			t.Fatalf("failed to load: %v", err)
 		}
@@ -393,7 +393,7 @@ func TestStripeRepository_CheckoutSessionOperations(t *testing.T) {
 	})
 
 	t.Run("LoadCheckoutSession returns nil for non-existent session", func(t *testing.T) {
-		loaded, err := repo.LoadCheckoutSession("cs_nonexistent")
+		loaded, err := repo.LoadCheckoutSession(context.Background(), "cs_nonexistent")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -408,7 +408,7 @@ func TestStripeRepository_CheckoutSessionOperations(t *testing.T) {
 			t.Fatalf("failed to update schedule: %v", err)
 		}
 
-		loaded, err := repo.LoadCheckoutSession("cs_new_session")
+		loaded, err := repo.LoadCheckoutSession(context.Background(), "cs_new_session")
 		if err != nil {
 			t.Fatalf("failed to load: %v", err)
 		}

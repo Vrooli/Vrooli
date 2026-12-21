@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"landing-page-business-suite-api/internal/commerce"
 )
@@ -53,6 +54,9 @@ func publicPresentationPlans(plans []*commerce.PlanOption) []*commerce.PlanOptio
 		if plan.IntroAmountCents != nil {
 			amount := *plan.IntroAmountCents
 			copyPlan.IntroAmountCents = &amount
+		}
+		if r := plan.GetVariableAmount(); r != nil {
+			copyPlan.VariableAmount = &shared.AmountRange{MinCents: r.MinCents, MaxCents: r.MaxCents, StepCents: r.StepCents, DefaultCents: r.DefaultCents}
 		}
 		result = append(result, copyPlan)
 	}

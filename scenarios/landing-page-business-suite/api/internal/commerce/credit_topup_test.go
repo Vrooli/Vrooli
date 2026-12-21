@@ -2,10 +2,13 @@ package commerce
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"math"
 	"strconv"
 	"testing"
+
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 )
 
 type creditTopupPlansFake struct {
@@ -22,6 +25,10 @@ type creditTopupWalletFake struct {
 	ctx                         context.Context
 	grants                      map[string]string
 	grantCount                  int
+}
+
+func (f *creditTopupWalletFake) AddCreditsForBusinessAccountTx(ctx context.Context, tx *sql.Tx, account, email string, credits int64, kind, source, event string, metadata map[string]interface{}) error {
+	return f.AddCreditsForBusinessAccountContext(ctx, account, email, credits, kind, source, event, metadata)
 }
 
 func (f *creditTopupWalletFake) AddCreditsForBusinessAccountContext(ctx context.Context, account, email string, credits int64, kind, source, event string, metadata map[string]interface{}) error {
@@ -109,17 +116,41 @@ func TestCreditTopupServiceApplyRequiresCallerContext(t *testing.T) {
 	}
 }
 
-func TestCreditTopupServiceApplyRejectsUnapprovedPlanAmount(t *testing.T) {
+func TestCreditTopupServiceApplyRejectsAmountsTheCatalogDoesNotSell(t *testing.T) {
 	service := NewCreditTopupService(creditTopupPlansFake{bundle: &BundleProduct{CreditsPerUsd: 1_000_000}}, &creditTopupWalletFake{}, nil)
+	variable := &PlanOption{StripePriceId: "credits_custom_usd", PlanTier: "credits", IsVariableAmount: true, VariableAmount: &shared.AmountRange{MinCents: 500, MaxCents: 50000, StepCents: 100, DefaultCents: 2500}}
+	metadata := func() map[string]interface{} {
+		return map[string]interface{}{"business_account_id": "acct:one", "livemode": false}
+	}
 
-	for _, plan := range []*PlanOption{
-		{StripePriceId: "price_subscription", PlanTier: "pro", AmountCents: 1000},
-		{StripePriceId: "price_variable", PlanTier: "credits", AmountCents: 1000, IsVariableAmount: true},
-		{StripePriceId: "price_25", PlanTier: "credits", AmountCents: 2500},
+	for name, tc := range map[string]struct {
+		plan  *PlanOption
+		cents int64
+	}{
+		"subscription plan":            {&PlanOption{StripePriceId: "price_subscription", PlanTier: "pro", AmountCents: 1000}, 1000},
+		"variable without range":       {&PlanOption{StripePriceId: "credits_unranged", PlanTier: "credits", IsVariableAmount: true}, 1000},
+		"variable without amount":      {variable, 0},
+		"variable below range":         {variable, 400},
+		"variable above range":         {variable, 50100},
+		"variable off a step":          {variable, 2550},
+		"fixed pack without price":     {&PlanOption{StripePriceId: "price_zero", PlanTier: "credits"}, 0},
+		"fixed pack at another amount": {&PlanOption{StripePriceId: "price_25", PlanTier: "credits", AmountCents: 2500}, 1000},
 	} {
-		if err := service.ApplyContext(context.Background(), "buyer@example.test", plan.AmountCents, plan, "evt_invalid", nil); err == nil {
-			t.Fatalf("Apply() error = nil for invalid plan %#v", plan)
+		if err := service.ApplyContext(context.Background(), "buyer@example.test", tc.cents, tc.plan, "evt_invalid", metadata()); err == nil {
+			t.Fatalf("%s: Apply() error = nil", name)
 		}
+	}
+}
+
+func TestCreditTopupServiceCreditsAVariableTopupAtThePaidAmount(t *testing.T) {
+	wallet := &creditTopupWalletFake{}
+	service := NewCreditTopupService(creditTopupPlansFake{bundle: &BundleProduct{CreditsPerUsd: 1_000_000}}, wallet, nil)
+	plan := &PlanOption{StripePriceId: "credits_custom_usd", PlanTier: "credits", IsVariableAmount: true, VariableAmount: &shared.AmountRange{MinCents: 500, MaxCents: 50000, StepCents: 100, DefaultCents: 2500}}
+	if err := service.ApplyContext(context.Background(), "buyer@example.test", 3700, plan, "evt_variable", map[string]interface{}{"business_account_id": "acct:one", "livemode": false}); err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+	if wallet.credits != 37_000_000 || wallet.metadata["price_id"] != "credits_custom_usd" {
+		t.Fatalf("wallet = %#v, want 37,000,000 credits for $37.00", wallet)
 	}
 }
 

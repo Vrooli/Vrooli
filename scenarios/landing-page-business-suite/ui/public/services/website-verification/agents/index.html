@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Verify website fixes with MCP and CI | Device Control</title>
+  <meta name="description" content="Install the Device Control client, run a private browser check, compare two releases and distinguish a website defect from missing evidence. Includes an MCP example.">
+  <link rel="alternate" type="application/json" href="../offer.json" title="Website verification contract">
+  <link rel="alternate" type="application/schema+json" href="input.schema.json" title="Verification input schema">
+  <link rel="stylesheet" href="../website.css">
+  <script type="module" src="../page.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap mast">
+  <a class="brand" href="../"><span aria-hidden="true"></span>Device Control</a>
+  <nav aria-label="Website verification"><a href="../#report">Report</a><a href="#repeat">CI</a><a href="../offer.json">Offer JSON</a></nav>
+</header>
+<main class="guide wrap" id="main">
+  <header>
+    <p class="kicker">Agent guide · Website verification</p>
+    <h1>Did the fix work on both screens?</h1>
+    <p class="intro">Give your agent one button to press, one result to look for and the previous check to compare. Keep the evidence even if the build fails.</p>
+    <p><a href="../#report">See a real 126 px overflow repair</a> or start with the private fixture below.</p>
+    <!-- offer:proposal --><p>Proposed price per report <strong>$1.00 USD</strong>. Public checkout is closed. A private owner run carries no service fee. A complete report counts as delivery even when a check fails. After the seller confirms the ledger receipt, you have 24 hours to retrieve the test report. Delete it sooner with your buyer key. Accounting receipts and your own downloads remain.</p><!-- /offer:proposal -->
+    <nav class="links" aria-label="Machine-readable files">
+      <a href="#quote">Check a seller price</a>
+      <a href="plugin.json">Plugin discovery</a>
+      <a href="input.schema.json">Input schema</a>
+      <a href="check.json" download="check.json">Save fixture input</a>
+    </nav>
+  </header>
+
+  <section id="install">
+    <h2>Connect the local client</h2>
+    <p>Use Linux x64 and a local Device Control installation with its Chromium worker running. The private owner socket has no service fee. The client by itself cannot run a browser.</p>
+    <p><strong>No public release has been signed.</strong> The <a href="plugin.json">plugin descriptor</a> identifies the skill and expected binary. It contains no executable or purchase link.</p>
+    <p>For an approved release, obtain the verifier, public key, key ID and expected SHA-256 independently from your release owner. Keep them outside the incoming directory. Use a fresh output path. A checksum from the download itself does not prove who built it.</p>
+    <p>Verify the detached signature on <code>release-manifest.json</code> and the exact Linux x64 archive before extraction. Stop if verification fails. A rehearsal signature cannot authorize a public installation.</p>
+    <pre><code id="install-code">set -eu
+"$TRUSTED_VERIFIER" --dir "$INCOMING" --public-key "$PUBLIC_KEY" \
+  --key-id "$KEY_ID" --sha256 "$EXPECTED_SHA256" --out "$ARCHIVE"
+mkdir verification-client
+tar -xzf "$ARCHIVE" -C verification-client
+cd verification-client
+sh verification/install.sh
+export PATH="${XDG_BIN_HOME:-$HOME/.local/bin}:$PATH"
+device-control-verification --ready</code></pre>
+    <button class="secondary" data-copy="install-code" hidden>Copy install commands</button>
+    <p>Run the following examples with that directory on your path. A local READY result exercises a real browser fixture. If it fails, check the owner socket and browser installation before testing a site.</p>
+    <details><summary>Building from a Vrooli checkout?</summary>
+      <p>From the repository root, use <code>make -C scenarios/device-control verification-package</code>. The client is in <code>scenarios/device-control/verification/bin</code>. Use the normal scenario owner to provision and start Device Control. The worker needs Chromium, Linux namespaces, Bubblewrap, prlimit and the packaged probes.</p>
+    </details>
+  </section>
+
+  <section id="mcp">
+    <h2>Ask an agent to run the check</h2>
+    <p>For the private owner, register the absolute installed path as a stdio MCP server without flags. Use <code>tools/list</code> to confirm the local tools, then send this <code>tools/call</code> payload.</p>
+    <pre><code id="call">{
+  "name": "website-verification",
+  "_meta": {"io.vrooli/idempotencyKey": "fixture-1"},
+  "arguments": {
+    "url": "fixture://healthy",
+    "profile": "standard",
+    "expect_text": "Ready",
+    "interaction": {
+      "click": "Show details",
+      "expect_text": "Details"
+    }
+  }
+}</code></pre>
+    <button class="secondary" data-copy="call" hidden>Copy MCP parameters</button>
+    <p>Keep the returned <code>id</code>. Call <code>website-verification-result</code> with the ID and <code>viewport</code> set to <code>desktop</code> or <code>mobile</code>. To recheck, call <code>website-verification-repeat</code> with a new key, <code>previous_id</code> and the unchanged arguments under <code>input</code>.</p>
+    <blockquote id="prompt">Use the local website-verification tool with fixture://healthy, standard profile and visible text “Ready”. Click “Show details” and expect “Details”. Check each screenshot. Repeat the same input with a fresh key against that ID. Name any regressions or incomplete checks. Stop on missing evidence and keep this run local.</blockquote>
+    <button class="secondary" data-copy="prompt" hidden>Copy agent prompt</button>
+  </section>
+
+  <section id="repeat">
+    <h2>Compare releases in CI</h2>
+    <p>Save <a download="check.json" href="check.json">check.json</a> in a fresh workspace on the worker host. Try both commands with the fixture first. For a real release, replace its URL and assertions <em>before</em> making a baseline. Keep the input identical after deploying your fix to that same page.</p>
+    <pre><code id="ci">device-control-verification --ci check.json \
+  --key release-1 --out before
+
+# Once your change is available at the same URL
+device-control-verification --ci check.json \
+  --key release-2 --out after --against before</code></pre>
+    <button class="secondary" data-copy="ci" hidden>Copy CI commands</button>
+    <p>Use a fresh key and output directory per run. Preserve the key on retries. Archive the entire private output directory even after a failed check. Supply that exact directory to the next run. Avoid public CI logs and artifacts.</p>
+    <dl>
+      <dt>Exit 0 · Passed</dt><dd>Review changed screenshots and any incomplete accessibility observations. A changed image alone does not fail CI.</dd>
+      <dt>Exit 1 · Site defect</dt><dd>Compare <code>report.json</code> with the JPEGs in <code>evidence/</code>. The next run writes <code>comparison.json</code> with fixes, regressions and suggested actions.</dd>
+      <dt>Exit 2 · Inconclusive</dt><dd>Check input, permissions, the worker and evidence integrity. Keep the last valid baseline. A blocked request or missing screenshot cannot prove a defect.</dd>
+    </dl>
+    <p>Inspect the <a href="../sample/before/report.json">failed report</a>, <a href="../sample/after/report.json">repair</a> and <a href="../sample/after/comparison.json">comparison</a> from the sample site. Its HTTPS address only resolves to that page in the isolated test harness.</p>
+    <p>Try reading a full delivery first. Download the <a download="juniper-before.zip" href="../sample/before/report.zip">original ZIP</a> and the <a download="juniper-after.zip" href="../sample/after/report.zip">repair ZIP</a>. Compare their SHA-256 hashes with <code>sample.downloads</code> in <a href="../offer.json">offer.json</a>. Each ZIP holds one report and two independently hashed JPEGs.</p>
+  </section>
+
+  <section id="scope">
+    <h2>Keep the scope small</h2>
+    <p>Use a public HTTPS origin you control, explicitly approved on the worker. Omit IP addresses, ports, credentials, query strings, fragments and personal data. Anonymous same-origin reads only. Skip login, forms and actions with side effects. Never pass buyer keys or secrets to the model.</p>
+    <p>Quick uses desktop Chromium at 1440 × 900. Standard adds 390 × 844 mobile emulation. Supply at most one exact button name and newly visible text per screen. Keep each assertion to 120 printable characters. The browser budget is 45 seconds for the job.</p>
+    <p>For a connected rehearsal, read <a href="../#service">the current test price and capacity</a> first. Set <code>DEVICE_CONTROL_VERIFICATION_SANDBOX_ORIGIN</code> to the numeric loopback HTTPS origin and <code>DEVICE_CONTROL_VERIFICATION_SANDBOX_CA</code> to its trusted public PEM path. These values come from the test operator. Use <code>device-control-verification --service --ready</code> or the <code>website-verification-quote</code> tool with no arguments.</p>
+    <p>The quote includes <code>amount_minor</code>, <code>currency</code> and the current <code>capacity</code>. Only <code>ready</code> permits an order. A zero host budget allows quote lookup alone. The archive’s <code>verification/INSTALL.md</code> explains how a host can cap a simulated order. Public purchases are closed.</p>
+  </section>
+
+  <section id="quote">
+    <p class="kicker">Read only · No wallet required</p>
+    <h2>What would one check cost?</h2>
+    <p>Already have an approved seller? Set <code>SELLER</code> to its HTTPS origin in your terminal. The installed client asks for the current price and open browser slots. The site you want to test stays private.</p>
+    <pre><code id="quote-code"><!-- offer:quote -->env -u DEVICE_CONTROL_VERIFICATION_ORDER_FILE \
+    -u DEVICE_CONTROL_VERIFICATION_SANDBOX_CA \
+    -u DEVICE_CONTROL_VERIFICATION_SANDBOX_ORIGIN \
+    device-control-verification --service --service-origin &quot;${SELLER:?Set the approved HTTPS seller origin}&quot; --ready<!-- /offer:quote --></code></pre>
+    <button class="secondary" data-copy="quote-code" hidden>Copy quote command</button>
+    <dl>
+      <dt>Check the price</dt>
+      <dd>Read <code>offer.amount_minor</code> in cents and verify <code>offer.currency</code> is USD. Compare the amount with your limit.</dd>
+      <dt>Check availability</dt>
+      <dd><code>READY</code> means a browser was free at that moment. <code>BUSY</code> and <code>UNAVAILABLE</code> return exit code 2. No slot is reserved.</dd>
+      <dt>Using an agent?</dt>
+      <dd>Start the client with the same clean environment and omit <code>--ready</code>. Call <code>website-verification-quote</code> with <code>{}</code>. This session can only request quotes.</dd>
+    </dl>
+    <p>A paid run needs a separate site grant and an approved, capped x402 purchase. Keep payment details with the wallet owner. This page has no public seller or wallet connection.</p>
+  </section>
+
+  <section id="hosted">
+    <h2>Authorize one hosted check</h2>
+    <p>The private owner and local fixtures need no extra file. A hosted HTTPS rehearsal also needs permission from the site administrator. The browser checkout stays limited to built-in fixtures.</p>
+    <p>With the host’s test budget configured, send the exact check to <code>website-verification-site-challenge</code>. Keep the same <code>io.vrooli/idempotencyKey</code> for the entire run. After reviewing the request, the authorized site owner can serve just the public <code>grant</code> object as JSON at the returned <code>path</code>. The grant expires in one hour.</p>
+    <p>Call <code>website-verification-preflight</code> with the identical request. A <code>ready</code> response means the worker saw the grant and had capacity at that moment. Neither step places an order. Start the check only with approval. Remove the grant when finished. A repeat needs a new grant and key.</p>
+    <p>Keep buyer proofs and session files private. For a test that spans multiple CI processes, follow the <code>--sandbox-session</code> instructions in the client’s <code>verification/INSTALL.md</code>. After a dropped response, repeat the CI step with the same session, key and input in a new output directory. The client checks for your existing delivery first, even when all browser slots are closed.</p>
+  </section>
+</main>
+<footer class="wrap"><span>Device Control · Website verification</span><nav aria-label="Technical resources"><a href="../">Try the example</a><a href="../offer.json">Offer JSON</a></nav></footer>
+</body>
+</html>

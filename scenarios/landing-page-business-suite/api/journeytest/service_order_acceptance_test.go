@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
 	"landing-page-business-suite-api/handlers/serviceorders"
 	"landing-page-business-suite-api/internal/commerce"
 )
@@ -31,7 +32,7 @@ func TestServiceOrderMarketScanAcceptsExactIssuedResultBeforeSameOrderRefund(t *
 	}
 	provider := &refundProviderWithLostReply{LocalTestServiceOrderProvider: commerce.NewLocalTestServiceOrderProvider()}
 	options := commerce.ServiceOrderSandboxOptions{
-		DB: db, Provider: provider, Verifier: verifier, Ledger: writer, PrivateMarketScanResult: true,
+		DB: db, Provider: provider, Bindings: []commerce.ServiceOrderBinding{commerce.CompanyMarketScanBinding(verifier, true)}, Ledger: writer,
 		LedgerTarget: commerce.ServiceOrderLedgerTarget{
 			FixtureID: fixture["fixture_id"], AdapterID: fixture["adapter"], BookID: fixture["book"],
 			RevenueAccountID: fixture["service_order_revenue"],
@@ -46,7 +47,7 @@ func TestServiceOrderMarketScanAcceptsExactIssuedResultBeforeSameOrderRefund(t *
 		_ = json.NewEncoder(w).Encode(map[string]any{"offer": offer})
 	}))
 	defer catalog.Close()
-	offers, err := commerce.NewOfferDeskServiceOrderSource(catalog.URL, catalog.Client())
+	offers, err := servicequote.NewClient(catalog.URL, catalog.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,6 +61,7 @@ func TestServiceOrderMarketScanAcceptsExactIssuedResultBeforeSameOrderRefund(t *
 	call := func(method, path, body, bearer string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		request := httptest.NewRequestWithContext(ctx, method, path, strings.NewReader(body))
+		request.Host = "127.0.0.1:8080"
 		request.RemoteAddr = "127.0.0.1:45678"
 		if bearer != "" {
 			request.Header.Set("Authorization", "Bearer "+bearer)

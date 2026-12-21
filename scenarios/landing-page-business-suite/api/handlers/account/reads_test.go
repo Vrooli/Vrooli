@@ -35,10 +35,10 @@ func TestGetMyCreditsPreservesDisplayConfiguration(t *testing.T) {
 
 func TestGetEntitlementsPreservesBillingCycleStart(t *testing.T) {
 	handler := NewHandler(fakeReader{entitlements: func(context.Context, string) (*Entitlements, error) {
-		return &Entitlements{Status: "active", BillingCycleStart: 12}, nil
+		return &Entitlements{Status: "active", BillingSources: []string{"google", "stripe"}, BillingCycleStart: 12}, nil
 	}}, testUser)
 	response, err := handler.GetEntitlements(context.Background(), connect.NewRequest(&lpbsv1.GetEntitlementsRequest{}))
-	if err != nil || response.Msg.GetBillingCycleStart() != 12 {
+	if err != nil || response.Msg.GetBillingCycleStart() != 12 || len(response.Msg.BillingSources) != 2 || response.Msg.BillingSources[0] != "google" || response.Msg.BillingSources[1] != "stripe" {
 		t.Fatalf("response=%#v err=%v", response, err)
 	}
 }

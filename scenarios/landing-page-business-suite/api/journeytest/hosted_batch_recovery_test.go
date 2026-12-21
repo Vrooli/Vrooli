@@ -253,7 +253,7 @@ func TestHostedBatchRecoveryWorkerProcess(t *testing.T) {
 	endpoint, err := url.Parse(dsn)
 	require.NoError(t, err)
 	require.Equal(t, "postgres", endpoint.Scheme)
-	require.Equal(t, "/journey", endpoint.Path)
+	require.Regexp(t, `^/journey_[1-9][0-9]*$`, endpoint.Path)
 	require.True(t, endpoint.Hostname() == "localhost" || net.ParseIP(endpoint.Hostname()).IsLoopback(),
 		"fixture database must use loopback")
 	require.True(t, strings.EqualFold(endpoint.User.Username(), "journey"), "fixture database user is required")

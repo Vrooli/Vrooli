@@ -2,9 +2,15 @@ package commerce
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
 	"database/sql"
+	"errors"
 	"fmt"
+	"github.com/vrooli/api-core/consumeridentity"
+	entitlementclient "github.com/vrooli/vrooli/packages/entitlementclient-go"
 	"testing"
+	"time"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
@@ -12,6 +18,10 @@ import (
 )
 
 type testPlanCatalog struct{}
+
+const accountHoldsFixture = `CREATE TABLE business_account_credit_reservations (
+ business_account_id TEXT NOT NULL, livemode BOOLEAN, reserved_amount INTEGER NOT NULL,
+ status TEXT NOT NULL, expires_at DATETIME NOT NULL)`
 
 func (testPlanCatalog) BundleKey() string { return "business_suite" }
 
@@ -40,6 +50,44 @@ func (c appScopedPlanCatalog) GetPlanByPriceID(priceID string) (*shared.PlanOpti
 		return nil, fmt.Errorf("plan %s not found", priceID)
 	}
 	return plan, nil
+}
+
+func TestHasCompletedSupporterContributionUsesCompletedReceiptOnly(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(`CREATE TABLE checkout_sessions (session_id TEXT, customer_email TEXT, customer_id TEXT, status TEXT, session_type TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct {
+		id, email, customer, status, kind string
+	}{
+		{"pending", "buyer@example.test", "", "pending", "supporter_contribution"},
+		{"topup", "buyer@example.test", "", "complete", "credits_topup"},
+		{"other", "other@example.test", "", "complete", "supporter_contribution"},
+	} {
+		if _, err := db.Exec(`INSERT INTO checkout_sessions VALUES (?, ?, ?, ?, ?)`, row.id, row.email, row.customer, row.status, row.kind); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := NewService(db, testPlanCatalog{}, Runtime{})
+	got, err := service.HasCompletedSupporterContribution(context.Background(), " BUYER@example.test ")
+	if err != nil || got {
+		t.Fatalf("uncompleted contribution = %v, %v; want false", got, err)
+	}
+	if _, err := db.Exec(`INSERT INTO checkout_sessions VALUES ('paid', 'buyer@example.test', '', 'complete', 'supporter_contribution')`); err != nil {
+		t.Fatal(err)
+	}
+	got, err = service.HasCompletedSupporterContribution(context.Background(), "BUYER@example.test")
+	if err != nil || !got {
+		t.Fatalf("completed contribution = %v, %v; want true", got, err)
+	}
+	empty, err := service.HasCompletedSupporterContribution(context.Background(), "  ")
+	if err != nil || empty {
+		t.Fatalf("empty identity = %v, %v; want false", empty, err)
+	}
 }
 
 func TestServiceNormalizesMissingIdentityWithoutPersistence(t *testing.T) {
@@ -71,9 +119,10 @@ func TestBusinessAccountEntitlementsDisplayOnlyAttributedFundingLots(t *testing.
 	db.SetMaxOpenConns(1)
 
 	for _, statement := range []string{
+		accountHoldsFixture,
 		`CREATE TABLE business_account_credit_wallets (business_account_id TEXT PRIMARY KEY, customer_email TEXT NOT NULL, balance_credits INTEGER NOT NULL, bonus_credits INTEGER NOT NULL DEFAULT 0, updated_at DATETIME)`,
 		`CREATE TABLE credit_funding_lots (id TEXT PRIMARY KEY, business_account_id TEXT NOT NULL, remaining INTEGER NOT NULL, status TEXT NOT NULL, settlement_state TEXT NOT NULL, livemode BOOLEAN, spendable_after DATETIME, expires_at DATETIME, created_at DATETIME NOT NULL)`,
-		`CREATE TABLE subscriptions (subscription_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at DATETIME, updated_at DATETIME, customer_email TEXT, customer_id TEXT, business_account_id TEXT, billing_cycle_start INTEGER)`,
+		`CREATE TABLE subscriptions (receipt_expires_ms INTEGER, subscription_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at DATETIME, updated_at DATETIME, customer_email TEXT, customer_id TEXT, business_account_id TEXT, billing_cycle_start INTEGER)`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatalf("create fixture table: %v", err)
@@ -86,7 +135,7 @@ func TestBusinessAccountEntitlementsDisplayOnlyAttributedFundingLots(t *testing.
 		t.Fatalf("insert historical wallet cache: %v", err)
 	}
 
-	service := NewService(db, testEntitlementPlanCatalog{}, Runtime{})
+	service := NewService(db, testEntitlementPlanCatalog{}, Runtime{LiveMode: true})
 	got, err := service.GetEntitlementsForBusinessAccountContext(context.Background(), email, accountID)
 	if err != nil {
 		t.Fatalf("get historical entitlements: %v", err)
@@ -105,6 +154,15 @@ func TestBusinessAccountEntitlementsDisplayOnlyAttributedFundingLots(t *testing.
 	if got.Credits.GetBalanceCredits() != 7 {
 		t.Fatalf("attributed funding balance = %d, want 7 exactly once", got.Credits.GetBalanceCredits())
 	}
+	if _, err := db.Exec(`INSERT INTO business_account_credit_reservations VALUES
+ (?,1,2,'pending','2099-01-01'), (?,0,4,'pending','2099-01-01'), (?,1,1,'pending','2000-01-01')`, accountID, accountID, accountID); err != nil {
+		t.Fatal(err)
+	}
+	got, err = service.GetEntitlementsForBusinessAccountContext(context.Background(), email, accountID)
+	if err != nil || got.Credits.GetBalanceCredits() != 5 {
+		t.Fatalf("expected 5 after active live hold: %v", err)
+	}
+
 }
 
 func TestBusinessAccountEntitlementsUnionScopedActivePlansForSignedLease(t *testing.T) {
@@ -115,9 +173,10 @@ func TestBusinessAccountEntitlementsUnionScopedActivePlansForSignedLease(t *test
 	t.Cleanup(func() { _ = db.Close() })
 	db.SetMaxOpenConns(1)
 	for _, statement := range []string{
+		accountHoldsFixture,
 		`CREATE TABLE business_account_credit_wallets (business_account_id TEXT PRIMARY KEY, customer_email TEXT NOT NULL, balance_credits INTEGER NOT NULL, bonus_credits INTEGER NOT NULL DEFAULT 0, updated_at DATETIME)`,
 		`CREATE TABLE credit_funding_lots (id TEXT PRIMARY KEY, business_account_id TEXT NOT NULL, remaining INTEGER NOT NULL, status TEXT NOT NULL, settlement_state TEXT NOT NULL, livemode BOOLEAN, spendable_after DATETIME, expires_at DATETIME, created_at DATETIME NOT NULL)`,
-		`CREATE TABLE subscriptions (subscription_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at DATETIME, updated_at DATETIME, customer_email TEXT, customer_id TEXT, business_account_id TEXT, billing_cycle_start INTEGER)`,
+		`CREATE TABLE subscriptions (receipt_expires_ms INTEGER, subscription_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at DATETIME, updated_at DATETIME, customer_email TEXT, customer_id TEXT, business_account_id TEXT, billing_cycle_start INTEGER)`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatalf("create fixture table: %v", err)
@@ -215,6 +274,40 @@ func TestBusinessAccountEntitlementsUnionScopedActivePlansForSignedLease(t *test
 	if err != nil || len(got.AppEntitlements) != 2 || got.AppEntitlements[1].AppKey != "web-console" {
 		t.Fatalf("recovered bundle grant was not restored: %#v, err=%v", got.AppEntitlements, err)
 	}
+	// The older mobile purchase expires before the primary web subscription.
+	// Offline clients must refresh the entire union at the earlier boundary.
+	deadline := time.Now().UTC().Add(10 * time.Minute).Truncate(time.Millisecond)
+	if _, err := db.Exec(`UPDATE subscriptions SET source='apple',receipt_expires_ms=? WHERE subscription_id='sub-audio'`, deadline.UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	mixed, err := service.GetEntitlementsForBusinessAccountContext(t.Context(), email, accountID)
+	if err != nil || !mixed.NotAfter.Equal(deadline) || fmt.Sprint(mixed.BillingSources) != "[apple stripe]" {
+		t.Fatalf("mixed lease deadline: %v %v", mixed, err)
+	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := consumeridentity.NewKeySet(consumeridentity.PublicKey{ID: "local", Key: &key.PublicKey})
+	token, err := entitlementclient.Sign(mixed.LeaseClaims(email), "local", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := entitlementclient.Verify(token, keys, deadline.Add(-time.Millisecond))
+	if err != nil || len(claims.AppEntitlements) != 2 || !containsString(claims.AppEntitlements[0].Features, "audio:export") {
+		t.Fatalf("missing live app grant: %v", err)
+	}
+	if _, err := entitlementclient.Verify(token, keys, deadline); !errors.Is(err, entitlementclient.ErrLeaseExpired) {
+		t.Fatalf("accepted expired grant: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE subscriptions SET receipt_expires_ms=1 WHERE subscription_id='sub-audio'`); err != nil {
+		t.Fatal(err)
+	}
+	refreshed, err := service.GetEntitlementsForBusinessAccountContext(t.Context(), email, accountID)
+	if err != nil || fmt.Sprint(refreshed.BillingSources) != "[stripe]" || len(refreshed.AppEntitlements) != 2 || containsString(refreshed.AppEntitlements[0].Features, "audio:export") || !containsString(refreshed.AppEntitlements[1].Features, "web:admin") {
+		t.Fatalf("expiry affected wrong scope: %v %v", refreshed, err)
+	}
+
 }
 
 func TestBusinessAccountEntitlementsRejectMixedScopedAndUnscopedPlans(t *testing.T) {
@@ -224,7 +317,7 @@ func TestBusinessAccountEntitlementsRejectMixedScopedAndUnscopedPlans(t *testing
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(`CREATE TABLE subscriptions (subscription_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at DATETIME, updated_at DATETIME, customer_email TEXT, customer_id TEXT, business_account_id TEXT, billing_cycle_start INTEGER)`); err != nil {
+	if _, err := db.Exec(`CREATE TABLE subscriptions (receipt_expires_ms INTEGER, subscription_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at DATETIME, updated_at DATETIME, customer_email TEXT, customer_id TEXT, business_account_id TEXT, billing_cycle_start INTEGER)`); err != nil {
 		t.Fatal(err)
 	}
 	const email, accountID = "buyer@example.test", "acct-mixed"
@@ -238,7 +331,11 @@ func TestBusinessAccountEntitlementsRejectMixedScopedAndUnscopedPlans(t *testing
 		"price_legacy": {StripePriceId: "price_legacy", PlanTier: "pro", Metadata: map[string]*commonv1.JsonValue{"features": toJsonValue([]any{"legacy:feature"})}},
 	}}
 	service := NewService(db, catalog, Runtime{})
-	if _, _, err := service.deriveAppEntitlements(context.Background(), email, accountID); err == nil {
+	snapshot, err := service.subscriptions(t.Context(), email, accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := service.deriveAppEntitlements(context.Background(), snapshot.active); err == nil {
 		t.Fatal("mixed scoped and unscoped active plans produced a partial grant")
 	}
 }
@@ -250,7 +347,7 @@ func TestBusinessAccountEntitlementsKeepSameAppScopesSeparateByBundle(t *testing
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(`CREATE TABLE subscriptions (subscription_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at DATETIME, updated_at DATETIME, customer_email TEXT, customer_id TEXT, business_account_id TEXT, billing_cycle_start INTEGER)`); err != nil {
+	if _, err := db.Exec(`CREATE TABLE subscriptions (receipt_expires_ms INTEGER, subscription_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at DATETIME, updated_at DATETIME, customer_email TEXT, customer_id TEXT, business_account_id TEXT, billing_cycle_start INTEGER)`); err != nil {
 		t.Fatal(err)
 	}
 	const email, accountID = "buyer@example.test", "acct-multi-bundle"
@@ -267,7 +364,11 @@ func TestBusinessAccountEntitlementsKeepSameAppScopesSeparateByBundle(t *testing
 		"price_suite": {StripePriceId: "price_suite", PlanTier: "pro", Metadata: appEntitlementsMetadata(map[string]any{"audio-tools": map[string]any{"features": []any{"audio:bundle"}}})},
 	}}
 	service := NewService(db, catalog, Runtime{})
-	grants, scoped, err := service.deriveAppEntitlements(context.Background(), email, accountID)
+	snapshot, err := service.subscriptions(t.Context(), email, accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants, scoped, err := service.deriveAppEntitlements(context.Background(), snapshot.active)
 	if err != nil || !scoped {
 		t.Fatalf("derive multi-bundle entitlements scoped=%v err=%v", scoped, err)
 	}

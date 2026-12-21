@@ -181,6 +181,7 @@ export async function apiCall<T>(endpoint: string, options: ApiCallOptions = {})
       );
     }
 
+    if (res.status === 204) return undefined as T;
     if (typeof (res as { json?: () => Promise<unknown> }).json === 'function') {
       return await res.json() as T;
     }

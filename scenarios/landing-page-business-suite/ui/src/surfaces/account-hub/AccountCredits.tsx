@@ -4,7 +4,7 @@ import { useUserAuth } from '../../app/providers/useUserAuth';
 import { apiGet } from '../../shared/api/common';
 import { getPlans } from '../../shared/api/landing';
 import { createCreditsCheckoutSession } from '../../shared/api/billing';
-import type { PricingOverview } from '../../shared/api/types';
+import type { PlanOption, PricingOverview } from '../../shared/api/types';
 import { SiteShell } from '../public-landing/site/SiteShell';
 import { Select } from '@vrooli/react-component-library/Select/1';
 import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
@@ -50,6 +50,24 @@ function CreditActivity({ account, pricing }: { account: string; pricing: Pricin
   </>;
 }
 
+/** The customer's chosen top-up, kept within the plan's range and on a step. */
+function ChosenTopup({ plan, pricing, disabled, onBuy }: { plan: PlanOption; pricing: PricingOverview; disabled: boolean; onBuy: (cents: number) => void }) {
+  const range = plan.variable_amount;
+  const [dollars, setDollars] = useState(range ? String(range.default_cents / 100) : '');
+  if (!range) return null;
+  const cents = Math.round(Number(dollars) * 100);
+  const valid = dollars.trim() !== '' && Number.isSafeInteger(cents) && cents >= range.min_cents && cents <= range.max_cents && (cents - range.min_cents) % range.step_cents === 0;
+  const money = (value: number) => new Intl.NumberFormat(undefined, { style: 'currency', currency: plan.currency }).format(value / 100);
+  const credits = (cents / 100) * pricing.bundle.credits_per_usd * pricing.bundle.display_credits_multiplier;
+  const id = `topup-${plan.stripe_price_id}`;
+  return <div className="credits-chosen-topup">
+    <label htmlFor={id}>{plan.plan_name}</label>
+    <input id={id} type="number" inputMode="decimal" min={range.min_cents / 100} max={range.max_cents / 100} step={range.step_cents / 100} value={dollars} disabled={disabled} aria-describedby={`${id}-hint`} onChange={event => { setDollars(event.target.value); }} />
+    <button className="button button-primary" type="button" disabled={disabled || !valid} onClick={() => { onBuy(cents); }}>Buy {valid ? money(cents) : 'credits'}</button>
+    <p id={`${id}-hint`} className="account-fine">{valid ? `${credits.toLocaleString(undefined, { maximumFractionDigits: 3 })} ${pricing.bundle.display_credits_label}` : `Choose ${money(range.min_cents)} to ${money(range.max_cents)} in steps of ${money(range.step_cents)}.`}</p>
+  </div>;
+}
+
 export default function AccountCredits() {
   const auth = useUserAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -64,13 +82,13 @@ export default function AccountCredits() {
 
   if (!auth.isSessionLoading && !auth.isAuthenticated) return <Navigate to="/auth/login?next=%2Faccount%2Fcredits" replace />;
 
-  const buy = async (price: string) => {
+  const buy = async (price: string, amountCents?: number) => {
     if (state.kind !== 'ready' || state.checkout) return;
     const account = state.catalog.accounts.find(item => item.id === state.account);
     if (!account) return;
     setState({ ...state, checkout: true, message: undefined });
     try {
-      const session = await createCreditsCheckoutSession({ price_id: price, customer_email: account.billing_email, business_account_id: account.id, success_url: `${window.location.origin}/account/credits?checkout=complete`, cancel_url: `${window.location.origin}/account/credits?checkout=cancelled` });
+      const session = await createCreditsCheckoutSession({ price_id: price, amount_cents: amountCents, customer_email: account.billing_email, business_account_id: account.id, success_url: `${window.location.origin}/account/credits?checkout=complete`, cancel_url: `${window.location.origin}/account/credits?checkout=cancelled` });
       window.location.assign(session.url);
     } catch {
       setState({ ...state, checkout: false, message: 'Checkout could not be opened. Your credits have not changed. Please try again.' });
@@ -86,7 +104,8 @@ export default function AccountCredits() {
       {state.message && <p role="alert" className="account-hub-status">{state.message}</p>}
       {state.account && <CreditActivity key={state.account} account={state.account} pricing={state.catalog.pricing} />}
       <section className="account-card" aria-labelledby="add-credits-title"><h2 id="add-credits-title">Add credits</h2><p className="account-fine">Choose a top-up. Payment is completed securely with Stripe; credits arrive when payment is confirmed.</p>
-        <div className="account-card-actions">{state.catalog.pricing.credit_topups?.filter(plan => plan.display_enabled).map(plan => <button className="button button-primary" key={plan.stripe_price_id} type="button" disabled={state.checkout || !state.account} onClick={() => { void buy(plan.stripe_price_id); }}>{plan.plan_name} · {new Intl.NumberFormat(undefined, { style: 'currency', currency: plan.currency }).format(plan.amount_cents / 100)}</button>)}</div>
+        {state.catalog.pricing.credit_topups?.filter(plan => plan.display_enabled && plan.is_variable_amount).map(plan => <ChosenTopup key={plan.stripe_price_id} plan={plan} pricing={state.catalog.pricing} disabled={state.checkout || !state.account} onBuy={cents => { void buy(plan.stripe_price_id, cents); }} />)}
+        <div className="account-card-actions">{state.catalog.pricing.credit_topups?.filter(plan => plan.display_enabled && !plan.is_variable_amount).map(plan => <button className="button button-primary" key={plan.stripe_price_id} type="button" disabled={state.checkout || !state.account} onClick={() => { void buy(plan.stripe_price_id); }}>{plan.plan_name} · {new Intl.NumberFormat(undefined, { style: 'currency', currency: plan.currency }).format(plan.amount_cents / 100)}</button>)}</div>
       </section>
     </>}
   </SiteShell>;

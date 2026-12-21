@@ -33,7 +33,7 @@ func TestRegisterReceiptRejectsReplayBeforeRefreshingEntitlements(t *testing.T) 
 	validators := ReceiptValidators{
 		"apple": AppleReceiptValidator{Verify: func(context.Context, Receipt) (NormalizedSubscription, error) {
 			return NormalizedSubscription{
-				SubscriptionID: "sub-1", ExternalSubscription: "tx-1", UserIdentity: "buyer@example.com",
+				ExpiresAt: time.Now().Add(time.Hour), SubscriptionID: "sub-1", ExternalSubscription: "tx-1", UserIdentity: "buyer@example.com",
 				Status: "active", PlanTier: "pro", PriceID: "pro-monthly", BundleKey: "business_suite",
 			}, nil
 		}},
@@ -59,7 +59,7 @@ func TestRegisterReceiptRequiresResolvedBusinessAccount(t *testing.T) {
 
 func TestReceiptValidatorsNormalizeEveryPurchaseRailToOneShape(t *testing.T) {
 	canonical := NormalizedSubscription{
-		SubscriptionID: "sub-canonical", ExternalSubscription: "external-canonical",
+		ExpiresAt: time.Now().Add(time.Hour).Truncate(time.Millisecond), SubscriptionID: "sub-canonical", ExternalSubscription: "external-canonical",
 		UserIdentity: "buyer@example.com", Status: "active", PlanTier: "pro",
 		PriceID: "price-pro", BundleKey: "business_suite",
 	}
@@ -105,7 +105,7 @@ func (equivalentReceiptPlanCatalog) GetPlanByPriceID(string) (*shared.PlanOption
 
 func TestReceiptSourcesProduceEquivalentEntitlementPayloads(t *testing.T) {
 	canonical := NormalizedSubscription{
-		SubscriptionID: "sub-canonical", ExternalSubscription: "external-canonical",
+		ExpiresAt: time.Now().Add(time.Hour).Truncate(time.Millisecond), SubscriptionID: "sub-canonical", ExternalSubscription: "external-canonical",
 		UserIdentity: "buyer@example.com", Status: "active", PlanTier: "pro",
 		PriceID: "price-pro", BundleKey: "business_suite",
 	}
@@ -117,7 +117,9 @@ func TestReceiptSourcesProduceEquivalentEntitlementPayloads(t *testing.T) {
 		}
 		defer db.Close()
 		for _, statement := range []string{
-			`CREATE TABLE subscriptions (subscription_id TEXT, customer_email TEXT, customer_id TEXT, business_account_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at TIMESTAMP, updated_at TIMESTAMP, billing_cycle_start INTEGER, created_at TIMESTAMP)`,
+			`CREATE TABLE subscriptions (receipt_expires_ms INTEGER, subscription_id TEXT UNIQUE, customer_email TEXT, customer_id TEXT, business_account_id TEXT, status TEXT, source TEXT, external_subscription_id TEXT, plan_tier TEXT, price_id TEXT, bundle_key TEXT, canceled_at TIMESTAMP, updated_at TIMESTAMP, billing_cycle_start INTEGER, created_at TIMESTAMP)`,
+			`CREATE UNIQUE INDEX receipt_key ON subscriptions(source,external_subscription_id) WHERE external_subscription_id IS NOT NULL`,
+			accountHoldsFixture,
 			`CREATE TABLE business_account_credit_wallets (business_account_id TEXT PRIMARY KEY, customer_email TEXT NOT NULL, balance_credits INTEGER NOT NULL DEFAULT 0, bonus_credits INTEGER NOT NULL DEFAULT 0, updated_at DATETIME)`,
 			`CREATE TABLE credit_funding_lots (id TEXT PRIMARY KEY, business_account_id TEXT NOT NULL, source_kind TEXT, provider TEXT, provider_ref TEXT, livemode BOOLEAN, settlement_state TEXT NOT NULL, spendable_after DATETIME, reversal_window_ends DATETIME, granted INTEGER, remaining INTEGER NOT NULL, expires_at DATETIME, status TEXT NOT NULL, created_at DATETIME)`,
 		} {
@@ -126,7 +128,7 @@ func TestReceiptSourcesProduceEquivalentEntitlementPayloads(t *testing.T) {
 			}
 		}
 
-		service := NewService(db, equivalentReceiptPlanCatalog{}, Runtime{LeaseTTL: time.Hour})
+		service := NewService(db, equivalentReceiptPlanCatalog{}, Runtime{LeaseTTL: 7 * 24 * time.Hour})
 		validators := ReceiptValidators{source: VerifiedReceiptFunc(func(context.Context, Receipt) (NormalizedSubscription, error) {
 			return canonical, nil
 		})}
@@ -144,6 +146,22 @@ func TestReceiptSourcesProduceEquivalentEntitlementPayloads(t *testing.T) {
 		if storedAccount != "account-1" {
 			t.Fatalf("%s receipt account = %q, want selected account", source, storedAccount)
 		}
+		if source != "stripe" {
+			if !got.NotAfter.Equal(canonical.ExpiresAt) {
+				t.Fatalf("lease beyond store period: %v", got.NotAfter)
+			}
+			if _, err := db.Exec("UPDATE subscriptions SET receipt_expires_ms=1"); err != nil {
+				t.Fatal(err)
+			}
+			expired, err := service.GetEntitlementsForBusinessAccountContext(context.Background(), canonical.UserIdentity, "account-1")
+			if err != nil || expired.Status == "active" || expired.PlanTier == "pro" {
+				t.Fatalf("expired receipt still granted access: %v %v", expired, err)
+			}
+		}
+		if len(got.BillingSources) != 1 || got.BillingSources[0] != source {
+			t.Fatalf("wrong billing origin: %v", got.BillingSources)
+		}
+		got.BillingSources = nil // Compare access independently of management origin.
 		got.NotAfter = time.Time{}
 		got.Subscription = nil
 		if got.Credits != nil {

@@ -154,27 +154,6 @@ func insertBundlePrice(
 	metadata map[string]interface{},
 ) {
 	t.Helper()
-
-	globalTestPlanStoreMu.Lock()
-	defer globalTestPlanStoreMu.Unlock()
-
-	if globalTestPlanStore == nil {
-		t.Fatal("must call upsertTestBundleProduct before insertBundlePrice")
-	}
-
-	// Read current file
-	// #nosec G304 -- test setup creates globalTestPlansPath in t.TempDir.
-	data, err := os.ReadFile(globalTestPlansPath)
-	if err != nil {
-		t.Fatalf("failed to read plans file: %v", err)
-	}
-
-	var fileData plansFileFormat
-	if err := json.Unmarshal(data, &fileData); err != nil {
-		t.Fatalf("failed to parse plans file: %v", err)
-	}
-
-	// Add the new plan
 	plan := planFileFormat{
 		StripePriceID:          priceID,
 		PlanName:               planName,
@@ -201,6 +180,41 @@ func insertBundlePrice(
 			cents := int64(introAmountCents)
 			plan.IntroAmountCents = &cents
 		}
+	}
+
+	appendTestPlan(t, plan)
+}
+
+// insertVariableCreditTopup adds a server-priced credit top-up to the test catalog.
+func insertVariableCreditTopup(t *testing.T, key string, bounds amountRangeFileFormat) {
+	t.Helper()
+	appendTestPlan(t, planFileFormat{
+		StripePriceID: key, PlanName: "Choose your credits", PlanTier: "credits", BillingInterval: "one_time",
+		Currency: "usd", DisplayWeight: 23, DisplayEnabled: true, PlanRank: 5, Kind: sessionTypeCreditsTopup,
+		IsVariableAmount: true, VariableAmount: &bounds,
+	})
+}
+
+// appendTestPlan writes one plan into the test catalog file and reloads the store.
+func appendTestPlan(t *testing.T, plan planFileFormat) {
+	t.Helper()
+
+	globalTestPlanStoreMu.Lock()
+	defer globalTestPlanStoreMu.Unlock()
+
+	if globalTestPlanStore == nil {
+		t.Fatal("must call upsertTestBundleProduct before adding catalog plans")
+	}
+
+	// #nosec G304 -- test setup creates globalTestPlansPath in t.TempDir.
+	data, err := os.ReadFile(globalTestPlansPath)
+	if err != nil {
+		t.Fatalf("failed to read plans file: %v", err)
+	}
+
+	var fileData plansFileFormat
+	if err := json.Unmarshal(data, &fileData); err != nil {
+		t.Fatalf("failed to parse plans file: %v", err)
 	}
 
 	fileData.Plans = append(fileData.Plans, plan)

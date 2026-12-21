@@ -16,9 +16,10 @@ function hasSessionHint(): boolean {
 const SUPERSEDED = Symbol('superseded');
 
 export function UserAuthProvider({ children }: { children: ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<UserAuthUser | null>(null);
-  const [isSessionLoading, setIsSessionLoading] = useState(hasSessionHint);
+  const [session, setSession] = useState<UserAuthUser | 'checking' | 'unavailable' | null>(
+    () => hasSessionHint() ? 'checking' : null,
+  );
+  const user = typeof session === 'string' ? null : session;
   // Every session read and every sign-out takes a new generation. A read only
   // writes state while it is still the latest generation, so a late response
   // can never restore an account after sign-out or overwrite a newer read.
@@ -28,33 +29,31 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   const clearLocalSession = useCallback(() => {
     generation.current += 1;
     authenticatedRef.current = false;
-    setIsAuthenticated(false);
-    setUser(null);
-    setIsSessionLoading(false);
+    setSession(null);
   }, []);
 
   const checkSession = useCallback(async (): Promise<UserAuthUser | null | typeof SUPERSEDED> => {
     const read = ++generation.current;
     const current = () => read === generation.current;
-    setIsSessionLoading(true);
+    setSession('checking');
     let resolved: UserAuthUser | null = null;
+    let unavailable = false;
     try {
-      resolved = (await getUserMe()).user;
-    } catch (err) {
-      if (isApiError(err, 'unauthorized')) {
-        try {
-          await refreshSessionOnce();
-          resolved = (await getUserMe()).user;
-        } catch {
-          // Refresh failed; the session is not authorized.
-        }
+      try {
+        resolved = (await getUserMe()).user;
+      } catch (err) {
+        if (!current()) return SUPERSEDED;
+        if (!isApiError(err, 'unauthorized')) throw err;
+        await refreshSessionOnce();
+        if (!current()) return SUPERSEDED;
+        resolved = (await getUserMe()).user;
       }
+    } catch (err) {
+      unavailable = !isApiError(err, 'unauthorized') && !isApiError(err, 'forbidden');
     }
     if (!current()) return SUPERSEDED;
     authenticatedRef.current = resolved !== null;
-    setIsAuthenticated(resolved !== null);
-    setUser(resolved);
-    setIsSessionLoading(false);
+    setSession(unavailable ? 'unavailable' : resolved);
     return resolved;
   }, []);
 
@@ -124,8 +123,9 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   return (
     <UserAuthContext.Provider
       value={{
-        isAuthenticated,
-        isSessionLoading,
+        isAuthenticated: user !== null,
+        isSessionLoading: session === 'checking',
+        sessionError: session === 'unavailable' ? 'unavailable' : undefined,
         user,
         logout,
         refreshSession,

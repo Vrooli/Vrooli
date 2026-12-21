@@ -17,7 +17,7 @@ export function createLandingServer({ uiPort, apiPort, distDir = './dist', fetch
       // bypasses send-interception and previously skipped root-page SEO entirely.
       app.use(createPresentationDocuments({
         apiBase: `http://127.0.0.1:${apiPort}`, fetchImplementation,
-        readIndex: () => readFile(indexPath, 'utf8'),
+        readIndex: (file) => readFile(file ? resolve(distDir, file) : indexPath, 'utf8'),
       }));
     },
   });

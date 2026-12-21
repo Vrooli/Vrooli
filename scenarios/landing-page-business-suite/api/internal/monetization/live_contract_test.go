@@ -17,21 +17,13 @@ func TestLiveMonetizationManifestConforms(t *testing.T) {
 		t.Fatalf("resolve monetization test workspace: %v", err)
 	}
 	root := filepath.Clean(filepath.Join(workingDir, "../../../../../"))
-	for _, scenario := range []string{"landing-page-business-suite"} {
+	for _, scenario := range []string{"landing-page-business-suite", "device-control", "web-console"} {
 		findings := scan(filepath.Join(root, "scenarios", scenario))
 		for _, finding := range findings {
 			t.Errorf("%s live conformance finding %s at %s: %s", scenario, finding.Code, finding.Location, finding.Message)
 		}
 	}
-	if findings := scan(filepath.Join(root, "scenarios", "browser-automation-studio")); len(findings) != 0 {
-		t.Errorf("browser-automation-studio should have no paid-surface findings: %v", findings)
-	}
-	for _, scenario := range []string{"web-console"} {
-		findings := scan(filepath.Join(root, "scenarios", scenario))
-		if len(findings) != 0 {
-			t.Errorf("%s has unexpected paid-surface findings: %v", scenario, findings)
-		}
-	}
+
 }
 
 func TestLiveFindingsReconcileFixtureDatabase(t *testing.T) {

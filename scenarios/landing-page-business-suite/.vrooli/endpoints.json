@@ -211,6 +211,14 @@
       "category": "admin"
     },
     {
+      "id": "post-api-v1-admin-download-components-register",
+      "path": "/api/v1/admin/download-components/register",
+      "method": "POST",
+      "summary": "POST /api/v1/admin/download-components/register",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "admin"
+    },
+    {
       "id": "get-api-v1-admin-download-storage",
       "path": "/api/v1/admin/download-storage",
       "method": "GET",
@@ -643,6 +651,14 @@
       "category": "auth"
     },
     {
+      "id": "post-api-v1-auth-hosted-consent",
+      "path": "/api/v1/auth/hosted/consent",
+      "method": "POST",
+      "summary": "POST /api/v1/auth/hosted/consent",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "auth"
+    },
+    {
       "id": "post-api-v1-auth-logout",
       "path": "/api/v1/auth/logout",
       "method": "POST",
@@ -863,6 +879,14 @@
       "path": "/api/v1/usage/reservations/{reservationID}/finalize",
       "method": "POST",
       "summary": "POST /api/v1/usage/reservations/{reservationID}/finalize",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "usage"
+    },
+    {
+      "id": "post-api-v1-usage-reservations-reservationid-refresh",
+      "path": "/api/v1/usage/reservations/{reservationID}/refresh",
+      "method": "POST",
+      "summary": "POST /api/v1/usage/reservations/{reservationID}/refresh",
       "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
       "category": "usage"
     },

@@ -443,6 +443,26 @@
           "completion": "optional"
         },
         {
+          "path": "reference/COMPUTE_QUOTA.md",
+          "title": "Compute-minute reservations",
+          "description": "Account-scoped compute admission, refresh, final usage and recovery after a lost reply",
+          "audience": ["developers", "agents"],
+          "docType": "reference-compute-quota",
+          "maturity": "active",
+          "requiredBy": ["validated"],
+          "completion": "optional"
+        },
+        {
+          "path": "reference/WEBSITE_VERIFICATION.md",
+          "title": "Website verification orders",
+          "description": "Rehearse a private website report, recover a lost payment response and verify the delivered bytes",
+          "audience": ["developers", "agents"],
+          "docType": "reference-website-verification",
+          "maturity": "active",
+          "requiredBy": ["validated"],
+          "completion": "optional"
+        },
+        {
           "path": "reference/ACCOUNT_CREDIT_LIFECYCLE.md",
           "title": "Account Credit Lifecycle",
           "description": "Authenticated app-scoped account-credit reservation, dispatch, settlement, release, and recovery API",

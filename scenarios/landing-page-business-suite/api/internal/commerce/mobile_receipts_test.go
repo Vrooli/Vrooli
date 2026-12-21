@@ -2,6 +2,8 @@ package commerce
 
 import (
 	"context"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -23,56 +25,68 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestGooglePlayDeveloperValidatorUsesServerVerificationAndBindsAccount(t *testing.T) {
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if r.Method != http.MethodGet || !strings.Contains(r.URL.Path, "/purchases/subscriptions/pro/tokens/purchase-token") {
-			t.Fatalf("unexpected Play lookup: %s %s", r.Method, r.URL)
-		}
-		if r.Header.Get("Authorization") != "Bearer server-oauth-token" {
-			t.Fatalf("missing server authorization")
-		}
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Body:       io.NopCloser(strings.NewReader(`{"purchaseState":0,"orderId":"GPA.order","productId":"pro","purchaseToken":"purchase-token","obfuscatedExternalAccountId":"account-token","expiryTimeMillis":"4102444800000"}`)),
-			Header:     make(http.Header),
-		}, nil
-	})}
-	validator := GooglePlayDeveloperValidator{
-		PackageName: "com.vrooli.app",
-		ProductID:   "pro",
-		OAuthToken: func(context.Context) (string, error) {
-			return "server-oauth-token", nil
-		},
-		ResolveIdentity: func(context.Context, string) (string, error) {
-			return "buyer@example.com", nil
-		},
-		Client: client,
-		Now:    func() time.Time { return time.Unix(1700000000, 0) },
-	}
+func storePlan() *PlanOption {
+	return &PlanOption{PlanTier: "studio", StripePriceId: "price_year", Metadata: map[string]*commonv1.JsonValue{
+		"apple_product_id":         newStringJsonValue("pro"),
+		"google_play_product_id":   newStringJsonValue("studio"),
+		"google_play_base_plan_id": newStringJsonValue("annual"),
+		"google_play_offer_id":     newStringJsonValue("intro"),
+	}}
+}
 
-	got, err := validator.Validate(context.Background(), Receipt{Source: "google", Token: "purchase-token", UserIdentity: "buyer@example.com"})
-	if err != nil {
+func fixtureOffer(key StoreProduct) (StoreOffer, error) {
+	return matchStoreOffer(&PricingOverview{Bundle: &BundleProduct{BundleKey: "suite", Environment: "production"}, Yearly: []*PlanOption{storePlan()}}, "suite", key)
+}
+
+func TestStoreOfferSeparatesSandbox(t *testing.T) {
+	catalog := &PricingOverview{Bundle: &BundleProduct{BundleKey: "suite", Environment: "test"}, Monthly: []*PlanOption{storePlan()}}
+	key := StoreProduct{Store: "apple", ProductID: "pro", Sandbox: true}
+	if _, err := matchStoreOffer(catalog, "suite", key); err != nil {
 		t.Fatal(err)
 	}
-	if got.ExternalSubscription != "purchase-token" || got.PlanTier != "pro" {
-		t.Fatalf("normalized purchase = %+v", got)
+	key.Sandbox = false
+	if _, err := matchStoreOffer(catalog, "suite", key); !errors.Is(err, ErrReceiptInvalid) {
+		t.Fatal("accepted production purchase in test")
 	}
 }
 
-func TestGooglePlayDeveloperValidatorRejectsUnboundPurchase(t *testing.T) {
-	validator := GooglePlayDeveloperValidator{
-		PackageName: "com.vrooli.app",
-		ProductID:   "pro",
-		OAuthToken:  func(context.Context) (string, error) { return "token", nil },
-		ResolveIdentity: func(context.Context, string) (string, error) {
-			return "different@example.com", nil
-		},
-		Client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"purchaseState":0,"orderId":"GPA.order","productId":"pro","purchaseToken":"purchase-token","obfuscatedExternalAccountId":"account-token","expiryTimeMillis":"4102444800000"}`)), Header: make(http.Header)}, nil
-		})},
+func TestStoreOfferRejectsAmbiguousMapping(t *testing.T) {
+	catalog := &PricingOverview{Bundle: &BundleProduct{BundleKey: "suite", Environment: "production"}, Monthly: []*PlanOption{storePlan()}, Yearly: []*PlanOption{storePlan()}}
+	if _, err := matchStoreOffer(catalog, "suite", StoreProduct{Store: "apple", ProductID: "pro"}); !errors.Is(err, ErrReceiptInvalid) {
+		t.Fatal("accepted duplicate product")
 	}
-	if _, err := validator.Validate(context.Background(), Receipt{Source: "google", Token: "purchase-token", UserIdentity: "buyer@example.com"}); !errors.Is(err, ErrReceiptBound) {
-		t.Fatalf("unbound purchase error = %v, want ErrReceiptBound", err)
+}
+
+func TestGooglePlayDeveloperValidatorUsesServerVerificationAndBindsAccount(t *testing.T) {
+	const active = `{"subscriptionState":"SUBSCRIPTION_STATE_ACTIVE","acknowledgementState":"ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED","externalAccountIdentifiers":{"obfuscatedExternalAccountId":"account-token"},"lineItems":[{"productId":"studio","offerDetails":{"basePlanId":"annual","offerId":"intro"},"latestSuccessfulOrderId":"GPA.order","expiryTime":"2030-01-01T00:00:00Z"}]}`
+	body := active
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method != "GET" || r.URL.String() != "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.vrooli.app/purchases/subscriptionsv2/tokens/purchase-token" || r.Header.Get("Authorization") != "Bearer server-token" {
+			t.Fatal("wrong Play lookup")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})}
+	v := GooglePlayDeveloperValidator{PackageName: "com.vrooli.app", Offer: fixtureOffer, Client: client, Now: func() time.Time { return time.Unix(1700000000, 0) }, OAuthToken: func(context.Context) (string, error) { return "server-token", nil }, ResolveIdentity: func(_ context.Context, id string) (string, error) {
+		if id != "account-token" {
+			return "", ErrReceiptBound
+		}
+		return "buyer@example.invalid", nil
+	}}
+	receipt := Receipt{Source: "google", Token: "purchase-token", UserIdentity: "buyer@example.invalid"}
+	got, err := v.Validate(t.Context(), receipt)
+	if err != nil || got.PriceID != "price_year" || got.PlanTier != "studio" || got.BundleKey != "suite" || got.ExpiresAt.Year() != 2030 || got.SubscriptionID != "GPA.order" || !strings.HasPrefix(got.ExternalSubscription, "play:") {
+		t.Fatalf("unexpected normalization: %v %v", got, err)
+	}
+	for _, change := range [][2]string{{"STATE_ACTIVE", "STATE_PENDING"}, {"STATE_ACKNOWLEDGED", "STATE_PENDING"}, {"annual", "monthly"}, {"intro", "other"}, {"studio", "other"}, {"2030", "2020"}, {"expiryTime", "missing"}, {`"lineItems":`, `"testPurchase":{},"lineItems":`}, {`"lineItems":`, `"linkedPurchaseToken":"old","lineItems":`}, {`"lineItems":[`, `"lineItems":[{},`}} {
+		body = strings.Replace(active, change[0], change[1], 1)
+		if _, err := v.Validate(t.Context(), receipt); !errors.Is(err, ErrReceiptInvalid) {
+			t.Errorf("accepted %v: %v", change, err)
+		}
+	}
+	body = active
+	receipt.UserIdentity = "stranger@example.invalid"
+	if _, err := v.Validate(t.Context(), receipt); !errors.Is(err, ErrReceiptBound) {
+		t.Fatal("wrong owner accepted")
 	}
 }
 
@@ -110,7 +124,7 @@ func newAppleFixture(t *testing.T, identity string) appleFixture {
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"ES256","x5c":["` + base64.StdEncoding.EncodeToString(leafDER) + `"]}`))
 	payload, err := json.Marshal(map[string]any{
 		"transactionId": "txn-recorded-1", "originalTransactionId": "orig-recorded-1",
-		"bundleId": "com.vrooli.app", "productId": "pro", "appAccountToken": "account-token",
+		"environment": "Production", "bundleId": "com.vrooli.app", "productId": "pro", "appAccountToken": "account-token",
 		"expiresDate": now.Add(time.Hour).UnixMilli(),
 	})
 	if err != nil {
@@ -127,7 +141,7 @@ func newAppleFixture(t *testing.T, identity string) appleFixture {
 	s.FillBytes(signature[32:])
 	token := header + "." + payloadPart + "." + base64.RawURLEncoding.EncodeToString(signature)
 	return appleFixture{validator: AppleSignedTransactionValidator{
-		RootCertificate: root, ExpectedBundleID: "com.vrooli.app", ProductPlans: map[string]string{"pro": "pro"},
+		RootCertificate: root, ExpectedBundleID: "com.vrooli.app", Offer: fixtureOffer,
 		ResolveIdentity: func(context.Context, string) (string, error) { return identity, nil }, Now: func() time.Time { return now },
 	}, token: token}
 }
@@ -138,7 +152,7 @@ func TestAppleSignedTransactionValidatorAcceptsRecordedPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SubscriptionID != "orig-recorded-1" || got.PlanTier != "pro" || got.Status != "active" {
+	if got.SubscriptionID != "orig-recorded-1" || got.PlanTier != "studio" || got.PriceID != "price_year" || got.ExpiresAt.IsZero() || got.Status != "active" {
 		t.Fatalf("normalized Apple transaction = %+v", got)
 	}
 }

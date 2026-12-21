@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/servicetoken"
+	"github.com/vrooli/vrooli/packages/proto/contracts/moneyledger"
 	ingestpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest"
 	ingestconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest/ingest_v1connect"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
@@ -60,7 +61,7 @@ func NewMoneyLedgerServiceOrderTokens(credentials servicetoken.CredentialSource,
 
 func NewMoneyLedgerTestServiceWriter(endpoint string, tokens MoneyLedgerServiceOrderTokenSource, client *http.Client) (*MoneyLedgerTestServiceWriter, error) {
 	parsed, err := url.Parse(strings.TrimSpace(endpoint))
-	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Path != "" && parsed.Path != "/") {
+	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || (parsed.Path != "" && parsed.Path != "/") {
 		return nil, errors.New("Money Ledger test service endpoint must be an origin URL")
 	}
 	if parsed.Scheme != "http" || !isLoopbackHost(parsed.Hostname()) {
@@ -80,10 +81,20 @@ func NewMoneyLedgerTestServiceWriter(endpoint string, tokens MoneyLedgerServiceO
 }
 
 func (w *MoneyLedgerTestServiceWriter) IngestSandboxCapture(ctx context.Context, event *sharedpb.MoneyEvent) (ServiceOrderLedgerReceipt, error) {
-	if event == nil || !strings.HasPrefix(event.GetExternalId(), "service-order:") || !strings.HasPrefix(event.GetCategory(), "test.service_order.") || event.GetCategory() == serviceOrderRefundCategory || event.GetAmountMinor() <= 0 || event.GetCurrency() != "USD" {
-		return ServiceOrderLedgerReceipt{}, errors.New("Money Ledger service-order writer accepts only positive USD test capture events")
+	if err := validateSandboxCaptureEvent(event); err != nil {
+		return ServiceOrderLedgerReceipt{}, err
 	}
 	return w.ingestSandboxEvent(ctx, event)
+}
+
+func validateSandboxCaptureEvent(event *sharedpb.MoneyEvent) error {
+	externalID, namespaced := strings.CutPrefix(event.GetExternalId(), "service-order:")
+	orderID, captureID, capture := strings.Cut(externalID, ":capture:")
+	if !namespaced || !capture || orderID == "" || captureID == "" || event.GetCategory() != "test.service_order.sandbox" ||
+		event.GetBasis() != sharedpb.Basis_BASIS_DERIVED || event.GetAmountMinor() <= 0 || event.GetCurrency() != "USD" {
+		return errors.New("Money Ledger service-order writer accepts only positive USD test capture events linked to a sandbox order")
+	}
+	return nil
 }
 
 func (w *MoneyLedgerTestServiceWriter) IngestSandboxRefund(ctx context.Context, event *sharedpb.MoneyEvent) (ServiceOrderLedgerReceipt, error) {
@@ -96,7 +107,7 @@ func (w *MoneyLedgerTestServiceWriter) IngestSandboxRefund(ctx context.Context, 
 func validateSandboxRefundEvent(event *sharedpb.MoneyEvent) error {
 	externalID, namespaced := strings.CutPrefix(event.GetExternalId(), "service-order:")
 	orderID, refundID, refund := strings.Cut(externalID, ":refund:")
-	if !namespaced || !refund || orderID == "" || refundID == "" || event.GetCategory() != serviceOrderRefundCategory || event.GetAmountMinor() >= 0 || event.GetCurrency() != "USD" {
+	if !namespaced || !refund || orderID == "" || refundID == "" || event.GetCategory() != serviceOrderRefundCategory || event.GetBasis() != sharedpb.Basis_BASIS_DERIVED || event.GetAmountMinor() >= 0 || event.GetCurrency() != "USD" {
 		return errors.New("Money Ledger service-order writer accepts only negative USD test refund events linked to an order")
 	}
 	return nil
@@ -123,13 +134,8 @@ func (w *MoneyLedgerTestServiceWriter) ingestSandboxEvent(ctx context.Context, e
 }
 
 func acceptedSandboxOrderEvent(event *sharedpb.MoneyEvent, response *ingestpb.IngestEventResponse) (ServiceOrderLedgerReceipt, error) {
-	posting, receipt := response.GetPosting(), response.GetReceipt()
-	if posting.GetEvent() == nil || receipt.GetStatus() != "succeeded" || strings.TrimSpace(posting.GetId()) == "" || strings.TrimSpace(receipt.GetId()) == "" {
-		return ServiceOrderLedgerReceipt{}, errors.New("Money Ledger did not accept the LPBS test service-order event")
+	if err := moneyledger.VerifyAcceptance(event, "landing-page-business-suite", response); err != nil {
+		return ServiceOrderLedgerReceipt{}, err
 	}
-	accepted := posting.GetEvent()
-	if accepted.GetExternalId() != event.GetExternalId() || accepted.GetAdapterId() != event.GetAdapterId() || accepted.GetBookId() != event.GetBookId() || accepted.GetAccountId() != event.GetAccountId() || accepted.GetAmountMinor() != event.GetAmountMinor() || accepted.GetCurrency() != event.GetCurrency() || accepted.GetCategory() != event.GetCategory() {
-		return ServiceOrderLedgerReceipt{}, errors.New("Money Ledger returned a posting for a different service-order event")
-	}
-	return ServiceOrderLedgerReceipt{PostingID: posting.GetId(), ReceiptID: receipt.GetId(), ExternalID: accepted.GetExternalId(), Duplicate: response.GetDuplicate()}, nil
+	return ServiceOrderLedgerReceipt{PostingID: response.Posting.Id, ReceiptID: response.Receipt.Id, ExternalID: event.ExternalId, Duplicate: response.Duplicate}, nil
 }

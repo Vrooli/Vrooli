@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -43,8 +44,12 @@ func TestConsumerAccessTokenUsesRS256AndKeyID(t *testing.T) {
 	if header["alg"] != consumeridentity.Algorithm || header["kid"] != "current" {
 		t.Fatalf("header = %#v", header)
 	}
-	if _, err := service.ValidateAccessToken(token); err != nil {
-		t.Fatalf("ValidateAccessToken() error = %v", err)
+	claims, err := service.ValidateAccessToken(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal([]string(claims.Audience), []string{"scenario:landing-page-business-suite", "scenario:ai-gateway", "scenario:audio-tools", "scenario:compute-manager", "scenario:search-hub"}) {
+		t.Fatalf("unexpected subscription audience %v", claims.Audience)
 	}
 }
 

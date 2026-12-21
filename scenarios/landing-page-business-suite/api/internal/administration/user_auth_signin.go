@@ -33,9 +33,10 @@ const (
 )
 
 const (
-	signInTokenType      = "magic_link"
-	maxSignInContextSize = 4096
-	signInCodeDigits     = 6
+	signInTokenType              = "magic_link"
+	SessionVerificationTokenType = "session_verification"
+	maxSignInContextSize         = 4096
+	signInCodeDigits             = 6
 )
 
 // SignInMessage is everything a sender needs to render the sign-in email.
@@ -62,6 +63,8 @@ type SignInRequest struct {
 	// It is stored server-side so a link opened in a new tab still completes
 	// the flow the user started.
 	Context json.RawMessage
+	// ReauthSessionID is supplied only by the authenticated session service.
+	ReauthSessionID string
 }
 
 // SignInStarted describes an accepted request without revealing secrets.
@@ -133,7 +136,17 @@ func (s *UserAuthService) RequestSignIn(ctx context.Context, request SignInReque
 	}
 
 	expiresAt := time.Now().UTC().Add(s.magicLinkTTL)
-	link := fmt.Sprintf("%s?token=%s", s.baseURL, url.QueryEscape(token))
+	// Keep the proof out of HTTP request targets and proxy access logs.
+	link := s.baseURL + "#token=" + url.QueryEscape(token)
+	tokenType := signInTokenType
+	if request.ReauthSessionID != "" {
+		if SignInBindingHash(request.BrowserBinding) == "" {
+			return nil, ErrContextInvalid
+		}
+		tokenType = SessionVerificationTokenType
+		contextValue = fmt.Sprintf(`{"session_id":%q}`, request.ReauthSessionID)
+		link = ""
+	}
 	subject, textBody, htmlBody := renderSignInMessage(code, link, s.appName, s.magicLinkTTL)
 	var requestID string
 	var dedupeKey string
@@ -151,10 +164,10 @@ func (s *UserAuthService) RequestSignIn(ctx context.Context, request SignInReque
 		defer tx.Rollback()
 		err = tx.QueryRowContext(ctx, `
 		INSERT INTO auth_tokens (token_hash, token_type, expires_at, ip_address, user_agent, email, code_hash, request_context, browser_binding_hash, delivery_status)
-		VALUES ($1, $2, $3, $4::inet, $5, $6, $7, $8, $9, 'pending')
+		VALUES ($1, $2, $3, $4::inet, $5, $6, $7, $8, $9, 'queued')
 		RETURNING id
-	`, HashToken(token), signInTokenType, expiresAt, toNullableParam(request.IPAddress), toNullableParam(request.UserAgent),
-			email, signInCodeHash(email, code), contextValue, bindingHash(request.BrowserBinding)).Scan(&requestID)
+	`, HashToken(token), tokenType, expiresAt, toNullableParam(request.IPAddress), toNullableParam(request.UserAgent),
+			email, signInCodeHash(email, code), contextValue, toNullableParam(SignInBindingHash(request.BrowserBinding))).Scan(&requestID)
 		if err != nil {
 			return nil, fmt.Errorf("store auth token: %w", err)
 		}
@@ -178,24 +191,21 @@ func (s *UserAuthService) RequestSignIn(ctx context.Context, request SignInReque
 			INSERT INTO auth_tokens (token_hash, token_type, expires_at, ip_address, user_agent, email, code_hash, request_context, browser_binding_hash, delivery_status)
 			VALUES ($1, $2, $3, $4::inet, $5, $6, $7, $8, $9, 'pending')
 			RETURNING id
-		`, HashToken(token), signInTokenType, expiresAt, toNullableParam(request.IPAddress), toNullableParam(request.UserAgent),
-			email, signInCodeHash(email, code), contextValue, bindingHash(request.BrowserBinding)).Scan(&requestID)
+		`, HashToken(token), tokenType, expiresAt, toNullableParam(request.IPAddress), toNullableParam(request.UserAgent),
+			email, signInCodeHash(email, code), contextValue, toNullableParam(SignInBindingHash(request.BrowserBinding))).Scan(&requestID)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("store auth token: %w", err)
 	}
 
-	if s.onMagicLinkGenerated != nil {
+	if link != "" && s.onMagicLinkGenerated != nil {
 		s.onMagicLinkGenerated(email, token, link)
 	}
 	if s.onSignInCodeGenerated != nil {
 		s.onSignInCodeGenerated(email, code)
 	}
 	if dedupeKey != "" {
-		if _, err := s.db.ExecContext(ctx, `UPDATE auth_tokens SET delivery_status = 'queued' WHERE id = $1`, requestID); err != nil {
-			return nil, fmt.Errorf("mark sign-in queued: %w", err)
-		}
-		s.log("magic_link_queued", map[string]interface{}{"level": "info", "email": email})
+		s.log("magic_link_queued", map[string]interface{}{"level": "info"})
 		return &SignInStarted{RequestID: requestID, ExpiresAt: expiresAt}, nil
 	}
 
@@ -205,26 +215,20 @@ func (s *UserAuthService) RequestSignIn(ctx context.Context, request SignInReque
 		// token usable so a retry can succeed without consuming the attempt.
 		if _, markErr := s.db.ExecContext(ctx, `
 			UPDATE auth_tokens SET delivery_status = 'failed', delivery_error = $2 WHERE id = $1
-		`, requestID, truncate(sendErr.Error(), 500)); markErr != nil {
+		`, requestID, "provider_unavailable"); markErr != nil {
 			s.logError("sign_in_delivery_mark_failed", map[string]interface{}{"error": markErr.Error()})
 		}
-		s.logError("send_magic_link_failed", map[string]interface{}{"error": sendErr.Error(), "email": email})
-		return nil, fmt.Errorf("%w: %v", ErrDeliveryUnavailable, sendErr)
+		s.logError("send_magic_link_failed", map[string]interface{}{"request_id": requestID, "reason": "provider_unavailable"})
+		return nil, ErrDeliveryUnavailable
 	}
 	if _, err := s.db.ExecContext(ctx, `
 		UPDATE auth_tokens
-		SET delivery_status = 'sent', provider = $2, provider_message_id = $3
+		SET delivery_status = CASE WHEN provider_status IS NULL THEN 'sent' ELSE delivery_status END, provider = $2, provider_message_id = $3
 		WHERE id = $1
 		`, requestID, nullableDeliveryProvider(delivery), nullableDeliveryMessageID(delivery)); err != nil {
 		s.logError("sign_in_delivery_mark_failed", map[string]interface{}{"error": err.Error()})
 	}
-	if dedupeKey != "" {
-		if _, err := s.db.ExecContext(ctx, `UPDATE email_outbox SET status = 'accepted', provider_message_id = $2, accepted_at = NOW(), settled_at = NOW(), updated_at = NOW() WHERE dedupe_key = $1`, dedupeKey, nullableDeliveryMessageID(delivery)); err != nil {
-			s.logError("sign_in_outbox_mark_accepted_failed", map[string]interface{}{"error": err.Error()})
-		}
-	}
-
-	s.log("magic_link_requested", map[string]interface{}{"level": "info", "email": email})
+	s.log("magic_link_requested", map[string]interface{}{"level": "info", "request_id": requestID})
 	return &SignInStarted{RequestID: requestID, ExpiresAt: expiresAt}, nil
 }
 
@@ -232,6 +236,11 @@ func renderSignInMessage(code, link, appName string, ttl time.Duration) (string,
 	appName = strings.TrimSpace(appName)
 	if appName == "" {
 		appName = "App"
+	}
+	if link == "" {
+		subject := fmt.Sprintf("Verify your identity for %s", appName)
+		text := fmt.Sprintf("Enter %s in the session where you requested verification. This code expires in %s. If you did not request it, ignore this email.", code, ttl)
+		return subject, text, "<p>" + html.EscapeString(text) + "</p>"
 	}
 	subject := fmt.Sprintf("%s is your %s sign-in code", code, appName)
 	textBody := fmt.Sprintf("Your %s sign-in code is %s.\n\nSign in: %s\n\nThis code expires in %s.", appName, code, link, ttl)
@@ -260,6 +269,9 @@ func (s *UserAuthService) deliverSignIn(message SignInMessage) (*SignInDelivery,
 	case SignInMessageSender:
 		return sender.SendSignIn(message)
 	default:
+		if message.Link == "" {
+			return nil, ErrDeliveryUnavailable
+		}
 		if err := sender.SendMagicLink(message.To, message.Link, message.AppName); err != nil {
 			return nil, err
 		}
@@ -297,134 +309,93 @@ func (s *UserAuthService) VerifyMagicLink(ctx context.Context, token, ipAddress,
 
 // VerifySignIn completes a pending sign-in by link token or by code.
 func (s *UserAuthService) VerifySignIn(ctx context.Context, verification SignInVerification) (*SignInResult, error) {
-	var (
-		row *pendingSignIn
-		err error
-	)
-	if strings.TrimSpace(verification.Code) == "" {
-		row, err = s.findPendingByToken(ctx, verification.Token)
-	} else {
-		row, err = s.findPendingByCode(ctx, verification.Email, verification.Code, verification.BrowserBinding)
-	}
+	result, err := s.VerifySignInWithoutSession(ctx, verification)
 	if err != nil {
 		return nil, err
 	}
-	if row.usedAt.Valid {
-		return nil, ErrTokenUsed
+	method := "email_link"
+	if strings.TrimSpace(verification.Code) != "" {
+		method = "email_code"
 	}
-	if time.Now().UTC().After(row.expiresAt) {
-		return nil, ErrTokenExpired
-	}
-
-	result, err := s.db.ExecContext(ctx, `UPDATE auth_tokens SET used_at = NOW() WHERE id = $1 AND used_at IS NULL`, row.id)
-	if err != nil {
-		return nil, fmt.Errorf("mark token used: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return nil, ErrTokenUsed
-	}
-
-	user, err := s.userForSignIn(ctx, row)
-	if err != nil {
-		return nil, err
-	}
-	// Every other outstanding link or code for this address is retired: one
-	// completed sign-in ends the request, not just the credential that won.
-	if _, err := s.db.ExecContext(ctx, `
-		UPDATE auth_tokens SET used_at = NOW()
-		WHERE token_type = $1 AND used_at IS NULL AND id <> $2 AND (email = $3 OR user_id = $4)
-	`, signInTokenType, row.id, user.Email, user.ID); err != nil {
-		s.logError("retire_sibling_sign_ins_failed", map[string]interface{}{"error": err.Error()})
-	}
-
-	now := time.Now().UTC()
-	if _, err := s.db.ExecContext(ctx, `
-		UPDATE users SET email_verified = TRUE, last_login_at = NOW(), updated_at = NOW() WHERE id = $1
-	`, user.ID); err != nil {
-		s.logError("update_user_after_magic_link_failed", map[string]interface{}{"error": err.Error(), "user_id": user.ID})
-	} else {
-		user.EmailVerified = true
-		user.LastLoginAt = &now
-	}
-
-	tokens, err := s.CreateSession(ctx, user, verification.IPAddress, verification.UserAgent)
+	result.Tokens, err = s.CreateSessionWithMetadata(ctx, result.User, verification.IPAddress, verification.UserAgent, method, result.AuthenticatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("create session: %w", err)
 	}
-	method := "link"
-	if verification.Code != "" {
-		method = "code"
-	}
-	s.log("magic_link_verified", map[string]interface{}{"level": "info", "user_id": user.ID, "email": user.Email, "method": method})
-
-	out := &SignInResult{Tokens: tokens, User: user, SameBrowser: row.bindingMatches(verification.BrowserBinding), AuthenticatedAt: now}
-	if out.SameBrowser && len(row.context) > 0 {
-		out.Context = row.context
-	}
-	return out, nil
+	s.log("magic_link_verified", map[string]interface{}{"level": "info", "user_id": result.User.ID, "method": method})
+	return result, nil
 }
 
-// VerifySignInCodeWithoutSession consumes a reauthentication code and proves
-// the address without creating a second browser session. The caller owns the
-// session update after comparing the returned user with its current session.
-func (s *UserAuthService) VerifySignInCodeWithoutSession(ctx context.Context, verification SignInVerification) (*User, error) {
-	row, err := s.findPendingByCode(ctx, verification.Email, verification.Code, verification.BrowserBinding)
+// claimSignIn retires every outstanding generation together. Lock in a stable
+// order, then check the winning proof against database time after any wait.
+// A concurrent winner leaves no eligible proof for the second statement.
+func (s *UserAuthService) claimSignIn(ctx context.Context, row *pendingSignIn, sessionID string) error {
+	tokenType := signInTokenType
+	if sessionID != "" {
+		tokenType = SessionVerificationTokenType
+	}
+	result, err := s.db.ExecContext(ctx, `
+        WITH outstanding AS MATERIALIZED (
+            SELECT id, expires_at FROM auth_tokens
+            WHERE token_type = $1 AND used_at IS NULL
+              AND ($4 = '' OR request_context->>'session_id' = $4)
+              AND (id = $2 OR email = $3 OR user_id = (SELECT id FROM users WHERE email = $3))
+            ORDER BY id FOR UPDATE
+        ), proof AS (
+            SELECT max(expires_at) FILTER (WHERE id = $2) > clock_timestamp() AS valid FROM outstanding
+        )
+        UPDATE auth_tokens SET used_at = statement_timestamp()
+        WHERE id IN (SELECT id FROM outstanding)
+          AND (SELECT valid FROM proof)
+    `, tokenType, row.id, row.email, sessionID)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("claim sign-in: %w", err)
 	}
-	if row.usedAt.Valid {
-		return nil, ErrTokenUsed
-	}
-	if time.Now().UTC().After(row.expiresAt) {
-		return nil, ErrTokenExpired
-	}
-	result, err := s.db.ExecContext(ctx, `UPDATE auth_tokens SET used_at = NOW() WHERE id = $1 AND used_at IS NULL`, row.id)
+	count, err := result.RowsAffected()
 	if err != nil {
-		return nil, fmt.Errorf("mark reauthentication code used: %w", err)
+		return err
 	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return nil, ErrTokenUsed
+	if count == 0 {
+		return ErrTokenUsed
 	}
-	return s.userForSignIn(ctx, row)
+	return nil
 }
 
-// VerifySignInWithoutSession consumes a browser proof for a native grant but
-// deliberately does not create user_sessions. The session is created only
-// after the native client proves its PKCE verifier.
+// VerifySessionCode consumes only a verification sent for this live session.
+// The account owner has already resolved its email. Never create a new user here.
+func (s *UserAuthService) VerifySessionCode(ctx context.Context, sessionID, email, code, binding string) error {
+	if sessionID == "" {
+		return ErrCodeInvalid
+	}
+	row, err := s.findPendingByCode(ctx, email, code, binding, SessionVerificationTokenType)
+	if err != nil {
+		return err
+	}
+	return s.claimSignIn(ctx, row, sessionID)
+}
+
+// VerifySignInWithoutSession resolves an email proof. The website creates
+// a session immediately. Native clients must still complete PKCE.
 func (s *UserAuthService) VerifySignInWithoutSession(ctx context.Context, verification SignInVerification) (*SignInResult, error) {
 	var row *pendingSignIn
 	var err error
 	if strings.TrimSpace(verification.Code) == "" {
 		row, err = s.findPendingByToken(ctx, verification.Token)
 	} else {
-		row, err = s.findPendingByCode(ctx, verification.Email, verification.Code, verification.BrowserBinding)
+		row, err = s.findPendingByCode(ctx, verification.Email, verification.Code, verification.BrowserBinding, signInTokenType)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if row.usedAt.Valid {
-		return nil, ErrTokenUsed
-	}
-	if time.Now().UTC().After(row.expiresAt) {
-		return nil, ErrTokenExpired
-	}
-	result, err := s.db.ExecContext(ctx, `UPDATE auth_tokens SET used_at = NOW() WHERE id = $1 AND used_at IS NULL`, row.id)
-	if err != nil {
-		return nil, fmt.Errorf("mark native sign-in used: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return nil, ErrTokenUsed
+	if err := s.claimSignIn(ctx, row, ""); err != nil {
+		return nil, err
 	}
 	user, err := s.userForSignIn(ctx, row)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE auth_tokens SET used_at = NOW() WHERE token_type = $1 AND used_at IS NULL AND id <> $2 AND (email = $3 OR user_id = $4)`, signInTokenType, row.id, user.Email, user.ID); err != nil {
-		s.logError("retire_native_sibling_sign_ins_failed", map[string]interface{}{"error": err.Error()})
-	}
 	now := time.Now().UTC()
 	if _, err := s.db.ExecContext(ctx, `UPDATE users SET email_verified = TRUE, last_login_at = NOW(), updated_at = NOW() WHERE id = $1`, user.ID); err != nil {
-		s.logError("update_user_after_native_sign_in_failed", map[string]interface{}{"error": err.Error(), "user_id": user.ID})
+		s.logError("update_user_after_sign_in_failed", map[string]interface{}{"error": err.Error(), "user_id": user.ID})
 	} else {
 		user.EmailVerified = true
 		user.LastLoginAt = &now
@@ -439,8 +410,8 @@ func (s *UserAuthService) VerifySignInWithoutSession(ctx context.Context, verifi
 // PurgeExpiredSignIns deletes sign-in requests that can no longer be used.
 func (s *UserAuthService) PurgeExpiredSignIns(ctx context.Context) (int64, error) {
 	result, err := s.db.ExecContext(ctx, `
-		DELETE FROM auth_tokens WHERE token_type = $1 AND expires_at < NOW() - INTERVAL '1 day'
-	`, signInTokenType)
+		DELETE FROM auth_tokens WHERE token_type IN ($1,$2) AND expires_at < NOW() - INTERVAL '1 day'
+	`, signInTokenType, SessionVerificationTokenType)
 	if err != nil {
 		return 0, err
 	}
@@ -554,8 +525,8 @@ func (p *pendingSignIn) bindingMatches(binding string) bool {
 	if p == nil || !p.bindingHash.Valid || strings.TrimSpace(binding) == "" {
 		return false
 	}
-	want, _ := bindingHash(binding).(string)
-	return subtle.ConstantTimeCompare([]byte(want), []byte(p.bindingHash.String)) == 1
+	want := SignInBindingHash(binding)
+	return want != "" && subtle.ConstantTimeCompare([]byte(want), []byte(p.bindingHash.String)) == 1
 }
 
 const pendingSignInColumns = `t.id, t.user_id, COALESCE(t.email, u.email, ''), t.expires_at, t.used_at, t.request_context, t.browser_binding_hash`
@@ -600,10 +571,10 @@ func (s *UserAuthService) findPendingByToken(ctx context.Context, token string) 
 // findPendingByCode matches a code against the newest outstanding requests for
 // the address from the same browser, so a resend never invalidates a code the
 // user is already typing. Callers bound guesses with AuthThrottle.
-func (s *UserAuthService) findPendingByCode(ctx context.Context, email, code, browserBinding string) (*pendingSignIn, error) {
+func (s *UserAuthService) findPendingByCode(ctx context.Context, email, code, browserBinding, tokenType string) (*pendingSignIn, error) {
 	email = NormalizeEmail(email)
 	code = strings.TrimSpace(code)
-	binding, _ := bindingHash(browserBinding).(string)
+	binding := SignInBindingHash(browserBinding)
 	if email == "" || len(code) != signInCodeDigits || binding == "" {
 		return nil, ErrCodeInvalid
 	}
@@ -613,7 +584,7 @@ func (s *UserAuthService) findPendingByCode(ctx context.Context, email, code, br
 		WHERE t.token_type = $1 AND t.email = $2 AND t.browser_binding_hash = $3 AND t.code_hash = $4
 		  AND t.used_at IS NULL AND t.expires_at > NOW()
 		ORDER BY t.created_at DESC LIMIT 1
-	`, signInTokenType, email, binding, signInCodeHash(email, code)))
+	`, tokenType, email, binding, signInCodeHash(email, code)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrCodeInvalid
 	}
@@ -731,10 +702,12 @@ func signInCodeHash(email, code string) string {
 	return HashToken("sign-in-code:" + NormalizeEmail(email) + ":" + strings.TrimSpace(code))
 }
 
-func bindingHash(binding string) any {
+// SignInBindingHash is shared by challenge issuance, verification and the
+// delivery status reader. An empty result never identifies a browser.
+func SignInBindingHash(binding string) string {
 	binding = strings.TrimSpace(binding)
 	if len(binding) < 16 {
-		return nil
+		return ""
 	}
 	return HashToken("browser-binding:" + binding)
 }
@@ -754,11 +727,4 @@ func randomDigits(digits int) (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("%0*d", digits, value.Int64()), nil
-}
-
-func truncate(value string, max int) string {
-	if len(value) <= max {
-		return value
-	}
-	return value[:max]
 }

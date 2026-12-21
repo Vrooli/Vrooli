@@ -180,6 +180,19 @@ func (m Mailer) Enqueue(ctx context.Context, message Message) error {
 	return nil
 }
 
+// Set the delivery window once when the intent enters the outbox. A
+// provider retry must never extend it or replace an earlier caller deadline.
+func deliveryDeadline(purpose Purpose, requested *time.Time, now time.Time) *time.Time {
+	switch purpose {
+	case PurposeSecurity, PurposePasskey, PurposeContact:
+		limit := now.UTC().Add(24 * time.Hour)
+		if requested == nil || requested.After(limit) {
+			return &limit
+		}
+	}
+	return requested
+}
+
 func EnqueueTx(ctx context.Context, tx *sql.Tx, message Message) error {
 	if strings.TrimSpace(message.DedupeKey) == "" || strings.TrimSpace(message.Recipient) == "" || strings.TrimSpace(message.Sender) == "" || strings.TrimSpace(message.Subject) == "" || strings.TrimSpace(message.TextBody) == "" || strings.TrimSpace(message.TemplateRef) == "" || message.Purpose == "" {
 		return fmt.Errorf("dedupe key, purpose, recipient, sender, subject, text body, and template reference are required")
@@ -189,6 +202,7 @@ func EnqueueTx(ctx context.Context, tx *sql.Tx, message Message) error {
 	default:
 		return fmt.Errorf("unsupported email purpose %q", message.Purpose)
 	}
+	message.ExpiresAt = deliveryDeadline(message.Purpose, message.ExpiresAt, time.Now())
 	if message.Priority == 0 {
 		message.Priority = 50
 	}

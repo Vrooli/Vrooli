@@ -251,7 +251,7 @@ func TestDelayedStandaloneSubscriptionUpdatePreservesPaidBundle(t *testing.T) {
 					t.Fatal("earlier provider read did not capture the standalone snapshot")
 				}
 				assertReceipt(t, stage.earlierID, "processing", 1)
-				require.NoError(t, handleLocalLifecycleEvent(service, secret, earlier))
+				require.ErrorIs(t, handleLocalLifecycleEvent(service, secret, earlier), commerce.ErrStripeWebhookReceiptBusy)
 				require.Equal(t, readsBefore+1, providerReads.Load(), "an in-flight duplicate must not start another read")
 				providerOnBundle.Store(true)
 				require.NoError(t, handleLocalLifecycleEvent(competingService, secret, later))

@@ -235,10 +235,10 @@ func (r *StripeRepository) UpsertCheckoutSession(rec *CheckoutSessionRecord) err
 }
 
 // LoadCheckoutSession retrieves a checkout session by ID.
-func (r *StripeRepository) LoadCheckoutSession(sessionID string) (*CheckoutSessionRecord, error) {
+func (r *StripeRepository) LoadCheckoutSession(ctx context.Context, sessionID string) (*CheckoutSessionRecord, error) {
 	var rec CheckoutSessionRecord
 	var metadataBytes []byte
-	err := r.db.QueryRow(`
+	err := r.db.QueryRowContext(ctx, `
 		SELECT session_id, customer_email, customer_id, price_id, subscription_id, status,
 			   COALESCE(session_type, 'subscription'), COALESCE(amount_cents, 0), schedule_id, metadata, business_account_id
 		FROM checkout_sessions

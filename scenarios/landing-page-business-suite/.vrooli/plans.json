@@ -9,16 +9,33 @@
     "environment": "test",
     "metadata": {
       "credit_expiry": "never",
-      "credit_policy": "subscriptions grant entitlements; credits are separate, non-expiring, one-time purchases",
-      "credit_topup_amounts_cents": [
-        1000,
-        5000,
-        10000
-      ],
-      "subscription_credits": false
+      "credit_policy": "Eligible monthly plans grant credits on paid invoices. Included credits and separate top-ups do not expire.",
+      "subscription_credits": true
     }
   },
   "plans": [
+    {
+      "stripe_price_id": "price_1UmwolJq1sLW02CVkkIYVaxw",
+      "plan_name": "Web Console Plus",
+      "plan_tier": "solo",
+      "billing_interval": "month",
+      "amount_cents": 1000,
+      "currency": "usd",
+      "display_weight": 1,
+      "display_enabled": true,
+      "monthly_included_credits": 7000000,
+      "one_time_bonus_credits": 0,
+      "plan_rank": 1,
+      "kind": "subscription",
+      "intro_enabled": false,
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": { "web-console": {} },
+        "cta_label": "Review Web Console Plus",
+        "features": ["AI credits added with each monthly payment", "Unused credits carry over", "Cancel anytime"],
+        "subtitle": "Web Console only"
+      }
+    },
     {
       "stripe_price_id": "price_1UdYOcJq1sLW02CVwSocPjrM",
       "plan_name": "Business",
@@ -237,6 +254,32 @@
           "Cancel anytime"
         ],
         "subtitle": "For teams shipping client work every week"
+      }
+    },
+    {
+      "stripe_price_id": "credits_custom_usd",
+      "plan_name": "Choose your credits",
+      "plan_tier": "credits",
+      "billing_interval": "one_time",
+      "amount_cents": 0,
+      "currency": "usd",
+      "display_weight": 23,
+      "display_enabled": true,
+      "monthly_included_credits": 0,
+      "one_time_bonus_credits": 0,
+      "plan_rank": 5,
+      "bonus_type": "",
+      "kind": "credits_topup",
+      "intro_enabled": false,
+      "is_variable_amount": true,
+      "variable_amount": {
+        "min_cents": 500,
+        "max_cents": 50000,
+        "step_cents": 100,
+        "default_cents": 2500
+      },
+      "metadata": {
+        "subtitle": "One-time purchase. Credits never expire."
       }
     },
     {

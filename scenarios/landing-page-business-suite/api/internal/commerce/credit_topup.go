@@ -2,6 +2,7 @@ package commerce
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
@@ -33,6 +34,17 @@ func NewCreditTopupService(plans BundleProductReader, wallet CreditWallet, logf 
 }
 
 func (s *CreditTopupService) ApplyContext(ctx context.Context, customerEmail string, amountCents int64, plan *PlanOption, providerEventID string, metadata map[string]interface{}) error {
+	return s.apply(ctx, nil, customerEmail, amountCents, plan, providerEventID, metadata)
+}
+
+func (s *CreditTopupService) ApplyTx(ctx context.Context, tx *sql.Tx, customerEmail string, amountCents int64, plan *PlanOption, providerEventID string, metadata map[string]interface{}) error {
+	if tx == nil {
+		return errors.New("checkout transaction required")
+	}
+	return s.apply(ctx, tx, customerEmail, amountCents, plan, providerEventID, metadata)
+}
+
+func (s *CreditTopupService) apply(ctx context.Context, tx *sql.Tx, customerEmail string, amountCents int64, plan *PlanOption, providerEventID string, metadata map[string]interface{}) error {
 	if ctx == nil {
 		return errors.New("credit top-up context is required")
 	}
@@ -45,14 +57,13 @@ func (s *CreditTopupService) ApplyContext(ctx context.Context, customerEmail str
 	if !strings.EqualFold(plan.PlanTier, "credits") && plan.Kind != shared.PlanKind_PLAN_KIND_CREDITS_TOPUP {
 		return errors.New("plan is not a credit top-up")
 	}
-	if plan.IsVariableAmount || !IsApprovedCreditTopupAmount(plan.AmountCents) {
-		return fmt.Errorf("credit top-up price %d cents is not approved", plan.AmountCents)
-	}
-	if amountCents == 0 {
+	if amountCents == 0 && !plan.IsVariableAmount {
 		amountCents = plan.AmountCents
 	}
-	if amountCents != plan.AmountCents {
-		return fmt.Errorf("credit top-up amount %d cents does not match catalog price %d cents", amountCents, plan.AmountCents)
+	// The catalog decides which paid amounts a top-up accepts: a fixed pack
+	// accepts its price, a variable top-up any in-range amount on a step.
+	if err := ValidatePlanAmount(plan, amountCents); err != nil {
+		return fmt.Errorf("credit top-up rejected: %w", err)
 	}
 	if s.plans == nil {
 		return errors.New("plan catalog unavailable for credit top-up")
@@ -99,6 +110,9 @@ func (s *CreditTopupService) ApplyContext(ctx context.Context, customerEmail str
 	}
 	if _, err := knownGrantMode(metadata); err != nil {
 		return err
+	}
+	if tx != nil {
+		return s.wallet.AddCreditsForBusinessAccountTx(ctx, tx, accountID, customerEmail, credits, "credit_topup", "stripe", providerEventID, metadata)
 	}
 	return s.wallet.AddCreditsForBusinessAccountContext(ctx, accountID, customerEmail, credits, "credit_topup", "stripe", providerEventID, metadata)
 }

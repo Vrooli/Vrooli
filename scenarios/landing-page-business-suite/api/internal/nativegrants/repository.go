@@ -29,9 +29,27 @@ type Grant struct {
 	SessionID       string
 }
 
-type Repository struct{ db Store }
+type Repository struct {
+	db Store
+	// Lifetimes for sessions created by a consumed account:connect approval.
+	// They follow the website's own customer-session policy.
+	connectIdle, connectAbsolute time.Duration
+}
 
-func NewRepository(db Store) *Repository { return &Repository{db: db} }
+func NewRepository(db Store) *Repository {
+	return &Repository{db: db, connectIdle: 30 * 24 * time.Hour, connectAbsolute: 90 * 24 * time.Hour}
+}
+
+// SetConnectSessionLifetime applies the configured customer-session idle and
+// absolute limits to machine sessions created by hosted approval.
+func (r *Repository) SetConnectSessionLifetime(idle, absolute time.Duration) {
+	if idle > 0 {
+		r.connectIdle = idle
+	}
+	if absolute > 0 {
+		r.connectAbsolute = absolute
+	}
+}
 
 func hashCode(code string) string {
 	digest := sha256.Sum256([]byte(strings.TrimSpace(code)))

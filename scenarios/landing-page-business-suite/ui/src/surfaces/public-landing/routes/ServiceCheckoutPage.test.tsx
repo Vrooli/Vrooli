@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { renderWithProviders } from '@vrooli/api-base/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ServiceCheckoutPage } from './ServiceCheckoutPage';
@@ -22,7 +21,7 @@ const quote = { offer_id: 'company-market-scan', offer_version: 1, amount_minor:
 const authorizedOrder = { order_id: 'ord_123', job_id: 'job_123', ...quote, mode: 'test', state: 'authorized' };
 
 function renderCheckout(path = '/service-checkout?offer_id=company-market-scan&offer_version=1') {
-  return renderWithProviders(<MemoryRouter initialEntries={[path]}><ServiceCheckoutPage /></MemoryRouter>);
+  return renderWithProviders(<ServiceCheckoutPage />, { route: path });
 }
 
 describe('ServiceCheckoutPage', () => {

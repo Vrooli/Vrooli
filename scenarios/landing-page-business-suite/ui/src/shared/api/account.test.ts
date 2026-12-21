@@ -161,11 +161,13 @@ describe('account API', () => {
         status: 'active',
         planTier: 'pro',
         features: ['feature_a', 'feature_b'],
+        billingSources: ['google', 'stripe'],
         appAccess: [{ appKey: 'audio-tools', bundleKey: 'business_suite', status: 'active' }],
       };
       fetchMock.mockResolvedValue(mockResponses.success(response));
 
       const result = await getEntitlements();
+      expect(result.billing_sources).toEqual(['google', 'stripe']);
 
       expect(accountClient.getEntitlements).toHaveBeenCalledWith({});
       expect(result.plan_tier).toBe('pro');

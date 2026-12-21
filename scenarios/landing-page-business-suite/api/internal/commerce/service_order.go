@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vrooli/vrooli/scenarios/treasury/x402order"
 	"regexp"
 	"strings"
 	"time"
@@ -15,15 +16,18 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/database"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
+	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const (
 	serviceOrderSandboxMode      = "sandbox"
+	serviceOrderProductionMode   = "production"
 	ServiceOrderDoorBrowser      = "browser"
 	ServiceOrderDoorBrowserAgent = "browsing_agent"
 	ServiceOrderDoorMCP          = "mcp"
 	ServiceOrderDoorAgentRun     = "agent_manager_x402"
+	ServiceOrderDoorX402         = "x402"
 	ServiceOrderCreated          = "created"
 	ServiceOrderAuthorized       = "authorized"
 	ServiceOrderVerifyFailed     = "verification_failed"
@@ -40,14 +44,6 @@ const (
 
 var ErrServiceOrderIdempotencyConflict = errors.New("service order idempotency key was reused with changed offer terms")
 
-type ServiceOrderQuote struct {
-	OfferID      string
-	OfferVersion int
-	AmountMinor  int64
-	Currency     string
-	X402PriceID  string
-}
-
 type ServiceOrderOfferRequest struct {
 	OfferID            string
 	OfferVersion       int
@@ -61,15 +57,8 @@ type ServiceOrderOfferRequest struct {
 	PrivateResultToken string
 }
 
-// ServiceOrderOfferSource resolves the authoritative staged offer record.
-// Callers of BeginFromOffer select only the offer identity and cannot choose
-// a different amount, currency, version or Treasury price ID.
-type ServiceOrderOfferSource interface {
-	ResolveServiceOrderQuote(context.Context, string, int) (ServiceOrderQuote, error)
-}
-
 type BeginServiceOrderRequest struct {
-	Quote              ServiceOrderQuote
+	Quote              servicequote.Quote
 	Door               string
 	AgentManagerRunID  string
 	IdempotencyKey     string
@@ -81,28 +70,31 @@ type BeginServiceOrderRequest struct {
 }
 
 type ServiceOrder struct {
-	ID                 string          `json:"order_id"`
-	JobID              string          `json:"job_id"`
-	OfferID            string          `json:"offer_id"`
-	OfferVersion       int             `json:"offer_version"`
-	JobInput           json.RawMessage `json:"job_input"`
-	AmountMinor        int64           `json:"amount_minor"`
-	Currency           string          `json:"currency"`
-	Door               string          `json:"door"`
-	AgentManagerRunID  string          `json:"agent_manager_run_id,omitempty"`
-	Mode               string          `json:"mode"`
-	State              string          `json:"state"`
-	AuthorizationID    string          `json:"authorization_id,omitempty"`
-	VerificationID     string          `json:"verification_id,omitempty"`
-	CaptureID          string          `json:"capture_id,omitempty"`
-	LedgerPostingID    string          `json:"ledger_posting_id,omitempty"`
-	LedgerReceiptID    string          `json:"ledger_receipt_id,omitempty"`
-	RefundID           string          `json:"refund_id,omitempty"`
-	RefundPostingID    string          `json:"refund_ledger_posting_id,omitempty"`
-	RefundReceiptID    string          `json:"refund_ledger_receipt_id,omitempty"`
-	TreasuryExternalID string          `json:"treasury_external_id,omitempty"`
-	CreatedAt          time.Time       `json:"created_at"`
-	UpdatedAt          time.Time       `json:"updated_at"`
+	ResultExpiresAt        time.Time `json:"-"`
+	workerScope            verificationScope
+	x402Payer, x402Network string
+	ID                     string          `json:"order_id"`
+	JobID                  string          `json:"job_id"`
+	OfferID                string          `json:"offer_id"`
+	OfferVersion           int             `json:"offer_version"`
+	JobInput               json.RawMessage `json:"job_input"`
+	AmountMinor            int64           `json:"amount_minor"`
+	Currency               string          `json:"currency"`
+	Door                   string          `json:"door"`
+	AgentManagerRunID      string          `json:"agent_manager_run_id,omitempty"`
+	Mode                   string          `json:"mode"`
+	State                  string          `json:"state"`
+	AuthorizationID        string          `json:"authorization_id,omitempty"`
+	VerificationID         string          `json:"verification_id,omitempty"`
+	CaptureID              string          `json:"capture_id,omitempty"`
+	LedgerPostingID        string          `json:"ledger_posting_id,omitempty"`
+	LedgerReceiptID        string          `json:"ledger_receipt_id,omitempty"`
+	RefundID               string          `json:"refund_id,omitempty"`
+	RefundPostingID        string          `json:"refund_ledger_posting_id,omitempty"`
+	RefundReceiptID        string          `json:"refund_ledger_receipt_id,omitempty"`
+	TreasuryExternalID     string          `json:"treasury_external_id,omitempty"`
+	CreatedAt              time.Time       `json:"created_at"`
+	UpdatedAt              time.Time       `json:"updated_at"`
 }
 
 type ServiceOrderAuthorizationRequest struct {
@@ -141,12 +133,21 @@ type ServiceOrderVerification struct {
 	ResultSHA256 string
 	// ResultRequiresBuyerProof prevents capture for an artifact the order cannot deliver.
 	ResultRequiresBuyerProof bool
+	// Report, when present, is committed atomically with successful verification.
+	Report *VerificationReport
 }
 
-// ServiceOrderSandboxProvider is a payment edge for the service-order runtime.
-// Its receipts must explicitly identify test mode. Implementations must honor
+type VerificationReport struct {
+	ID                 string
+	DurationMS         int64
+	ProviderCostMicros int64
+	ZIP                []byte `json:"-"`
+}
+
+// ServiceOrderProvider is a payment edge for the service-order runtime.
+// Its receipts must match the configured settlement mode. Implementations must honor
 // the supplied idempotency key; this package has no live provider adapter.
-type ServiceOrderSandboxProvider interface {
+type ServiceOrderProvider interface {
 	Authorize(context.Context, ServiceOrderAuthorizationRequest) (ServiceOrderAuthorizationReceipt, error)
 	Capture(context.Context, ServiceOrderCaptureRequest) (ServiceOrderCaptureReceipt, error)
 	Void(context.Context, ServiceOrderVoidRequest) (ServiceOrderVoidReceipt, error)
@@ -173,6 +174,10 @@ type ServiceOrderDB interface {
 	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
 }
 
+type ServiceOrderChallenges interface {
+	PaymentRequired(context.Context, servicequote.Quote) (string, error)
+}
+
 type TreasuryX402ReceiptLookup interface {
 	ReadAccepted(context.Context, string) (TreasuryX402Receipt, error)
 }
@@ -185,25 +190,25 @@ type ServiceOrderLedgerTarget struct {
 
 type ServiceOrderSandboxOptions struct {
 	DB               ServiceOrderDB
-	Provider         ServiceOrderSandboxProvider
-	Verifier         ServiceOrderVerifier
+	Provider         ServiceOrderProvider
 	Ledger           ServiceOrderLedgerWriter
 	TreasuryReceipts TreasuryX402ReceiptLookup
+	Challenges       ServiceOrderChallenges
 	LedgerTarget     ServiceOrderLedgerTarget
 	Now              func() time.Time
-	InputBindings    []ServiceOrderInputBinding
-	// PrivateMarketScanResult opts the v1 test offer into buyer-bound delivery.
-	PrivateMarketScanResult bool
+	Bindings         []ServiceOrderBinding
 }
 
-// ServiceOrderInputBinding explicitly enables one versioned test offer. Offer
+// ServiceOrderBinding explicitly enables one versioned test offer. Offer
 // Desk remains the owner of price, currency and the rail-specific price ID.
-type ServiceOrderInputBinding struct {
+type ServiceOrderBinding struct {
 	OfferID  string
 	Version  int
 	Validate func(json.RawMessage) error
 	// PrivateResult requires an order-bound buyer bearer and verified output hash.
 	PrivateResult bool
+	// Verifier runs the offer's job only after provider authorization.
+	Verifier ServiceOrderVerifier
 }
 
 type serviceOrderOfferVersion struct {
@@ -213,20 +218,25 @@ type serviceOrderOfferVersion struct {
 
 var serviceOrderOfferIDPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$`)
 
-type ServiceOrderSandbox struct {
+type ServiceOrders struct {
+	production       bool
 	db               ServiceOrderDB
-	provider         ServiceOrderSandboxProvider
-	verifier         ServiceOrderVerifier
+	provider         ServiceOrderProvider
 	ledger           ServiceOrderLedgerWriter
 	treasuryReceipts TreasuryX402ReceiptLookup
+	challenges       ServiceOrderChallenges
 	target           ServiceOrderLedgerTarget
 	now              func() time.Time
-	inputs           map[serviceOrderOfferVersion]ServiceOrderInputBinding
+	inputs           map[serviceOrderOfferVersion]ServiceOrderBinding
 }
 
-func NewServiceOrderSandbox(options ServiceOrderSandboxOptions) (*ServiceOrderSandbox, error) {
-	if options.DB == nil || options.Provider == nil || options.Verifier == nil {
-		return nil, errors.New("service order sandbox requires database, sandbox provider, and verifier")
+func NewServiceOrderSandbox(options ServiceOrderSandboxOptions) (*ServiceOrders, error) {
+	return newServiceOrders(options, false)
+}
+
+func newServiceOrders(options ServiceOrderSandboxOptions, production bool) (*ServiceOrders, error) {
+	if options.DB == nil || options.Provider == nil || len(options.Bindings) == 0 {
+		return nil, errors.New("service order requires database, provider, and at least one versioned offer binding")
 	}
 	target := options.LedgerTarget
 	testTarget := strings.HasPrefix(target.FixtureID, "money-ledger-test-sqlite:") || strings.HasPrefix(target.FixtureID, "money-ledger-test-service:")
@@ -240,26 +250,35 @@ func NewServiceOrderSandbox(options ServiceOrderSandboxOptions) (*ServiceOrderSa
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	inputs := map[serviceOrderOfferVersion]ServiceOrderInputBinding{
-		{id: "company-market-scan", version: 1}: {
-			Validate: validateCompanyMarketScanInput, PrivateResult: options.PrivateMarketScanResult,
-		},
-	}
-	for _, binding := range options.InputBindings {
+	inputs := make(map[serviceOrderOfferVersion]ServiceOrderBinding, len(options.Bindings))
+	for _, binding := range options.Bindings {
+		if binding.OfferID == WebsiteVerificationOffer && (!binding.PrivateResult || binding.Version != 1) {
+			return nil, errors.New("website verification requires the private version 1 binding")
+		}
 		version := serviceOrderOfferVersion{id: binding.OfferID, version: binding.Version}
-		if !serviceOrderOfferIDPattern.MatchString(binding.OfferID) || binding.Version < 1 || binding.Validate == nil || inputs[version].Validate != nil {
+		if !serviceOrderOfferIDPattern.MatchString(binding.OfferID) || binding.Version < 1 || binding.Validate == nil || binding.Verifier == nil || inputs[version].Validate != nil {
 			return nil, fmt.Errorf("invalid or duplicate service order input binding for %q version %d", binding.OfferID, binding.Version)
 		}
 		inputs[version] = binding
 	}
-	return &ServiceOrderSandbox{db: options.DB, provider: options.Provider, verifier: options.Verifier, ledger: options.Ledger, treasuryReceipts: options.TreasuryReceipts, target: target, now: options.Now, inputs: inputs}, nil
+	return &ServiceOrders{production: production, db: options.DB, provider: options.Provider, ledger: options.Ledger, treasuryReceipts: options.TreasuryReceipts, challenges: options.Challenges, target: target, now: options.Now, inputs: inputs}, nil
 }
 
-func (s *ServiceOrderSandbox) SupportsOffer(offerID string, version int) bool {
+func CompanyMarketScanBinding(verifier ServiceOrderVerifier, private bool) ServiceOrderBinding {
+	return ServiceOrderBinding{
+		OfferID: "company-market-scan", Version: 1, Validate: validateCompanyMarketScanInput,
+		Verifier: verifier, PrivateResult: private,
+	}
+}
+
+func (s *ServiceOrders) SupportsOffer(offerID string, version int) bool {
 	return s.inputs[serviceOrderOfferVersion{id: offerID, version: version}].Validate != nil
 }
 
-func (s *ServiceOrderSandbox) Begin(ctx context.Context, request BeginServiceOrderRequest) (*ServiceOrder, error) {
+func (s *ServiceOrders) Begin(ctx context.Context, request BeginServiceOrderRequest) (*ServiceOrder, error) {
+	if request.Quote.Approved() != s.production || s.production && (request.Door != ServiceOrderDoorX402 || request.Quote.OfferID != WebsiteVerificationOffer || request.Quote.OfferVersion != 1 || request.AcquisitionSite != "" || request.AcquisitionVisit != "") {
+		return nil, errors.New("order does not match the selected checkout authority")
+	}
 	if err := validateServiceOrderRequest(request); err != nil {
 		return nil, err
 	}
@@ -277,26 +296,69 @@ func (s *ServiceOrderSandbox) Begin(ctx context.Context, request BeginServiceOrd
 	if err := binding.Validate(normalizedJobInput(request.JobInput)); err != nil {
 		return nil, err
 	}
-	if request.Door == ServiceOrderDoorAgentRun && s.treasuryReceipts == nil {
-		return nil, errors.New("Agent Manager x402 orders require Treasury accepted-receipt readback")
+	if x402Door(request.Door) && s.treasuryReceipts == nil {
+		return nil, errors.New("x402 orders require Treasury accepted-receipt readback")
 	}
-	if request.Door != ServiceOrderDoorAgentRun && s.ledger == nil {
+	if !x402Door(request.Door) && s.ledger == nil {
 		return nil, errors.New("non-x402 orders require an isolated Money Ledger writer")
 	}
 	digest := serviceOrderTermsDigest(request, buyerDigest)
+	if request.Quote.OfferID == WebsiteVerificationOffer {
+		storageKey, err := s.verificationStorageKey(ctx, request.IdempotencyKey, buyerDigest)
+		if err != nil {
+			return nil, err
+		}
+		request.IdempotencyKey = storageKey
+		previous, err := s.preflightCheckout(ctx, request, digest)
+		if previous != nil || err != nil {
+			return previous, err
+		}
+	}
+	if x402Door(request.Door) && strings.TrimSpace(request.PaymentSignature) == "" {
+		if s.challenges == nil {
+			return nil, errors.New("x402 challenge source unavailable")
+		}
+		challenge, err := s.challenges.PaymentRequired(ctx, request.Quote)
+		if err != nil {
+			return nil, err
+		}
+		return nil, &ServiceOrderPaymentRequired{Header: challenge}
+	}
 	jobInput := normalizedJobInput(request.JobInput)
+	// A scoped label permits independent buyers, never repeated use of a
+	// signed payment. Treasury also binds the payer nonce across envelopes.
+	var workerPin string
+	if request.Quote.OfferID == WebsiteVerificationOffer {
+		workerPin = s.verificationWorkerPin()
+		if workerPin == "" {
+			return nil, ErrVerificationPending
+		}
+	}
+	var paymentClaim string
+	if request.Quote.OfferID == WebsiteVerificationOffer && x402Door(request.Door) {
+		paymentClaim = fmt.Sprintf("x402-payment:%x", sha256.Sum256([]byte(request.PaymentSignature)))
+	}
 	id, jobID := uuid.NewString(), uuid.NewString()
 	_, err := s.db.ExecContext(ctx, `WITH inserted_order AS (
 		INSERT INTO service_orders(id,job_id,idempotency_key,terms_sha256,offer_id,offer_version,job_payload,amount_minor,currency,door,agent_manager_run_id,x402_price_id,mode,state,created_at,updated_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'sandbox','created',$13,$13)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$19,'created',$13,$13)
 		ON CONFLICT(idempotency_key) DO NOTHING RETURNING id
 	), inserted_private_result AS (
 		INSERT INTO service_order_private_results(order_id,buyer_token_sha256)
 		SELECT id,$16::text FROM inserted_order WHERE NULLIF($16::text,'') IS NOT NULL
+    ), worker_binding AS (
+        INSERT INTO service_order_events(order_id,event_id,event_kind,payload_sha256,created_at)
+        SELECT id,'verification-worker:'||id::text,'verification_worker_bound',$18::text,$13 FROM inserted_order WHERE NULLIF($18::text,'') IS NOT NULL
+	), claimed_signature AS (
+		INSERT INTO service_order_events(order_id,event_id,event_kind,payload_sha256,created_at)
+		SELECT id,$17::text,'payment_presented',$4,$13 FROM inserted_order WHERE NULLIF($17::text,'') IS NOT NULL
 	)
 	INSERT INTO service_order_acquisition(order_id,site_key,visit_id)
-	SELECT id,$14,NULLIF($15,'')::uuid FROM inserted_order WHERE NULLIF($14,'') IS NOT NULL`, id, jobID, request.IdempotencyKey, digest, request.Quote.OfferID, request.Quote.OfferVersion, string(jobInput), request.Quote.AmountMinor, request.Quote.Currency, request.Door, request.AgentManagerRunID, request.Quote.X402PriceID, s.now().UTC(), request.AcquisitionSite, request.AcquisitionVisit, buyerDigest)
+	SELECT id,$14,NULLIF($15,'')::uuid FROM inserted_order WHERE NULLIF($14,'') IS NOT NULL`, id, jobID, request.IdempotencyKey, digest, request.Quote.OfferID, request.Quote.OfferVersion, string(jobInput), request.Quote.AmountMinor, request.Quote.Currency, request.Door, request.AgentManagerRunID, request.Quote.X402PriceID, s.now().UTC(), request.AcquisitionSite, request.AcquisitionVisit, buyerDigest, paymentClaim, workerPin, s.Mode())
 	if err != nil {
+		if database.IsPostgresConstraintViolation(err, "23505", "service_order_events_event_id_key") {
+			return nil, ErrServiceOrderIdempotencyConflict
+		}
 		if database.IsPostgresConstraintViolation(err, "23505", "service_order_private_results_buyer_token_sha256_key") {
 			return nil, ErrServiceOrderBuyerBindingConflict
 		}
@@ -313,13 +375,16 @@ func (s *ServiceOrderSandbox) Begin(ctx context.Context, request BeginServiceOrd
 		return publicOrder(order), nil
 	}
 
-	key := serviceOrderProviderKey(order.ID, "authorize")
-	receipt, err := s.provider.Authorize(ctx, ServiceOrderAuthorizationRequest{OrderID: order.ID, JobID: order.JobID, IdempotencyKey: key, Door: request.Door, OfferID: request.Quote.OfferID, OfferVersion: request.Quote.OfferVersion, ResourceID: serviceOrderResourceID(request.Quote.OfferID, request.Quote.OfferVersion), PriceID: request.Quote.X402PriceID, PaymentSignature: request.PaymentSignature, AmountMinor: order.AmountMinor, Currency: order.Currency})
-	if err != nil {
-		return nil, fmt.Errorf("sandbox authorization outcome is pending; retry with the same order identity: %w", err)
+	if workerPin != "" && order.workerPin != workerPin {
+		return nil, ErrVerificationPending
 	}
-	if !receipt.Sandbox || strings.TrimSpace(receipt.EventID) == "" || strings.TrimSpace(receipt.AuthorizationID) == "" {
-		return nil, errors.New("sandbox provider returned no explicitly sandbox authorization receipt")
+	key := serviceOrderProviderKey(order.ID, "authorize")
+	receipt, err := s.provider.Authorize(ctx, ServiceOrderAuthorizationRequest{OrderID: order.ID, JobID: order.JobID, IdempotencyKey: key, Door: request.Door, OfferID: request.Quote.OfferID, OfferVersion: request.Quote.OfferVersion, ResourceID: request.Quote.ResourceID(), PriceID: request.Quote.X402PriceID, PaymentSignature: request.PaymentSignature, AmountMinor: order.AmountMinor, Currency: order.Currency})
+	if err != nil {
+		return nil, fmt.Errorf("authorization outcome is pending; retry with the same order identity: %w", err)
+	}
+	if receipt.Sandbox == s.production || strings.TrimSpace(receipt.EventID) == "" || strings.TrimSpace(receipt.AuthorizationID) == "" {
+		return nil, errors.New("provider returned no matching authorization receipt")
 	}
 	state, authorizationID := ServiceOrderDeclined, ""
 	if receipt.Approved {
@@ -331,8 +396,8 @@ func (s *ServiceOrderSandbox) Begin(ctx context.Context, request BeginServiceOrd
 	return s.getOrder(ctx, order.ID)
 }
 
-func (s *ServiceOrderSandbox) BeginFromOffer(ctx context.Context, source ServiceOrderOfferSource, request ServiceOrderOfferRequest) (*ServiceOrder, error) {
-	if !s.SupportsOffer(strings.TrimSpace(request.OfferID), request.OfferVersion) {
+func (s *ServiceOrders) BeginFromOffer(ctx context.Context, source servicequote.Source, request ServiceOrderOfferRequest) (*ServiceOrder, error) {
+	if !s.SupportsOffer(request.OfferID, request.OfferVersion) {
 		return nil, errors.New("service order requires a supported, versioned service offer")
 	}
 	if source == nil {
@@ -342,7 +407,7 @@ func (s *ServiceOrderSandbox) BeginFromOffer(ctx context.Context, source Service
 	if err != nil {
 		return nil, fmt.Errorf("resolve canonical service offer: %w", err)
 	}
-	if quote.OfferID != strings.TrimSpace(request.OfferID) || quote.OfferVersion != request.OfferVersion {
+	if quote.OfferID != request.OfferID || quote.OfferVersion != request.OfferVersion {
 		return nil, errors.New("service offer source returned a different offer identity or version")
 	}
 	return s.Begin(ctx, BeginServiceOrderRequest{
@@ -353,13 +418,30 @@ func (s *ServiceOrderSandbox) BeginFromOffer(ctx context.Context, source Service
 	})
 }
 
-func (s *ServiceOrderSandbox) VerifyAndCapture(ctx context.Context, orderID string) (*ServiceOrder, error) {
+func (s *ServiceOrders) VerifyAndCapture(ctx context.Context, orderID string) (*ServiceOrder, error) {
 	order, err := s.Get(ctx, byOrderID(orderID, ""))
 	if err != nil {
 		return nil, err
 	}
 	if order.State == ServiceOrderAuthorized {
-		verification, verifyErr := s.verifier.Verify(ctx, order.public())
+		if order.OfferID == WebsiteVerificationOffer && (order.workerPin == "" || order.workerPin != s.verificationWorkerPin()) {
+			return nil, ErrVerificationPending
+		}
+		binding, enabled := s.inputs[serviceOrderOfferVersion{id: order.OfferID, version: order.OfferVersion}]
+		if !enabled {
+			return nil, errors.New("service order fulfillment is unavailable for this version")
+		}
+		delivery := order.public()
+		if binding.PrivateResult {
+			if digest, private, err := s.privateResultBuyerDigest(ctx, order.ID); err != nil {
+				return nil, err
+			} else if !private {
+				return nil, ErrServiceOrderBuyerProof
+			} else if err = delivery.bindSite(digest); err != nil {
+				return nil, err
+			}
+		}
+		verification, verifyErr := binding.Verifier.Verify(ctx, delivery)
 		if verifyErr != nil {
 			return nil, fmt.Errorf("delivery verification remains pending: %w", verifyErr)
 		}
@@ -368,6 +450,9 @@ func (s *ServiceOrderSandbox) VerifyAndCapture(ctx context.Context, orderID stri
 		}
 		var verifiedDigest string
 		if verification.Passed {
+			if order.OfferID == WebsiteVerificationOffer && (verification.Report == nil || !verification.ResultRequiresBuyerProof || verification.ReceiptID != "website-report:"+verification.Report.ID) {
+				return nil, ErrServiceOrderResultDigest
+			}
 			if _, private, err := s.privateResultBuyerDigest(ctx, order.ID); err != nil {
 				return nil, err
 			} else if verification.ResultRequiresBuyerProof && !private {
@@ -379,15 +464,7 @@ func (s *ServiceOrderSandbox) VerifyAndCapture(ctx context.Context, orderID stri
 				verifiedDigest = verification.ResultSHA256
 			}
 		}
-		state := ServiceOrderVerifyFailed
-		if verification.Passed {
-			state = ServiceOrderVerified
-		}
-		kind := "verification_failed"
-		if verification.Passed {
-			kind = "verification_passed"
-		}
-		if err := s.transition(ctx, order.ID, OrderTransition{EventID: "verification:" + verification.ReceiptID, Kind: kind, ReceiptID: verification.ReceiptID, State: state, VerificationID: verification.ReceiptID, Expected: ServiceOrderAuthorized, ResultSHA256: verifiedDigest}); err != nil {
+		if err := s.transition(ctx, order.ID, verificationTransition(verification, verifiedDigest)); err != nil {
 			return nil, err
 		}
 		order, err = s.Get(ctx, byOrderID(order.ID, ""))
@@ -395,22 +472,11 @@ func (s *ServiceOrderSandbox) VerifyAndCapture(ctx context.Context, orderID stri
 			return nil, err
 		}
 	}
-	order, err = s.Get(ctx, byOrderID(order.ID, ""))
-	if err != nil {
-		return nil, err
+	if order.State == ServiceOrderVoided || order.State == ServiceOrderDeclined {
+		return publicOrder(order), nil
 	}
 	if order.State == ServiceOrderVerifyFailed {
-		void, voidErr := s.provider.Void(ctx, ServiceOrderVoidRequest{OrderID: order.ID, JobID: order.JobID, ResourceID: serviceOrderResourceID(order.OfferID, order.OfferVersion), PriceID: order.X402PriceID, Payer: order.X402Payer, Network: order.X402Network, AuthorizationID: order.AuthorizationID, IdempotencyKey: serviceOrderProviderKey(order.ID, "void"), Door: order.Door})
-		if voidErr != nil {
-			return nil, fmt.Errorf("failed verification; sandbox authorization void is pending: %w", voidErr)
-		}
-		if !void.Sandbox || !void.Voided || void.EventID == "" || void.VoidID == "" {
-			return nil, errors.New("sandbox provider did not confirm authorization void")
-		}
-		if err := s.transition(ctx, order.ID, OrderTransition{EventID: void.EventID, Kind: "void", ReceiptID: void.VoidID, State: ServiceOrderVoided, Expected: ServiceOrderVerifyFailed}); err != nil {
-			return nil, err
-		}
-		return s.getOrder(ctx, order.ID)
+		return s.voidUncaptured(ctx, order)
 	}
 	if order.State == ServiceOrderVerified {
 		if err := s.transition(ctx, order.ID, OrderTransition{EventID: "capture-request:" + order.ID, Kind: "capture_requested", State: ServiceOrderCapturePending, Expected: ServiceOrderVerified}); err != nil {
@@ -428,16 +494,56 @@ func (s *ServiceOrderSandbox) VerifyAndCapture(ctx context.Context, orderID stri
 		return publicOrder(order), fmt.Errorf("capture refused while service order is %s", order.State)
 	}
 
-	if order.Door == ServiceOrderDoorAgentRun && s.treasuryReceipts == nil {
+	if x402Door(order.Door) && s.treasuryReceipts == nil {
 		return nil, errors.New("Treasury receipt reader is required before capturing an x402 service order")
 	}
-	key := serviceOrderProviderKey(order.ID, "capture")
-	receipt, err := s.provider.Capture(ctx, ServiceOrderCaptureRequest{OrderID: order.ID, JobID: order.JobID, AuthorizationID: order.AuthorizationID, IdempotencyKey: key, Door: order.Door, ResourceID: serviceOrderResourceID(order.OfferID, order.OfferVersion), PriceID: order.X402PriceID, Payer: order.X402Payer, Network: order.X402Network, AmountMinor: order.AmountMinor, Currency: order.Currency})
-	if err != nil {
-		return nil, fmt.Errorf("sandbox capture outcome is pending; retry with the same order identity: %w", err)
+	if order.OfferID == WebsiteVerificationOffer {
+		// Recheck the persisted bytes after every restart or uncertain reply.
+		// A damaged report must never authorize a new settlement attempt.
+		if _, err := s.storedVerificationZIP(ctx, order.ID, ServiceOrderCapturePending); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				current, readErr := s.GetOrder(ctx, order.ID)
+				if readErr == nil && current.CaptureID != "" {
+					return current, nil
+				}
+				return nil, ErrServiceOrderResultDigest
+			}
+			return nil, err
+		}
+		// The durable archive is now authoritative. Request release before
+		// capture. An unknown reply remains due for the bounded cleanup pass.
+		if _, _, err := s.cleanVerification(ctx, order.ID, "", ""); err != nil {
+			return nil, ErrServiceOrderRecoveryPending
+		}
 	}
-	if !receipt.Sandbox || !receipt.Captured || strings.TrimSpace(receipt.EventID) == "" || strings.TrimSpace(receipt.CaptureID) == "" {
-		return nil, errors.New("sandbox provider returned no explicitly sandbox capture receipt")
+	receipt, err := s.provider.Capture(ctx, order.captureRequest())
+	return s.finishCapture(ctx, order, receipt, err)
+}
+
+func (order *serviceOrderRecord) captureRequest() ServiceOrderCaptureRequest {
+	return ServiceOrderCaptureRequest{
+		OrderID: order.ID, JobID: order.JobID, AuthorizationID: order.AuthorizationID,
+		IdempotencyKey: serviceOrderProviderKey(order.ID, "capture"), Door: order.Door,
+		ResourceID: order.resourceID(), PriceID: order.X402PriceID, Payer: order.X402Payer,
+		Network: order.X402Network, AmountMinor: order.AmountMinor, Currency: order.Currency,
+	}
+}
+
+// Whether the original call returned or Treasury later observed its receipt,
+// one transition owns the definitive result and the matching ledger link.
+func (s *ServiceOrders) finishCapture(ctx context.Context, order *serviceOrderRecord, receipt ServiceOrderCaptureReceipt, err error) (*ServiceOrder, error) {
+	if errors.Is(err, errTreasuryCaptureDeclined) && x402Door(order.Door) {
+		if err := s.transition(ctx, order.ID, OrderTransition{EventID: "treasury-x402-capture-refused:" + order.AuthorizationID,
+			Kind: "capture_failed", ReceiptID: order.AuthorizationID, State: ServiceOrderDeclined, Expected: ServiceOrderCapturePending}); err != nil {
+			return nil, err
+		}
+		return s.getOrder(ctx, order.ID)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("capture outcome is pending; retry with the same order identity: %w", err)
+	}
+	if receipt.Sandbox == s.production || !receipt.Captured || strings.TrimSpace(receipt.EventID) == "" || strings.TrimSpace(receipt.CaptureID) == "" {
+		return nil, errors.New("provider returned no matching capture receipt")
 	}
 	if err := s.captureAndQueue(ctx, order, receipt); err != nil {
 		return nil, err
@@ -445,7 +551,7 @@ func (s *ServiceOrderSandbox) VerifyAndCapture(ctx context.Context, orderID stri
 	return s.getOrder(ctx, order.ID)
 }
 
-func (s *ServiceOrderSandbox) Reconcile(ctx context.Context, orderID string) (*ServiceOrder, error) {
+func (s *ServiceOrders) Reconcile(ctx context.Context, orderID string) (*ServiceOrder, error) {
 	order, err := s.Get(ctx, byOrderID(orderID, ""))
 	if err != nil {
 		return nil, err
@@ -453,7 +559,7 @@ func (s *ServiceOrderSandbox) Reconcile(ctx context.Context, orderID string) (*S
 	if order.State == ServiceOrderReconciled || order.State == ServiceOrderRefundPending || order.State == ServiceOrderRefunded {
 		return publicOrder(order), nil
 	}
-	if order.Door == ServiceOrderDoorAgentRun {
+	if x402Door(order.Door) {
 		return s.reconcileTreasuryReceipt(ctx, order)
 	}
 	if s.ledger == nil {
@@ -466,17 +572,26 @@ func (s *ServiceOrderSandbox) Reconcile(ctx context.Context, orderID string) (*S
 	var amount int64
 	var occurred time.Time
 	if err := s.db.QueryRowContext(ctx, `SELECT external_id,fixture_id,adapter_id,book_id,account_id,amount_minor,currency,capture_id,occurred_at FROM service_order_ledger_outbox WHERE order_id=$1 AND delivered_at IS NULL`, order.ID).Scan(&externalID, &fixtureID, &adapterID, &bookID, &accountID, &amount, &currency, &captureID, &occurred); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			// A concurrent request may have already consumed the outbox row.
+			current, readErr := s.getOrder(ctx, order.ID)
+			if readErr == nil && current.State != ServiceOrderLedgerPending && current.LedgerReceiptID != "" {
+				return current, nil
+			}
+		}
 		return nil, err
 	}
-	if fixtureID != s.target.FixtureID {
-		return nil, errors.New("service order outbox fixture does not match the isolated ledger target")
+	if fixtureID != s.target.FixtureID || adapterID != s.target.AdapterID || bookID != s.target.BookID ||
+		accountID != s.target.RevenueAccountID || captureID != order.CaptureID || amount != order.AmountMinor ||
+		currency != order.Currency || externalID != serviceOrderLedgerExternalID(order.ID, order.CaptureID) {
+		return nil, errors.New("service order outbox does not match the capture and isolated ledger target")
 	}
 	event := &sharedpb.MoneyEvent{ExternalId: externalID, AdapterId: adapterID, BookId: bookID, AccountId: accountID, AmountMinor: amount, Currency: currency, OccurredAt: timestamppb.New(occurred.UTC()), FetchedAt: timestamppb.New(occurred.UTC()), Basis: sharedpb.Basis_BASIS_DERIVED, Description: "TEST ONLY sandbox capture simulation; no real funds moved", Category: "test.service_order.sandbox"}
 	receipt, err := s.ledger.IngestSandboxCapture(ctx, event)
 	if err != nil {
 		return nil, fmt.Errorf("Money Ledger sandbox fixture reconciliation pending: %w", err)
 	}
-	if receipt.PostingID == "" || receipt.ExternalID != externalID {
+	if strings.TrimSpace(receipt.PostingID) == "" || strings.TrimSpace(receipt.ReceiptID) == "" || receipt.ExternalID != externalID {
 		return nil, errors.New("Money Ledger returned a mismatched or incomplete sandbox posting receipt")
 	}
 	if err := s.completeLedgerReconciliation(ctx, order.ID, externalID, receipt); err != nil {
@@ -485,7 +600,7 @@ func (s *ServiceOrderSandbox) Reconcile(ctx context.Context, orderID string) (*S
 	return s.getOrder(ctx, order.ID)
 }
 
-func (s *ServiceOrderSandbox) reconcileTreasuryReceipt(ctx context.Context, order *serviceOrderRecord) (*ServiceOrder, error) {
+func (s *ServiceOrders) reconcileTreasuryReceipt(ctx context.Context, order *serviceOrderRecord) (*ServiceOrder, error) {
 	if order.State != ServiceOrderLedgerPending {
 		return nil, fmt.Errorf("Treasury receipt reconciliation refused while service order is %s", order.State)
 	}
@@ -496,7 +611,9 @@ func (s *ServiceOrderSandbox) reconcileTreasuryReceipt(ctx context.Context, orde
 	if err != nil {
 		return nil, fmt.Errorf("Treasury seller receipt remains pending: %w", err)
 	}
-	if receipt.ExternalID != order.TreasuryExternalID || receipt.AmountMinor != order.AmountMinor || receipt.Currency != order.Currency {
+	if receipt.ExternalID != order.TreasuryExternalID || receipt.ExternalID != "treasury-x402-inflow:"+order.CaptureID ||
+		receipt.AmountMinor != order.AmountMinor || receipt.Currency != order.Currency || receipt.Basis != x402order.PostingBasis(s.production) ||
+		strings.TrimSpace(receipt.PostingID) == "" || strings.TrimSpace(receipt.ReceiptID) == "" || receipt.AcceptedAt.IsZero() {
 		return nil, errors.New("Treasury accepted receipt does not match the service order identity and quote")
 	}
 	if err := s.completeTreasuryReceiptLink(ctx, order, receipt); err != nil {
@@ -505,31 +622,54 @@ func (s *ServiceOrderSandbox) reconcileTreasuryReceipt(ctx context.Context, orde
 	return s.getOrder(ctx, order.ID)
 }
 
-func (s *ServiceOrderSandbox) Get(ctx context.Context, identity serviceOrderIdentity) (*serviceOrderRecord, error) {
+func (s *ServiceOrders) Get(ctx context.Context, identity serviceOrderIdentity) (*serviceOrderRecord, error) {
+	order, err := s.loadRecord(ctx, identity)
+	if err != nil {
+		return nil, err
+	}
+	if order.OfferID == WebsiteVerificationOffer && order.OfferVersion == 1 {
+		if err := order.access.check(order.State, s.now().UTC()); err != nil {
+			return nil, err
+		}
+	}
+	return order, nil
+}
+
+// Use the same effective state for buyers and the seller's recovery view.
+const serviceOrderStateSQL = `CASE WHEN r.reconciled_at IS NOT NULL THEN 'refunded'
+    WHEN r.order_id IS NOT NULL THEN 'refund_pending' ELSE orders.state END`
+
+// Only the seller may resume an outstanding refund after delivery access
+// closes. Callers serving a customer must go through Get.
+func (s *ServiceOrders) loadRecord(ctx context.Context, identity serviceOrderIdentity) (*serviceOrderRecord, error) {
 	query, arg := `SELECT id::text,job_id::text,idempotency_key,terms_sha256,offer_id,offer_version,job_payload,amount_minor,currency,door,COALESCE(agent_manager_run_id,''),COALESCE(x402_price_id,''),COALESCE(x402_payer,''),COALESCE(x402_network,''),mode,
-		CASE WHEN r.reconciled_at IS NOT NULL THEN 'refunded' WHEN r.order_id IS NOT NULL THEN 'refund_pending' ELSE state END,
+        `+serviceOrderStateSQL+`,
 		COALESCE(authorization_id,''),COALESCE(verification_id,''),COALESCE(capture_id,''),COALESCE(ledger_posting_id,''),COALESCE(ledger_receipt_id,''),COALESCE(treasury_external_id,''),created_at,
-		GREATEST(updated_at,r.requested_at,r.refunded_at,r.reconciled_at),COALESCE(r.refund_id,''),COALESCE(r.refund_ledger_posting_id,''),COALESCE(r.refund_ledger_receipt_id,'')
-		FROM service_orders LEFT JOIN service_order_refunds r ON service_orders.id=r.order_id WHERE id=$1`, any(identity.orderID)
+		GREATEST(updated_at,r.requested_at,r.refunded_at,r.reconciled_at),COALESCE(r.refund_id,''),COALESCE(r.refund_ledger_posting_id,''),COALESCE(r.refund_ledger_receipt_id,''),
+         `+verificationReleasedSQL+`,`+verificationClosureSQL+`,`+verificationWorkerSQL+`
+        FROM service_orders orders LEFT JOIN service_order_refunds r ON orders.id=r.order_id WHERE id=$1`, any(identity.orderID)
 	if identity.orderID == "" {
 		query, arg = strings.Replace(query, "WHERE id=$1", "WHERE idempotency_key=$1", 1), identity.idempotencyKey
 	}
 	var order serviceOrderRecord
-	err := s.db.QueryRowContext(ctx, query, arg).Scan(&order.ID, &order.JobID, &order.IdempotencyKey, &order.TermsSHA256, &order.OfferID, &order.OfferVersion, &order.JobInput, &order.AmountMinor, &order.Currency, &order.Door, &order.AgentManagerRunID, &order.X402PriceID, &order.X402Payer, &order.X402Network, &order.Mode, &order.State, &order.AuthorizationID, &order.VerificationID, &order.CaptureID, &order.LedgerPostingID, &order.LedgerReceiptID, &order.TreasuryExternalID, &order.CreatedAt, &order.UpdatedAt, &order.RefundID, &order.RefundPostingID, &order.RefundReceiptID)
+	err := s.db.QueryRowContext(ctx, query, arg).Scan(&order.ID, &order.JobID, &order.IdempotencyKey, &order.TermsSHA256, &order.OfferID, &order.OfferVersion, &order.JobInput, &order.AmountMinor, &order.Currency, &order.Door, &order.AgentManagerRunID, &order.X402PriceID, &order.X402Payer, &order.X402Network, &order.Mode, &order.State, &order.AuthorizationID, &order.VerificationID, &order.CaptureID, &order.LedgerPostingID, &order.LedgerReceiptID, &order.TreasuryExternalID, &order.CreatedAt, &order.UpdatedAt, &order.RefundID, &order.RefundPostingID, &order.RefundReceiptID, &order.access.released, &order.access.reason, &order.workerPin)
 	if err != nil {
 		return nil, err
+	}
+	if order.Mode != s.Mode() {
+		return nil, errors.New("checkout refused an order from another mode")
 	}
 	return &order, nil
 }
 
-// GetOrder exposes the durable sandbox order record for status pages and
+// GetOrder exposes the durable order record for status pages and
 // acceptance tests. It does not reveal provider credentials or permit state
 // changes.
-func (s *ServiceOrderSandbox) GetOrder(ctx context.Context, orderID string) (*ServiceOrder, error) {
+func (s *ServiceOrders) GetOrder(ctx context.Context, orderID string) (*ServiceOrder, error) {
 	return s.getOrder(ctx, orderID)
 }
 
-func (s *ServiceOrderSandbox) getOrder(ctx context.Context, orderID string) (*ServiceOrder, error) {
+func (s *ServiceOrders) getOrder(ctx context.Context, orderID string) (*ServiceOrder, error) {
 	order, err := s.Get(ctx, byOrderID(orderID, ""))
 	if err != nil {
 		return nil, err
@@ -538,6 +678,8 @@ func (s *ServiceOrderSandbox) getOrder(ctx context.Context, orderID string) (*Se
 }
 
 type serviceOrderRecord struct {
+	workerPin                                                                                                                                        string
+	access                                                                                                                                           verificationAccess
 	ID, JobID, IdempotencyKey, TermsSHA256, OfferID                                                                                                  string
 	JobInput                                                                                                                                         json.RawMessage
 	OfferVersion                                                                                                                                     int
@@ -549,7 +691,7 @@ type serviceOrderRecord struct {
 }
 
 func (r serviceOrderRecord) public() ServiceOrder {
-	return ServiceOrder{ID: r.ID, JobID: r.JobID, OfferID: r.OfferID, OfferVersion: r.OfferVersion, JobInput: append(json.RawMessage(nil), r.JobInput...), AmountMinor: r.AmountMinor, Currency: r.Currency, Door: r.Door, AgentManagerRunID: r.AgentManagerRunID, Mode: r.Mode, State: r.State, AuthorizationID: r.AuthorizationID, VerificationID: r.VerificationID, CaptureID: r.CaptureID, LedgerPostingID: r.LedgerPostingID, LedgerReceiptID: r.LedgerReceiptID, TreasuryExternalID: r.TreasuryExternalID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, RefundID: r.RefundID, RefundPostingID: r.RefundPostingID, RefundReceiptID: r.RefundReceiptID}
+	return ServiceOrder{ResultExpiresAt: r.access.deadline(), x402Payer: r.X402Payer, x402Network: r.X402Network, ID: r.ID, JobID: r.JobID, OfferID: r.OfferID, OfferVersion: r.OfferVersion, JobInput: append(json.RawMessage(nil), r.JobInput...), AmountMinor: r.AmountMinor, Currency: r.Currency, Door: r.Door, AgentManagerRunID: r.AgentManagerRunID, Mode: r.Mode, State: r.State, AuthorizationID: r.AuthorizationID, VerificationID: r.VerificationID, CaptureID: r.CaptureID, LedgerPostingID: r.LedgerPostingID, LedgerReceiptID: r.LedgerReceiptID, TreasuryExternalID: r.TreasuryExternalID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, RefundID: r.RefundID, RefundPostingID: r.RefundPostingID, RefundReceiptID: r.RefundReceiptID}
 }
 
 func publicOrder(r *serviceOrderRecord) *ServiceOrder {
@@ -569,12 +711,34 @@ func byOrderID(orderID, key string) serviceOrderIdentity {
 type OrderTransition struct {
 	EventID, Kind, ReceiptID, State, AuthorizationID, VerificationID, LedgerPostingID, Payer, Network string
 	Expected                                                                                          string
-	ResultSHA256                                                                                      string `json:",omitempty"`
+	ResultSHA256                                                                                      string              `json:",omitempty"`
+	Report                                                                                            *VerificationReport `json:",omitempty"`
 }
 
-func (s *ServiceOrderSandbox) transition(ctx context.Context, orderID string, transition OrderTransition) error {
+func verificationTransition(v ServiceOrderVerification, digest string) OrderTransition {
+	state, kind := ServiceOrderVerifyFailed, "verification_failed"
+	if v.Passed {
+		state, kind = ServiceOrderVerified, "verification_passed"
+	}
+	return OrderTransition{
+		EventID: "verification:" + v.ReceiptID, Kind: kind, ReceiptID: v.ReceiptID,
+		State: state, VerificationID: v.ReceiptID, Expected: ServiceOrderAuthorized,
+		ResultSHA256: digest, Report: v.Report,
+	}
+}
+
+func (transition OrderTransition) digest() string {
 	payload, _ := json.Marshal(transition)
-	digest := fmt.Sprintf("%x", sha256.Sum256(payload))
+	return fmt.Sprintf("%x", sha256.Sum256(payload))
+}
+
+func (s *ServiceOrders) transition(ctx context.Context, orderID string, transition OrderTransition) error {
+	if report := transition.Report; report != nil {
+		if transition.State != ServiceOrderVerified || fmt.Sprintf("%x", sha256.Sum256(report.ZIP)) != transition.ResultSHA256 {
+			return ErrServiceOrderResultDigest
+		}
+	}
+	digest := transition.digest()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -608,16 +772,26 @@ func (s *ServiceOrderSandbox) transition(ctx context.Context, orderID string, tr
 		if updated != 1 {
 			return errors.New("private service order result digest could not be bound to the verification")
 		}
+		if report := transition.Report; report != nil {
+			_, err = tx.ExecContext(ctx, `INSERT INTO service_order_verification_reports
+				(order_id,verification_id,duration_ms,provider_cost_micros,report_zip) VALUES ($1,$2,$3,$4,$5)`,
+				orderID, report.ID, report.DurationMS, report.ProviderCostMicros, report.ZIP)
+			if err != nil {
+				return fmt.Errorf("persist verified private report: %w", err)
+			}
+		}
 	}
 	return tx.Commit()
 }
 
-func (s *ServiceOrderSandbox) completeLedgerReconciliation(ctx context.Context, orderID, externalID string, receipt ServiceOrderLedgerReceipt) error {
+func (s *ServiceOrders) completeLedgerReconciliation(ctx context.Context, orderID, externalID string, receipt ServiceOrderLedgerReceipt) error {
+	// The duplicate flag describes an attempt. The acceptance receipt and
+	// posting must stay stable across every attempt.
 	payload, _ := json.Marshal(struct {
 		ExternalID string
 		PostingID  string
-		Duplicate  bool
-	}{externalID, receipt.PostingID, receipt.Duplicate})
+		ReceiptID  string
+	}{externalID, receipt.PostingID, receipt.ReceiptID})
 	digest := fmt.Sprintf("%x", sha256.Sum256(payload))
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -653,7 +827,7 @@ func (s *ServiceOrderSandbox) completeLedgerReconciliation(ctx context.Context, 
 	return tx.Commit()
 }
 
-func (s *ServiceOrderSandbox) completeTreasuryReceiptLink(ctx context.Context, order *serviceOrderRecord, receipt TreasuryX402Receipt) error {
+func (s *ServiceOrders) completeTreasuryReceiptLink(ctx context.Context, order *serviceOrderRecord, receipt TreasuryX402Receipt) error {
 	payload, _ := json.Marshal(receipt)
 	digest := fmt.Sprintf("%x", sha256.Sum256(payload))
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -680,11 +854,11 @@ func (s *ServiceOrderSandbox) completeTreasuryReceiptLink(ctx context.Context, o
 	return tx.Commit()
 }
 
-func (s *ServiceOrderSandbox) captureAndQueue(ctx context.Context, order *serviceOrderRecord, receipt ServiceOrderCaptureReceipt) error {
+func (s *ServiceOrders) captureAndQueue(ctx context.Context, order *serviceOrderRecord, receipt ServiceOrderCaptureReceipt) error {
 	externalID := serviceOrderLedgerExternalID(order.ID, receipt.CaptureID)
-	if order.Door == ServiceOrderDoorAgentRun {
-		externalID = strings.TrimSpace(receipt.TreasuryExternalID)
-		if !strings.HasPrefix(externalID, "treasury-x402-inflow:") {
+	if x402Door(order.Door) {
+		externalID = receipt.TreasuryExternalID
+		if externalID != "treasury-x402-inflow:"+receipt.CaptureID {
 			return errors.New("x402 capture receipt must identify the Treasury seller-side ledger external id")
 		}
 	} else if strings.TrimSpace(receipt.TreasuryExternalID) != "" {
@@ -713,7 +887,7 @@ func (s *ServiceOrderSandbox) captureAndQueue(ctx context.Context, order *servic
 	if n != 1 {
 		return errors.New("capture receipt refused because the order is not capture-pending")
 	}
-	if order.Door != ServiceOrderDoorAgentRun {
+	if !x402Door(order.Door) {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO service_order_ledger_outbox(order_id,fixture_id,adapter_id,book_id,account_id,external_id,amount_minor,currency,capture_id,occurred_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, order.ID, s.target.FixtureID, s.target.AdapterID, s.target.BookID, s.target.RevenueAccountID, externalID, order.AmountMinor, order.Currency, receipt.CaptureID, s.now().UTC()); err != nil {
 			return err
 		}
@@ -723,7 +897,7 @@ func (s *ServiceOrderSandbox) captureAndQueue(ctx context.Context, order *servic
 
 // RecordResultIssued binds the SHA-256 of the issued bytes to the order.
 // Repeated reads preserve one durable observation and reject different bytes.
-func (s *ServiceOrderSandbox) RecordResultIssued(ctx context.Context, orderID, digest string) error {
+func (s *ServiceOrders) RecordResultIssued(ctx context.Context, orderID, digest string) error {
 	if !validServiceOrderSHA256(digest) {
 		return errors.New("service order result requires a SHA-256 digest")
 	}
@@ -738,6 +912,9 @@ func (s *ServiceOrderSandbox) RecordResultIssued(ctx context.Context, orderID, d
 	}
 	if state != ServiceOrderReconciled {
 		return errors.New("service order result requires reconciliation")
+	}
+	if err := s.checkResultAccess(ctx, tx, orderID); err != nil {
+		return err
 	}
 	var refundRequested bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM service_order_refunds WHERE order_id=$1)`, orderID).Scan(&refundRequested); err != nil {
@@ -791,11 +968,15 @@ func validateServiceOrderRequest(request BeginServiceOrderRequest) error {
 		return errors.New("service order requires a stable idempotency key, offer snapshot, positive minor-unit price, currency, and door")
 	}
 	if request.Door == ServiceOrderDoorAgentRun {
-		if _, err := uuid.Parse(strings.TrimSpace(request.AgentManagerRunID)); err != nil || strings.TrimSpace(q.X402PriceID) == "" || strings.TrimSpace(request.PaymentSignature) == "" {
-			return errors.New("Agent Manager x402 orders require a valid run id, Offer Desk price id, and payment signature")
+		if run, err := uuid.Parse(request.AgentManagerRunID); err != nil || run == uuid.Nil || run.String() != request.AgentManagerRunID || strings.TrimSpace(q.X402PriceID) == "" {
+			return errors.New("Agent Manager x402 orders require a valid run id and Offer Desk price id")
 		}
-	} else if strings.TrimSpace(request.PaymentSignature) != "" || strings.TrimSpace(request.AgentManagerRunID) != "" {
-		return errors.New("payment signature and Agent Manager run id are accepted only on the Agent Manager x402 door")
+	} else if request.Door == ServiceOrderDoorX402 {
+		if request.AgentManagerRunID != "" || q.OfferID != WebsiteVerificationOffer || q.OfferVersion != 1 || strings.TrimSpace(q.X402PriceID) == "" {
+			return errors.New("direct x402 checkout requires website verification v1 and no Agent Manager attribution")
+		}
+	} else if request.PaymentSignature != "" || request.AgentManagerRunID != "" {
+		return errors.New("payment signatures require x402 checkout and run ids require Agent Manager")
 	}
 	if request.AcquisitionSite != "" || request.AcquisitionVisit != "" {
 		visit, err := uuid.Parse(request.AcquisitionVisit)
@@ -823,7 +1004,7 @@ func validateCompanyMarketScanInput(input json.RawMessage) error {
 
 func validServiceOrderDoor(door string) bool {
 	switch door {
-	case ServiceOrderDoorBrowser, ServiceOrderDoorBrowserAgent, ServiceOrderDoorMCP, ServiceOrderDoorAgentRun:
+	case ServiceOrderDoorBrowser, ServiceOrderDoorBrowserAgent, ServiceOrderDoorMCP, ServiceOrderDoorAgentRun, ServiceOrderDoorX402:
 		return true
 	default:
 		return false
@@ -832,7 +1013,7 @@ func validServiceOrderDoor(door string) bool {
 
 func serviceOrderTermsDigest(request BeginServiceOrderRequest, buyerDigest string) string {
 	data, _ := json.Marshal(struct {
-		Quote                ServiceOrderQuote
+		Quote                servicequote.Quote
 		Door                 string
 		AgentManagerRunID    string
 		JobInput             json.RawMessage
@@ -847,8 +1028,8 @@ func serviceOrderTermsDigest(request BeginServiceOrderRequest, buyerDigest strin
 	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 
-func serviceOrderResourceID(offerID string, version int) string {
-	return fmt.Sprintf("%s:v%d", strings.TrimSpace(offerID), version)
+func (r serviceOrderRecord) resourceID() string {
+	return (servicequote.Quote{OfferID: r.OfferID, OfferVersion: r.OfferVersion}).ResourceID()
 }
 
 func normalizedJobInput(input json.RawMessage) json.RawMessage {

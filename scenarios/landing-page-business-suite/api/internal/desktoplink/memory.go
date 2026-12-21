@@ -2,12 +2,12 @@ package desktoplink
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"strings"
 	"sync"
 	"time"
+
+	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 )
 
 // MemoryRepository is a deterministic repository for unit and transport tests.
@@ -43,7 +43,7 @@ func (r *MemoryRepository) RedeemAuthorization(_ context.Context, codeHash, veri
 		if authorization.CodeHash != codeHash {
 			continue
 		}
-		if !r.now().Before(authorization.ExpiresAt) || !pkceMatches(verifier, authorization.CodeChallenge) || authorization.InstallationID != installationID || authorization.Resource != resource {
+		if !r.now().Before(authorization.ExpiresAt) || !credentialclient.MatchesS256(verifier, authorization.CodeChallenge) || authorization.InstallationID != installationID || authorization.Resource != resource {
 			return Link{}, ErrCodeRejected
 		}
 		delete(r.auths, id)
@@ -95,10 +95,4 @@ func (r *MemoryRepository) revoke(matches func(Link) bool, actor string) (int64,
 		}
 	}
 	return count, nil
-}
-
-func pkceMatches(verifier, challenge string) bool {
-	digest := sha256.Sum256([]byte(verifier))
-	derived := base64.RawURLEncoding.EncodeToString(digest[:])
-	return derived == challenge
 }

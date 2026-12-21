@@ -2,6 +2,7 @@ package passkeys
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -30,7 +31,6 @@ type Dependencies struct {
 	EstablishSession func(context.Context, internal.User, string, *connect.Response[lpbsv1.FinishPasskeyAuthenticationResponse]) error
 	IssueNativeGrant func(context.Context, string, string, string, string) (string, error)
 	Throttle         Throttle
-	Notify           func(context.Context, string, string, string) error
 	PublicOrigin     string
 }
 type Handler struct{ deps Dependencies }
@@ -141,9 +141,6 @@ func (h *Handler) FinishRegistration(ctx context.Context, req *connect.Request[l
 	id, err := h.deps.Credentials.Save(ctx, u.ID, session.RelyingPartyID, req.Msg.GetNickname(), *credential)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("unable to save passkey"))
-	}
-	if h.deps.Notify != nil {
-		_ = h.deps.Notify(ctx, u.Email, "passkey_added", "A passkey was added from "+req.Header().Get("User-Agent"))
 	}
 	return connect.NewResponse(&lpbsv1.FinishPasskeyRegistrationResponse{Id: id, Nickname: req.Msg.GetNickname()}), nil
 }
@@ -261,10 +258,10 @@ func (h *Handler) RevokePasskey(ctx context.Context, req *connect.Request[lpbsv1
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("customer session is not authenticated"))
 	}
 	if err := h.deps.Credentials.Revoke(ctx, u.ID, req.Msg.GetId()); err != nil {
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, connect.NewError(connect.CodeInternal, errors.New("unable to remove passkey"))
+		}
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("passkey not found"))
-	}
-	if h.deps.Notify != nil {
-		_ = h.deps.Notify(ctx, u.Email, "passkey_removed", "A passkey was removed from "+req.Header().Get("User-Agent"))
 	}
 	return connect.NewResponse(&lpbsv1.RevokePasskeyResponse{Revoked: true}), nil
 }

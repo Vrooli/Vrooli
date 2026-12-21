@@ -200,3 +200,48 @@ func (userAuthStub) RefreshTokensFromSource(context.Context, string, admin.Refre
 }
 func (userAuthStub) Logout(context.Context, string) error                     { return nil }
 func (userAuthStub) GetUserByID(context.Context, string) (*admin.User, error) { return nil, nil }
+
+func TestWebsiteVerificationKeepsCredentialsInCookies(t *testing.T) {
+	deps := testUserAuthDependencies()
+	deps.Now = time.Now
+	deps.SecureCookies = func() bool { return true }
+	deps.Service = userAuthStub{verify: func(admin.SignInVerification) (*admin.SignInResult, error) {
+		return &admin.SignInResult{Tokens: &admin.TokenPair{AccessToken: "fixture-access", RefreshToken: "fixture-refresh", ExpiresAt: time.Now().Add(time.Minute)}, User: &admin.User{ID: "user", Email: "owner@example.invalid"}}, nil
+	}}
+	for _, tc := range []struct {
+		name, body string
+		handler    http.HandlerFunc
+		browser    bool
+	}{
+		{"code", `{"email":"owner@example.invalid","code":"012345","browser_binding":"binding","cookie_only":true}`, VerifySignInCode(deps), true},
+		{"link", `{"token":"fixture","cookie_only":true}`, VerifyMagicLink(deps), true},
+		{"fetch", `{"token":"fixture"}`, VerifyMagicLink(deps), true},
+		{"cli", `{"token":"fixture"}`, VerifyMagicLink(deps), false},
+	} {
+		req := httptest.NewRequest("POST", "/", strings.NewReader(tc.body))
+		if tc.name == "fetch" {
+			req.Header.Set("Sec-Fetch-Site", "same-origin")
+		}
+		w := httptest.NewRecorder()
+		tc.handler(w, req)
+		if w.Code != 200 || len(w.Result().Cookies()) != 3 || !strings.Contains(w.Body.String(), "owner@example.invalid") || w.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: missing session response safeguards", tc.name)
+		}
+		for _, key := range []string{"access_token", "refresh_token", "fixture-access", "fixture-refresh"} {
+			if strings.Contains(w.Body.String(), key) == tc.browser {
+				t.Errorf("%s: unexpected token projection", tc.name)
+				break
+			}
+		}
+	}
+}
+
+func TestCookieRefreshGracePreservesRotatedCredential(t *testing.T) {
+	w := httptest.NewRecorder()
+	SetAuthCookies(w, &admin.TokenPair{AccessToken: "fresh", GraceResponse: true, ExpiresAt: time.Now().Add(time.Minute)}, true, time.Now())
+	for _, cookie := range w.Result().Cookies() {
+		if cookie.Name == "__Secure-refresh_token" {
+			t.Fatal("late grace response overwrites rotated refresh cookie")
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 type UsageService struct {
 	db                  UsageStore
 	limitsSvc           LimitsServicer
+	quotaBundleKey      string
 	dialect             string
 	logf                func(string, map[string]interface{})
 	insufficientCredits error
@@ -32,8 +33,10 @@ type UsageService struct {
 // NewUsageService creates a new usage service.
 // UsageServiceOptions provides full configurability for testing.
 type UsageServiceOptions struct {
-	DB                         UsageStore
-	LimitsService              LimitsServicer
+	DB            UsageStore
+	LimitsService LimitsServicer
+	// QuotaBundleKey comes from the active plan catalogue, never a request body.
+	QuotaBundleKey             string
 	Dialect                    string
 	Log                        func(string, map[string]interface{})
 	InsufficientCredits        error
@@ -53,6 +56,7 @@ func NewUsageServiceWithOptions(opts UsageServiceOptions) *UsageService {
 	return &UsageService{
 		db:                         opts.DB,
 		limitsSvc:                  opts.LimitsService,
+		quotaBundleKey:             opts.QuotaBundleKey,
 		dialect:                    opts.Dialect,
 		logf:                       opts.Log,
 		insufficientCredits:        opts.InsufficientCredits,
@@ -80,23 +84,21 @@ func (s *UsageService) log(event string, fields map[string]interface{}) {
 }
 
 func (s *UsageService) quotaReservations() *QuotaReservationService {
-	return NewQuotaReservationService(s.db, s.limitsSvc, s.dialect, s.insufficientCredits)
+	quota := NewQuotaReservationService(s.db, s.limitsSvc, s.dialect, s.insufficientCredits)
+	quota.bundleKey = s.quotaBundleKey
+	return quota
 }
 
 func (s *UsageService) businessAccountUsageService() *BusinessAccountUsageService {
 	return NewBusinessAccountUsageService(BusinessAccountUsageOptions{DB: s.db, Limits: s.limitsSvc, Dialect: s.dialect, Insufficient: s.insufficientCredits, Log: s.logf, LiveMode: &s.liveMode})
 }
 
-func (s *UsageService) MeterKind(ctx context.Context, tier, key string) (string, error) {
-	limit, err := requireMeterKind(ctx, s.limitsSvc, tier, key, "")
-	if err != nil {
-		return "", err
-	}
-	return limit.LimitType, nil
+func (s *UsageService) ReserveQuota(ctx context.Context, request QuotaRequest) (QuotaHold, error) {
+	return s.quotaReservations().Reserve(ctx, request)
 }
 
-func (s *UsageService) ReserveQuota(ctx context.Context, actor, tier, key string, amount int64, window time.Duration) (string, error) {
-	return s.quotaReservations().Reserve(ctx, actor, tier, key, amount, window)
+func (s *UsageService) RefreshQuota(ctx context.Context, id string, previous time.Time, request QuotaRequest) (QuotaHold, error) {
+	return s.quotaReservations().Refresh(ctx, id, previous, request)
 }
 
 func (s *UsageService) FinalizeQuota(ctx context.Context, actor, tier, id string, amount int64) error {
@@ -446,104 +448,6 @@ func (s *UsageService) ValidateDirectUsage(ctx context.Context, req UsageReportR
 	return nil
 }
 
-// RecordUsage records usage for a user. This is typically called by external apps.
-// If OperationID is provided, this operation is idempotent - duplicate requests with
-// the same operation_id will return success without incrementing usage.
-func (s *UsageService) RecordUsage(ctx context.Context, req UsageReportRequest) error {
-	normalized, err := NormalizeUsageReport(req)
-	if err != nil {
-		return err
-	}
-	req, amount := normalized.UsageReportRequest, normalized.Amount
-	if err := s.ValidateDirectUsage(ctx, req); err != nil {
-		return err
-	}
-	userIdentity, limitKey, appBundleKey := req.UserIdentity, req.LimitKey, req.AppBundleKey
-
-	// Idempotency check: if operation_id is provided, check if it was already processed
-	if req.OperationID != nil && *req.OperationID != "" {
-		var checkQuery string
-		if s.dialect == "sqlite" {
-			checkQuery = "SELECT EXISTS(SELECT 1 FROM usage_records WHERE operation_id = ?)"
-		} else {
-			checkQuery = "SELECT EXISTS(SELECT 1 FROM usage_records WHERE operation_id = $1)"
-		}
-
-		var exists bool
-		err := s.db.QueryRowContext(ctx, checkQuery, *req.OperationID).Scan(&exists)
-		if err == nil && exists {
-			// Already recorded - return success (idempotent)
-			s.log("usage_already_recorded", map[string]interface{}{
-				"level":         "debug",
-				"operation_id":  *req.OperationID,
-				"user_identity": userIdentity,
-			})
-			return nil
-		}
-	}
-
-	billingPeriod := getCurrentBillingPeriod()
-
-	// Use UPSERT to atomically increment usage
-	// Global direct usage uses an empty-string scope key so the composite
-	// unique key can serialize concurrent upserts. SQL NULL values do not
-	// conflict under UNIQUE(user_identity, billing_period, limit_key,
-	// app_bundle_key), which allowed duplicate global rows.
-	var appKey interface{} = ""
-	if appBundleKey != "" {
-		appKey = appBundleKey
-	}
-
-	// Determine operation_id for insert
-	var opID interface{}
-	if req.OperationID != nil && *req.OperationID != "" {
-		opID = *req.OperationID
-	}
-
-	var query string
-	if s.dialect == "sqlite" {
-		query = `
-			INSERT INTO usage_records (user_identity, billing_period, limit_key, usage_amount, app_bundle_key, operation_id, last_operation_at)
-			VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-			ON CONFLICT (user_identity, billing_period, limit_key, app_bundle_key)
-			DO UPDATE SET
-				usage_amount = usage_records.usage_amount + excluded.usage_amount,
-				operation_id = COALESCE(excluded.operation_id, usage_records.operation_id),
-				last_operation_at = datetime('now'),
-				updated_at = datetime('now')
-		`
-	} else {
-		query = `
-			INSERT INTO usage_records (user_identity, billing_period, limit_key, usage_amount, app_bundle_key, operation_id, last_operation_at)
-			VALUES ($1, $2, $3, $4, $5, $6, NOW())
-			ON CONFLICT (user_identity, billing_period, limit_key, app_bundle_key)
-			DO UPDATE SET
-				usage_amount = usage_records.usage_amount + $4,
-				operation_id = COALESCE($6, usage_records.operation_id),
-				last_operation_at = NOW(),
-				updated_at = NOW()
-		`
-	}
-
-	_, err = s.db.ExecContext(ctx, query, userIdentity, billingPeriod, limitKey, amount, appKey, opID)
-	if err != nil {
-		return fmt.Errorf("record usage: %w", err)
-	}
-
-	s.log("usage_recorded", map[string]interface{}{
-		"level":          "debug",
-		"user_identity":  userIdentity,
-		"limit_key":      limitKey,
-		"amount":         amount,
-		"app_bundle_key": appBundleKey,
-		"is_byok":        req.IsBYOK,
-		"operation":      req.Operation,
-		"operation_id":   req.OperationID,
-	})
-
-	return nil
-}
-
 // GetUsage returns the current usage for a user and limit key.
 func (s *UsageService) GetUsage(ctx context.Context, userIdentity, limitKey string, appBundleKey *string) (int64, error) {
 	userIdentity = strings.TrimSpace(strings.ToLower(userIdentity))
@@ -691,34 +595,17 @@ func (s *UsageService) CheckLimit(ctx context.Context, userIdentity, tier, limit
 	tier = strings.TrimSpace(strings.ToLower(tier))
 	limitKey = strings.TrimSpace(strings.ToLower(limitKey))
 
-	limit, err := requireMeterKind(ctx, s.limitsSvc, tier, limitKey, "count_based")
+	quota := s.quotaReservations()
+	limits, err := quota.countLimits(ctx, tier, limitKey)
 	if err != nil {
 		return false, 0, err
 	}
-
-	// Check if unlimited
-	if limit.LimitValue < 0 {
-		return true, -1, nil
-	}
-
-	// Check if tier has no access (limit == 0)
-	if limit.LimitValue == 0 {
-		return false, 0, nil
-	}
-
-	// Get current usage
-	usage, err := s.GetUsage(ctx, userIdentity, limitKey, nil)
+	at := quota.now()
+	remaining, err := quota.remaining(ctx, s.db, userIdentity, limitKey, at.Format("2006-01"), limits, at, amount, "")
 	if err != nil {
 		return false, 0, err
 	}
-
-	remaining := limit.LimitValue - usage
-	if remaining < 0 {
-		remaining = 0
-	}
-
-	canProceed := remaining >= amount
-	return canProceed, remaining, nil
+	return remaining == -1 || remaining >= amount, remaining, nil
 }
 
 // GetAllUsageForPeriod returns usage records for all users in a billing period (admin view).

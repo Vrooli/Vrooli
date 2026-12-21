@@ -338,6 +338,7 @@ func TestJ4_EveryChatCallerClassified(t *testing.T) {
 	root := "../../../.."
 	var inventory struct {
 		Scanner struct {
+			Scope           []string `json:"scope"`
 			Extensions      []string `json:"extensions"`
 			Patterns        []string `json:"patterns"`
 			ExcludeSegments []string `json:"exclude_path_segments"`
@@ -381,17 +382,23 @@ func TestJ4_EveryChatCallerClassified(t *testing.T) {
 		}
 	}
 	matched := map[string]bool{}
-	scenarios, err := os.ReadDir(filepath.Join(root, "scenarios"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, scenario := range scenarios {
-		if !scenario.IsDir() {
-			continue
+	for _, required := range []string{"scenarios/*/api/**", "scenarios/*/cli/**"} {
+		if !contains(inventory.Scanner.Scope, required) {
+			t.Errorf("missing production scan scope %s", required)
 		}
-		for _, surface := range []string{"api", "cli"} {
-			base := filepath.Join(root, "scenarios", scenario.Name(), surface)
-			if _, err := os.Stat(base); os.IsNotExist(err) {
+	}
+	for _, scope := range inventory.Scanner.Scope {
+		relative, recursive := strings.CutSuffix(scope, "/**")
+		if !recursive || !strings.HasPrefix(relative, "scenarios/") || !filepath.IsLocal(relative) || filepath.ToSlash(filepath.Clean(relative)) != relative {
+			t.Fatalf("invalid production scan scope %q", scope)
+		}
+		roots, err := filepath.Glob(filepath.Join(root, relative))
+		if err != nil || len(roots) == 0 {
+			t.Fatalf("production scan scope %q: %v (%d roots)", scope, err, len(roots))
+		}
+		for _, base := range roots {
+			// Vrooli stages variant sources in hidden directories beside the owner.
+			if strings.HasPrefix(filepath.Base(filepath.Dir(base)), ".") {
 				continue
 			}
 			err := filepath.WalkDir(base, func(path string, entry os.DirEntry, err error) error {
@@ -423,6 +430,7 @@ func TestJ4_EveryChatCallerClassified(t *testing.T) {
 						if err != nil {
 							return err
 						}
+						rel = filepath.ToSlash(rel)
 						matched[rel] = true
 						if !listed[rel] {
 							t.Errorf("unclassified chat/inference source: %s", rel)

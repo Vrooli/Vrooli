@@ -27,10 +27,36 @@ type spendableFundingLot struct {
 	debitRemaining     int64
 }
 
+// PostgreSQL admission and account projections share the same account,
+// instant and funding mode parameters. The projection reads both aggregates
+// in a single statement so concurrent settlement cannot be counted twice.
+const spendableLotsSQL = `SELECT COALESCE(SUM(remaining),0) FROM credit_funding_lots WHERE business_account_id=$1 AND status='open' AND settlement_state='settled' AND (spendable_after IS NULL OR spendable_after<=$2) AND (expires_at IS NULL OR expires_at>$2) AND livemode=$3`
+const pendingHoldsSQL = `SELECT COALESCE(SUM(CASE WHEN livemode=$3 THEN reserved_amount ELSE 0 END),0),COUNT(CASE WHEN livemode IS NULL THEN 1 END) FROM business_account_credit_reservations WHERE business_account_id=$1 AND status='pending' AND expires_at>$2`
+
+var errUnknownReservationMode = errors.New("pending reservation funding mode is unavailable")
+
+func accountAvailableCredits(ctx context.Context, db Store, account, email string, live bool, now time.Time) (int64, error) {
+	const query = `SELECT * FROM (` + spendableLotsSQL + `) AS funding
+ CROSS JOIN (` + pendingHoldsSQL + `) AS holds
+ WHERE EXISTS (SELECT 1 FROM business_account_credit_wallets WHERE business_account_id=$1 AND customer_email=$4)`
+	var gross, reserved, unknown int64
+	err := db.QueryRowContext(ctx, query, account, now, live, email).Scan(&gross, &reserved, &unknown)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if unknown > 0 {
+		return 0, errUnknownReservationMode
+	}
+	return max(0, gross-reserved), nil
+}
+
 func spendableFundingBalance(ctx context.Context, tx *sql.Tx, dialect, accountID string, liveMode bool, now time.Time) (int64, error) {
 	query := `SELECT COALESCE(SUM(remaining),0) FROM credit_funding_lots WHERE business_account_id=? AND status='open' AND settlement_state='settled' AND (spendable_after IS NULL OR spendable_after<=?) AND (expires_at IS NULL OR expires_at>?) AND livemode=?`
 	if dialect != "sqlite" {
-		query = `SELECT COALESCE(SUM(remaining),0) FROM credit_funding_lots WHERE business_account_id=$1 AND status='open' AND settlement_state='settled' AND (spendable_after IS NULL OR spendable_after<=$2) AND (expires_at IS NULL OR expires_at>$2) AND livemode=$3`
+		query = spendableLotsSQL
 		returnValue := int64(0)
 		err := tx.QueryRowContext(ctx, query, accountID, now, liveMode).Scan(&returnValue)
 		return returnValue, err
@@ -44,7 +70,7 @@ func spendableFundingBalance(ctx context.Context, tx *sql.Tx, dialect, accountID
 // admission and display. Subscription caps remain account-wide; funding holds
 // belong to the immutable mode recorded when their reservation was created.
 func pendingFundingReservations(ctx context.Context, tx *sql.Tx, dialect, accountID string, liveMode bool, now time.Time) (int64, error) {
-	query := `SELECT COALESCE(SUM(CASE WHEN livemode=$3 THEN reserved_amount ELSE 0 END),0),COUNT(CASE WHEN livemode IS NULL THEN 1 END) FROM business_account_credit_reservations WHERE business_account_id=$1 AND status='pending' AND expires_at>$2`
+	query := pendingHoldsSQL
 	args := []any{accountID, now, liveMode}
 	if dialect == "sqlite" {
 		query = `SELECT COALESCE(SUM(CASE WHEN livemode=? THEN reserved_amount ELSE 0 END),0),COUNT(CASE WHEN livemode IS NULL THEN 1 END) FROM business_account_credit_reservations WHERE business_account_id=? AND status='pending' AND julianday(expires_at)>julianday(?)`
@@ -55,7 +81,7 @@ func pendingFundingReservations(ctx context.Context, tx *sql.Tx, dialect, accoun
 		return 0, err
 	}
 	if unknown > 0 {
-		return 0, errors.New("pending reservation funding mode is unavailable")
+		return 0, errUnknownReservationMode
 	}
 	return reserved, nil
 }
@@ -215,6 +241,17 @@ func allocateFundingLots(ctx context.Context, tx *sql.Tx, dialect, accountID, op
 func retryableCommerceTransaction(err error) bool {
 	if err == nil {
 		return false
+	}
+	// PostgreSQL drivers expose stable codes even when the server message
+	// is localized or omits the SQLSTATE entirely.
+	var state interface{ SQLState() string }
+	if errors.As(err, &state) {
+		switch state.SQLState() {
+		case "40001", "40P01":
+			return true
+		default:
+			return false
+		}
 	}
 	message := strings.ToLower(err.Error())
 	for _, marker := range []string{"serialization", "deadlock", "database is locked", "busy", "sqlstate 40001", "sqlstate 40p01"} {

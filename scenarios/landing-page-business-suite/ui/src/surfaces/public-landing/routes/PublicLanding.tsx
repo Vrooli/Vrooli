@@ -54,7 +54,7 @@ export function PublicLanding() {
       return undefined;
     }
   }, [config, request, base]);
-  const siteLinks = { privacyHref: publicHref('/privacy', base), termsHref: publicHref('/terms', base), contactHref: publicHref('/contact', base), contactEmail: identity.contactEmail, address: identity.addressLines.join(', ') || undefined };
+  const siteLinks = { verificationHref: publicHref('/services/website-verification/', base), privacyHref: publicHref('/privacy', base), termsHref: publicHref('/terms', base), contactHref: publicHref('/contact', base), contactEmail: identity.contactEmail, address: identity.addressLines.join(', ') || undefined };
   if (location.pathname !== '/' && !/^\/apps\/[a-z0-9][a-z0-9-]*$/.test(location.pathname)) return <PublicPresentationState state="not-found" />;
   if (loading) return <PublicPresentationState state="loading" />;
   if (notFound) return <PublicPresentationState state="not-found" />;

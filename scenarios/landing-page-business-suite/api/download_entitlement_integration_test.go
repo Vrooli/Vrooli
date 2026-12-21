@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -48,6 +49,8 @@ func setupDownloadEntitlementDB(t *testing.T) (*sql.DB, *DownloadAuthorizer) {
 			status VARCHAR(50) NOT NULL,
 			source VARCHAR(100) NOT NULL DEFAULT 'stripe',
 			external_subscription_id VARCHAR(255),
+			business_account_id VARCHAR(255),
+			receipt_expires_ms BIGINT,
 			plan_tier VARCHAR(50),
 			price_id VARCHAR(255),
 			bundle_key VARCHAR(100),
@@ -339,4 +342,22 @@ func TestIntegration_Entitlement_LookupError_Download_Denied(t *testing.T) {
 	require.Error(t, err, "download should be denied when entitlement lookup fails")
 	assert.Contains(t, err.Error(), "database connection refused")
 	assert.Equal(t, 1, failingEntitlements.calls)
+}
+
+func TestReceiptExpiryControlsDownload(t *testing.T) {
+	db, authorizer := setupDownloadEntitlementDB(t)
+	const email = "offline@example.invalid"
+	seedSubscription(t, db, email, "active", "store")
+	for _, source := range []string{"apple", "google"} {
+		for _, deadline := range []any{nil, time.Now().Add(time.Hour).UnixMilli(), int64(1)} {
+			_, err := db.Exec("UPDATE subscriptions SET source=$1,receipt_expires_ms=$2 WHERE subscription_id='store'", source, deadline)
+			require.NoError(t, err)
+			_, err = authorizer.Authorize(testRequestContext, "test-app", "windows", email)
+			if deadline == nil || deadline == int64(1) {
+				require.ErrorIs(t, err, ErrDownloadRequiresActiveSubscription)
+			} else {
+				require.NoError(t, err)
+			}
+		}
+	}
 }

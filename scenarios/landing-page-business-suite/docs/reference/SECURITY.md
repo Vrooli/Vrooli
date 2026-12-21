@@ -78,7 +78,7 @@ All are public and throttled durably (see `docs/internal/SECURITY-POSTURE.md`).
 
 | Method | Path | Body | Result |
 |--------|------|------|--------|
-| POST | `/api/v1/auth/magic-link` | `email`, `browser_binding`, optional app `context` | Emails a 6-digit code and a one-use link; `200 {expires_at}`, or `503` with `reason: delivery_unavailable` |
+| POST | `/api/v1/auth/magic-link` | `email`, `browser_binding`, optional app `context` | Queues a six-digit code and a one-use link with `200 {request_id, expires_at}`, or `503` with `reason: delivery_unavailable` |
 | POST | `/api/v1/auth/magic-link/preview` | `token`, `browser_binding` | Masked email, expiry, flow, and (same browser only) app context. Does not consume the link |
 | POST | `/api/v1/auth/verify` | `token`, `browser_binding` | Consumes the link; sets HttpOnly cookies |
 | POST | `/api/v1/auth/verify-code` | `email`, `code`, `browser_binding` | Consumes the newest matching request from the same browser; sets HttpOnly cookies |
@@ -89,6 +89,30 @@ local storage. It never authenticates on its own; it limits code entry and app
 context to the browser that started sign-in. Failures carry a stable `reason`
 (`token_expired`, `token_used`, `token_invalid`, `code_invalid`,
 `rate_limited`, `delivery_unavailable`).
+
+A resend keeps earlier generations usable until expiry. Website and native
+redemption share one PostgreSQL claim. The claim locks outstanding generations
+in a consistent order and retires them together. A failed retirement rolls
+back the claim. A later session creation failure requires a fresh challenge.
+The durable code budget allows five attempts per normalized address in
+15 minutes across both paths. The database serializes reservations for each
+bucket. During a database outage the public handlers retain a process-local
+fallback, so the cross-replica bound requires a working database.
+
+### Verify an existing session
+
+Account Security requests a separate code for the current session and browser.
+It can also present a passkey when one is registered. The code cannot start a
+new session. A successful verification updates the current session and replaces
+the access cookie while retaining the refresh credential. A passkey success
+retires queued verification codes for that session. An ordinary sign-in code
+cannot verify an existing session.
+
+Run the isolated regression from the scenario's `api` directory with Docker available.
+
+```sh
+TEST_DATABASE_URL= go test -count=1 . -run '^TestSignIn(RedemptionAcrossGenerations|AttemptBudgetAcrossReplicas|VerificationStaysWithOriginalSession)$'
+```
 
 ### Google sign-in hand-off
 
@@ -149,6 +173,15 @@ passing silently. A production rollout still needs a first administrator
 second-factor enrollment before the portal is exposed.
 
 ### Desktop account-link endpoints
+
+The Go client and both LPBS authorization paths use
+`credentialclient.ValidateLoopbackRedirect`. Use an HTTP literal on
+`127.0.0.1` or `[::1]` with an explicit nonzero port and a path. The original
+redirect must omit credentials, query and fragment. The native authorization
+request also requires state and a canonical S256 challenge. The desktop template
+binds an OS-assigned IPv4 port before opening the browser. A mismatched state,
+host or path leaves the pending listener available for the original browser.
+A valid callback, cancellation, opener failure or five-minute timeout closes it.
 
 The desktop link protocol is separate from the compatibility
 `/api/v1/auth/authorize` flow, which returns LPBS website tokens for existing
@@ -544,36 +577,61 @@ handler := handlers.CORS(corsOrigins, corsMethods, corsHeaders, corsCredentials)
 
 ---
 
-## Stripe Webhook Security
+## Checkout, portal and Stripe webhooks
 
-### Signature Verification
+The website’s Connect handler resolves checkout and portal returns against
+`PUBLIC_BASE_URL`. Configure the browser-facing HTTPS origin for each site.
+Local fixtures can use loopback HTTP. A site path or same-origin URL preserves
+its query and fragment. An omitted portal destination uses the provider default.
+The personal portal requires recent authentication, an account resolved from
+the signed-in user and a Stripe customer scoped to that account. Ambiguous
+customer histories stop before a provider request.
 
-All Stripe webhooks are verified using the webhook signing secret:
+Configure the webhook secret through the credential authority. Verification
+checks the timestamp and HMAC over the original body. During rotation any
+matching v1 signature can validate the delivery. A temporary test listener
+can verify only events explicitly marked as test mode.
 
-```go
-// Handler extracts signature
-signature := r.Header.Get("Stripe-Signature")
+The webhook and reconciliation worker share a durable receipt. An event ID
+can be reused only for the same payload. Whitespace and object key order are
+insignificant for receipt comparison. A worker with an active claim keeps a
+second delivery retryable (HTTP 503) and holds the reconciliation cursor.
+An expired claim can be recovered. The previous worker cannot finalize it.
 
-// Service verifies before processing
-if !s.VerifyWebhookSignature(body, signature) {
-    return errors.New("invalid webhook signature")
-}
+A paid top-up needs the catalog amount and currency. The checkout claim,
+wallet posting, funding lot and conversion commit in one database transaction.
+If that transaction fails, retry through the normal receipt path. A completed
+checkout cannot post again even when the provider sends a different event ID.
+The current webhook handler processes effects before acknowledgement.
+
+Run the local regressions from the scenario API directory with Docker available.
+
+```sh
+TEST_DATABASE_URL='' go test -count=1 ./handlers/commerce ./internal/commerce . \
+  -run '^Test(BillingReturns|BillingTransport|CheckoutProviderCustomer|CheckoutTopupCommitsOnce|PaymentReconciliationWaitsForCommittedWebhook|WebhookRotatingSignatures|EphemeralStripeWebhookSecret)'
 ```
 
-### Configuration
+---
 
-```bash
-# Set webhook secret from Stripe Dashboard
-export STRIPE_WEBHOOK_SECRET=whsec_xxx
+## Independent mail alarms
+
+Sign-in, provider credential and outbox checks use the operator webhook in
+payment settings. Keep its delivery independent of the mail transport. The
+alert log records one row per alert type and time window. `claimed_at` fences
+each send. If an alert still applies on a later evaluation, failed sends can
+retry and pending claims older than one minute can be recovered. A confirmed
+send suppresses further alerts of that type for its window. A lost HTTP
+acknowledgement can produce another notification, so operators should correlate
+by alert type and window. A skipped or failed row is not proof of delivery.
+
+Provider quota and DNS alerts group affected providers in the `details.windows`
+and `details.records` arrays respectively. Update receivers that previously
+expected one provider per message. Transport errors persist as a category.
+The local regression uses a disposable database and a loopback HTTP receiver.
+
+```sh
+TEST_DATABASE_URL='' go test -count=1 . -run '^Test(DispatchEmailDeliveryAlert|DispatchProviderAlert|EmailDeliveryOutage)'
 ```
-
-Or configure via Admin Portal → Settings → Stripe.
-
-### Webhook Security Properties
-
-- **Timestamp validation**: Prevents replay attacks
-- **HMAC-SHA256**: Cryptographic signature verification
-- **Raw body preservation**: Signature computed on exact payload
 
 ---
 

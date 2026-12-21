@@ -3,17 +3,15 @@ package administration
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
+	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 	admin "landing-page-business-suite-api/internal/administration"
 	"landing-page-business-suite-api/internal/nativegrants"
 )
@@ -44,6 +42,12 @@ func AuthorizeWithPKCE(deps UserAuthDependencies, store interface{}) http.Handle
 			}
 		} else {
 			query := r.URL.Query()
+			for _, name := range []string{"redirect_uri", "code_challenge", "code_challenge_method", "state", "token"} {
+				if len(query[name]) > 1 {
+					deps.WriteError(w, http.StatusBadRequest, "Ambiguous native-app authorization request", "validation")
+					return
+				}
+			}
 			request.Token = query.Get("token")
 			request.CodeChallenge = query.Get("code_challenge")
 			request.CodeChallengeMethod = query.Get("code_challenge_method")
@@ -52,7 +56,7 @@ func AuthorizeWithPKCE(deps UserAuthDependencies, store interface{}) http.Handle
 		}
 		challenge := strings.TrimSpace(request.CodeChallenge)
 		redirectURI := strings.TrimSpace(request.RedirectURI)
-		if strings.TrimSpace(request.CodeChallengeMethod) != "S256" || challenge == "" || !validLoopbackRedirect(redirectURI) {
+		if strings.TrimSpace(request.CodeChallengeMethod) != "S256" || !credentialclient.ValidS256Challenge(challenge) || strings.TrimSpace(request.State) == "" || credentialclient.ValidateLoopbackRedirect(redirectURI) != nil {
 			deps.WriteError(w, http.StatusBadRequest, "Invalid native-app authorization request", "validation")
 			return
 		}
@@ -71,8 +75,8 @@ func AuthorizeWithPKCE(deps UserAuthDependencies, store interface{}) http.Handle
 			}
 			verification.Email = admin.NormalizeEmail(request.Email)
 			verification.Code = strings.TrimSpace(request.Code)
-			if !allowThrottle(r.Context(), deps, admin.ThrottleBucket("sign-in-code", verification.Email), signInCodeGuesses) {
-				writeAuthError(w, http.StatusTooManyRequests, "Too many incorrect codes. Request a new code in a few minutes.", "rate_limited", reasonRateLimited, signInCodeGuesses.Window)
+			if !allowThrottle(r.Context(), deps, admin.ThrottleBucket("sign-in-code", verification.Email), admin.SignInCodeAttempts) {
+				writeAuthError(w, http.StatusTooManyRequests, "Too many incorrect codes. Request a new code in a few minutes.", "rate_limited", reasonRateLimited, admin.SignInCodeAttempts.Window)
 				return
 			}
 		}
@@ -105,9 +109,7 @@ func AuthorizeWithPKCE(deps UserAuthDependencies, store interface{}) http.Handle
 		target, _ := url.Parse(redirectURI)
 		query := target.Query()
 		query.Set("code", code)
-		if request.State != "" {
-			query.Set("state", request.State)
-		}
+		query.Set("state", request.State)
 		target.RawQuery = query.Encode()
 		if post {
 			writeJSON(w, map[string]string{"redirect_url": target.String()}, deps, "encode_response_failed")
@@ -137,7 +139,7 @@ func ExchangeAuthorizationCode(deps UserAuthDependencies, store interface{}) htt
 		}
 		if grants, ok := store.(*nativegrants.Repository); ok {
 			grant, err := grants.Consume(r.Context(), request.Code)
-			if err != nil || grant.RedirectURI != request.RedirectURI || !validLoopbackRedirect(request.RedirectURI) || !pkceMatches(request.CodeVerifier, grant.CodeChallenge) {
+			if err != nil || grant.RedirectURI != request.RedirectURI || credentialclient.ValidateLoopbackRedirect(request.RedirectURI) != nil || !credentialclient.MatchesS256(request.CodeVerifier, grant.CodeChallenge) {
 				deps.WriteError(w, http.StatusUnauthorized, "Authorization code rejected", "unauthorized")
 				return
 			}
@@ -175,25 +177,6 @@ func sessionIDFromPair(pair *admin.TokenPair) string {
 		return ""
 	}
 	return pair.SessionID
-}
-
-func pkceMatches(verifier, challenge string) bool {
-	digest := sha256.Sum256([]byte(verifier))
-	derived := base64.RawURLEncoding.EncodeToString(digest[:])
-	return subtle.ConstantTimeCompare([]byte(derived), []byte(challenge)) == 1
-}
-
-func validLoopbackRedirect(raw string) bool {
-	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme != "http" || parsed.User != nil || parsed.Path == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return false
-	}
-	host := strings.ToLower(parsed.Hostname())
-	if host != "127.0.0.1" && host != "::1" {
-		return false
-	}
-	port, err := strconv.Atoi(parsed.Port())
-	return err == nil && port > 0 && port < 65536
 }
 
 // randomAuthorizationCode draws 256 bits from the system CSPRNG.

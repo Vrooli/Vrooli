@@ -94,7 +94,7 @@ func TestSignInFlowAndEmailHelpers(t *testing.T) {
 	if err != nil || len(code) != 6 || strings.Trim(code, "0123456789") != "" {
 		t.Fatalf("code=%q err=%v", code, err)
 	}
-	if bindingHash("short") != nil {
+	if SignInBindingHash("short") != "" {
 		t.Fatal("weak browser binding accepted")
 	}
 }

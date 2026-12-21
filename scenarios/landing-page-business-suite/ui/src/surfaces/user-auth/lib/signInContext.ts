@@ -18,6 +18,14 @@ export function isAllowedCallbackUrl(urlString: string): boolean {
   }
 }
 
+/**
+ * `client` and `purpose` only choose how the page looks. They are kept to
+ * short identifiers so nothing free-form rides along in the stored context.
+ */
+export function presentationKey(value: string | null | undefined): string | undefined {
+  return value && /^[a-z0-9][a-z0-9-]{0,39}$/.test(value) ? value : undefined;
+}
+
 /** Reads app parameters from the sign-in page URL. */
 export function signInContextFromSearch(params: URLSearchParams): SignInContext | undefined {
   const redirect = params.get('redirect_uri');
@@ -36,6 +44,8 @@ export function signInContextFromSearch(params: URLSearchParams): SignInContext 
     audience: params.get('audience') || undefined,
     ...(scopes && scopes.length > 0 ? { scopes } : {}),
     business_account_id: params.get('business_account_id') || undefined,
+    client: presentationKey(params.get('client')),
+    purpose: presentationKey(params.get('purpose')),
   };
   return JSON.parse(JSON.stringify(context)) as SignInContext;
 }
@@ -75,4 +85,10 @@ export function describeScope(scope: string): string {
   if (!resource || !action) return scope;
   const verb = { read: 'Read', write: 'Change', admin: 'Manage', use: 'Use' }[action] ?? action;
   return `${verb} ${resource.replace(/[-_]/g, ' ')}`;
+}
+
+// Keep hosted request identifiers in the fragment through browser sign-in.
+// They never need to travel to the login handler or to another origin.
+export function hostedReturnPath(path: string, hash: string): string {
+  return path === '/auth/hosted' && /^#[A-Za-z0-9_-]{43}$/.test(hash) ? path + hash : path;
 }

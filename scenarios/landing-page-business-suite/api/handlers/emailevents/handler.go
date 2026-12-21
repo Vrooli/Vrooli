@@ -75,13 +75,12 @@ func Handler(deps Dependencies) http.HandlerFunc {
 			http.Error(w, "webhook unavailable", http.StatusServiceUnavailable)
 			return
 		}
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
 		for _, event := range events {
-			if event.CustomArgs == nil {
-				event.CustomArgs = map[string]string{}
-			}
-			if _, err := deps.Store.Record(context.WithoutCancel(r.Context()), event, now); err != nil {
+			if _, err := deps.Store.Record(ctx, event, now); err != nil {
 				if deps.Log != nil {
-					deps.Log("sendgrid_webhook_record_failed", map[string]any{"error": err.Error()})
+					deps.Log("sendgrid_webhook_record_failed", map[string]any{"stage": "storage"})
 				}
 				http.Error(w, "webhook processing failed", http.StatusInternalServerError)
 				return

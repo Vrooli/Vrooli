@@ -2,6 +2,7 @@ package adminpasskeys
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	lpbsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/landing_page_business_suite_v1connect"
+
 	internal "landing-page-business-suite-api/internal/passkeys"
 )
 
@@ -25,9 +27,6 @@ type Dependencies struct {
 	MFARequired    func() bool
 	SecurityEvents interface {
 		Record(context.Context, string, string, string, string, string, map[string]any) error
-	}
-	Notifier interface {
-		Notify(context.Context, string, string, string) error
 	}
 }
 type Handler struct{ deps Dependencies }
@@ -87,9 +86,6 @@ func (h *Handler) FinishRegistration(ctx context.Context, req *connect.Request[l
 	if h.deps.SecurityEvents != nil {
 		_ = h.deps.SecurityEvents.Record(ctx, "passkey_added", email, "", "", req.Header().Get("User-Agent"), map[string]any{"credential_id": id})
 	}
-	if h.deps.Notifier != nil {
-		_ = h.deps.Notifier.Notify(ctx, email, "passkey_added", "An administrator passkey was added to your account.")
-	}
 	return connect.NewResponse(&lpbsv1.FinishAdminPasskeyRegistrationResponse{Id: id, Nickname: req.Msg.GetNickname()}), nil
 }
 func (h *Handler) ListPasskeys(ctx context.Context, req *connect.Request[lpbsv1.ListAdminPasskeysRequest]) (*connect.Response[lpbsv1.ListAdminPasskeysResponse], error) {
@@ -137,13 +133,13 @@ func (h *Handler) RevokePasskey(ctx context.Context, req *connect.Request[lpbsv1
 		}
 	}
 	if err = h.deps.Credentials.Revoke(ctx, u.ID, req.Msg.GetId()); err != nil {
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, connect.NewError(connect.CodeInternal, errors.New("unable to revoke passkey"))
+		}
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("passkey not found"))
 	}
 	if h.deps.SecurityEvents != nil {
 		_ = h.deps.SecurityEvents.Record(ctx, "passkey_removed", u.Email, "", "", req.Header().Get("User-Agent"), map[string]any{"credential_id": req.Msg.GetId()})
-	}
-	if h.deps.Notifier != nil {
-		_ = h.deps.Notifier.Notify(ctx, u.Email, "passkey_removed", "An administrator passkey was removed from your account.")
 	}
 	return connect.NewResponse(&lpbsv1.RevokeAdminPasskeyResponse{Revoked: true}), nil
 }

@@ -1,42 +1,24 @@
 package commerce
 
 import (
-	"context"
 	"database/sql"
 	"errors"
 	"testing"
-	"time"
-
-	_ "github.com/lib/pq"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
-func TestStripeWebhookReceiptStaleProcessingReclaimUsesDatabaseClock(t *testing.T) {
-	ctx := context.Background()
-	container, err := postgres.Run(ctx, "postgres:16-alpine", postgres.WithDatabase("lpbs_webhook_receipts_test"), postgres.WithUsername("lpbs"), postgres.WithPassword("test-only"))
-	if err != nil {
-		t.Fatalf("start isolated PostgreSQL test fixture: %v", err)
-	}
-	t.Cleanup(func() { _ = container.Terminate(context.Background()) })
-	connection, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("postgres", connection)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	deadline := time.Now().Add(10 * time.Second)
-	for db.PingContext(ctx) != nil {
-		if time.Now().After(deadline) {
-			t.Fatal("isolated PostgreSQL fixture did not accept connections")
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+func webhookReceiptDatabase(t *testing.T) *sql.DB {
+	t.Helper()
+	open := reconciliationFixture(t, "lpbs_webhook_receipts_test")
+	db := open()
 	if _, err := db.Exec(OperationsSchema()); err != nil {
 		t.Fatalf("apply isolated webhook schema: %v", err)
 	}
+	return db
+}
+
+func TestStripeWebhookReceiptStaleProcessingReclaimUsesDatabaseClock(t *testing.T) {
+	db := webhookReceiptDatabase(t)
+	ctx := t.Context()
 	service := &StripeWebhookService{db: db}
 	body := []byte(`{"id":"evt_stale","type":"future.event","data":{"object":{"id":"obj_stale"}}}`)
 	firstClaim, claimed, err := service.beginWebhookReceipt(ctx, "evt_stale", "future.event", "obj_stale", false, body, nil)
@@ -55,5 +37,50 @@ func TestStripeWebhookReceiptStaleProcessingReclaimUsesDatabaseClock(t *testing.
 	}
 	if err := service.finishWebhookReceipt(ctx, "evt_stale", secondClaim, nil); err != nil {
 		t.Fatalf("new claim finish = %v", err)
+	}
+}
+
+func TestPaymentReconciliationWaitsForCommittedWebhook(t *testing.T) {
+	db := webhookReceiptDatabase(t)
+	if _, err := db.Exec(FinancialSchema()); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	service := &StripeWebhookService{db: db}
+	state, err := NewSQLPaymentReconciliationStateStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event, err := decodeStripeReconciliationEvent([]byte(`{"id":"evt_busy","created":101,"livemode":false,"type":"future.event","data":{"object":{"id":"obj_busy"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	claim, claimed, err := service.beginWebhookReceipt(ctx, event.Cursor.EventID, event.Type, event.ObjectID, false, event.Payload, nil)
+	if err != nil || !claimed {
+		t.Fatalf("claim: %v", err)
+	}
+	runner := PaymentReconciliationRunner{State: state, Source: &fixedPaymentReconciliationSource{events: []PaymentReconciliationEvent{event}}, Processor: StripeWebhookReconciliationProcessor{Webhook: service}}
+	report, err := runner.RunOnce(ctx)
+	if !errors.Is(err, ErrStripeWebhookReceiptBusy) || report.HasCursor || report.Replayed != 0 {
+		t.Fatalf("in-progress receipt counted as completed: %+v, %v", report, err)
+	}
+	// Simulate loss of the original handler and restart the scheduler.
+	if _, err := db.Exec(`UPDATE stripe_webhook_events SET last_seen_at=NOW()-interval '1 hour' WHERE stripe_event_id='evt_busy'`); err != nil {
+		t.Fatal(err)
+	}
+	runner.State, err = NewSQLPaymentReconciliationStateStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err = runner.RunOnce(ctx)
+	if err != nil || report.Applied != 1 || report.Cursor.EventID != "evt_busy" {
+		t.Fatalf("failed to recover handoff: %+v, %v", report, err)
+	}
+	if err := service.finishWebhookReceipt(ctx, event.Cursor.EventID, claim, nil); !errors.Is(err, ErrStripeWebhookReceiptClaimLost) {
+		t.Fatalf("abandoned worker retained claim: %v", err)
+	}
+	var attempts int
+	if err := db.QueryRow("SELECT attempts FROM stripe_webhook_events WHERE status='processed' AND stripe_event_id='evt_busy'").Scan(&attempts); err != nil || attempts != 2 {
+		t.Fatalf("attempts=%d err=%v", attempts, err)
 	}
 }

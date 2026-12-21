@@ -22,8 +22,6 @@ import {
 } from '../../../shared/lib/tierUtils';
 import { useAppLimitsForm } from '../hooks/useAppLimitsForm';
 import {
-  APP_OPTIONS,
-  getSelectedAppLabel,
   getAppMeterKind,
 } from '../services/appLimits.service';
 
@@ -31,6 +29,9 @@ export function AppLimitsSettings() {
   const { requestConfirmation } = useActionDialogs();
   const { addToast } = useNotifications();
   const {
+    appKeys,
+    loadFailed,
+    refreshLimits,
     selectedApp,
     limits,
     newLimit,
@@ -61,7 +62,7 @@ export function AppLimitsSettings() {
   };
 
   const onDeleteLimit = async (tierID: string, limitKey: string) => {
-    if (!await requestConfirmation({ title: 'Delete limit?', message: `Delete limit "${limitKey}" for tier "${tierID}"?`, danger: true })) return;
+    if (!await requestConfirmation({ title: 'Delete limit?', message: `Delete the ${limitKey} limit for ${selectedApp} on tier ${tierID}?`, danger: true })) return;
     const result = await handleDeleteLimit(tierID, limitKey);
     addToast({ type: result.success ? 'success' : 'error', message: result.message });
   };
@@ -78,26 +79,19 @@ export function AppLimitsSettings() {
           testId="applimits-header"
         />
 
-        <FormSection
-          title="Select Application"
-          description="Choose an application to configure its limits"
-          icon={AppWindow}
-          iconColorClass="text-app-danger"
-        >
-          <div className="flex gap-2 flex-wrap">
-            {APP_OPTIONS.map((app) => (
-              <Button
-                key={app.value}
-                variant={selectedApp === app.value ? 'default' : 'outline'}
-                onClick={() => { setSelectedApp(app.value); }}
-                className="gap-2"
-              >
-                <AppWindow className="h-4 w-4" />
-                {app.label}
-              </Button>
-            ))}
-          </div>
-        </FormSection>
+        {appKeys.length > 0 && (
+          <FormField label="Application" htmlFor="metered-app">
+            <select
+              id="metered-app"
+              value={selectedApp}
+              className={inputClassName}
+              disabled={saving !== null || loading}
+              onChange={(event) => { setSelectedApp(event.target.value); }}
+            >
+              {appKeys.map((key) => <option key={key} value={key}>{key}</option>)}
+            </select>
+          </FormField>
+        )}
 
         <AdminCallout
           type="info"
@@ -107,12 +101,19 @@ export function AppLimitsSettings() {
 
         {loading ? (
           <div className="text-center py-8 text-app-muted-foreground">Loading app limits...</div>
+        ) : loadFailed ? (
+          <div role="alert" className="flex items-center gap-3">
+            Could not load application limits.
+            <Button variant="outline" onClick={() => { void refreshLimits(); }}>Retry</Button>
+          </div>
+        ) : !selectedApp ? (
+          <p>No applications have registered a meter or a limit.</p>
         ) : limitKeys.size === 0 ? (
           <Card className={`${LAYOUT.card.base} border-dashed`}>
             <CardContent className="pt-6 text-center">
               <AppWindow className="h-12 w-12 text-app-muted-foreground mx-auto mb-4" />
               <p className="text-app-muted-foreground mb-4">
-                No app-specific limits configured for {getSelectedAppLabel(selectedApp)}
+                No app-specific limits configured for {selectedApp}
               </p>
               <Button onClick={() => { setShowAddLimit(true); }} className="gap-2">
                 <Plus className="h-4 w-4" />
@@ -122,7 +123,10 @@ export function AppLimitsSettings() {
           </Card>
         ) : (
           <div className={LAYOUT.sectionSpacing}>
-            {/* Limits by Key */}
+            <Button disabled={saving !== null} onClick={() => { setShowAddLimit(true); }} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Add Limit
+            </Button>
             {Array.from(limitKeys).map((limitKey) => (
               <FormSection
                 key={limitKey}
@@ -181,7 +185,7 @@ export function AppLimitsSettings() {
                                   value={getEditedOrDisplayValue(editKey, limit)}
                                   onChange={(e) => { setEditedValue(editKey, e.target.value); }}
                                   className={meterKind === 'cost_based' ? 'w-32 pl-8' : 'w-32'}
-                                  disabled={meterKind === null}
+                                  disabled={meterKind === null || saving !== null}
                                   placeholder={meterKind === 'count_based' ? '0' : '0.00'}
                                 />
                               </div>
@@ -189,7 +193,7 @@ export function AppLimitsSettings() {
                             <Button
                               size="sm"
                               onClick={() => { void onSave(tierID, limit); }}
-                              disabled={meterKind === null || !isEdited(editKey) || saving === editKey}
+                              disabled={meterKind === null || !isEdited(editKey) || saving !== null}
                               className="gap-1"
                             >
                               <Save className="h-4 w-4" />
@@ -200,7 +204,7 @@ export function AppLimitsSettings() {
                               variant="destructive"
                               aria-label={`Delete ${limitKey} limit for ${getTierLabel(tierID)}`}
                               onClick={() => { void onDeleteLimit(tierID, limitKey); }}
-                              disabled={saving === `delete:${tierID}:${limitKey}`}
+                              disabled={saving !== null}
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -226,7 +230,7 @@ export function AppLimitsSettings() {
             open
             onClose={() => { setShowAddLimit(false); resetNewLimitForm(); }}
             title="Add New Limit"
-            subheader={`Create a new app-specific limit for ${getSelectedAppLabel(selectedApp)}`}
+            subheader={`Create a new app-specific limit for ${selectedApp}`}
             closeLabel="Close limit form"
             size="md"
             contentClassName={LAYOUT.contentSpacing}
@@ -248,7 +252,7 @@ export function AppLimitsSettings() {
                 <FormField
                   label="Limit Key"
                   htmlFor="new-limit-key"
-                  helpText="Use snake_case for limit keys (e.g., workflow_exports, api_calls)"
+                  helpText="Use the exact cost meter key registered by the application."
                 >
                   <input
                     id="new-limit-key"
@@ -285,7 +289,7 @@ export function AppLimitsSettings() {
                   >
                     Cancel
                   </Button>
-                  <Button onClick={() => { void onAddLimit(); }} disabled={saving === 'new'}>
+                  <Button onClick={() => { void onAddLimit(); }} disabled={saving !== null}>
                     {saving === 'new' ? 'Creating...' : 'Create Limit'}
                   </Button>
                 </div>

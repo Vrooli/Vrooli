@@ -10,9 +10,10 @@ import (
 )
 
 type (
-	plansFileFormat  = commerce.PlansFileFormat
-	bundleFileFormat = commerce.BundleFileFormat
-	planFileFormat   = commerce.PlanFileFormat
+	plansFileFormat       = commerce.PlansFileFormat
+	bundleFileFormat      = commerce.BundleFileFormat
+	planFileFormat        = commerce.PlanFileFormat
+	amountRangeFileFormat = commerce.AmountRangeFileFormat
 )
 
 func createTestPlansFile(t *testing.T, bundle bundleFileFormat, plans []planFileFormat) string {

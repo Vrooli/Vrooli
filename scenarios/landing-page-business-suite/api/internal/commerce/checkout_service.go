@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
@@ -48,16 +49,28 @@ type Attribution struct {
 	StripeTestRunID, StripeTestOutcome                                                                                        string
 }
 
+// CheckoutItem selects what a checkout sells. AmountCents is the customer's
+// chosen amount for a variable-amount plan and must be zero for a fixed price.
+type CheckoutItem struct {
+	PriceID     string
+	AmountCents int64
+}
+
+// requestedAmountMetadataKey carries a variable top-up's server-validated
+// amount on the provider session and the local checkout record so settlement
+// can prove the paid total is the amount the customer chose.
+const requestedAmountMetadataKey = "requested_amount_cents"
+
 func NewCheckoutService(options CheckoutServiceOptions) *CheckoutService {
 	return &CheckoutService{store: options.Store, plans: options.Plans, requester: options.Requester, introOffers: options.IntroOffers, introCoupon: options.IntroCoupon, publicKey: options.PublicKey, logf: options.Log}
 }
 
 func (s *CheckoutService) Create(ctx context.Context, priceID, successURL, cancelURL, customerEmail string) (*lpbsv1.CheckoutSession, error) {
-	return s.create(ctx, priceID, successURL, cancelURL, customerEmail, "", Attribution{})
+	return s.create(ctx, CheckoutItem{PriceID: priceID}, successURL, cancelURL, customerEmail, "", Attribution{})
 }
 
-func (s *CheckoutService) CreateWithAttribution(ctx context.Context, priceID, successURL, cancelURL, customerEmail string, attribution Attribution) (*lpbsv1.CheckoutSession, error) {
-	return s.create(ctx, priceID, successURL, cancelURL, customerEmail, "", attribution)
+func (s *CheckoutService) CreateWithAttribution(ctx context.Context, item CheckoutItem, successURL, cancelURL, customerEmail string, attribution Attribution) (*lpbsv1.CheckoutSession, error) {
+	return s.create(ctx, item, successURL, cancelURL, customerEmail, "", attribution)
 }
 
 // CreateForBusinessAccount binds the provider checkout to one LPBS business
@@ -65,14 +78,15 @@ func (s *CheckoutService) CreateWithAttribution(ctx context.Context, priceID, su
 // this service only propagates the already-authorized commercial subject into
 // provider metadata and the durable local checkout projection.
 func (s *CheckoutService) CreateForBusinessAccount(ctx context.Context, priceID, successURL, cancelURL, customerEmail, businessAccountID string) (*lpbsv1.CheckoutSession, error) {
-	return s.create(ctx, priceID, successURL, cancelURL, customerEmail, businessAccountID, Attribution{})
+	return s.create(ctx, CheckoutItem{PriceID: priceID}, successURL, cancelURL, customerEmail, businessAccountID, Attribution{})
 }
 
-func (s *CheckoutService) CreateForBusinessAccountWithAttribution(ctx context.Context, priceID, successURL, cancelURL, customerEmail, businessAccountID string, attribution Attribution) (*lpbsv1.CheckoutSession, error) {
-	return s.create(ctx, priceID, successURL, cancelURL, customerEmail, businessAccountID, attribution)
+func (s *CheckoutService) CreateForBusinessAccountWithAttribution(ctx context.Context, item CheckoutItem, successURL, cancelURL, customerEmail, businessAccountID string, attribution Attribution) (*lpbsv1.CheckoutSession, error) {
+	return s.create(ctx, item, successURL, cancelURL, customerEmail, businessAccountID, attribution)
 }
 
-func (s *CheckoutService) create(ctx context.Context, priceID, successURL, cancelURL, customerEmail, businessAccountID string, attribution Attribution) (*lpbsv1.CheckoutSession, error) {
+func (s *CheckoutService) create(ctx context.Context, item CheckoutItem, successURL, cancelURL, customerEmail, businessAccountID string, attribution Attribution) (*lpbsv1.CheckoutSession, error) {
+	priceID := strings.TrimSpace(item.PriceID)
 	if s.plans == nil || s.store == nil || s.requester == nil {
 		return nil, fmt.Errorf("checkout dependencies unavailable")
 	}
@@ -92,9 +106,16 @@ func (s *CheckoutService) create(ctx context.Context, priceID, successURL, cance
 	if err != nil {
 		return nil, fmt.Errorf("price %s not found: %w", priceID, err)
 	}
-	resolvedPriceID, err := s.ResolvePriceID(ctx, priceID)
+	if plan.GetMonthlyIncludedCredits() > 0 && businessAccountID == "" {
+		return nil, fmt.Errorf("select an authenticated account for included credits")
+	}
+	amount, err := ResolveCheckoutAmount(plan, item.AmountCents)
 	if err != nil {
-		return nil, fmt.Errorf("resolve price %s: %w", priceID, err)
+		return nil, err
+	}
+	lineItem, resolvedPriceID, err := s.lineItem(ctx, plan, amount)
+	if err != nil {
+		return nil, err
 	}
 	if successURL == "" {
 		successURL = "/success"
@@ -103,7 +124,13 @@ func (s *CheckoutService) create(ctx context.Context, priceID, successURL, cance
 		cancelURL = "/cancel"
 	}
 	mode, kind, sessionType := checkoutShape(plan)
-	values := url.Values{"mode": {mode}, "success_url": {successURL}, "cancel_url": {cancelURL}, "line_items[0][price]": {resolvedPriceID}, "line_items[0][quantity]": {"1"}, "metadata[bundle_key]": {plan.BundleKey}, "metadata[plan_tier]": {plan.PlanTier}}
+	values := url.Values{"mode": {mode}, "success_url": {successURL}, "cancel_url": {cancelURL}, "line_items[0][quantity]": {"1"}, "metadata[bundle_key]": {plan.BundleKey}, "metadata[plan_tier]": {plan.PlanTier}}
+	for key, value := range lineItem {
+		values.Set(key, value)
+	}
+	if plan.IsVariableAmount {
+		values.Set("metadata["+requestedAmountMetadataKey+"]", strconv.FormatInt(amount, 10))
+	}
 	if attribution.StripeTestRunID != "" || attribution.StripeTestOutcome != "" {
 		if !strings.HasPrefix(attribution.StripeTestRunID, "py1-") || !stripeTestOutcomeNameAllowed(attribution.StripeTestOutcome) {
 			return nil, fmt.Errorf("invalid Stripe test outcome metadata")
@@ -143,9 +170,8 @@ func (s *CheckoutService) create(ctx context.Context, priceID, successURL, cance
 	if err := json.Unmarshal(body, &response); err != nil {
 		return nil, fmt.Errorf("decode stripe response: %w", err)
 	}
-	amount := response.AmountTotal
-	if amount == 0 {
-		amount = plan.AmountCents
+	if !plan.IsVariableAmount && response.AmountTotal != 0 {
+		amount = response.AmountTotal
 	}
 	if err := s.record(ctx, response, priceID, sessionType, amount, plan, appliedCoupon, businessAccountID, attribution); err != nil {
 		return nil, err
@@ -155,6 +181,34 @@ func (s *CheckoutService) create(ctx context.Context, priceID, successURL, cance
 		publicKey = s.publicKey()
 	}
 	return &lpbsv1.CheckoutSession{SessionId: response.ID, SessionKind: kind, Status: lpbsv1.CheckoutSessionStatus_CHECKOUT_SESSION_STATUS_OPEN, Url: response.URL, PublishableKey: publicKey, CustomerEmail: response.CustomerEmail, StripePriceId: priceID, AmountCents: amount, Currency: plan.Currency, SuccessUrl: successURL, CancelUrl: cancelURL, CreatedAt: timestamppb.Now()}, nil
+}
+
+// lineItem prices the single checkout line. A fixed plan references its
+// provider price; a variable plan is priced by the server on the bundle
+// product so the customer cannot change the amount on the provider's page.
+func (s *CheckoutService) lineItem(ctx context.Context, plan *PlanOption, amount int64) (map[string]string, string, error) {
+	if !plan.IsVariableAmount {
+		resolvedPriceID, err := s.ResolvePriceID(ctx, plan.StripePriceId)
+		if err != nil {
+			return nil, "", fmt.Errorf("resolve price %s: %w", plan.StripePriceId, err)
+		}
+		return map[string]string{"line_items[0][price]": resolvedPriceID}, resolvedPriceID, nil
+	}
+	if plan.Kind != shared.PlanKind_PLAN_KIND_CREDITS_TOPUP {
+		return nil, "", fmt.Errorf("%w: variable amounts are only sold as credit top-ups", ErrInvalidPurchaseAmount)
+	}
+	bundle, err := s.plans.GetBundleProduct()
+	if err != nil {
+		return nil, "", err
+	}
+	if bundle == nil || strings.TrimSpace(bundle.StripeProductId) == "" {
+		return nil, "", fmt.Errorf("bundle product not configured for variable credit top-up")
+	}
+	return map[string]string{
+		"line_items[0][price_data][currency]":    strings.ToLower(plan.Currency),
+		"line_items[0][price_data][product]":     strings.TrimSpace(bundle.StripeProductId),
+		"line_items[0][price_data][unit_amount]": strconv.FormatInt(amount, 10),
+	}, "", nil
 }
 
 type stripeCheckoutResponse struct {
@@ -248,6 +302,9 @@ func (s *CheckoutService) ResolvePriceID(ctx context.Context, key string) (strin
 
 func (s *CheckoutService) record(ctx context.Context, response stripeCheckoutResponse, priceID, sessionType string, amount int64, plan *PlanOption, couponID, businessAccountID string, attribution Attribution) error {
 	metadata := map[string]interface{}{"bundle_key": plan.BundleKey, "plan_tier": plan.PlanTier, "kind": plan.Kind.String()}
+	if plan.IsVariableAmount {
+		metadata[requestedAmountMetadataKey] = amount
+	}
 	if strings.TrimSpace(businessAccountID) != "" {
 		metadata["business_account_id"] = strings.TrimSpace(businessAccountID)
 	}

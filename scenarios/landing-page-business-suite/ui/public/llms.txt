@@ -7,3 +7,22 @@
 - Proposed price: $49.00 USD
 - Checkout: guest browser test only; no live payment or custom research is performed by this local fixture.
 - Approval: legal review open; operator approval pending.
+
+## Device Control website verification (version 1)
+
+[Device Control website verification](/services/website-verification/). Check one page in Chromium and get a private ZIP with screenshots and machine-readable results for each viewport.
+Proposed price $1.00 USD per report. Public checkout is closed. The included example runs free in the browser.
+After the seller confirms the ledger receipt, you have 24 hours to retrieve the test report. Delete it sooner with your buyer key. Accounting receipts and your own downloads remain.
+Each private order needs an authorized, anonymous page. Target delivery is 2 minutes. A complete report counts as delivery even when a check fails.
+
+- [Method and exclusions](/services/website-verification/#method)
+- [Example ZIP with a failed check](/services/website-verification/sample/before/report.zip)
+- [Before and after comparison](/services/website-verification/sample/after/comparison.json)
+- [Agent setup, MCP calls and CI exit codes](/services/website-verification/agents/)
+- [Read an approved seller quote without a wallet](/services/website-verification/agents/#quote)
+- [Machine-readable offer](/services/website-verification/offer.json)
+- [Input schema](/services/website-verification/agents/input.schema.json)
+- [Safe local fixture input](/services/website-verification/agents/check.json)
+- [Plugin discovery and release trust](/services/website-verification/agents/plugin.json)
+
+The plugin is for discovery. No public archive is available. Verify a trusted signed client before installing. Local rehearsal signatures do not authorize distribution.

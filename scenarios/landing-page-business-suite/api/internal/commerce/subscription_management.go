@@ -20,30 +20,32 @@ import (
 type SubscriptionManagementService struct {
 	store     StripeStore
 	requester StripeRequester
-	provider  *StripeProviderClient
 	logf      func(string, map[string]interface{})
 }
 
 func NewSubscriptionManagementService(store StripeStore, requester StripeRequester, logf func(string, map[string]interface{})) *SubscriptionManagementService {
-	return &SubscriptionManagementService{store: store, requester: requester, provider: NewStripeProviderClient(requester), logf: logf}
+	return &SubscriptionManagementService{store: store, requester: requester, logf: logf}
 }
 
 func (s *SubscriptionManagementService) Cancel(ctx context.Context, userIdentity string) (*lpbsv1.CancelSubscriptionResponse, error) {
 	if s.store == nil || s.requester == nil {
 		return nil, errors.New("subscription management dependencies unavailable")
 	}
-	var subscriptionID, status string
-	var customerID sql.NullString
-	err := s.store.QueryRow(`
-		SELECT subscription_id, status, customer_id FROM subscriptions
-		WHERE (customer_email = $1 OR customer_id = $1) AND status IN ('active', 'trialing')
-		ORDER BY created_at DESC LIMIT 1
-	`, userIdentity).Scan(&subscriptionID, &status, &customerID)
+	var subscriptionID string
+	var matches int
+	err := s.store.QueryRowContext(ctx, `
+		SELECT subscription_id, COUNT(*) OVER () FROM subscriptions
+		WHERE (customer_email = $1 OR customer_id = $1) AND source='stripe' AND status IN ('active', 'trialing')
+		LIMIT 1
+	`, userIdentity).Scan(&subscriptionID, &matches)
 	if err == sql.ErrNoRows {
 		return nil, errors.New("no active subscription found")
 	}
 	if err != nil {
 		return nil, err
+	}
+	if matches != 1 {
+		return nil, errors.New("multiple Stripe subscriptions match this identity")
 	}
 	values := url.Values{"cancel_at_period_end": {"true"}}
 	body, err := s.requester.Request(ctx, http.MethodPost, "/v1/subscriptions/"+url.PathEscape(subscriptionID), strings.NewReader(values.Encode()), "application/x-www-form-urlencoded")
@@ -64,34 +66,6 @@ func (s *SubscriptionManagementService) Cancel(ctx context.Context, userIdentity
 		State:          MapSubscriptionState(result.Status),
 		Message:        proto.String("Cancellation scheduled for the end of the current billing period; access remains active until then."),
 	}, nil
-}
-
-func (s *SubscriptionManagementService) CreateBillingPortalSession(ctx context.Context, userIdentity, returnURL string) (*lpbsv1.BillingPortalResponse, error) {
-	if s.store == nil || s.requester == nil {
-		return nil, errors.New("subscription management dependencies unavailable")
-	}
-	user := strings.TrimSpace(userIdentity)
-	if user == "" {
-		return nil, errors.New("user identity is required")
-	}
-	customerID := NewAccountLinkService(s.store).LookupCustomerID(user)
-	if customerID == "" {
-		if strings.Contains(user, "@") {
-			customer, err := s.provider.FindCustomerByEmail(ctx, user)
-			if err != nil {
-				return nil, err
-			}
-			if customer != nil {
-				customerID = customer.ID
-			}
-		} else {
-			customerID = user
-		}
-	}
-	if customerID == "" {
-		return nil, errors.New("no Stripe customer found for user")
-	}
-	return s.createCustomerBillingPortal(ctx, customerID, returnURL)
 }
 
 // CreateBillingPortalSessionForBusinessAccount opens the provider customer

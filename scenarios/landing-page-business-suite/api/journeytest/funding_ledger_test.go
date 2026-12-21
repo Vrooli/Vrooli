@@ -3,82 +3,27 @@
 package journeytest
 
 import (
-	"bufio"
-	"bytes"
 	"context"
-	"encoding/json"
-	"io"
-	"net/http"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
+	"landing-page-business-suite-api/internal/commerce"
+
 	"connectrpc.com/connect"
 	ledgerpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger"
-	ledgerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger/ledger_v1connect"
-	"landing-page-business-suite-api/internal/commerce"
+	"github.com/vrooli/vrooli/scenarios/money-ledger/testledger"
 )
 
 func startFundingLedger(t *testing.T) map[string]string {
 	t.Helper()
-	dir, err := filepath.Abs("../../../money-ledger/api")
-	if err != nil {
-		t.Fatal(err)
+	if inVerificationGuest() {
+		return testledger.StartBuilt(t, guestOrderRoot+"/money-ledger/api", guestOrderRoot+"/money-ledger/api/peer.test")
 	}
-	cmd := exec.Command("go", "test", ".", "-run", "^TestJourneyFundingLedgerServer$", "-count=1", "-v", "-timeout", "5m")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOWORK=off", "VROOLI_JOURNEY_LEDGER_DB="+filepath.Join(t.TempDir(), "ledger.db"))
-	input, err := cmd.StdinPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	output, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		input.Close()
-		if err := cmd.Wait(); err != nil {
-			t.Errorf("Money Ledger: %v %s", err, stderr.String())
-		}
-	})
-	var startup strings.Builder
-	scanner := bufio.NewScanner(output)
-	for scanner.Scan() {
-		startup.WriteString(scanner.Text() + "\n")
-		if strings.HasPrefix(scanner.Text(), "LEDGER_FIXTURE=") {
-			var config map[string]string
-			if err := json.Unmarshal([]byte(strings.TrimPrefix(scanner.Text(), "LEDGER_FIXTURE=")), &config); err != nil {
-				t.Fatal(err)
-			}
-			go io.Copy(io.Discard, output)
-			t.Cleanup(func() {
-				resp, err := http.Post(config["url"]+"/__journey/stop", "text/plain", nil)
-				if err == nil {
-					resp.Body.Close()
-				}
-			})
-			return config
-		}
-	}
-	t.Fatalf("Money Ledger did not start: %s %s", startup.String(), stderr.String())
-	return nil
+	return testledger.Start(t, "../../../money-ledger/api")
 }
 
-// Journal observation uses the fixture owner. Service writers only ingest
-// events under their scoped principal.
 func listJourneyLedgerPostings(ctx context.Context, fixture map[string]string, limit int32) (*connect.Response[ledgerpb.ListPostingsResponse], error) {
-	request := connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: fixture["book"], Limit: limit})
-	request.Header().Set("Authorization", "Bearer "+fixture["owner_token"])
-	return ledgerconnect.NewJournalServiceClient(http.DefaultClient, fixture["url"]).ListPostings(ctx, request)
+	return testledger.Fixture(fixture).Postings(ctx, limit)
 }
 
 func startJourneyFundingWorker(t *testing.T, s *spine, fixture map[string]string) {

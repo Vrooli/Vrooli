@@ -171,14 +171,16 @@ func TestWebhook_CreditTopup_Idempotent(t *testing.T) {
 	service := ConfigureStripeService(t, db, cfg, stripeServer)
 
 	event := map[string]interface{}{
-		"id":   "evt_credits_123",
-		"type": "checkout.session.completed",
+		"id":       "evt_credits_123",
+		"livemode": false,
+		"type":     "checkout.session.completed",
 		"data": map[string]interface{}{
 			"object": map[string]interface{}{
 				"id":             "cs_credits_test_123",
 				"customer_email": "topup@example.com",
 				"customer":       "cus_credits_123",
 				"amount_total":   1000,
+				"currency":       "usd",
 				"payment_status": "paid",
 			},
 		},

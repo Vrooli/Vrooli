@@ -15,7 +15,8 @@ import (
 	reservationstate "landing-page-business-suite-api/internal/commerce/reservation/flow/generated"
 )
 
-func TestFundingLotsPostgresSpendOrderAndIsolation(t *testing.T) {
+func newCommercePostgres(t *testing.T) (*sql.DB, string) {
+	t.Helper()
 	ctx := context.Background()
 	container, err := postgres.Run(ctx, "postgres:16-alpine", postgres.WithDatabase("commerce"), postgres.WithUsername("commerce"), postgres.WithPassword("commerce"))
 	if err != nil {
@@ -46,6 +47,11 @@ func TestFundingLotsPostgresSpendOrderAndIsolation(t *testing.T) {
 			t.Fatalf("apply production commerce schema: %v", err)
 		}
 	}
+	return db, url
+}
+func TestFundingLotsPostgresSpendOrderAndIsolation(t *testing.T) {
+	ctx := context.Background()
+	db, url := newCommercePostgres(t)
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 	t.Run("reservation with one pooled connection", func(t *testing.T) {
 		if _, err := db.ExecContext(t.Context(), `

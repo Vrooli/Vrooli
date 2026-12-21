@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 )
 
 // SQLRepository is the production repository. SQL remains isolated here so a
@@ -58,7 +60,7 @@ func (r *SQLRepository) RedeemAuthorization(ctx context.Context, codeHash, verif
 		FROM desktop_link_authorizations
 		WHERE code_hash = $1 AND used_at IS NULL
 		FOR UPDATE`, codeHash).Scan(&authorization.ID, &authorization.LPBSUserID, &authorization.BusinessAccountID, &authorization.InstallationID, &authorization.Resource, &authorization.Audience, &scopesJSON, &authorization.CodeChallenge, &authorization.RedirectURI, &authorization.ExpiresAt)
-	if err != nil || !time.Now().Before(authorization.ExpiresAt) || authorization.InstallationID != installationID || authorization.Resource != resource || !pkceMatches(verifier, authorization.CodeChallenge) {
+	if err != nil || !time.Now().Before(authorization.ExpiresAt) || authorization.InstallationID != installationID || authorization.Resource != resource || !credentialclient.MatchesS256(verifier, authorization.CodeChallenge) {
 		return Link{}, ErrCodeRejected
 	}
 	if err := json.Unmarshal([]byte(scopesJSON), &authorization.Scopes); err != nil || len(authorization.Scopes) == 0 {

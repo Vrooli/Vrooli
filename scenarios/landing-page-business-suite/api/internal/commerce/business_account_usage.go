@@ -1082,7 +1082,7 @@ func (s *BusinessAccountUsageService) beginAccountTransaction(ctx context.Contex
 // Every member spends under the account subscription, never a caller's tier.
 func (s *BusinessAccountUsageService) AccountCreditScope(ctx context.Context, account, app string) (string, int64, error) {
 	var tier sql.NullString
-	err := s.db.QueryRowContext(ctx, `SELECT plan_tier FROM subscriptions WHERE business_account_id=$1 AND status IN ('active','trialing') ORDER BY updated_at DESC LIMIT 1`, account).Scan(&tier)
+	err := s.db.QueryRowContext(ctx, `SELECT plan_tier FROM subscriptions WHERE business_account_id=$1 AND status IN ('active','trialing') AND (source NOT IN ('apple','google') OR receipt_expires_ms>$2) ORDER BY updated_at DESC LIMIT 1`, account, time.Now().UnixMilli()).Scan(&tier)
 	if errors.Is(err, sql.ErrNoRows) {
 		tier = sql.NullString{String: "free", Valid: true}
 	} else if err != nil {

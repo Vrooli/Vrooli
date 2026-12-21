@@ -19,6 +19,7 @@ type ThrottleRule struct {
 // Authentication throttles. Buckets are keyed by purpose plus a normalized
 // subject so one noisy subject never consumes another subject's allowance.
 var (
+	SignInCodeAttempts   = ThrottleRule{Limit: 5, Window: 15 * time.Minute}
 	SignInPerEmail       = ThrottleRule{Limit: 5, Window: 15 * time.Minute}
 	SignInPerIP          = ThrottleRule{Limit: 20, Window: time.Hour}
 	AdminFailuresPerUser = ThrottleRule{Limit: 5, Window: 15 * time.Minute}
@@ -30,6 +31,7 @@ var ErrThrottled = errors.New("too many attempts")
 
 // ThrottleStore is the persistence boundary for AuthThrottle.
 type ThrottleStore interface {
+	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
@@ -66,15 +68,7 @@ func (t *AuthThrottle) Allow(ctx context.Context, bucket string, rule ThrottleRu
 		return true, nil
 	}
 	if t.store != nil {
-		var id int64
-		err := t.store.QueryRowContext(ctx, `
-			WITH recent AS (
-				SELECT COUNT(*) AS used FROM auth_rate_events
-				WHERE bucket = $1 AND created_at > NOW() - ($2 * INTERVAL '1 second')
-			)
-			INSERT INTO auth_rate_events (bucket)
-			SELECT $1 FROM recent WHERE used < $3
-			RETURNING id`, bucket, int64(rule.Window/time.Second), rule.Limit).Scan(&id)
+		err := t.reserve(ctx, bucket, rule)
 		switch {
 		case err == nil:
 			t.maybePrune(ctx)
@@ -86,6 +80,30 @@ func (t *AuthThrottle) Allow(ctx context.Context, bucket string, rule ThrottleRu
 		return t.allowLocal(bucket, rule, true), fmt.Errorf("persist auth throttle: %w", err)
 	}
 	return t.allowLocal(bucket, rule, true), nil
+}
+
+// Serialize each bucket across replicas. The count needs a fresh snapshot
+// after taking the lock, so it runs in its own READ COMMITTED statement.
+func (t *AuthThrottle) reserve(ctx context.Context, bucket string, rule ThrottleRule) error {
+	tx, err := t.store.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, bucket); err != nil {
+		return err
+	}
+	var id int64
+	err = tx.QueryRowContext(ctx, `
+    INSERT INTO auth_rate_events (bucket, created_at)
+    SELECT $1, statement_timestamp()
+    WHERE (SELECT count(*) FROM auth_rate_events
+           WHERE bucket = $1 AND created_at > statement_timestamp() - ($2 * INTERVAL '1 second')) < $3
+    RETURNING id`, bucket, int64(rule.Window/time.Second), rule.Limit).Scan(&id)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Exceeded reports whether a bucket has already used its allowance, without

@@ -12,7 +12,6 @@ import (
 	"landing-page-business-suite-api/internal/adminsecurity"
 	"landing-page-business-suite-api/internal/experimentation"
 	"landing-page-business-suite-api/internal/logx"
-	passkeyinternal "landing-page-business-suite-api/internal/passkeys"
 	"landing-page-business-suite-api/internal/securevalue"
 )
 
@@ -83,7 +82,7 @@ func (s *Server) adminMFADependencies() adminhttp.AdminMFADependencies {
 			return id
 		},
 		SecurityEvents: &adminsecurity.Repository{DB: store},
-		Notifier:       securityNotifier{s.emailService},
+		Notifier:       s.emailService,
 	}
 }
 
@@ -100,8 +99,7 @@ func registerAdminMFARoutes(s *Server) {
 }
 
 func registerAdminPasskeyRoutes(s *Server) {
-	store := s.primaryDB()
-	_, handler := lpbsconnect.NewAdminPasskeyServiceHandler(adminpasskeyhttp.New(adminpasskeyhttp.Dependencies{Service: s.passkeyService, Challenges: s.passkeyChallenges, Credentials: &passkeyinternal.AdminCredentials{DB: store}, PublicOrigin: resolvePublicBaseURL(), MFARequired: adminhttp.AdminMFARequired, SecurityEvents: &adminsecurity.Repository{DB: store}, Notifier: securityNotifier{s.emailService}}))
+	_, handler := lpbsconnect.NewAdminPasskeyServiceHandler(s.adminPasskeyHandler())
 	s.router.Handle(lpbsconnect.AdminPasskeyServiceBeginSecondFactorProcedure, http.HandlerFunc(handler.ServeHTTP)).Methods(http.MethodPost)
 	withEmail := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -124,4 +122,14 @@ func registerAdminPasskeyRoutes(s *Server) {
 		s.router.Handle(path, admin(handler)).Methods(http.MethodPost)
 	}
 	s.router.Handle(lpbsconnect.AdminPasskeyServiceRevokePasskeyProcedure, stepup(handler)).Methods(http.MethodPost)
+}
+
+func (s *Server) adminPasskeyHandler() *adminpasskeyhttp.Handler {
+	db := s.primaryDB()
+	return adminpasskeyhttp.New(adminpasskeyhttp.Dependencies{
+		Service: s.passkeyService, Challenges: s.passkeyChallenges,
+		Credentials:  newAdminPasskeyCredentials(db, s.emailService),
+		PublicOrigin: resolvePublicBaseURL(), MFARequired: adminhttp.AdminMFARequired,
+		SecurityEvents: &adminsecurity.Repository{DB: db},
+	})
 }

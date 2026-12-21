@@ -10,6 +10,7 @@ import (
 	ingestpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest"
 	ingestconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ingest/ingest_v1connect"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestMoneyLedgerPY1TestServiceWriterPostsScopedCheckoutAndSubscriptionInvoice(t *testing.T) {
@@ -17,7 +18,7 @@ func TestMoneyLedgerPY1TestServiceWriterPostsScopedCheckoutAndSubscriptionInvoic
 	mux := http.NewServeMux()
 	path, handler := ingestconnect.NewIngestServiceHandler(moneyLedgerIngestStub{ingest: func(_ context.Context, request *connect.Request[ingestpb.IngestEventRequest]) (*connect.Response[ingestpb.IngestEventResponse], error) {
 		gotAuth = request.Header().Get("Authorization")
-		return connect.NewResponse(&ingestpb.IngestEventResponse{Posting: &sharedpb.Posting{Id: "posting-py1", Event: request.Msg.GetEvent()}, Receipt: &ingestpb.Receipt{Id: "receipt-py1", Status: "succeeded"}}), nil
+		return connect.NewResponse(successfulOrderIngest(request.Msg.Event)), nil
 	}})
 	mux.Handle(path, handler)
 	server := httptest.NewServer(mux)
@@ -30,8 +31,10 @@ func TestMoneyLedgerPY1TestServiceWriterPostsScopedCheckoutAndSubscriptionInvoic
 		{ExternalId: "lpbs-py1-checkout:cs_test_123", AdapterId: "lpbs-test", BookId: "book-test", AccountId: "revenue-test", AmountMinor: 2900, Currency: "USD", Category: "test.py1.stripe_checkout", Description: "PY1 test Checkout cs_test_123 (checkout_success)"},
 		{ExternalId: "lpbs-py1-invoice:in_test_123", AdapterId: "lpbs-test", BookId: "book-test", AccountId: "revenue-test", AmountMinor: 2900, Currency: "USD", Category: "test.py1.stripe_subscription_invoice", Description: "PY1 test subscription invoice in_test_123 (renewal; subscription_cycle)"},
 	} {
+		event.Basis = sharedpb.Basis_BASIS_DERIVED
+		event.OccurredAt = timestamppb.Now()
 		got, err := writer.IngestSandboxCapture(context.Background(), event)
-		if err != nil || got.PostingID != "posting-py1" || got.ReceiptID != "receipt-py1" || got.ExternalID != event.GetExternalId() || gotAuth != "Bearer scoped-test-token" {
+		if err != nil || got.PostingID != "posting-1" || got.ReceiptID != "receipt-1" || got.ExternalID != event.GetExternalId() || gotAuth != "Bearer scoped-test-token" {
 			t.Fatalf("writer receipt=%+v auth=%q err=%v", got, gotAuth, err)
 		}
 	}

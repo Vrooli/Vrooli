@@ -2,8 +2,11 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
+
+	"landing-page-business-suite-api/internal/commerce"
 )
 
 const maxWebhookBodyBytes = 1 << 20
@@ -39,6 +42,10 @@ func Webhook(deps WebhookDependencies) http.HandlerFunc {
 			return
 		}
 		if err := deps.Handle(r.Context(), body, signature); err != nil {
+			if errors.Is(err, commerce.ErrStripeWebhookReceiptBusy) {
+				deps.WriteError(w, http.StatusServiceUnavailable, "Webhook processing is still in progress", "server_error")
+				return
+			}
 			deps.Log("webhook_processing_failed", map[string]any{"error": err.Error()})
 			deps.WriteError(w, http.StatusBadRequest, "Webhook processing failed", "server_error")
 			return

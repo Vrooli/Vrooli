@@ -54,13 +54,14 @@ func (s *cf9RoutedLedgerSink) IngestEvent(_ context.Context, request *connect.Re
 	}
 	posting, duplicate := s.postings[event.GetExternalId()]
 	if !duplicate {
-		posting = &sharedpb.Posting{Id: "posting_cf9_routed", Event: event}
+		event.Id = "posting_cf9_routed"
+		posting = &sharedpb.Posting{Id: event.Id, Actor: "landing-page-business-suite", Event: event}
 		s.postings[event.GetExternalId()] = posting
 	}
 	s.calls = append(s.calls, event)
 	return connect.NewResponse(&ingestpb.IngestEventResponse{
 		Posting: posting, Duplicate: duplicate,
-		Receipt: &ingestpb.Receipt{Id: "receipt_cf9_routed", Status: "succeeded"},
+		Receipt: &ingestpb.Receipt{Id: "receipt_cf9_routed", Status: "succeeded", Read: 1, Written: 1, AdapterId: event.AdapterId, CreatedAt: timestamppb.Now()},
 	}), nil
 }
 
@@ -112,8 +113,7 @@ func TestCF9StripeAndCryptoUseTheRequestRoutedCommerceStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkoutHandler := billinghttp.NewConnectHandler(billinghttp.ConnectDependencies{
-		Payments: service, ValidateEmail: ValidateEmail, NormalizeRedirect: NormalizeRedirectURL,
-		ValidateOptionalURL: ValidateURLOptional, UserID: func(context.Context) string { return "cf9-routed-user" },
+		Payments: service, ValidateEmail: ValidateEmail, PublicBaseURL: "https://cf9.example.test", UserID: func(context.Context) string { return "cf9-routed-user" },
 		UserEmail: func(context.Context) string { return email },
 		ResolveBusinessAccount: func(context.Context, string, string, string) (businessaccount.Account, error) {
 			return businessaccount.Account{ID: accountID, BillingEmail: email}, nil
@@ -129,7 +129,7 @@ func TestCF9StripeAndCryptoUseTheRequestRoutedCommerceStore(t *testing.T) {
 	}
 	if err := postCF9SignedStripeEvent(billinghttp.Webhook(billingWebhookDependencies(service)), "whsec_cf9_local", map[string]any{
 		"id": "evt_cf9_routed_paid", "type": "checkout.session.completed", "livemode": false,
-		"data": map[string]any{"object": map[string]any{"id": checkoutID, "customer_email": email, "customer": "cus_cf9_routed", "payment_intent": paymentIntentID, "payment_status": "paid", "amount_total": 1000}},
+		"data": map[string]any{"object": map[string]any{"id": checkoutID, "customer_email": email, "customer": "cus_cf9_routed", "payment_intent": paymentIntentID, "payment_status": "paid", "currency": "usd", "amount_total": 1000}},
 	}); err != nil {
 		t.Fatalf("signed checkout completion: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestCF9StripeAndCryptoUseTheRequestRoutedCommerceStore(t *testing.T) {
 				return ledgerServer.URL, cf9RoutedLedgerToken("cf9-local-ledger-writer"), nil
 			},
 			FundingLedgerSink:          sinkConfig,
-			FundingLedgerStoreContexts: runtimeFundingLedgerStoreContexts(db),
+			FundingLedgerStoreContexts: runtimeCommerceStoreContexts(db),
 		})
 	}
 	usage := newUsageService(routed)

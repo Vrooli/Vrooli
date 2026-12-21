@@ -23,6 +23,7 @@ type ReceiptDependencies struct {
 }
 
 type receiptRequest struct {
+	Restore           bool   `json:"restore,omitempty"`
 	Source            string `json:"source"`
 	Token             string `json:"token"`
 	BusinessAccountID string `json:"business_account_id,omitempty"`
@@ -60,7 +61,7 @@ func RegisterReceipt(deps ReceiptDependencies) http.HandlerFunc {
 			deps.WriteError(w, http.StatusForbidden, "Business account access is not available", "forbidden")
 			return
 		}
-		payload, err := deps.Register(r.Context(), deps.Validators, commerce.Receipt{Source: request.Source, Token: request.Token, UserIdentity: identity, BusinessAccountID: accountID})
+		payload, err := deps.Register(r.Context(), deps.Validators, commerce.Receipt{Restore: request.Restore, Source: request.Source, Token: request.Token, UserIdentity: identity, BusinessAccountID: accountID})
 		if err != nil {
 			status, kind := http.StatusUnprocessableEntity, "receipt_invalid"
 			switch {

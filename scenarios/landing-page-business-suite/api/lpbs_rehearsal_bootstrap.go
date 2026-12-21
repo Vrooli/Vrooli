@@ -26,7 +26,29 @@ func init() {
 	administration.SetCredentialAuthorityProvider(openLPBSRehearsalAuthority)
 }
 
+// A test-only binary has a synthetic authority even when checkout is disabled.
+// Check both declarations independently so one cannot hide a conflict in the other.
+func validateRehearsalEnvironment() error {
+	for _, key := range []string{"VROOLI_ENVIRONMENT", "LPBS_ENVIRONMENT"} {
+		switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+		case "", "local", "development", "dev", "test", "testing":
+		default:
+			return errors.New("LPBS rehearsal build requires a local development or test environment")
+		}
+	}
+	if strings.TrimSpace(os.Getenv("VROOLI_RUNTIME_RELEASE_ID")) != "" {
+		return errors.New("LPBS rehearsal build cannot run as a deployed release")
+	}
+	if mode := strings.TrimSpace(os.Getenv("STRIPE_MODE")); mode != "" && !strings.EqualFold(mode, "test") {
+		return errors.New("LPBS rehearsal build requires test or disabled billing")
+	}
+	return nil
+}
+
 func openLPBSRehearsalAuthority() (*credentialauthority.Authority, error) {
+	if err := validateRehearsalEnvironment(); err != nil {
+		return nil, err
+	}
 	path := strings.TrimSpace(os.Getenv("LPBS_REHEARSAL_CREDENTIAL_PATH"))
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.Contains(path, "\x00") {
 		return nil, errors.New("LPBS rehearsal requires an absolute isolated credential file")

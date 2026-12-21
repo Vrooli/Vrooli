@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	admin "landing-page-business-suite-api/internal/administration"
+	"landing-page-business-suite-api/internal/adminsecurity"
 )
 
 // AdminMFAService is the two-factor management boundary for the signed-in
@@ -34,7 +35,7 @@ type AdminMFADependencies struct {
 	PromoteSession      func(context.Context, string, string) (string, error)
 	Sessions            SessionManager
 	SecurityEvents      SecurityEvents
-	Notifier            SecurityNotifier
+	Notifier            adminsecurity.Notifier
 }
 
 const mfaDeferConfirmation = "SET_UP_LATER"
@@ -79,7 +80,7 @@ func ConfirmAdminMFAEnrollment(deps AdminMFADependencies) http.HandlerFunc {
 		}
 		deps.Log("admin_mfa_enabled", map[string]any{"email": email})
 		deps.recordSecurityEvent(r, "mfa_enrolled", email, nil)
-		deps.notify(r, email, "mfa_enrolled", "Two-factor authentication was enabled for your administrator account.")
+		deps.notify(r, email, adminsecurity.MFAEnrolled)
 		if deps.PromoteSession != nil && deps.Sessions != nil {
 			current := ""
 			if deps.CurrentSessionID != nil {
@@ -155,7 +156,7 @@ func DisableAdminMFA(deps AdminMFADependencies) http.HandlerFunc {
 		}
 		deps.Log("admin_mfa_disabled", map[string]any{"level": "warn", "email": email})
 		deps.recordSecurityEvent(r, "mfa_disabled", email, nil)
-		deps.notify(r, email, "mfa_disabled", "Two-factor authentication was disabled for your administrator account.")
+		deps.notify(r, email, adminsecurity.MFADisabled)
 		if deps.RevokeOtherSessions != nil {
 			current := ""
 			if deps.CurrentSessionID != nil {
@@ -180,7 +181,7 @@ func RegenerateAdminRecoveryCodes(deps AdminMFADependencies) http.HandlerFunc {
 		}
 		deps.Log("admin_mfa_recovery_codes_regenerated", map[string]any{"email": email})
 		deps.recordSecurityEvent(r, "recovery_codes_regenerated", email, nil)
-		deps.notify(r, email, "recovery_codes_regenerated", "Your administrator recovery codes were regenerated.")
+		deps.notify(r, email, adminsecurity.RecoveryCodesRegenerated)
 		if deps.RevokeOtherSessions != nil {
 			current := ""
 			if deps.CurrentSessionID != nil {
@@ -215,7 +216,7 @@ func ResetAdminMFA(deps AdminMFADependencies) http.HandlerFunc {
 		}
 		deps.Log("admin_mfa_reset_by_operator", map[string]any{"level": "warn", "email": request.Email})
 		deps.recordSecurityEvent(r, "mfa_reset", strings.TrimSpace(request.Email), nil)
-		deps.notify(r, strings.TrimSpace(request.Email), "mfa_reset", "Two-factor authentication was reset by an operator.")
+		deps.notify(r, strings.TrimSpace(request.Email), adminsecurity.MFAReset)
 		if deps.RevokeOtherSessions != nil {
 			_, _ = deps.RevokeOtherSessions(r.Context(), strings.TrimSpace(request.Email), "")
 		}
@@ -234,10 +235,10 @@ func (deps AdminMFADependencies) recordSecurityEvent(r *http.Request, event, ema
 	_ = deps.SecurityEvents.Record(r.Context(), event, email, id, r.RemoteAddr, r.UserAgent(), detail)
 }
 
-func (deps AdminMFADependencies) notify(r *http.Request, email, event, detail string) {
+func (deps AdminMFADependencies) notify(r *http.Request, email string, event adminsecurity.Kind) {
 	if deps.Notifier != nil {
-		if err := deps.Notifier.Notify(r.Context(), email, event, detail); err != nil {
-			deps.recordSecurityEvent(r, event, email, map[string]any{"notify_failed": err.Error()})
+		if err := deps.Notifier.SendSecurityNotification(r.Context(), email, adminsecurity.NewNotice(event)); err != nil {
+			deps.recordSecurityEvent(r, "notify_failed", email, map[string]any{"event": event})
 		}
 	}
 }

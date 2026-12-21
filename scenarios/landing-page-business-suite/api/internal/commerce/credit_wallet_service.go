@@ -17,6 +17,9 @@ import (
 // seam: commerce funding authority, backed by the account lot ledger.
 // Credit spending is owned by BusinessAccountUsageService, never an email wallet.
 type CreditWallet interface {
+	// AddCreditsForBusinessAccountTx participates in an existing transaction
+	// holding the account wallet lock. The caller commits the checkout.
+	AddCreditsForBusinessAccountTx(context.Context, *sql.Tx, string, string, int64, string, string, string, map[string]interface{}) error
 	AddCreditsForBusinessAccountContext(context.Context, string, string, int64, string, string, string, map[string]interface{}) error
 	BalanceForBusinessAccountContext(context.Context, string, string) (int64, error)
 }
@@ -51,7 +54,9 @@ func knownGrantMode(metadata map[string]interface{}) (bool, error) {
 
 func sameGrantMetadata(stored []byte, expected []byte) bool {
 	var value any
-	if json.Unmarshal(stored, &value) != nil {
+	decoder := json.NewDecoder(bytes.NewReader(stored))
+	decoder.UseNumber()
+	if decoder.Decode(&value) != nil {
 		return false
 	}
 	canonical, err := json.Marshal(value)
@@ -62,6 +67,17 @@ func sameGrantMetadata(stored []byte, expected []byte) bool {
 // the request-selected database pool. In particular, test-mode requests must
 // never fall through to the primary customer ledger.
 func (s *CreditWalletService) AddCreditsForBusinessAccountContext(ctx context.Context, businessAccountID, customerEmail string, amount int64, txnType, source, externalEventID string, metadata map[string]interface{}) error {
+	return s.addCredits(ctx, nil, businessAccountID, customerEmail, amount, txnType, source, externalEventID, metadata)
+}
+
+func (s *CreditWalletService) AddCreditsForBusinessAccountTx(ctx context.Context, tx *sql.Tx, businessAccountID, customerEmail string, amount int64, txnType, source, externalEventID string, metadata map[string]interface{}) error {
+	if tx == nil {
+		return errors.New("account credit transaction is required")
+	}
+	return s.addCredits(ctx, tx, businessAccountID, customerEmail, amount, txnType, source, externalEventID, metadata)
+}
+
+func (s *CreditWalletService) addCredits(ctx context.Context, tx *sql.Tx, businessAccountID, customerEmail string, amount int64, txnType, source, externalEventID string, metadata map[string]interface{}) error {
 	if ctx == nil {
 		return errors.New("account credit grant context is required")
 	}
@@ -78,14 +94,18 @@ func (s *CreditWalletService) AddCreditsForBusinessAccountContext(ctx context.Co
 	if err != nil {
 		return fmt.Errorf("encode immutable grant metadata: %w", err)
 	}
-	if s.db == nil {
-		return errors.New("account funding authority is unavailable")
+	ownsTransaction := tx == nil
+	if ownsTransaction {
+		if s.db == nil {
+			return errors.New("account funding authority is unavailable")
+		}
+		var finish func()
+		tx, finish, err = beginWalletTransaction(ctx, s.db, businessAccountID, nil)
+		if err != nil {
+			return fmt.Errorf("begin account credit transaction: %w", err)
+		}
+		defer finish()
 	}
-	tx, finish, err := beginWalletTransaction(ctx, s.db, businessAccountID, nil)
-	if err != nil {
-		return fmt.Errorf("begin account credit transaction: %w", err)
-	}
-	defer finish()
 	if err := checkFundingPurchaseBlock(ctx, tx, businessAccountID); err != nil {
 		return err
 	}
@@ -155,7 +175,10 @@ func (s *CreditWalletService) AddCreditsForBusinessAccountContext(ctx context.Co
 	`, strings.TrimSpace(businessAccountID), normalizeEmail(customerEmail)); err != nil {
 		return fmt.Errorf("update account credit wallet: %w", err)
 	}
-	return tx.Commit()
+	if ownsTransaction {
+		return tx.Commit()
+	}
+	return nil
 }
 
 func (s *CreditWalletService) BalanceForBusinessAccountContext(ctx context.Context, businessAccountID, customerEmail string) (int64, error) {

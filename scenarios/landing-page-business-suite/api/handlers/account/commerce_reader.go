@@ -83,7 +83,7 @@ func (r commerceReader) GetEntitlementsContext(ctx context.Context, user string)
 	for _, grant := range entitlements.AppEntitlements {
 		appAccess = append(appAccess, &lpbsv1.AccountAppAccess{AppKey: grant.AppKey, BundleKey: grant.BundleKey, Status: grant.Status})
 	}
-	return &Entitlements{Status: entitlements.Status, PlanTier: entitlements.PlanTier, PriceID: entitlements.PriceID, Features: entitlements.Features, BillingCycleStart: entitlements.BillingCycleStart, Credits: entitlements.Credits, Subscription: entitlements.Subscription, AppAccess: appAccess}, nil
+	return &Entitlements{Status: entitlements.Status, PlanTier: entitlements.PlanTier, PriceID: entitlements.PriceID, Features: entitlements.Features, BillingCycleStart: entitlements.BillingCycleStart, Credits: entitlements.Credits, Subscription: entitlements.Subscription, AppAccess: appAccess, BillingSources: entitlements.BillingSources}, nil
 }
 
 func (r commerceReader) GetCommercialContext(ctx context.Context, user, placement, capabilityID string) (*CommercialContext, error) {

@@ -2,8 +2,11 @@ package billing
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -18,41 +21,50 @@ import (
 type fakePayments struct {
 	checkout        func(string, string, string, string) (*lpbsv1.CheckoutSession, error)
 	accountCheckout func(string, string, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
-	portal          func(context.Context, string, string) (*lpbsv1.BillingPortalResponse, error)
+	portal          func(context.Context, string, string, string) (*lpbsv1.BillingPortalResponse, error)
+	item            func(commerce.CheckoutItem) error
 }
 
-func (f fakePayments) CreateCheckoutSessionForBusinessAccount(price, success, cancel, email, account string) (*lpbsv1.CheckoutSession, error) {
-	return f.accountCheckout(price, success, cancel, email, account, commerce.Attribution{})
+func (f fakePayments) observe(item commerce.CheckoutItem) error {
+	if f.item == nil {
+		return nil
+	}
+	return f.item(item)
 }
 
-func (f fakePayments) CreateCheckoutSessionForBusinessAccountWithAttribution(price, success, cancel, email, account string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
-	return f.accountCheckout(price, success, cancel, email, account, attribution)
+func (f fakePayments) CreateCheckoutSessionForBusinessAccountWithAttributionContext(_ context.Context, item commerce.CheckoutItem, success, cancel, email, account string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
+	if err := f.observe(item); err != nil {
+		return nil, err
+	}
+	return f.accountCheckout(item.PriceID, success, cancel, email, account, attribution)
 }
 
-func (f fakePayments) CreateCheckoutSession(price, success, cancel, email string) (*lpbsv1.CheckoutSession, error) {
-	return f.checkout(price, success, cancel, email)
+func (f fakePayments) CreateCheckoutSessionWithAttributionContext(_ context.Context, item commerce.CheckoutItem, success, cancel, email string, _ commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
+	if err := f.observe(item); err != nil {
+		return nil, err
+	}
+	return f.checkout(item.PriceID, success, cancel, email)
 }
 
-func (fakePayments) VerifySubscription(string) (*shared.SubscriptionStatus, error) {
+func (fakePayments) VerifySubscriptionContext(context.Context, string) (*shared.SubscriptionStatus, error) {
 	return &shared.SubscriptionStatus{}, nil
 }
 
-func (fakePayments) CancelSubscription(string) (*lpbsv1.CancelSubscriptionResponse, error) {
+func (fakePayments) CancelSubscriptionContext(context.Context, string) (*lpbsv1.CancelSubscriptionResponse, error) {
 	return &lpbsv1.CancelSubscriptionResponse{}, nil
 }
 
-func (f fakePayments) CreateBillingPortalSession(ctx context.Context, user, returnURL string) (*lpbsv1.BillingPortalResponse, error) {
-	return f.portal(ctx, user, returnURL)
+func (f fakePayments) CreateBillingPortalSessionForBusinessAccount(ctx context.Context, user, account, returnURL string) (*lpbsv1.BillingPortalResponse, error) {
+	return f.portal(ctx, user, account, returnURL)
 }
 
 func testConnectDependencies(payments Payments) ConnectDependencies {
 	return ConnectDependencies{
-		Payments:            payments,
-		ValidateEmail:       func(email string) (string, error) { return email, nil },
-		NormalizeRedirect:   func(raw string) (string, error) { return raw, nil },
-		ValidateOptionalURL: func(raw string) (string, error) { return raw, nil },
-		UserEmail:           func(context.Context) string { return "user@example.test" },
-		UserID:              func(context.Context) string { return "user-1" },
+		Payments:      payments,
+		ValidateEmail: func(email string) (string, error) { return email, nil },
+		PublicBaseURL: "https://app.example.test",
+		UserEmail:     func(context.Context) string { return "user@example.test" },
+		UserID:        func(context.Context) string { return "user-1" },
 	}
 }
 
@@ -91,14 +103,84 @@ func TestCreateCheckoutRequiresEmailForCreditTopup(t *testing.T) {
 	}
 }
 
+func TestCreateCheckoutCarriesChosenAmountAndMapsAmountRejections(t *testing.T) {
+	var got commerce.CheckoutItem
+	payments := fakePayments{
+		accountCheckout: func(_, _, _, _, _ string, _ commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
+			return &lpbsv1.CheckoutSession{SessionId: "cs_variable"}, nil
+		},
+		item: func(item commerce.CheckoutItem) error {
+			got = item
+			if item.AmountCents == 2550 {
+				return fmt.Errorf("%w: amount 2550 cents is not a multiple of 100 cents from 500", commerce.ErrInvalidPurchaseAmount)
+			}
+			return nil
+		},
+	}
+	deps := testConnectDependencies(payments)
+	deps.ResolveBusinessAccount = func(context.Context, string, string, string) (businessaccount.Account, error) {
+		return businessaccount.Account{ID: "acct-1", BillingEmail: "billing@example.test"}, nil
+	}
+	handler := NewConnectHandler(deps)
+	request := func(amount int64) error {
+		_, err := handler.CreateCheckoutSession(context.Background(), connect.NewRequest(&lpbsv1.CreateCheckoutSessionRequest{
+			PriceId: "credits_custom_usd", SessionKind: lpbsv1.SessionKind_SESSION_KIND_CREDITS_TOPUP,
+			CustomerEmail: "user@example.test", BusinessAccountId: "acct-1", AmountCents: amount,
+		}))
+		return err
+	}
+	if err := request(2500); err != nil {
+		t.Fatalf("variable checkout error: %v", err)
+	}
+	if got.PriceID != "credits_custom_usd" || got.AmountCents != 2500 {
+		t.Fatalf("checkout item = %#v", got)
+	}
+	if code := connect.CodeOf(request(2550)); code != connect.CodeInvalidArgument {
+		t.Fatalf("off-step amount code = %v, want invalid argument", code)
+	}
+	if code := connect.CodeOf(request(-100)); code != connect.CodeInvalidArgument {
+		t.Fatalf("negative amount code = %v, want invalid argument", code)
+	}
+}
+
+func TestCreditTopupWithBusinessAccountUsesAccountBillingEmail(t *testing.T) {
+	var gotEmail, gotAccount string
+	deps := testConnectDependencies(fakePayments{accountCheckout: func(_, _, _, email, account string, _ commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
+		gotEmail, gotAccount = email, account
+		return &lpbsv1.CheckoutSession{SessionId: "cs_server"}, nil
+	}})
+	deps.ResolveBusinessAccount = func(context.Context, string, string, string) (businessaccount.Account, error) {
+		return businessaccount.Account{ID: "acct-1", BillingEmail: "billing@example.test"}, nil
+	}
+	_, err := NewConnectHandler(deps).CreateCheckoutSession(context.Background(), connect.NewRequest(&lpbsv1.CreateCheckoutSessionRequest{
+		PriceId: "price_credits", SessionKind: lpbsv1.SessionKind_SESSION_KIND_CREDITS_TOPUP, BusinessAccountId: "acct-1",
+	}))
+	if err != nil {
+		t.Fatalf("account credit checkout without email: %v", err)
+	}
+	if gotEmail != "billing@example.test" || gotAccount != "acct-1" {
+		t.Fatalf("email=%q account=%q, want the account billing identity", gotEmail, gotAccount)
+	}
+}
+
 func TestGetBillingPortalUsesAuthenticatedIdentityAndTypedReturnURL(t *testing.T) {
 	var gotUser, gotReturnURL string
-	handler := NewConnectHandler(testConnectDependencies(fakePayments{portal: func(_ context.Context, user, returnURL string) (*lpbsv1.BillingPortalResponse, error) {
+	deps := testConnectDependencies(fakePayments{portal: func(_ context.Context, user, account, returnURL string) (*lpbsv1.BillingPortalResponse, error) {
+		if account != "personal:user-1" {
+			t.Fatal(account)
+		}
 		gotUser, gotReturnURL = user, returnURL
 		return &lpbsv1.BillingPortalResponse{Url: "https://billing.example.test/session"}, nil
-	}}))
+	}})
+	deps.ResolveBusinessAccount = func(_ context.Context, id, email, requested string) (businessaccount.Account, error) {
+		if requested != "" || id != "user-1" || email != "user@example.test" {
+			t.Fatal("wrong portal identity")
+		}
+		return businessaccount.Account{ID: "personal:user-1", BillingEmail: "billing@example.test"}, nil
+	}
+	handler := NewConnectHandler(deps)
 	response, err := handler.GetBillingPortal(context.Background(), connect.NewRequest(&lpbsv1.GetBillingPortalRequest{ReturnUrl: "https://app.example.test/account"}))
-	if err != nil || response.Msg.GetUrl() == "" || gotUser != "user@example.test" || gotReturnURL != "https://app.example.test/account" {
+	if err != nil || response.Msg.GetUrl() == "" || gotUser != "billing@example.test" || gotReturnURL != "https://app.example.test/account" {
 		t.Fatalf("response=%#v user=%q returnURL=%q err=%v", response, gotUser, gotReturnURL, err)
 	}
 }
@@ -106,7 +188,7 @@ func TestGetBillingPortalUsesAuthenticatedIdentityAndTypedReturnURL(t *testing.T
 func TestRegisterConnectRoutesServesGeneratedCheckoutProcedure(t *testing.T) {
 	router := mux.NewRouter()
 	RegisterConnectRoutes(router, testConnectDependencies(fakePayments{checkout: func(price, success, cancel, email string) (*lpbsv1.CheckoutSession, error) {
-		if price != "price_1" || email != "buyer@example.test" || success != "/success" || cancel != "/cancel" {
+		if price != "price_1" || email != "buyer@example.test" || success != "https://app.example.test/success" || cancel != "https://app.example.test/cancel" {
 			t.Fatalf("checkout inputs price=%q email=%q success=%q cancel=%q", price, email, success, cancel)
 		}
 		return &lpbsv1.CheckoutSession{SessionId: "cs_1", Url: "https://checkout.example.test/cs_1"}, nil
@@ -119,5 +201,88 @@ func TestRegisterConnectRoutesServesGeneratedCheckoutProcedure(t *testing.T) {
 	}))
 	if err != nil || response.Msg.GetSession().GetSessionId() != "cs_1" {
 		t.Fatalf("response=%#v err=%v", response, err)
+	}
+}
+
+func TestBillingReturnsStayOnPublicSite(t *testing.T) {
+	h := NewConnectHandler(testConnectDependencies(fakePayments{}))
+	for _, raw := range []string{"//other.example/", "https://other.example/", "https://app.example.test:9090/", "http://app.example.test/", "https://user@app.example.test/", "/\\other.example", "/%2fother.example", "javascript:invalid", "relative"} {
+		t.Run(raw, func(t *testing.T) {
+			for _, req := range []*lpbsv1.CreateCheckoutSessionRequest{{PriceId: "price", SuccessUrl: raw}, {PriceId: "price", CancelUrl: raw}} {
+				if _, err := h.CreateCheckoutSession(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+					t.Fatalf("checkout return accepted: %v", err)
+				}
+			}
+			if _, err := h.GetBillingPortal(t.Context(), connect.NewRequest(&lpbsv1.GetBillingPortalRequest{ReturnUrl: raw})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("portal return accepted: %v", err)
+			}
+		})
+	}
+	for _, tc := range []struct{ raw, fallback, want string }{
+		{"", "", ""}, {"", "/checkout", "https://app.example.test/checkout"},
+		{"/account/credits?checkout=complete", "", "https://app.example.test/account/credits?checkout=complete"},
+		{"https://app.example.test/account#billing", "", "https://app.example.test/account#billing"},
+	} {
+		got, err := h.billingReturn(tc.raw, tc.fallback)
+		if err != nil || got != tc.want {
+			t.Errorf("return %q got %q, %v", tc.raw, got, err)
+		}
+	}
+}
+
+func TestBillingTransportRejectsMissingIdentityAndRedactsErrors(t *testing.T) {
+	deps := testConnectDependencies(fakePayments{checkout: func(_, _, _, _ string) (*lpbsv1.CheckoutSession, error) {
+		return nil, errors.New("sensitive provider details")
+	}})
+	deps.UserEmail = func(context.Context) string { return "" }
+	h := NewConnectHandler(deps)
+	if _, err := h.GetBillingPortal(t.Context(), connect.NewRequest(&lpbsv1.GetBillingPortalRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("portal error %v", err)
+	}
+	if _, err := h.CreateCheckoutSession(t.Context(), connect.NewRequest(&lpbsv1.CreateCheckoutSessionRequest{})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("missing price error %v", err)
+	}
+	if _, err := h.CreateCheckoutSession(t.Context(), connect.NewRequest(&lpbsv1.CreateCheckoutSessionRequest{PriceId: "price"})); connect.CodeOf(err) != connect.CodeInternal || strings.Contains(err.Error(), "sensitive") {
+		t.Fatalf("checkout error %v", err)
+	}
+}
+
+func TestBillingTransportProtectsIdentityLookups(t *testing.T) {
+	for _, configured := range []bool{false, true} {
+		var admin func(http.HandlerFunc) http.HandlerFunc
+		if configured {
+			admin = func(next http.HandlerFunc) http.HandlerFunc {
+				return func(w http.ResponseWriter, r *http.Request) {
+					if r.Header.Get("X-Test-Admin") != "verified" {
+						w.WriteHeader(http.StatusForbidden)
+						return
+					}
+					next(w, r)
+				}
+			}
+		}
+		router := mux.NewRouter()
+		RegisterConnectRoutes(router, testConnectDependencies(fakePayments{}), func(next http.HandlerFunc) http.HandlerFunc { return next }, admin)
+		for _, path := range []string{lpbsconnect.LandingPagePaymentsServiceVerifySubscriptionProcedure, lpbsconnect.LandingPagePaymentsServiceCancelSubscriptionProcedure} {
+			for _, verified := range []bool{false, true} {
+				req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"userIdentity":"buyer@example.invalid"}`))
+				req.Header.Set("Content-Type", "application/json")
+				if verified {
+					req.Header.Set("X-Test-Admin", "verified")
+				}
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, req)
+				want := http.StatusNotFound
+				if configured {
+					want = http.StatusForbidden
+					if verified {
+						want = http.StatusOK
+					}
+				}
+				if w.Code != want {
+					t.Fatalf("%s configured=%t verified=%t got %d want %d", path, configured, verified, w.Code, want)
+				}
+			}
+		}
 	}
 }

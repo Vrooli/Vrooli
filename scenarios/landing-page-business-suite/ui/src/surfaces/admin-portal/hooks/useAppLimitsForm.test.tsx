@@ -1,25 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useAppLimitsForm } from './useAppLimitsForm';
-import * as appLimitsService from '../services/appLimits.service';
+import * as billing from '../../../shared/api';
+import { fetchAllTierLimits } from '../services/tiers.service';
 import type { TierLimit } from '../../../shared/api';
 
-// Mock the service module
-vi.mock('../services/appLimits.service', async () => {
-  const actual = await vi.importActual('../services/appLimits.service');
-  return {
-    ...actual,
-    fetchAppLimits: vi.fn(),
-    saveTierLimit: vi.fn(),
-    createNewTierLimit: vi.fn(),
-    removeTierLimit: vi.fn(),
-  };
-});
+vi.mock('../../../shared/api', async (importOriginal) => ({
+  ...await importOriginal<typeof billing>(),
+  getAllTierLimits: vi.fn(),
+  updateTierLimit: vi.fn(),
+  createTierLimit: vi.fn(),
+  deleteTierLimit: vi.fn(),
+}));
 
-const mockFetchAppLimits = vi.mocked(appLimitsService.fetchAppLimits);
-const mockSaveTierLimit = vi.mocked(appLimitsService.saveTierLimit);
-const mockCreateNewTierLimit = vi.mocked(appLimitsService.createNewTierLimit);
-const mockRemoveTierLimit = vi.mocked(appLimitsService.removeTierLimit);
+const catalog = (limits: Record<string, TierLimit[]> = {}) => ({
+  app_keys: ['device-control', 'web-console'],
+  limits,
+});
+const mockFetchAppLimits = vi.mocked(billing.getAllTierLimits);
+const mockSaveTierLimit = vi.mocked(billing.updateTierLimit);
+const mockCreateNewTierLimit = vi.mocked(billing.createTierLimit);
+const mockRemoveTierLimit = vi.mocked(billing.deleteTierLimit);
 
 const createMockLimit = (overrides: Partial<TierLimit> = {}): TierLimit => ({
   id: '1',
@@ -28,7 +29,7 @@ const createMockLimit = (overrides: Partial<TierLimit> = {}): TierLimit => ({
   limit_key: 'workflow_exports',
   limit_value: 10000000,
   cost_multiplier: 1000000,
-  app_bundle_key: 'browser-automation-studio',
+  app_bundle_key: 'device-control',
   reset_period: 'monthly',
   created_at: '2024-01-01T00:00:00Z',
   updated_at: '2024-01-01T00:00:00Z',
@@ -39,7 +40,7 @@ const createMockLimit = (overrides: Partial<TierLimit> = {}): TierLimit => ({
 describe('useAppLimitsForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockFetchAppLimits.mockResolvedValue({});
+    mockFetchAppLimits.mockResolvedValue(catalog());
   });
 
   describe('initial state', () => {
@@ -52,7 +53,7 @@ describe('useAppLimitsForm', () => {
     it('has default selected app', async () => {
       const { result } = renderHook(() => useAppLimitsForm());
       await waitFor(() => { expect(result.current.loading).toBe(false); });
-      expect(result.current.selectedApp).toBe('browser-automation-studio');
+      expect(result.current.selectedApp).toBe('device-control');
     });
 
     it('has empty limits initially', async () => {
@@ -74,34 +75,60 @@ describe('useAppLimitsForm', () => {
 
   describe('loading limits', () => {
     it('fetches limits on mount', async () => {
-      mockFetchAppLimits.mockResolvedValue({
-        solo: [createMockLimit()],
-      });
-
-      const { result } = renderHook(() => useAppLimitsForm());
-      await waitFor(() => { expect(result.current.loading).toBe(false); });
-
-      expect(mockFetchAppLimits).toHaveBeenCalledWith('browser-automation-studio');
-      expect(result.current.limits.solo).toHaveLength(1);
-    });
-
-    it('refetches when selected app changes', async () => {
-      mockFetchAppLimits.mockResolvedValue({});
+      mockFetchAppLimits.mockResolvedValue(catalog({ solo: [createMockLimit()] }));
 
       const { result } = renderHook(() => useAppLimitsForm());
       await waitFor(() => { expect(result.current.loading).toBe(false); });
 
       expect(mockFetchAppLimits).toHaveBeenCalledTimes(1);
+      expect(result.current.limits.solo).toHaveLength(1);
+    });
 
-      // Note: In actual use, there would be multiple apps - here we test that
-      // changing the app triggers a refetch
+    it('separates like-named caps in one response and clears edits on selection', async () => {
+      const global = createMockLimit({ app_bundle_key: undefined, id: 'global' });
+      const desktop = createMockLimit({ id: 'first' });
+      const consoleLimit = createMockLimit({ app_bundle_key: 'web-console', id: 'next' });
+      mockFetchAppLimits.mockResolvedValue(catalog({ solo: [consoleLimit, desktop, global] }));
+      const { result } = renderHook(() => useAppLimitsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      expect(result.current.limits.solo).toEqual([desktop]);
       act(() => {
-        result.current.setSelectedApp('another-app');
+        result.current.setNewLimit({ limit_key: 'draft' });
+        result.current.setShowAddLimit(true);
+        result.current.setEditedValue('solo:workflow_exports', '50');
       });
+      act(() => { result.current.setSelectedApp('web-console'); });
+      expect(mockFetchAppLimits).toHaveBeenCalledTimes(1);
+      expect(result.current.limits.solo).toEqual([consoleLimit]);
+      expect(result.current.editedValues).toEqual({});
+      expect(result.current.showAddLimit).toBe(false);
+      expect(result.current.newLimit.limit_key).toBe('');
+      act(() => { result.current.setSelectedApp('unknown'); });
+      expect(result.current.selectedApp).toBe('web-console');
+      act(() => { result.current.setEditedValue('solo:workflow_exports', '25'); });
+      expect((await result.current.handleSave('solo', desktop)).success).toBe(false);
+      expect(mockSaveTierLimit).not.toHaveBeenCalled();
+      expect((await fetchAllTierLimits()).solo).toEqual([global]);
+    });
 
-      await waitFor(() => {
-        expect(mockFetchAppLimits).toHaveBeenCalledTimes(2);
-      });
+    it('keeps the newest catalog if an earlier refresh arrives late', async () => {
+      let finish!: (value: ReturnType<typeof catalog>) => void;
+      mockFetchAppLimits.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+      const { result } = renderHook(() => useAppLimitsForm());
+      await act(async () => { await result.current.refreshLimits(); });
+      await act(async () => { finish({ app_keys: ['old-app'], limits: {} }); });
+      expect(result.current.selectedApp).toBe('device-control');
+    });
+
+    it('blocks writes after a failed read and recovers via refresh', async () => {
+      mockFetchAppLimits.mockRejectedValueOnce(new Error('network unavailable'));
+      const { result } = renderHook(() => useAppLimitsForm());
+      await waitFor(() => { expect(result.current.loadFailed).toBe(true); });
+      expect((await result.current.handleDeleteLimit('solo', 'ai_credits')).success).toBe(false);
+      expect(mockRemoveTierLimit).not.toHaveBeenCalled();
+      await act(async () => { await result.current.refreshLimits(); });
+      expect(result.current.loadFailed).toBe(false);
+      expect(result.current.selectedApp).toBe('device-control');
     });
   });
 
@@ -221,7 +248,7 @@ describe('useAppLimitsForm', () => {
 
     it('saves valid dollar value', async () => {
       mockSaveTierLimit.mockResolvedValue(createMockLimit());
-      mockFetchAppLimits.mockResolvedValue({});
+      mockFetchAppLimits.mockResolvedValue(catalog());
 
       const { result } = renderHook(() => useAppLimitsForm());
       await waitFor(() => { expect(result.current.loading).toBe(false); });
@@ -241,13 +268,13 @@ describe('useAppLimitsForm', () => {
         'solo',
         'workflow_exports',
         { display_dollars: 50 },
-        'browser-automation-studio'
+        'device-control'
       );
     });
 
     it('saves unlimited value', async () => {
       mockSaveTierLimit.mockResolvedValue(createMockLimit());
-      mockFetchAppLimits.mockResolvedValue({});
+      mockFetchAppLimits.mockResolvedValue(catalog());
 
       const { result } = renderHook(() => useAppLimitsForm());
       await waitFor(() => { expect(result.current.loading).toBe(false); });
@@ -267,7 +294,7 @@ describe('useAppLimitsForm', () => {
         'solo',
         'workflow_exports',
         { is_unlimited: true },
-        'browser-automation-studio'
+        'device-control'
       );
     });
 
@@ -298,7 +325,7 @@ describe('useAppLimitsForm', () => {
           resolvePromise = () => { resolve(createMockLimit()); };
         })
       );
-      mockFetchAppLimits.mockResolvedValue({});
+      mockFetchAppLimits.mockResolvedValue(catalog());
 
       const { result } = renderHook(() => useAppLimitsForm());
       await waitFor(() => { expect(result.current.loading).toBe(false); });
@@ -314,6 +341,10 @@ describe('useAppLimitsForm', () => {
       });
 
       expect(result.current.saving).toBe('solo:workflow_exports');
+      act(() => { result.current.setSelectedApp('web-console'); });
+      expect(result.current.selectedApp).toBe('device-control');
+      expect((await result.current.handleSave('solo', limit)).success).toBe(false);
+      expect(mockSaveTierLimit).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         resolvePromise!();
@@ -340,7 +371,7 @@ describe('useAppLimitsForm', () => {
 
     it('creates new limit successfully', async () => {
       mockCreateNewTierLimit.mockResolvedValue(createMockLimit());
-      mockFetchAppLimits.mockResolvedValue({});
+      mockFetchAppLimits.mockResolvedValue(catalog());
 
       const { result } = renderHook(() => useAppLimitsForm());
       await waitFor(() => { expect(result.current.loading).toBe(false); });
@@ -368,7 +399,7 @@ describe('useAppLimitsForm', () => {
       await waitFor(() => { expect(result.current.loading).toBe(false); });
 
       act(() => {
-        result.current.setNewLimit({ limit_key: 'test_limit' });
+        result.current.setNewLimit({ limit_key: 'test_limit', display_dollars: '0' });
       });
 
       let addResult: { success: boolean; message: string };
@@ -384,7 +415,7 @@ describe('useAppLimitsForm', () => {
   describe('handleDeleteLimit', () => {
     it('deletes limit successfully', async () => {
       mockRemoveTierLimit.mockResolvedValue(undefined);
-      mockFetchAppLimits.mockResolvedValue({});
+      mockFetchAppLimits.mockResolvedValue(catalog());
 
       const { result } = renderHook(() => useAppLimitsForm());
       await waitFor(() => { expect(result.current.loading).toBe(false); });
@@ -399,7 +430,7 @@ describe('useAppLimitsForm', () => {
       expect(mockRemoveTierLimit).toHaveBeenCalledWith(
         'solo',
         'workflow_exports',
-        'browser-automation-studio'
+        'device-control'
       );
     });
 
@@ -425,7 +456,7 @@ describe('useAppLimitsForm', () => {
           resolvePromise = () => { resolve(undefined); };
         })
       );
-      mockFetchAppLimits.mockResolvedValue({});
+      mockFetchAppLimits.mockResolvedValue(catalog());
 
       const { result } = renderHook(() => useAppLimitsForm());
       await waitFor(() => { expect(result.current.loading).toBe(false); });
@@ -494,13 +525,13 @@ describe('useAppLimitsForm', () => {
 
   describe('limitKeys computed value', () => {
     it('computes unique limit keys', async () => {
-      mockFetchAppLimits.mockResolvedValue({
+      mockFetchAppLimits.mockResolvedValue(catalog({
         solo: [
           createMockLimit({ limit_key: 'key1' }),
           createMockLimit({ limit_key: 'key2' }),
         ],
         pro: [createMockLimit({ limit_key: 'key1' })],
-      });
+      }));
 
       const { result } = renderHook(() => useAppLimitsForm());
       await waitFor(() => { expect(result.current.loading).toBe(false); });
@@ -517,7 +548,7 @@ describe('useAppLimitsForm', () => {
     expect(result.current.getEditedOrDisplayValue('solo:compute_minutes', limit)).toBe('60');
     act(() => result.current.setEditedValue('solo:compute_minutes', '61'));
     await act(async () => { expect((await result.current.handleSave('solo', limit)).success).toBe(true); });
-    expect(mockSaveTierLimit).toHaveBeenCalledWith('solo', 'compute_minutes', { limit_value: 61 }, 'browser-automation-studio');
+    expect(mockSaveTierLimit).toHaveBeenCalledWith('solo', 'compute_minutes', { limit_value: 61 }, 'device-control');
   });
 
   it('refuses fractional counts and ambiguous legacy units before sending an update', async () => {
