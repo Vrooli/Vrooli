@@ -291,3 +291,17 @@ body.studio:not(.reading) :focus-visible {
 body.studio:not(.reading) .toolbar select:focus-visible {
   outline-offset: -2px;
 }
+
+body.preview {
+  margin: 0;
+  overflow: hidden;
+}
+body.preview header {
+  display: none;
+}
+body.preview:not(.reading) main {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}

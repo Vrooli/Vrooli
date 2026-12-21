@@ -471,7 +471,7 @@ function updateBrief(next) {
   request = next;
   try {
     const replacement = structuredClone(drafts);
-    replacement.forEach(resolve);
+    replacement.forEach((draft) => resolve(draft));
     drafts = replacement;
     return true;
   } catch (e) {

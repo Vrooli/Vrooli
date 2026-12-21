@@ -191,7 +191,12 @@ func humanAgo(iso string) string {
 	return t.Format("Jan 2")
 }
 
-func nextID(ctx context.Context, db *database.RoutedDB, table, base string) (string, error) {
+type studioWriter interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+func nextID(ctx context.Context, db studioWriter, table, base string) (string, error) {
 	id := slugify(base)
 	for n := 2; ; n++ {
 		var exists int
@@ -279,6 +284,14 @@ func (s *Studio) CreateWork(ctx context.Context, in CreateWorkInput) (Work, erro
 		}
 		in.ProjectID = projects[0].ID
 	}
+	id, err := insertWork(ctx, s.db, in)
+	if err != nil {
+		return Work{}, err
+	}
+	return s.GetWork(ctx, id)
+}
+
+func insertWork(ctx context.Context, db studioWriter, in CreateWorkInput) (string, error) {
 	if in.FormatKey == "" {
 		in.FormatKey = "html"
 	}
@@ -303,20 +316,20 @@ func (s *Studio) CreateWork(ctx context.Context, in CreateWorkInput) (Work, erro
 			in.Kind = in.ScopeLabel
 		}
 	}
-	id, err := nextID(ctx, s.db, "works", in.Title)
+	id, err := nextID(ctx, db, "works", in.Title)
 	if err != nil {
-		return Work{}, err
+		return "", err
 	}
 	now := nowISO()
 	var concept any
 	if len(in.Concept) > 0 {
 		concept = string(in.Concept)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO works (id,project_id,title,target,kind,format_key,format_label,scope_key,scope_label,concept_json,primary_label,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	if _, err := db.ExecContext(ctx, `INSERT INTO works (id,project_id,title,target,kind,format_key,format_label,scope_key,scope_label,concept_json,primary_label,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		id, in.ProjectID, strings.TrimSpace(in.Title), in.Target, in.Kind, in.FormatKey, in.FormatLabel, in.ScopeKey, in.ScopeLabel, concept, strings.TrimSpace(in.PrimaryLabel), now, now); err != nil {
-		return Work{}, err
+		return "", err
 	}
-	return s.GetWork(ctx, id)
+	return id, nil
 }
 
 // SetWorkArchived hides a work from the default views without deleting its evidence. Archiving is the
@@ -360,6 +373,10 @@ func (s *Studio) DeleteWork(ctx context.Context, id string) error {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM decisions WHERE work_id=?`, id); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM design_briefs WHERE work_id=?", id); err != nil {
 		_ = tx.Rollback()
 		return err
 	}

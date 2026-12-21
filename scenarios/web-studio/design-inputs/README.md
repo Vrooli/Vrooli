@@ -62,3 +62,7 @@ Bind a specific existing choice through a request such as
 The resolver preserves the source on the resolved field. A conflicting pin fails explicitly.
 “Match” is an instruction to the agent. Supply inherited bindings for the actual target
 to enforce them during sampling. A source string alone does not verify the visual match.
+
+## Creative brief controls
+
+Edit `commission.json` to add a group or field. Plain strings allow free direction. Entries starting with `@` reuse a field and its options from `inputs.json`. Build the UI to validate those references and regenerate the controls. Keep example-specific choices such as trail ordering in Fieldwork. The saved assignment retains the chosen wording even when catalogs change.

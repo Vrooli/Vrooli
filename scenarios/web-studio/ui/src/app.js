@@ -705,7 +705,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     let body = '';
     if (tab === 'versions') {
       if (!w.versions.length) {
-        body = `<div class="empty-state" style="margin-top:14px">${icon('layout')}<b>No versions yet</b><p>Register an HTML entry or an image asset to get a preview, review findings and a version workspace.</p><button class="btn btn-primary btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} New version</button></div>`;
+        body = `<div class="empty-state" style="margin-top:14px">${icon('layout')}<b>No versions yet</b><p>Register an HTML entry or an image asset to get a preview, review findings and a version workspace.</p><button class="btn btn-primary btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} Upload version</button></div>`;
       } else {
         body = `<div class="list-bar">
             <span class="list-count">${w.versions.length} ${w.versions.length === 1 ? 'version' : 'versions'} · by version label</span>
@@ -778,13 +778,14 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
           <div class="meta-line"><span>${esc(projectOf(w).name)}</span>${latest && latest.entry ? `<span class="sep">·</span><span class="mono" title="Resolved main page">Main page · ${esc(latest.entry)}</span>` : ''}<span class="sep">·</span><span class="mono">${esc(w.target)}</span><span class="sep">·</span><span>${w.versions.length} ${w.versions.length === 1 ? 'version' : 'versions'}</span><span class="sep">·</span><span>${esc(w.updated)}</span></div>
         </div>
         <div class="page-actions">
+          <a class="btn btn-primary btn-sm" href="#/commission/${esc(w.id)}${latest ? '/' + esc(latest.label) : ''}">${latest ? 'Request version' : 'Write brief'}</a>
           ${latest ? `<button class="btn btn-sm" type="button" data-action="new-decision" data-work="${esc(w.id)}" data-version="${esc(latest.label)}">${icon('spark')} Request decision</button>` : ''}
-          <button class="btn btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} New version</button>
+          <button class="btn btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} Upload version</button>
           <button class="btn btn-sm" type="button" data-action="archive-work" data-work="${esc(w.id)}">${icon('archive')} ${w.archived ? 'Unarchive' : 'Archive'}</button>
           <button class="btn btn-sm" type="button" data-action="delete-work" data-work="${esc(w.id)}">${icon('trash')} Delete</button>
           ${latest ? `<a class="btn btn-primary btn-sm" href="#/work/${esc(w.id)}/${esc(latest.label)}">Open ${esc(latest.label)} ${icon('arrowRight')}</a>` : ''}
         </div>
-      </header>
+      </header><div id="briefHistory" hidden></div>
       <div class="tabs" role="tablist" aria-label="Work sections">
         <button class="tab-btn ${tab === 'versions' ? 'active' : ''}" type="button" role="tab" aria-selected="${tab === 'versions'}" data-action="set-work-tab" data-tab="versions">Versions <span class="tab-count">${w.versions.length}</span></button>
         <button class="tab-btn ${tab === 'concept' ? 'active' : ''}" type="button" role="tab" aria-selected="${tab === 'concept'}" data-action="set-work-tab" data-tab="concept">Concept</button>
@@ -855,6 +856,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     return `<div class="inputs-wrap">
       <div class="inputs-head">
         <div>
+          ${trace.requestId ? `<a class="btn btn-sm" href="#/brief/${esc(trace.requestId)}">Open saved brief</a>` : ''}
           <h3>${trace.imported ? 'Import record' : 'Design inputs'}</h3>
           <p>${trace.imported ? 'This records the snapshot only. The original design prompt is unknown.' : 'Select a source to inspect the recorded text and linked findings.'}</p>
         </div>
@@ -1626,7 +1628,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
             <div><span>Reviewable</span><b>Findings · markups · decisions</b></div>
           </div>
           <div class="ie-actions">
-            <button class="btn btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} New image version</button>
+            <button class="btn btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} Upload image</button>
             <button class="btn btn-sm" type="button" data-action="new-decision" data-work="${esc(w.id)}" data-version="${esc(v.label)}">${icon('spark')} Request decision</button>
           </div>
         </div>
@@ -1840,12 +1842,13 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
         <div class="vhead-top">
           ${breadcrumb([{ label: 'Reviews', href: '#/reviews' }, { label: w.title, href: `#/work/${w.id}` }, { label: v.label }])}
           <div class="vhead-actions">
+            <a class="btn btn-sm" href="#/commission/${esc(w.id)}/${esc(v.label)}">Request version</a>
             ${decision
               ? `${w.versions.length > 1 ? `<a class="btn btn-sm" href="#/work/${esc(w.id)}/compare">${icon('compare')} Compare</a>` : ''}`
               : `<button class="btn btn-sm" type="button" data-action="new-decision" data-work="${esc(w.id)}" data-version="${esc(v.label)}">${icon('spark')} Request decision</button>
                  ${w.versions.length > 1 ? `<a class="btn btn-sm" href="#/work/${esc(w.id)}/compare">${icon('compare')} Compare</a>` : ''}
                  ${isImageVersion(v)
-                   ? `<button class="btn btn-primary btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} New image version</button>`
+                   ? `<button class="btn btn-primary btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} Upload image</button>`
                    : `<button class="btn btn-primary btn-sm" type="button" data-action="run-capture" data-work="${esc(w.id)}" data-version="${esc(v.label)}" ${state.capture.running ? 'disabled' : ''}>${icon('capture')}<span data-capture-label>${captureLabel}</span></button>`}`}
           </div>
         </div>
@@ -2595,7 +2598,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     if (badge) { badge.textContent = String(rc.needs); badge.hidden = rc.needs === 0; }
   }
   function updateNavState() {
-    const routeNav = ['works', 'reviews'].includes(state.route) ? 'works' : state.route === 'quality' ? 'quality' : state.route === 'system' ? 'system' : state.route === 'library' ? 'library' : '';
+    const routeNav = ['works', 'reviews', 'commission'].includes(state.route) ? 'works' : state.route === 'quality' ? 'quality' : state.route === 'system' ? 'system' : state.route === 'library' ? 'library' : '';
     $$('.nav-item').forEach(a => {
       const on = a.dataset.nav === routeNav;
       a.classList.toggle('active', on);
@@ -2604,6 +2607,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     let title = 'Works';
     if (state.route === 'reviews') title = 'Reviews';
     else if (state.route === 'quality') title = 'Quality';
+    else if (state.route === 'commission') title = 'Creative brief';
     else if (state.route === 'library') title = 'Design library';
     else if (state.route === 'system') title = state.showEvidence ? 'Workspace evidence' : 'How it works';
     else if (state.route === 'work' || state.route === 'version' || state.route === 'compare') {
@@ -2615,6 +2619,53 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     const mt = $('#mobile-title');
     if (mt) mt.textContent = title;
     renderSideWorks();
+  }
+
+  // Only the two first-party design tools can contribute to a draft.
+  let pendingInspiration;
+  let returnToDraft;
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin) return;
+    const id = { 'brief-seed': 'fieldwork', 'brief-library': 'library' }[event.data?.type];
+    if (!id || event.source !== document.getElementById(id)?.contentWindow) return;
+    pendingInspiration = event.data;
+    navigate(returnToDraft || '#/commission');
+  });
+  async function openBrief(frame) {
+    const [, route, id, label] = frame.dataset.route.split('/');
+    try {
+      const record = route === 'brief' ? await api.get('/api/v1/briefs/' + encodeURIComponent(id)) : null;
+      const work = works[record?.workId || id];
+      if (id && !work) throw Error('This work is unavailable.');
+      if (!frame.isConnected) return;
+      const catalog = Object.keys(works).flatMap(workId => {
+        const w = works[workId];
+        return [...w.versions].sort((a,b) => b.sequence - a.sequence).map(v => ({
+          workId, id: workId + '--' + v.label, label: v.label, entry: v.entry,
+          hash: v.sourceHash, title: w.title, project: projectOf(w).name, img: v.thumb,
+          target: w.target, size: w.scopeKey, format: workFormat(w)
+        }));
+      });
+      if (label && !catalog.some(v => v.workId === id && v.label === label)) throw Error('This version is unavailable.');
+      frame.contentWindow.startBrief({
+        record, catalog, projects: projectOrder.map(pid => projects[pid].name),
+        work: work && {workId: work.id, title:work.title, project:projectOf(work).name,
+          target:work.target, size:work.scopeKey, format:workFormat(work)},
+        label, inspiration: pendingInspiration,
+        browse(hash) { returnToDraft = frame.dataset.route; navigate(hash); },
+        async submit(request) {
+          const result = await api.post('/api/v1/briefs', request);
+          returnToDraft = null;
+          try { await loadOverview(); } catch { toast('Brief saved. Refresh to update works.'); }
+          return result;
+        },
+        navigate
+      });
+      pendingInspiration = null;
+      returnToDraft = null;
+    } catch (error) {
+      if (frame.isConnected) frame.contentDocument.querySelector('main').textContent = error.message;
+    }
   }
 
   /* ---------- routing / rendering ---------- */
@@ -2654,6 +2705,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       state.reviewFilter = 'needs';
       try { history.replaceState(null, '', '#/reviews/needs'); } catch (_) {}
     } else if (parts[0] === 'quality') state.route = 'quality';
+    else if (['commission', 'brief'].includes(parts[0])) state.route = 'commission';
     else if (parts[0] === 'library') state.route = 'library';
     else if (parts[0] === 'system') {
       state.studioTarget = parts[1] === 'studio' ? 'studio/' + (parts[2] || '') : '';
@@ -2684,6 +2736,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     } else if (state.route === 'reviews') {
       state.findingOpen = null;
     }
+    if (!['commission', 'library', 'system'].includes(state.route)) returnToDraft = null;
     if (state.route === 'works') state.workId = null;
   }
   function navigate(hash) {
@@ -2710,19 +2763,29 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     // Its controls and type styles are isolated from the surrounding workspace.
     const inStudio = state.route === 'system' && !state.showEvidence;
     const inLibrary = state.route === 'library';
+    const commissioning = state.route === 'commission' && !state.loading && !state.loadError;
     for (const [id, visible, title] of [
       ['fieldwork', inStudio, 'How Web Studio works · Fieldwork'],
       ['library', inLibrary, 'Design library'],
+      ['commission', commissioning, 'Creative brief'],
     ]) {
       let frame = document.getElementById(id);
       if (!visible) {
-        if (frame && (inLibrary || state.route === 'system')) frame.hidden = true;
+        if (id !== 'commission' && frame && (inLibrary || commissioning || state.route === 'system') && !(id==='fieldwork' && commissioning && frame.dataset.target.startsWith('studio/seed-'))) frame.hidden = true;
         else frame?.remove();
         continue;
       }
       const target = id === 'fieldwork' ? state.studioTarget : '';
+      if (id === 'commission' && frame && frame.dataset.route !== location.hash) {
+        frame.remove();
+        frame = null;
+      }
       if (!frame) {
         frame = document.createElement('iframe');
+        if (id === 'commission') {
+          frame.dataset.route = location.hash;
+          frame.onload = () => openBrief(frame);
+        }
         frame.id = id;
         frame.title = title;
         frame.dataset.target = target;
@@ -2736,7 +2799,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       }
       frame.hidden = false;
     }
-    view.hidden = inStudio || inLibrary;
+    view.hidden = inStudio || inLibrary || commissioning;
     if (view.hidden) {
       view.replaceChildren();
       updateNavState();
@@ -2776,6 +2839,15 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     }
     view.className = 'view' + (fit ? ' is-fit' : '');
     view.innerHTML = html;
+    const history = $('#briefHistory');
+    if (history) {
+      api.get('/api/v1/briefs?workId=' + encodeURIComponent(state.workId)).then(({ briefs }) => {
+        if (!briefs?.length) return;
+        history.hidden = false;
+        history.innerHTML = '<details><summary>Saved briefs · ' + briefs.length + '</summary>' +
+          briefs.map(b => `<a class="btn btn-sm" href="#/brief/${esc(b.id)}">${esc(b.title)} · ${esc(b.parentLabel || 'Original')} · ${esc(new Date(b.createdAt).toLocaleString())}</a>`).join('') + '</details>';
+      }).catch(() => { history.hidden = false; history.textContent = 'Saved briefs could not be loaded.'; });
+    }
     updateNavState();
     updateCaptureButtons();
     if (state.route === 'works') {
@@ -2826,20 +2898,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     const m = state.modal;
     if (!m) { modalRoot.hidden = true; modalRoot.innerHTML = ''; return; }
     modalRoot.hidden = false;
-    if (m.type === 'new-work') {
-      const defaultProject = (m.projectId && projects[m.projectId]) ? m.projectId : projectOrder[0];
-      modalRoot.innerHTML = modalShell('New work', 'Register a design concept inside a project. Versions, previews and evidence are added inside the work.', `
-        <div class="form-field"><label for="nw-project">Project</label><select id="nw-project">${projectOrder.map(pid => `<option value="${esc(pid)}" ${pid === defaultProject ? 'selected' : ''}>${esc(projects[pid].name)}</option>`).join('')}</select></div>
-        <div class="form-field"><label for="nw-title">Title</label><input id="nw-title" placeholder="e.g. Docs landing page" autocomplete="off" /></div>
-        <div class="form-row">
-          <div class="form-field"><label for="nw-target">Target scenario or site</label><input id="nw-target" placeholder="landing-page-business-suite" autocomplete="off" /></div>
-          <div class="form-field"><label for="nw-format">Artifact</label><select id="nw-format"><option value="html">HTML page · interactive</option><option value="component">Component · HTML</option><option value="image">Image / screenshot · noninteractive</option></select></div>
-        </div>
-        <div class="form-field"><label for="nw-scope">Scope</label><select id="nw-scope"><option value="full">Full product / redesign</option><option value="page" selected>Page</option><option value="pageset">Set of pages</option><option value="component">Component</option><option value="componentset">Set of components</option><option value="oneoff">One-off</option></select></div>
-        <p class="form-hint">Every artifact — HTML page, component or image — uses the same exact versions, findings, inputs, feedback and decisions.</p>
-        <div class="modal-actions"><button class="btn" type="button" data-action="close-modal">Cancel</button><button class="btn btn-primary" type="button" data-action="create-work">${icon('plus')} Register work</button></div>
-        <p class="form-error hidden" id="modalError" role="alert"></p>`);
-    } else if (m.type === 'new-version') {
+    if (m.type === 'new-version') {
       const w = getWork(m.workId);
       const nextLabel = w && w.versions.length ? `v${Math.max(...w.versions.map(v => Number(/^v?(\d+)(?:\.|$)/i.exec(v.label)?.[1]) || 0)) + 1}` : 'v1';
       const isImageWork = w && workFormat(w) === 'image';
@@ -3019,7 +3078,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       });
     });
     items.push({ group: 'Actions', icon: 'spark', title: 'Request decision', sub: 'Notification Hub', action: 'new-decision' });
-    items.push({ group: 'Actions', icon: 'plus', title: 'New work', sub: 'Register', action: 'new-work' });
+    items.push({ group: 'Actions', icon: 'plus', title: 'New work', sub: 'Write a creative brief', action: 'new-work' });
     items.push({ group: 'Actions', icon: 'moon', title: 'Toggle light / dark theme', sub: 'Appearance', action: 'toggle-theme' });
     if (!q) return items;
     const tokens = q.split(/\s+/).filter(Boolean);
@@ -3125,7 +3184,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
         toast(`Theme: ${cur}`);
         break;
       }
-      case 'new-work': openModal({ type: 'new-work', projectId: el && el.dataset ? el.dataset.project : null }); break;
+      case 'new-work': navigate('#/commission'); break;
       case 'new-project': openModal({ type: 'new-project' }); break;
       case 'toggle-project': {
         const pid = el.dataset.project;
@@ -3555,34 +3614,6 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
         } else toast('Clipboard unavailable — select the JSON manually');
         break;
       }
-      case 'create-work': {
-        const title = ($('#nw-title') || {}).value ? $('#nw-title').value.trim() : '';
-        const target = ($('#nw-target') || {}).value ? $('#nw-target').value.trim() : '';
-        if (!title) { showModalError('Enter a title for the work.'); break; }
-        const formatSel = $('#nw-format');
-        const scopeSel = $('#nw-scope');
-        const formatMap = { html: ['html', 'HTML'], component: ['html', 'HTML component'], image: ['image', 'Images'] };
-        const scopeMap = {
-          full: ['full', 'Full product'], page: ['page', 'Page'], pageset: ['pageset', 'Page set'],
-          component: ['component', 'Component'], componentset: ['componentset', 'Component set'], oneoff: ['oneoff', 'One-off']
-        };
-        const fmt = formatMap[formatSel ? formatSel.value : 'html'] || formatMap.html;
-        const sc = scopeMap[scopeSel ? scopeSel.value : 'page'] || scopeMap.page;
-        const projSel = $('#nw-project');
-        const projectId = projSel && projects[projSel.value] ? projSel.value : projectOrder[0];
-        try {
-          const created = await api.post('/api/v1/works', {
-            projectId, title, target: target || 'unassigned', formatKey: fmt[0], formatLabel: fmt[1],
-            scopeKey: sc[0], scopeLabel: sc[1], kind: fmt[0] === 'image' ? 'Image study' : sc[1]
-          });
-          closeModal(false);
-          await loadOverview();
-          state.workId = created.id; state.workTab = 'versions';
-          navigate('#/work/' + created.id);
-          toast(`“${title}” registered`);
-        } catch (err) { showModalError(err.message || String(err)); }
-        break;
-      }
       case 'create-project': {
         const name = (($('#np-name') || {}).value || '').trim();
         if (!name) { showModalError('Enter a project name.'); break; }
@@ -3839,7 +3870,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const tag = (e.target.tagName || '').toLowerCase();
       if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !state.modal) {
-        e.preventDefault(); openModal({ type: 'new-work' });
+        e.preventDefault(); navigate('#/commission');
       }
     }
   });

@@ -61,9 +61,10 @@ export function stageFieldwork(destination) {
       return {
         id,
         title: section,
-        records: records.map(({ id, name, fields, failureModes }) => ({
+        records: records.map(({ id, name, kind, fields, failureModes }) => ({
           id,
           name,
+          kind,
           fields,
           failureModes,
         })),
@@ -74,6 +75,27 @@ export function stageFieldwork(destination) {
     .filter((dir) => existsSync(join(design, dir, "kit.json")))
     .sort();
   const { archetypes } = readJSON(join(design, "archetypes.json"));
+  const inputs = readJSON(join(controls, "inputs.json"));
+  const fields = new Map(
+    inputs.groups.flatMap((group) =>
+      group.fields.map((field) => [field.id, field]),
+    ),
+  );
+  const commission = readJSON(join(controls, "commission.json")).map(
+    (group) => ({
+      name: group.name,
+      fields: group.fields.map((key) => {
+        if (!key.startsWith("@")) return { label: key };
+        const field = fields.get(key.slice(1));
+        if (!field?.options) throw Error("Missing brief options for " + key);
+        return field;
+      }),
+    }),
+  );
+  writeFileSync(
+    join(destination, "commissioning.js"),
+    "const commission = " + JSON.stringify(commission) + ";\n",
+  );
   const data = {
     designStandard: readFileSync(
       join(controls, "../cli/design-standard.txt"),
@@ -110,7 +132,7 @@ export function stageFieldwork(destination) {
         };
       }),
     },
-    inputs: readJSON(join(controls, "inputs.json")),
+    inputs,
     studies: readJSON(join(controls, "references.json")),
   };
 

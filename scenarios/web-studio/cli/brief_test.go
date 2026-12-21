@@ -35,3 +35,28 @@ func TestComposePinsEntry(t *testing.T) {
 		t.Fatal(trace, err)
 	}
 }
+
+func TestDesignBriefCommands(t *testing.T) {
+	old := apiOverride
+	defer func() { apiOverride = old }()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.RequestURI() {
+		case "POST /api/v1/briefs", "GET /api/v1/briefs/example":
+			fmt.Fprint(w, `{"id":"example","workId":"alpha","prompt":"Build"}`)
+		case "GET /api/v1/briefs?workId=alpha":
+			fmt.Fprint(w, `{"briefs":[]}`)
+		default:
+			t.Error(r.URL)
+		}
+	}))
+	defer srv.Close()
+	file := filepath.Join(t.TempDir(), "brief.json")
+	if err := os.WriteFile(file, []byte(`{"title":"example"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"create", file}, {"get", "example"}, {"list", "--work", "alpha"}} {
+		if err := cmdDesignBriefs(append(args, "--api-url", srv.URL, "--json")); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

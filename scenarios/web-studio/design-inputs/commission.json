@@ -1,0 +1,9 @@
+[
+  {"name":"Product & flow","fields":["Structure","Navigation","Ordering","Primary action","@deliveryMedium","@responseStates"]},
+  {"name":"Art direction","fields":["Visual language","Palette","Materials","@method"]},
+  {"name":"Type & space","fields":["Display face","Body type","Hierarchy","Spacing","Density"]},
+  {"name":"Image making","fields":["Asset source","Composition","Illustration style","Photography","Depth"]},
+  {"name":"Words & data","fields":["Voice","Information priority","Data visualization","Localization"]},
+  {"name":"Motion & touch","fields":["@motionPolicy","@controlSurface","Transition","Duration","Feedback","Reduced motion"]},
+  {"name":"Accessibility & delivery","fields":["Keyboard and focus","Assistive technology","Platform constraints","Performance budget","Verification"]}
+]

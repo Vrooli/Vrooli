@@ -170,3 +170,53 @@ func TestMotionSelection(t *testing.T) {
 		t.Fatal("invalid mode accepted")
 	}
 }
+
+func TestSavedRequestInputs(t *testing.T) {
+	root := t.TempDir()
+	old := apiOverride
+	defer func() { apiOverride = old }()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.RequestURI() {
+		case "/api/v1/briefs/design":
+			w.Write([]byte(`{"id":"design","workId":"studio","parentLabel":"v1","prompt":"  exact assignment\n","brief":{"research":"Local references only","motion":"quiet"}}`))
+		case "/api/v1/works/studio/brief?label=v1":
+			w.Write([]byte(`{"label":"v1","notes":"prior review"}`))
+		default:
+			t.Error(r.URL)
+		}
+	}))
+	defer srv.Close()
+	args := []string{root, "v2", "--request", "design", "--api-url", srv.URL}
+	manifest := func(raw string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, "work.json"), []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, bad := range []string{`{"workId":"other","label":"v2","revises":"v1"}`, `{"workId":"studio","label":"v2"}`, `{"workId":"studio","label":"other","revises":"v1"}`} {
+		manifest(bad)
+		if composeInputs(args) == nil {
+			t.Fatal(bad)
+		}
+	}
+	manifest(`{"workId":"studio","label":"v2","revises":"v1"}`)
+	for _, conflict := range [][]string{{"--brief", "file"}, {"--research", "online"}, {"--from", "other--v1"}, {"--motion", "still"}} {
+		if composeInputs(append(args, conflict...)) == nil {
+			t.Fatal(conflict)
+		}
+	}
+	if err := composeInputs(args); err != nil {
+		t.Fatal(err)
+	}
+	trace, err := readInputs(root, "v2")
+	if err != nil || trace["requestId"] != "design" || trace["motion"] != "quiet" || trace["research"] != "local" || trace["derivedFrom"] != "studio--v1" || !strings.Contains(trace["prompt"].(string), "prior review") {
+		t.Fatal(err, trace)
+	}
+	for _, raw := range trace["blocks"].([]any) {
+		b := raw.(map[string]any)
+		if b["kind"] == "brief" && b["prompt"] == "  exact assignment\n" {
+			return
+		}
+	}
+	t.Fatal("missing exact request")
+}

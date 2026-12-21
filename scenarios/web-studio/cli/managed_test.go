@@ -223,3 +223,18 @@ func TestRepinAndInputsOnlySync(t *testing.T) {
 		t.Fatal(writes)
 	}
 }
+
+func TestRequestManifestDrift(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "design")
+	writeFile(t, filepath.Join(dir, "index.html"), "Concept")
+	writeFile(t, filepath.Join(dir, "work.json"), `{"workId":"studio","label":"v2","revises":"other"}`)
+	path, err := inputPath(dir, "v2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, `{"requestId":"design","requestWorkId":"studio","derivedFrom":"studio--v1"}`)
+	if _, err := syncOne(root, "design", &worksIndex{}, true); err == nil || err.Error() != "work.json conflicts with composed request design" {
+		t.Fatal(err)
+	}
+}

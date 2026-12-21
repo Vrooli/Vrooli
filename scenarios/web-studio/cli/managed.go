@@ -132,6 +132,21 @@ func syncOne(root, id string, idx *worksIndex, dry bool) (map[string]any, error)
 	if err != nil {
 		return nil, err
 	}
+	for _, part := range plan {
+		trace, readErr := readInputs(dir, part.Label)
+		if readErr != nil {
+			return nil, readErr
+		}
+		if id, ok := trace["requestId"].(string); ok && id != "" {
+			parent := ""
+			if cfg.Revises != "" {
+				parent = versionID(cfg.WorkID, cfg.Revises)
+			}
+			if trace["requestWorkId"] != cfg.WorkID || trace["derivedFrom"] != parent || cfg.Label != part.Label {
+				return nil, fmt.Errorf("work.json conflicts with composed request %s", id)
+			}
+		}
+	}
 	prev := idx.Works[id]
 	if cfg.WorkID != "" {
 		if prev.WorkID != "" && prev.WorkID != cfg.WorkID {

@@ -90,8 +90,7 @@ function optionsFor(d, f) {
     }
   });
 }
-function resolve(d) {
-  const config = parameters(d);
+function resolve(d, config = parameters(d)) {
   const result = engine.resolve(config);
   d.inputs = result.document;
   d.choices = Object.fromEntries(
@@ -724,7 +723,7 @@ function resolved(d) {
     ],
   };
 }
-function receipt(index = cur) {
+function decisions(index) {
   const d = drafts[index],
     doc = resolved(d),
     ref = catalog.find((x) => x.id === d.ref);
@@ -746,6 +745,16 @@ function receipt(index = cur) {
       origin: "session",
       value: notes,
     });
+  return doc;
+}
+function useTreatment(index = cur) {
+  window.parent.postMessage(
+    { type: "brief-seed", seed: drafts[index].seed, decisions: decisions(index) },
+    location.origin,
+  );
+}
+function receipt(index = cur) {
+  const d = drafts[index], doc = decisions(index);
   const text =
     policies[doc.research] +
     "\n\n" +
@@ -771,6 +780,7 @@ function receipt(index = cur) {
       "<h2>Resolved brief</h2><p>Download the choices for " +
       esc(d.title) +
       ". In a managed work folder, pair the file with your task brief and run</p><p><code>web-studio inputs compose . fieldwork --brief brief.md --decisions decisions.json</code></p>" +
+      btn("Use in new brief", "useTreatment " + index, "primary") +
       btn("Download decisions.json", "downloadDecisions", "primary") +
       '<h3>Agent instructions</h3><textarea aria-label="Agent instructions" readonly data-action="select">' +
       esc(text) +
@@ -1035,6 +1045,11 @@ function sessionView() {
 }
 function draw() {
   stopPlayback();
+  if (document.body.classList.contains("preview")) {
+    $("#page").innerHTML = '<div class="stage" id="output">' + specimen(active(), cur) + "</div>";
+    mountMotion();
+    return;
+  }
   if (document.body.classList.contains("reading")) {
     // The guide shares the working specimen, without mounting an invisible editor.
     $("#page").innerHTML =
@@ -1056,7 +1071,8 @@ function draw() {
       '</div><div class="bottom"><label>Seed <input type="number" min="0" max="999999" aria-label="Seed" value="' +
       d.seed +
       '" data-change="seed"></label>' +
-      btn("Shuffle unlocked", "shuffle", "primary") +
+      btn("Shuffle unlocked", "shuffle") +
+      btn("Use in new brief", "useTreatment", "primary") +
       '</div></div><div class="controls">' +
       controls(d) +
       identityControl(d) +
@@ -1199,6 +1215,7 @@ const actions = new Map(
     configure,
     sources,
     receipt,
+    useTreatment,
     feedback,
     downloadDecisions,
     queueIssue,

@@ -54,9 +54,33 @@ func inputPath(dir, label string) (string, error) {
 	return filepath.Join(dir, ".studio", "inputs", label+".json"), nil
 }
 
+type savedRequest struct {
+	ID, WorkID, ParentLabel, Prompt string
+	Brief                           struct{ Research, Motion string }
+}
+
+func loadRequest(id, dir, label string) (savedRequest, error) {
+	var req savedRequest
+	cfg, err := readWorkConfig(dir)
+	if err != nil {
+		return req, err
+	}
+	if err = doReq("GET", "/api/v1/briefs/"+url.PathEscape(id), nil, &req); err != nil {
+		return req, err
+	}
+	if req.ID != id || req.WorkID == "" || strings.TrimSpace(req.Prompt) == "" {
+		return req, fmt.Errorf("invalid saved request %q", id)
+	}
+	if cfg.WorkID != req.WorkID || cfg.Revises != req.ParentLabel || cfg.Label != label || label == req.ParentLabel {
+		return req, fmt.Errorf("work.json must match request %s (workId %q, revises %q) and use a distinct output label %q", id, req.WorkID, req.ParentLabel, label)
+	}
+	return req, nil
+}
+
 func composeInputs(args []string) error {
 	fs := newFS("inputs compose")
 	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+	request := fs.String("request", "", "saved design brief ID")
 	motion := fs.String("motion", "", "motion direction (defaults to agent choice)")
 	research := fs.String("research", "online", "research instructions for the designer (online, local or off)")
 	decisions := fs.String("decisions", "", "version 1 design decisions JSON file")
@@ -76,8 +100,8 @@ func composeInputs(args []string) error {
 	if err := parseArgs(fs, args); err != nil {
 		return err
 	}
-	if fs.NArg() != 2 || *files[0].path == "" {
-		return fmt.Errorf("usage: web-studio inputs compose <folder> <label> --brief FILE")
+	if fs.NArg() != 2 || (*files[0].path == "") == (*request == "") {
+		return fmt.Errorf("usage: web-studio inputs compose <folder> <label> (--brief FILE | --request ID)")
 	}
 	path, err := inputPath(fs.Arg(0), fs.Arg(1))
 	if err != nil {
@@ -91,6 +115,36 @@ func composeInputs(args []string) error {
 	add := func(kind, title, source, body string) {
 		blocks = append(blocks, map[string]any{"id": kind, "kind": kind, "title": title, "source": source, "prompt": body, "tokens": (utf8.RuneCountInString(body) + 3) / 4})
 		sections = append(sections, "## "+title+"\n"+body)
+	}
+	var req savedRequest
+	if *request != "" {
+		req, err = loadRequest(*request, fs.Arg(0), fs.Arg(1))
+		if err != nil {
+			return err
+		}
+		mode, ok := map[string]string{"Research first": "online", "Local references only": "local", "No research": "off", "online": "online", "local": "local", "off": "off", "": "online"}[req.Brief.Research]
+		if !ok {
+			return fmt.Errorf("unknown request research mode %q", req.Brief.Research)
+		}
+		parent := ""
+		if req.ParentLabel != "" {
+			parent = versionID(req.WorkID, req.ParentLabel)
+		}
+		fs.Visit(func(f *flag.Flag) {
+			if (f.Name == "research" && *research != mode) || (f.Name == "from" && *from != parent) {
+				err = fmt.Errorf("--%s conflicts with saved request", f.Name)
+			}
+		})
+		if err != nil {
+			return err
+		}
+		if req.Brief.Motion != "" {
+			if *motion != "" && *motion != req.Brief.Motion {
+				return fmt.Errorf("--motion conflicts with saved request")
+			}
+			*motion = req.Brief.Motion
+		}
+		*research, *from = mode, parent
 	}
 	var designDecisions json.RawMessage
 	var decisionBody string
@@ -110,6 +164,9 @@ func composeInputs(args []string) error {
 					explicit = true
 				}
 			})
+			if *request != "" && settings.Research != *research {
+				return fmt.Errorf("--decisions research conflicts with saved request")
+			}
 			if explicit && settings.Research != *research {
 				return fmt.Errorf("conflicting research modes in --decisions and --research")
 			}
@@ -127,6 +184,9 @@ func composeInputs(args []string) error {
 		return err
 	}
 	add("motion", "Motion direction", motionMode, motionBody)
+	if *request != "" {
+		add("brief", "Brief", "web-studio briefs get "+req.ID, req.Prompt)
+	}
 	for _, f := range files {
 		if *f.path == "" {
 			continue
@@ -175,6 +235,10 @@ func composeInputs(args []string) error {
 	}
 	prompt := strings.Join(sections, "\n\n")
 	trace := map[string]any{"kind": "generation", "prompt": prompt, "blocks": blocks, "skills": names, "posture": *posture, "derivedFrom": *from, "agent": *agent, "runId": fmt.Sprintf("brief-%.12x", sha256.Sum256([]byte(prompt)))}
+	if *request != "" {
+		trace["requestId"] = req.ID
+		trace["requestWorkId"] = req.WorkID
+	}
 	trace["research"] = *research
 	trace["motion"] = motionMode
 	if designDecisions != nil {

@@ -12,6 +12,24 @@ metadata:
 
 Web Studio is the owner of design works, exact versions, capture evidence, findings, feedback and operator decision records. Production sites/catalogs stay with their scenarios; notification delivery stays with Notification Hub; UX decision presentation follows the experience-engineering `present-ux-decisions` contract.
 
+## Start from a saved creative brief
+
+When the operator supplies a request, read `web-studio briefs get <id> --json`.
+Find requests with `web-studio briefs list --work <work-id>`. The work already exists.
+Keep its ID and exact parent, use a fresh output label and follow the
+[saved request workflow](../../cli/requests.md). Pass `--request <id>` in place
+of `--brief` and `--from` in the examples below. Read the resulting prompt and
+parent feedback before designing. Preserve the request when composing again
+with evidence. A request to propose a design leaves implementation and approval
+to separate decisions.
+
+Use each selected reference only for the named qualities. Replay custom Fieldwork
+settings as well as the seed. Never transfer its sample task to a real commission.
+Leave unselected decisions open. When a proposed direction changes shared visuals,
+identify the other affected surfaces, what should stay local and what should move
+to shared components. On implementation, inspect those surfaces together at
+desktop and phone widths within the approved scope.
+
 ## Research before designing
 
 Use the research policy from `inputs compose` before the first design pass. Online is

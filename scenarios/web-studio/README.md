@@ -2,11 +2,17 @@
 
 One workspace for **all** web and app design work: landing pages, app pages, page sets, components, component sets, one-offs and noninteractive screenshot studies. Exact versions, sandboxed live or still previews, measured capture evidence, generation inputs, findings, feedback and operator decisions through Notification Hub.
 
+## Request a design
+
+Open [New work](http://localhost:20420/#/commission) or **Request version** on an exact version. Describe the task, set constraints, or combine both. Project accepts a new name. The target can be external or left blank. Use **Design decisions** to set broad direction, specify a detail or add a custom decision. References are opt-in. Use the version picker, a Fieldwork seed, or **Use in brief** in the Design Library. Say what to borrow from each.
+
+Drafts stay in this browser when storage is available. **Save brief** stores an assignment under **Saved briefs** on the work. Saving does not dispatch a job. Give the copied instructions to a Vrooli agent, who can [compose from the saved request](cli/requests.md). A revision carries the exact predecessor and its review. Use **Upload version** for an existing artifact.
+
 ## How it works
 
 [How it works](http://localhost:20420/#/system) follows a trail guide from brief to revision and verification. In Explore, keep the illustration or shuffle the seed. **Open studio** carries the current direction into the editor. Open **Motion & touch** for the motion policy. Use **More** for comparison, research, feedback and exports.
 
-[Design library](http://localhost:20420/#/library) indexes the shared aesthetic records, kits, archetypes, Fieldwork controls, tagged active core design skills and studies. Records that have a compatible Fieldwork option can be opened in the current draft. Other records can be copied into a brief.
+[Design library](http://localhost:20420/#/library) indexes the shared aesthetic records, kits, archetypes, Fieldwork controls, tagged active core design skills and studies. Records that have a compatible Fieldwork option can be opened in the current draft. Every record can be attached to a brief.
 
 In a work, **All versions** shows thumbnails and local creation times, newest first. Sequence numbers reflect insertion order within that work and break timestamp ties. **Branches** follows recorded revision links. A missing parent starts a separate tree. Keep using `--from work--label` for revisions. Folder structure is independent of history.
 

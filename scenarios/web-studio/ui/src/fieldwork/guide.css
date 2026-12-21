@@ -310,13 +310,13 @@ body.reading .profile-head span {
   background: #fffdf7;
 }
 #leaf #roll,
-#leaf #continue {
+#leaf [data-action="useTreatment"] {
   margin: 0;
   padding: 10px 15px;
   border: 1px solid;
   border-radius: 8px;
 }
-#leaf #continue {
+#leaf [data-action="useTreatment"] {
   background: #954024;
   color: white;
   width: 100%;
@@ -324,7 +324,7 @@ body.reading .profile-head span {
   min-height: 50px;
   font-size: 16px;
 }
-#leaf #continue:hover {
+#leaf [data-action="useTreatment"]:hover {
   background: #76321d;
 }
 #leaf #roll:hover {
@@ -357,7 +357,7 @@ body.reading .profile-head span {
   #leaf #explore {
     margin: 12px 0;
   }
-  #leaf #continue,
+  #leaf [data-action="useTreatment"],
   #leaf #explore {
     max-width: none;
   }

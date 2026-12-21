@@ -50,6 +50,7 @@ for (const directory of [
   dist,
   join(dist, "fieldwork"),
   join(dist, "library"),
+  join(dist, "commission"),
 ]) {
   const index = join(directory, "index.html");
   const html = readFileSync(index, "utf8").replace(

@@ -241,3 +241,29 @@ code {
     visibility: hidden;
   }
 }
+article p {
+  max-width: 55ch;
+  color: #475673;
+}
+article .use {
+  background: #2c46e0;
+  color: white;
+  margin: 0 10px 8px 0;
+}
+article .use:hover {
+  background: #2237bf;
+}
+article .use + a {
+  background: white;
+  border: 1px solid #ced4de;
+  color: #2237bf;
+}
+nav {
+  flex-wrap: wrap;
+  max-height: 25dvh;
+}
+@media (max-width: 680px) {
+  nav {
+    flex-wrap: nowrap;
+  }
+}

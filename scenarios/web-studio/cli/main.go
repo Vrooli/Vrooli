@@ -55,6 +55,8 @@ func run(args []string) error {
 		return cmdMetrics(args[1:])
 	case "compare":
 		return cmdCompare(args[1:])
+	case "briefs":
+		return cmdDesignBriefs(args[1:])
 	case "brief":
 		return cmdBrief(args[1:])
 	case "inputs":
@@ -105,7 +107,8 @@ Usage:
   web-studio metrics <work-id> [--format table|json]
   web-studio compare <work-id> [--base <label>] [--compare <label>] [--json]
   web-studio brief <work-id> [<label>] [--json]
-  web-studio inputs compose <folder> <label> --brief FILE [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--agent NAME] [--posture adaptive] [--from work|work--label]
+  web-studio briefs create FILE | list [--work ID] | get ID [--json]
+  web-studio inputs compose <folder> <label> (--brief FILE | --request ID) [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--agent NAME] [--posture adaptive] [--from work|work--label]
     Research defaults to online. Compose writes instructions for the designer without conducting research.
     Decisions JSON accepts {"version":1,"fields":[{"id":"density","label":"Density","group":"Layout","value":"compact","origin":"user"}]}.
     Values may be any JSON. Each field may include guidance and source strings.
@@ -1356,5 +1359,71 @@ func cmdSeed(args []string) error {
 	opened, _ := out["opened"].([]any)
 	skipped, _ := out["skipped"].([]any)
 	fmt.Printf("seed complete: %d opened, %d skipped\n", len(opened), len(skipped))
+	return nil
+}
+
+func cmdDesignBriefs(args []string) error {
+	usage := errors.New("usage: web-studio briefs create FILE | list [--work ID] | get ID [--json]")
+	if len(args) == 0 {
+		return usage
+	}
+	fs := newFS("briefs")
+	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+	work := fs.String("work", "", "Filter by work")
+	asJSON := fs.Bool("json", false, "JSON output")
+	if err := parseArgs(fs, args[1:]); err != nil {
+		return err
+	}
+	path := "/api/v1/briefs"
+	method := http.MethodGet
+	var body any
+	switch args[0] {
+	case "list":
+		if fs.NArg() != 0 {
+			return usage
+		}
+		var out struct {
+			Briefs []map[string]any `json:"briefs"`
+		}
+		if err := doReq(method, path+"?workId="+url.QueryEscape(*work), nil, &out); err != nil {
+			return err
+		}
+		if *asJSON {
+			printJSON(out)
+			return nil
+		}
+		for _, b := range out.Briefs {
+			fmt.Printf("%v\t%v\t%v\n", b["id"], b["workId"], b["title"])
+		}
+		return nil
+	case "get":
+		if fs.NArg() != 1 {
+			return usage
+		}
+		path += "/" + url.PathEscape(fs.Arg(0))
+	case "create":
+		if fs.NArg() != 1 {
+			return usage
+		}
+		data, err := os.ReadFile(fs.Arg(0))
+		if err != nil {
+			return err
+		}
+		body = json.RawMessage(data)
+		method = http.MethodPost
+	default:
+		return usage
+	}
+	var out map[string]any
+	if err := doReq(method, path, body, &out); err != nil {
+		return err
+	}
+	if *asJSON {
+		printJSON(out)
+	} else if method == http.MethodGet {
+		fmt.Println(out["prompt"])
+	} else {
+		fmt.Printf("Created brief %v for work %v\n", out["id"], out["workId"])
+	}
 	return nil
 }

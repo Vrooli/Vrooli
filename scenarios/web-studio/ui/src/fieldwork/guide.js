@@ -52,8 +52,8 @@ function turn(n) {
       ? `<div id="explore">
 <div><label>Seed<input type="number" inputmode="numeric" id="number" value="${active().seed}" min="0" max="999999"></label><button id="roll">Shuffle ↻</button></div>
 <label><input type="checkbox" id="keep"> Keep illustration style</label></div>
-<button id="continue">Open studio &nbsp; →</button>
-<div class="guide-links"><button id="restore">Reset</button><button data-action="receipt">View brief ↗</button></div>`
+<button data-action="useTreatment">Use in new brief &nbsp; →</button>
+<div class="guide-links"><button id="continue">Open studio</button><button id="restore">Reset</button><button data-action="receipt">View brief ↗</button></div>`
       : `<button id="nextLeaf">${next[n]} &nbsp; →</button>`) +
     (n === 2 ? '<button data-action="sources">Research</button>' : "");
   if (n < 3)

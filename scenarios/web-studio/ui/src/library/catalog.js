@@ -14,14 +14,38 @@ const fields = design.groups.flatMap((group) => group.fields);
 const supported = new Set(
   fields.flatMap((field) => field.options.map((option) => option.source)),
 );
+const types = {
+  aesthetic: "Styles",
+  surface: "Materials",
+  comparison: "Comparisons",
+  fusion: "Combinations",
+  reference: "Reference leads",
+  timeline: "History",
+};
+const guidance = {
+  Styles: "Choose a visual direction. Check the type, palette and composition against your content.",
+  Materials: "Specify a surface treatment and check text contrast over it.",
+  Comparisons: "Use these distinctions to describe which features to keep or avoid.",
+  Combinations: "An example pairing. Describe what each influence contributes to your project.",
+  "Reference leads": "A starting point for research. Inspect the original work before drawing conclusions.",
+  History: "Historical context for a period brief. Use the shift as a clue to the era.",
+  Kits: "Choose an implementation starting point. Check the available adapters and modes.",
+  Capabilities: "A control in the Fieldwork example. Specify which option fits your project.",
+  Archetypes: "Choose a layout pattern and describe how it should adapt to smaller screens.",
+  Skills: "A workflow for the agent. Adding it to the brief requests the method.",
+  Studies: "A source observation with a proposed application. Run the check on your own design.",
+};
 const styles = library.groups
   .flatMap((group) =>
     group.records.map((record) => ({
-      type: "Styles",
+      type: types[record.kind],
       group: group.title,
       name: record.name,
       id: record.id,
-      details: { ...record.fields, pitfalls: record.failureModes },
+      details: {
+        ...Object.fromEntries(Object.entries(record.fields).slice(1)),
+        pitfalls: record.failureModes,
+      },
       apply: supported.has(record.id),
     })),
   )
@@ -50,16 +74,19 @@ const records = [
   ),
   ...library.archetypes.map(({ id, ...details }) => ({
     type: "Archetypes",
-    name: id,
+    id,
+    name: id.replaceAll("-", " "),
     details,
   })),
   ...resources.skills.map(({ id, description, tags }) => ({
     type: "Skills",
-    name: id,
+    id,
+    name: id.replaceAll("-", " "),
     details: { description, tags, command: "prompt-manager skill read " + id },
   })),
   ...studies.map(({ name, url, ...details }) => ({
     type: "Studies",
+    id: url,
     name,
     url,
     details,
@@ -77,6 +104,10 @@ for (const type of categories) {
   };
   find("nav").append(button);
 }
+function label(record) {
+  return [record.type, record.group, record.apply && "Fieldwork preview"]
+    .filter(Boolean).join(" · ");
+}
 function inspect(record, button, focus = false) {
   results.querySelector("[aria-current]")?.removeAttribute("aria-current");
   button.setAttribute("aria-current", "true");
@@ -87,9 +118,28 @@ function inspect(record, button, focus = false) {
   };
   detail.replaceChildren(
     back,
-    element("small", record.group || record.type),
+    element("small", label(record)),
     element("h2", record.name),
+    element("p", guidance[record.type]),
   );
+  if (parent !== window) {
+    const use = element("button", "Use in brief");
+    use.className = "use";
+    use.onclick = () => {
+      const description = Object.entries(record.details)
+        .filter(([, value]) => value != null && String(value).trim())
+        .map(([key, value]) => key.replaceAll("_", " ") + ": " + value)
+        .join("\n").replaceAll("**", "");
+      const item = {
+        id: record.id,
+        title: record.name,
+        kind: record.type,
+        description: [description, record.url].filter(Boolean).join("\n"),
+      };
+      parent.postMessage({ type: "brief-library", item }, location.origin);
+    };
+    detail.append(use);
+  }
   if (record.apply || record.url?.startsWith("https://")) {
     const link = element(
       "a",
@@ -114,12 +164,12 @@ function inspect(record, button, focus = false) {
     );
   }
   detail.append(list);
-  if (record.id) detail.append(element("code", record.id));
+  if (!record.url) detail.append(element("code", record.id));
   const copy = element("button", "Copy for brief");
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(
-        [record.name, record.id, record.url, list.innerText]
+        [record.name, record.id, list.innerText]
           .filter(Boolean)
           .join("\n"),
       );
@@ -184,7 +234,9 @@ function filter() {
   detail.replaceChildren();
   for (const record of items) {
     const button = element("button", record.name);
-    button.append(element("small", record.group || record.type));
+    if (record.type === "History")
+      button.append(" · " + record.details.defining_shift);
+    button.append(element("small", label(record)));
     button.onclick = () => inspect(record, button, true);
     results.append(button);
   }

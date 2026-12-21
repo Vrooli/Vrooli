@@ -22,6 +22,12 @@ test("Fieldwork serves shared controls and templates without workspace history",
     expect(
       library.groups.flatMap((group) => group.records).length,
     ).toBeGreaterThan(0);
+    const records = library.groups.flatMap((group) => group.records);
+    for (const record of records) {
+      expect(record.name).toBe(Object.values(record.fields)[0].replaceAll("**", ""));
+    }
+    expect(records.filter((record) => record.kind === "timeline").map((record) => record.id))
+      .toEqual(Array.from({ length: 10 }, (_, index) => "design-history-timeline-" + (2017 + index)));
     expect(library.kits).toContain("vrooli-default");
     expect(resources.kits.map((kit) => kit.id)).toEqual(library.kits);
     expect(resources.skills).toContainEqual(
