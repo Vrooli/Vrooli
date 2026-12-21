@@ -33,6 +33,10 @@ func run(args []string) error {
 		return nil
 	}
 	switch args[0] {
+	case "lab":
+		return cmdLab(args[1:])
+	case "evidence":
+		return cmdEvidence(args[1:])
 	case "health":
 		return cmdSimpleGet("/health", args[1:])
 	case "overview":
@@ -108,7 +112,14 @@ Usage:
   web-studio compare <work-id> [--base <label>] [--compare <label>] [--json]
   web-studio brief <work-id> [<label>] [--json]
   web-studio briefs create FILE | list [--work ID] | get ID [--json]
-  web-studio inputs compose <folder> <label> (--brief FILE | --request ID) [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--agent NAME] [--posture adaptive] [--from work|work--label]
+  web-studio lab list | batch FILE | review FILE | schedule FILE | claim AGENT | complete ID FILE
+  web-studio lab dispatch --dry-run | --run
+  web-studio evidence list [--version-id ID] [--kind KIND] [--resource-id ID] [--revision REV] [--context work|showcase]
+  web-studio evidence rate --file FILE
+  web-studio inputs confirm <folder> <label> --uses FILE
+    --plan and --uses take JSON arrays of {kind,resourceId,revision,reason}. Confirm replaces the full used list before sync.
+    Rate with {versionId,kind,resourceId,revision,context,source,note} plus supported 1-5 ratings (fidelity, execution, effectiveness, reliability).
+  web-studio inputs compose <folder> <label> (--brief FILE | --request ID) [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--plan FILE] [--agent NAME] [--posture adaptive] [--from work|work--label]
     Research defaults to online. Compose writes instructions for the designer without conducting research.
     Decisions JSON accepts {"version":1,"fields":[{"id":"density","label":"Density","group":"Layout","value":"compact","origin":"user"}]}.
     Values may be any JSON. Each field may include guidance and source strings.
@@ -126,7 +137,7 @@ Usage:
   web-studio decisions list [--json]
   web-studio decisions request <work-id> <label> --question <text> --recommendation <text>
                      [--rationale <text>] [--template ux-redesign|compare-before-after|choose-drafts|plan-tradeoffs|approve-action|batch-group]
-                     [--fidelity captured|composited|rendered|sketch] [--packet <path>] [--send] [--dry-run]
+                     [--fidelity captured|composited|rendered|sketch] [--packet <path>] [--send | --record-only] [--dry-run]
   web-studio decisions show <id> [--json]
   web-studio decisions send <id> [--dry-run]
   web-studio decisions sync <id>
@@ -936,9 +947,11 @@ func cmdInputs(args []string) error {
 		return composeInputs(args[1:])
 	}
 	if len(args) == 0 {
-		return errors.New("usage: web-studio inputs show|record")
+		return errors.New("usage: web-studio inputs compose|confirm|show|record")
 	}
 	switch args[0] {
+	case "confirm":
+		return confirmInputs(args[1:])
 	case "show":
 		fs := newFS("inputs show")
 		fs.Bool("json", true, "JSON output")
@@ -1176,6 +1189,7 @@ func cmdDecisions(args []string) error {
 		template := fs.String("template", "ux-redesign", "Decision template")
 		fidelity := fs.String("fidelity", "captured", "captured|composited|rendered|sketch")
 		packet := fs.String("packet", "", "Packet path")
+		recordOnly := fs.Bool("record-only", false, "Save locally without automatic delivery")
 		send := fs.Bool("send", false, "Deliver through Notification Hub now")
 		dryRun := fs.Bool("dry-run", false, "Validate with Notification Hub without sending")
 		asJSON := fs.Bool("json", false, "JSON output")
@@ -1186,7 +1200,10 @@ func cmdDecisions(args []string) error {
 		if err != nil {
 			return err
 		}
-		body := map[string]any{"workId": workID, "versionLabel": label, "template": *template, "question": *question, "recommendation": *rec, "rationale": *rationale, "fidelity": *fidelity, "packet": *packet, "send": *send, "dryRun": *dryRun}
+		if *recordOnly && (*send || *dryRun) {
+			return errors.New("--record-only cannot be combined with --send or --dry-run")
+		}
+		body := map[string]any{"recordOnly": *recordOnly, "workId": workID, "versionLabel": label, "template": *template, "question": *question, "recommendation": *rec, "rationale": *rationale, "fidelity": *fidelity, "packet": *packet, "send": *send, "dryRun": *dryRun}
 		var out map[string]any
 		if err := doReq(http.MethodPost, "/api/v1/decisions", body, &out); err != nil {
 			return err
@@ -1196,6 +1213,9 @@ func cmdDecisions(args []string) error {
 			return nil
 		}
 		fmt.Printf("decision %v recorded (%v)\n", out["id"], out["status"])
+		if out["hubState"] == "failed" {
+			return fmt.Errorf("automatic delivery failed. Check Notification Hub before retrying decision %v", out["id"])
+		}
 		return nil
 	case "show":
 		fs := newFS("decisions show")

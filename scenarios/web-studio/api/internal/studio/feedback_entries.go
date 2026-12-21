@@ -64,7 +64,7 @@ func (s *Studio) backfillFeedbackEntries(ctx context.Context) error {
 		}
 		var scores map[string]int
 		_ = json.Unmarshal([]byte(l.scoresJSON), &scores)
-		ratings := legacyRatings(scores)
+		ratings := scores
 		verdict := ""
 		if l.recorded != 0 {
 			verdict = l.verdict
@@ -90,19 +90,6 @@ func (s *Studio) backfillFeedbackEntries(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-func legacyRatings(scores map[string]int) map[string]int {
-	out := map[string]int{}
-	for key, val := range scores {
-		if def, ok := legacyDefaultScores[key]; !ok || val != def {
-			out[key] = val
-		}
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
 }
 
 func (s *Studio) listFeedbackEntries(ctx context.Context, versionID string) ([]FeedbackEntry, error) {

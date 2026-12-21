@@ -21,6 +21,7 @@ import (
 
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/studioreview"
 
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
@@ -29,10 +30,12 @@ import (
 var ErrNotFound = errors.New("not found")
 
 type Studio struct {
-	db      *database.RoutedDB
-	dataDir string
-	roots   *filerouting.RoutedRoots
-	capture *CaptureService
+	reviewService     *studioreview.Service
+	liveNotifications bool
+	db                *database.RoutedDB
+	dataDir           string
+	roots             *filerouting.RoutedRoots
+	capture           *CaptureService
 }
 
 func New(ctx context.Context) (*Studio, error) { return newStudio(ctx, "") }
@@ -85,7 +88,7 @@ func newStudio(ctx context.Context, rootOverride string) (*Studio, error) {
 		return nil, err
 	}
 	db.SetTestPoolInitializer(func(ctx context.Context, pool *sql.DB) error { return database.EnsureSchemas(ctx, pool, studioSchema) })
-	s := &Studio{db: db, dataDir: paths.DataDir, roots: filerouting.New(paths)}
+	s := &Studio{liveNotifications: rootOverride == "", db: db, dataDir: paths.DataDir, roots: filerouting.New(paths)}
 	s.capture = newCaptureService(s)
 	if err := s.initSchema(ctx); err != nil {
 		db.Close()
@@ -108,6 +111,9 @@ var studioSchema = database.SchemaProviderFunc(func() string { return schemaSQL 
 
 func (s *Studio) initSchema(ctx context.Context) error {
 	if err := database.EnsureSchemas(ctx, s.db, studioSchema); err != nil {
+		return err
+	}
+	if err := s.migrateLegacyScores(ctx); err != nil {
 		return err
 	}
 	if err := s.backfillFeedbackEntries(ctx); err != nil {
@@ -288,6 +294,7 @@ func (s *Studio) CreateWork(ctx context.Context, in CreateWorkInput) (Work, erro
 	if err != nil {
 		return Work{}, err
 	}
+	s.notifyWork(ctx, id, "Work created", true)
 	return s.GetWork(ctx, id)
 }
 
@@ -361,7 +368,11 @@ func (s *Studio) DeleteWork(ctx context.Context, id string) error {
 		return err
 	}
 	for _, v := range versions {
-		for _, t := range []string{"captures", "findings", "feedback", "inputs", "feedback_entries"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM resource_evidence WHERE context='work' AND version_id=?", v.ID); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		for _, t := range []string{"captures", "findings", "feedback", "inputs", "feedback_entries", "legacy_score_backup"} {
 			if _, err := tx.ExecContext(ctx, "DELETE FROM "+t+" WHERE version_id=?", v.ID); err != nil {
 				_ = tx.Rollback()
 				return err
@@ -477,8 +488,8 @@ func (s *Studio) GetWork(ctx context.Context, id string) (Work, error) {
 	var w Work
 	var target, kind, formatKey, formatLabel, scopeKey, scopeLabel, concept, updated, primaryLabel sql.NullString
 	var archived int
-	err := s.db.QueryRowContext(ctx, `SELECT id,project_id,title,target,kind,format_key,format_label,scope_key,scope_label,concept_json,updated_at,primary_label,archived FROM works WHERE id=?`, id).
-		Scan(&w.ID, &w.ProjectID, &w.Title, &target, &kind, &formatKey, &formatLabel, &scopeKey, &scopeLabel, &concept, &updated, &primaryLabel, &archived)
+	err := s.db.QueryRowContext(ctx, `SELECT id,project_id,title,target,kind,format_key,format_label,scope_key,scope_label,concept_json,updated_at,primary_label,archived,lifecycle FROM works WHERE id=?`, id).
+		Scan(&w.ID, &w.ProjectID, &w.Title, &target, &kind, &formatKey, &formatLabel, &scopeKey, &scopeLabel, &concept, &updated, &primaryLabel, &archived, &w.Lifecycle)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Work{}, ErrNotFound
 	}
@@ -600,7 +611,7 @@ func (s *Studio) populateVersion(ctx context.Context, v *Version) error {
 	rows.Close()
 	v.Findings = findings
 	// feedback
-	v.Feedback = Feedback{Verdict: "Needs work", Scores: map[string]int{"clarity": 6, "art": 8, "motion": 6, "craft": 8, "conversion": 5}, Markups: []map[string]any{}, Attachments: []map[string]any{}}
+	v.Feedback = Feedback{Verdict: "Needs work", Scores: map[string]int{}, Markups: []map[string]any{}, Attachments: []map[string]any{}}
 	var verdict, notes, recordedAt, scoresJSON, markupsJSON, attJSON sql.NullString
 	var recorded int
 	err = s.db.QueryRowContext(ctx, `SELECT verdict,scores_json,notes,recorded,recorded_at,markups_json,attachments_json FROM feedback WHERE version_id=?`, v.ID).
@@ -748,7 +759,7 @@ func buildReviews(workOrder []string, worksMap map[string]Work, decisions map[st
 		if w.Archived {
 			continue
 		}
-		for _, v := range w.Versions {
+		for i, v := range w.Versions {
 			item := ReviewItem{
 				ID: v.ID, WorkID: w.ID, WorkTitle: w.Title, ProjectID: w.ProjectID,
 				VersionLabel: v.Label, Target: w.Target, FormatKey: w.FormatKey,
@@ -773,6 +784,7 @@ func buildReviews(workOrder []string, worksMap map[string]Work, decisions map[st
 			} else {
 				item.State = "reviewed"
 			}
+			item.Pending = item.State == "needs_answer" || (i == 0 && item.State == "in_review" && v.Status == "in_review" && !v.Feedback.Recorded && (w.Lifecycle == "" || w.Lifecycle == "in_review"))
 			switch item.State {
 			case "needs_answer":
 				needs = append(needs, item)
@@ -1162,7 +1174,7 @@ func (s *Studio) AddVersion(ctx context.Context, in AddVersionInput) (Version, e
 	}
 	// default feedback
 	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO feedback (version_id,verdict,scores_json,notes,recorded,recorded_at,markups_json,attachments_json) VALUES (?,?,?,?,0,'','[]','[]')`,
-		versionID, "Needs work", `{"clarity":6,"art":8,"motion":6,"craft":8,"conversion":5}`, ""); err != nil {
+		versionID, "Needs work", `{}`, ""); err != nil {
 		return Version{}, err
 	}
 	if err := carryOpen(ctx, tx, in.WorkID, base, versionID); err != nil {
@@ -1179,6 +1191,7 @@ func (s *Studio) AddVersion(ctx context.Context, in AddVersionInput) (Version, e
 	if _, err := s.db.ExecContext(ctx, `UPDATE works SET updated_at=?, primary_label=COALESCE(NULLIF(primary_label,''), ?) WHERE id=?`, nowISO(), label, in.WorkID); err != nil {
 		return Version{}, err
 	}
+	s.notifyWork(ctx, w.ID, "Version added · "+label, false)
 	v, _, err := s.GetVersionByID(ctx, versionID)
 	return v, err
 }
@@ -1299,6 +1312,7 @@ func (s *Studio) ReplaceVersion(ctx context.Context, in ReplaceVersionInput) (Ve
 	if _, err := s.db.ExecContext(ctx, `UPDATE works SET updated_at=? WHERE id=?`, nowISO(), workID); err != nil {
 		return Version{}, err
 	}
+	s.notifyWork(ctx, w.ID, "Version replaced · "+label, false)
 	v, _, err := s.GetVersionByID(ctx, versionID)
 	return v, err
 }
@@ -1397,8 +1411,12 @@ func (s *Studio) checkAmendable(ctx context.Context, workID string, existing Ver
 			return fmt.Errorf("version %s has reviewed findings; add a new version", label)
 		}
 	}
-	if recorded == 1 || bound > 0 || len(existing.Feedback.Entries) > 0 {
-		return fmt.Errorf("version %s is reviewed (a verdict or bound decision exists); add a new version instead of replacing it", label)
+	var assessed bool
+	if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM resource_evidence WHERE version_id=? AND context='work' AND source='operator')", versionID).Scan(&assessed); err != nil {
+		return err
+	}
+	if assessed || recorded == 1 || bound > 0 || len(existing.Feedback.Entries) > 0 {
+		return fmt.Errorf("version %s is reviewed (feedback, an assessment or a bound decision exists); add a new version instead of replacing it", label)
 	}
 	return nil
 }
@@ -1484,7 +1502,7 @@ func (s *Studio) SaveFeedback(ctx context.Context, versionID string, in Feedback
 		return Feedback{}, fmt.Errorf("invalid verdict %q", in.Verdict)
 	}
 	if in.Scores == nil {
-		in.Scores = map[string]int{"clarity": 6, "art": 8, "motion": 6, "craft": 8, "conversion": 5}
+		in.Scores = map[string]int{}
 	}
 	if in.Markups == nil {
 		in.Markups = []map[string]any{}
@@ -1624,6 +1642,7 @@ func (s *Studio) GetDecision(ctx context.Context, id string) (Decision, error) {
 }
 
 type DecisionInput struct {
+	RecordOnly     bool             `json:"recordOnly"`
 	WorkID         string           `json:"workId"`
 	VersionLabel   string           `json:"versionLabel"`
 	CompareLabel   string           `json:"compareLabel"`
@@ -1704,6 +1723,14 @@ func (s *Studio) CreateDecision(ctx context.Context, in DecisionInput) (Decision
 	if err != nil {
 		return Decision{}, err
 	}
+	if !in.Send && !in.RecordOnly && s.automatic(ctx).Decisions {
+		if _, sendErr := s.SendStoredDecision(ctx, id, false); sendErr != nil {
+			_, err = s.db.ExecContext(ctx, "UPDATE decisions SET hub_state='failed' WHERE id=?", id)
+			if err != nil {
+				return Decision{}, err
+			}
+		}
+	}
 	return s.GetDecision(ctx, id)
 }
 
@@ -1738,6 +1765,7 @@ type workPatch struct {
 	FormatLabel  *string         `json:"formatLabel"`
 	ScopeLabel   *string         `json:"scopeLabel"`
 	PrimaryLabel *string         `json:"primaryLabel"`
+	Lifecycle    *string         `json:"lifecycle"`
 	Archived     *bool           `json:"archived"`
 }
 
@@ -1774,6 +1802,13 @@ func (s *Studio) workByTitle(ctx context.Context, title string) (string, error) 
 }
 
 func (s *Studio) patchWork(ctx context.Context, id string, in workPatch) (Work, error) {
+	if in.Lifecycle != nil {
+		switch *in.Lifecycle {
+		case "draft", "in_review", "revising", "implementing", "partially_delivered", "complete":
+		default:
+			return Work{}, errors.New("invalid work lifecycle")
+		}
+	}
 	for _, v := range []*string{in.Title, in.Target, in.PrimaryLabel} {
 		if v != nil {
 			*v = strings.TrimSpace(*v)
@@ -1787,11 +1822,12 @@ func (s *Studio) patchWork(ctx context.Context, id string, in workPatch) (Work, 
 	_, err := s.db.ExecContext(ctx, `UPDATE works SET title=COALESCE(?,title),target=COALESCE(?,target),
 concept_json=COALESCE(?,concept_json), project_id=COALESCE(?,project_id),
 format_label=COALESCE(?,format_label),scope_label=COALESCE(?,scope_label),
-primary_label=COALESCE(?,primary_label), archived=COALESCE(?,archived),updated_at=? WHERE id=?`,
-		in.Title, in.Target, concept, in.ProjectID, in.FormatLabel, in.ScopeLabel, in.PrimaryLabel, in.Archived, nowISO(), id)
+primary_label=COALESCE(?,primary_label), archived=COALESCE(?,archived), lifecycle=COALESCE(?,lifecycle),updated_at=? WHERE id=?`,
+		in.Title, in.Target, concept, in.ProjectID, in.FormatLabel, in.ScopeLabel, in.PrimaryLabel, in.Archived, in.Lifecycle, nowISO(), id)
 	if err != nil {
 		return Work{}, err
 	}
+	s.notifyWork(ctx, id, "Work updated", false)
 	return s.GetWork(ctx, id)
 }
 

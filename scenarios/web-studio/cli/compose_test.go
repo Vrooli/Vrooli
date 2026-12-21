@@ -47,10 +47,20 @@ func TestComposeAndSyncEvidence(t *testing.T) {
 	if err := composeInputs([]string{root, "v2", "--brief", file, "--from", "studio--v1", "--api-url", srv.URL, "--skills", "typography, polish"}); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(file, []byte(`[{"kind":"skill","resourceId":"typography","revision":"v1"}]`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := confirmInputs([]string{root, "v2", "--uses", file}); err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 2; i++ {
 		if changed, err := syncInputs(root, "studio", "v2", false); err != nil || changed != (i == 0) {
 			t.Fatal(err)
 		}
+	}
+	uses := saved["resourceUses"].([]any)
+	if len(uses) != 1 || uses[0].(map[string]any)["confirmed"] != true || saved["skills"] != nil {
+		t.Fatal(saved)
 	}
 	prompt, _ := saved["prompt"].(string)
 	if writes != 1 || saved["sourceHash"] != "hash" || !strings.Contains(prompt, "retain feedback") || !strings.Contains(prompt, "Keep the navigation") || !strings.Contains(prompt, "typography, polish") {

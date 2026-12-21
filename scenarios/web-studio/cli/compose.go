@@ -56,7 +56,10 @@ func inputPath(dir, label string) (string, error) {
 
 type savedRequest struct {
 	ID, WorkID, ParentLabel, Prompt string
-	Brief                           struct{ Research, Motion string }
+	Brief                           struct {
+		Research, Motion string
+		Resources        []struct{ Kind, ID, Revision, SpecimenID, SpecimenRevision string }
+	}
 }
 
 func loadRequest(id, dir, label string) (savedRequest, error) {
@@ -86,7 +89,8 @@ func composeInputs(args []string) error {
 	decisions := fs.String("decisions", "", "version 1 design decisions JSON file")
 	agent := fs.String("agent", "", "designer or agent")
 	posture := fs.String("posture", "adaptive", "design constraints")
-	skills := fs.String("skills", "", "comma-separated skills used")
+	plan := fs.String("plan", "", "planned resources JSON array")
+	skills := fs.String("skills", "", "comma-separated planned skills")
 	from := fs.String("from", "", "prior work or work--label")
 	files := []struct {
 		kind, title, flag string
@@ -209,7 +213,7 @@ func composeInputs(args []string) error {
 		}
 	}
 	if len(names) > 0 {
-		add("skills", "Skills", "--skills", strings.Join(names, ", "))
+		add("plannedSkills", "Planned skills", "--skills", strings.Join(names, ", "))
 	}
 	if *from != "" {
 		w, l, err := briefRef([]string{*from})
@@ -233,11 +237,49 @@ func composeInputs(args []string) error {
 		}
 		add("feedback", "Prior review evidence", *from, string(raw))
 	}
+	var planned []resourceRef
+	if *plan != "" {
+		planned, err = readResources(*plan, false)
+		if err != nil {
+			return err
+		}
+	}
+	// A selected reference is an intent, even if the agent never confirms using it.
+	seen := map[[3]string]bool{}
+	for _, ref := range planned {
+		seen[[3]string{ref.Kind, ref.ID, ref.Revision}] = true
+	}
+	for _, r := range req.Brief.Resources {
+		for _, ref := range []resourceRef{{Kind: r.Kind, ID: r.ID, Revision: r.Revision}, {Kind: "Specimens", ID: r.SpecimenID, Revision: r.SpecimenRevision}} {
+			key := [3]string{ref.Kind, ref.ID, ref.Revision}
+			if ref.ID != "" && ref.Kind != "" && ref.Revision != "" && !seen[key] {
+				planned = append(planned, ref)
+				seen[key] = true
+			}
+		}
+	}
+	if len(planned) > 0 {
+		data, _ := json.MarshalIndent(planned, "", "  ")
+		add("plannedResources", "Planned resources", "Brief and production plan", string(data))
+	}
 	prompt := strings.Join(sections, "\n\n")
-	trace := map[string]any{"kind": "generation", "prompt": prompt, "blocks": blocks, "skills": names, "posture": *posture, "derivedFrom": *from, "agent": *agent, "runId": fmt.Sprintf("brief-%.12x", sha256.Sum256([]byte(prompt)))}
+	trace := map[string]any{"kind": "generation", "prompt": prompt, "blocks": blocks, "productionVersion": 1, "plannedSkills": names, "posture": *posture, "derivedFrom": *from, "agent": *agent, "runId": fmt.Sprintf("brief-%.12x", sha256.Sum256([]byte(prompt)))}
 	if *request != "" {
 		trace["requestId"] = req.ID
 		trace["requestWorkId"] = req.WorkID
+	}
+	if planned != nil {
+		trace["plannedResources"] = planned
+	}
+	prior, err := readInputs(fs.Arg(0), fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	if uses, ok := prior["resourceUses"]; ok {
+		if prior["runId"] != trace["runId"] || prior["agent"] != trace["agent"] {
+			return fmt.Errorf("this label has a production record; compose a new label or explicitly clear confirmed uses with inputs confirm and []")
+		}
+		trace["resourceUses"] = uses
 	}
 	trace["research"] = *research
 	trace["motion"] = motionMode

@@ -127,6 +127,7 @@ type Work struct {
 	ScopeKey     string          `json:"scopeKey"`
 	ScopeLabel   string          `json:"scopeLabel"`
 	Updated      string          `json:"updated"`
+	Lifecycle    string          `json:"lifecycle,omitempty"`
 	Archived     bool            `json:"archived"`
 	PrimaryLabel string          `json:"primaryLabel,omitempty"`
 	Thumb        string          `json:"thumb,omitempty"`
@@ -164,6 +165,7 @@ type Decision struct {
 }
 
 type ReviewItem struct {
+	Pending      bool      `json:"pending"`
 	ID           string    `json:"id"`
 	WorkID       string    `json:"workId"`
 	WorkTitle    string    `json:"workTitle"`
@@ -217,8 +219,8 @@ type QualityLedger struct {
 type SkillTrust struct {
 	Name             string   `json:"name"`
 	Note             string   `json:"note,omitempty"`
-	Score            float64  `json:"score"`
-	Trusted          bool     `json:"trusted"`
+	Score            float64  `json:"score,omitempty"`
+	Trusted          bool     `json:"trusted,omitempty"`
 	Reviews          int      `json:"reviews"`
 	FindingsOpen     int      `json:"findingsOpen"`
 	FindingsResolved int      `json:"findingsResolved"`

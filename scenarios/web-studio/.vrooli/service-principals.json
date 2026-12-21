@@ -1,0 +1,20 @@
+{
+  "principals": [
+    {
+      "name": "web-studio-time-requests",
+      "resource": "personal-planner-time-requests",
+      "audience": "scenario-authenticator:personal-planner-time-requests",
+      "scopes": [
+        "personal-planner:time-requests"
+      ]
+    },
+    {
+      "name": "web-studio-notification-hub",
+      "resource": "notification-hub",
+      "audience": "scenario-authenticator:notification-hub",
+      "scopes": [
+        "notification-hub:send"
+      ]
+    }
+  ]
+}

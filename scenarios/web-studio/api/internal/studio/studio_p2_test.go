@@ -190,15 +190,15 @@ func TestQualityLedgerDerivesFromExactEvidence(t *testing.T) {
 		t.Fatal("quality ledger must not invent skills without exact-version evidence")
 	}
 	web := bySkill["web-experience-design"]
-	if !web.Trusted || web.Reviews != 1 || web.FindingsOpen != 1 || web.Score != 4.5 {
+	if web.Trusted || web.Reviews != 0 || web.FindingsOpen != 1 || web.Score != 0 {
 		t.Fatalf("web-experience-design trust wrong: %+v", web)
 	}
 	if !strings.Contains(web.Signal, "Truth & placeholders") {
 		t.Fatalf("skill signal should name the real facet: %q", web.Signal)
 	}
 	motion := bySkill["web-motion-design"]
-	if !motion.Trusted || motion.Reviews != 1 || motion.Score != 6 || motion.Note != "Choreographed the hero motion" {
-		t.Fatalf("trace-attributed skill should inherit the version's recorded verdict: %+v", motion)
+	if motion.Trusted || motion.Reviews != 1 || motion.Score != 0 || motion.Note != "Choreographed the hero motion" {
+		t.Fatalf("trace association must not imply skill quality: %+v", motion)
 	}
 	polish := bySkill["polish"]
 	if polish.Trusted || polish.Reviews != 0 || polish.FindingsOpen != 1 {
@@ -473,7 +473,7 @@ func TestLegacyFeedbackBackfill(t *testing.T) {
 		t.Fatalf("expected one legacy entry, got %d", len(v2.Feedback.Entries))
 	}
 	entry := v2.Feedback.Entries[0]
-	if entry.Verdict != "Approve" || entry.Body != "Legacy recorded review" || len(entry.Markups) != 1 || entry.Ratings["clarity"] != 9 || len(entry.Ratings) != 1 {
+	if entry.Verdict != "Approve" || entry.Body != "Legacy recorded review" || len(entry.Markups) != 1 || entry.Ratings["clarity"] != 9 || entry.Ratings["art"] != 8 || len(entry.Ratings) != 2 {
 		t.Fatalf("legacy backfill wrong: %+v", entry)
 	}
 	// Reopening again must not duplicate the legacy entry.

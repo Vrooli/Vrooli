@@ -1,0 +1,102 @@
+/* RCL SettingsList 1.3.6 group and row layout with Web Studio tokens. */
+.settings-page[data-rcl-settings-list] {
+  display: grid;
+  gap: 28px;
+  max-width: 850px;
+  container: rcl-settings / inline-size;
+}
+.settings-page h2 { font-size: 17px; font-weight: 600; letter-spacing: -.025em; }
+[data-rcl-settings-group] { display: grid; gap: 10px; min-inline-size: 0; }
+[data-rcl-settings-group-surface] {
+  display: grid;
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0;
+  margin: 0;
+  background: var(--surface);
+}
+[data-rcl-settings-row] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+}
+[data-rcl-settings-row] + [data-rcl-settings-row] { border-block-start: 1px solid var(--border); }
+[data-rcl-settings-row-label] { font-size: 14px; font-weight: 600; }
+[data-rcl-settings-row-hint] { margin-top: 3px; }
+[data-rcl-settings-row-hint], .settings-page p, .settings-actions span {
+  color: var(--fg-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.settings-page .theme-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  border-radius: var(--radius);
+}
+.settings-page .theme-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 12px;
+  height: 36px;
+  color: var(--fg-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.settings-page .theme-btn svg { width:16px; height:16px; flex:none; }
+.settings-page .theme-btn:hover { color: var(--fg); background: var(--surface-hover); }
+.settings-page .theme-btn.active { background: var(--primary); color: var(--primary-fg); }
+.settings-page input[role=switch] {
+  display: block;
+  appearance: none;
+  cursor: pointer;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 24px;
+  background: var(--fg-faint);
+}
+.settings-page input[role=switch]::before {
+  display: block;
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.settings-page input[role=switch]:checked { background: var(--primary); }
+.settings-page input[role=switch]:checked::before { translate: 16px; }
+.settings-page :disabled { opacity: .6; cursor: default; }
+.settings-actions { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.settings-actions [hidden] { display: none; }
+.settings-actions span:empty { display: none; }
+@container rcl-settings (max-width: 590px) {
+  [data-rcl-settings-row][data-control=wide] { grid-template-columns: 1fr; }
+  .settings-page .theme-btn { padding-inline: 2px; }
+}
+@container rcl-settings (max-width: 330px) {
+  .settings-page .theme-btn { flex-direction: column; height: 54px; }
+}
+@media (forced-colors: active) {
+  .settings-page input[role=switch] { appearance: auto; }
+  .settings-page input[role=switch]::before { display: none; }
+  .settings-page .theme-btn.active { outline: 2px solid Highlight; }
+}
+.settings-page input[type=number] {
+  width: 5em;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  background: var(--surface);
+}

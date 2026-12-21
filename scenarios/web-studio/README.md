@@ -77,6 +77,16 @@ web-studio decisions sync <decision-id>
 
 Seeded works come from real assets already in this checkout/workspace (one **Vrooli Business Suite — redesign** work — the audit's `proposed/` landing plus its app chapter pages, shared pricing component and hero studies as versions of the single redesign — and the Web Studio proposal mockup). They are registered from `api/internal/studio/seed.json`; paths that do not exist are skipped, and seeding is idempotent by title.
 
+## Reviewing and handing off work
+
+Open Works to see previews, titles and work status. A work opens its primary version directly. Use the information button for metadata, saved briefs and upload or archive actions. Compare and Request version both preserve the selected version. Browser measurements live under Results.
+
+The status picker records delivery progress independently from feedback on each version. Draft and In review are inferred until a stage is saved. Revising, Implementing, Partially delivered and Complete are explicit choices. Copying a handoff prompt leaves progress unchanged. An approved design can still need implementation. New feedback never silently reopens completed work.
+
+Visible gallery, review and version screens check for changes every ten seconds. A version stays pinned while other versions arrive. Replacing the selected snapshot reloads its preview and leaves any feedback draft available for review. Sync managed files with `web-studio works sync` or run the watcher to publish edits.
+
+Settings controls automatic Notification Hub delivery for new work, updates and agent decisions across the studio. All three default on. Work alerts are best effort. A decision saved with failed delivery retains its ID for inspection and explicit retry. Use `web-studio decisions request` with `--dry-run` for validation or `--record-only` to keep a request local. A normal request follows Settings. Sync replies using `web-studio decisions sync <decision-id>`.
+
 ## Managed proposals
 
 Start with `web-studio works list`. Use `--archived` for retired designs and `--all` for the complete inventory. Each work opens its declared presentation. Continue with `web-studio works resume <work-id> --json` to get the active folder. Choose a starting point with `web-studio templates` and follow [managed folders](docs/managed-folders.md) for imports, custom entries and independent page histories. [The schema](docs/work.schema.json) describes the optional manifest.
@@ -104,7 +114,7 @@ Preview requests are confined to the snapshot directory; traversal returns 404/4
 
 ## Quality ledger
 
-`GET /api/v1/quality` and `#/quality` are derived only from exact-version records: skills come from finding owner attributions and recorded input traces (`skills` or a `kind: "skills"` block), trust exists only after a recorded operator verdict on an attributed version, score is the mean recorded verdict (Approve 10 · Promising 6 · Needs work 2) minus open attributed finding penalties (blocker 2.5 · high 1.5 · medium 0.75 · low 0.25), facets use actual finding labels with open/total counts, and the fix queue links each open finding to its work/version. `decisions sync` reads Hub with `notification-hub conversations get --json` and writes answered asks back to the exact version.
+[Folio and Library Lab](docs/folio.md) cover specimen reviews, experiment scheduling and resource attribution. `GET /api/v1/quality` reports finding owners, historical skill associations and revision-specific repairs. `GET /api/v1/evidence` separates confirmed task assessments from showcase evidence. `decisions sync` reads Hub with `notification-hub conversations get --json` and writes answered asks back to the exact version.
 
 ## Storage & data
 

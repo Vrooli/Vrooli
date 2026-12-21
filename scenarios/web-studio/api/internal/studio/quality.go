@@ -4,13 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"sort"
 	"strings"
 )
 
-// skillDescriptions is descriptive metadata only. Trust and evidence always come
-// from exact-version findings, recorded verdicts and recorded input traces.
+// Descriptions are metadata only. Targeted ratings live in resource_evidence.
 var skillDescriptions = map[string]string{
 	"web-experience-design": "Page narrative, offer clarity and landing structure",
 	"web-motion-design":     "Motion purpose, signature moment and reduced-motion branch",
@@ -21,19 +19,6 @@ var skillDescriptions = map[string]string{
 	"pricing-comp-capture":  "Pricing evidence, plan framing and billing clarity",
 	"ui-health":             "Accessibility, contrast and interface consistency",
 	"design-floors":         "Design-system floors and anti-slop checks",
-}
-
-var severityPenalty = map[string]float64{
-	"blocker": 2.5,
-	"high":    1.5,
-	"medium":  0.75,
-	"low":     0.25,
-}
-
-var verdictPoints = map[string]float64{
-	"Approve":    10,
-	"Promising":  6,
-	"Needs work": 2,
 }
 
 type findingRow struct {
@@ -50,15 +35,6 @@ type findingRow struct {
 	WorkTitle   string
 }
 
-type qualityVersion struct {
-	ID        string
-	WorkID    string
-	Label     string
-	WorkTitle string
-	Verdict   string
-	Recorded  bool
-}
-
 type skillEvidence struct {
 	Name     string
 	Note     string
@@ -69,11 +45,7 @@ type skillEvidence struct {
 	Total    int
 }
 
-// qualityLedger derives skill trust, facet counts and the fix queue from
-// exact-version records. There is no hardcoded skill list and no synthetic
-// score: a skill appears only when a finding or recorded input trace attributes
-// work to it, and it is trusted only after an operator verdict is recorded on an
-// attributed version.
+// Trace associations describe shared outcomes. Finding owners have separate counts.
 func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 	versions, err := s.qualityVersions(ctx)
 	if err != nil {
@@ -108,12 +80,6 @@ func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 	facetTotals := map[string]int{}
 	facetOpen := map[string]int{}
 	fixQueue := []FixQueueItem{}
-	// Keep historical skill attribution for recorded reviews.
-	for _, f := range findings {
-		if ev := ensure(f.Skill); ev != nil {
-			ev.Versions[f.VersionID] = true
-		}
-	}
 	for _, f := range currentFindings(findings) {
 		open := f.State != "resolved" && f.State != "dismissed"
 		facet := f.Facet
@@ -158,60 +124,22 @@ func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 		}
 	}
 
-	// Recorded verdicts that can support trust are only those on versions
-	// attributed to the skill. A finding or trace with no recorded verdict
-	// still appears in the ledger, but stays untrusted with score 0.
 	ledgerSkills := make([]SkillTrust, 0, len(skills))
 	for _, ev := range skills {
-		var reviews int
-		verdictSum := 0.0
-		verdicts := map[string]int{}
-		for versionID := range ev.Versions {
-			v, ok := versions[versionID]
-			if !ok || !v.Recorded {
-				continue
+		reviews := 0
+		for id := range ev.Versions {
+			if versions[id] {
+				reviews++
 			}
-			reviews++
-			verdicts[v.Verdict]++
-			pts, ok := verdictPoints[v.Verdict]
-			if !ok {
-				pts = 4
-			}
-			verdictSum += pts
-		}
-		score := 0.0
-		trusted := reviews > 0
-		if trusted {
-			mean := verdictSum / float64(reviews)
-			penalty := 0.0
-			// Keep historical skill attribution for recorded reviews.
-			for _, f := range findings {
-				if ev := ensure(f.Skill); ev != nil {
-					ev.Versions[f.VersionID] = true
-				}
-			}
-			for _, f := range currentFindings(findings) {
-				if f.Skill != ev.Name || f.State == "resolved" || f.State == "dismissed" {
-					continue
-				}
-				penalty += severityPenalty[f.Severity]
-			}
-			score = clampScore(mean - penalty)
 		}
 		facets := sortedKeys(ev.Facets)
 		signal := skillSignal(ev, reviews, facets)
 		ledgerSkills = append(ledgerSkills, SkillTrust{
-			Name: ev.Name, Note: ev.Note, Score: round1(score), Trusted: trusted, Reviews: reviews,
+			Name: ev.Name, Note: ev.Note, Reviews: reviews,
 			FindingsOpen: ev.Open, FindingsResolved: ev.Resolved, Facets: facets, Signal: signal,
 		})
 	}
 	sort.Slice(ledgerSkills, func(i, j int) bool {
-		if ledgerSkills[i].Trusted != ledgerSkills[j].Trusted {
-			return ledgerSkills[i].Trusted
-		}
-		if ledgerSkills[i].Score != ledgerSkills[j].Score {
-			return ledgerSkills[i].Score > ledgerSkills[j].Score
-		}
 		if ledgerSkills[i].Reviews != ledgerSkills[j].Reviews {
 			return ledgerSkills[i].Reviews > ledgerSkills[j].Reviews
 		}
@@ -241,21 +169,20 @@ func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 	return QualityLedger{Patterns: recurring(findings, ""), Skills: ledgerSkills, Facets: facets, FixQueue: fixQueue}, nil
 }
 
-func (s *Studio) qualityVersions(ctx context.Context) (map[string]qualityVersion, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT v.id, v.work_id, v.label, w.title, COALESCE(f.verdict,'Needs work'), COALESCE(f.recorded,0) FROM versions v JOIN works w ON w.id=v.work_id LEFT JOIN feedback f ON f.version_id=v.id WHERE COALESCE(w.archived,0)=0`)
+func (s *Studio) qualityVersions(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT v.id, COALESCE(f.recorded,0) FROM versions v JOIN works w ON w.id=v.work_id LEFT JOIN feedback f ON f.version_id=v.id WHERE COALESCE(w.archived,0)=0`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]qualityVersion{}
+	out := map[string]bool{}
 	for rows.Next() {
-		var v qualityVersion
+		var id string
 		var recorded int
-		if err := rows.Scan(&v.ID, &v.WorkID, &v.Label, &v.WorkTitle, &v.Verdict, &recorded); err != nil {
+		if err := rows.Scan(&id, &recorded); err != nil {
 			return nil, err
 		}
-		v.Recorded = recorded != 0
-		out[v.ID] = v
+		out[id] = recorded != 0
 	}
 	return out, rows.Err()
 }
@@ -321,6 +248,14 @@ func (s *Studio) qualityTraceSkills(ctx context.Context) (map[string][]string, m
 				}
 			}
 		}
+		uses, _ := trace["resourceUses"].([]any)
+		for _, raw := range uses {
+			ref, _ := raw.(map[string]any)
+			kind := strings.ToLower(firstString(ref, "kind"))
+			if ref["confirmed"] == true && (kind == "skill" || kind == "skills") {
+				add(firstString(ref, "resourceId"), firstString(ref, "reason"))
+			}
+		}
 		collect(trace["skills"])
 		if blocks, ok := trace["blocks"].([]any); ok {
 			for _, item := range blocks {
@@ -356,12 +291,6 @@ func sortedKeys(m map[string]bool) []string {
 }
 
 func skillSignal(ev *skillEvidence, reviews int, facets []string) string {
-	if reviews == 0 {
-		if ev.Total > 0 {
-			return fmt.Sprintf("%d finding(s) attributed; no recorded operator verdict yet.", ev.Total)
-		}
-		return "Attributed by the recorded input trace; no operator verdict yet."
-	}
 	if ev.Open > 0 {
 		label := "findings"
 		if ev.Open == 1 {
@@ -379,7 +308,10 @@ func skillSignal(ev *skillEvidence, reviews int, facets []string) string {
 	if ev.Total > 0 {
 		return "All attributed findings are resolved."
 	}
-	return "Operator verdict recorded; no findings attributed."
+	if reviews > 0 {
+		return fmt.Sprintf("%d reviewed version(s) mention this skill. Outcomes apply to the whole version.", reviews)
+	}
+	return "Input trace only. No reviewed versions."
 }
 
 func severityRank(sev string) int {
@@ -396,15 +328,3 @@ func severityRank(sev string) int {
 		return 4
 	}
 }
-
-func clampScore(v float64) float64 {
-	if v < 0 {
-		return 0
-	}
-	if v > 10 {
-		return 10
-	}
-	return v
-}
-
-func round1(v float64) float64 { return math.Round(v*10) / 10 }

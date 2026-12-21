@@ -96,18 +96,23 @@ Run `web-studio works list` first. One work collects a whole proposal, including
 web-studio inputs compose "$folder" presentation --brief brief.md --grounding proposal.json --direction direction.md --skills design-proposal,creative-pairs --agent Codex
 ```
 
-4. Edit index.html, the page the card opens. It can present options or run the design itself. Link self-contained versions/<label>/index.html folders or map `versions` from labels to paths in work.json. Compose inputs for each independently generated label. Use `web-studio works sync "$id" --dry-run --json`, then `web-studio works sync "$id"` or `--watch`. Capture the presentation and reviewable HTML options. Repeat sync amends changed named snapshots until human feedback, decisions or reviewed findings freeze them. Publish the next revision under a fresh label. Unlabeled single entries auto-number.
-5. Check `web-studio brief <work> <label>` and `web-studio quality`. Reproduce recurring issues across the linked examples. Correct the responsible page, skill or template and recheck a new build. Only an observed pass closes an inherited check automatically. Review manual findings separately. Never invent an operator verdict or backfill an unknown generation prompt.
+4. Read [Folio](../../docs/folio.md) for attribution. Consult `web-studio evidence list --context work` for task evidence and match exact revisions in `scenarios/web-studio/ui/dist/library/catalog.json`. Record the resources actually used with `web-studio inputs confirm "$folder" presentation --uses uses.json` after designing and before sync. Include skills, tools, specimen IDs, combinations and reasons. Plans and general verdicts cannot confirm use. Submit only observed AI assessments with a note identifying the critic and task. Leave operator ratings untouched.
+
+5. Edit index.html, the page the card opens. It can present options or run the design itself. Link self-contained versions/<label>/index.html folders or map `versions` from labels to paths in work.json. Compose inputs for each independently generated label. Use `web-studio works sync "$id" --dry-run --json`, then `web-studio works sync "$id"` or `--watch`. Capture the presentation and reviewable HTML options. Repeat sync amends changed named snapshots until human feedback, decisions or reviewed findings freeze them. Publish the next revision under a fresh label. Unlabeled single entries auto-number.
+6. Check `web-studio brief <work> <label>` and `web-studio quality`. Reproduce recurring issues across the linked examples. Correct the responsible page, skill or template and recheck a new build. Only an observed pass closes an inherited check automatically. Review manual findings separately. Never invent an operator verdict or backfill an unknown generation prompt.
 
 See [managed folders](../../docs/managed-folders.md) and [revision feedback](../../docs/REVISION-FEEDBACK.md).
 
 - **Templates set up the entry page for you.** `init` picks a starting entry page with `--template`; the four cover the common ways a design/redesign is presented:
   - `presentation` (default) — a page of option cards; the entry point is what the work card shows.
-  - `review-shell` — a full HTML shell with a **top bar** (version/state switcher), a **sidebar** ("what changed") and a **stage**, for a design with several versions/states to switch between in one place.
+  - `review-shell` — a full HTML shell with a **top bar** (preview state controls), a **sidebar** ("what changed") and a **stage**, for a design with contextual states such as morning and evening.
   - `before-after` — one change as "today" vs "the proposal" with a draggable wipe slider.
   - `gallery` — one component/system across many states/variants side by side.
-  The shell marks its layers with `data-ws-region="topbar|sidebar|stage"`; Web Studio renders your HTML exactly as written and only overrides colors/typography to fit its theme — the preview owns state. The rail forwards clicks and form changes. Canvas, custom gestures and shadow DOM remain in the preview.
-- **Make your shell theme-adaptive (optional but recommended).** Drive every color and the font through the `--ws-*` custom properties (`--ws-bg`, `--ws-surface`, `--ws-surface-muted`, `--ws-line`, `--ws-ink`, `--ws-muted`, `--ws-accent`, `--ws-accent-soft`, `--ws-font`, `--ws-radius`). When a version's entry declares `data-ws-region`, Web Studio adds a **What changed** tab to the review rail and renders your marked layers there (the `sidebar`, plus `topbar`/`nav`), overriding only those tokens to match its theme. Hard-code your own palette instead if you want the shell to keep its exact look; the canvas preview always renders your HTML as-is.
+  Keep the top bar to one horizontally scrollable row. Omit titles, round labels, version lists and links to pages reachable in the product. Studio already shows the title and versions. When learning from the historical planner shells, use the current template for controls.
+
+  Use one HTML file for a live proposal. Keep product navigation and actions inside `data-ws-region="stage"`. Mark only review controls as `data-ws-region="topbar"` and commentary as `data-ws-region="sidebar"`. Studio detects these attributes on sync. Studio mirrors the top bar above the preview and the sidebar in **Guide**. It forwards clicks and form changes to the live document. Keep custom gestures, canvas and shadow DOM in the stage.
+- Preserve the template’s `html[data-ws-docked]` rules to hide both review regions and expand the stage, including during feedback. Style the narrow rail with `html[data-ws-mirror]` and optional `--ws-*` theme tokens. Verify standalone switching, rail switching, contextual notes and state retention across tabs. Leave plain proposals unmarked.
+
 
 ## Archive and delete
 
@@ -196,9 +201,9 @@ linked to a 404. Read the numbers programmatically instead:
    web-studio decisions send <id> --dry-run
    web-studio decisions sync <id>
    ```
-   A dry run validates the packet without creating a decision or sending a message. To save a local decision repeat the request without --send or --dry-run. Only send when authorized. A decision binds exact versions and a compare baseline, composes an explainer + packet, and stores the Hub ask id when delivered. `decisions sync` reads the exact ask with `notification-hub conversations get --json`; an answered ask maps key/label to an option, stores note/summary, and writes verdict/status back to the version's feedback. Do not add push/expiry logic here; that is Notification Hub's job.
+   A dry run validates the packet without creating a decision or sending a message. A normal request now follows studio notification settings and may send automatically. Use `--record-only` for a local decision when delivery is unwanted or unauthorized. Reserve `--send` for explicit delivery. A decision binds exact versions and a compare baseline, composes an explainer + packet, and stores the Hub ask id when delivered. `decisions sync` reads the exact ask with `notification-hub conversations get --json`; an answered ask maps key/label to an option, stores note/summary, and writes verdict/status back to the version's feedback. Do not add push/expiry logic here; that is Notification Hub's job.
 6. **Quality and improvement**
-   `web-studio quality` derives skills only from exact-version findings and recorded input traces (`skills` entries or a skills block). Trust appears only after an operator verdict on an attributed version; open findings reduce trust by severity; the fix queue links each open finding back to its work/version.
+   `web-studio quality` reports findings and associations. Use `web-studio evidence list` for targeted ratings. A linked verdict describes the entire version.
 
 ## Rules
 - One finding/feedback record belongs to one exact version; never merge versions.

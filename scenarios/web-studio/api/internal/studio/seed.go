@@ -85,6 +85,7 @@ func (s *Studio) SeedIfEmpty(ctx context.Context) (map[string]any, error) {
 // Seed registers real design assets already in this workspace under projects so
 // the studio is immediately queryable and reviewable. It is idempotent by work title.
 func (s *Studio) Seed(ctx context.Context) (map[string]any, error) {
+	ctx = context.WithValue(ctx, suppressNotifications{}, true)
 	var m seedManifest
 	if err := json.Unmarshal(seedManifestJSON, &m); err != nil {
 		return nil, fmt.Errorf("seed manifest: %w", err)

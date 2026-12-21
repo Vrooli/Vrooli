@@ -16,6 +16,10 @@ import (
 
 func (s *Studio) routes() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/settings/reviews", s.handleReviewSettings)
+	mux.HandleFunc("PUT /api/v1/settings/reviews", s.handleReviewSettings)
+	mux.HandleFunc("GET /api/v1/settings/notifications", s.handleNotifications)
+	mux.HandleFunc("PUT /api/v1/settings/notifications", s.handleNotifications)
 	mux.HandleFunc("GET /health", health.New("web-studio").Handler())
 	mux.HandleFunc("GET /api/v1/health", health.New("web-studio").Handler())
 	mux.HandleFunc("GET /api/v1/overview", s.handleOverview)
@@ -59,6 +63,9 @@ func (s *Studio) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/decisions/{id}/page", s.handleDecisionPage)
 	mux.HandleFunc("GET /api/v1/review-queue", s.handleQueue)
 	mux.HandleFunc("GET /api/v1/quality", s.handleQuality)
+	s.labRoutes(mux)
+	mux.HandleFunc("GET /api/v1/evidence", s.handleEvidence)
+	mux.HandleFunc("POST /api/v1/evidence", s.handleEvidence)
 	mux.HandleFunc("GET /api/v1/review-payload", s.handleReviewPayload)
 	mux.HandleFunc("POST /api/v1/seed", s.handleSeed)
 	mux.HandleFunc("GET /preview/{id}/{path...}", s.handlePreview)

@@ -58,7 +58,8 @@ func (s *Studio) saveDesignBrief(ctx context.Context, b *DesignBrief) error {
 	} else if !regexp.MustCompile("^[A-Za-z0-9_-]{1,80}$").MatchString(b.ID) {
 		return errors.New("invalid brief id")
 	}
-	if b.WorkID == "" {
+	created := b.WorkID == ""
+	if created {
 		if b.Project == "" {
 			b.Project = "General"
 		}
@@ -130,7 +131,15 @@ func (s *Studio) saveDesignBrief(ctx context.Context, b *DesignBrief) error {
 	if _, err = tx.ExecContext(ctx, "INSERT INTO design_briefs(id,work_id,payload_json) VALUES (?,?,?)", b.ID, b.WorkID, string(payload)); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if created {
+		s.notifyWork(ctx, b.WorkID, "Work created", true)
+	} else {
+		s.notifyWork(ctx, b.WorkID, "Brief updated", false)
+	}
+	return nil
 }
 
 func (s *Studio) handleDesignBriefs(w http.ResponseWriter, r *http.Request) {

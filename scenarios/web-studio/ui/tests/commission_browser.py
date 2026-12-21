@@ -88,6 +88,8 @@ def exercise(browser, url, width):
     saved = next(iter(records.values()))
     assert saved["parentLabel"] == "remix" and saved["workId"] == "commissioning-a-design"
     click("exit")
+    expect(page).to_have_url(url + "/#/work/commissioning-a-design/remix")
+    page.locator('[data-action="work-info"]').click()
     page.locator('#briefHistory summary').click()
     page.locator('#briefHistory a').first.click()
     expect(find('#prompt')).to_have_value(saved['prompt'])

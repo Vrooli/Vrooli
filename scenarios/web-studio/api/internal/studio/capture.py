@@ -90,6 +90,12 @@ def html_capture(url, out):
                   } catch (_) {}
                 """)
                 page.goto(url, wait_until="load", timeout=60000)
+                # Match the detail frame. The author shell owns stage reflow.
+                page.evaluate("""() => {
+                  if (document.querySelector('[data-ws-region="topbar" i], [data-ws-region="sidebar" i]')) {
+                    document.documentElement.setAttribute('data-ws-docked', '');
+                  }
+                }""")
                 try:
                     page.wait_for_load_state("networkidle", timeout=8000)
                 except Exception:

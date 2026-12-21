@@ -20,7 +20,9 @@ metadata:
 ---
 ## Practice focus: Web Studio improvement
 
-Improve the page and the capability that made it. `tools/deliverable-records` owns every judgement; `tools/assessment`
+For library improvements, read [Folio](../../docs/folio.md). Check `web-studio lab list` and `web-studio evidence list` for current specimen gaps and confirmed task assessments. Use the [worker protocol](../../docs/lab-worker.md) when assigned a Lab job. Keep showcase judgments separate from production evidence.
+
+Improve the page and the capability that made it. `tools/deliverable-records` owns build-level judgements; `tools/assessment`
 turns those into one number per build and a worklist routed to the owner to change. Read
 [the assessment model](../../../../tools/assessment/README.md) once.
 

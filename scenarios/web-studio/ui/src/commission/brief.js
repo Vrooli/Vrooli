@@ -30,6 +30,7 @@ window.startBrief = function ({
     output: "Interactive prototype",
     mode: "Agent’s choice",
     research: "Research first",
+    strategy: "Balance evidence and exploration",
     scope: "Review related screens",
     choices: {},
     refs: [],
@@ -258,9 +259,10 @@ window.startBrief = function ({
       ["Starting point", [s.base, s.source].filter(Boolean).join(" · ")],
       ["Deliverable", [s.output, sizes[s.size]].filter(Boolean).join(" · ")],
       ["Direction", [s.mode, s.research].join(" · ")],
+      ["Resource selection", s.strategy],
       ["Product impact", s.scope],
       ...Object.keys(s.choices).map((k) => [k, choiceLabel(k)]),
-      ...s.resources.map((item) => [item.kind, item.title]),
+      ...s.resources.map((item) => [item.kind, [item.title, item.specimenId, item.revision?.slice(0,12), item.recommendation].filter(Boolean).join(" · ")]),
       ...s.refs.map((ref) => [
         ref.key,
         [name(ref), ref.note].filter(Boolean).join(" · "),
@@ -310,7 +312,10 @@ window.startBrief = function ({
         (s.base === "Previous version" ? "Revision" : "New work") +
         "　 /　 " +
         esc(s.project || "Independent") +
-        '</div><h1>What are we<br>designing?</h1><label for="goal">Describe the idea, choose settings below, or both.</label><textarea aria-label="Design idea" rows="4" id="goal" placeholder="A weekly planner that makes a crowded day feel manageable…">' +
+        '</div><h1>' +
+        (label && work ? "New version of<br>" + esc(work.title) : "What are we<br>designing?") +
+        '</h1>' + (label && work ? '<p class="revision-origin">From ' + esc(label) + (s.source === work.workId + "--" + label && s.base === "Previous version" ? " · Starting point" : " · Starting point changed") + '</p>' : "") +
+        '<label for="goal">Describe the idea, choose settings below, or both.</label><textarea aria-label="Design idea" rows="4" id="goal" placeholder="A weekly planner that makes a crowded day feel manageable…">' +
         esc(s.goal) +
         '</textarea><div class="links">' +
         row("project", "Project", s.project || "Independent") +
@@ -327,8 +332,10 @@ window.startBrief = function ({
           n ? n + " specified" : "Agent’s choice",
         ) +
         s.resources
-          .map((r, i) => row("detach:" + i, esc(r.title), "Remove ×"))
+          .map((r, i) => row("detach:" + i,
+            (/^[0-9a-f]{64}$/.test(r.specimenRevision) ? '<img alt="" width="40" height="50" src="../library/specimens/' + r.specimenRevision + '.svg">' : '') + esc(r.title), "Remove ×"))
           .join("") +
+        row("strategy", "Resource selection", s.strategy) +
         row("research", "Research", s.research) +
         row("impact", "Product impact", s.scope) +
         '</div></section><section class="aside">' +
@@ -477,6 +484,7 @@ window.startBrief = function ({
         "base",
         "output",
         "research",
+        "strategy",
         "scope",
         "draw",
         "format",
@@ -498,10 +506,15 @@ window.startBrief = function ({
       i = Number(num);
     if (act === "exit")
       return navigate(
-        record || work ? "#/work/" + (record || work).workId : "#/works",
+        record || work ? "#/work/" + (record || work).workId +
+          (label || record?.parentLabel ? "/" + (label || record.parentLabel) : "") : "#/works",
       );
     if (act === "studio" && (!$("#seed").reportValidity() || !$("#seed").value))
       return;
+    if (act === "proven" || act === "explore") {
+      save();
+      return browse("#/library/" + act);
+    }
     if (act === "library" || act === "studio") {
       save();
       return browse(
@@ -698,6 +711,18 @@ window.startBrief = function ({
       save();
       return modal.close();
     }
+    if (act === "strategy")
+      return show(
+        "Resource selection",
+        field("strategy", "For choices left open", [
+          "Balance evidence and exploration",
+          "Prefer proven resources",
+          "Explore new resources",
+        ]) +
+          "<p>Proven choices need repeated success on similar tasks. Exploration tests a less familiar option against a baseline. Showcase votes describe appearance only.</p>" +
+          btn("proven","Browse repeated task successes","row") +
+          btn("explore","Explore unrated resources","row"),
+      );
     if (act === "research")
       return show(
         "Research",
@@ -706,7 +731,7 @@ window.startBrief = function ({
           "Local references only",
           "No research",
         ]) +
-          "<p>With research enabled, look for outstanding examples online and record useful discoveries. Keep private details local.</p>",
+          "<p>Research first allows online sources. Local research stays on this host. Record what you tried and what changed. Keep private details local.</p>",
       );
     if (act === "impact")
       return show(
@@ -861,9 +886,14 @@ window.startBrief = function ({
     }
   });
   if (inspiration?.type === "brief-library") {
-    const item = inspiration.item;
-    if (!s.resources.some((r) => r.id === item.id && r.kind === item.kind))
-      s.resources.push(item);
+    for (const item of inspiration.items || [inspiration.item]) {
+      if (!item?.id || !item.kind) continue;
+      const index = s.resources.findIndex(
+        (r) => r.id === item.id && r.kind === item.kind,
+      );
+      if (index < 0) s.resources.push(item);
+      else s.resources[index] = item;
+    }
     save();
   }
   if (inspiration?.type === "brief-seed") {

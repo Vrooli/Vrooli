@@ -61,3 +61,10 @@ seed: ## Seed available real design assets (idempotent)
 
 run: start
 dev: start
+
+.PHONY: verify-folio
+verify-folio: ## Verify the evidence specification, catalog, assessments and Lab lifecycle
+	@lean +leanprover/lean4:v4.37.0 proofs/Evidence.lean
+	@cd ui && pnpm run build && pnpm test
+	@cd api && GOWORK=off go test ./internal/studio -run 'Lab|Evidence|WorkSupport|Quality' -count=1
+	@cd cli && GOWORK=off go test ./... -count=1

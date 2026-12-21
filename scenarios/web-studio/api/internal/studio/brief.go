@@ -30,7 +30,7 @@ func (s *Studio) handleBrief(w http.ResponseWriter, r *http.Request) {
 			if !feedback.Recorded {
 				feedback.Verdict = ""
 			}
-			feedback.Scores = legacyRatings(feedback.Scores)
+
 			feedback.Attachments = nil
 			feedback.Markups = nil
 			for i, entry := range feedback.Entries {

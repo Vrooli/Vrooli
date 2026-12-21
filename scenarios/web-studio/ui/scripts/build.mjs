@@ -1,3 +1,4 @@
+import { stageFolio } from "./folio.mjs";
 import { stageFieldwork } from "./fieldwork.mjs";
 import { build } from "vite";
 import { createHash } from "node:crypto";
@@ -30,6 +31,7 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 cpSync(source, dist, { recursive: true });
 stageFieldwork(join(dist, "fieldwork"));
+stageFolio(dist);
 await build({
   configFile: false,
   publicDir: false,
@@ -46,13 +48,9 @@ await build({
 // HTML entry points are revalidated. Give their scripts and styles
 // content-specific paths so an intermediate cache cannot serve a prior build.
 const assets = new Map();
-for (const directory of [
-  dist,
-  join(dist, "fieldwork"),
-  join(dist, "library"),
-  join(dist, "commission"),
-]) {
-  const index = join(directory, "index.html");
+for (const entry of ["index.html", "preview-view.html", "fieldwork/index.html", "library/index.html", "commission/index.html"]) {
+  const index = join(dist, entry);
+  const directory = dirname(index);
   const html = readFileSync(index, "utf8").replace(
     /\b(src|href)="((?:\.\.\/fieldwork\/)?[\w-]+)\.(js|css)"/g,
     (_, attr, name, ext) => {

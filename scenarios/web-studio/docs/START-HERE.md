@@ -6,7 +6,7 @@
 4. Query it: `web-studio works list`, `web-studio metrics <work>`, `web-studio review-queue`.
 5. Use the [managed folder workflow](managed-folders.md) and [revision feedback](REVISION-FEEDBACK.md) for new work. Compose the actual brief before generation and sync each independent option.
 6. Capture evidence on an exact version: `web-studio capture <work-id> <label>`.
-7. Review: add findings, record feedback, annotate markups/attachments in the UI, or request a decision (`web-studio decisions request ...`). Sync an answered Hub ask with `web-studio decisions sync <id>`; inspect derived skill trust with `web-studio quality`.
+7. Review: add findings, record feedback, annotate markups/attachments in the UI, or request a decision (`web-studio decisions request ...`). Sync an answered Hub ask with `web-studio decisions sync <id>`; inspect [confirmed resource use and assessments](folio.md) with `web-studio evidence list`.
 8. Run tests: `cd api && GOWORK=off go test ./...` and `cd cli && GOWORK=off go test ./...`.
 
 Ownership reminder: Web Studio owns the work/version/decision record; Notification Hub owns notification delivery; the experience-engineering `present-ux-decisions` contract owns UX decision presentation guidance; target scenarios own production pages.
