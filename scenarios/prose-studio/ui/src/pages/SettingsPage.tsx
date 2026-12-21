@@ -1,3 +1,4 @@
+import { ReviewSettings } from "./ReviewSettings";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -25,6 +26,7 @@ export function SettingsPage() {
       <h2 id="settings-heading" className="text-2xl font-semibold">
         {t(strings.pages.settings.title)}
       </h2>
+      <ReviewSettings />
 
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold uppercase text-app-muted-foreground">

@@ -21,13 +21,16 @@ import (
 	internal "prose-studio/internal/review"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/studioreview"
 )
 
 // Support wires the ledger helper and the owner directory that holds the copy.
 type Support struct {
 	Worker internal.Worker
 	// Owner is the scenario storage entry that owns the reviewable copy.
-	Owner string
+	Owner        string
+	SettingsPath string
+	Scheduler    *studioreview.Service
 }
 
 var deliverableID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,127}$`)
@@ -44,6 +47,8 @@ func Module(support *Support) module.Module {
 			return
 		}
 		m := http.NewServeMux()
+		m.HandleFunc("GET /api/v1/review/settings", support.settings)
+		m.HandleFunc("PUT /api/v1/review/settings", support.settings)
 		m.HandleFunc("GET /api/v1/review/items", support.list)
 		m.HandleFunc("GET /api/v1/review/items/{id}", support.show)
 		m.HandleFunc("POST /api/v1/review/items/{id}/verdict", support.verdict)

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
+import Settings from "./settings.jsx";
 import ReviewRoomPanel from "./review.jsx";
 
 async function api(path, options = {}) {
@@ -1085,6 +1086,7 @@ function App() {
       <nav className="tabs">
         <button className={`tab ${tab === "library" ? "active" : ""}`} onClick={() => setTab("library")}>Library</button>
         <button className={`tab ${tab === "review" ? "active" : ""}`} onClick={() => setTab("review")}>Review</button>
+        <button className={`tab ${tab === "settings" ? "active" : ""}`} onClick={() => setTab("settings")}>Settings</button>
         <button className={`tab ${tab === "productions" ? "active" : ""}`} onClick={() => setTab("productions")}>Productions</button>
         <button className={`tab ${tab === "kits" ? "active" : ""}`} onClick={() => setTab("kits")}>Kits</button>
         <button className={`tab ${tab === "formats" ? "active" : ""}`} onClick={() => setTab("formats")}>Formats</button>
@@ -1188,6 +1190,7 @@ function App() {
       )}
 
       {tab === "review" && <ReviewRoomPanel reloadSignal={queueVersion} />}
+      {tab === "settings" && <Settings api={api} />}
       {tab === "productions" && <ProductionsPanel onChanged={() => { loadStats(); }} />}
       {tab === "kits" && <KitsPanel />}
       {tab === "formats" && <FormatsPanel />}

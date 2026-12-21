@@ -20,7 +20,7 @@
       "title": "Settings",
       "themeHeading": "Appearance",
       "localeHeading": "Language",
-      "description": "Preferences for this browser. Add every setting your scenario actually needs; nothing else in the shell duplicates one.",
+      "description": "Manage your review schedule and browser preferences.",
       "preferences": "Preferences",
       "themeHint": "Light, dark, or follow the system.",
       "localeHint": "Applies to this console only."
@@ -521,5 +521,39 @@
     "packetNotPrepared": "no release packet yet",
     "qualityStatus": "quality check {{status}}",
     "reopen": "Take it off the shelf and reopen the concept"
+  },
+  "reviewSchedule": {
+    "title": "Review schedule",
+    "queue": "Open review queue",
+    "retry": "Retry loading schedule",
+    "plan": "Schedule reviews in Personal Planner",
+    "sessions": "Sessions per day",
+    "minutes": "Minutes per concept",
+    "limit": "Minutes per session (max)",
+    "notify": "Send a daily reminder via Notification Hub",
+    "hint": "When reviews are waiting and Planner has no reminder, send one between 8 am and 6 pm (server time).",
+    "save": "Save schedule",
+    "failed": "Couldn’t save. Try again.",
+    "saved": "Schedule saved",
+    "status": "Last check · Waiting: {{pending}} · Planner: {{state}} · Reminder: {{reminder}}",
+    "states": {
+      "idle": "Queue empty",
+      "disabled": "Off",
+      "unavailable": "Unavailable",
+      "placed": "Scheduled",
+      "waiting_for_owner": "Needs your decision",
+      "unplaceable": "No time available",
+      "declined": "Declined",
+      "done": "Done",
+      "partial": "Partially scheduled",
+      "error": "Check failed"
+    },
+    "reminders": {
+      "off": "Off",
+      "planner": "Planner",
+      "pending": "Pending",
+      "sent": "Sent",
+      "unavailable": "Unavailable"
+    }
   }
 }

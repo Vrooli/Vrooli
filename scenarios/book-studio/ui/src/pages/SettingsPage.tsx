@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { Select } from "@vrooli/react-component-library/Select/1";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
-import { AppNotificationSettings } from "@vrooli/react-component-library/AppNotificationSettings/1";
+import { ReviewSettings } from "./ReviewSettings";
 
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -77,9 +77,7 @@ export function SettingsPage() {
           </SettingsList.Row>
         </SettingsList.Group>
       </SettingsList>
-      {/* This scenario's notification settings. Renders nothing until
-          .vrooli/notifications.json sets "appDelivery": true. */}
-      <AppNotificationSettings />
+      <ReviewSettings />
       <section className="studio-section" aria-labelledby="settings-tools">
         <div className="studio-section-head"><h3 id="settings-tools">{t(strings.studio.toolsHeading)}</h3></div>
         <p className="studio-muted">{t(strings.studio.revisionsSubtitle)}</p>

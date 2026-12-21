@@ -888,12 +888,15 @@ func main() {
 		}
 	}
 	log.Printf("Book Studio revision renderer available=%t", renderer.ready())
-	if err := server.Run(server.Config{Handler: reviewHandlerWithQuality(
+	portfolioWorker := pythonPortfolioWorker(portfolioDir, store, qualityDir, proofsDir, renderer)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := server.Run(server.Config{Handler: withReviewSchedule(ctx, paths.DataDir, portfolioWorker, reviewHandlerWithQuality(
 		pythonReviewWorker(store, renderer), renderer,
 		&qualitySupport{worker: pythonQualityWorker(qualityDir, store, renderer), dir: qualityDir},
-		&portfolioSupport{worker: pythonPortfolioWorker(portfolioDir, store, qualityDir, proofsDir, renderer)},
+		&portfolioSupport{worker: portfolioWorker},
 		proofSupport{worker: pythonProofWorker(proofsDir, renderer), dir: proofsDir},
-	)}); err != nil {
+	))}); err != nil {
 		log.Fatal(err)
 	}
 }

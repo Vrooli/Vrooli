@@ -21,6 +21,8 @@ import (
 	"prose-studio/internal/server"
 
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/api-core/studioreview"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
@@ -125,15 +127,27 @@ func main() {
 	}
 	jobProviders = append(jobProviders, ats...)
 
+	ledger := &reviewH.Support{
+		Worker:       review.NewWorker(findDeclarationsRoot()),
+		Owner:        reviewH.OwnerFromDataDir(primaryFileRoots.DataDir),
+		SettingsPath: filepath.Join(primaryFileRoots.ConfigDir, "review-settings.json"),
+	}
+	reviewCtx, stopReview := context.WithCancel(context.Background())
+	defer stopReview()
+	linkCtx, cancelLink := context.WithTimeout(reviewCtx, 5*time.Second)
+	reviewURL, linkErr := discovery.ResolveExternalURLForNotice(linkCtx, "prose-studio")
+	cancelLink()
+	if linkErr != nil {
+		log.Printf("Review scheduling unavailable: %v", linkErr)
+	} else {
+		ledger.Scheduler = studioreview.Start(reviewCtx, "prose-studio", "Prose Studio", reviewURL+"/review", credentialauthority.ServiceCredential, ledger.Load)
+	}
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "prose-studio-api", "1.0.0"),
 		proseH.Module(proseService),
 		studioH.Module(studio),
-		reviewH.Module(&reviewH.Support{
-			Worker: review.NewWorker(findDeclarationsRoot()),
-			Owner:  reviewH.OwnerFromDataDir(primaryFileRoots.DataDir),
-		}),
+		reviewH.Module(ledger),
 		jobsH.Module(jobs.New(
 			db.Primary(),
 			jobs.ConfiguredSourcesFromEnv(),

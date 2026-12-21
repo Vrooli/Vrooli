@@ -34,7 +34,28 @@
   "credentials": {},
   "dependencies": {
     "resources": {},
-    "scenarios": {}
+    "scenarios": {
+      "personal-planner": {
+        "degraded_behavior": "Review queue remains available without scheduled time",
+        "description": "Schedule book reviews",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Runtime HTTP only",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "notification-hub": {
+        "degraded_behavior": "Review schedule remains available without reminders",
+        "description": "Review reminders",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Runtime HTTP only",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      }
+    }
   },
   "generation": {
     "content_sha": "5d48d0ac341f7d4433589b3012737004803ef6ca0c4854ca7b890053019a02ff",

@@ -184,6 +184,26 @@
         "startup_policy": "ignore",
         "description": "First intended declaring consumer, listed for documentation rather than for calling. The dependency direction is inverted: content-desk calls this scenario and declares its own profiles under its own .vrooli/prose-studio/ folder. This scenario hardcodes nothing about it.",
         "degraded_behavior": "Not applicable; this scenario never calls content-desk."
+      },
+      "personal-planner": {
+        "degraded_behavior": "Draft review remains available manually",
+        "description": "Coordinate draft review sessions and reminders through personal-planner",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Runtime HTTP requests only",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "notification-hub": {
+        "degraded_behavior": "Draft review remains available manually",
+        "description": "Coordinate draft review sessions and reminders through notification-hub",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Runtime HTTP requests only",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     }
   },

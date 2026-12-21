@@ -12,6 +12,8 @@ import (
 // check. These are plain REST routes the browser review surface calls directly,
 // so each is declared as a browser surface rather than a generated client call.
 var Endpoints = []module.EndpointDescriptor{
+	{ID: "review_settings", Path: "/api/v1/review/settings", Method: http.MethodGet, Summary: "Read review settings and status", Category: "review", Description: "Read the operator review schedule and notification preferences.", Response: &module.Schema{Type: "ReviewSettings", Properties: map[string]string{"settings": "object", "status": "object"}}, RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "Read by the browser settings page."}},
+	{ID: "save_review_settings", Path: "/api/v1/review/settings", Method: http.MethodPut, Summary: "Update review settings", Category: "review", Description: "Save the operator review schedule and notification preferences.", Response: &module.Schema{Type: "ReviewSettings", Properties: map[string]string{"settings": "object", "status": "object"}}, RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "Saved by the browser settings page."}},
 	{
 		ID: "review_items", Path: "/api/v1/review/items", Method: http.MethodGet,
 		Summary: "List the copy waiting for review with its number and open findings", Category: "review",
@@ -44,8 +46,8 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "review_owners", Path: "/api/v1/review/owners", Method: http.MethodGet,
 		Summary: "List the improvable owners a process-level finding may name", Category: "review",
 		Description: "The declared improvable owners (skills, tools, scenarios, processes) a process-level finding names, so a verdict about the process routes to the owner's own home instead of the draft.",
-		Response: &module.Schema{Type: "ReviewOwners", Properties: map[string]string{"owners": "array"}},
-		Examples: []module.Example{{Name: "List owners", Curl: "curl http://localhost:${API_PORT}/api/v1/review/owners"}},
+		Response:    &module.Schema{Type: "ReviewOwners", Properties: map[string]string{"owners": "array"}},
+		Examples:    []module.Example{{Name: "List owners", Curl: "curl http://localhost:${API_PORT}/api/v1/review/owners"}},
 		RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface,
 			Note: "Read by the in-browser review surface."},
 	},
@@ -53,7 +55,7 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "review_flag", Path: "/api/v1/review/items/{id}/flag", Method: http.MethodPost,
 		Summary: "Flag related drafts from a finding on one version", Category: "review",
 		Description: "Records a related-work flag: a finding on this version also concerns the named drafts' aspect. It carries no score; it opens work on the targets until each is independently assessed or dismissed.",
-		Response: &module.Schema{Type: "ReviewFlags", Properties: map[string]string{"flags": "array"}},
+		Response:    &module.Schema{Type: "ReviewFlags", Properties: map[string]string{"flags": "array"}},
 		RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface,
 			Note: "Posted by the in-browser review surface; the shared writer validates the flag."},
 	},

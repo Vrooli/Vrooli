@@ -160,3 +160,9 @@ Within that split, **Video Studio owns durable video-domain state and operations
 - **Prose Studio** owns scripts and narration situations; **Audio Tools** owns voice/music/SFX; **Image Tools / Graphics Studio** own stills/posters/thumbnails.
 - **Research Desk / topic runs** remain temporary sources registered as `file://` locations with research retention; they are never copied into git.
 - **Storage Manager** observes this scenario's declared `data` storage entry and can coordinate census/retention/cleanup.
+
+## Review settings
+
+Open **Settings** (`/?tab=settings`) to configure Personal Planner sessions and Notification Hub reminders for the installation’s shared video library. The worker checks the Review tab’s project queue every five minutes and after a settings change. It counts unrated videos, revisions and flagged work among the same 500 recent projects shown there. Approved work drops out.
+
+By default Personal Planner gets one daily request when work is waiting, estimated at ten minutes per video and capped at thirty minutes per session. Choose up to three sessions. Notification Hub can send one fallback reminder between 8 am and 6 pm server time when Planner is not reminding you. Both features start enabled. Settings persist in the library SQLite database. Links open `/?tab=review` using the Tunnel Manager route when available. Set `VIDEO_STUDIO_PUBLIC_URL` to override the discovered origin.

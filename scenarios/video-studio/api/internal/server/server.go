@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/health"
+	"github.com/vrooli/api-core/studioreview"
 	"video-studio/internal/importer"
 	"video-studio/internal/library"
 	"video-studio/internal/quality"
@@ -22,6 +23,7 @@ import (
 )
 
 type Server struct {
+	reviews    *studioreview.Service
 	store      *store.Store
 	resolver   *library.Resolver
 	importer   *importer.Importer
@@ -36,6 +38,8 @@ func New(s *store.Store, r *library.Resolver) *Server {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/settings/review", s.reviewSettings)
+	mux.HandleFunc("POST /api/v1/settings/review", s.reviewSettings)
 	mux.HandleFunc("GET /health", health.New("video-studio").Handler())
 	mux.HandleFunc("GET /api/v1/health", health.New("video-studio").Handler())
 	mux.HandleFunc("GET /api/v1/stats", s.handleStats)

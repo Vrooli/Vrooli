@@ -478,6 +478,44 @@
       "category": "styles"
     },
     {
+      "id": "review_settings",
+      "path": "/api/v1/review/settings",
+      "method": "GET",
+      "summary": "Read review settings and status",
+      "description": "Read the operator review schedule and notification preferences.",
+      "category": "review",
+      "response": {
+        "type": "ReviewSettings",
+        "properties": {
+          "settings": "object",
+          "status": "object"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Read by the browser settings page."
+      }
+    },
+    {
+      "id": "save_review_settings",
+      "path": "/api/v1/review/settings",
+      "method": "PUT",
+      "summary": "Update review settings",
+      "description": "Save the operator review schedule and notification preferences.",
+      "category": "review",
+      "response": {
+        "type": "ReviewSettings",
+        "properties": {
+          "settings": "object",
+          "status": "object"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Saved by the browser settings page."
+      }
+    },
+    {
       "id": "review_items",
       "path": "/api/v1/review/items",
       "method": "GET",

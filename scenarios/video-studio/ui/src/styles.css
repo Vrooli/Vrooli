@@ -706,3 +706,25 @@ kbd {
 .input-block-chip > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .input-block-chip .cr-count { font-size: 9px; color: var(--faint); }
 @media (max-width: 420px) { .input-block-grid { grid-template-columns: 1fr; } }
+
+.review-settings {
+  display: grid; grid-template-columns: minmax(220px, 1fr) 2fr;
+  gap: 32px; margin: 36px auto; max-width: 940px; line-height: 1.5;
+}
+.review-settings h2 { font: 600 27px var(--font-serif); margin: 0; }
+.review-settings p:not(.eyebrow) { color: var(--ink-2); font-size: 14px; }
+.review-settings fieldset { min-width: 0; margin: 0; padding: 24px; }
+.review-settings label { display: flex; align-items: center; gap: 10px; font-weight: 640; }
+.review-settings input[type=checkbox] { accent-color: var(--accent); width: 20px; height: 20px; flex: none; margin: 0; }
+.review-limits { display: flex; flex-wrap: wrap; gap: 14px; }
+.review-limits label { flex: 1; flex-direction: column; align-items: stretch; font-size: 13px; }
+.review-settings hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+.review-settings .btn { margin-right: 12px; min-height: 44px; }
+@media(max-width: 760px) {
+  .review-settings { grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 22px; }
+  .review-settings fieldset { padding: 16px; }
+  .review-limits { display: grid; gap: 8px; }
+  .review-limits label { flex-direction: row; justify-content: space-between; align-items: center; }
+  .review-limits input { width: 90px; height: 44px; }
+  .review-settings .btn { width: 100%; }
+}

@@ -1,7 +1,9 @@
 package server
 
 import (
+	"context"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -59,20 +61,38 @@ func queueLocationID(version store.Version, roles ...string) string {
 }
 
 func (s *Server) handleReviewQueue(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
+	items, counts, total, err := s.reviewQueue(r.Context(), r.URL.Query())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "review_queue_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"schema_version": 1,
+		"count":          len(items),
+		"total_works":    total,
+		"counts":         counts,
+		"items":          items,
+	})
+}
+
+func (s *Server) pendingVideoReviews(ctx context.Context) (int, error) {
+	_, counts, _, err := s.reviewQueue(ctx, nil)
+	return counts["unrated"] + counts["needs_revision"] + counts["needs_investigation"], err
+}
+
+func (s *Server) reviewQueue(ctx context.Context, q url.Values) ([]map[string]any, map[string]int, int, error) {
 	statusFilter := strings.TrimSpace(q.Get("status"))
-	works, _, err := s.store.ListWorks(r.Context(), store.ListFilter{
+	works, _, err := s.store.ListWorks(ctx, store.ListFilter{
 		Scope: "project", Category: strings.TrimSpace(q.Get("category")),
 		Lane: strings.TrimSpace(q.Get("lane")), Query: strings.TrimSpace(q.Get("q")),
 		Sort: "recent", Limit: 500,
 	})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "review_queue_failed", err.Error())
-		return
+		return nil, nil, 0, err
 	}
 	snapshotsByVersion := map[string]map[string]any{}
 	if s.quality != nil {
-		if snapshots, err := s.quality.ListSnapshots(r.Context(), "project", false); err == nil {
+		if snapshots, err := s.quality.ListSnapshots(ctx, "project", false); err == nil {
 			for _, row := range snapshots {
 				if id := asString(row["version_id"]); id != "" {
 					snapshotsByVersion[id] = row
@@ -82,7 +102,7 @@ func (s *Server) handleReviewQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	findingsByVersion := map[string][]map[string]any{}
 	if s.quality != nil {
-		if findings, err := s.quality.ListFindings(r.Context(), "", "", "", "", ""); err == nil {
+		if findings, err := s.quality.ListFindings(ctx, "", "", "", "", ""); err == nil {
 			for _, finding := range findings {
 				id := asString(finding["version_id"])
 				if id == "" {
@@ -97,7 +117,7 @@ func (s *Server) handleReviewQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	allFlags := []map[string]any{}
 	if s.quality != nil {
-		if flags, err := s.quality.ListFlags(r.Context(), "", "", "", ""); err == nil {
+		if flags, err := s.quality.ListFlags(ctx, "", "", "", ""); err == nil {
 			allFlags = flags
 		}
 	}
@@ -251,11 +271,5 @@ func (s *Server) handleReviewQueue(w http.ResponseWriter, r *http.Request) {
 		}
 		return asString(items[i]["work_updated_at"]) > asString(items[j]["work_updated_at"])
 	})
-	writeJSON(w, http.StatusOK, map[string]any{
-		"schema_version": 1,
-		"count":          len(items),
-		"total_works":    len(works),
-		"counts":         counts,
-		"items":          items,
-	})
+	return items, counts, len(works), nil
 }

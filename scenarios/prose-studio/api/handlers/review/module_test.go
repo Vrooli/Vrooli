@@ -158,3 +158,19 @@ func TestModuleMountsNothingWithoutSupport(t *testing.T) {
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/review/items", nil))
 	require.Equal(t, http.StatusNotFound, recorder.Code)
 }
+
+func TestSettingsPersistAndRejectInvalid(t *testing.T) {
+	support := &Support{Owner: "/owner", SettingsPath: t.TempDir() + "/settings.json", Worker: func(context.Context, io.Reader, ...string) ([]byte, error) { return []byte(`{"items":[]}`), nil }}
+	call := func(method, body string, status int) string {
+		rec := httptest.NewRecorder()
+		mount(t, support).ServeHTTP(rec, httptest.NewRequest(method, "/api/v1/review/settings", strings.NewReader(body)))
+		require.Equal(t, status, rec.Code)
+		return rec.Body.String()
+	}
+	require.Contains(t, call("GET", "", 200), `"minutesPerItem":8`)
+	const valid = `{"enabled":true,"notifications":false,"sessions":2,"minutesPerItem":7,"maxMinutes":45}`
+	call("PUT", valid, 200)
+	call("PUT", strings.Replace(valid, "2", "4", 1), 400)
+	call("PUT", "{}", 400)
+	require.Contains(t, call("GET", "", 200), valid)
+}

@@ -51,6 +51,9 @@ func main() {
 		log.Fatalf("storage data directory failed: %v", err)
 	}
 	srv := server.New(st, resolver)
+	workerCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	srv.StartReviews(workerCtx)
 	if err := apiserver.Run(apiserver.Config{
 		Handler: srv.Handler(),
 		Cleanup: func(context.Context) error { return db.Close() },

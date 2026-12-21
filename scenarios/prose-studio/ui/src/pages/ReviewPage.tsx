@@ -566,8 +566,10 @@ export function ReviewPage() {
     setError("");
     try {
       const next = await reviewApi.list();
-      setList(next);
-      setSelectedId((current) => keepId ?? current ?? next.items[0]?.deliverable_id);
+      // Keep open copies first so review reminders land on actionable work.
+      const items = [...next.items].sort((a, b) => Number(a.can_close) - Number(b.can_close));
+      setList({ ...next, items });
+      setSelectedId((current) => keepId ?? current ?? items[0]?.deliverable_id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The review ledger could not be read");
     } finally {

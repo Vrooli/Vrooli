@@ -20,7 +20,7 @@
       "title": "設定",
       "themeHeading": "外観",
       "localeHeading": "言語",
-      "description": "このブラウザーの設定です。シナリオに必要な設定をすべてここに追加します。シェルの他の場所で重複させません。",
+      "description": "レビュー予定とブラウザー設定を管理します。",
       "preferences": "環境設定",
       "themeHint": "ライト、ダーク、またはシステムに従う。",
       "localeHint": "このコンソールにのみ適用されます。"
@@ -505,5 +505,39 @@
     "packetNotPrepared": "リリース用パケットはまだありません",
     "qualityStatus": "品質チェック {{status}}",
     "reopen": "本棚から外してコンセプトを再び開く"
+  },
+  "reviewSchedule": {
+    "title": "レビュー予定",
+    "queue": "レビュー一覧",
+    "retry": "再読み込み",
+    "plan": "Personal Planner で予定を作成",
+    "sessions": "1日の回数",
+    "minutes": "企画ごとの分数",
+    "limit": "1回の上限（分）",
+    "notify": "Notification Hub で毎日通知",
+    "hint": "レビュー待ちがあり Planner の通知がない場合、サーバー時刻の8時から18時までに1回通知します。",
+    "save": "保存",
+    "failed": "保存できませんでした。再試行してください。",
+    "saved": "保存しました",
+    "status": "前回の確認 · 待機中: {{pending}} · Planner: {{state}} · 通知: {{reminder}}",
+    "states": {
+      "idle": "待機なし",
+      "disabled": "オフ",
+      "unavailable": "利用不可",
+      "placed": "予定あり",
+      "waiting_for_owner": "判断待ち",
+      "unplaceable": "空きなし",
+      "declined": "辞退",
+      "done": "完了",
+      "partial": "一部予定あり",
+      "error": "確認失敗"
+    },
+    "reminders": {
+      "off": "オフ",
+      "planner": "Planner",
+      "pending": "保留中",
+      "sent": "送信済み",
+      "unavailable": "利用不可"
+    }
   }
 }

@@ -129,3 +129,22 @@ export const REVIEW_ASPECTS: { id: string; label: string }[] = [
   { id: "mechanics", label: "Mechanics" },
   { id: "tone", label: "Tone" },
 ];
+
+export type ReviewPreferences = {
+  enabled: boolean;
+  notifications: boolean;
+  sessions: number;
+  minutesPerItem: number;
+  maxMinutes: number;
+};
+
+export function reviewSettings(settings?: ReviewPreferences) {
+  return request<{
+    settings: ReviewPreferences;
+    status: { schedule?: string; state: string; pending: number; minutes: number; reminder: string };
+  }>("/api/v1/review/settings", settings && {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+}

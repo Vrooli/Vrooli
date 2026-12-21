@@ -35,6 +35,20 @@ situations, sources, inspection, documents, training and verification.
 human-voice lane, model rights and capacity fallbacks.
 The existing dashboard remains at `/overview`.
 
+## Schedule draft reviews
+
+Open **Settings → Draft reviews** to set one to three daily Personal Planner
+sessions and turn Notification Hub reminders on or off. By default the studio
+requests one session, estimates eight minutes per open draft and caps each
+session at 30 minutes. Sessions last at least ten minutes. Review opens at
+`/review` with unfinished copies first. The studio counts current copies the
+ledger cannot close and shares no draft text with either service.
+
+The studio checks every five minutes and after a settings change. If no
+Planner reminder covers the queue, Notification Hub can remind you once
+between 8 am and 6 pm in the host's time zone. Settings apply to the
+installation owner and persist in the scenario configuration directory.
+
 ## Review what Vrooli wrote
 
 Every copy Vrooli owns is a managed deliverable with one ledger, and the studio
