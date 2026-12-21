@@ -11,7 +11,7 @@ import (
 // ResolvePrompt builds an agent-ready prompt for a guidance posture and video
 // production context. Postures, skills and invariants come from quality config
 // so the same directive text drives skills, CLI/API callers and snapshots.
-func (s *Service) ResolvePrompt(ctx context.Context, posture, formatKey, productionID string, skills, deviations []string, ambition string) (map[string]any, error) {
+func (s *Service) ResolvePrompt(ctx context.Context, posture, formatKey, productionID string, skills, deviations []string, ambition, research string) (map[string]any, error) {
 	var production *store.Production
 	if strings.TrimSpace(productionID) != "" {
 		found, err := s.store.GetProduction(ctx, productionID)
@@ -22,6 +22,9 @@ func (s *Service) ResolvePrompt(ctx context.Context, posture, formatKey, product
 			return nil, err
 		}
 		production = &found
+		if research == "" {
+			research = stringFrom(found.Guidance["research"])
+		}
 		if strings.TrimSpace(formatKey) == "" {
 			formatKey = found.FormatKey
 		}
@@ -31,11 +34,7 @@ func (s *Service) ResolvePrompt(ctx context.Context, posture, formatKey, product
 		if strings.TrimSpace(ambition) == "" {
 			ambition = stringFrom(found.Guidance["ambition"])
 		}
-		for _, raw := range listFrom(found.Guidance["skills"]) {
-			if item := stringFrom(raw); item != "" {
-				skills = append(skills, item)
-			}
-		}
+		skills = append(skills, stringsFromAny(found.Guidance["skills"])...)
 		for _, raw := range listFrom(found.Guidance["deviations"]) {
 			switch value := raw.(type) {
 			case string:
@@ -92,38 +91,33 @@ func (s *Service) ResolvePrompt(ctx context.Context, posture, formatKey, product
 		addSkill(skill)
 	}
 
+	if research == "" {
+		research = s.cfg.DefaultResearch
+	}
+	mode, ok := s.cfg.ResearchModes[research]
+	if !ok {
+		return nil, badRequest("unknown research mode, see quality config")
+	}
 	lines := []string{definition.PromptTemplate}
 	if lines[0] == "" {
 		lines[0] = definition.Directive
 	}
-	lines = append(lines, "")
+	lines = append(lines, "", mode.Label+": "+mode.Directive, "")
 	lines = append(lines, "Guidance posture: "+posture+" ("+definition.Label+").")
 	if strings.TrimSpace(ambition) != "" {
 		lines = append(lines, "Ambition: "+strings.TrimSpace(ambition))
 	}
-	contextParts := []string{}
-	if production != nil {
-		contextParts = append(contextParts, "production="+production.ID)
-		if production.Title != "" {
-			contextParts = append(contextParts, "title="+production.Title)
-		}
-		if production.Stage != "" {
-			contextParts = append(contextParts, "stage="+production.Stage)
-		}
-		if production.Campaign != "" {
-			contextParts = append(contextParts, "campaign="+production.Campaign)
-		}
-	}
-	if strings.TrimSpace(formatKey) != "" {
-		contextParts = append(contextParts, "format="+strings.TrimSpace(formatKey))
-	}
-	if len(contextParts) > 0 {
-		lines = append(lines, "Video context: "+strings.Join(contextParts, ", ")+".")
-	}
+	lines = append(assignment(production, formatKey), lines...)
 	if len(selected) > 0 {
-		lines = append(lines, "Selected skills (launchpads and strong starting guidance, not ceilings):")
+		lines = append(lines, "Selected skills (read with prompt-manager skill read NAME and apply the chosen posture):")
 		for _, skill := range selected {
 			lines = append(lines, "- "+skill)
+			if skill == "video-studio-minecraft" || skill == "video-studio-roblox" {
+				lines = append(lines, "Read scenarios/video-studio/skills/"+skill+"/SKILL.md")
+				if _, body, ok := strings.Cut(skillSource(skill), "\n---\n"); ok {
+					lines = append(lines, strings.TrimSpace(body))
+				}
+			}
 		}
 	}
 	if len(s.cfg.Invariants) > 0 {
@@ -139,6 +133,15 @@ func (s *Service) ResolvePrompt(ctx context.Context, posture, formatKey, product
 		}
 	}
 
+	if formatKey != "" {
+		routes, err := s.ShowcasePlan(ctx, formatKey)
+		if err != nil {
+			return nil, err
+		}
+		if len(routes) > 0 {
+			lines = append(lines, formatEvidence(routes[0])...)
+		}
+	}
 	flags := []map[string]any{}
 	if production != nil {
 		found, err := s.UnresolvedFlags(ctx, "production", production.ID)
@@ -157,8 +160,10 @@ func (s *Service) ResolvePrompt(ctx context.Context, posture, formatKey, product
 	lines = append(lines, "")
 	lines = append(lines, "Record every departure from selected guidance, the stronger alternative you chose, and your craft decisions in the production snapshot so the exact version stays honest and reviewable.")
 
+	lines = append(lines, delivery)
 	return map[string]any{
 		"schema_version":  1,
+		"research":        research,
 		"posture":         posture,
 		"label":           definition.Label,
 		"summary":         definition.Summary,

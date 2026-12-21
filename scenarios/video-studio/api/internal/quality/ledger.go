@@ -103,12 +103,48 @@ func (s *Service) BuildGuidance(ctx context.Context, existing, incoming map[stri
 		sort.Strings(names)
 		return "", nil, badRequest("posture must be one of: %s", strings.Join(names, ", "))
 	}
+	research, present := merged["research"]
+	if !present {
+		research = s.cfg.DefaultResearch
+	}
+	key, valid := research.(string)
+	if _, ok := s.cfg.ResearchModes[key]; !valid || !ok {
+		return "", nil, badRequest("unknown research mode, see quality config")
+	}
+	merged["research"] = key
 	merged["posture"] = posture
 	if skills, ok := merged["skills"]; !ok || len(stringsFromAny(skills)) == 0 {
 		merged["skills"] = s.DefaultSkills(ctx, formatKey)
 	}
 	if _, ok := merged["deviations"]; !ok || merged["deviations"] == nil {
 		merged["deviations"] = []any{}
+	}
+	if raw, present := merged["game"]; present {
+		game := strings.ToLower(strings.TrimSpace(stringFrom(raw)))
+		if game != "minecraft" && game != "roblox" {
+			return "", nil, badRequest("game must be minecraft or roblox")
+		}
+		merged["game"] = game
+		kept := []any{}
+		selected := "video-studio-" + game
+		found := false
+		for _, item := range listFrom(merged["skills"]) {
+			id := stringFrom(item)
+			if obj, ok := item.(map[string]any); ok {
+				id = stringFrom(obj["id"])
+			}
+			if id == "video-studio-minecraft" || id == "video-studio-roblox" {
+				if id != selected || found {
+					continue
+				}
+				found = true
+			}
+			kept = append(kept, item)
+		}
+		if !found {
+			kept = append(kept, selected)
+		}
+		merged["skills"] = kept
 	}
 	merged["recorded"] = true
 	if strings.TrimSpace(stringFrom(merged["note"])) == "" {
@@ -1412,6 +1448,7 @@ func (s *Service) Trust(ctx context.Context) (map[string]any, error) {
 		Feature    string
 		indicators bool
 	}{
+		{"models", "model", "models", true},
 		{"formats", "format", "format_key", false},
 		{"approaches", "approach", "approach", false},
 		{"aesthetics", "aesthetic", "aesthetic", false},
@@ -1467,6 +1504,9 @@ func (s *Service) Trust(ctx context.Context) (map[string]any, error) {
 		approved := false
 		for _, raw := range ratings {
 			row := mapFrom(raw)
+			if reviewer := stringFrom(row["reviewer"]); reviewer != "operator" && reviewer != "catalog-import" {
+				continue
+			}
 			rating, ok := floatFrom(row["rating"])
 			if !ok {
 				continue

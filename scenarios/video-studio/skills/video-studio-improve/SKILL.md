@@ -26,9 +26,21 @@ turns those into one number per master and a worklist routed to the owner to cha
 
 ### Focus and scope
 
+Start with `video-studio review-queue --purpose concept --json`. Pick a standalone film and its exact cut, then check the worklist for the same version. A style showcase can improve the route. A comparison, raw capture or opening can answer a question. Neither counts as another film or an advance of its master. Keep revisions under the same concept ID. Supply `--purpose concept`, `--purpose showcase` or `--purpose supporting` when creating a work. Record the responsible producer and generation manifest with each cut, including known models by task in the manifest. Leave unknown attribution explicit.
+
 Change the owner a finding names: a `skill` (the craft-review guidance), the `video-studio` engine and its quality
 resolution loop, or the `process` that composed the film. Do not re-edit a master by hand when the finding is about the
 route that produced it. Improve the film and the route.
+
+Before planning a production revision, run `video-studio quality prompt --production ID` and follow its research setting and creative posture independently. Keep local research offline. When research is disabled, flag gaps in the supplied materials. Save research evidence and decisions in `guidance.references` with the cut. Use library examples to inform the commissioned film.
+
+For library batches and revisions across styles, captions, kits, skills, studies and formats, follow [video-studio-library](../video-studio-library/SKILL.md). For a format-only showcase commission, run `video-studio showcases --count 3 --json`. Follow the batch action on each format. Request review for unscored exercises and revise weak cuts on the same work. Use `video-studio quality prompt --posture adaptive --format KEY` for the next brief. Inspect the cited exact versions before reusing a choice. Record task-to-model credits using `create-version --models` and refresh the quality snapshot with `video-studio quality sync --version-id ID`. Report showcase coverage and concept progress separately.
+
+### Production assets and game films
+
+For an original game story select the Video Studio kit at commission time with `--game minecraft` or `--game roblox` on `video-studio productions create`. Inspect the game skill in the resulting prompt. For a new game route, prove the recording method on one scene and retain the editable world, camera directions and take IDs. A prior example can demonstrate a tool even when the operator rejected the film.
+
+For each film retain the clean picture, timed layer manifest, editable caption cues and separate cover artwork. Label extracted frames as storyboard evidence or cover candidates. Identify each overlay's asset, timing, anchor, style and destination overrides. Verify one crop by tracking a source landmark and a second by checking caption bounds and word timing. Review the downloaded composite with sound, compare it to the preview and check for duplicate burned-in text. Preserve exact source and export digests. Evaluate covers at feed size independently of the film. Test changes to caption style, voice and story separately.
 
 ### Setpoint
 

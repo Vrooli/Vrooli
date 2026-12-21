@@ -316,7 +316,7 @@ func normalizeGuidance(raw any, styleCard map[string]any, cfg *Config) map[strin
 		}
 	}
 	result["deviations"] = deviations
-	for _, key := range []string{"ambition", "note", "references", "prompt_template"} {
+	for _, key := range []string{"ambition", "note", "references", "prompt_template", "research"} {
 		if value, ok := guidance[key]; ok && value != nil {
 			result[key] = value
 		}
@@ -331,6 +331,13 @@ func normalizeGuidance(raw any, styleCard map[string]any, cfg *Config) map[strin
 }
 
 func skillDigest(skillID string) string {
+	if content := skillSource(skillID); content != "" {
+		return hashString(content)[:12]
+	}
+	return ""
+}
+
+func skillSource(skillID string) string {
 	if skillID == "" || strings.ContainsAny(skillID, `/\`) || skillID == "." || skillID == ".." {
 		return ""
 	}
@@ -339,16 +346,13 @@ func skillDigest(skillID string) string {
 		dir := cwd
 		for i := 0; i < 8; i++ {
 			candidates := []string{
+				filepath.Join(dir, "scenarios", "video-studio", "skills", skillID, "SKILL.md"),
 				filepath.Join(dir, "scenarios", "book-studio", "skills", skillID, "SKILL.md"),
 				filepath.Join(dir, "scenarios", "prompt-manager", "store", "skills", "packs", "core", skillID, "SKILL.md"),
-				filepath.Join(dir, "docs"),
 			}
-			for idx, candidate := range candidates {
-				if idx == 2 {
-					break
-				}
+			for _, candidate := range candidates {
 				if data, err := os.ReadFile(candidate); err == nil {
-					return hashString(string(data))[:12]
+					return string(data)
 				}
 			}
 			parent := filepath.Dir(dir)
@@ -1014,6 +1018,14 @@ func (s *Service) BuildSnapshot(ctx context.Context, versionID string) (map[stri
 		"campaign":   stringFrom(work["campaign"]),
 		"scope":      stringFrom(work["scope"]),
 	}
+	for task, model := range version.Models {
+		features["models"] = append(stringsFromAny(features["models"]), task+"="+model)
+	}
+	if len(version.Models) > 0 {
+		models := stringsFromAny(features["models"])
+		sort.Strings(models)
+		features["models"] = models
+	}
 	if production != nil {
 		features["category"] = firstNonEmpty(stringFrom(production.Category), stringFrom(work["category"]))
 		features["lane"] = firstNonEmpty(stringFrom(production.Lane), stringFrom(work["lane"]))
@@ -1104,7 +1116,7 @@ func (s *Service) BuildSnapshot(ctx context.Context, versionID string) (map[stri
 		"version": map[string]any{
 			"id": version.ID, "work_id": version.WorkID, "title": work["title"], "work_title": work["title"],
 			"version_label": version.VersionLabel, "role": version.Role, "kind": version.Kind,
-			"status": version.Status, "origin": version.Origin, "owner": version.Owner,
+			"models": version.Models, "status": version.Status, "origin": version.Origin, "owner": version.Owner,
 			"deliverable_id": version.DeliverableID, "manifest_path": version.ManifestPath,
 			"summary": version.Summary, "scope": work["scope"], "category": work["category"],
 			"lane": work["lane"], "format_key": firstNonEmpty(formatKey, stringFrom(work["format_key"])),

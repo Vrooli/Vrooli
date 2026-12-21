@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -48,6 +49,10 @@ func run(args []string) error {
 		return cmdReview(args[1:])
 	case "review-queue":
 		return cmdReviewQueue(args[1:])
+	case "link-baseline":
+		return cmdLinkBaseline(args[1:])
+	case "showcases":
+		return cmdShowcases(args[1:])
 	case "classify":
 		return cmdClassify(args[1:])
 	case "verify":
@@ -91,7 +96,7 @@ func printHelp() {
 Usage:
   video-studio health
   video-studio stats [--json]
-  video-studio list [--scope project|research|all] [--category X] [--lane X] [--status X]
+  video-studio list [--purpose concept|showcase|supporting|unclassified] [--scope project|research|all] [--category X] [--lane X] [--status X]
                     [--format X] [--tag X] [--query X] [--sort title|rating|recent|duration]
                     [--limit N] [--offset N] [--json]
   video-studio show <work-id> [--json]
@@ -99,8 +104,10 @@ Usage:
   video-studio import-catalog --catalog <path> [--source-root <dir>] [--mode managed|reference]
   video-studio review <version-id> --rating <0-10> [--decision <text>] [--feedback <text>]
                      [--reviewer <name>] [--scale <n>]
-  video-studio review-queue [--status unrated|needs_revision|needs_investigation|rated] [--category X]
+  video-studio review-queue [--purpose X] [--status unrated|needs_revision|needs_investigation|rated] [--category X]
                      [--lane X] [--query X] [--json]
+  video-studio link-baseline <source-version-id> --manifest <video-manifest.json>
+  video-studio showcases [--count N] [--format X] [--json]
   video-studio classify --file seeds/work-classifications.json [--dry-run] [--json]
   video-studio verify <location-id>
   video-studio promote <location-id>
@@ -109,11 +116,12 @@ Usage:
                      [--model-backed --model M --prompt P] [--parameters JSON] [--json]
   video-studio register-location <version-id> --uri <uri> [--media-role picture]
                      [--label X] [--rights X] [--retention X] [--managed] [--no-verify]
-  video-studio create-work --title <title> [--id slug] [--category X] [--lane X]
+  video-studio create-work [--purpose X] --title <title> [--id slug] [--category X] [--lane X]
                      [--summary X] [--format X] [--campaign X] [--tags a,b]
   video-studio create-version <work-id> [--id version-id] [--label X] [--role master]
                      [--status draft] [--uri storage://...|file://...]
-                     [--duration N] [--width W] [--height H] [--fps N]
+                     [--models JSON] [--rights X] [--video-codec X] [--audio-codec X]
+                     [--owner X] [--manifest PATH] [--duration N] [--width W] [--height H] [--fps N]
   video-studio formats list [--json]
   video-studio formats show <key> [--json]
   video-studio formats pick [--seed N] [--category X] [--format X] [--json]
@@ -121,13 +129,13 @@ Usage:
   video-studio registries sync [--dir templates/video]
   video-studio productions list [--campaign X] [--status X] [--lane X] [--stage X] [--query X] [--json]
   video-studio productions show <id> [--json]
-  video-studio productions create --title <title> [--id slug] [--campaign X] [--category X]
+  video-studio productions create --title <title> [--game minecraft|roblox] [--id slug] [--campaign X] [--category X]
                      [--lane X] [--format X] [--ad-format X] [--hook X] [--objective X]
                      [--audience X] [--offer X] [--success-metric X] [--seed N]
-                     [--pins JSON] [--posture strict|adaptive|open] [--guidance file.json]
+                     [--pins JSON] [--posture strict|adaptive|open] [--research first|local|none] [--guidance file.json]
                      [--ambition text] [--json]
   video-studio productions update <id> [--title X] [--status X] [--format X] [--seed N]
-                     [--posture strict|adaptive|open] [--guidance file.json] [--ambition text] ...
+                     [--posture strict|adaptive|open] [--research first|local|none] [--guidance file.json] [--ambition text] ...
   video-studio productions stage <id> <stage> [--artifact file.json] [--status X] [--json]
   video-studio productions pick-format <id> [--seed N] [--format X] [--category X]
                      [--aesthetic X] [--hook X] [--json]
@@ -150,7 +158,7 @@ Usage:
                      [--evidence-grade primary|directional] [--query X] [--json]
   video-studio ad-formats show <id> [--json]
   video-studio quality config [--json]
-  video-studio quality prompt [--posture strict|adaptive|open] [--format X] [--production ID]
+  video-studio quality prompt [--posture strict|adaptive|open] [--research first|local|none] [--format X] [--production ID]
                      [--skills a,b] [--deviations a,b] [--ambition text] [--json]
   video-studio quality snapshots [--scope project|research] [--refresh] [--json]
   video-studio quality snapshot <version-id> [--json]
@@ -189,6 +197,11 @@ func apiBase() (string, error) {
 	}
 	if p := strings.TrimSpace(os.Getenv("API_PORT")); p != "" {
 		return "http://127.0.0.1:" + p, nil
+	}
+	if raw, err := exec.Command("vrooli", "scenario", "port", appName, "API_PORT").Output(); err == nil {
+		if port, err := strconv.ParseUint(strings.TrimSpace(string(raw)), 10, 16); err == nil && port > 0 {
+			return fmt.Sprintf("http://127.0.0.1:%d", port), nil
+		}
 	}
 	return "", errors.New("cannot locate Video Studio API: set VIDEO_STUDIO_API_URL or API_PORT, or pass --api-url")
 }
@@ -258,50 +271,32 @@ func printJSON(v any) {
 
 type workListResponse struct {
 	Items []struct {
-		ID        string   `json:"id"`
-		Title     string   `json:"title"`
-		Category  string   `json:"category"`
-		Lane      string   `json:"lane"`
-		Status    string   `json:"status"`
-		Scope     string   `json:"scope"`
-		FormatKey string   `json:"format_key"`
-		Tags      []string `json:"tags"`
-		Versions  []struct {
-			ID        string  `json:"id"`
-			Role      string  `json:"role"`
-			Status    string  `json:"status"`
-			Duration  float64 `json:"duration_seconds"`
-			Width     int     `json:"width"`
-			Height    int     `json:"height"`
-			SizeBytes int64   `json:"size_bytes"`
-			Sha256    string  `json:"sha256"`
-			Reviews   []struct {
-				Rating   *float64 `json:"rating"`
-				Decision string   `json:"decision"`
-				Feedback string   `json:"feedback"`
-			} `json:"reviews"`
-			Media []struct {
-				Role      string `json:"role"`
-				Locations []struct {
-					ID      string `json:"id"`
-					URI     string `json:"uri"`
-					Managed bool   `json:"managed"`
-				} `json:"locations"`
-			} `json:"media"`
-		} `json:"versions"`
+		ID        string          `json:"id"`
+		Title     string          `json:"title"`
+		Category  string          `json:"category"`
+		Lane      string          `json:"lane"`
+		Status    string          `json:"status"`
+		Scope     string          `json:"scope"`
+		Purpose   string          `json:"purpose"`
+		FormatKey string          `json:"format_key"`
+		Tags      []string        `json:"tags"`
+		Versions  []listedVersion `json:"versions"`
 	} `json:"items"`
 	Total int `json:"total"`
 }
 
-func bestRating(v struct {
-	ID        string  `json:"id"`
-	Role      string  `json:"role"`
-	Status    string  `json:"status"`
-	Duration  float64 `json:"duration_seconds"`
-	Width     int     `json:"width"`
-	Height    int     `json:"height"`
-	SizeBytes int64   `json:"size_bytes"`
-	Sha256    string  `json:"sha256"`
+type listedVersion struct {
+	WorkID    string            `json:"work_id"`
+	Baseline  json.RawMessage   `json:"baseline,omitempty"`
+	Models    map[string]string `json:"models,omitempty"`
+	ID        string            `json:"id"`
+	Role      string            `json:"role"`
+	Status    string            `json:"status"`
+	Duration  float64           `json:"duration_seconds"`
+	Width     int               `json:"width"`
+	Height    int               `json:"height"`
+	SizeBytes int64             `json:"size_bytes"`
+	Sha256    string            `json:"sha256"`
 	Reviews   []struct {
 		Rating   *float64 `json:"rating"`
 		Decision string   `json:"decision"`
@@ -315,7 +310,9 @@ func bestRating(v struct {
 			Managed bool   `json:"managed"`
 		} `json:"locations"`
 	} `json:"media"`
-}) string {
+}
+
+func bestRating(v listedVersion) string {
 	for _, r := range v.Reviews {
 		if r.Rating != nil {
 			return fmt.Sprintf("%.1f/10", *r.Rating)
@@ -403,6 +400,7 @@ func cmdList(args []string) error {
 	fs := newFS("list")
 	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 	scope := fs.String("scope", "project", "project|research|all")
+	purpose := fs.String("purpose", "", "concept|showcase|supporting|unclassified")
 	category := fs.String("category", "", "category filter")
 	lane := fs.String("lane", "", "lane filter")
 	status := fs.String("status", "", "status filter")
@@ -418,6 +416,7 @@ func cmdList(args []string) error {
 	}
 	q := url.Values{}
 	q.Set("scope", *scope)
+	q.Set("purpose", *purpose)
 	q.Set("sort", *sortBy)
 	q.Set("limit", strconv.Itoa(*limit))
 	q.Set("offset", strconv.Itoa(*offset))
@@ -446,7 +445,7 @@ func cmdList(args []string) error {
 			res = fmt.Sprintf("%dx%d", w.Versions[0].Width, w.Versions[0].Height)
 			rating = bestRating(w.Versions[0])
 		}
-		fmt.Printf("%-42s %-9s %-14s %-8s %6.1fs %-10s %-8s %s\n", w.ID, w.Scope, w.Lane, w.Status, dur, res, rating, w.Title)
+		fmt.Printf("%-42s %-9s %-14s %-8s %6.1fs %-10s %-8s %s\n", w.ID, w.Scope+"/"+w.Purpose, w.Lane, w.Status, dur, res, rating, w.Title)
 		if primary != "" {
 			fmt.Printf("  version %s%s\n", primary, locSummary(w.Versions[0].Media))
 		}
@@ -728,6 +727,7 @@ func cmdRegisterLocation(args []string) error {
 
 func cmdCreateWork(args []string) error {
 	fs := newFS("create-work")
+	purpose := fs.String("purpose", "", "concept|showcase|supporting|unclassified")
 	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 	title := fs.String("title", "", "title")
 	id := fs.String("id", "", "work id slug")
@@ -744,7 +744,7 @@ func cmdCreateWork(args []string) error {
 	if *title == "" {
 		return errors.New("--title is required")
 	}
-	body := map[string]any{"title": *title, "id": *id, "category": *category, "lane": *lane, "summary": *summary, "format_key": *format, "campaign": *campaign}
+	body := map[string]any{"purpose": *purpose, "title": *title, "id": *id, "category": *category, "lane": *lane, "summary": *summary, "format_key": *format, "campaign": *campaign}
 	if *tags != "" {
 		parts := strings.Split(*tags, ",")
 		clean := make([]string, 0, len(parts))
@@ -769,6 +769,12 @@ func cmdCreateWork(args []string) error {
 
 func cmdCreateVersion(args []string) error {
 	fs := newFS("create-version")
+	modelJSON := fs.String("models", "", "JSON map from task to model ID")
+	rights := fs.String("rights", "", "rights for this location")
+	audio := fs.String("audio-codec", "", "audio codec when audio is present")
+	video := fs.String("video-codec", "", "video codec")
+	owner := fs.String("owner", "", "responsible producer or agent")
+	manifest := fs.String("manifest", "", "path to generation manifest with model and task provenance")
 	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 	id := fs.String("id", "", "version id")
 	label := fs.String("label", "", "version label")
@@ -786,8 +792,15 @@ func cmdCreateVersion(args []string) error {
 	if fs.NArg() != 1 {
 		return errors.New("usage: video-studio create-version <work-id> [--id version-id] [--uri ...]")
 	}
+	var models map[string]string
+	if *modelJSON != "" {
+		if err := json.Unmarshal([]byte(*modelJSON), &models); err != nil {
+			return err
+		}
+	}
 	body := map[string]any{
-		"id": *id, "version_label": *label, "role": *role, "status": *status, "uri": *uri,
+		"video_codec": *video, "audio_codec": *audio, "rights": *rights, "models": models,
+		"owner": *owner, "manifest_path": *manifest, "id": *id, "version_label": *label, "role": *role, "status": *status, "uri": *uri,
 		"duration_seconds": *duration, "width": *width, "height": *height, "fps": *fps,
 	}
 	var out map[string]any
@@ -1059,6 +1072,7 @@ func cmdProductions(args []string) error {
 		return nil
 	case "create":
 		fs := newFS("productions create")
+		game := fs.String("game", "", "game production skill: minecraft or roblox")
 		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 		id := fs.String("id", "", "production id")
 		title := fs.String("title", "", "title")
@@ -1076,6 +1090,7 @@ func cmdProductions(args []string) error {
 		successMetric := fs.String("success-metric", "", "success metric")
 		seed := fs.Int64("seed", 1, "deterministic seed")
 		pinsRaw := fs.String("pins", "", "pins JSON")
+		research := fs.String("research", "", "research mode: first|local|none")
 		posture := fs.String("posture", "", "guidance posture: strict|adaptive|open")
 		guidancePath := fs.String("guidance", "", "guidance JSON file")
 		ambition := fs.String("ambition", "", "ambition/craft goal recorded in guidance")
@@ -1102,6 +1117,12 @@ func cmdProductions(args []string) error {
 			body["posture"] = *posture
 		}
 		guidance, err := guidanceFromArgs(*guidancePath, *ambition, "")
+		if err == nil && *game != "" {
+			guidance["game"] = *game
+		}
+		if err == nil && *research != "" {
+			guidance["research"] = *research
+		}
 		if err != nil {
 			return err
 		}
@@ -1136,6 +1157,7 @@ func cmdProductions(args []string) error {
 		successMetric := fs.String("success-metric", "", "success metric")
 		status := fs.String("status", "", "status")
 		seed := fs.Int64("seed", 0, "seed")
+		research := fs.String("research", "", "research mode: first|local|none")
 		posture := fs.String("posture", "", "guidance posture: strict|adaptive|open")
 		guidancePath := fs.String("guidance", "", "guidance JSON file")
 		ambition := fs.String("ambition", "", "ambition/craft goal recorded in guidance")
@@ -1163,6 +1185,9 @@ func cmdProductions(args []string) error {
 			body["posture"] = *posture
 		}
 		guidance, err := guidanceFromArgs(*guidancePath, *ambition, "")
+		if err == nil && *research != "" {
+			guidance["research"] = *research
+		}
 		if err != nil {
 			return err
 		}
@@ -1710,6 +1735,7 @@ func guidanceFromArgs(path, ambition, posture string) (map[string]any, error) {
 
 func cmdReviewQueue(args []string) error {
 	fs := newFS("review-queue")
+	purpose := fs.String("purpose", "", "concept|showcase|supporting|unclassified")
 	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 	status := fs.String("status", "", "unrated|needs_revision|needs_investigation|rated|flagged")
 	category := fs.String("category", "", "category filter")
@@ -1721,7 +1747,7 @@ func cmdReviewQueue(args []string) error {
 	}
 	q := url.Values{}
 	for key, value := range map[string]string{
-		"status": *status, "category": *category, "lane": *lane, "q": *query,
+		"purpose": *purpose, "status": *status, "category": *category, "lane": *lane, "q": *query,
 	} {
 		if strings.TrimSpace(value) != "" {
 			q.Set(key, strings.TrimSpace(value))
@@ -1789,7 +1815,7 @@ func cmdClassify(args []string) error {
 	sort.Strings(ids)
 	updated, failed := 0, 0
 	rows := []map[string]any{}
-	allowed := map[string]bool{"format_key": true, "campaign": true, "category": true, "lane": true, "status": true, "summary": true}
+	allowed := map[string]bool{"purpose": true, "format_key": true, "campaign": true, "category": true, "lane": true, "status": true, "summary": true}
 	for _, id := range ids {
 		fields := map[string]any{}
 		for key, value := range doc.Works[id] {
@@ -1854,6 +1880,7 @@ func cmdQuality(args []string) error {
 			printJSON(out)
 			return nil
 		}
+		fmt.Printf("Default research: %v\n", out["default_research"])
 		fmt.Printf("Default posture: %v\n", out["default_posture"])
 		fmt.Printf("Facets: %d · severities: %d · decisions: %d · statuses: %d\n",
 			len(asArray(out["facets"])), len(asArray(out["severities"])), len(asArray(out["decisions"])), len(asArray(out["statuses"])))
@@ -1872,6 +1899,7 @@ func cmdQuality(args []string) error {
 	case "prompt":
 		fs := newFS("quality prompt")
 		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		research := fs.String("research", "", "research mode: first|local|none")
 		posture := fs.String("posture", "", "strict|adaptive|open")
 		format := fs.String("format", "", "format key")
 		production := fs.String("production", "", "production id whose posture, guidance and flags to include")
@@ -1884,7 +1912,7 @@ func cmdQuality(args []string) error {
 		}
 		q := url.Values{}
 		for key, value := range map[string]string{
-			"posture": *posture, "format": *format, "production": *production,
+			"research": *research, "posture": *posture, "format": *format, "production": *production,
 			"skills": *skills, "deviations": *deviations, "ambition": *ambition,
 		} {
 			if strings.TrimSpace(value) != "" {
@@ -2588,4 +2616,70 @@ func loadFormatRecords(dir string) ([]map[string]any, error) {
 		records = append(records, rec)
 	}
 	return records, nil
+}
+
+func cmdShowcases(args []string) error {
+	fs := newFS("showcases")
+	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+	count := fs.Int("count", 3, "batch size")
+	format := fs.String("format", "", "format key")
+	asJSON := fs.Bool("json", false, "include all routes")
+	if err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	var result map[string]any
+	q := url.Values{"count": {strconv.Itoa(*count)}, "format": {*format}}
+	if err := doJSON(http.MethodGet, "/api/v1/quality/showcases?"+q.Encode(), nil, &result); err != nil {
+		return err
+	}
+	if *asJSON {
+		printJSON(result)
+		return nil
+	}
+	batch, _ := result["batch"].([]any)
+	for _, item := range batch {
+		fmt.Println(item.(map[string]any)["prompt"])
+	}
+	return nil
+}
+
+func cmdLinkBaseline(args []string) error {
+	fs := newFS("link-baseline")
+	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+	path := fs.String("manifest", "", "standalone video deliverable manifest")
+	if err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	if *path == "" || fs.NArg() != 1 {
+		return errors.New("provide a source version and --manifest")
+	}
+	abs, err := filepath.Abs(*path)
+	if err != nil {
+		return err
+	}
+	raw, err := os.ReadFile(abs)
+	if err != nil {
+		return err
+	}
+	var manifest struct {
+		ID     string `json:"deliverable_id"`
+		Kind   string `json:"kind"`
+		At     string `json:"at"`
+		Title  string `json:"title"`
+		Note   string `json:"note"`
+		SHA256 string `json:"sha256"`
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		return err
+	}
+	if manifest.Kind != "video" || manifest.ID == "" {
+		return errors.New("expected standalone video manifest with deliverable_id")
+	}
+	var result map[string]any
+	body := map[string]any{"title": manifest.Title, "note": manifest.Note, "at": manifest.At, "sha256": manifest.SHA256, "manifest_path": abs, "version_id": fs.Arg(0)}
+	if err := doJSON(http.MethodPost, "/api/v1/works/"+url.PathEscape(manifest.ID)+"/baselines", body, &result); err != nil {
+		return err
+	}
+	printJSON(result)
+	return nil
 }

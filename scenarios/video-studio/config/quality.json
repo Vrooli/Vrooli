@@ -3,6 +3,21 @@
   "owner": "scenarios/video-studio/config/quality.json",
   "note": "Data-driven vocabulary for video review, production snapshots, propagation and agent guidance posture. The Go API, CLI, UI and skills read these definitions instead of duplicating enums.",
   "default_posture": "adaptive",
+  "default_research": "first",
+  "research_modes": {
+    "first": {
+      "label": "Research first",
+      "directive": "Before storyboarding, investigate the audience, intended use and destination. Study strong comparable videos and verify material claims against primary sources. Use authorized online and local sources, keeping private details local. Record references with timecodes, what changed and any gaps."
+    },
+    "local": {
+      "label": "Local research only",
+      "directive": "Before storyboarding, investigate the audience, destination and comparable cuts using only authorized local materials. Keep research offline. Record local references, timecodes, decisions and gaps."
+    },
+    "none": {
+      "label": "No research",
+      "directive": "Skip new research. Use the supplied brief and materials. Flag unsupported claims and missing inputs."
+    }
+  },
   "facets": [
     {
       "id": "story",

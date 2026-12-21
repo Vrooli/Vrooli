@@ -83,7 +83,7 @@ func (s *Server) pendingVideoReviews(ctx context.Context) (int, error) {
 func (s *Server) reviewQueue(ctx context.Context, q url.Values) ([]map[string]any, map[string]int, int, error) {
 	statusFilter := strings.TrimSpace(q.Get("status"))
 	works, _, err := s.store.ListWorks(ctx, store.ListFilter{
-		Scope: "project", Category: strings.TrimSpace(q.Get("category")),
+		Scope: "project", Purpose: q.Get("purpose"), Category: strings.TrimSpace(q.Get("category")),
 		Lane: strings.TrimSpace(q.Get("lane")), Query: strings.TrimSpace(q.Get("q")),
 		Sort: "recent", Limit: 500,
 	})
@@ -224,7 +224,7 @@ func (s *Server) reviewQueue(ctx context.Context, q url.Values) ([]map[string]an
 			})
 		}
 		item := map[string]any{
-			"work_id": work.ID, "work_title": work.Title, "work_summary": work.Summary,
+			"purpose": work.Purpose, "work_id": work.ID, "work_title": work.Title, "work_summary": work.Summary,
 			"category": work.Category, "lane": work.Lane, "format_key": work.FormatKey,
 			"campaign": work.Campaign, "work_updated_at": work.UpdatedAt,
 			"version_id": version.ID, "version_label": version.VersionLabel, "role": version.Role,

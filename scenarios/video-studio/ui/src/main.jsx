@@ -1,3 +1,5 @@
+import ShowcasePlan, { modelCredits } from "./ShowcasePlan.jsx";
+import PurposeFilter from "./PurposeFilter.jsx";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
@@ -398,12 +400,14 @@ function WorkModal({ workId, onClose, onChanged }) {
                 <dt>Work</dt><dd>{work.id} · {work.scope} · {work.category || "uncategorized"} / {work.lane || "—"}</dd>
                 <dt>Status</dt><dd>{work.status} · format {work.format_key || "—"}</dd>
                 <dt>Version</dt><dd>{version.id} · role {version.role || "—"} · {version.status || "—"} {version.version_label ? `· ${version.version_label}` : ""}</dd>
+                {version.baseline && <><dt>Baseline</dt><dd>{version.baseline.at} · Joint review under {version.work_id}</dd></>}
                 <dt>Duration</dt><dd>{formatDuration(version.duration_seconds)}</dd>
                 <dt>Resolution</dt><dd>{version.width ? `${version.width}×${version.height}` : "—"} · {version.fps ? `${version.fps} fps` : "—"}</dd>
                 <dt>Codec</dt><dd>{version.video_codec || "—"} / {version.audio_codec || (version.has_audio ? "audio" : "silent")}</dd>
                 <dt>Size</dt><dd>{formatBytes(version.size_bytes)}</dd>
                 <dt>SHA-256</dt><dd className="mono">{version.sha256 || "—"}</dd>
                 <dt>Origin</dt><dd>{version.origin || "—"} · deliverable {version.deliverable_id || "—"}</dd>
+                <dt>AI by task</dt><dd>{modelCredits(version.models)}</dd>
                 <dt>Owner path</dt><dd className="mono">{version.owner || "—"}</dd>
                 <dt>Review</dt><dd>{rating ? `${ratingLabel(rating)} (${rating.reviewer})` : "unrated by operator"}</dd>
               </dl>
@@ -450,6 +454,16 @@ function WorkModal({ workId, onClose, onChanged }) {
   );
 }
 
+function ResearchSelect({ config, value, onChange }) {
+  if (!config?.research_modes) return null;
+  const active = value || config.default_research;
+  return (
+    <select aria-label="Research" value={active} title={config.research_modes[active]?.directive} onChange={(e) => onChange(e.target.value)}>
+      {Object.entries(config.research_modes).map(([key, mode]) => <option key={key} value={key}>{mode.label}</option>)}
+    </select>
+  );
+}
+
 function ProductionCreateForm({ onCreated }) {
   const [formats, setFormats] = useState([]);
   const [adFormats, setAdFormats] = useState([]);
@@ -474,9 +488,9 @@ function ProductionCreateForm({ onCreated }) {
     if (!form.title.trim()) { setError("Title is required."); return; }
     setBusy(true);
     try {
-      const { ambition, ...rest } = form;
+      const { ambition, research, ...rest } = form;
       const body = { ...rest, seed: Number(form.seed) || 1 };
-      if (ambition.trim()) body.guidance = { ambition: ambition.trim() };
+      if (ambition.trim() || research) body.guidance = { ambition: ambition.trim(), research };
       await api("/api/v1/productions", { method: "POST", body: JSON.stringify(body) });
       setForm({ title: "", campaign: "", category: "", lane: "", format_key: "", ad_format: "", hook_archetype: "", objective: "", audience: "", offer: "", success_metric: "", seed: 1, posture: "adaptive", ambition: "" });
       onCreated();
@@ -507,7 +521,11 @@ function ProductionCreateForm({ onCreated }) {
         <div className="field"><label>Offer / idea</label><input value={form.offer} onChange={(e) => set("offer", e.target.value)} placeholder="What is promised" /></div>
         <div className="field"><label>Success metric</label><input value={form.success_metric} onChange={(e) => set("success_metric", e.target.value)} placeholder="How we judge outcome" /></div>
         <div className="field">
-          <label>Guidance posture</label>
+          <label>Research</label>
+          <ResearchSelect config={qualityConfig} value={form.research} onChange={(value) => set("research", value)} />
+        </div>
+        <div className="field">
+          <label>Creative freedom</label>
           <select value={form.posture} onChange={(e) => set("posture", e.target.value)}>
             {(postureOptions.length ? postureOptions : [["strict", { label: "Strict recipe" }], ["adaptive", { label: "Adaptive" }], ["open", { label: "Open / surpass" }]]).map(([id, posture]) => (
               <option key={id} value={id}>{posture.label || id}</option>
@@ -534,6 +552,7 @@ function ProductionModal({ productionId, onClose, onChanged }) {
   const [prod, setProd] = useState(null);
   const [pipeline, setPipeline] = useState(null);
   const [qualityConfig, setQualityConfig] = useState(null);
+  const [researchDraft, setResearchDraft] = useState("");
   const [postureDraft, setPostureDraft] = useState("");
   const [ambitionDraft, setAmbitionDraft] = useState("");
   const [artifactText, setArtifactText] = useState("{}");
@@ -555,6 +574,7 @@ function ProductionModal({ productionId, onClose, onChanged }) {
       setPipeline(pipe);
       setQualityConfig(config);
       setSeed(String(p.seed ?? 1));
+      setResearchDraft(p.guidance?.research || "");
       setPostureDraft(p.posture || p.guidance?.posture || "");
       setAmbitionDraft(p.guidance?.ambition || "");
       if (p.stages) {
@@ -660,6 +680,7 @@ function ProductionModal({ productionId, onClose, onChanged }) {
     setBusy(true);
     try {
       const guidance = { ...(prod?.guidance || {}), ambition: ambitionDraft };
+      if (researchDraft) guidance.research = researchDraft;
       await api(`/api/v1/productions/${productionId}`, {
         method: "PATCH", body: JSON.stringify({ posture: postureDraft, guidance }),
       });
@@ -716,7 +737,8 @@ function ProductionModal({ productionId, onClose, onChanged }) {
                   </div>
                 )}
                 <div className="location-actions" style={{ alignItems: "center" }}>
-                  <select value={postureDraft} onChange={(e) => setPostureDraft(e.target.value)} style={{ padding: "4px 6px", fontSize: 12 }}>
+                  <ResearchSelect config={qualityConfig} value={researchDraft} onChange={setResearchDraft} />
+                  <select aria-label="Creative freedom" value={postureDraft} onChange={(e) => setPostureDraft(e.target.value)} style={{ padding: "4px 6px", fontSize: 12 }}>
                     <option value="">—</option>
                     {Object.entries(qualityConfig?.postures || { strict: { label: "Strict recipe" }, adaptive: { label: "Adaptive" }, open: { label: "Open / surpass" } }).filter(([id]) => id !== "unrecorded").map(([id, posture]) => (
                       <option key={id} value={id}>{posture.label || id}</option>
@@ -935,6 +957,7 @@ function FormatsPanel() {
   if (!formats) return <div className="empty">Loading formats…</div>;
   return (
     <>
+      <ShowcasePlan api={api} />
       <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
         Formats are synced from <code>templates/video/formats/*.json</code> through the CLI. Adding a new format is a data change, then <code>video-studio registries sync</code>.
       </p>
@@ -1016,6 +1039,7 @@ function App() {
   const initialTab = initialParams.get("tab") === "quality" ? "review" : (initialParams.get("tab") || "library");
   const [tab, setTab] = useState(initialTab);
   const [scope, setScope] = useState("project");
+  const [purpose, setPurpose] = useState("concept");
   const [category, setCategory] = useState("");
   const [lane, setLane] = useState("");
   const [status, setStatus] = useState("");
@@ -1037,7 +1061,7 @@ function App() {
     setLoading(true);
     setError("");
     try {
-      const params = new URLSearchParams({ scope, sort, limit: "200" });
+      const params = new URLSearchParams({ scope, purpose, sort, limit: "200" });
       if (category) params.set("category", category);
       if (lane) params.set("lane", lane);
       if (status) params.set("status", status);
@@ -1050,7 +1074,7 @@ function App() {
     } finally {
       setLoading(false);
     }
-  }, [scope, category, lane, status, query, sort]);
+  }, [scope, purpose, category, lane, status, query, sort]);
 
   useEffect(() => { loadStats(); }, [loadStats]);
   useEffect(() => {
@@ -1097,8 +1121,12 @@ function App() {
         <>
           <div className="controls">
             <div className="field">
+              <label>Purpose</label>
+              <PurposeFilter value={purpose} onChange={setPurpose} />
+            </div>
+            <div className="field">
               <label>Scope</label>
-              <select value={scope} onChange={(e) => setScope(e.target.value)}>
+              <select value={scope} onChange={(e) => { setScope(e.target.value); setPurpose(""); }}>
                 <option value="project">Project works</option>
                 <option value="research">Research partials</option>
                 <option value="all">All material</option>
@@ -1169,7 +1197,7 @@ function App() {
                       <div className="card-body">
                         <div className="card-title">{work.title}</div>
                         <div className="card-meta">
-                          <span className={`pill ${work.scope === "research" ? "warn" : ""}`}>{work.scope}</span>
+                          <span className={`pill ${work.scope === "research" ? "warn" : ""}`}>{work.purpose} · {work.scope}</span>
                           {work.category && <span className="pill">{work.category}</span>}
                           {work.lane && <span className="pill">{work.lane}</span>}
                         </div>

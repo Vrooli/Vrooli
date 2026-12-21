@@ -44,6 +44,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/health", health.New("video-studio").Handler())
 	mux.HandleFunc("GET /api/v1/stats", s.handleStats)
 	mux.HandleFunc("GET /api/v1/works", s.handleListWorks)
+	mux.HandleFunc("POST /api/v1/works/{id}/baselines", s.handleLinkBaseline)
 	mux.HandleFunc("POST /api/v1/works", s.handleCreateWork)
 	mux.HandleFunc("GET /api/v1/works/{id}", s.handleGetWork)
 	mux.HandleFunc("PATCH /api/v1/works/{id}", s.handleUpdateWork)
@@ -107,6 +108,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/quality/fix-queue", s.handleQualityFixQueue)
 	mux.HandleFunc("GET /api/v1/quality/flags", s.handleListFlags)
 	mux.HandleFunc("PATCH /api/v1/quality/flags/{id}", s.handleUpdateFlag)
+	mux.HandleFunc("PATCH /api/v1/versions/{id}/metadata", s.handleVersionMetadata)
+	mux.HandleFunc("GET /api/v1/quality/showcases", s.handleShowcases)
 	mux.HandleFunc("GET /api/v1/quality/trust", s.handleQualityTrust)
 	return withCORS(mux)
 }
@@ -160,7 +163,7 @@ func (s *Server) handleListWorks(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Sscanf(v, "%d", &offset)
 	}
 	filter := store.ListFilter{
-		Scope:     q.Get("scope"),
+		Scope: q.Get("scope"), Purpose: q.Get("purpose"),
 		Category:  q.Get("category"),
 		Lane:      q.Get("lane"),
 		Status:    q.Get("status"),
@@ -208,6 +211,15 @@ func slugify(s string) string {
 	return out
 }
 
+func validPurpose(w http.ResponseWriter, value any) bool {
+	switch value {
+	case "concept", "showcase", "supporting", "unclassified":
+		return true
+	}
+	writeError(w, http.StatusBadRequest, "invalid_purpose", "purpose must be concept, showcase, supporting or unclassified")
+	return false
+}
+
 func (s *Server) handleCreateWork(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ID        string   `json:"id"`
@@ -219,6 +231,7 @@ func (s *Server) handleCreateWork(w http.ResponseWriter, r *http.Request) {
 		Campaign  string   `json:"campaign"`
 		Status    string   `json:"status"`
 		Scope     string   `json:"scope"`
+		Purpose   string   `json:"purpose"`
 		Tags      []string `json:"tags"`
 		Version   *struct {
 			ID       string `json:"id"`
@@ -244,12 +257,15 @@ func (s *Server) handleCreateWork(w http.ResponseWriter, r *http.Request) {
 	if body.Status == "" {
 		body.Status = "active"
 	}
+	if body.Purpose != "" && !validPurpose(w, body.Purpose) {
+		return
+	}
 	if body.Scope == "" {
 		body.Scope = "project"
 	}
 	if err := s.store.UpsertWork(r.Context(), store.Work{
 		ID: id, Title: body.Title, Summary: body.Summary, Category: body.Category, Lane: body.Lane,
-		FormatKey: body.FormatKey, Campaign: body.Campaign, Status: body.Status, Scope: body.Scope, Tags: body.Tags,
+		FormatKey: body.FormatKey, Campaign: body.Campaign, Status: body.Status, Scope: body.Scope, Purpose: body.Purpose, Tags: body.Tags,
 	}); err != nil {
 		writeError(w, http.StatusInternalServerError, "create_failed", err.Error())
 		return
@@ -310,8 +326,11 @@ func (s *Server) handleUpdateWork(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
 		return
 	}
+	if v, ok := body["purpose"]; ok && !validPurpose(w, v) {
+		return
+	}
 	fields := map[string]string{}
-	for _, k := range []string{"title", "summary", "category", "lane", "format_key", "campaign", "status", "scope"} {
+	for _, k := range []string{"title", "summary", "category", "lane", "format_key", "campaign", "status", "scope", "purpose"} {
 		if v, ok := body[k]; ok {
 			if sv, ok := v.(string); ok {
 				fields[k] = sv
@@ -355,30 +374,38 @@ func (s *Server) handleCreateVersion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		ID              string  `json:"id"`
-		VersionLabel    string  `json:"version_label"`
-		Role            string  `json:"role"`
-		Kind            string  `json:"kind"`
-		Status          string  `json:"status"`
-		Origin          string  `json:"origin"`
-		Owner           string  `json:"owner"`
-		DeliverableID   string  `json:"deliverable_id"`
-		ManifestPath    string  `json:"manifest_path"`
-		Summary         string  `json:"summary"`
-		DurationSeconds float64 `json:"duration_seconds"`
-		Width           int     `json:"width"`
-		Height          int     `json:"height"`
-		FPS             float64 `json:"fps"`
-		VideoCodec      string  `json:"video_codec"`
-		AudioCodec      string  `json:"audio_codec"`
-		HasAudio        bool    `json:"has_audio"`
-		SizeBytes       int64   `json:"size_bytes"`
-		Sha256          string  `json:"sha256"`
-		URI             string  `json:"uri"`
+		ID              string            `json:"id"`
+		Models          map[string]string `json:"models"`
+		Rights          string            `json:"rights"`
+		VersionLabel    string            `json:"version_label"`
+		Role            string            `json:"role"`
+		Kind            string            `json:"kind"`
+		Status          string            `json:"status"`
+		Origin          string            `json:"origin"`
+		Owner           string            `json:"owner"`
+		DeliverableID   string            `json:"deliverable_id"`
+		ManifestPath    string            `json:"manifest_path"`
+		Summary         string            `json:"summary"`
+		DurationSeconds float64           `json:"duration_seconds"`
+		Width           int               `json:"width"`
+		Height          int               `json:"height"`
+		FPS             float64           `json:"fps"`
+		VideoCodec      string            `json:"video_codec"`
+		AudioCodec      string            `json:"audio_codec"`
+		HasAudio        bool              `json:"has_audio"`
+		SizeBytes       int64             `json:"size_bytes"`
+		Sha256          string            `json:"sha256"`
+		URI             string            `json:"uri"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
 		return
+	}
+	if body.Rights == "" {
+		body.Rights = "own-work"
+	}
+	if body.AudioCodec != "" {
+		body.HasAudio = true
 	}
 	versionID := body.ID
 	if versionID == "" {
@@ -393,7 +420,7 @@ func (s *Server) handleCreateVersion(w http.ResponseWriter, r *http.Request) {
 		status = "draft"
 	}
 	if err := s.store.UpsertVersion(r.Context(), store.Version{
-		ID: versionID, WorkID: workID, VersionLabel: body.VersionLabel, Role: role, Kind: body.Kind,
+		Models: body.Models, ID: versionID, WorkID: workID, VersionLabel: body.VersionLabel, Role: role, Kind: body.Kind,
 		Status: status, Origin: body.Origin, Owner: body.Owner, DeliverableID: body.DeliverableID,
 		ManifestPath: body.ManifestPath, Summary: body.Summary, DurationSeconds: body.DurationSeconds,
 		Width: body.Width, Height: body.Height, FPS: body.FPS, VideoCodec: body.VideoCodec,
@@ -412,7 +439,7 @@ func (s *Server) handleCreateVersion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.URI != "" {
-		if loc, err := s.registerLocationForVersion(r.Context(), versionID, "picture", body.URI, "registered", "own-work", "durable", nil, true); err != nil {
+		if loc, err := s.registerLocationForVersion(r.Context(), versionID, "picture", body.URI, "registered", body.Rights, "durable", nil, true); err != nil {
 			writeError(w, http.StatusBadRequest, "register_failed", err.Error())
 			return
 		} else {
@@ -1091,4 +1118,21 @@ func (s *Server) handleAddCollectionItem(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"collection_id": r.PathValue("id"), "work_id": body.WorkID})
+}
+
+func (s *Server) handleLinkBaseline(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		store.Baseline
+		Title string `json:"title"`
+		Note  string `json:"note"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, 400, "invalid_json", err.Error())
+		return
+	}
+	if err := s.store.LinkBaseline(r.Context(), r.PathValue("id"), body.Title, body.Note, body.Baseline); err != nil {
+		writeError(w, 400, "invalid_baseline", err.Error())
+		return
+	}
+	writeJSON(w, 200, body)
 }

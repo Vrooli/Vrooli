@@ -87,6 +87,7 @@ func (s *Store) Init(ctx context.Context) error {
 			updated_at TEXT NOT NULL
 		);`,
 		`CREATE INDEX IF NOT EXISTS idx_versions_work ON versions(work_id);`,
+		`CREATE TABLE IF NOT EXISTS concept_baselines (concept_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE, version_id TEXT PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE, sha256 TEXT NOT NULL, manifest_path TEXT NOT NULL, delivered_at TEXT NOT NULL);`,
 		`CREATE TABLE IF NOT EXISTS media (
 			id TEXT PRIMARY KEY,
 			version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
@@ -243,10 +244,28 @@ func (s *Store) Init(ctx context.Context) error {
 			return fmt.Errorf("init schema: %w", err)
 		}
 	}
+	var exists int
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info('works') WHERE name='purpose'").Scan(&exists); err != nil {
+		return err
+	}
+	if exists == 0 {
+		if _, err := s.db.ExecContext(ctx, "ALTER TABLE works ADD COLUMN purpose TEXT NOT NULL DEFAULT 'unclassified' CHECK (purpose IN ('concept','showcase','supporting','unclassified'))"); err != nil {
+			return fmt.Errorf("add work purpose: %w", err)
+		}
+	}
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info('versions') WHERE name='models_json'").Scan(&exists); err != nil {
+		return err
+	}
+	if exists == 0 {
+		if _, err := s.db.ExecContext(ctx, "ALTER TABLE versions ADD COLUMN models_json TEXT NOT NULL DEFAULT '{}'"); err != nil {
+			return fmt.Errorf("add model attribution: %w", err)
+		}
+	}
 	return s.initProductions(ctx)
 }
 
 type Work struct {
+	Purpose   string    `json:"purpose"`
 	ID        string    `json:"id"`
 	Title     string    `json:"title"`
 	Summary   string    `json:"summary"`
@@ -264,32 +283,34 @@ type Work struct {
 }
 
 type Version struct {
-	ID              string   `json:"id"`
-	WorkID          string   `json:"work_id"`
-	VersionLabel    string   `json:"version_label"`
-	Role            string   `json:"role"`
-	Kind            string   `json:"kind"`
-	Status          string   `json:"status"`
-	Origin          string   `json:"origin"`
-	Owner           string   `json:"owner"`
-	DeliverableID   string   `json:"deliverable_id"`
-	ManifestPath    string   `json:"manifest_path"`
-	Summary         string   `json:"summary"`
-	DurationSeconds float64  `json:"duration_seconds"`
-	Width           int      `json:"width"`
-	Height          int      `json:"height"`
-	FPS             float64  `json:"fps"`
-	VideoCodec      string   `json:"video_codec"`
-	AudioCodec      string   `json:"audio_codec"`
-	HasAudio        bool     `json:"has_audio"`
-	SizeBytes       int64    `json:"size_bytes"`
-	Sha256          string   `json:"sha256"`
-	Mtime           string   `json:"mtime"`
-	Aliases         []string `json:"aliases,omitempty"`
-	CreatedAt       string   `json:"created_at"`
-	UpdatedAt       string   `json:"updated_at"`
-	Reviews         []Review `json:"reviews,omitempty"`
-	Media           []Media  `json:"media,omitempty"`
+	Baseline        *Baseline         `json:"baseline,omitempty"`
+	Models          map[string]string `json:"models,omitempty"`
+	ID              string            `json:"id"`
+	WorkID          string            `json:"work_id"`
+	VersionLabel    string            `json:"version_label"`
+	Role            string            `json:"role"`
+	Kind            string            `json:"kind"`
+	Status          string            `json:"status"`
+	Origin          string            `json:"origin"`
+	Owner           string            `json:"owner"`
+	DeliverableID   string            `json:"deliverable_id"`
+	ManifestPath    string            `json:"manifest_path"`
+	Summary         string            `json:"summary"`
+	DurationSeconds float64           `json:"duration_seconds"`
+	Width           int               `json:"width"`
+	Height          int               `json:"height"`
+	FPS             float64           `json:"fps"`
+	VideoCodec      string            `json:"video_codec"`
+	AudioCodec      string            `json:"audio_codec"`
+	HasAudio        bool              `json:"has_audio"`
+	SizeBytes       int64             `json:"size_bytes"`
+	Sha256          string            `json:"sha256"`
+	Mtime           string            `json:"mtime"`
+	Aliases         []string          `json:"aliases,omitempty"`
+	CreatedAt       string            `json:"created_at"`
+	UpdatedAt       string            `json:"updated_at"`
+	Reviews         []Review          `json:"reviews,omitempty"`
+	Media           []Media           `json:"media,omitempty"`
 }
 
 type Media struct {
@@ -369,6 +390,7 @@ type Collection struct {
 }
 
 type ListFilter struct {
+	Purpose   string
 	Scope     string
 	Category  string
 	Lane      string
@@ -421,6 +443,12 @@ func boolInt(v bool) int {
 }
 
 func (s *Store) UpsertWork(ctx context.Context, w Work) error {
+	return s.UpsertWorkWithDefault(ctx, w, "unclassified")
+}
+
+// UpsertWorkWithDefault uses the importer's purpose only on first registration.
+// Explicit editorial choices survive subsequent imports.
+func (s *Store) UpsertWorkWithDefault(ctx context.Context, w Work, initialPurpose string) error {
 	if w.ID == "" {
 		return errors.New("work id is required")
 	}
@@ -436,10 +464,11 @@ func (s *Store) UpsertWork(ctx context.Context, w Work) error {
 	}
 	w.UpdatedAt = ts
 	_, err := s.db.ExecContext(ctx, `INSERT INTO works
-		(id,title,summary,category,lane,format_key,campaign,status,scope,created_at,updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?)
+		(id,title,summary,category,lane,format_key,campaign,status,scope,created_at,updated_at,purpose)
+ VALUES (?,?,?,?,?,?,?,?,?,?,?,COALESCE(NULLIF(?,''),?))
 		ON CONFLICT(id) DO UPDATE SET
-			title=CASE WHEN excluded.title<>'' THEN excluded.title ELSE works.title END,
+			purpose=CASE WHEN ?='' THEN works.purpose ELSE excluded.purpose END,
+ title=CASE WHEN excluded.title<>'' THEN excluded.title ELSE works.title END,
 			summary=CASE WHEN excluded.summary<>'' THEN excluded.summary ELSE works.summary END,
 			category=CASE WHEN excluded.category<>'' THEN excluded.category ELSE works.category END,
 			lane=CASE WHEN excluded.lane<>'' THEN excluded.lane ELSE works.lane END,
@@ -448,7 +477,7 @@ func (s *Store) UpsertWork(ctx context.Context, w Work) error {
 			status=CASE WHEN excluded.status<>'' THEN excluded.status ELSE works.status END,
 			scope=CASE WHEN excluded.scope<>'' THEN excluded.scope ELSE works.scope END,
 			updated_at=excluded.updated_at`,
-		w.ID, w.Title, w.Summary, w.Category, w.Lane, w.FormatKey, w.Campaign, w.Status, w.Scope, w.CreatedAt, w.UpdatedAt)
+		w.ID, w.Title, w.Summary, w.Category, w.Lane, w.FormatKey, w.Campaign, w.Status, w.Scope, w.CreatedAt, w.UpdatedAt, w.Purpose, initialPurpose, w.Purpose)
 	if err != nil {
 		return fmt.Errorf("upsert work: %w", err)
 	}
@@ -489,6 +518,7 @@ func (s *Store) UpsertVersion(ctx context.Context, v Version) error {
 	if v.ID == "" {
 		return errors.New("version id is required")
 	}
+	models, _ := json.Marshal(v.Models)
 	aliases, _ := json.Marshal(v.Aliases)
 	if v.CreatedAt == "" {
 		v.CreatedAt = now()
@@ -496,10 +526,11 @@ func (s *Store) UpsertVersion(ctx context.Context, v Version) error {
 	v.UpdatedAt = now()
 	_, err := s.db.ExecContext(ctx, `INSERT INTO versions
 		(id,work_id,version_label,role,kind,status,origin,owner,deliverable_id,manifest_path,summary,
-		 duration_seconds,width,height,fps,video_codec,audio_codec,has_audio,size_bytes,sha256,mtime,aliases_json,created_at,updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		 duration_seconds,width,height,fps,video_codec,audio_codec,has_audio,size_bytes,sha256,mtime,aliases_json,created_at,updated_at,models_json)
+ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET
-			work_id=excluded.work_id, version_label=excluded.version_label, role=excluded.role,
+			models_json=CASE WHEN excluded.models_json='null' THEN versions.models_json ELSE excluded.models_json END,
+ work_id=excluded.work_id, version_label=excluded.version_label, role=excluded.role,
 			kind=excluded.kind, status=excluded.status, origin=excluded.origin, owner=excluded.owner,
 			deliverable_id=excluded.deliverable_id, manifest_path=excluded.manifest_path, summary=excluded.summary,
 			duration_seconds=excluded.duration_seconds, width=excluded.width, height=excluded.height, fps=excluded.fps,
@@ -508,7 +539,7 @@ func (s *Store) UpsertVersion(ctx context.Context, v Version) error {
 			aliases_json=excluded.aliases_json, updated_at=excluded.updated_at`,
 		v.ID, v.WorkID, v.VersionLabel, v.Role, v.Kind, v.Status, v.Origin, v.Owner, v.DeliverableID, v.ManifestPath, v.Summary,
 		v.DurationSeconds, v.Width, v.Height, v.FPS, v.VideoCodec, v.AudioCodec, boolInt(v.HasAudio), v.SizeBytes, v.Sha256, v.Mtime,
-		string(aliases), v.CreatedAt, v.UpdatedAt)
+		string(aliases), v.CreatedAt, v.UpdatedAt, string(models))
 	if err != nil {
 		return fmt.Errorf("upsert version: %w", err)
 	}
@@ -714,20 +745,21 @@ func (s *Store) GetVersion(ctx context.Context, id string) (Version, error) {
 }
 
 const versionSelect = `SELECT id,work_id,version_label,role,kind,status,origin,owner,deliverable_id,manifest_path,summary,
-	duration_seconds,width,height,fps,video_codec,audio_codec,has_audio,size_bytes,sha256,mtime,aliases_json,created_at,updated_at FROM versions`
+	duration_seconds,width,height,fps,video_codec,audio_codec,has_audio,size_bytes,sha256,mtime,aliases_json,created_at,updated_at,models_json FROM versions`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanVersion(sc scanner) (Version, error) {
 	var v Version
 	var hasAudio int
-	var aliases string
+	var aliases, models string
 	err := sc.Scan(&v.ID, &v.WorkID, &v.VersionLabel, &v.Role, &v.Kind, &v.Status, &v.Origin, &v.Owner, &v.DeliverableID,
 		&v.ManifestPath, &v.Summary, &v.DurationSeconds, &v.Width, &v.Height, &v.FPS, &v.VideoCodec, &v.AudioCodec,
-		&hasAudio, &v.SizeBytes, &v.Sha256, &v.Mtime, &aliases, &v.CreatedAt, &v.UpdatedAt)
+		&hasAudio, &v.SizeBytes, &v.Sha256, &v.Mtime, &aliases, &v.CreatedAt, &v.UpdatedAt, &models)
 	if err != nil {
 		return v, err
 	}
+	_ = json.Unmarshal([]byte(models), &v.Models)
 	v.HasAudio = hasAudio != 0
 	_ = json.Unmarshal([]byte(aliases), &v.Aliases)
 	return v, nil
@@ -843,6 +875,10 @@ func (s *Store) ListWorks(ctx context.Context, f ListFilter) ([]Work, int, error
 	}
 	var where []string
 	var args []any
+	if f.Purpose != "" {
+		where = append(where, "w.purpose = ?")
+		args = append(args, f.Purpose)
+	}
 	if f.Scope != "all" {
 		where = append(where, "w.scope = ?")
 		args = append(args, f.Scope)
@@ -920,8 +956,8 @@ func (s *Store) ListWorks(ctx context.Context, f ListFilter) ([]Work, int, error
 
 func (s *Store) GetWork(ctx context.Context, id string) (Work, error) {
 	var w Work
-	row := s.db.QueryRowContext(ctx, `SELECT id,title,summary,category,lane,format_key,campaign,status,scope,created_at,updated_at FROM works WHERE id = ?`, id)
-	err := row.Scan(&w.ID, &w.Title, &w.Summary, &w.Category, &w.Lane, &w.FormatKey, &w.Campaign, &w.Status, &w.Scope, &w.CreatedAt, &w.UpdatedAt)
+	row := s.db.QueryRowContext(ctx, `SELECT id,title,summary,category,lane,format_key,campaign,status,scope,purpose,created_at,updated_at FROM works WHERE id = ?`, id)
+	err := row.Scan(&w.ID, &w.Title, &w.Summary, &w.Category, &w.Lane, &w.FormatKey, &w.Campaign, &w.Status, &w.Scope, &w.Purpose, &w.CreatedAt, &w.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Work{}, ErrNotFound
 	}
@@ -965,6 +1001,11 @@ func (s *Store) GetWork(ctx context.Context, id string) (Work, error) {
 			return Work{}, err
 		}
 	}
+	if w.Purpose == "concept" {
+		if err := s.appendBaselines(ctx, &w); err != nil {
+			return Work{}, err
+		}
+	}
 	w.WorkCount = len(w.Versions)
 	return w, nil
 }
@@ -973,7 +1014,7 @@ func (s *Store) UpdateWork(ctx context.Context, id string, fields map[string]str
 	if _, err := s.GetWork(ctx, id); err != nil {
 		return Work{}, err
 	}
-	allowed := map[string]bool{"title": true, "summary": true, "category": true, "lane": true, "format_key": true, "campaign": true, "status": true, "scope": true}
+	allowed := map[string]bool{"title": true, "summary": true, "category": true, "lane": true, "format_key": true, "campaign": true, "status": true, "scope": true, "purpose": true}
 	var sets []string
 	var args []any
 	for k, v := range fields {
@@ -984,8 +1025,12 @@ func (s *Store) UpdateWork(ctx context.Context, id string, fields map[string]str
 		args = append(args, v)
 	}
 	if len(sets) > 0 {
-		sets = append(sets, "updated_at = ?")
-		args = append(args, now(), id)
+		// Refiling the library is not production activity.
+		if len(sets) != 1 || fields["purpose"] == "" {
+			sets = append(sets, "updated_at = ?")
+			args = append(args, now())
+		}
+		args = append(args, id)
 		if _, err := s.db.ExecContext(ctx, `UPDATE works SET `+strings.Join(sets, ", ")+` WHERE id = ?`, args...); err != nil {
 			return Work{}, fmt.Errorf("update work: %w", err)
 		}

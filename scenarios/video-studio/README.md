@@ -26,6 +26,27 @@ It exists because generated videos should not live in one physical folder under 
 - **Three interfaces** — REST API plus range-capable media reference surface, a Go CLI, and a React operator UI with a single professional **Review desk** (thumbnail queue, exact-version strip, stage, animated filmstrip timeline, keyboard-first markup/range/frame tools, unified feedback thread + minimal composer with optional verdict/ratings and automatic/manual attachment thumbnails, and a visual **Inputs** tab explaining brief/direction/skills/look/story/assets/checks with raw data behind a disclosure), library filters, location verify/promote, production pipeline, kits and formats. The legacy separate Quality & review tab is retired; quality ledger/fix queue/trust remain API/CLI.
 - **Storage Manager alignment** — uses `api-core/storage` and declares its runtime data surface in `.vrooli/service.json`; no video binaries are committed to the source tree.
 
+## Choosing the next film
+
+Library and Review open on film concepts. Scope tracks where material belongs. Purpose tracks why it exists. API and CLI callers can omit purpose to inspect every kind of work.
+
+- Use `video-studio list --purpose concept --json` for standalone film ideas, including those without a cut. Use `video-studio review-queue --purpose concept --json` for reviewable cuts. Keep revisions on the same work.
+- Use `--purpose showcase` for style or portfolio exercises and `--purpose supporting` for raw captures, probes, comparisons and secondary cuts. Review these through the same exact-version desk. A high score can inform format selection without adding a film to the slate.
+- Set purpose on `create-work`. Omitted purpose preserves prior curation on reimport. New research folders imported from partial clips start as supporting. Other new work without a purpose starts unclassified. Use `classify --file seeds/work-purposes.json --dry-run` to inspect historical editorial choices. Applying a file overwrites the named fields, so use only the rows you intend to refile.
+- Use `create-version --owner <producer> --manifest <path>` to retain a generation record with task, tools, known model IDs and source artifacts per cut. A producer identity alone does not establish which model did each task.
+
+### Recover a full film from a joint review
+
+Run `video-studio link-baseline <review-set-version-id> --manifest <standalone-video-manifest.json>` after verifying the original export. The manifest's deliverable ID identifies the concept and its SHA-256 must match the registered supporting version. The operation can seed a missing concept at the historical delivery date. Replays preserve existing briefs and edits. A baseline appears after the concept's own cuts using the same version ID, media, and source work ID. Imported set reviews stay on the original set. New individual reviews follow the exact version.
+
+## Plan showcase coverage
+
+Open Formats or run `video-studio showcases --count 3 --json`. The batch is a read-only plan across active formats. It prioritizes the fewest rated cuts, then the fewest examples. The full response includes the IDs, style keys when recorded, models by task, review evidence and next brief for each route. Use `video-studio showcases --format code-drawn-film` to inspect one route.
+
+Review exercises in Review → Style showcases. The planner uses the most recent numeric operator or catalog-import verdict per exact version. A zero is a score. An unscored cut remains unrated. The route can be verified with a publishable score of at least 9.5/10 and no open high or blocker finding on the format or its showcase cuts. Each example retains its own verdict. Use `video-studio quality prompt --posture adaptive --format code-drawn-film` to include the current evidence when briefing the next production.
+
+Record known model IDs with `create-version --models '{"edit":"model-id"}'`. Provide measured `--video-codec`, `--audio-codec` and the actual location `--rights`. Correct recorded metadata with `PATCH /api/v1/versions/{id}/metadata` using `models`, `video_codec` or `audio_codec`. Run `video-studio quality sync --version-id ID` after corrections to refresh the broader snapshot-based quality ledger. Its models dimension groups task and model together.
+
 ## Quick Start
 
 ```bash

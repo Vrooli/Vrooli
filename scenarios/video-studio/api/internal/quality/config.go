@@ -27,6 +27,11 @@ type RootCauseClass struct {
 	Owner string `json:"owner,omitempty"`
 }
 
+type ResearchMode struct {
+	Label     string `json:"label"`
+	Directive string `json:"directive"`
+}
+
 type Posture struct {
 	Label                 string `json:"label"`
 	Summary               string `json:"summary"`
@@ -66,32 +71,34 @@ type GuidanceDefaults struct {
 }
 
 type Config struct {
-	SchemaVersion    int                `json:"schema_version"`
-	Owner            string             `json:"owner"`
-	Note             string             `json:"note,omitempty"`
-	DefaultPosture   string             `json:"default_posture"`
-	Facets           []Facet            `json:"facets"`
-	FindingKinds     []Option           `json:"finding_kinds"`
-	Severities       []Option           `json:"severities"`
-	Decisions        []Option           `json:"decisions"`
-	Statuses         []Option           `json:"statuses"`
-	FlagStatuses     []Option           `json:"flag_statuses"`
-	RootCauseClasses []RootCauseClass   `json:"root_cause_classes"`
-	Postures         map[string]Posture `json:"postures"`
-	GuidanceDefaults GuidanceDefaults   `json:"guidance_defaults"`
-	Invariants       []string           `json:"invariants"`
-	TrustStates      []Option           `json:"trust_states"`
-	Propagation      PropagationConfig  `json:"propagation"`
-	AutoFlag         AutoFlagConfig     `json:"auto_flag"`
-	raw              map[string]any     `json:"-"`
-	FacetIDs         map[string]bool    `json:"-"`
-	FindingKindIDs   map[string]bool    `json:"-"`
-	SeverityIDs      map[string]bool    `json:"-"`
-	DecisionIDs      map[string]bool    `json:"-"`
-	StatusIDs        map[string]bool    `json:"-"`
-	FlagStatusIDs    map[string]bool    `json:"-"`
-	RootCauseIDs     map[string]bool    `json:"-"`
-	TrustStateIDs    map[string]bool    `json:"-"`
+	SchemaVersion    int                     `json:"schema_version"`
+	Owner            string                  `json:"owner"`
+	Note             string                  `json:"note,omitempty"`
+	DefaultResearch  string                  `json:"default_research"`
+	ResearchModes    map[string]ResearchMode `json:"research_modes"`
+	DefaultPosture   string                  `json:"default_posture"`
+	Facets           []Facet                 `json:"facets"`
+	FindingKinds     []Option                `json:"finding_kinds"`
+	Severities       []Option                `json:"severities"`
+	Decisions        []Option                `json:"decisions"`
+	Statuses         []Option                `json:"statuses"`
+	FlagStatuses     []Option                `json:"flag_statuses"`
+	RootCauseClasses []RootCauseClass        `json:"root_cause_classes"`
+	Postures         map[string]Posture      `json:"postures"`
+	GuidanceDefaults GuidanceDefaults        `json:"guidance_defaults"`
+	Invariants       []string                `json:"invariants"`
+	TrustStates      []Option                `json:"trust_states"`
+	Propagation      PropagationConfig       `json:"propagation"`
+	AutoFlag         AutoFlagConfig          `json:"auto_flag"`
+	raw              map[string]any          `json:"-"`
+	FacetIDs         map[string]bool         `json:"-"`
+	FindingKindIDs   map[string]bool         `json:"-"`
+	SeverityIDs      map[string]bool         `json:"-"`
+	DecisionIDs      map[string]bool         `json:"-"`
+	StatusIDs        map[string]bool         `json:"-"`
+	FlagStatusIDs    map[string]bool         `json:"-"`
+	RootCauseIDs     map[string]bool         `json:"-"`
+	TrustStateIDs    map[string]bool         `json:"-"`
 }
 
 func (c *Config) UnmarshalJSON(data []byte) error {
@@ -185,6 +192,14 @@ func Load(path string) (*Config, error) {
 func (c *Config) Validate() error {
 	if c.SchemaVersion != 1 {
 		return fmt.Errorf("schema_version must be 1")
+	}
+	if _, ok := c.ResearchModes[c.DefaultResearch]; !ok {
+		return fmt.Errorf("default_research %q is not defined in research_modes", c.DefaultResearch)
+	}
+	for key, mode := range c.ResearchModes {
+		if strings.TrimSpace(key) == "" || strings.TrimSpace(mode.Label) == "" || strings.TrimSpace(mode.Directive) == "" {
+			return fmt.Errorf("invalid research mode %q", key)
+		}
 	}
 	if len(c.Postures) == 0 {
 		return fmt.Errorf("postures must not be empty")

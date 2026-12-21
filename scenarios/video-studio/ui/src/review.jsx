@@ -1,3 +1,5 @@
+import { modelCredits } from "./ShowcasePlan.jsx";
+import PurposeFilter from "./PurposeFilter.jsx";
 import React, {
   forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 } from "react";
@@ -297,7 +299,7 @@ function VersionStrip({ work, activeVersionId, onSelect, fallbackThumb }) {
   const versions = work?.versions || [];
   if (!versions.length) return null;
   const sorted = [...versions].sort((a, b) => {
-    const rank = (v) => (v.status === "deliverable" ? 0 : 1) + (v.role === "master" || v.role === "film" ? 0 : 2);
+    const rank = (v) => v.baseline ? 4 : (v.status === "deliverable" ? 0 : 1) + (v.role === "master" || v.role === "film" ? 0 : 2);
     return rank(a) - rank(b) || String(b.created_at || "").localeCompare(String(a.created_at || ""));
   });
   return (
@@ -311,7 +313,7 @@ function VersionStrip({ work, activeVersionId, onSelect, fallbackThumb }) {
             <span className="vt-image">
               {thumb ? <img src={`/api/v1/locations/${thumb}/content`} alt="" loading="lazy" /> : <span className="vt-placeholder">{formatDuration(version.duration_seconds)}</span>}
             </span>
-            <span className="vt-label">{shortId(version.id, 18)}</span>
+            <span className="vt-label">{version.baseline ? version.version_label : shortId(version.id, 18)}</span>
             <span className="vt-sub">{review?.rating !== null && review?.rating !== undefined ? `${review.rating}/10` : (version.status || "—")}</span>
           </button>
         );
@@ -1134,6 +1136,7 @@ function InputsPanel({ snapshot, production, detailVersion, evidence, loading })
         <div>
           <h2>What went into this version</h2>
           <p>The brief, direction, skills and look behind this exact file.</p>
+          <p>{modelCredits(detailVersion?.models || snapshot.version?.models)}</p>
         </div>
       </div>
       <div className="run-meta">
@@ -1242,6 +1245,7 @@ function InputsPanel({ snapshot, production, detailVersion, evidence, loading })
 export default function ReviewRoomPanel({ reloadSignal = 0 }) {
   const [config, setConfig] = useState(null);
   const [queue, setQueue] = useState(null);
+  const [purpose, setPurpose] = useState("concept");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
   const [activeWorkId, setActiveWorkId] = useState("");
@@ -1270,7 +1274,7 @@ export default function ReviewRoomPanel({ reloadSignal = 0 }) {
   const loadQueue = useCallback(async () => {
     setError("");
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ purpose });
       if (status) params.set("status", status);
       if (query.trim()) params.set("q", query.trim());
       const data = await api(`/api/v1/review/queue${params.toString() ? `?${params.toString()}` : ""}`);
@@ -1279,7 +1283,7 @@ export default function ReviewRoomPanel({ reloadSignal = 0 }) {
         previous && (data.items || []).some((item) => item.work_id === previous) ? previous : (data.items?.[0]?.work_id || "")
       ));
     } catch (err) { setError(err.message); }
-  }, [status, query]);
+  }, [status, query, purpose]);
 
   useEffect(() => {
     const timer = setTimeout(loadQueue, query ? 180 : 0);
@@ -1592,6 +1596,7 @@ export default function ReviewRoomPanel({ reloadSignal = 0 }) {
           <h2>Review</h2>
         </div>
         <div className="review-topline-right">
+          <PurposeFilter value={purpose} onChange={setPurpose} />
           <div className="filter-chips">
             {filters.map(([value, label, count]) => (
               <button type="button" key={value || "all"} className={`filter-chip ${status === value ? "selected" : ""}`} onClick={() => setStatus(value)}>
@@ -1620,7 +1625,7 @@ export default function ReviewRoomPanel({ reloadSignal = 0 }) {
                 </span>
                 <span className="queue-copy">
                   <span className="queue-title">{item.work_title}</span>
-                  <span className="queue-meta">{item.format_key || item.category || "—"} · {formatDuration(item.duration_seconds)}</span>
+                  <span className="queue-meta">{item.purpose} · {item.format_key || item.category || "—"} · {formatDuration(item.duration_seconds)}</span>
                   <span className="queue-pills">
                     <span className={`pill ${stateClass(item.review_state)}`}>{item.review_state.replace(/_/g, " ")}</span>
                     {item.latest_rating !== null && item.latest_rating !== undefined && <span className="pill rating">{item.latest_rating}/10</span>}
@@ -1652,12 +1657,13 @@ export default function ReviewRoomPanel({ reloadSignal = 0 }) {
                     </div>
                   </div>
                   <div className="work-head-actions">
-                    <a className="btn small secondary" href={activeItem.content_url} target="_blank" rel="noreferrer">Open</a>
-                    <a className="btn small secondary" href={`${activeItem.content_url}?download=1`}>Download</a>
+                    <a className="btn small secondary" href={contentUrl} target="_blank" rel="noreferrer">Open</a>
+                    <a className="btn small secondary" href={`${contentUrl}?download=1`}>Download</a>
                   </div>
                 </header>
 
                 <VersionStrip work={work} activeVersionId={activeVersion?.id || activeItem.version_id} onSelect={setActiveVersionId} fallbackThumb={activeItem.thumbnail_location_id} />
+                {activeVersion?.baseline && <div className="work-facts">Historical baseline · {activeVersion.baseline.at} · Joint feedback stays with {activeVersion.work_id}</div>}
 
                 <div className="review-workspace">
                   <section className="preview-pane">

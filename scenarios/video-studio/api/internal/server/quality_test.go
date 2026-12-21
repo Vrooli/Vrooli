@@ -607,10 +607,20 @@ func TestQualityPromptResolvesPostureSkillsAndReviewEvidence(t *testing.T) {
 	production := createQualityProduction(t, env, map[string]any{
 		"id": "prompt-film", "posture": "open", "pins": map[string]any{"aesthetic": "japanese-swiss"},
 		"guidance": map[string]any{
+			"research":   "local",
 			"ambition":   "Exceed the best real launch film in this format",
 			"deviations": []any{map[string]any{"note": "used a custom paper ground", "why": "stronger contrast"}},
 		},
 	})
+	for query, want := range map[string]string{"": "Research first", "production=" + production.ID: "Local research only", "production=" + production.ID + "&research=none": "Skip new research"} {
+		resp, raw := env.req(t, http.MethodGet, "/api/v1/quality/prompt?"+query, nil, nil)
+		if resp.StatusCode != 200 || !strings.Contains(mapString(decode[map[string]any](t, raw), "prompt"), want) {
+			t.Fatalf("%q expected %q, got %s", query, want, raw)
+		}
+	}
+	if res, _ := env.req(t, http.MethodGet, "/api/v1/quality/prompt?research=invalid", nil, nil); res.StatusCode != 422 {
+		t.Fatalf("invalid research status %d", res.StatusCode)
+	}
 	version := createQualityVersion(t, env, production.ID, "prompt-film-v1", "review", 30, "prompt-sha-1")
 	// Build a second production that shares the anchor style and is under
 	// review so auto-flagging creates a production-target flag visible in its prompt.
@@ -890,5 +900,20 @@ func TestQualityFixQueueAndResolveFindingClosesTheLoop(t *testing.T) {
 	}
 	if strings.Join(toStrings(verified["linked_versions"]), ",") == "" || !strings.Contains(strings.Join(toStrings(verified["linked_versions"]), ","), v2.ID) {
 		t.Fatalf("verified finding did not link fix version: %+v", verified["linked_versions"])
+	}
+}
+
+func TestGameCommission(t *testing.T) {
+	env := newTestEnv(t)
+	syncQualityRegistries(t, env)
+	for game, tool := range map[string]string{"minecraft": "board_rehearsal.py", "roblox": "CinematicTake.luau"} {
+		p := createQualityProduction(t, env, map[string]any{"id": game, "summary": "A flood on market day", "guidance": map[string]any{"game": game}})
+		resp, raw := env.req(t, http.MethodGet, "/api/v1/quality/prompt?production="+p.ID, nil, nil)
+		prompt := mapString(decode[map[string]any](t, raw), "prompt")
+		for _, want := range []string{"A flood on market day", "video-studio-" + game + "/SKILL.md", tool, "video-production"} {
+			if resp.StatusCode != 200 || !strings.Contains(prompt, want) {
+				t.Fatalf("missing %s in %s", want, prompt)
+			}
+		}
 	}
 }

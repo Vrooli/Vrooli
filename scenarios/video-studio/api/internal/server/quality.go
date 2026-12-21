@@ -70,7 +70,7 @@ func (s *Server) handleQualityPrompt(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	result, err := s.quality.ResolvePrompt(r.Context(), q.Get("posture"), q.Get("format"),
-		q.Get("production"), skills, deviations, q.Get("ambition"))
+		q.Get("production"), skills, deviations, q.Get("ambition"), q.Get("research"))
 	if err != nil {
 		writeQualityError(w, err)
 		return

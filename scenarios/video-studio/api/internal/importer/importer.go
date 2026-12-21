@@ -443,10 +443,10 @@ func (im *Importer) importPartial(ctx context.Context, p *CatalogPartial, _ Opti
 	if title == "" || title == "." || title == "/" {
 		title = "Research partials"
 	}
-	if err := im.store.UpsertWork(ctx, store.Work{
+	if err := im.store.UpsertWorkWithDefault(ctx, store.Work{
 		ID: workID, Title: title, Summary: p.Summary, Category: "research",
 		Lane: p.Lane, Status: "research", Scope: "research",
-	}); err != nil {
+	}, "supporting"); err != nil {
 		return err
 	}
 	sum.PartialWorks++

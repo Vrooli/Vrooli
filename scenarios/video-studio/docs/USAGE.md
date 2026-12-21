@@ -184,10 +184,12 @@ video-studio productions update <production-id> --posture adaptive \
 
 `strict` follows the selected recipe closely; `adaptive` (default for new productions) starts from it and replaces steps when evidence shows something better; `open` treats skills, formats and style cards as reference material while keeping the hard invariants in `config/quality.json` (rights, truth/claims, disclosure, technical floors, exact-version evidence and operator review authority). Deliberate departures belong in `guidance.deviations` with the stronger alternative and why. The production modal in the UI shows the active directive, skills, deviations and ambition and lets you change posture before the next revision. Historical productions without recorded guidance appear as `unrecorded` with unknowns in their snapshots.
 
-Resolve the ready-to-use agent prompt for a production or explicit context:
+Research is independent of creative freedom. New productions default to research first. Use `--research first|local|none` on `productions create` or `productions update` to save the choice in `guidance.research`. The same flag on `quality prompt` previews a one-time override. Without a saved choice the prompt uses `default_research` from `config/quality.json`. Historical snapshots retain unknowns. This setting directs the agent. It does not run searches or attest to completed research. Save sources, timecodes and decisions under `guidance.references` before capturing the version.
+
+Resolve the agent prompt for a production or explicit context.
 
 ```bash
-video-studio quality prompt --posture open --format ui-launch-film
+video-studio quality prompt --research local --posture open --format ui-launch-film
 video-studio quality prompt --production <production-id> --json
 ```
 
@@ -297,3 +299,15 @@ Adapters live in `templates/video/adapters/*.json` (validated by `python3 tools/
 ## Storage
 
 The scenario's runtime data lives outside the repo at the canonical storage data directory. On a default desktop profile this is `~/.vrooli/data/vrooli/video-studio/`. SQLite metadata and managed media share that root; the declaration lives in `.vrooli/service.json`.
+
+### Commission a game film
+
+Choose `minecraft` or `roblox` in the production brief. For example, from the repository checkout run
+
+```bash
+video-studio productions create --id river-crossing --title 'Can the flock cross before dark?' \
+  --summary 'Show how a single missing bridge tile changes the route in a portrait short.' --game minecraft
+video-studio quality prompt --production river-crossing
+```
+
+The API equivalent sets `guidance.game` on `POST /api/v1/productions`. Give the resulting prompt to the production agent. It includes the brief, review guidance and the scenario skill from [Minecraft](../skills/video-studio-minecraft/SKILL.md) or [Roblox](../skills/video-studio-roblox/SKILL.md) when the API can read the checkout. Otherwise it points to the file for the agent to open. Creating a brief does not start capture or publish anything.
