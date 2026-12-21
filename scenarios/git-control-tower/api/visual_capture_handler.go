@@ -65,8 +65,8 @@ func (s *Server) handleVisualCapture(w http.ResponseWriter, r *http.Request) {
 	}
 	defer hctx.Cancel()
 
-	if !s.capabilities.IsAvailable(hctx.Ctx, "browser-automation-studio") {
-		hctx.Resp.ServiceUnavailable("browser-automation-studio is not available")
+	if !s.capabilities.IsAvailable(hctx.Ctx, "device-control") {
+		hctx.Resp.ServiceUnavailable("device-control is not available")
 		return
 	}
 

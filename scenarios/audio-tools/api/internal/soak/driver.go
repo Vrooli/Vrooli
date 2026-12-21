@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"audio-tools/internal/conformance"
 	"audio-tools/internal/stt/session"
 
+	"github.com/vrooli/api-core/discovery"
 	corestorage "github.com/vrooli/api-core/storage"
 )
 
@@ -82,7 +84,25 @@ func WithBrowserOwnerCredentials(ctx context.Context, identityToken, grantReceip
 	})
 }
 
-// WithManagedBrowserOwner records the server-selected BAS endpoint for a
+// BrowserOwnerOrigin selects a trusted origin before any run bearer is sent.
+// Both lab entry points use the same owner, independent of caller input.
+func BrowserOwnerOrigin(ctx context.Context) (string, error) {
+	raw := strings.TrimSpace(os.Getenv("DEVICE_CONTROL_API_BASE_URL"))
+	if raw == "" {
+		var err error
+		raw, err = discovery.ResolveScenarioURLDefaultNoCLI(ctx, "device-control")
+		if err != nil {
+			return "", errors.New("Device Control browser service is unavailable")
+		}
+	}
+	origin, err := discovery.ParseHTTPOrigin(raw)
+	if err != nil || (origin.Scheme == "http" && origin.Hostname() != "localhost" && !net.ParseIP(origin.Hostname()).IsLoopback()) {
+		return "", errors.New("Device Control requires a loopback or HTTPS origin")
+	}
+	return origin.String(), nil
+}
+
+// WithManagedBrowserOwner records the server-selected Device Control endpoint for a
 // managed soak. Neither URL nor permission profile is accepted from caller JSON.
 func WithManagedBrowserOwner(ctx context.Context, brokerURL string) context.Context {
 	credentials, _ := ctx.Value(browserOwnerCredentialsKey{}).(browserOwnerCredentials)
@@ -148,7 +168,7 @@ type sessionStart struct {
 	AudioDeviceEvidence *AudioDeviceEvidence `json:"audio_device_evidence,omitempty"`
 }
 
-// AudioDeviceEvidence is the metadata returned by BAS when a realtime soak
+// AudioDeviceEvidence is the metadata returned by Device Control when a realtime soak
 // opts into its PipeWire host-device path. It intentionally contains no audio
 // bytes or transcript data.
 type AudioDeviceEvidence struct {
@@ -240,7 +260,7 @@ func RunWithEvidence(ctx context.Context, opt Options, ledgers *session.Registry
 	}
 	owner, ok := browserOwnerCredentialsFromContext(ctx)
 	if !ok {
-		err := errors.New("browser soak requires request-scoped Agent Manager and Test Genie receipts plus the server-selected BAS owner")
+		err := errors.New("browser soak requires request-scoped Agent Manager and Test Genie receipts plus the server-selected Device Control owner")
 		return Result{Run: failedRun(opt, err)}, err
 	}
 	opt.Surface = normalizeSurface(opt.Surface)
@@ -250,7 +270,7 @@ func RunWithEvidence(ctx context.Context, opt Options, ledgers *session.Registry
 	if opt.FeedMS <= 0 {
 		opt.FeedMS = defaultFeedMS
 	}
-	// BAS loops the supplied WAV when a realtime turn outlives one fixture.
+	// Device Control loops the supplied WAV when a realtime turn outlives one fixture.
 	// Keep the operator-facing reference as one fixture cycle, but retain its
 	// sample count privately so the quality oracle can grade the actual amount
 	// of audio captured rather than comparing repeated speech to one phrase.
@@ -321,7 +341,7 @@ func requestTimeout(opt Options) time.Duration {
 	// Long-form browser runs need enough time for the final browser action,
 	// diagnostic collection, lease teardown, and receipt persistence. Five
 	// minutes was insufficient at the sixty-minute qualification boundary and
-	// caused BAS to return a context deadline before the run could be scored.
+	// caused Device Control to return a context deadline before the run could be scored.
 	withHeadroom := capture + 10*time.Minute
 	if withHeadroom > base {
 		return withHeadroom

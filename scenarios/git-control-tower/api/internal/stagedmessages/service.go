@@ -28,8 +28,11 @@ const (
 	operation            = "staged-message"
 	MaxOperatorNoteBytes = 4000
 	MaxSelectedContexts  = 20
-	MaxDraftInputBytes   = 16 << 20
-	MaxCollectionBytes   = 16 << 20
+	// Manifest/storage bounds scale with MaxManifestFiles so a valid large
+	// subject is not rejected on bytes alone. They remain independent of the
+	// much smaller model-context prompt bound.
+	MaxDraftInputBytes = 128 << 20
+	MaxCollectionBytes = 128 << 20
 )
 
 var (

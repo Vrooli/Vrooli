@@ -109,16 +109,16 @@ describe("SettingsModal", () => {
             message: "ready",
           },
           {
-            id: "browser-automation-studio",
-            name: "Browser Automation Studio",
+            id: "device-control",
+            name: "Device Control",
             description: "Browser automation",
             uses: [{id: "visual-capture", name: "Visual capture", description: "Capture and compare browser screenshots", group: "quality"}],
-            operatorCommand: "vrooli scenario start browser-automation-studio",
+            operatorCommand: "vrooli scenario start device-control",
             dependencyKind: "scenario",
-            dependencySlug: "browser-automation-studio",
+            dependencySlug: "device-control",
             features: ["smoke"],
             status: "unavailable",
-            message: "smoke won't work until Browser Automation Studio is running.",
+            message: "smoke won't work until Device Control is running.",
           },
         ],
         timestamp: "2026-05-01T00:00:00Z",
@@ -148,7 +148,7 @@ describe("SettingsModal", () => {
     // Apps are named for what they do, and the one that is off is called out with its consequence.
     expect(screen.getByText("Tests")).toBeInTheDocument();
     expect(screen.getByText("Visual capture is off")).toBeInTheDocument();
-    expect(screen.getByText("smoke won't work until Browser Automation Studio is running.")).toBeInTheDocument();
+    expect(screen.getByText("smoke won't work until Device Control is running.")).toBeInTheDocument();
     // Git Control Tower cannot start other apps, so no fix button is offered.
     expect(screen.queryByRole("button", { name: /^start/i })).not.toBeInTheDocument();
     expect(await screen.findByText("github.com")).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe("SettingsModal", () => {
 
     // An off app's detail view shows the command that starts it.
     fireEvent.click(screen.getByRole("button", { name: /^Visual capture/ }));
-    expect(await screen.findByText("vrooli scenario start browser-automation-studio")).toBeInTheDocument();
+    expect(await screen.findByText("vrooli scenario start device-control")).toBeInTheDocument();
   });
 
   it("reports a failed integrations check without hiding repository accounts", async () => {

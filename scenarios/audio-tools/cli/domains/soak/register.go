@@ -28,7 +28,7 @@ func Register(core *cliapp.ScenarioApp, getenv func(string) string, getwd func()
 		NeedsAPI:    true,
 		Subcommands: []cliapp.Command{{
 			Name:        "run",
-			Description: "Run the owner-authorized Audio Tools task through the BAS session broker and emit one conformance.Run document",
+			Description: "Run the owner-authorized Audio Tools task through the Device Control session broker and emit one conformance.Run document",
 			NeedsAPI:    true,
 			Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
 				{Name: "lane", Description: "accelerated or realtime"},

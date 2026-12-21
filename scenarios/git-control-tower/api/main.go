@@ -197,14 +197,14 @@ func projectedCapabilities() []CapabilityDef {
 }
 
 var capabilityFeatures = map[string][]string{
-	"ai-gateway":                {"Tool-free Release Desk generation"},
-	"program-runtime":           {"Governed Release Desk text workflows"},
-	"workspace-sandbox":         {"Approved changes panel", "Commit preview filtering"},
-	"browser-automation-studio": {"Visual capture", "Screenshot history", "Periodic snapshots"},
-	"test-genie":                {"Test execution", "Test history", "Phase-based testing"},
-	"tidiness-manager":          {"Code quality score", "Lint/type issues", "File metrics", "Light scanning"},
-	"agent-manager":             {"Agent runs", "Multi-turn conversations", "Change approval"},
-	"scenario-auditor":          {"Standards checks", "Rule violations", "Automated fixes", "Multi-source rules"},
+	"ai-gateway":        {"Tool-free Release Desk generation"},
+	"program-runtime":   {"Governed Release Desk text workflows"},
+	"workspace-sandbox": {"Approved changes panel", "Commit preview filtering"},
+	"device-control":    {"Visual capture", "Screenshot history", "Periodic snapshots"},
+	"test-genie":        {"Test execution", "Test history", "Phase-based testing"},
+	"tidiness-manager":  {"Code quality score", "Lint/type issues", "File metrics", "Light scanning"},
+	"agent-manager":     {"Agent runs", "Multi-turn conversations", "Change approval"},
+	"scenario-auditor":  {"Standards checks", "Rule violations", "Automated fixes", "Multi-source rules"},
 }
 
 func initDatabase() (*database.RoutedDB, AuditLogger, error) {
@@ -251,7 +251,7 @@ func initDatabase() (*database.RoutedDB, AuditLogger, error) {
 func newStatusCheckers() map[string]StatusChecker {
 	slugs := []string{
 		"workspace-sandbox",
-		"browser-automation-studio",
+		"device-control",
 		"test-genie",
 		"tidiness-manager",
 		"agent-manager",

@@ -204,11 +204,11 @@ poll, rerun, or weaken it merely because it is slow.
 
 ### Shared browser admission
 
-The long-form soak requests a fresh BAS session, so BAS sessions belonging to
-other workflows are not blockers: BAS provides isolated execution contexts and
+The long-form soak requests a fresh Device Control session, so Device Control sessions belonging to
+other workflows are not blockers: Device Control provides isolated execution contexts and
 the soak preflight must admit the run whenever the driver is ready and has spare
 capacity. Do not wait for, release, or force-close a foreign session merely to
 obtain a zero-session count. A true capacity exhaustion or driver-unready result
 is a retryable operational condition; diagnose it and continue after capacity is
-available. A stale orphan may be repaired only through BAS's owner-controlled
+available. A stale orphan may be repaired only through Device Control's owner-controlled
 recovery path, with liveness and ownership evidence recorded first.

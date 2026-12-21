@@ -999,7 +999,7 @@ the governed dependency flow or mint a local service credential. See
   `GOWORK=off go test -race -count=1 ./internal/duplex` passes after this change.
 - Test Genie comprehensive run `20261120-230712-5da63d84` completed `FAIL`.
   Unit, API, proto, and performance phases passed. Soak/workflow failures lacked
-  a verified lease, BAS grant, or authenticated account; monetization and
+  a verified lease, Device Control grant, or authenticated account; monetization and
   provider conformance still have declared gaps; security also reported the
   fixed context issue and separate SSRF findings. This is broader environment
   and integration evidence, not a passing release gate.
@@ -2179,8 +2179,8 @@ controls, and the shared Test Genie failures.
   cannot cross bundle scope. Focused owner tests pass. A complete checkout,
   provider-calculated proration upgrade, cancellation, and payment-recovery
   journey still lacks an owner-supported upgrade test seam.
-- The five-cycle BAS case is linked to ATD-P0-006, but its selected-case run
-  still stops before browser execution because BAS requires an authenticated
+- The five-cycle Device Control case is linked to ATD-P0-006, but its selected-case run
+  still stops before browser execution because Device Control requires an authenticated
   account. Static Workflow Health also exposes an unresolved `error` specimen
   in the current VoiceInputButton experience contract. No cycle or native
   microphone qualification is claimed.

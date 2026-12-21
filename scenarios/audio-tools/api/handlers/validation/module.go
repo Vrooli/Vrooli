@@ -177,7 +177,7 @@ func (h *handler) failedResponse(scenario string, collector *metrics.Collector, 
 		Title:       "Long-form dictation soak did not qualify",
 		Message:     cause.Error(),
 		Location:    "audio-tools validation provider",
-		Remediation: "Run the registered soak phase with a verified Test Genie lease and BAS session grant, then inspect the persisted conformance artifact before promoting the provider cell.",
+		Remediation: "Run the registered soak phase with a verified Test Genie lease and Device Control session grant, then inspect the persisted conformance artifact before promoting the provider cell.",
 		FixClass:    "manual",
 	})
 	if err != nil {
@@ -212,7 +212,7 @@ func (h *handler) managedExecutionContext(ctx context.Context, headers http.Head
 			missing = append(missing, "exactly one Agent Manager identity token")
 		}
 		if !hasGrant {
-			missing = append(missing, "exactly one BAS browser grant receipt")
+			missing = append(missing, "exactly one Device Control browser grant receipt")
 		}
 		if !hasLease {
 			missing = append(missing, "exactly one Test Genie lease receipt")
@@ -226,12 +226,9 @@ func (h *handler) managedExecutionContext(ctx context.Context, headers http.Head
 	if err := h.deps.VerifyDemandLease(ctx, testGenieURL, lease); err != nil {
 		return ctx, errors.New("Test Genie did not verify an active Audio Tools lease")
 	}
-	brokerURL := firstNonEmpty(os.Getenv("BROWSER_AUTOMATION_STUDIO_API_URL"), os.Getenv("BAS_API_URL"))
-	if brokerURL == "" {
-		return ctx, errors.New("BAS Agent Access endpoint is not configured")
-	}
-	if !strings.HasSuffix(strings.TrimRight(brokerURL, "/"), "/api/v1") {
-		brokerURL = strings.TrimRight(brokerURL, "/") + "/api/v1"
+	brokerURL, err := soak.BrowserOwnerOrigin(ctx)
+	if err != nil {
+		return ctx, err
 	}
 	fixture, err := soak.FixedDictationFixture(os.Getenv("VROOLI_ROOT"))
 	if err != nil {
@@ -260,7 +257,7 @@ func (h *handler) options(ctx context.Context) (soak.Options, error) {
 	}
 	uiURL := firstNonEmpty(os.Getenv("SOAK_UI_URL"), os.Getenv("AUDIO_TOOLS_UI_URL"), os.Getenv("UI_BASE_URL"))
 	if uiURL == "" {
-		return soak.Options{}, errors.New("SOAK_UI_URL/AUDIO_TOOLS_UI_URL is required for the BAS browser task")
+		return soak.Options{}, errors.New("SOAK_UI_URL/AUDIO_TOOLS_UI_URL is required for the Device Control browser task")
 	}
 	if _, err := os.Stat(fixture); err != nil {
 		return soak.Options{}, fmt.Errorf("soak fixture %q: %w", fixture, err)

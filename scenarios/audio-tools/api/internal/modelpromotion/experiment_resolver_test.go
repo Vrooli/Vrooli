@@ -275,7 +275,7 @@ func persistLatencyReceipt(t *testing.T, ctx context.Context, repo experiment.Re
 	machine := latencyMachineJSON(t, model, attempts, claimPass)
 	evidence, err := repo.CreateQualificationEvidence(ctx, experiment.QualificationEvidence{
 		EngineID: model.EngineIDs[0], ModelID: model.ID, Strategy: "passthrough", PolicyProfile: "dictation",
-		Kind: "browser_product_path", Passed: claimPass, ArtifactRef: "bas:run-123", MachineJSON: machine,
+		Kind: "browser_product_path", Passed: claimPass, ArtifactRef: "device-control:run-123", MachineJSON: machine,
 	})
 	require.NoError(t, err)
 	return evidence

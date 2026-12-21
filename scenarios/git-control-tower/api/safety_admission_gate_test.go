@@ -303,7 +303,7 @@ func approvedTestProcess(sourcePath, function string, executable ast.Expr) bool 
 		"api/precommit_hook_test.go":                    {"TestGeneratedHookRunsFromActiveWorktree": "/bin/sh"},
 		"api/git_index_lock_retry_test.go":              {"dummyCmd": "true"},
 		"api/integrations_journey_test.go":              {"TestJ14_SecondAppAdoptsIt": "python3"},
-		"api/push_recovery_http_test.go":                {"exerciseRecoveryBrowser": "browser-automation-studio"},
+		"api/push_recovery_http_test.go":                {"exerciseRecoveryBrowser": "device-control"},
 		"api/repo_status_browser_consumer_test.go":      {"TestRepoStatusBrowserConsumerTraversesRetriesAndShowsError": "python3"},
 		"api/repo_status_browser_consumer_test.go#vite": {"startStatusBrowserVite": "viteBin"},
 	}

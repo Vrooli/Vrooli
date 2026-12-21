@@ -29,7 +29,10 @@ const (
 	maxFileBytes  = 128 << 10
 	maxTotalBytes = 4 << 20
 	// Manifest identity is independent of the bounded explanatory detail sample.
-	MaxManifestFiles = 4096
+	// The operator requested review/commit of selections larger than the former
+	// 4,096-entry bound; storage/identity bounds are raised with it so a valid
+	// subject never fails on file count alone.
+	MaxManifestFiles = 32768
 	maxDetailFiles   = 64
 	maxPatchBytes    = 96 << 10
 )

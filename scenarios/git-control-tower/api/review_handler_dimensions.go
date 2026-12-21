@@ -91,7 +91,7 @@ func (s *Server) fetchStandardsDimension(ctx context.Context, scenarioName strin
 
 // fetchVisualDimension queries local storage for visual capture snapshots.
 func (s *Server) fetchVisualDimension(ctx context.Context, repoID int64, scenarioName string, detailCount int) (*VisualDimension, bool) {
-	available := s.capabilities.IsAvailable(ctx, "browser-automation-studio")
+	available := s.capabilities.IsAvailable(ctx, "device-control")
 	if !available {
 		return nil, false
 	}

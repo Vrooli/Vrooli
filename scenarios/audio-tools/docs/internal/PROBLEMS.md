@@ -772,7 +772,7 @@ the operator speaker filter is off, and native streaming emits visible partial
 text, but paced realtime first-partial latency remains 1.28–1.57 s p95 across
 three-turn cohorts, outside the approved 1 s band. A direct paced API probe with
 the same canonical fixture is roughly 0.73–0.83 s, so the remaining product
-variance is in browser/BAS pacing, resource admission/decoding, or the model's
+variance is in browser pacing, resource admission/decoding, or the model's
 documented 0.5 s delayed-stream window—not microphone permission or
 AudioWorklet startup.
 
@@ -791,7 +791,7 @@ available.
 
 ### 2026-09-16 — Realtime qualification playback must be synchronized per turn
 
-The D1 browser soak uses a real host-visible PipeWire source. BAS previously
+The D1 browser soak uses a real host-visible PipeWire source. Device Control previously
 started its looping WAV player during session construction, before navigation
 and the recording click. This allowed short fixtures to begin mid-utterance and
 made repeated turns observe different loop phases. A first repair added a
@@ -805,16 +805,16 @@ accounting. It still failed the approved latency p95 (1.17 s) and Kyutai WER
 (0.30–0.40), so no acceptance receipt was promoted. The delay and restart are
 qualification synchronization aids, not a relaxation of the D1 protocol.
 
-**Refs:** `scenarios/browser-automation-studio/playwright-driver/src/session/audio/device-evidence.ts`,
-`scenarios/browser-automation-studio/playwright-driver/src/routes/session-audio.ts`,
+**Refs:** `scenarios/device-control/playwright-driver/src/session/audio/device-evidence.ts`,
+`scenarios/device-control/playwright-driver/src/routes/session-audio.ts`,
 `api/internal/soak/driver.go`.
 
-**Owner:** `execute/audio-tools-portable-voice-development` with BAS driver support.
+**Owner:** `execute/audio-tools-portable-voice-development` with Device Control driver support.
 
 ### 2026-09-16 — Reduced host-device loopback buffering; latency band still misses
 
-The BAS host-device qualification loopback used a fixed 100 ms PipeWire
-latency. The setting was reduced to 20 ms in the authorized BAS device-evidence
+The Device Control host-device qualification loopback used a fixed 100 ms PipeWire
+latency. The setting was reduced to 20 ms in the authorized Device Control device-evidence
 owner and the driver was rebuilt and restarted. A fresh synchronized three-turn
 Kyutai cell (`browser-soak-1789553515207349738`) passed provider identity,
 capture, interim visibility, accounting, retention, memory, and wire-rate
@@ -828,10 +828,10 @@ latency because the configured speaker policy rejected the fixture and the
 browser correctly recovered through Whisper. The 20 ms change is retained as
 an infrastructure improvement, not as acceptance evidence.
 
-**Refs:** `scenarios/browser-automation-studio/playwright-driver/src/session/audio/device-evidence.ts`,
+**Refs:** `scenarios/device-control/playwright-driver/src/session/audio/device-evidence.ts`,
 `browser-soak-1789553515207349738`.
 
-**Owner:** `execute/audio-tools-portable-voice-development` with BAS driver support.
+**Owner:** `execute/audio-tools-portable-voice-development` with Device Control driver support.
 
 ### 2026-09-16 — Quality receipt producer omitted the evaluated safety gate
 
@@ -1132,12 +1132,12 @@ Use this shape so entries are scannable. Append newest at the bottom.
 ```
 
 ## Entries
-### 2026-08-18 — BAS host-device verification raced client navigation (resolved)
+### 2026-08-18 — Device Control host-device verification raced client navigation (resolved)
 
 **Symptom:** A host-device qualification could fail during session startup with
 `page.evaluate: Execution context was destroyed, most likely because of a navigation`.
 
-**Root cause:** BAS navigates the target page during startup, and device
+**Root cause:** Device Control navigates the target page during startup, and device
 enumeration ran immediately after `domcontentloaded` without allowing that
 client-side navigation to settle.
 
@@ -1146,7 +1146,7 @@ with a bounded three-attempt limit; unrelated failures still surface
 immediately. The regression test and driver build pass. An interrupted
 continuous qualification that encountered the old failure remains non-credit.
 
-**Owner:** browser-automation-studio.
+**Owner:** device-control.
 
 ### 2026-09-14 — Acceptance board join implemented; qualification receipts remain external
 
@@ -1442,13 +1442,13 @@ cohort is still required.
 
 **Refs:** `docs/reference/api-endpoints.md` "Transport exceptions" table.
 
-### 2026-06-29 — Dictation Studio BAS cannot prove physical microphone capture
+### 2026-06-29 — Dictation Studio Device Control cannot prove physical microphone capture
 
-**Symptom:** The deterministic BAS flow can validate Dictation Studio's scripted
+**Symptom:** The deterministic Device Control flow can validate Dictation Studio's scripted
 bench UI, but it cannot prove the browser is receiving real microphone audio or
 that a physical recording can be saved and replayed through Eval.
 
-**Root cause:** The shared BAS toolchain does not yet provide mic-permission
+**Root cause:** The shared Device Control toolchain does not yet provide mic-permission
 grants, deterministic media-stream fixtures, or fake audio-device routing for
 the physical capture path.
 
@@ -1456,7 +1456,7 @@ the physical capture path.
 with a real mic, confirm the audio meter moves, stop into transcribing,
 correct/save the clip, confirm it appears in Corpus, then run Eval.
 
-**Real fix:** Add BAS media-stream fixtures/fake audio routing, then promote a
+**Real fix:** Add Device Control media-stream fixtures/fake audio routing, then promote a
 Dictation Studio real record -> save -> eval workflow from observer coverage to
 requirement-bound playbook coverage.
 
@@ -1465,13 +1465,13 @@ requirement-bound playbook coverage.
 **Refs:** `scenarios/audio-tools/bas/flows/audio-tools-dictation-studio-scripted-bench.json`,
 `scenarios/audio-tools/docs/reference/eval-harness.md`.
 
-### 2026-07-11 - BAS selector manifest qualification and streaming proxy blocker
+### 2026-07-11 - Device Control selector manifest qualification and streaming proxy blocker
 
-Persisted BAS workflows now compile selectors from Audio Tools ui/src/consts/selectors.manifest.json through their project root. Execution 3c21f0f4-d75a-4e7a-9704-519aecdbd6d5 completed all browser controls with the WAV fake microphone, but it is not successful PCM-v2 evidence: Audio Tools runtime logs show the normal UI proxy forwarding /api/v1/voice/stream as a plain GET without WebSocket Upgrade, producing HTTP 400. Filed scenario-qa code-defect knw-1783819641843118934. ATD-P0-006 automation therefore remains planned; deterministic P0-005 faults are now authorized by the server-owned routed-isolation lease rather than a boot-only switch.
+Persisted Device Control workflows now compile selectors from Audio Tools ui/src/consts/selectors.manifest.json through their project root. Execution 3c21f0f4-d75a-4e7a-9704-519aecdbd6d5 completed all browser controls with the WAV fake microphone, but it is not successful PCM-v2 evidence: Audio Tools runtime logs show the normal UI proxy forwarding /api/v1/voice/stream as a plain GET without WebSocket Upgrade, producing HTTP 400. Filed scenario-qa code-defect knw-1783819641843118934. ATD-P0-006 automation therefore remains planned; deterministic P0-005 faults are now authorized by the server-owned routed-isolation lease rather than a boot-only switch.
 
 ### 2026-07-11 - P0 dictation requirements are in-progress pending live qualification
 
-**Symptom:** The P0 registry previously showed  even where focused unit and deterministic-browser evidence had passed, while its test-only validations could eventually allow an over-broad completion status.\n\n**Root cause:** The original requirement entries had no separate validation for their real-resource and manual qualification gates.\n\n**Workaround:** The registry now marks verified test and BAS validation as implemented, leaves each P0 requirement , and records a planned manual gate for the outstanding full provider profile, live admission/recovery, cross-engine speaker policy, consumer adapters, and device evidence.\n\n**Real fix:** Complete and record those gates through the qualification harness and ; only then may the full sync promote the requirements.\n\n**Owner:** audio-tools provider-parity plan.\n\n**Refs:** requirements/01-must-ship/module.json; provider experiments e0a2596e-91e9-4e4f-8b44-b2bec7b79e3d, ddf20231-47c4-4da6-803e-1e5e33ae3fb0, 4e5505e6-3e61-405f-88ab-b9a83cc2538a.
+**Symptom:** The P0 registry previously showed  even where focused unit and deterministic-browser evidence had passed, while its test-only validations could eventually allow an over-broad completion status.\n\n**Root cause:** The original requirement entries had no separate validation for their real-resource and manual qualification gates.\n\n**Workaround:** The registry now marks verified test and Device Control validation as implemented, leaves each P0 requirement , and records a planned manual gate for the outstanding full provider profile, live admission/recovery, cross-engine speaker policy, consumer adapters, and device evidence.\n\n**Real fix:** Complete and record those gates through the qualification harness and ; only then may the full sync promote the requirements.\n\n**Owner:** audio-tools provider-parity plan.\n\n**Refs:** requirements/01-must-ship/module.json; provider experiments e0a2596e-91e9-4e4f-8b44-b2bec7b79e3d, ddf20231-47c4-4da6-803e-1e5e33ae3fb0, 4e5505e6-3e61-405f-88ab-b9a83cc2538a.
 
 ### 2026-07-11 - Correction: P0 dictation qualification gates
 
@@ -1934,7 +1934,7 @@ whole-clip unary batch baseline as stable-engine promotion evidence.
 
 ### 2026-07-12 — Dedicated qualification artifacts were previously not durable promotion input
 
-**Symptom:** Deterministic BAS and focused recovery tests could prove parts of the
+**Symptom:** Deterministic Device Control and focused recovery tests could prove parts of the
 dictation contract, but promotion verdicts consumed only replay WER, duration,
 and safety fields. Browser, recovery, fault, interval-accounting, and device
 claims therefore had no persisted, inspectable connection to a provider cell.
@@ -2138,34 +2138,34 @@ the active plan phases 9–13.
 
 ### 2026-08-18 — Realtime qualification was still using Chromium fake media (resolved)
 
-**Symptom:** The realtime soak driver supplied a WAV through BAS's
+**Symptom:** The realtime soak driver supplied a WAV through Device Control's
 `fake_media.microphone_wav`, so even a successful realtime run could only
 prove Chromium's synthetic capture path rather than an operating-system audio
 device.
 
-**Root cause:** BAS's PipeWire qualification implementation existed, but was
+**Root cause:** Device Control's PipeWire qualification implementation existed, but was
 selected only through a process-wide environment variable. The soak driver had
 no per-session way to request it.
 
-**Fix/evidence:** Added `audio_device_evidence` to the BAS session contract and
+**Fix/evidence:** Added `audio_device_evidence` to the Device Control session contract and
 made the realtime soak request it explicitly while retaining the WAV as the
 corpus played into the user-owned PipeWire sink. After a lifecycle restart, a
 bounded start/inspect/close smoke returned the browser label
-`Vrooli_Qualification_Microphone`, sample rate 48 kHz, mono; BAS reported zero
+`Vrooli_Qualification_Microphone`, sample rate 48 kHz, mono; Device Control reported zero
 sessions after close and `wpctl status` contained no qualification nodes.
-BAS TypeScript and focused soak-driver checks passed. The soak handler now
+Device Control TypeScript and focused soak-driver checks passed. The soak handler now
 persists the existing cell-keyed `browser_product_path` and `device`
 qualification records, including failed runs. A short live realtime smoke
 returned both records through `audio-tools experiment list-evidence`, with the
 device record passed and explicitly scoped to the OS/browser capture path. The
 actual 15/60-minute swarm-manager qualification runs remain open.
 
-**Owner:** audio-tools / browser-automation-studio.
+**Owner:** audio-tools / device-control.
 
 **Refs:** `scenarios/audio-tools/api/internal/soak/driver.go`,
-`scenarios/browser-automation-studio/playwright-driver/src/routes/session-start.ts`,
-`scenarios/browser-automation-studio/playwright-driver/src/session/manager.ts`,
-`scenarios/browser-automation-studio/playwright-driver/src/session/audio/device-evidence.ts`.
+`scenarios/device-control/playwright-driver/src/routes/session-start.ts`,
+`scenarios/device-control/playwright-driver/src/session/manager.ts`,
+`scenarios/device-control/playwright-driver/src/session/audio/device-evidence.ts`.
 
 ### 2026-08-18 — Deterministic backend-restart recovery was terminalized too early (resolved)
 
@@ -2424,7 +2424,7 @@ consumer latency regression; remove discovery delays from admission; complete
 the hosted session and fixture billing lane; then qualify providers and target
 artifacts while extracting the large lifecycle/controller responsibilities.
 
-**Owner:** audio-tools with LPBS, browser-automation-studio, shared browser
+**Owner:** audio-tools with LPBS, device-control, shared browser
 capture, and control-plane resource discovery owners.
 
 ### 2026-09-08 — Scenario skills and measurement board established; outcome qualification remains open
@@ -2712,7 +2712,7 @@ preview lane was too late to meet the interactive target on short browser
 turns. The production defaults now preview every 500 ms over a bounded 3-second
 tail, preserving single-flight/load and retention safeguards. A follow-up
 probe confirmed the setting is live, but the first effective server batch is
-still about 3 seconds in the BAS host-device path, so the latency target is
+still about 3 seconds in the Device Control host-device path, so the latency target is
 not yet met. The failed 30-turn receipt is retained as the before measurement;
 the next intervention must measure browser-to-server batch cadence before
 another acceptance cohort is attempted.
@@ -2745,10 +2745,10 @@ cadence.
 The API build for the 250 ms preview-cadence intervention passed focused STT
 tests and reported source identity
 `53d3cd278c397b19febd6ecfa40e2d1777be75689706cd995f4b63e8c32b683e`. The first
-owner attempt was blocked by BAS's full 10-session pool; after lifecycle
+owner attempt was blocked by Device Control's full 10-session pool; after lifecycle
 recovery, cohort `browser-soak-1789571977798893373` lost its page before the
 processed marker, so latency and quality were not measured. A subsequent
-attempt hung before issuing an API request while BAS had no active recording.
+attempt hung before issuing an API request while Device Control had no active recording.
 This intervention remains unqualified and must not be treated as a pass or
 failure until a complete owner-backed cohort is obtained.
 
@@ -2831,7 +2831,7 @@ regression covers this non-segmenting case before the next qualification run.
 
 The target-aware 30-turn realtime cohort
 `browser-soak-1789575330195205848` ran for approximately 60 minutes but its
-single BAS execution request ended at the Audio Tools server's 65-minute
+single browser execution request ended at the Audio Tools server's 65-minute
 context deadline. The resulting artifact contains only `not_measured`
 assertions and is rejected; it is not audio failure evidence. The producer
 timeout now allows ten minutes of post-capture headroom (70 minutes for this
@@ -3007,11 +3007,11 @@ passing. Turn 22 alone had WER 0.5, so the complete run remains rejected for
 quality. This confirms the latency improvement is durable across the adopted
 sample count while recognition quality remains an independent obligation.
 
-The first real-duration retry was rejected before capture because BAS returned
+The first real-duration retry was rejected before capture because Device Control returned
 `RESOURCE_LIMIT` with 10 stale sessions. Its zero-duration artifact is not
-evidence. The BAS cleanup endpoint reported those sessions as non-idle and its
+evidence. The Device Control cleanup endpoint reported those sessions as non-idle and its
 direct close route required execution/lease metadata not exposed by the health
-surface, so the owned BAS scenario was restarted to clear the bounded test
+surface, so the owned Device Control scenario was restarted to clear the bounded test
 pool. A clean retry is now running with one active session.
 
 ## 2026-09-16 — Long-form receipt producer did not enforce the required three-run trust cohort
@@ -3186,7 +3186,7 @@ the browser transport or streaming-latency path.
 
 ## 2026-09-17 — Fresh browser sessions started the looping fixture at arbitrary offsets
 
-The remaining one-turn variance was not a provider timing regression. The BAS
+The remaining one-turn variance was not a provider timing regression. The Device Control
 fake-media source is continuous across page readiness, so a new browser session
 could begin in the middle of the looping reference fixture. That changed the
 first decoded words and made otherwise identical product probes appear to have
@@ -3231,7 +3231,7 @@ separate fixture-cycle accumulation from the model quality gate.
 ## 2026-09-17 — Host-device playback and realtime acceptance repaired
 
 Fresh host-device evidence isolated the remaining product-path failures to the
-qualification harness boundary. BAS playback previously began during session creation,
+qualification harness boundary. Device Control playback previously began during session creation,
 so the recorder either missed the fixture prefix or accumulated a leading-silence prefix
 while `getUserMedia` initialized. Continuous playback also extended through the UI stop
 handoff. The owner seam now supports deferred playback, explicit turn-boundary restart,
@@ -3577,7 +3577,7 @@ or an authorized running attachment before attempting a live product receipt.
 
 Test Genie run `20261123-082346-ccbab5b7` failed before starting the browser
 provider. Its `SOAK_CONFIGURATION_MISSING` finding names three required
-request-scoped receipts: one Agent Manager identity token, one BAS browser
+request-scoped receipts: one Agent Manager identity token, one Device Control browser
 grant receipt, and one Test Genie lease receipt. The persisted phase result
 and findings report are artifacts `artifact_81eab706700791dd09da6e09a30f2902`
 and `artifact_8cbd6f7782fe5afa7e0678c25ed3c8d6`; no browser action or
@@ -3585,7 +3585,7 @@ conformance artifact exists. A fresh `agent-manager run identity --json`
 returned `identity_refresh_unavailable`. The browser-agent-access skill
 requires an Agent Manager-owned run that injects the identity and grant; these
 receipts must not be fabricated or passed manually. This direct session has no
-Agent Manager/BAS integration to create that run context. Browser qualification
+Agent Manager/Device Control integration to create that run context. Browser qualification
 remains unmeasured; use the supported Agent Manager run path when available.
 
 ## 2026-11-23 — Soak CLI owner coverage and input parsing
@@ -3596,7 +3596,7 @@ from 17.3% to 89.1%. These tests found that `positiveInt` rejected valid input
 with surrounding whitespace; the parser now trims before conversion. The
 unused clock injection was removed from the registration boundary. The full
 CLI race suite and `go vet ./...` pass. This closes the CLI test gap, not the
-separate missing Agent Manager/BAS/Test Genie receipts needed for browser
+separate missing Agent Manager/Device Control/Test Genie receipts needed for browser
 qualification.
 
 ## 2026-11-23 — UI tests read a stale shared-package install while Audio Tools is running

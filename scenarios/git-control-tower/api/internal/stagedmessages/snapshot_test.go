@@ -282,7 +282,7 @@ func TestOmittedContentStillParticipatesInSnapshotIdentity(t *testing.T) {
 	}
 }
 
-func TestLargeManifestRetains4096IdentitiesBoundsGitWorkAndDetectsDistantDrift(t *testing.T) {
+func TestLargeManifestRetainsAllIdentitiesBoundsGitWorkAndDetectsDistantDrift(t *testing.T) {
 	oldData, newData := []byte("base immutable bytes\n"), []byte("selected immutable bytes\n")
 	oldBlob, err := gitBlobID("sha1", oldData)
 	if err != nil {
@@ -356,8 +356,8 @@ func TestLargeManifestRetains4096IdentitiesBoundsGitWorkAndDetectsDistantDrift(t
 		t.Fatalf("distant omitted drift lost: %q %v", got, err)
 	}
 	buildManifest("scenarios/scope-extra/src/extra-file.txt")
-	if _, err = g.Identity(context.Background(), "repo", t.TempDir()); err == nil || !strings.Contains(err.Error(), "4096") {
-		t.Fatalf("4097th file must be explicit error: %v", err)
+	if _, err = g.Identity(context.Background(), "repo", t.TempDir()); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%d", MaxManifestFiles)) {
+		t.Fatalf("file over the manifest bound must be an explicit error: %v", err)
 	}
 	t.Logf("complete manifest=%d; detail files=%d; omissions=%d; source scopes=%d; patch bytes=%d; fake Git reads=%d", len(c.Snapshot.Files), len(c.Bytes), omissions, len(scopes), patchBytes, manifestCalls)
 }

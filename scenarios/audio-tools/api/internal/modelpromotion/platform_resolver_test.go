@@ -94,7 +94,7 @@ func TestPlatformPromotionUsesReviewedDeviceMatrix(t *testing.T) {
 		{name: "wrong requested engine", edit: func(_ *matrixReceipt, _ *modelcatalog.Platform, _ *modelcatalog.Model, resolver *PlatformResolver) {
 			resolver.EngineID = "sherpa-local"
 		}, want: "provider, engine, model, runtime, and artifact"},
-		{name: "BAS fixture claims passed", edit: func(r *matrixReceipt, _ *modelcatalog.Platform, _ *modelcatalog.Model, _ *PlatformResolver) {
+		{name: "browser fixture claims passed", edit: func(r *matrixReceipt, _ *modelcatalog.Platform, _ *modelcatalog.Model, _ *PlatformResolver) {
 			r.ExecutionMode = "virtual_fixture"
 		}, want: "passing physical-device product path"},
 		{name: "missing execution mode", edit: func(r *matrixReceipt, _ *modelcatalog.Platform, _ *modelcatalog.Model, _ *PlatformResolver) {

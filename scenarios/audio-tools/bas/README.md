@@ -1,20 +1,21 @@
-# BAS Automation
+# Browser workflows
 
-Store automation workflows here. Keep it short:
+Keep scenario-owned browser checks and their fixtures here.
 
 - `cases/<operational-target>/<surface>/` mirrors operational targets (rename folders as needed).
 - `flows/` contains multi-surface user flows.
 - `actions/` hosts fixtures referenced via `@fixture/<slug>`.
 - `seeds/` includes optional setup scripts when deterministic data is required.
 
-Each workflow JSON must include:
+A read-only case can use this metadata.
 
 ```json
 {
   "metadata": {
     "description": "What the workflow validates",
     "requirement": "REQ-ID",
-    "version": 1
+    "version": "1",
+    "execution_mode": "observer"
   }
 }
 ```

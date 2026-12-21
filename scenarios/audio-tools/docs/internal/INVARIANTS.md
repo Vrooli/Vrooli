@@ -50,7 +50,7 @@ Non-negotiable contracts. Changing any of these is an RFC-level decision, not a 
 ## Credential handling
 
 1. BYOK keys travel in per-request metadata headers (`X-Audio-BYOK-Key`, `X-Audio-BYOK-Provider`). They are never stored in audio-tools state with the bare key — only the redacted fingerprint (`sk-***abcd`) goes into the `BYOKCredentialSummary` returned by `SettingsService`.
-2. The provider chain logs MUST NOT include the raw key in any form. The credential-redacting logger mirrors BAS's pattern.
+2. The provider chain logs MUST NOT include the raw key in any form. The credential-redacting logger mirrors Device Control's pattern.
 3. CLI BYOK entry is via interactive secret prompt or environment variable, never as a command-line argument.
 4. **Encoded in**: `api/internal/byok/`, `api/internal/byokstore/`, and the
    settings/BYOK Connect services. The CLI prompts interactively or reads an

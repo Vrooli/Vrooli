@@ -39,7 +39,7 @@ const app = createScenarioServer({
 
 // The shared server serves static assets and API proxies but does not install
 // a history fallback. React Router routes must still resolve on a direct
-// browser/BAS navigation rather than returning its static-server 404.
+// browser/Device Control navigation rather than returning its static-server 404.
 app.get('*', (req, res, next) => {
   // `req.accepts('html')` treats the generic `Accept: */*` used for module
   // imports as HTML-compatible. That caused lazy route chunks to receive the

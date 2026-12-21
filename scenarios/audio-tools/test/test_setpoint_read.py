@@ -643,7 +643,7 @@ class EvidenceBoardTests(unittest.TestCase):
 
     def test_failed_owner_receipt_is_negative_evidence(self):
         evidence = [{"engineId": "local", "modelId": "model-1", "strategy": "native",
-                     "kind": "fault", "artifactRef": "bas:run-1", "passed": False}]
+                     "kind": "fault", "artifactRef": "device-control:run-1", "passed": False}]
         board, _ = run_board(evidence=evidence)
         integrity = board["signals"]["evidence_integrity"]
         self.assertEqual(integrity["failed_receipts"], 1)

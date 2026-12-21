@@ -347,7 +347,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
         },
         // The accelerated source is not a realtime/device claim. Preserve
         // exact sample-range accounting while reducing browser persistence
-        // overhead from 100 ms to 1 s wire batches. Real microphone and BAS
+        // overhead from 100 ms to 1 s wire batches. Real microphone and Device Control
         // fake-media runs use the audio-tools host's responsive 50 ms cadence.
         wireBatchSamples: 16_000,
       } : { wireBatchSamples: 800 });

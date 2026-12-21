@@ -3,7 +3,7 @@
   "project_id": "0238b793-8b5e-42ff-a42a-7b495da99b7f",
   "name": "audio-tools-health-probe",
   "folder_path": "/bas/flows",
-  "description": "Smoke probe: boot the audio-tools UI, navigate to the Diagnostics surface, and confirm the capability self-test control renders. Non-media — drives no microphone or audio playback, so it runs deterministically in the BAS Playwright harness. Guards against the class of regression where the app shell or Diagnostics page fails to mount at all.",
+  "description": "Smoke probe: boot the audio-tools UI, navigate to the Diagnostics surface, and confirm the capability self-test control renders. Non-media — drives no microphone or audio playback, so it runs deterministically in the Device Control Playwright harness. Guards against the class of regression where the app shell or Diagnostics page fails to mount at all.",
   "tags": [
     "reset:none",
     "intent:functional"

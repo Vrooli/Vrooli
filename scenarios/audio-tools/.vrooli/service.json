@@ -345,6 +345,11 @@
       }
     },
     "scenarios": {
+      "device-control": {
+        "required": false,
+        "startup_policy": "ignore",
+        "degraded_behavior": "The optional audio lab cannot qualify browser capture without Device Control. Ordinary recording and transcription remain available."
+      },
       "landing-page-business-suite": {
         "required": false,
         "startup_policy": "try_start",

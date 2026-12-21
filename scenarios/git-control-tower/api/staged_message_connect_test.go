@@ -213,7 +213,7 @@ func TestQueueConflictsExposeTypedDetailsAndPreserveMessages(t *testing.T) {
 	}
 }
 
-func TestStagedMessageTypedTransportPreserves4096IndexEntriesAndCompleteResults(t *testing.T) {
+func TestStagedMessageTypedTransportPreservesCompleteIndexEntriesAndResults(t *testing.T) {
 	ctx, dir := context.Background(), t.TempDir()
 	reader := newConnectSnapshotGit("head-1")
 	blobData := []byte("selected staged bytes\n")
@@ -311,25 +311,27 @@ func TestStagedMessageTypedTransportPreserves4096IndexEntriesAndCompleteResults(
 	if err != nil || stale.Msg.Applicable || stale.Msg.Result == nil {
 		t.Fatal("typed stale result was lost", err)
 	}
-	files = append(files, connectSnapshotFile{path: "4097th.go", newID: changed})
+	files = append(files, connectSnapshotFile{path: "over-bound.go", newID: changed})
 	reader.setFiles(files)
 	_, err = client.CollectStagedMessage(ctx, connect.NewRequest(&v1.CollectStagedMessageRequest{RepositoryId: repoID}))
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "4096") {
-		t.Fatalf("typed4097 bound: %v", err)
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), fmt.Sprintf("%d", stagedmessages.MaxManifestFiles)) {
+		t.Fatalf("typed over-bound selection: %v", err)
 	}
 	t.Logf("synthetic index manifest=%d; collection latency=%s; typed result covered=%d uncovered=%d", len(collection.Msg.Snapshot.Files), collectionTime, len(coverage.CoveredPaths), len(coverage.UncoveredPaths))
 }
 
-func TestStagedMessageRetainedReaderUses4096ExactIdentitiesWithoutOpeningOmittedBytes(t *testing.T) {
+func TestStagedMessageRetainedReaderUsesExactIdentitiesWithoutOpeningOmittedBytes(t *testing.T) {
 	ctx := context.Background()
 	store, err := proposals.NewStore(testdb.OpenSQLiteMemory(t))
 	if err != nil {
 		t.Fatal(err)
 	}
+	const perProposal = 1024
+	sourceCount := stagedmessages.MaxManifestFiles / perProposal
 	snapshot := &v1.StagedMessageSnapshot{RepositoryId: "repo"}
-	for source := 0; source < 4; source++ {
+	for source := 0; source < sourceCount; source++ {
 		p := proposals.Proposal{ID: fmt.Sprintf("source-%d", source), RepositoryID: "repo", State: proposals.StateOpen, Revision: 1, CreatedAt: time.Now(), UpdatedAt: time.Now(), Message: proposals.Message{Subject: "Retained scoped update"}}
-		for i := 0; i < 1024; i++ {
+		for i := 0; i < perProposal; i++ {
 			path := fmt.Sprintf("scenarios/scope-%d/file-%04d.go", source, i)
 			p.Files = append(p.Files, proposals.File{Path: path, BaseBlobID: "base", BlobID: "candidate", BaseMode: "100644", Mode: "100644", Captured: true})
 			snapshot.Files = append(snapshot.Files, &v1.StagedMessageFile{Path: path, OldBlobId: "base", NewBlobId: "candidate", OldMode: "100644", NewMode: "100644", OmissionReason: "detail omitted"})
@@ -346,7 +348,7 @@ func TestStagedMessageRetainedReaderUses4096ExactIdentitiesWithoutOpeningOmitted
 	// unavailable-byte omissions; exact capture identities need no object read.
 	reader := stagedRetainedReader{server: &Server{proposalService: proposals.NewService(store)}}
 	messages, omissions, err := reader.Messages(ctx, "repo", snapshot)
-	if err != nil || len(messages) != 4 || len(omissions) != 0 {
+	if err != nil || len(messages) != sourceCount || len(omissions) != 0 {
 		t.Fatalf("exact retained metadata failed: messages=%d omissions=%v err=%v", len(messages), omissions, err)
 	}
 	total := 0

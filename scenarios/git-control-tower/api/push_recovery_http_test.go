@@ -242,7 +242,7 @@ func exerciseRecoveryBrowser(t *testing.T, url string) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "browser-automation-studio", "capture", "--url", url, "--capture", "screenshot,console-logs,network", "--wait-for", "body[data-recovery-check=passed]", "--label", "gct-isolated-recovery-browser", "--json")
+	cmd := exec.CommandContext(ctx, "device-control", "capture", "--url", url, "--capture", "screenshot,console-logs,network", "--wait-for", "body[data-recovery-check=passed]", "--label", "gct-isolated-recovery-browser", "--json")
 	cmd.WaitDelay = 5 * time.Second
 	output, e := cmd.CombinedOutput()
 	t.Logf("Browser evidence: %s", output)

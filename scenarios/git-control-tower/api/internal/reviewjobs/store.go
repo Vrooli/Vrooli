@@ -31,7 +31,8 @@ type State string
 
 // MaxAdvisoryEvidenceReceipts covers one durable receipt per supported manifest
 // file plus bounded inventory/retry overhead without allowing unbounded job rows.
-const MaxAdvisoryEvidenceReceipts = 8192
+// It scales with the staged-message manifest bound (2x for headroom).
+const MaxAdvisoryEvidenceReceipts = 65536
 
 const (
 	Queued           State = "queued"

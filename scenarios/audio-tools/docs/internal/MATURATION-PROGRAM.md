@@ -425,7 +425,7 @@ yet.
 ## Continuation update (2026-11-23)
 
 - **Soak CLI reliability and coverage:** tests now exercise trusted Agent
-  Manager/BAS/Test Genie receipt admission, exact provider-cell identity,
+  Manager/Device Control/Test Genie receipt admission, exact provider-cell identity,
   Audio Tools API preflight, request flags/headers, both result formats, and
   protected evidence export. The owner package rose from 17.3% to 89.1%
   statement coverage. The tests exposed and fixed whitespace handling for

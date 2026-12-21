@@ -134,7 +134,7 @@ func runAnchor(core *cliapp.ScenarioApp, args []string) error {
 func runAnchorWithEnv(core *cliapp.ScenarioApp, args []string, env environment) error {
 	fs := cliutil.NewFlagSet("anchor")
 	var scopes repeated
-	effort := fs.String("effort", "", "Agent Manager effort reference, e.g. effort:browser-automation-studio-rehabilitation")
+	effort := fs.String("effort", "", "Agent Manager effort reference, e.g. effort:device-control-convergence")
 	epoch := fs.String("epoch", "", "Epoch label, e.g. E27")
 	repoID := fs.String("repo-id", "", "Repository ID (default: active repository)")
 	jsonOut := fs.Bool("json", false, "Emit JSON")

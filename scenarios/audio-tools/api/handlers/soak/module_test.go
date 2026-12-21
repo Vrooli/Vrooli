@@ -147,8 +147,8 @@ func TestDeviceEvidenceRequiresQualifiedRunAndEnumeratedQualificationDevice(t *t
 	require.NotContains(t, deviceMachine, "device_profile")
 	require.NotContains(t, deviceMachine, trustfloor.RealtimeLatencyOwnerField)
 	require.Equal(t, "pipewire-host-device", deviceMachine["device_path"])
-	require.NotContains(t, deviceEvidenceNotes(device), "BAS returned no device evidence")
-	require.Contains(t, deviceEvidenceNotes(nil), "BAS returned no device evidence")
+	require.NotContains(t, deviceEvidenceNotes(device), "Device Control returned no device evidence")
+	require.Contains(t, deviceEvidenceNotes(nil), "Device Control returned no device evidence")
 }
 
 func TestClaimsAfterTrustCohortWithholdsTrustUntilThreeRuns(t *testing.T) {

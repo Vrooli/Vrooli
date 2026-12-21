@@ -255,7 +255,7 @@ describe("OverviewTab", () => {
     });
 
     expect(screen.getByText("No data")).toBeInTheDocument();
-    expect(screen.getByText(/start browser-automation-studio/i)).toBeInTheDocument();
+    expect(screen.getByText(/start device-control/i)).toBeInTheDocument();
     expect(screen.getByText(/start test-genie/i)).toBeInTheDocument();
     expect(screen.getByText(/start tidiness-manager/i)).toBeInTheDocument();
     expect(screen.queryByText("+ Agent")).not.toBeInTheDocument();

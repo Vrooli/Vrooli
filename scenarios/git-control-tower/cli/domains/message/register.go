@@ -22,6 +22,11 @@ var clientFactory = func(core *cliapp.ScenarioApp) advisory_v1connect.AdvisorySe
 	return advisory_v1connect.NewAdvisoryServiceClient(client, base, connect.WithInterceptors(callerheader.New()))
 }
 
+// maxManifestFiles mirrors the staged-message manifest bound owned by the API
+// (stagedmessages.MaxManifestFiles). It only pre-validates evidence cursor and
+// file-ID ranges; the API remains authoritative for the actual manifest.
+const maxManifestFiles = 32768
+
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	bindings := map[string]cliapp.PrimitiveHandler{
 		"AdvisoryService.CollectStagedMessage":         cliapp.ProtoOperational(collect, collectionReport),
@@ -139,8 +144,8 @@ func evidence(ctx cliapp.OperationContext) (*v1.ReadStagedMessageEvidenceRespons
 		return nil, fmt.Errorf("a job ID and --snapshot are required")
 	}
 	cursor, err := strconv.ParseUint(ctx.Flag("cursor"), 10, 32)
-	if err != nil || cursor > 4096 {
-		return nil, fmt.Errorf("--cursor must be 0 through 4096")
+	if err != nil || cursor > maxManifestFiles {
+		return nil, fmt.Errorf("--cursor must be 0 through %d", maxManifestFiles)
 	}
 	limit, err := strconv.ParseUint(ctx.Flag("max-bytes"), 10, 32)
 	if err != nil || limit < 1024 || limit > 49152 {
@@ -328,8 +333,8 @@ func evidenceIDs(values []string, inventory bool, cursor uint64) ([]uint32, erro
 	seen := map[uint64]bool{}
 	for _, value := range values {
 		id, err := strconv.ParseUint(value, 10, 32)
-		if err != nil || id < 1 || id > 4096 || seen[id] {
-			return nil, fmt.Errorf("--file-id must be a unique stable ID from 1 through 4096")
+		if err != nil || id < 1 || id > maxManifestFiles || seen[id] {
+			return nil, fmt.Errorf("--file-id must be a unique stable ID from 1 through %d", maxManifestFiles)
 		}
 		seen[id] = true
 		ids = append(ids, uint32(id))

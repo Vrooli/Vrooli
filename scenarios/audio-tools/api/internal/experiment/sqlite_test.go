@@ -173,12 +173,12 @@ func TestRepository_QualificationEvidenceRoundTripAndCellFilter(t *testing.T) {
 	repo, _ := newRepo(t)
 	first, err := repo.CreateQualificationEvidence(ctx, experiment.QualificationEvidence{
 		EngineID: "kyutai", ModelID: "kyutai/stt-1b-en_fr", Strategy: "passthrough", Kind: "fault", FaultProfile: "provider_busy",
-		ProviderTier: "local", Passed: true, ArtifactRef: "bas:provider-busy", MachineJSON: []byte(`{"host":"runner"}`),
+		ProviderTier: "local", Passed: true, ArtifactRef: "device-control:provider-busy", MachineJSON: []byte(`{"host":"runner"}`),
 	})
 	require.NoError(t, err)
 	second, err := repo.CreateQualificationEvidence(ctx, experiment.QualificationEvidence{
 		EngineID: "whisper-local", ModelID: "medium", Strategy: "vad_segment", Kind: "browser_product_path",
-		Passed: false, ArtifactRef: "bas:whisper-browser", Notes: "expected failure",
+		Passed: false, ArtifactRef: "device-control:whisper-browser", Notes: "expected failure",
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, first.ID)

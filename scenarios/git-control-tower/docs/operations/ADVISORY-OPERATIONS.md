@@ -55,7 +55,7 @@ it. A changed staged selection keeps the old result visible but requires fresh
 evidence before use. Binary, large, unavailable, and budget-limited content has
 explicit omissions.
 
-Selections can contain up to 4,096 staged files. That limit applies to the
+Selections can contain up to 32,768 staged files. That limit applies to the
 complete changed index manifest, independently of detailed evidence size. Large
 selections use a bounded sample across affected scopes, prioritizing source over
 obvious generated and lockfile bulk. Missing patch detail does not remove files

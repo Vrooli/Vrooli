@@ -3,26 +3,23 @@ package uxcapture
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/browsercapture"
+
 	"github.com/vrooli/cli-core/cliapp"
 )
 
 const maxHTMLBytes = 2 * 1024 * 1024
 
-// CommandGroups exposes the canonical BAS capture flow from the operator's
+// CommandGroups exposes the canonical Device Control capture flow from the operator's
 // existing Git Control Tower command surface. It forwards only the selected
 // source and bounded options; local file paths never leave this process.
 func CommandGroups() []cliapp.CommandGroup {
@@ -44,7 +41,7 @@ func CommandGroups() []cliapp.CommandGroup {
 				{Name: "strict-tokens", Bool: true, Description: "Run the CSS custom-property sentinel diagnostic in the same scenario capture"},
 				{Name: "evidence-profile", Description: "Optional scenario evidence profile: componenttests"},
 				{Name: "region-selector", Description: "CSS region for the componenttests crop and style sample; scenario captures only"},
-				{Name: "artifact-kind", Description: "Download one declared artifact from BAS through its artifact owner"},
+				{Name: "artifact-kind", Description: "Download one declared artifact from Device Control through its artifact owner"},
 				{Name: "artifact-output", Description: "Destination file for --artifact-kind; both flags are required together"},
 			}},
 			RunCtx: run,
@@ -105,7 +102,7 @@ func run(rc cliapp.RunContext) error {
 		return fmt.Errorf("--artifact-kind and --artifact-output must be used together")
 	}
 
-	endpoint := "/api/v1/ux-capture/public"
+	endpoint := "public"
 	request := map[string]any{"width": width, "height": height, "theme": theme}
 	switch {
 	case fileValue != "":
@@ -125,129 +122,48 @@ func run(rc cliapp.RunContext) error {
 		if len(content) == 0 || len(content) > maxHTMLBytes {
 			return fmt.Errorf("HTML file must contain between 1 byte and 2 MiB")
 		}
-		endpoint = "/api/v1/ux-capture/file"
+		endpoint = "file"
 		request["filename"], request["html"] = filepath.Base(fileValue), string(content)
 	case scenario != "":
-		endpoint = "/api/v1/ux-capture/scenario"
+		endpoint = "scenario"
 		request = buildScenarioRequest(scenario, strings.TrimSpace(rc.Flag("path")), rc.FlagValues("step"), width, height, theme, waitSelector, strictTokens, evidenceProfile, regionSelector)
 	default:
 		request["url"] = urlValue
 	}
 
-	baseURL, err := discovery.ResolveScenarioURLDefault(context.Background(), "browser-automation-studio")
-	if err != nil {
-		return fmt.Errorf("browser-automation-studio is unavailable: %w", err)
-	}
-	encoded, err := json.Marshal(request)
-	if err != nil {
-		return err
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(baseURL, "/")+endpoint, bytes.NewReader(encoded))
+	client := browsercapture.Owner(2 * time.Minute)
+	body, err := client.Capture(ctx, endpoint, request)
 	if err != nil {
 		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	response, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("BAS UX capture request failed: %w", err)
-	}
-	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, 8*1024*1024))
-	if err != nil {
-		return err
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("BAS UX capture failed (HTTP %d): %s", response.StatusCode, strings.TrimSpace(string(body)))
 	}
 	if artifactKind != "" {
-		if err := downloadDeclaredArtifact(ctx, baseURL, body, artifactKind, artifactOutput); err != nil {
+		if err := downloadDeclaredArtifact(ctx, client, body, artifactKind, artifactOutput); err != nil {
 			return err
 		}
 	}
 	var pretty bytes.Buffer
 	if err := json.Indent(&pretty, body, "", "  "); err != nil {
-		return fmt.Errorf("BAS returned invalid JSON: %w", err)
+		return fmt.Errorf("Device Control returned invalid JSON: %w", err)
 	}
 	_, err = fmt.Fprintln(rc.Stdout(), pretty.String())
 	return err
 }
 
-type captureArtifactManifest struct {
-	SchemaVersion string `json:"schema_version"`
-	ID            string `json:"id"`
-	Privacy       struct {
-		RedactionStatus string `json:"redaction_status"`
-	} `json:"privacy"`
-	Artifacts []struct {
-		Kind   string `json:"kind"`
-		Path   string `json:"path"`
-		SHA256 string `json:"sha256"`
-		Size   int64  `json:"size_bytes"`
-	} `json:"artifacts"`
-}
-
-func downloadDeclaredArtifact(ctx context.Context, baseURL string, response []byte, kind, destination string) error {
-	var wrapper struct {
-		Manifest captureArtifactManifest `json:"manifest"`
-	}
-	if err := json.Unmarshal(response, &wrapper); err != nil {
-		return fmt.Errorf("decode capture artifact manifest: %w", err)
-	}
-	m := wrapper.Manifest
-	if m.SchemaVersion != "ux-capture.v1" || !canonicalBundleID(m.ID) || m.Privacy.RedactionStatus != "complete" {
-		return fmt.Errorf("BAS returned an invalid or unredacted artifact manifest")
-	}
-	var selected *struct {
-		Kind   string `json:"kind"`
-		Path   string `json:"path"`
-		SHA256 string `json:"sha256"`
-		Size   int64  `json:"size_bytes"`
-	}
-	for i := range m.Artifacts {
-		if m.Artifacts[i].Kind == kind {
-			if selected != nil {
-				return fmt.Errorf("bundle contains multiple %s artifacts", kind)
-			}
-			selected = &m.Artifacts[i]
-		}
-	}
-	if selected == nil || !safeArtifactPath(selected.Path) || selected.Size < 0 || selected.Size > 32*1024*1024 {
-		return fmt.Errorf("bundle has no bounded declared %s artifact", kind)
-	}
-	parts := strings.Split(selected.Path, "/")
-	for i, part := range parts {
-		parts[i] = url.PathEscape(part)
-	}
-	artifactURL := strings.TrimRight(baseURL, "/") + "/api/v1/ux-capture/bundles/" + url.PathEscape(m.ID) + "/artifacts/" + strings.Join(parts, "/")
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, artifactURL, nil)
+func downloadDeclaredArtifact(ctx context.Context, client browsercapture.Client, response []byte, kind, destination string) error {
+	manifest, err := browsercapture.Decode(response)
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("fetch BAS-owned %s artifact: %w", kind, err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("BAS artifact owner returned HTTP %d", resp.StatusCode)
-	}
-	content, err := io.ReadAll(io.LimitReader(resp.Body, 32*1024*1024+1))
+	content, err := client.Artifact(ctx, manifest, kind, 32<<20)
 	if err != nil {
 		return err
-	}
-	if int64(len(content)) != selected.Size || len(content) > 32*1024*1024 {
-		return fmt.Errorf("artifact size does not match manifest")
-	}
-	digest := sha256.Sum256(content)
-	if hex.EncodeToString(digest[:]) != strings.ToLower(selected.SHA256) {
-		return fmt.Errorf("artifact digest does not match manifest")
 	}
 	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(filepath.Dir(destination), ".bas-artifact-*")
+	temp, err := os.CreateTemp(filepath.Dir(destination), ".capture-artifact-*")
 	if err != nil {
 		return err
 	}
@@ -261,34 +177,6 @@ func downloadDeclaredArtifact(ctx context.Context, baseURL string, response []by
 		return err
 	}
 	return os.Rename(tempName, destination)
-}
-
-func canonicalBundleID(value string) bool {
-	if len(value) != 36 || strings.ToLower(value) != value {
-		return false
-	}
-	for i, r := range value {
-		if i == 8 || i == 13 || i == 18 || i == 23 {
-			if r != '-' {
-				return false
-			}
-		} else if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
-			return false
-		}
-	}
-	return true
-}
-
-func safeArtifactPath(value string) bool {
-	if value == "" || strings.ContainsAny(value, "\\\x00") || strings.HasPrefix(value, "/") {
-		return false
-	}
-	for _, part := range strings.Split(value, "/") {
-		if part == "" || part == "." || part == ".." {
-			return false
-		}
-	}
-	return true
 }
 
 func validateWaitSelector(scenario, value string) (string, error) {

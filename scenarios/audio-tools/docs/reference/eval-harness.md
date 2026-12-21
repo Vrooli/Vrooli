@@ -115,7 +115,7 @@ processed-turn surface. It is product-path evidence, not a real-time duration
 claim. The accelerated package soak remains the invariant gate for bounded
 browser retention and capture accounting.
 
-For real-device qualification, Browser Automation Studio has an opt-in
+For real-device qualification, Device Control has an opt-in
 PipeWire host-device lane (`VROOLI_AUDIO_DEVICE_EVIDENCE=1`). It creates a
 user-owned virtual source/sink with `pw-loopback`, opens that source through
 browser `getUserMedia`, records the track label/sample settings, plays a WAV
@@ -522,7 +522,7 @@ stretch follow-up.
 ## Browser-to-composer soak evidence
 
 `audio-tools soak run` is the single product-path instrument for dictation
-qualification. It drives Dictation Studio through the BAS session broker, uses
+qualification. It drives Dictation Studio through the Device Control session broker, uses
 the real browser capture package and WebSocket handler, snapshots the browser
 diagnostic and server ledger, and emits one `conformance.Run` document. The
 provider cell is mandatory and is checked against identity delivered by the
@@ -535,7 +535,7 @@ targets use the recorded sample clock. The runner allows 10% wall-clock
 headroom for pacing and fails after 15 seconds without sample progress. A
 failed capture target reports the last browser sample and sequence cursors.
 
-The soak requires request-scoped Agent Manager identity and browser-grant receipts plus an active Test Genie demand-lease receipt. Audio Tools verifies the lease, selects its own UI and fixed WAV, then sends only the Agent Manager identity and browser grant to BAS. BAS opens one fresh Broker session; every browser action, audio diagnostic, restart, stop, and close uses that session. The Test Genie lease never leaves Audio Tools.
+The soak requires request-scoped Agent Manager identity and browser-grant receipts plus an active Test Genie demand-lease receipt. Audio Tools verifies the lease, selects its own UI and fixed WAV, then sends only the Agent Manager identity and browser grant to Device Control. Device Control opens one fresh Broker session; every browser action, audio diagnostic, restart, stop, and close uses that session. The Test Genie lease never leaves Audio Tools.
 
 Example bounded realtime run:
 
@@ -611,7 +611,7 @@ make -C scenarios/audio-tools soak-accelerated \
   SOAK_EVIDENCE_PATH=coverage/soak-accelerated-gate.json
 ```
 
-The gate requires Audio Tools API, the trusted run receipts, an active Test Genie lease, and a configured BAS owner endpoint. BAS and Audio Tools select the browser and UI target; callers cannot provide a driver URL, UI URL, or fixture path. The gate fails closed when any conformance assertion is failed or not measured. It is
+The gate requires Audio Tools API, the trusted run receipts, an active Test Genie lease, and a configured Device Control owner endpoint. Device Control and Audio Tools select the browser and UI target; callers cannot provide a driver URL, UI URL, or fixture path. The gate fails closed when any conformance assertion is failed or not measured. It is
 kept as a scenario Make target because Test Genie executes registered phase
 descriptors, not arbitrary Make commands. The package gate remains
 `vrooli package test audio-capture-browser`. The API must be started in the
@@ -621,7 +621,7 @@ Make target cannot change the environment of an already-running server.
 
 The first promotion-grade realtime duration rung for the Kyutai cell is
 `coverage/soak-realtime-15m-kyutai-burst-20260817-final.json`. It drove three
-five-minute turns through the fake-media BAS path and passed every required
+five-minute turns through the fake-media Device Control path and passed every required
 assertion in 902.8 seconds: interval accounting, bounded browser/server
 retention, unique committed segments, terminal outcomes, provider identity,
 wire rate, first-partial latency, committed-text lag, and measured quality.
@@ -637,7 +637,7 @@ flatness bound and measured WER at 0.7909–0.8873. A 30-second realistic device
 smoke likewise passed signal, retention, heap, latency, and lag checks but
 measured WER 0.3733. These results prove that the OS/browser capture path is
 active while leaving device-path quality and long-run heap behavior unresolved.
-The BAS qualification device is torn down after the final session and its
+The Device Control qualification device is torn down after the final session and its
 default-source change is restored or cleared during cleanup.
 
 The accelerated fault matrix is persisted as one conformance document per

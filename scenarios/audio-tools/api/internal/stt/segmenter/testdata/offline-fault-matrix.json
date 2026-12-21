@@ -74,6 +74,6 @@
   ],
   "product_path_evidence": {
     "rows": [],
-    "reason": "offline server tests do not observe the browser product path; promotion requires a real BAS artifact with a matching provider cell and artifact reference"
+    "reason": "offline server tests do not observe the browser product path; promotion requires a real Device Control artifact with a matching provider cell and artifact reference"
   }
 }

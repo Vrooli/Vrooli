@@ -143,7 +143,7 @@
           "type": "test"
         },
         {
-          "notes": "[REQ:ATD-P0-004] Historical WAV-backed product-path incomplete-coverage case passed on 2026-07-12 (BAS execution ed1006b3-8aff-4c65-8855-2f941a2b7c22) through the then-current WebSocket route. The route was retired in 2026-11; this receipt does not prove the current Connect stream path.",
+          "notes": "[REQ:ATD-P0-004] Historical WAV-backed product-path incomplete-coverage case passed on 2026-07-12 (browser execution ed1006b3-8aff-4c65-8855-2f941a2b7c22) through the then-current WebSocket route. The route was retired in 2026-11; this receipt does not prove the current Connect stream path.",
           "ref": "bas/cases/01-foundation/01-dictation/deterministic-incomplete-coverage.json",
           "status": "implemented",
           "type": "automation"
@@ -177,7 +177,7 @@
           "type": "test"
         },
         {
-          "notes": "[REQ:ATD-P0-005] Historical WAV-backed browser WebSocket busy-fault case passed on 2026-07-12 (BAS execution 35820ee3-2145-4f83-bac7-d62a56e0b461). The route-specific fault injector was retired; this retained receipt is not evidence for the current Connect browser journey.",
+          "notes": "[REQ:ATD-P0-005] Historical WAV-backed browser WebSocket busy-fault case passed on 2026-07-12 (browser execution 35820ee3-2145-4f83-bac7-d62a56e0b461). The route-specific fault injector was retired; this retained receipt is not evidence for the current Connect browser journey.",
           "ref": "bas/cases/01-foundation/01-dictation/deterministic-provider-busy.json",
           "status": "implemented",
           "type": "automation"
@@ -205,13 +205,13 @@
           "type": "test"
         },
         {
-          "notes": "[REQ:ATD-P0-006] Historical Chromium fake-device workflow passed on 2026-07-12 (BAS execution 92e2f7e6-a005-411b-a395-bcf299743401) through the then-current same-origin WebSocket proxy. It predates the Connect migration and is not current served-journey evidence.",
+          "notes": "[REQ:ATD-P0-006] Historical Chromium fake-device workflow passed on 2026-07-12 (browser execution 92e2f7e6-a005-411b-a395-bcf299743401) through the then-current same-origin WebSocket proxy. It predates the Connect migration and is not current served-journey evidence.",
           "ref": "bas/cases/01-foundation/01-dictation/deterministic-microphone-smoke.json",
           "status": "implemented",
           "type": "automation"
         },
         {
-          "notes": "Five-cycle same-page fake-media lifecycle case; execution is pending BAS authenticated-account admission. Passing emulated evidence does not qualify native device cohorts.",
+          "notes": "Five-cycle same-page fake-media lifecycle case; execution is pending an authenticated Audio Tools qualification run. Passing emulated evidence does not qualify native device cohorts.",
           "ref": "bas/cases/01-foundation/01-dictation/deterministic-five-cycle-microphone-reuse.json",
           "status": "planned",
           "type": "automation"

@@ -16,7 +16,7 @@
         "required": false,
         "startup_policy": "try_start"
       },
-      "browser-automation-studio": {
+      "device-control": {
         "uses": [{"id": "visual-capture", "name": "Visual capture", "description": "Compare screenshots of your app over time", "group": "quality"}],
         "description": "Visual capture and screenshot comparison for scenario UIs",
         "required": false,

@@ -129,26 +129,26 @@ func (h *handlers) runHostPortability(ctx cliapp.RunContext) error {
 
 // hostPortabilityProductPathDiagnostic explains why this inventory/inference
 // producer does not manufacture the browser receipts required by the board.
-// Those receipts must be captured through the owner-managed BAS path, where
-// Agent Manager identity, BAS grant, and Test Genie lease are verified before
+// Those receipts must be captured through the owner-managed Device Control path, where
+// Agent Manager identity, Device Control grant, and Test Genie lease are verified before
 // a fresh browser session is opened.
 func hostPortabilityProductPathDiagnostic() map[string]any {
 	return map[string]any{
 		"state":               "not_attempted_by_host_inventory_producer",
 		"reason":              "host inference and engine inventory do not establish visible Dictation Studio product-path behavior or browser provenance",
-		"required_owner_path": "Audio Tools managed browser qualification through validation.soak and the BAS owner API",
+		"required_owner_path": "Audio Tools managed browser qualification through validation.soak and the Device Control owner API",
 		"required_prerequisites": []string{
 			"request-scoped Agent Manager identity token",
-			"BAS browser grant receipt",
+			"Device Control browser grant receipt",
 			"active Test Genie demand-lease receipt verified for target audio-tools",
-			"configured Test Genie lease verifier and BAS Agent Access endpoint",
+			"configured Test Genie lease verifier and Device Control Agent Access endpoint",
 		},
 		"credential_boundary":         "credentials are supplied to the managed Audio Tools validation request; they are not CLI flags, environment fallbacks, or reusable local grants",
-		"capture_contract":            "fresh BAS session, Audio Tools-selected Dictation Studio target and fixed fixture, visible transcript/fallback plus browser and host provenance",
+		"capture_contract":            "fresh Device Control session, Audio Tools-selected Dictation Studio target and fixed fixture, visible transcript/fallback plus browser and host provenance",
 		"registered_authorized_route": "test-genie execute audio-tools --phases soak",
 		"registered_phase_scope":      "the current soak phase proves an accelerated virtual-replay cell; it does not prove the local D1 CPU or same-artifact D1 Sherpa fallback required by host portability",
-		"remaining_owner_work":        "Audio Tools must add a managed D1 product-path cell that binds the local CPU host/browser provenance, visible fallback transcript, and exact inference artifact; current inventory producer cannot capture BAS sessions or receive owner credentials",
-		"authorization_owner":         "Test Genie issues the demand lease; Agent Manager supplies request-scoped identity and browser grant; Audio Tools validation.soak verifies the lease and BAS uses the browser grant",
+		"remaining_owner_work":        "Audio Tools must add a managed D1 product-path cell that binds the local CPU host/browser provenance, visible fallback transcript, and exact inference artifact; current inventory producer cannot capture Device Control sessions or receive owner credentials",
+		"authorization_owner":         "Test Genie issues the demand lease; Agent Manager supplies request-scoped identity and browser grant; Audio Tools validation.soak verifies the lease and Device Control uses the browser grant",
 	}
 }
 

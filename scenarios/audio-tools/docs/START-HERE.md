@@ -115,7 +115,7 @@ cat > /tmp/requirements_context_audio-tools.md <<'EOF'
 Validation approach:
 - Unit:
 - Integration:
-- Business / BAS:
+- Business / Device Control:
 - Performance:
 
 Technical constraints:

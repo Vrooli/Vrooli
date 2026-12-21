@@ -1,5 +1,9 @@
 # Pan (audio-tools scenario)
 
+> **Research and architecture plan:** owned by the research topic `audio-tools` on this host at
+> `~/.vrooli/research/topics/audio-tools/README.md`. That topic is the single home for audio and
+> voice architecture, capability and quality plans; this README describes the product as it is.
+
 Shared speech-to-text, text-to-speech, summarization, audio processing, and
 provider routing for Vrooli applications. The Go API, Go CLI, React UI, and
 shared browser capture package expose different surfaces of the same capability.

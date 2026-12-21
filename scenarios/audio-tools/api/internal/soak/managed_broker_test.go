@@ -16,7 +16,7 @@ import (
 	"audio-tools/internal/conformance"
 )
 
-func TestManagedSoakTaskStaysOnOneBASBrokerSession(t *testing.T) {
+func TestManagedSoakTaskStaysOnOneDeviceControlSession(t *testing.T) {
 	type requestRecord struct {
 		Path      string
 		Identity  string
@@ -36,12 +36,12 @@ func TestManagedSoakTaskStaysOnOneBASBrokerSession(t *testing.T) {
 		}
 		requests = append(requests, requestRecord{Path: r.URL.Path, Identity: r.Header.Get("X-Agent-Identity-Token"), Grant: r.Header.Get("X-Vrooli-Browser-Grant-Receipt"), TestGenie: r.Header.Get("X-Test-Genie-Lease-Receipt"), Body: body})
 		switch r.URL.Path {
-		case "/browser/sessions":
-			_, _ = io.WriteString(w, `{"session_id":"bas-session-1","audio_device_evidence":{"enumerated":true,"selectedLabel":"PipeWire","sampleRate":16000,"channelCount":1}}`)
-		case "/browser/sessions/bas-session-1/act":
-			_, _ = io.WriteString(w, `{"session_id":"bas-session-1","outcome":{"success":true}}`)
-		case "/browser/sessions/bas-session-1/audio/diagnostics":
-			_, _ = io.WriteString(w, `{"session_id":"bas-session-1","diagnostics":{"diag":{"state":"recording","capturedSequence":1},"final":"private transcript","interim":"quick","coverage_visible":true,"export_available":true,"diagnostic_metadata_only":true}}`)
+		case "/api/v1/browser/sessions":
+			_, _ = io.WriteString(w, `{"session_id":"browser-session-1","audio_device_evidence":{"enumerated":true,"selectedLabel":"PipeWire","sampleRate":16000,"channelCount":1}}`)
+		case "/api/v1/browser/sessions/browser-session-1/act":
+			_, _ = io.WriteString(w, `{"session_id":"browser-session-1","outcome":{"success":true}}`)
+		case "/api/v1/browser/sessions/browser-session-1/audio/diagnostics":
+			_, _ = io.WriteString(w, `{"session_id":"browser-session-1","diagnostics":{"diag":{"state":"recording","capturedSequence":1},"final":"private transcript","interim":"quick","coverage_visible":true,"export_available":true,"diagnostic_metadata_only":true}}`)
 		default:
 			_, _ = io.WriteString(w, `{"completed":true}`)
 		}
@@ -57,8 +57,8 @@ func TestManagedSoakTaskStaysOnOneBASBrokerSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if started.SessionID != "bas-session-1" || started.AudioDeviceEvidence == nil || !started.AudioDeviceEvidence.Enumerated {
-		t.Fatalf("BAS open result=%#v", started)
+	if started.SessionID != "browser-session-1" || started.AudioDeviceEvidence == nil || !started.AudioDeviceEvidence.Enumerated {
+		t.Fatalf("Device Control open result=%#v", started)
 	}
 	if err := d.step(ctx, started.SessionID, 1, "start", map[string]any{"click": map[string]any{"selector": "[data-testid=ready]"}}); err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestManagedSoakTaskStaysOnOneBASBrokerSession(t *testing.T) {
 	}
 	for _, request := range requests {
 		if request.Identity != "signed-run-token" || request.Grant != "run-grant" || request.TestGenie != "" {
-			t.Fatalf("authority headers were not scoped to BAS: %#v", request)
+			t.Fatalf("authority headers were not scoped to Device Control: %#v", request)
 		}
 		if request.Path == "" || request.Path[:min(len(request.Path), 9)] == "/session/" {
 			t.Fatalf("managed task opened a direct driver path: %#v", request)
@@ -101,7 +101,7 @@ func TestManagedSoakTaskStaysOnOneBASBrokerSession(t *testing.T) {
 func TestAcceleratedManagedStartRequestsFixedFakeMicrophoneOwnerMode(t *testing.T) {
 	var request map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/browser/sessions" || r.Method != http.MethodPost {
+		if r.URL.Path != "/api/v1/browser/sessions" || r.Method != http.MethodPost {
 			t.Errorf("unexpected managed start request: %s %s", r.Method, r.URL.Path)
 		}
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -124,7 +124,7 @@ func TestAcceleratedManagedStartRequestsFixedFakeMicrophoneOwnerMode(t *testing.
 		t.Fatalf("accelerated start=%#v request=%#v", started, request)
 	}
 	if _, ok := request["fixture"]; ok {
-		t.Fatalf("caller fixture path escaped to BAS: %#v", request)
+		t.Fatalf("caller fixture path escaped to Device Control: %#v", request)
 	}
 }
 
@@ -152,12 +152,12 @@ func TestManagedRunWithEvidenceDrivesWholeTaskThroughOneBrokerSession(t *testing
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
-		case "/browser/sessions":
-			_, _ = io.WriteString(w, `{"session_id":"bas-session-full-task","audio_device_evidence":{"enumerated":true,"selectedLabel":"PipeWire","sampleRate":16000,"channelCount":1}}`)
-		case "/browser/sessions/bas-session-full-task/audio/diagnostics":
-			_, _ = io.WriteString(w, `{"session_id":"bas-session-full-task","diagnostics":{"diag":{"schemaVersion":1,"sessionId":"bas-session-full-task","state":"completed","capturedSequence":1,"capturedSamples":16000,"captureSampleRate":16000,"sentSequence":1,"processedSequence":1,"retainedBytes":0,"signalObserved":true,"captureStartedAtMs":1,"firstCaptureAtMs":2,"lastCaptureAtMs":3,"firstSignalAtMs":2,"firstSentAtMs":3,"firstPartialAtMs":4,"firstPartialLatencyMs":3,"committedTextLagMs":2,"providerId":"engine-qualified","modelId":"model-qualified","doneSent":true,"terminalReason":"final","statusCodes":[],"errorCodes":[]},"final":"private transcription words","interim":"private interim words","coverage_visible":true,"export_available":true,"diagnostic_metadata_only":true}}`)
+		case "/api/v1/browser/sessions":
+			_, _ = io.WriteString(w, `{"session_id":"browser-session-full-task","audio_device_evidence":{"enumerated":true,"selectedLabel":"PipeWire","sampleRate":16000,"channelCount":1}}`)
+		case "/api/v1/browser/sessions/browser-session-full-task/audio/diagnostics":
+			_, _ = io.WriteString(w, `{"session_id":"browser-session-full-task","diagnostics":{"diag":{"schemaVersion":1,"sessionId":"browser-session-full-task","state":"completed","capturedSequence":1,"capturedSamples":16000,"captureSampleRate":16000,"sentSequence":1,"processedSequence":1,"retainedBytes":0,"signalObserved":true,"captureStartedAtMs":1,"firstCaptureAtMs":2,"lastCaptureAtMs":3,"firstSignalAtMs":2,"firstSentAtMs":3,"firstPartialAtMs":4,"firstPartialLatencyMs":3,"committedTextLagMs":2,"providerId":"engine-qualified","modelId":"model-qualified","doneSent":true,"terminalReason":"final","statusCodes":[],"errorCodes":[]},"final":"private transcription words","interim":"private interim words","coverage_visible":true,"export_available":true,"diagnostic_metadata_only":true}}`)
 		default:
-			_, _ = io.WriteString(w, `{"session_id":"bas-session-full-task","outcome":{"success":true,"extracted_data":{}}}`)
+			_, _ = io.WriteString(w, `{"session_id":"browser-session-full-task","outcome":{"success":true,"extracted_data":{}}}`)
 		}
 	}))
 	defer server.Close()
@@ -215,25 +215,25 @@ func TestManagedRunWithEvidenceDrivesWholeTaskThroughOneBrokerSession(t *testing
 	if len(requests) < 8 {
 		t.Fatalf("managed task made too few broker requests: %#v", requests)
 	}
-	if requests[0].Path != "/browser/sessions" || requests[0].Body["audio_mode"] != "pipewire_qualification" {
-		t.Fatalf("managed task did not open the qualified fresh BAS session: %#v", requests[0])
+	if requests[0].Path != "/api/v1/browser/sessions" || requests[0].Body["audio_mode"] != "pipewire_qualification" {
+		t.Fatalf("managed task did not open the qualified fresh Device Control session: %#v", requests[0])
 	}
 	seen := map[string]bool{}
 	for _, request := range requests {
 		seen[request.Path] = true
 		if request.Identity != "opaque-run-identity" || request.Grant != "opaque-am-browser-grant" || request.TestGenie != "" {
-			t.Fatalf("authority was not confined to BAS owner headers: %#v", request)
+			t.Fatalf("authority was not confined to Device Control owner headers: %#v", request)
 		}
 		if strings.HasPrefix(request.Path, "/session/") {
 			t.Fatalf("managed task bypassed the Broker: %#v", request)
 		}
 	}
 	for _, required := range []string{
-		"/browser/sessions/bas-session-full-task/act",
-		"/browser/sessions/bas-session-full-task/audio/diagnostics",
-		"/browser/sessions/bas-session-full-task/audio/restart",
-		"/browser/sessions/bas-session-full-task/audio/stop",
-		"/browser/sessions/bas-session-full-task/close",
+		"/api/v1/browser/sessions/browser-session-full-task/act",
+		"/api/v1/browser/sessions/browser-session-full-task/audio/diagnostics",
+		"/api/v1/browser/sessions/browser-session-full-task/audio/restart",
+		"/api/v1/browser/sessions/browser-session-full-task/audio/stop",
+		"/api/v1/browser/sessions/browser-session-full-task/close",
 	} {
 		if !seen[required] {
 			t.Errorf("managed task omitted same-session operation %q; paths=%v", required, seen)
@@ -252,12 +252,12 @@ func TestManagedRunClosesBrokerSessionWhenOwnerActionIsDenied(t *testing.T) {
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
-		case "/browser/sessions":
+		case "/api/v1/browser/sessions":
 			_, _ = io.WriteString(w, `{"session_id":"cleanup-session","audio_device_evidence":{"enumerated":true,"selectedLabel":"PipeWire","sampleRate":16000,"channelCount":1}}`)
-		case "/browser/sessions/cleanup-session/act":
+		case "/api/v1/browser/sessions/cleanup-session/act":
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, `{"error":"scope_denied"}`)
-		case "/browser/sessions/cleanup-session/close":
+		case "/api/v1/browser/sessions/cleanup-session/close":
 			mu.Lock()
 			closeCount++
 			mu.Unlock()
@@ -292,7 +292,7 @@ func TestManagedRunClosesBrokerSessionWhenOwnerActionIsDenied(t *testing.T) {
 	if closeCount != 1 {
 		t.Fatalf("session close attempts = %d, want 1; paths=%v", closeCount, paths)
 	}
-	if len(paths) != 3 || paths[0] != "/browser/sessions" || paths[1] != "/browser/sessions/cleanup-session/act" || paths[2] != "/browser/sessions/cleanup-session/close" {
+	if len(paths) != 3 || paths[0] != "/api/v1/browser/sessions" || paths[1] != "/api/v1/browser/sessions/cleanup-session/act" || paths[2] != "/api/v1/browser/sessions/cleanup-session/close" {
 		t.Fatalf("denied task path order = %v", paths)
 	}
 }
@@ -302,11 +302,11 @@ func TestManagedStartClosesUnqualifiedPipeWireSession(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/browser/sessions" {
+		if r.URL.Path == "/api/v1/browser/sessions" {
 			_, _ = io.WriteString(w, `{"session_id":"unqualified-session"}`)
 			return
 		}
-		if r.URL.Path != "/browser/sessions/unqualified-session/close" {
+		if r.URL.Path != "/api/v1/browser/sessions/unqualified-session/close" {
 			t.Errorf("unexpected Broker route: %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -322,7 +322,40 @@ func TestManagedStartClosesUnqualifiedPipeWireSession(t *testing.T) {
 	if _, err := d.start(context.Background()); err == nil || !strings.Contains(err.Error(), "PipeWire-qualified") {
 		t.Fatalf("unqualified session error = %v", err)
 	}
-	if len(paths) != 2 || paths[0] != "/browser/sessions" || paths[1] != "/browser/sessions/unqualified-session/close" {
+	if len(paths) != 2 || paths[0] != "/api/v1/browser/sessions" || paths[1] != "/api/v1/browser/sessions/unqualified-session/close" {
 		t.Fatalf("unqualified open cleanup order = %v", paths)
+	}
+}
+
+func TestBrowserOwnerOriginAndRunHeaderConfinement(t *testing.T) {
+	for _, raw := range []string{"http://foreign.invalid", "https://user:pw@foreign.invalid", "https://owner.test/api/v1", "https://owner.test?redirect=x", "https://owner.test#fragment"} {
+		t.Setenv("DEVICE_CONTROL_API_BASE_URL", raw)
+		if _, err := BrowserOwnerOrigin(t.Context()); err == nil {
+			t.Errorf("accepted unsafe owner origin %q", raw)
+		}
+	}
+	for _, raw := range []string{"https://owner.test", "http://localhost:3210", "http://[::1]:3211"} {
+		t.Setenv("DEVICE_CONTROL_API_BASE_URL", raw+"/")
+		if got, err := BrowserOwnerOrigin(t.Context()); err != nil || got != raw {
+			t.Errorf("origin %s: %v", got, err)
+		}
+	}
+	foreign := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("redirect forwarded browser authority") }))
+	defer foreign.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/browser/sessions" {
+			t.Errorf("incorrect path %s", r.URL.Path)
+		}
+		http.Redirect(w, r, foreign.URL, http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+	t.Setenv("DEVICE_CONTROL_API_BASE_URL", server.URL)
+	origin, err := BrowserOwnerOrigin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := driver{client: server.Client(), owner: &browserOwnerCredentials{identityToken: "fixture-run", grantReceipt: "fixture-grant", brokerURL: origin}}
+	if err := d.postBroker(t.Context(), "/browser/sessions", map[string]any{}, nil); err == nil || !strings.Contains(err.Error(), "307") {
+		t.Fatal("expected redirect refusal")
 	}
 }

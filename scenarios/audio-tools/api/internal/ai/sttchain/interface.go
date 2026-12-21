@@ -3,7 +3,6 @@
 // Automatic speech routing prefers Local, then BYOK. Hosted batch speech
 // requires an explicit request and stays on the hosted destination.
 //
-// Mirrors the BAS chain pattern at scenarios/browser-automation-studio/api/services/ai/.
 package sttchain
 
 import (

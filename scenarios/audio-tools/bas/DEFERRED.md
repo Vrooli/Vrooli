@@ -1,4 +1,4 @@
-# BAS Coverage — Active deterministic qualification with explicit remaining gates (2026-07-12)
+# Device Control Coverage — Active deterministic qualification with explicit remaining gates (2026-07-12)
 
 The `bas/` directory was scaffolded-empty from 2026-05-16. It now has both
 observer flows and three requirement-bound deterministic-media playbook cases.
@@ -57,27 +57,26 @@ replace, the following functional cases:
    cases for Kyutai queue-then-ready, reconnect/resume, retained-audio recovery,
    record-to-corpus-to-provider-comparison, diagnostics export, and experimental
    engine blocking, plus the corresponding Web Console paths.
-2. **Fault matrix.** BAS now supports a per-execution fake-device
+2. **Fault matrix.** Device Control now supports a per-execution fake-device
    path: a workflow declares `settings.fake_media.microphone_wav` (resolved
    against the execution's `project_root`; see
    `bas/fixtures/dictation-reference.wav`), and the driver pools a dedicated
    Chromium instance with the fake-capture flags plus context-level microphone
    permission — no specially booted driver required (validated by execution
-   `3676aa0c-5fce-4159-bf93-17319d2e5d30`, 2026-07-12). The legacy
-   `BAS_FAKE_MICROPHONE_FILE` env knob remains only as the default-browser
-   fallback for dedicated qualification drivers. Audio Tools now has double-gated deterministic WebSocket
+   `3676aa0c-5fce-4159-bf93-17319d2e5d30`, 2026-07-12). A managed run selects the repository fixture
+   on the server. Audio Tools has double-gated deterministic WebSocket
    faults (`provider_busy`, `delayed_ready`, `slow_consumer`,
    `missing_acknowledgement`, `dropped_connection`, `close_before_done`,
    `backend_restart`, `page_interruption`, `retention_quota`,
    `verifier_outage`, and `extractor_outage`, plus the lower-level bounded
-   controls), and BAS now has authored requirement-bound
+   controls), and Device Control now has authored requirement-bound
    `deterministic-provider-busy`, `deterministic-incomplete-coverage`, and
    `deterministic-reconnect-recovery` cases. The reconnect case is a bounded
    one-shot browser replay proof; it is not restart or full provider-resource
    qualification.
    Browser page-profile headers do not reach a page-created WebSocket handshake,
    so the case instead uses explicit test URL parameters guarded by the active
-   server-owned routed-isolation lease. BAS execution
+   server-owned routed-isolation lease. Browser execution
    `35820ee3-2145-4f83-bac7-d62a56e0b461` (2026-07-12) passed with a visible
    typed provider-busy recovery message, and execution
    `ed1006b3-8aff-4c65-8855-2f941a2b7c22` passed the missing-acknowledgement

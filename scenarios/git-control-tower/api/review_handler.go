@@ -124,7 +124,7 @@ func (s *Server) buildReviewSummary(ctx context.Context, repoID int64, repoDir, 
 		defer wg.Done()
 		dim, avail := s.fetchVisualDimension(ctx, repoID, scenarioName, detailCount)
 		mu.Lock()
-		caps["browser-automation-studio"] = avail
+		caps["device-control"] = avail
 		dims.Visual = dim
 		mu.Unlock()
 	}()

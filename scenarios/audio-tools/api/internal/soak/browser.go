@@ -177,15 +177,15 @@ func (d *driver) start(ctx context.Context) (sessionStart, error) {
 	}
 	out.SessionID, out.AudioDeviceEvidence = response.SessionID, response.AudioDeviceEvidence
 	if out.SessionID == "" {
-		return sessionStart{}, errors.New("BAS did not return a managed browser session")
+		return sessionStart{}, errors.New("Device Control did not return a managed browser session")
 	}
 	if d.opt.Lane == conformance.LaneRealtime && (out.AudioDeviceEvidence == nil || !out.AudioDeviceEvidence.Enumerated) {
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 		defer cancel()
 		if closeErr := d.close(closeCtx, out); closeErr != nil {
-			return sessionStart{}, fmt.Errorf("BAS did not return a PipeWire-qualified session and device evidence; cleanup failed: %w", closeErr)
+			return sessionStart{}, fmt.Errorf("Device Control did not return a PipeWire-qualified session and device evidence; cleanup failed: %w", closeErr)
 		}
-		return sessionStart{}, errors.New("BAS did not return a PipeWire-qualified session and device evidence")
+		return sessionStart{}, errors.New("Device Control did not return a PipeWire-qualified session and device evidence")
 	}
 	return out, nil
 }
@@ -215,7 +215,7 @@ func (d *driver) step(ctx context.Context, sessionID string, index int, nodeID s
 		return err
 	}
 	if !managed.Outcome.Success {
-		return fmt.Errorf("BAS broker step %q failed", nodeID)
+		return fmt.Errorf("Device Control broker step %q failed", nodeID)
 	}
 	return nil
 }
@@ -271,19 +271,19 @@ func mergeAction(typ string, params map[string]any) map[string]any {
 
 func (d *driver) postBroker(ctx context.Context, path string, body, out any) error {
 	if d.owner == nil || strings.TrimSpace(d.owner.brokerURL) == "" {
-		return errors.New("managed BAS owner endpoint is unavailable")
+		return errors.New("managed Device Control owner endpoint is unavailable")
 	}
 	var payload io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
-			return errors.New("could not encode the typed BAS browser request")
+			return errors.New("could not encode the typed Device Control browser request")
 		}
 		payload = strings.NewReader(string(data))
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.owner.brokerURL+path, payload)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.owner.brokerURL+"/api/v1"+path, payload)
 	if err != nil {
-		return errors.New("could not create BAS browser request")
+		return errors.New("could not create Device Control browser request")
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-Agent-Identity-Token", d.owner.identityToken)
@@ -291,21 +291,25 @@ func (d *driver) postBroker(ctx context.Context, path string, body, out any) err
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := d.client.Do(req)
+	// Go follows redirects with custom headers by default. Never forward
+	// the run identity or grant to another endpoint.
+	client := *d.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("BAS browser broker is unavailable: %w", err)
+		return fmt.Errorf("Device Control browser broker is unavailable: %w", err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	if err != nil {
-		return errors.New("could not read BAS browser response")
+		return errors.New("could not read Device Control browser response")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("BAS browser broker returned HTTP %d", resp.StatusCode)
+		return fmt.Errorf("Device Control browser broker returned HTTP %d", resp.StatusCode)
 	}
 	if out != nil && len(data) > 0 {
 		if err := json.Unmarshal(data, out); err != nil {
-			return errors.New("BAS browser broker returned an invalid response")
+			return errors.New("Device Control browser broker returned an invalid response")
 		}
 	}
 	return nil

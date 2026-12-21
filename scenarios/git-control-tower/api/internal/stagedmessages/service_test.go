@@ -2404,12 +2404,12 @@ func (f immutableSnapshotFixture) Identity(context.Context, string, string) (str
 	return f.captured.Snapshot.Digest, nil
 }
 
-func TestCollectionPersists4096LongPathsAndBudgetsExplanatoryDuplicates(t *testing.T) {
+func TestCollectionPersistsLargeLongPathSelectionAndBudgetsExplanatoryDuplicates(t *testing.T) {
 	s, store, _, provider := serviceFixture(t)
 	snapshot := &v1.StagedMessageSnapshot{RepositoryId: "repo", Digest: "sha256:complete-large-manifest"}
 	files := make([]RetainedFile, 0, MaxManifestFiles)
 	for i := 0; i < MaxManifestFiles; i++ {
-		// Roughly1KiB paths fit ordinary filesystem component lengths; the full
+		// Roughly 1 KiB paths fit ordinary filesystem component lengths; the full
 		// selection identity remains much larger than the provider prompt budget.
 		path := fmt.Sprintf("scenarios/scope-%02d/%sfile-%04d.go", i%32, strings.Repeat("ordinary-directory/", 55), i)
 		snapshot.Files = append(snapshot.Files, &v1.StagedMessageFile{Path: path, OldPath: path, OldBlobId: "old-blob", NewBlobId: "new-blob", OldMode: "100644", NewMode: "100644", OmissionReason: "representative detail omitted"})

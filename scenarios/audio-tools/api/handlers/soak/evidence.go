@@ -112,7 +112,7 @@ func persistBrowserEvidence(ctx context.Context, service *intexp.Service, opt so
 		EngineID: opt.EngineID, ModelID: opt.ModelID, Strategy: opt.Strategy, PolicyProfile: opt.Policy,
 		ProviderTier: result.Run.Cell.ProviderTier,
 		Kind:         trustfloor.QualificationBrowserProductPath, Passed: passed, ArtifactRef: artifactRef,
-		Notes:       "automated BAS browser product-path qualification; Passed is scoped to the target-aware acceptance claims in machine_json",
+		Notes:       "automated Device Control browser product-path qualification; Passed is scoped to the target-aware acceptance claims in machine_json",
 		MachineJSON: machineJSON,
 	}); err != nil {
 		return fmt.Errorf("record browser_product_path: %w", err)
@@ -143,7 +143,7 @@ func persistFaultEvidence(ctx context.Context, service *intexp.Service, opt soak
 			EngineID: opt.EngineID, ModelID: opt.ModelID, Strategy: opt.Strategy, PolicyProfile: opt.Policy,
 			Kind: trustfloor.QualificationFault, FaultProfile: fault,
 			Passed: qualificationRunPassed(result.Run, runErr), ArtifactRef: artifactRef,
-			Notes:       "automated BAS deterministic fault-matrix qualification; pass requires every fault assertion in the conformance run",
+			Notes:       "automated Device Control deterministic fault-matrix qualification; pass requires every fault assertion in the conformance run",
 			MachineJSON: faultMachine,
 		}); err != nil {
 			return fmt.Errorf("record fault %q: %w", fault, err)
@@ -196,7 +196,7 @@ func deviceMachineEvidence(machine map[string]any, device *soak.AudioDeviceEvide
 func deviceEvidenceNotes(device *soak.AudioDeviceEvidence) string {
 	notes := "automated OS capture-device and browser audio-stack evidence; this proves the PipeWire device path, not any particular microphone's analog front end"
 	if device == nil {
-		notes += "; BAS returned no device evidence"
+		notes += "; Device Control returned no device evidence"
 	}
 	return notes
 }

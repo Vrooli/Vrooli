@@ -62,7 +62,7 @@ test: ## Run scenario tests
 lab-test: ## Run lab/qualification package tests
 	@cd api && go test -tags audio_lab -count=1 . ./internal/lab/... ./internal/corpus/... ./internal/experiment/... ./internal/eval/... ./internal/soak/... ./internal/modelpromotion ./internal/conformance ./handlers/corpus/... ./handlers/experiment/... ./handlers/eval/... ./handlers/soak/... ./handlers/validation/... ./internal/modules ./internal/server ./internal/bootstrap
 
-# This gate runs through the same Test Genie lease and BAS Broker contract as
+# This gate runs through the same Test Genie lease and Device Control Broker contract as
 # the registered soak provider. The API selects the Dictation Studio UI and
 # fixed WAV; callers cannot select a driver endpoint or fixture path.
 soak-accelerated: ## Run the gated 60-minute accelerated browser soak

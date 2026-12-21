@@ -1007,7 +1007,7 @@ func TestAbandonShadowDiscardsCandidateAndRestartsLiveBeforeClean(t *testing.T) 
 func TestAbandonShadowKeepsEngagementWhenLiveRestartFails(t *testing.T) {
 	f := newFakeRunner(t)
 	f.stdout["recovery show"] = engagementJSON("shadow", "shadow", "engagement-wip")
-	f.failOn["recovery clean"] = fmt.Errorf("recovery: restart browser-automation-studio from the working tree: build failed; the engagement is kept")
+	f.failOn["recovery clean"] = fmt.Errorf("recovery: restart device-control from the working tree: build failed; the engagement is kept")
 	defer f.install()()
 
 	if _, err := abandonEngagement(nil, "demo-scenario", "wip"); err == nil || !strings.Contains(err.Error(), "engagement is kept") {

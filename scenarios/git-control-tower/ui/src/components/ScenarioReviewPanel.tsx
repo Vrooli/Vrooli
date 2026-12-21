@@ -68,7 +68,7 @@ export function ScenarioReviewPanel({ scenarioSlug, repoId, fileStats, onChangeS
   const capabilities = useCapabilities();
 
   const basAvailable = capabilities.data?.capabilities?.some(
-    c => c.id === "browser-automation-studio" && c.status === "available"
+    c => c.id === "device-control" && c.status === "available"
   ) ?? false;
   const testGenieAvailable = capabilities.data?.capabilities?.some(
     c => c.id === "test-genie" && c.status === "available"

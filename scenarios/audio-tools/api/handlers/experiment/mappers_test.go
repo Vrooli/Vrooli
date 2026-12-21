@@ -35,7 +35,7 @@ func TestQualificationEvidenceProviderTierRoundTripsAsTypedProvenance(t *testing
 		EngineId: "same-provider", ModelId: "model", Strategy: "stream",
 		ProviderTier: commonv1.ProviderTier_PROVIDER_TIER_LOCAL,
 		Kind:         experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH,
-		ArtifactRef:  "bas:route-tier", MachineJson: `{}`,
+		ArtifactRef:  "device-control:route-tier", MachineJson: `{}`,
 	}
 	domain, err := qualificationEvidenceFromProto(input)
 	require.NoError(t, err)
@@ -63,7 +63,7 @@ func TestQualificationEvidenceFromProto_RequiresKnownFaultAndArtifact(t *testing
 	valid := &experimentv1.QualificationEvidence{
 		EngineId: "kyutai", ModelId: "kyutai/stt-1b-en_fr", Strategy: "passthrough",
 		Kind:         experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_FAULT,
-		FaultProfile: "provider_busy", ArtifactRef: "bas:run-1", MachineJson: `{}`,
+		FaultProfile: "provider_busy", ArtifactRef: "device-control:run-1", MachineJson: `{}`,
 	}
 	got, err := qualificationEvidenceFromProto(valid)
 	require.NoError(t, err)
@@ -171,7 +171,7 @@ func TestQualificationEvidenceFromProto_RequiresExplicitDeliveryAccounting(t *te
 	valid := &experimentv1.QualificationEvidence{
 		EngineId: "kyutai", ModelId: "kyutai/stt-1b-en_fr", Strategy: "passthrough",
 		Kind:   experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_INTERVAL_ACCOUNTING,
-		Passed: true, ArtifactRef: "bas:coverage", MachineJson: `{"host":"runner","goos":"linux","goarch":"amd64","all_intervals_accounted":true,"duplicate_committed_segments":0,"silent_terminal_outcomes":0}`,
+		Passed: true, ArtifactRef: "device-control:coverage", MachineJson: `{"host":"runner","goos":"linux","goarch":"amd64","all_intervals_accounted":true,"duplicate_committed_segments":0,"silent_terminal_outcomes":0}`,
 	}
 	_, err := qualificationEvidenceFromProto(valid)
 	require.NoError(t, err)
@@ -189,7 +189,7 @@ func TestQualificationEvidenceFromProto_ValidatesMachineAndFaultPolicy(t *testin
 	base := &experimentv1.QualificationEvidence{
 		EngineId: "kyutai", ModelId: "kyutai/stt-1b-en_fr", Strategy: "passthrough",
 		Kind:        experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_BOUNDED_RECOVERY,
-		ArtifactRef: "bas:run-1", MachineJson: `{}`,
+		ArtifactRef: "device-control:run-1", MachineJson: `{}`,
 	}
 
 	badJSON := proto.Clone(base).(*experimentv1.QualificationEvidence)

@@ -165,7 +165,7 @@ func TestExperimentResolverAcceptsValidLatencyAndMemoryReceipts(t *testing.T) {
 			item := trustfloor.QualificationEvidence{
 				ID: tc.reference, EngineID: "whisper-local", ModelID: model.ID,
 				Strategy: "passthrough", PolicyProfile: "dictation", Kind: tc.kind,
-				Passed: true, ArtifactRef: "bas:run-1", MachineJSON: tc.machineJSON,
+				Passed: true, ArtifactRef: "device-control:run-1", MachineJSON: tc.machineJSON,
 			}
 			var resolver Resolver = ExperimentResolver{Store: evidenceStoreFunc(func(context.Context, trustfloor.QualificationEvidenceFilter) ([]trustfloor.QualificationEvidence, error) {
 				return []trustfloor.QualificationEvidence{item}, nil

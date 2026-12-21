@@ -191,8 +191,9 @@ filesystem journal is not required to deliver the approved staged composer.
 ### Large staged selections — correction approved 2026-10-22
 
 The operator reported that 256 files excludes most real commits and requested
-8–16 times that capacity. Support 4,096 changed index entries. This corrects the
-existing staged-message behavior without changing commit authority.
+8–16 times that capacity. Support 4,096 changed index entries (later raised to
+32,768 on operator request; see the 2026-12-17 correction below). This corrects
+the existing staged-message behavior without changing commit authority.
 
 - The complete sorted index manifest MUST remain the immutable subject. Every
   accepted file participates in its digest and drift check, even when detailed
@@ -217,11 +218,24 @@ existing staged-message behavior without changing commit authority.
   bounded previews with deliberate expansion. Evidence detail never filters the
   files being committed.
 
-Acceptance covers 4,096-file collection/admission/results with realistic long
-paths, bounded representative work/prompt/output, a clear 4,097-file limit,
+Acceptance covers the bound-file collection/admission/results with realistic long
+paths, bounded representative work/prompt/output, a clear over-bound limit,
 omitted-tail drift, exact retained matches without sampled patches, legacy jobs,
 strict coverage and responsive large lists. Use isolated Git/fake-owner fixtures;
 preserve the operator's real staging, drafts and jobs during activation.
+
+### Larger staged selections — operator correction 2026-12-17
+
+The operator reported that the 4,096-entry bound still blocked legitimate
+review/commit of larger staged selections. The fixed manifest bound is raised to
+32,768 entries (`stagedmessages.MaxManifestFiles`). The durable storage/identity
+bounds scale with it — draft input, collection, and per-job evidence receipts —
+so a valid large subject is never rejected on file count alone. This repeats the
+2026-10-22 principle that manifest/storage limits stay separate from, and much
+larger than, the fixed model-context prompt bound; large inventories are still
+summarized to the workflow prompt bound. The evidence CLI cursor and file-ID
+ranges track the manifest bound. Commit authority and every other rule above are
+unchanged.
 
 ### Commit drawer follow-up — operator feedback 2026-10-22
 

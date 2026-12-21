@@ -89,7 +89,7 @@ func TestApplyMigrations_AddsModelAndProviderTierToLegacyQualificationEvidence(t
 	require.NoError(t, err)
 	require.NoError(t, localdb.ApplyMigrations(ctx, d))
 
-	_, err = d.ExecContext(ctx, `INSERT INTO qualification_evidence (id, engine_id, model_id, strategy, kind, passed, artifact_ref, observed_at) VALUES ('legacy', 'kyutai', '', 'passthrough', 'fault', 1, 'bas:legacy', '2026-07-12T00:00:00Z')`)
+	_, err = d.ExecContext(ctx, `INSERT INTO qualification_evidence (id, engine_id, model_id, strategy, kind, passed, artifact_ref, observed_at) VALUES ('legacy', 'kyutai', '', 'passthrough', 'fault', 1, 'device-control:legacy', '2026-07-12T00:00:00Z')`)
 	require.NoError(t, err)
 	row := d.QueryRowContext(ctx, `SELECT model_id, provider_tier FROM qualification_evidence WHERE id = 'legacy'`)
 	var model, providerTier string

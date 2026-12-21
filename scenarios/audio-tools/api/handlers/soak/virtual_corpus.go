@@ -13,7 +13,7 @@ import (
 // browser accelerated lane must obtain its samples through an explicit
 // qualification route; it must never accept an arbitrary local path from a
 // page query string. The fixture is the same canonical speech sample used by
-// the realtime BAS lane, and its reference is carried as immutable metadata
+// the realtime Device Control lane, and its reference is carried as immutable metadata
 // for the independent quality assertion.
 func serveVirtualCorpus(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("clip") != "quick-brown-fox" {

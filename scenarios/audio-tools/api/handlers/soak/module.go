@@ -75,7 +75,7 @@ func prepareManagedSoak(w http.ResponseWriter, r *http.Request, d Deps, opt soak
 	if !verifySoakLease(r.Context(), w, testLeaseReceipt) {
 		return nil, soak.Options{}, false
 	}
-	brokerURL, opt, ok := configureManagedSoak(w, opt)
+	brokerURL, opt, ok := configureManagedSoak(r.Context(), w, opt)
 	if !ok {
 		return nil, soak.Options{}, false
 	}
@@ -107,15 +107,11 @@ func verifySoakLease(ctx context.Context, w http.ResponseWriter, receipt string)
 	return true
 }
 
-func configureManagedSoak(w http.ResponseWriter, opt soak.Options) (string, soak.Options, bool) {
-	brokerURL := firstNonEmpty(os.Getenv("BROWSER_AUTOMATION_STUDIO_API_URL"), os.Getenv("BAS_API_URL"))
-	if brokerURL == "" {
-		writeError(w, http.StatusFailedDependency, "BAS Agent Access endpoint is not configured")
+func configureManagedSoak(ctx context.Context, w http.ResponseWriter, opt soak.Options) (string, soak.Options, bool) {
+	brokerURL, err := soak.BrowserOwnerOrigin(ctx)
+	if err != nil {
+		writeError(w, http.StatusFailedDependency, err.Error())
 		return "", soak.Options{}, false
-	}
-	brokerURL = strings.TrimRight(brokerURL, "/")
-	if !strings.HasSuffix(brokerURL, "/api/v1") {
-		brokerURL += "/api/v1"
 	}
 	uiURL := firstNonEmpty(os.Getenv("SOAK_UI_URL"), os.Getenv("AUDIO_TOOLS_UI_URL"), os.Getenv("UI_BASE_URL"))
 	if uiURL == "" {
@@ -138,7 +134,7 @@ func configureManagedSoak(w http.ResponseWriter, opt soak.Options) (string, soak
 }
 
 func executeManagedSoak(ownerCtx context.Context, w http.ResponseWriter, r *http.Request, d Deps, opt soak.Options) {
-	// The qualification is server-owned. BAS owns admission and capacity for
+	// The qualification is server-owned. Device Control owns admission and capacity for
 	// isolated browser sessions; unrelated foreign sessions must not serialize
 	// this scenario's work. A CLI disconnect, PTY timeout, or orchestration
 	// cancellation must not close the browser lease halfway through a valid

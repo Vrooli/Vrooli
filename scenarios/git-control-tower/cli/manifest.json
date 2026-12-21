@@ -1951,7 +1951,7 @@
     {
       "name": "ux-capture",
       "flat": true,
-      "description": "Capture a current page through Browser Automation Studio and retain a versioned bundle",
+      "description": "Capture a current page through Device Control and retain a versioned bundle",
       "commands": [
         {
           "name": "ux-capture",

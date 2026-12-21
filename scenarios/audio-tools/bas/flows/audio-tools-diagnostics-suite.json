@@ -3,7 +3,7 @@
   "project_id": "0238b793-8b5e-42ff-a42a-7b495da99b7f",
   "name": "audio-tools-diagnostics-suite",
   "folder_path": "/bas/flows",
-  "description": "Functional capability probe: run the Diagnostics self-test, which drives STT, TTS, Summarize, and Transcode end-to-end against the live providers, then capture the result. Non-media (text + embedded fixtures only — no microphone), so it is deterministic in the BAS Playwright harness. This is the regression guard the plan calls for: if 'Summarize broke' or 'Transcode broke', clicking Run here surfaces it instead of a user. The per-capability result is asserted via the last-run summary anchor rather than brittle status text.",
+  "description": "Functional capability probe: run the Diagnostics self-test, which drives STT, TTS, Summarize, and Transcode end-to-end against the live providers, then capture the result. Non-media (text + embedded fixtures only — no microphone), so it is deterministic in the Device Control Playwright harness. This is the regression guard the plan calls for: if 'Summarize broke' or 'Transcode broke', clicking Run here surfaces it instead of a user. The per-capability result is asserted via the last-run summary anchor rather than brittle status text.",
   "tags": [
     "reset:none",
     "intent:functional"

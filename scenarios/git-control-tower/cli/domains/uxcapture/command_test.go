@@ -12,16 +12,19 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/api-core/browsercapture"
 )
 
-func TestDownloadDeclaredArtifactUsesBASOwnerAndVerifiesManifest(t *testing.T) {
-	content := []byte("verified-pixels")
+func TestDownloadDeclaredArtifactUsesDeviceControlOwnerAndVerifiesManifest(t *testing.T) {
+	content := []byte("\x89PNG\r\n\x1a\nverified-pixels")
 	digest := sha256.Sum256(content)
 	const id = "81dbd4b4-53ba-4e54-98a4-f98790da56da"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.EscapedPath() != "/api/v1/ux-capture/bundles/"+id+"/artifacts/pixels/light%20capture.png" {
+		if r.URL.EscapedPath() != "/api/v1/browser/ux-capture/bundles/"+id+"/artifacts/pixels/light%20capture.png" {
 			t.Errorf("artifact request path = %q", r.URL.EscapedPath())
 		}
+		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(content)
 	}))
 	defer server.Close()
@@ -31,7 +34,7 @@ func TestDownloadDeclaredArtifactUsesBASOwnerAndVerifiesManifest(t *testing.T) {
 		"artifacts": []any{map[string]any{"kind": "pixels", "path": "pixels/light capture.png", "size_bytes": len(content), "sha256": hex.EncodeToString(digest[:])}},
 	}})
 	destination := filepath.Join(t.TempDir(), "out", "capture.png")
-	if err := downloadDeclaredArtifact(context.Background(), server.URL, response, "pixels", destination); err != nil {
+	if err := downloadDeclaredArtifact(context.Background(), browsercapture.Client{BaseURL: server.URL, HTTP: server.Client()}, response, "pixels", destination); err != nil {
 		t.Fatal(err)
 	}
 	actual, err := os.ReadFile(destination)
@@ -49,7 +52,7 @@ func TestDownloadDeclaredArtifactRejectsDigestMismatch(t *testing.T) {
 		"artifacts": []any{map[string]any{"kind": "pixels", "path": "pixels/capture.png", "size_bytes": 5, "sha256": strings.Repeat("0", 64)}},
 	}})
 	destination := filepath.Join(t.TempDir(), "capture.png")
-	if err := downloadDeclaredArtifact(context.Background(), server.URL, response, "pixels", destination); err == nil {
+	if err := downloadDeclaredArtifact(context.Background(), browsercapture.Client{BaseURL: server.URL, HTTP: server.Client()}, response, "pixels", destination); err == nil {
 		t.Fatal("accepted a mismatched artifact digest")
 	}
 	if _, err := os.Stat(destination); !os.IsNotExist(err) {

@@ -702,7 +702,7 @@ Local inference is claimed only where that engine has a supported artifact and a
 passing native receipt. Unsupported local inference must yield a visible reason
 and explicit alternative; it must not silently spend credits. Live BYOK/owned
 qualification is a separate grant. D3–D6 remain unqualified until devices and
-their operators are nominated. BAS emulation can unblock control-flow work, not
+their operators are nominated. Device Control emulation can unblock control-flow work, not
 substitute for these native receipts.
 
 ### Measurement program and acceptance boundaries

@@ -108,7 +108,7 @@
           "phase": "workflow",
           "status": "implemented",
           "notes": "Given any proposal count, when the inbox opens, then review navigation and preservation guidance are visible; no proposal or repository mutations.",
-          "scenario": "browser-automation-studio"
+          "scenario": "device-control"
         }
       ]
     }

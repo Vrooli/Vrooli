@@ -224,7 +224,7 @@ export function OverviewTab({
           <h3 className="text-xs font-medium text-app-muted-foreground">Visual Status</h3>
         </div>
         {!basAvailable ? (
-          <p className="text-xs text-slate-500">Start browser-automation-studio to enable visual captures</p>
+          <p className="text-xs text-slate-500">Start device-control to enable visual captures</p>
         ) : latestVisualItems.length === 0 ? (
           <div className="space-y-2">
             <p className="text-xs text-slate-500">No screenshots captured yet</p>

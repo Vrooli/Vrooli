@@ -104,7 +104,7 @@ export function resolutionMeta(resolution: TrailerResolution): {
   }
 }
 
-/** "effort:browser-automation-studio-rehabilitation" -> "browser-automation-studio-rehabilitation". */
+/** "effort:device-control-convergence" -> "device-control-convergence". */
 export function effortLabel(effortRef: string): string {
   return effortRef.replace(/^effort:/, "");
 }

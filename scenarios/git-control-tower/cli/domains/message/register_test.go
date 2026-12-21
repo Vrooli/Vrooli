@@ -331,7 +331,7 @@ func TestMessageEvidenceReturnsOneTypedPageWithoutStartingOrFollowing(t *testing
 		{"investigation-job"},
 		{"--snapshot", "snapshot-1"},
 		{"investigation-job", "--snapshot", "snapshot-1", "--cursor", "-1"},
-		{"investigation-job", "--snapshot", "snapshot-1", "--cursor", "4097"},
+		{"investigation-job", "--snapshot", "snapshot-1", "--cursor", "32769"},
 		{"investigation-job", "--snapshot", "snapshot-1", "--max-bytes", "0"},
 		{"investigation-job", "--snapshot", "snapshot-1", "--max-bytes", "49153"},
 	} {
@@ -402,7 +402,7 @@ func TestEvidenceInventoryAndTargetedReadsRemainSingleTypedOperations(t *testing
 	if owner.evidence.InventoryOnly || len(owner.evidence.FileIds) != 2 || owner.evidence.FileIds[1] != 4096 || len(owner.calls) != 2 {
 		t.Fatal("targeted IDs lost or extra calls")
 	}
-	for _, args := range [][]string{{"--inventory", "--file-id", "1"}, {"--cursor", "1", "--file-id", "1"}, {"--file-id", "0"}, {"--file-id", "4097"}, {"--file-id", "1", "--file-id", "1"}} {
+	for _, args := range [][]string{{"--inventory", "--file-id", "1"}, {"--cursor", "1", "--file-id", "1"}, {"--file-id", "0"}, {"--file-id", "32769"}, {"--file-id", "1", "--file-id", "1"}} {
 		args = append([]string{"job-1", "--snapshot", "snapshot-1"}, args...)
 		if _, err := invoke(group, "evidence", args...); err == nil {
 			t.Fatalf("invalid selection accepted: %v", args)

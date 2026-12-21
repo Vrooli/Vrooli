@@ -145,7 +145,7 @@
       "commands": [
         {
           "name": "run",
-          "description": "Run the owner-authorized Audio Tools task through the BAS session broker and emit one conformance.Run document",
+          "description": "Run the owner-authorized Audio Tools task through the Device Control session broker and emit one conformance.Run document",
           "flags": [
             {"name": "lane", "description": "accelerated or realtime"},
             {"name": "profile", "description": "realistic or continuous"},
@@ -2454,7 +2454,7 @@
         },
         {
           "name": "record-evidence",
-          "description": "Persist a transcript-free qualification artifact for one exact provider model/strategy/policy cell. A passed artifact can credit only its matching cell; failures remain visible in its promotion verdict. Example: audio-tools experiment record-evidence --engine-id kyutai --model-id kyutai/stt-1b-en_fr --strategy passthrough --kind fault --fault-profile provider_busy --outcome passed --artifact-ref bas:run-id",
+          "description": "Persist a transcript-free qualification artifact for one exact provider model/strategy/policy cell. A passed artifact can credit only its matching cell; failures remain visible in its promotion verdict. Example: audio-tools experiment record-evidence --engine-id kyutai --model-id kyutai/stt-1b-en_fr --strategy passthrough --kind fault --fault-profile provider_busy --outcome passed --artifact-ref device-control:run-id",
           "flags": [
             {
               "name": "engine-id",
@@ -2486,7 +2486,7 @@
             },
             {
               "name": "artifact-ref",
-              "description": "Durable BAS run id, experiment id, or equivalent artifact reference"
+              "description": "Durable Device Control run id, experiment id, or equivalent artifact reference"
             },
             {
               "name": "notes",

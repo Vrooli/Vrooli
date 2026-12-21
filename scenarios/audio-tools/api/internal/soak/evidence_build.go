@@ -280,7 +280,7 @@ func repeatReference(reference string, repetitions int) string {
 }
 
 // wavSampleCount reads only the RIFF chunks needed to determine how many PCM
-// samples one BAS fixture cycle contains. Invalid/non-WAV test fixtures return
+// samples one browser fixture cycle contains. Invalid/non-WAV test fixtures return
 // an error and leave the quality oracle's one-cycle behavior unchanged.
 func wavSampleCount(path string) (int64, error) {
 	data, err := os.ReadFile(path)

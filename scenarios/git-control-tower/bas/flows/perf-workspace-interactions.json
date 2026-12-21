@@ -1,7 +1,7 @@
 {
   "metadata": {
     "name": "perf-workspace-interactions",
-    "description": "Performance capture for the primary Changes-list scroll journey. Assertion-free and intentionally excluded from functional Playbooks.",
+    "description": "Scroll the Changes list in a seeded workspace. This supervised performance journey requires confirmation and a fresh isolated fixture. It makes no functional assertions.",
     "labels": {
       "intent": "performance",
       "reset": "none",

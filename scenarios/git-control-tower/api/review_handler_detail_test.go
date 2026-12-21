@@ -63,11 +63,11 @@ func TestBuildReviewSummary_AllServicesAvailable(t *testing.T) {
 		Readiness:    readiness,
 		Dimensions:   dims,
 		Capabilities: map[string]bool{
-			"tidiness-manager":          true,
-			"test-genie":                true,
-			"scenario-auditor":          true,
-			"browser-automation-studio": true,
-			"workspace-sandbox":         true,
+			"tidiness-manager":  true,
+			"test-genie":        true,
+			"scenario-auditor":  true,
+			"device-control":    true,
+			"workspace-sandbox": true,
 		},
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 	}
@@ -339,9 +339,9 @@ func TestVisualDimension_UnavailableReturnsNil(t *testing.T) {
 	// When BAS is unavailable, dims.Visual should remain nil.
 	// This tests the behavioral expectation: guard returns early when unavailable.
 	caps := &mockCapabilities{available: map[string]bool{
-		"browser-automation-studio": false,
+		"device-control": false,
 	}}
-	if caps.IsAvailable(context.Background(), "browser-automation-studio") {
+	if caps.IsAvailable(context.Background(), "device-control") {
 		t.Error("expected BAS to be unavailable in mock")
 	}
 	// The actual nil-ness is tested through integration; here we verify

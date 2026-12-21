@@ -17,12 +17,12 @@ func TestPeriodicCapture_SkipsWhenBASUnavailable(t *testing.T) {
 	// Create a registry where BAS is unavailable
 	registry := NewCapabilityRegistry(
 		[]CapabilityDef{{
-			ID:             "browser-automation-studio",
+			ID:             "device-control",
 			DependencyKind: DependencyScenario,
-			DependencySlug: "browser-automation-studio",
+			DependencySlug: "device-control",
 		}},
 		map[string]StatusChecker{
-			"browser-automation-studio": &fakeChecker{status: StatusUnavailable},
+			"device-control": &fakeChecker{status: StatusUnavailable},
 		},
 		1*time.Second,
 	)
@@ -65,13 +65,13 @@ func TestPeriodicCapture_StartStop(t *testing.T) {
 
 	registry := NewCapabilityRegistry(
 		[]CapabilityDef{{
-			ID:             "browser-automation-studio",
+			ID:             "device-control",
 			DependencyKind: DependencyScenario,
-			DependencySlug: "browser-automation-studio",
+			DependencySlug: "device-control",
 		}},
 		map[string]StatusChecker{
-			"browser-automation-studio": &ScenarioChecker{
-				Slug:     "browser-automation-studio",
+			"device-control": &ScenarioChecker{
+				Slug:     "device-control",
 				Client:   httpx.TestClient(),
 				Resolver: discovery.NewStaticResolver(server.URL),
 			},
