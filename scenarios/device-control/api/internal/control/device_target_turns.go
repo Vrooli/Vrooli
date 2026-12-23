@@ -105,7 +105,7 @@ func (s *Service) assignDeviceTargetAgent(ctx context.Context, binding DeviceTar
 	if !binding.valid() {
 		return DeviceTarget{}, ErrDeviceTargetHandoff
 	}
-	record, err := s.deviceTarget(binding.TargetID)
+	record, err := s.workspaceTarget(binding.TargetID)
 	if err != nil {
 		return DeviceTarget{}, err
 	}
@@ -131,7 +131,7 @@ func (s *Service) assignDeviceTargetAgent(ctx context.Context, binding DeviceTar
 	if err != nil {
 		return DeviceTarget{}, err
 	}
-	target := s.deviceTargetView(ctx, record, binding.Owner)
+	target := s.workspaceTargetView(ctx, record, binding.Owner)
 	if target.ControlID != session.ID {
 		return DeviceTarget{}, ErrDeviceTargetLease
 	}
@@ -141,7 +141,7 @@ func (s *Service) assignDeviceTargetAgent(ctx context.Context, binding DeviceTar
 // TakeDeviceTarget fences exactly the observed agent turn and admits the
 // human after the provider's in-flight operation exits.
 func (s *Service) TakeDeviceTarget(ctx context.Context, id, owner, expectedControlID string) (DeviceTargetClaim, error) {
-	record, err := s.deviceTarget(id)
+	record, err := s.workspaceTarget(id)
 	if err != nil {
 		return DeviceTargetClaim{}, err
 	}
@@ -157,7 +157,7 @@ func (s *Service) TakeDeviceTarget(ctx context.Context, id, owner, expectedContr
 	if err != nil {
 		return DeviceTargetClaim{}, err
 	}
-	target := s.deviceTargetView(ctx, record, owner)
+	target := s.workspaceTargetView(ctx, record, owner)
 	if target.ControlID != session.ID {
 		return DeviceTargetClaim{}, ErrDeviceTargetLease
 	}
@@ -200,12 +200,25 @@ func (s *Service) transferDeviceTarget(ctx context.Context, record devicedomain.
 	if err != nil {
 		return Session{}, err
 	}
-	adapter, route := s.deviceTargetAdapter(record, true)
-	probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
-	if err = s.checkAttachment(probeCtx, id, binding); err == nil {
-		err = requireDeviceTargetScreen(probeCtx, adapter, wirelessTVTarget(record, route))
+	if s.remoteOperationTarget(id) {
+		probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
+		err = s.checkAttachment(probeCtx, id, binding)
+		cancel()
+		if err == nil {
+			err = s.probeRoutedWorkspaceTarget(ctx, record)
+		}
+	} else {
+		adapter, route := s.deviceTargetAdapter(record, true)
+		probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
+		if err = s.checkAttachment(probeCtx, id, binding); err == nil {
+			if adapter == nil {
+				err = ErrDeviceTargetUnavailable
+			} else {
+				err = requireDeviceTargetScreen(probeCtx, adapter, wirelessTVTarget(record, route))
+			}
+		}
+		cancel()
 	}
-	cancel()
 	if err != nil {
 		return Session{}, err
 	}
@@ -258,7 +271,7 @@ func (s *Service) DeviceTargetAgentSession(ctx context.Context, id string) (Devi
 	if err := ctx.Err(); err != nil {
 		return DeviceTargetRunBinding{}, Session{}, err
 	}
-	if _, err := s.deviceTarget(id); err != nil {
+	if _, err := s.workspaceTarget(id); err != nil {
 		return DeviceTargetRunBinding{}, Session{}, err
 	}
 	s.sessionMu.Lock()

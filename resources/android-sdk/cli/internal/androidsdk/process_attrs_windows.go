@@ -5,5 +5,5 @@ package androidsdk
 import "syscall"
 
 func androidSDKDetachedProcessAttrs() *syscall.SysProcAttr {
-	return nil
+	return &syscall.SysProcAttr{HideWindow: true}
 }

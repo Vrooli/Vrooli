@@ -21,7 +21,9 @@ func (s *Service) routedLeaseHeld(ctx context.Context, deviceID, token string) b
 	if s == nil || s.leases == nil || strings.TrimSpace(token) == "" {
 		return false
 	}
-	held, _, err := s.leases.Held(ctx, deviceID, token)
+	// Reach records are keyed by the device's Bridge attachment id, matching
+	// registerDeviceReach on the control plane.
+	held, _, err := s.leases.Held(ctx, s.deviceReachID(deviceID), token)
 	return err == nil && held
 }
 

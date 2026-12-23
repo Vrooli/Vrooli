@@ -527,7 +527,7 @@
     "relock": "Locks again when you leave."
   },
   "access": {
-    "owner": "This page isn't allowed to use Device Control. Open Device Control directly on this computer or from Web Console.",
+    "owner": "Device Control could not confirm this session. Open it from your workspace, then try again.",
     "title": "Can't open your workspace",
     "heading": "Welcome",
     "copied": "Copied",
@@ -535,7 +535,7 @@
     "subtitle": "Control a browser or phone, record what you do and replay it when you need it.",
     "try": "Explore an example",
     "tryHint": "No sign-in or connected device needed.",
-    "ready": "Open Device Control directly on this computer or from Web Console. Pages on other websites can't use it.",
+    "ready": "Device Control could not confirm this session. Check that it is running, then try again.",
     "private": "Personal tabs and devices require your permission.",
     "check": "Try again",
     "checking": "Checking…",
@@ -1058,7 +1058,22 @@
     "pairHint": "For Android TV Remote, select Pair TV and enter the code shown on the TV.",
     "pairedHint": "After pairing, the remote can reconnect without a new code.",
     "diagnostics": "Technical details",
-    "optional": "Optional"
+    "optional": "Optional",
+    "components": "Host tools",
+    "componentsHint": "Tools this app uses for Android, TV, desktop and media work on this computer. Packaged builds resolve bundled tools first.",
+    "checkTools": "Check tools",
+    "ready": "Ready",
+    "missing": "Not found",
+    "source": "Source: {{source}}",
+    "requiredBy": "Used by {{strategies}}",
+    "toolsChecked": "Host tools checked",
+    "storageCatalog": "App storage catalog",
+    "storageCatalogHint": "Declared persistent-storage locations for known applications. An operator overlay is reloaded when the file changes.",
+    "storageRefresh": "Refresh catalog",
+    "storageSource": "Source: {{source}} · generation {{generation}}",
+    "storageOverlay": "Overlay: {{path}}",
+    "storageEmpty": "No storage declarations",
+    "storageMatch": "Matches: {{names}}"
   },
   "status": {
     "label": "Device status: {{state}}",

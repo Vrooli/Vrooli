@@ -190,3 +190,24 @@
 .pl-skeleton > div { border-radius: var(--radius-panel); background: color-mix(in srgb, var(--pl-text2) 8%, transparent); animation: pl-pulse 1.6s ease-in-out infinite; }
 .pl-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pl-code { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: .08em; font-weight: 600; color: var(--color-foreground); }
+
+.pl-shortfall {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  text-align: start;
+  background: color-mix(in srgb, var(--color-warning) 10%, var(--color-surface));
+  color: var(--color-foreground);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-warning) 36%, transparent);
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.pl-shortfall span { overflow-wrap: anywhere; }
+.pl-shortfall svg { inline-size: 18px; block-size: 18px; flex: none; }
+.pl-shortfall > svg { color: var(--color-warning); }
+.pl-shortfall strong { display: inline-flex; align-items: center; margin-inline-start: auto; flex: none; }
+.pl-shortfall:hover strong, .pl-shortfall:focus-visible strong { text-decoration: underline; }
+.pl-link.pl-billing { min-block-size: 44px; font-size: 14px; }

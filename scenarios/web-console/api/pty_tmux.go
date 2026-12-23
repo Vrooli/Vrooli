@@ -68,12 +68,18 @@ const tmuxScopePrefix = "wc-tmux-server"
 // The shell runs inside a detached tmux session; I/O is streamed via
 // `tmux attach-session` wrapped in a local PTY.
 type tmuxPTY struct {
-	sessionName string   // tmux session name: "wc-{id}"
-	ptmx        *os.File // PTY master connected to tmux attach process
-	cmd         *exec.Cmd
-	control     *tmuxControl
-	mu          sync.Mutex
-	closed      bool
+	attachedSize creackpty.Winsize
+	sessionName  string   // tmux session name: "wc-{id}"
+	ptmx         *os.File // PTY master connected to tmux attach process
+	cmd          *exec.Cmd
+	control      *tmuxControl
+	mu           sync.Mutex
+	closed       bool
+}
+
+// AttachmentSize describes the initial grid, before browser resize leases.
+func (p *tmuxPTY) AttachmentSize() (uint16, uint16) {
+	return p.attachedSize.Cols, p.attachedSize.Rows
 }
 
 func (p *tmuxPTY) TerminalEchoState() (session.EchoState, error) {
@@ -1042,7 +1048,17 @@ func tmuxAttach(sessionName string) (*tmuxPTY, error) {
 	// type that supports basic operations like clear, so we ensure
 	// TERM=xterm-256color — matching what ensureTermEnv sets for shells.
 	attachCmd.Env = ensureTermEnv(os.Environ())
-	ptmx, err := creackpty.Start(attachCmd)
+	// The last browser resize survives in tmux, while stored dimensions can
+	// still describe launch. A wider attach client draws padding in the
+	// composer, indistinguishable from draft input to terminal automation.
+	var initial *creackpty.Winsize
+	if out, err := tmuxCmdContext(ctx, "display-message", "-p", "-t", "="+sessionName+":", "#{window_width} #{window_height}").Output(); err == nil {
+		var cols, rows uint16
+		if _, err := fmt.Sscan(string(out), &cols, &rows); err == nil && cols > 0 && rows > 0 && int64(cols)*int64(rows) <= 1<<20 {
+			initial = &creackpty.Winsize{Cols: cols, Rows: rows}
+		}
+	}
+	ptmx, err := creackpty.StartWithSize(attachCmd, initial)
 	if err != nil {
 		return nil, fmt.Errorf("tmux attach %s: %w", sessionName, err)
 	}
@@ -1050,6 +1066,9 @@ func tmuxAttach(sessionName string) (*tmuxPTY, error) {
 		sessionName: sessionName,
 		ptmx:        ptmx,
 		cmd:         attachCmd,
+	}
+	if initial != nil {
+		p.attachedSize = *initial
 	}
 	control, controlErr := newTmuxControl(sessionName)
 	if controlErr != nil {

@@ -13,6 +13,7 @@ const device = (transports: DeviceTransport[]): Device => ({
   name: "d",
   kind: "physical",
   strategy_id: "android-adb",
+  transport_kind: "adb",
   status: "available",
   transports,
 });
@@ -48,7 +49,7 @@ describe("situationFromReport", () => {
       rungs: [
         { id: "usb-bus", status: "unavailable", next_action: "" },
         { id: "usb-debugging", status: "unavailable", next_action: "" },
-        { id: "wireless-adb", status: "unavailable", next_action: "", advertised: "true" },
+        { id: "wireless-adb", status: "unavailable", next_action: "", advertised: true },
       ],
       first_next_action: "",
     });
@@ -126,7 +127,7 @@ describe("situationFromDevice", () => {
   it("keeps the short offline note for non-phone devices", () => {
     const situation = situationFromDevice({
       availability: "offline",
-      device: { ...device([transport({ name: "usb", endpoint: "SERIAL", health: "unavailable" })]), strategy_id: "android-tv-remote" },
+      device: { ...device([transport({ name: "usb", endpoint: "SERIAL", health: "unavailable" })]), strategy_id: "android-tv-remote", transport_kind: "tv-remote" },
     });
     expect(situation?.id).toBe("offline");
   });

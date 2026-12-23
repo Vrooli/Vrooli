@@ -14,6 +14,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopvideo"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/x11"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 
@@ -46,7 +47,7 @@ type X11Provider struct {
 }
 
 func NewX11(config X11Config, version string) (*X11Provider, error) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
+	if !hosttools.Available("ffmpeg") {
 		return nil, desktopvideo.ErrEncode
 	}
 	return &X11Provider{config: config, version: version, focus: newFocusPrivacy(config.SessionBusSocket)}, nil

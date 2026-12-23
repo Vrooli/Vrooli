@@ -4,7 +4,7 @@ import { useResizablePanel } from "@vrooli/react-component-library/useResizableP
 import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";
 import { ARTIFACT_VIEWER_MIN_WIDTH, FileViewer, useFilePreviewController, type PreviewSourceContext, type ViewerActionContext } from "@vrooli/file-viewer";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type RefObject } from "react";
 
 import { sessionPreviewSource } from "../../api/filePreview";
 import { FILE_PREVIEW_MAX_WIDTH, useFilePreviewStore, type RecentFilePreview } from "../../stores/useFilePreviewStore";
@@ -31,13 +31,13 @@ interface WorkspaceFilePreviewProps {
   onFocus: () => void;
   onRestore: () => void;
   onClose: () => void;
+  /** Return to the host pane's options when there is no in-viewer history. */
+  onBack?: () => void;
   /** The current resolved path, mirrored into the URL by the workspace. */
   onLocationChange?: (path: string) => void;
   onHandoff?: (sessionId: string, path: string) => void;
   /** Reports whether the current file can be handed off, and its resolved path. */
   onHandoffTargetChange?: (target: { sessionId: string; path: string } | null) => void;
-  /** The pane's own switch menu, placed beside the file actions. */
-  paneActions?: ReactNode;
   onRunCommand?: (sessionId: string, command: string) => void;
   onRun?: (sessionId: string, path: string, text: string) => void;
   recentFiles?: RecentFilePreview[];
@@ -58,10 +58,10 @@ export default function WorkspaceFilePreview({
   onFocus,
   onRestore,
   onClose,
+  onBack,
   onLocationChange,
   onHandoff,
   onHandoffTargetChange,
-  paneActions,
   onRunCommand,
   onRun,
   recentFiles,
@@ -290,18 +290,21 @@ export default function WorkspaceFilePreview({
     controller,
     recentFiles: viewerRecentFiles,
     onClose: closePreview,
+    onBack: focusMode ? undefined : onBack,
     onFocus: () => { handoff.dispatch({ type: "focus", focused: true }); onFocus(); },
     onRestore: () => { handoff.dispatch({ type: "focus", focused: false }); onRestore(); },
-    renderHeaderActions: (context: ViewerActionContext) => (
+    renderHeaderActions: () => (
       <WorkspacePaneToolbar label="File preview controls" state={paneState} nowrap>
         <WorkspacePaneStateStatus announceOnly state={paneState} label="File preview" />
-        <ViewerActions
-          context={context}
-          onHandoff={onHandoff ? (path: string) => { onHandoff(request.sessionId, path); } : undefined}
-          onRun={onRun ? (path: string, text: string) => { onRun(request.sessionId, path, text); } : undefined}
-        />
-        {paneActions}
       </WorkspacePaneToolbar>
+    ),
+    renderMenuItems: (context: ViewerActionContext) => (
+      <ViewerActions
+        context={context}
+        onHandoff={onHandoff ? (path: string) => { onHandoff(request.sessionId, path); } : undefined}
+        onRun={onRun ? (path: string, text: string) => { onRun(request.sessionId, path, text); } : undefined}
+        onPaneOptions={focusMode ? undefined : onBack}
+      />
     ),
   };
 

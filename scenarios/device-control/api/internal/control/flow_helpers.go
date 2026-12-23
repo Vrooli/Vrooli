@@ -23,7 +23,7 @@ func (s *Service) captureAssertionFailure(ctx context.Context, strat strategy.St
 	}
 	state, err := reader.ReadState(ctx)
 	if err != nil || state.LockState != "unlocked" || state.ScreenState != "on" {
-		return nil, fmt.Errorf("visible surface unavailable")
+		return nil, strategy.NewFailureError(strategy.FailureSurfaceUnavailable, "visible surface unavailable")
 	}
 	observer, ok := strat.(strategy.Observer)
 	if !ok {

@@ -1,6 +1,7 @@
 import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createRef } from "react";
+import { useLocation } from "react-router-dom";
 import { screen, fireEvent, act, waitFor, within } from "@testing-library/react";
 import SessionSidebar from "../components/SessionSidebar";
 import { buildWorkspaceNavigationItems } from "../lib/workspaceNavigation";
@@ -65,7 +66,7 @@ const baseProps = {
 };
 
 beforeEach(() => {
-  useWorkspaceStore.setState({ groups: [], sidebarSortMode: "manual", sidebarView: "list", plusButtonBehavior: "launcher", panes: [] });
+  useWorkspaceStore.setState({ groups: [], sidebarSortMode: "manual", sidebarView: "list", plusButtonBehavior: "launcher", panes: [], manageGroupsOpen: false, closeGroupTarget: null, appearanceModalPane: null });
   useSessionActivityStore.setState({ activities: {} });
   vi.clearAllMocks();
   listArchivedSessions.mockResolvedValue({
@@ -78,6 +79,97 @@ beforeEach(() => {
 });
 
 describe("SessionSidebar", () => {
+  it("refreshes the archive count when another surface archives a conversation", async () => {
+    render(<SessionSidebar {...baseProps} buckets={asBuckets([])} />);
+    const footer = screen.getByTestId("sidebar-archive-footer");
+    await waitFor(() => expect(footer).toHaveTextContent("2"));
+    countArchivedSessions.mockResolvedValueOnce(3);
+    fireEvent(window, new Event("web-console:archive-changed"));
+    await waitFor(() => expect(footer).toHaveTextContent("3"));
+    expect(listArchivedSessions).not.toHaveBeenCalled();
+  });
+
+  describe("organizing open conversations", () => {
+    async function renderPair() {
+      const panes = [pane("a", "transparent"), { ...pane("b", "transparent"), groupId: "g1" }];
+      const groups = [{ id: "g1", name: "Work", color: "#123456", isCollapsed: false }];
+      const state = { panes, groups, activePane: "a" };
+      useWorkspaceStore.setState(state);
+      const onOpenBeside = vi.fn();
+      render(<SessionSidebar {...baseProps} onOpenBeside={onOpenBeside}
+        buckets={asBuckets(buildWorkspaceNavigationItems(state))} />);
+      await waitFor(() => expect(screen.getByTestId("sidebar-archive-footer")).toHaveTextContent("2"));
+      return onOpenBeside;
+    }
+
+    function chooseSessionAction(action: string) {
+      fireEvent.contextMenu(screen.getByTestId("sidebar-session-b"));
+      fireEvent.click(screen.getByTestId("tab-ctx-" + action));
+    }
+
+    it("opens the inactive conversation alongside the current one", async () => {
+      const openBeside = await renderPair();
+      chooseSessionAction("open-beside");
+      expect(openBeside).toHaveBeenCalledWith("b");
+      expect(screen.queryByTestId("tab-ctx-open-beside")).toBeNull();
+    });
+
+    it("moves a conversation up and back without changing the active session", async () => {
+      await renderPair();
+      chooseSessionAction("move-up");
+      expect(useWorkspaceStore.getState().panes.map(p => p.sessionId)).toEqual(["b", "a"]);
+      chooseSessionAction("move-down");
+      expect(useWorkspaceStore.getState().panes.map(p => p.sessionId)).toEqual(["a", "b"]);
+      expect(useWorkspaceStore.getState().activePane).toBe("a");
+    });
+
+    it("removes group membership without closing the conversation", async () => {
+      await renderPair();
+      chooseSessionAction("remove-from-group");
+      expect(useWorkspaceStore.getState().panes.find(p => p.sessionId === "b")).toMatchObject({ groupId: null });
+      expect(baseProps.onClosePane).not.toHaveBeenCalled();
+    });
+
+    it("opens appearance controls for a conversation", async () => {
+      await renderPair();
+      chooseSessionAction("customize");
+      expect(useWorkspaceStore.getState().appearanceModalPane).toBe("b");
+    });
+
+    it("collapses a group from its menu while preserving its session", async () => {
+      await renderPair();
+      fireEvent.contextMenu(screen.getByTestId("sidebar-group-header-g1"));
+      fireEvent.click(screen.getByTestId("group-ctx-toggle-collapse"));
+      expect(useWorkspaceStore.getState().groups[0]?.isCollapsed).toBe(true);
+      expect(useWorkspaceStore.getState().panes).toHaveLength(2);
+    });
+
+    it.each([
+      ["manage-groups", { manageGroupsOpen: true }],
+      ["close-group", { closeGroupTarget: "g1" }],
+    ])("opens %s without immediately removing the group", async (action, target) => {
+      await renderPair();
+      fireEvent.contextMenu(screen.getByTestId("sidebar-group-header-g1"));
+      fireEvent.click(screen.getByTestId("group-ctx-" + action));
+      expect(useWorkspaceStore.getState()).toMatchObject(target);
+      expect(useWorkspaceStore.getState().groups).toHaveLength(1);
+    });
+  });
+
+  it.each(["settings", "attention"] as const)("returns from %s to the active conversation", async (sidebarView) => {
+    function CurrentPath() {
+      return <output data-testid="current-path">{useLocation().pathname}</output>;
+    }
+    const state = { activePane: "current", panes: [pane("current", "transparent")], groups: [] };
+    useWorkspaceStore.setState({ ...state, sidebarView });
+    render(<>
+      <SessionSidebar {...baseProps} buckets={asBuckets(buildWorkspaceNavigationItems(state))} />
+      <CurrentPath />
+    </>, { route: "/" + sidebarView });
+    fireEvent.click(screen.getByTestId("sidebar-" + sidebarView + "-back"));
+    await waitFor(() => expect(screen.getByTestId("current-path")).toHaveTextContent("/sessions/current"));
+  });
+
   it("shows the Keep in sidebar action for scratch panes", () => {
     const scratch = { ...pane("scratch-a", "transparent"), ephemeral: true };
     const items = buildWorkspaceNavigationItems({ panes: [scratch], groups: [], activePane: "scratch-a" });
@@ -629,6 +721,8 @@ describe("SessionSidebar swipe actions", () => {
     expect(screen.getByTestId("sidebar-settings-back")).toBeInTheDocument();
     expect(screen.getByTestId("sidebar-settings-search")).toBeInTheDocument();
     expect(screen.getByTestId("settings-tab-voice-input")).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByTestId("settings-tab-sessions"));
+    expect(screen.getByTestId("settings-tab-sessions")).toHaveAttribute("aria-selected", "true");
 
     fireEvent.change(screen.getByTestId("sidebar-settings-search"), { target: { value: "voice" } });
     expect(screen.getByTestId("settings-tab-voice-input")).toBeInTheDocument();
@@ -653,6 +747,8 @@ describe("SessionSidebar swipe actions", () => {
     expect(screen.getByTestId("sidebar-attention-back")).toBeInTheDocument();
     expect(screen.getByTestId("sidebar-attention-search")).toBeInTheDocument();
     expect(screen.getByTestId("sidebar-attention-item-session:a")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("sidebar-attention-item-session:a"));
+    expect(screen.getByTestId("sidebar-attention-item-session:a")).toHaveAttribute("aria-current", "page");
     expect(screen.queryByTestId("sidebar-attention-filter-pending")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByTestId("sidebar-attention-search"), { target: { value: "missing" } });

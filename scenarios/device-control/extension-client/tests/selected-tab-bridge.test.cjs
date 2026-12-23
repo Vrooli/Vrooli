@@ -113,7 +113,7 @@ function createHarness(options = {}) {
         effect: 'act',
         url_allow: options.allow || ['https://example.test/public/*'],
         url_deny: [],
-        view: true,
+        view: options.view !== false,
         control: true,
         extension_access: Boolean(options.extensionAccess),
         extension_ids: options.extensionIDs || [],
@@ -128,6 +128,7 @@ function createHarness(options = {}) {
   const chrome = {
     debugger: {
       onDetach: { addListener(listener) { this.listener = listener; } },
+      onEvent: { addListener(listener) { this.listener = listener; } },
       async attach({ tabId }) { assert.equal(tabId, tab.id); },
       async detach({ tabId }) { assert.equal(tabId, tab.id); },
       async sendCommand({ tabId }, name, params) {
@@ -224,7 +225,7 @@ function createHarness(options = {}) {
   }
   const sandbox = {
     chrome,
-    atob, Blob, TextEncoder,
+    atob, Blob, TextEncoder, TextDecoder,
     importScripts(...names) {
       for (const name of names) {
         const file = path.join(path.dirname(workerPath), name);
@@ -296,6 +297,7 @@ function createHarness(options = {}) {
     async revoke() { return message({ type: 'REVOKE_SELECTED_TAB' }); },
     async compete() { return message({ type: 'PAIR_SELECTED_TAB', origin: 'http://localhost:9000', pairingCode: 'second-run', tabId: tab.id, tabURL: tab.url, tabTitle: 'Public page' }); },
     commit(url) { tab.url = url; updatedListener(tab.id, { url }); },
+    debuggerEvent(target, method, params) { return chrome.debugger.onEvent?.listener?.(target, method, params); },
     pin() { updatedListener(tab.id, { pinned: true }); updatedListener(tab.id, { pinned: false }); },
     sendScopeEscape() { updatedListener(tab.id, { url: 'https://example.test/private/secret' }); },
     removeTab(id) { removedListener(id); },
@@ -491,6 +493,140 @@ test('preview targets the approved tab and drops a frame on tab switch', async (
   await h.revoke();
 });
 
+async function waitForObservation(check, timeoutMs = 1000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!check()) {
+    if (Date.now() >= deadline) throw new Error('observation condition timed out');
+    await new Promise(resolve => setTimeout(resolve, 1));
+  }
+}
+
+test('observation stream relays bounded console and network events only to matching streams', async () => {
+  const h = createHarness();
+  const socket = await h.pair();
+  const commands = [];
+  const sendCommand = h.chrome.debugger.sendCommand;
+  h.chrome.debugger.sendCommand = async (target, name, params) => {
+    commands.push(name);
+    return sendCommand(target, name, params);
+  };
+  socket.serverSend({ type: 'observation_start', request_id: 'obs-1', modalities: ['console', 'network'] });
+  await waitForObservation(() => socket.sent.some(m => m.type === 'observation_started' && m.request_id === 'obs-1'));
+  assert.deepEqual(commands, ['Page.startScreencast', 'Runtime.enable', 'Log.enable', 'Network.enable']);
+  h.debuggerEvent({ tabId: 9 }, 'Runtime.consoleAPICalled', {
+    type: 'error', args: [{ type: 'string', value: 'boom' }, { type: 'number', value: 42 }],
+  });
+  h.debuggerEvent({ tabId: 9 }, 'Runtime.exceptionThrown', {
+    exceptionDetails: { text: 'Uncaught', url: 'https://example.test/public/app.js' },
+  });
+  h.debuggerEvent({ tabId: 9 }, 'Log.entryAdded', {
+    entry: { level: 'warning', text: 'slow', url: 'https://example.test/public/' },
+  });
+  h.debuggerEvent({ tabId: 9 }, 'Network.requestWillBeSent', {
+    requestId: '7', type: 'XHR', request: { method: 'POST', url: 'https://example.test/public/api' },
+  });
+  h.debuggerEvent({ tabId: 9 }, 'Runtime.consoleAPICalled', {
+    type: 'log', args: [{ type: 'string', value: 'x'.repeat(10_000) }],
+  });
+  h.debuggerEvent({ tabId: 10 }, 'Runtime.consoleAPICalled', { type: 'log', args: [{ type: 'string', value: 'wrong-tab' }] });
+  h.debuggerEvent({ tabId: 9 }, 'Page.frameNavigated', { url: 'https://example.test/public/next' });
+  const events = () => socket.sent.filter(m => m.type === 'observation_event');
+  assert.equal(events().length, 5);
+  assert.deepEqual(events()[0], {
+    type: 'observation_event', request_id: 'obs-1', modality: 'console', kind: 'console',
+    data: { type: 'error', values: ['boom', '42'] },
+  });
+  assert.deepEqual(events()[1], {
+    type: 'observation_event', request_id: 'obs-1', modality: 'console', kind: 'exception',
+    data: { text: 'Uncaught', url: 'https://example.test/public/app.js' },
+  });
+  assert.deepEqual(events()[2].data, { level: 'warning', text: 'slow', url: 'https://example.test/public/' });
+  assert.deepEqual(events()[3], {
+    type: 'observation_event', request_id: 'obs-1', modality: 'network', kind: 'request',
+    data: { request_id: '7', method: 'POST', url: 'https://example.test/public/api', resource_type: 'XHR' },
+  });
+  assert.equal(Buffer.byteLength(events()[4].data.values[0], 'utf8'), 4096);
+  assert.doesNotMatch(JSON.stringify(events()), /wrong-tab/);
+
+  socket.serverSend({ type: 'observation_start', request_id: 'obs-2', modalities: ['network'] });
+  await waitForObservation(() => socket.sent.some(m => m.type === 'observation_started' && m.request_id === 'obs-2'));
+  assert.equal(commands.length, 4, 'a second stream reuses the enabled debugger domains');
+  h.debuggerEvent({ tabId: 9 }, 'Runtime.consoleAPICalled', { type: 'log', args: [{ type: 'string', value: 'console-only' }] });
+  h.debuggerEvent({ tabId: 9 }, 'Network.responseReceived', {
+    requestId: '8', response: { status: 404, url: 'https://example.test/public/missing', mimeType: 'text/plain' },
+  });
+  await waitForObservation(() => events().some(e => e.request_id === 'obs-2'));
+  assert.equal(events().filter(e => e.request_id === 'obs-2').length, 1);
+  assert.deepEqual(events().find(e => e.request_id === 'obs-2'), {
+    type: 'observation_event', request_id: 'obs-2', modality: 'network', kind: 'response',
+    data: { request_id: '8', status: 404, url: 'https://example.test/public/missing', mime_type: 'text/plain' },
+  });
+
+  socket.serverSend({ type: 'observation_stop', request_id: 'obs-1' });
+  await waitForObservation(() => socket.sent.some(m => m.type === 'observation_stopped' && m.request_id === 'obs-1'));
+  assert.ok(commands.includes('Runtime.disable') && commands.includes('Log.disable'));
+  assert.ok(!commands.includes('Network.disable'), 'another active stream still needs the network domain');
+  const afterStop = events().length;
+  h.debuggerEvent({ tabId: 9 }, 'Runtime.consoleAPICalled', { type: 'log', args: [{ type: 'string', value: 'after-stop' }] });
+  assert.equal(events().length, afterStop);
+  socket.serverSend({ type: 'observation_stop', request_id: 'obs-2' });
+  await waitForObservation(() => socket.sent.some(m => m.type === 'observation_stopped' && m.request_id === 'obs-2'));
+  assert.ok(commands.includes('Network.disable'));
+  h.debuggerEvent({ tabId: 9 }, 'Network.requestWillBeSent', {
+    requestId: '9', request: { method: 'GET', url: 'https://example.test/public/late' },
+  });
+  assert.equal(events().length, afterStop);
+  await h.revoke();
+});
+
+test('observation stream fails closed for disabled view, private content and credential addresses', async () => {
+  {
+    const h = createHarness({ view: false });
+    const socket = await h.pair();
+    let attaches = 0;
+    h.chrome.debugger.attach = async () => { attaches += 1; };
+    socket.serverSend({ type: 'observation_start', request_id: 'obs-view', modalities: ['console'] });
+    await waitForObservation(() => socket.sent.some(m => m.type === 'denied' && m.request_id === 'obs-view'));
+    assert.equal(socket.sent.find(m => m.request_id === 'obs-view').reason, 'view_disabled');
+    assert.equal(attaches, 0);
+    assert.equal(socket.sent.some(m => m.type === 'observation_started'), false);
+    await h.revoke();
+  }
+  {
+    const h = createHarness({ inspect: () => [{ documentId: 'doc', result: { private: true } }] });
+    const socket = await h.pair();
+    let attaches = 0;
+    h.chrome.debugger.attach = async () => { attaches += 1; };
+    socket.serverSend({ type: 'observation_start', request_id: 'obs-private', modalities: ['network'] });
+    await waitForObservation(() => socket.sent.some(m => m.type === 'denied' && m.request_id === 'obs-private'));
+    assert.equal(socket.sent.find(m => m.request_id === 'obs-private').reason, 'private_content');
+    assert.equal(attaches, 0);
+    await h.revoke();
+  }
+  {
+    const h = createHarness();
+    const socket = await h.pair();
+    h.commit('https://example.test/public/callback?code=private-fixture');
+    socket.serverSend({ type: 'observation_start', request_id: 'obs-credential', modalities: ['console'] });
+    await waitForObservation(() => socket.sent.some(m => m.type === 'denied' && m.request_id === 'obs-credential'));
+    assert.equal(socket.sent.find(m => m.request_id === 'obs-credential').reason, 'private_content');
+    assert.doesNotMatch(JSON.stringify(socket.sent), /private-fixture/);
+    await h.revoke();
+  }
+  {
+    const h = createHarness();
+    const socket = await h.pair();
+    socket.serverSend({ type: 'observation_start', request_id: 'obs-nav', modalities: ['console'] });
+    await waitForObservation(() => socket.sent.some(m => m.type === 'observation_started' && m.request_id === 'obs-nav'));
+    h.commit('https://example.test/public/callback#access_token=private-fixture');
+    await waitForObservation(() => socket.sent.some(m => m.type === 'denied' && m.request_id === 'obs-nav' && m.reason === 'private_content'));
+    h.debuggerEvent({ tabId: 9 }, 'Runtime.consoleAPICalled', { type: 'log', args: [{ type: 'string', value: 'after-credential' }] });
+    assert.equal(socket.sent.some(m => m.type === 'observation_event'), false);
+    assert.doesNotMatch(JSON.stringify(socket.sent), /private-fixture/);
+    await h.revoke();
+  }
+});
+
 test('switching tabs stops the default share', async () => {
   const h = createHarness();
   const socket = await h.pair();
@@ -613,7 +749,7 @@ test('host registration requires a live local offer, permission and explicit sep
     for (const [index, { options }] of calls.entries()) {
       const expected = index === 0
         ? { token, extension_version: manifest.version, protocol_versions: ['1'],
-          capabilities: ['agent-tab', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'workspace-registration'] }
+          capabilities: ['agent-tab', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'] }
         : { token };
       assert.equal(options.body, JSON.stringify(expected));
       assert.equal(options.method, 'POST');
@@ -624,7 +760,7 @@ test('host registration requires a live local offer, permission and explicit sep
   }
 });
 
-test('restart resumes requests with only fixed destinations and never reads a tab or pairs', async () => {
+test('restart resumes requests with only fixed destinations, reading tabs only for an existing request and never pairing', async () => {
   for (const [destination, expected] of [
     ['existing', []], ['new-tab', [source + '/chrome-tab.html']],
     ['google-cloud', ['https://console.cloud.google.com/auth/overview']],
@@ -648,7 +784,9 @@ test('restart resumes requests with only fixed destinations and never reads a ta
     assert.equal((await h.chrome.storage.session.get()).pending.code, 'one-time');
     assert.equal(h.badge, '?');
     assert.deepEqual(h.opened, expected);
-    assert.equal(reads, 0);
+    // An existing-tab request now enumerates tabs for the owner to choose from;
+    // the fixed new-tab and google-cloud destinations must still read nothing.
+    if (destination !== 'existing') assert.equal(reads, 0);
     assert.equal(h.sockets.length, 0);
     status = 403;
     h.now += 6000;
@@ -1161,7 +1299,7 @@ test('cross-site approval survives redirects during capture without forwarding s
   h.chrome.permissions.contains = async ({ origins }) => { permissions.push([...origins]); return true; };
   const socket = await h.pair(true, true);
   assert.deepEqual(permissions, [['http://*/*', 'https://*/*']]);
-  assert.deepEqual(manifest.optional_host_permissions, permissions[0]);
+  assert.deepEqual(manifest.host_permissions, permissions[0]);
   const destination = 'https://other.test/landing';
   const capture = [];
   h.chrome.debugger.attach = async ({ tabId }) => { capture.push(tabId); };
@@ -1258,7 +1396,7 @@ test('a hung background capture cannot strand takeover or publish late pixels', 
   };
   socket.serverSend({ type: 'preview', request_id: 'takeover' });
   socket.serverSend({ type: 'scope_check', request_id: 'next' });
-  await new Promise(resolve => setTimeout(resolve, 2650));
+  await new Promise(resolve => setTimeout(resolve, 4400));
   assert.deepEqual(socket.sent.slice(-2).map(m => m.type), ['previewed', 'scope_checked']);
   assert.deepEqual(calls, ['attach', 'Page.startScreencast', 'Page.captureScreenshot', 'detach',
     'attach', 'Page.startScreencast', 'Page.captureScreenshot']);
@@ -1362,7 +1500,7 @@ for (const reuse of [false, true]) test('registered host opens a fresh backgroun
     assert.deepEqual(title, reuse ? undefined : [25, 'Vrooli']);
     assert.equal(paired.id, 43);
     assert.deepEqual(pollBody, { token, agent_tabs: true, extension_version: manifest.version,
-      protocol_versions: ['1'], capabilities: ['agent-tab', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'workspace-registration'] });
+      protocol_versions: ['1'], capabilities: ['agent-tab', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'] });
     assert.deepEqual(ready, {token, session_id:'session'});
     assert.equal((await h.message({type: 'SELECTED_TAB_STATUS'})).agentTab, true);
     assert.equal((await h.message({type:'SET_AGENT_TABS', source:'http://localhost:9999', enabled:false})).ok, false);

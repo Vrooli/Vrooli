@@ -57,7 +57,7 @@ func (s *Service) loadTransportStates() error {
 			s.devices.UpsertIdentity(devicedomain.Record{
 				ID: state.DeviceID, IdentityKey: persistedIdentityKey(state), IdentityKind: persistedIdentityKind(state),
 				BridgeID: saved.BridgeID, BridgeKind: saved.BridgeKind, HostNodeID: saved.HostNodeID,
-				Kind: kind, Name: saved.DisplayName, Model: saved.Model, Serial: state.Serial, StrategyID: state.StrategyID,
+				Kind: kind, DeviceClass: saved.DeviceClass, TransportKind: saved.TransportKind, Name: saved.DisplayName, Model: saved.Model, Serial: state.Serial, StrategyID: state.StrategyID,
 				Transport: state.Transport, Endpoint: state.Endpoint, Transports: []strategy.DeviceTransport{saved.DeviceTransport},
 				Status: strategy.HealthUnreachable, Health: strategy.HealthUnreachable, HealthReason: saved.HealthReason,
 			})
@@ -339,6 +339,12 @@ func writeDevice(ctx context.Context, tx *sql.Tx, record devicedomain.Record) er
 		}
 		if observedAt.IsZero() {
 			observedAt = time.Now().UTC()
+		}
+		if profile.DeviceClass == "" {
+			profile.DeviceClass = record.DeviceClass
+		}
+		if profile.TransportKind == "" {
+			profile.TransportKind = record.TransportKind
 		}
 		profileJSON, err := json.Marshal(savedTransportProfile{
 			BridgeID: record.BridgeID, BridgeKind: record.BridgeKind, HostNodeID: record.HostNodeID,

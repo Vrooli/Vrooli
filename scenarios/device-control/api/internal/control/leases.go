@@ -206,6 +206,12 @@ func (s *Service) acquireSessionLocked(ctx context.Context, deviceID, actor stri
 		}
 	}
 	s.sessions[sess.ID] = sess.WithoutToken()
+	if isDeviceTargetActor(sess.Actor) {
+		if s.targetTokens == nil {
+			s.targetTokens = make(map[string]string)
+		}
+		s.targetTokens[sess.ID] = sess.LeaseToken
+	}
 	if !observationOnly {
 		if turn := s.deviceTargetTurns[deviceID]; turn != nil {
 			turn.idleEpoch = uuid.New()
@@ -412,6 +418,7 @@ func (s *Service) finishSessionLocked(ctx context.Context, v Session, state, rea
 }
 
 func (s *Service) retireSessionLocked(v Session) {
+	delete(s.targetTokens, v.ID)
 	if s.activeCancels[v.ID] != nil {
 		s.sessions[v.ID] = v
 	} else {
@@ -445,4 +452,95 @@ func (s *Service) controllingSessionLocked(deviceID string, now time.Time) (Sess
 func (s *Service) ValidateObservationLease(ctx context.Context, deviceID, token string) error {
 	_, err := s.sessionForAccess(ctx, deviceID, token, true)
 	return err
+}
+
+// ValidateWorkspaceLease verifies an owner-scoped workspace turn exactly as
+// InputDeviceTarget/ActuateNativeSurface do. It is the workspace authority
+// that a dispatched remote input registers with Bridge.
+func (s *Service) ValidateWorkspaceLease(ctx context.Context, deviceID, owner, token string) error {
+	owner = strings.TrimSpace(owner)
+	if owner == "" || strings.TrimSpace(token) == "" {
+		return ErrDeviceTargetLease
+	}
+	return s.ValidateWorkspaceActorLease(ctx, deviceID, deviceTargetActorPrefix+owner, token)
+}
+
+// ValidateWorkspaceActorLease verifies a private workspace turn by its exact
+// actor, so a human owner and an agent run can both authorize a routed flow
+// under their own session without widening the other's authority.
+func (s *Service) ValidateWorkspaceActorLease(ctx context.Context, deviceID, actor, token string) error {
+	actor = strings.TrimSpace(actor)
+	if actor == "" || !isDeviceTargetActor(actor) || strings.TrimSpace(token) == "" {
+		return ErrDeviceTargetLease
+	}
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	_, err := s.targetLeaseLocked(ctx, deviceID, actor, token)
+	return err
+}
+
+// renewObservationLease extends a currently held observation-only session
+// without changing its token or occupying the exclusive input lane. A released,
+// expired, killed or mismatched session is refused so a long-lived remote
+// viewer notices lost authority before its next batch (D-069).
+func (s *Service) renewObservationLease(ctx context.Context, session Session, ttl time.Duration) (Session, error) {
+	if ttl <= 0 || ttl > 10*time.Minute {
+		return Session{}, fmt.Errorf("invalid observation lifetime")
+	}
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	current, ok := s.sessions[session.ID]
+	now := time.Now().UTC()
+	if !ok || !current.ObservationOnly || current.State != "held" || current.DeviceID != session.DeviceID ||
+		!current.Accepts(session.LeaseToken) || !s.sessionVisible(ctx, current) || !now.Before(current.ExpiresAt) {
+		return Session{}, ErrDeviceTargetLease
+	}
+	current.ExpiresAt = now.Add(ttl)
+	if s.db != nil {
+		if _, err := s.db.ExecContext(ctx, `UPDATE device_control_sessions SET expires_at = ? WHERE id = ?`, current.ExpiresAt.Format(time.RFC3339Nano), current.ID); err != nil {
+			return Session{}, err
+		}
+	}
+	s.sessions[current.ID] = current.WithoutToken()
+	renewed := session
+	renewed.ExpiresAt = current.ExpiresAt
+	return renewed, nil
+}
+
+// workspaceDispatchToken returns a bearer the control plane can present when
+// registering a routed reach record for this private workspace session. Human
+// callers already present their token; an agent turn has no external bearer, so
+// the control plane uses the session's private dispatch token (or mints one for
+// a restored session). The token never leaves the control plane except on the
+// Bridge-confirmed dispatch.
+func (s *Service) workspaceDispatchToken(ctx context.Context, session Session) (string, error) {
+	if token := strings.TrimSpace(session.LeaseToken); token != "" {
+		return token, nil
+	}
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	ctx, valid := s.pinSessionRoute(ctx)
+	if !valid {
+		return "", ErrDeviceTargetLease
+	}
+	current, ok := s.sessions[session.ID]
+	if !ok || current.State != "held" || current.DeviceID != session.DeviceID || !s.sessionVisible(ctx, current) || !time.Now().Before(current.ExpiresAt) {
+		return "", ErrDeviceTargetLease
+	}
+	if token := s.targetTokens[session.ID]; token != "" && current.Accepts(token) {
+		return token, nil
+	}
+	token := uuid.NewString()
+	current.Verifier = sessions.Digest(token)
+	if s.db != nil {
+		if _, err := s.db.ExecContext(ctx, `UPDATE device_control_sessions SET lease_digest = ? WHERE id = ?`, current.Verifier, current.ID); err != nil {
+			return "", err
+		}
+	}
+	s.sessions[current.ID] = current.WithoutToken()
+	if s.targetTokens == nil {
+		s.targetTokens = make(map[string]string)
+	}
+	s.targetTokens[current.ID] = token
+	return token, nil
 }

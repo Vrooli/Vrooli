@@ -596,7 +596,7 @@ describe("operator connections", () => {
             {
               id: "unattended-unlock",
               status: "unavailable",
-              optional: "true",
+              optional: true,
               next_action: evidence,
             },
             { id: "future-check", status: "unknown", next_action: "Contact the operator" },
@@ -637,6 +637,8 @@ describe("operator connections", () => {
             endpoint: "192.0.2.5:8009",
             strategy_id: "google-cast",
             transport: "cast",
+            transport_kind: "cast",
+            identity_kind: "cast-id",
           },
         ],
       });
@@ -668,10 +670,11 @@ describe("operator connections", () => {
       id,
       name: "Kitchen",
       strategy_id: "google-cast",
+      transport_kind: "cast",
       identity_key: "sound",
       kind: "physical",
       status: "available",
-      transports: [{ name: "cast", strategy_id: "google-cast", health: "available" }],
+      transports: [{ name: "cast", strategy_id: "google-cast", transport_kind: "cast", health: "available" }],
     };
     const surface = {
       id,
@@ -679,10 +682,11 @@ describe("operator connections", () => {
         ...device,
         claims: [{ kind: "cast-id", value: "sound", strategy_id: "google-cast", evidence: "observed" }],
         strategy_id: kind === "speaker" ? "google-cast" : "android-tv-remote",
+        transport_kind: kind === "speaker" ? "cast" : "tv-remote",
         identity_key: kind === "speaker" ? "sound" : "display",
         transports: [
           { ...device.transports[0], health: "unavailable" },
-          ...(kind === "tv" ? [{ name: "mdns", strategy_id: "android-tv-remote", health: "available" }] : []),
+          ...(kind === "tv" ? [{ name: "mdns", strategy_id: "android-tv-remote", transport_kind: "tv-remote", health: "available" }] : []),
         ],
       },
       name: device.name,
@@ -696,7 +700,7 @@ describe("operator connections", () => {
       if (path === "/devices/discover") {
         if (body === JSON.stringify({ scope: "nearby" }))
           return Response.json({
-            services: [{ ...device, id: receiver, transport: "cast", pairing_available: true }],
+            services: [{ ...device, id: receiver, transport: "cast", transport_kind: "cast", pairing_available: true }],
           });
         return Response.json({ devices: [device] });
       }
@@ -774,6 +778,7 @@ describe("operator connections", () => {
               endpoint: "screen.local",
               strategy_id: "android-tv-remote",
               transport: "Wi-Fi",
+              transport_kind: "tv-remote",
               pairing_available: true,
               paired,
             },

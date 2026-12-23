@@ -5,13 +5,18 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
   if (location.href !== url || (frame && (innerWidth !== frame.pageWidth || innerHeight !== frame.pageHeight))) return;
   const privateSelector = policy.markers + ',' + policy.selectors +
     ',iframe,frame,object,embed,[inert],[hidden],[aria-hidden="true"],input[type="hidden" i]';
+  // Input only refuses areas we cannot safely target: private/secret markers,
+  // fields we must not drive, embedded documents and inert content. A
+  // decorative aria-hidden layer is not private and must not swallow clicks.
+  const hitSelector = policy.markers + ',' + policy.selectors +
+    ',iframe,frame,object,embed,[inert],[hidden],input[type="hidden" i]';
   const sensitive = new RegExp(policy.label, 'i');
   const disabledSelector = ':disabled,[aria-disabled="true" i]';
-  const blocked = (node, labelOnly = false) => {
+  const blocked = (node, labelOnly = false, selector = privateSelector) => {
     if (!node) return true;
     for (let e = node; e; e = e.getRootNode().host) {
       const masked = getComputedStyle(e).webkitTextSecurity;
-      if (e.closest(privateSelector) || (masked && masked !== 'none')) return true;
+      if (e.closest(selector) || (masked && masked !== 'none')) return true;
       if ((!labelOnly || e !== node) && (e.closest(disabledSelector) || e.disabled)) return true;
       // A custom element can hide the real hit target in a closed shadow tree.
       if (e.localName.includes('-') && !e.shadowRoot) return true;
@@ -29,9 +34,9 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
       if (!inner || inner === element || inner.getRootNode() !== element.shadowRoot) break;
       element = inner;
     }
-    if (blocked(element)) return;
+    if (blocked(element, false, hitSelector)) return;
     const control = element.closest('label')?.control;
-    if (control && blocked(control)) return;
+    if (control && blocked(control, false, hitSelector)) return;
     return element;
   };
   const focused = () => {

@@ -20,6 +20,7 @@ const GroupName = "session"
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	bindings := map[string]func(cliapp.RunContext) error{
+		"wait":                                  h.waitForLabel,
 		"SessionsService.List":                  h.list,
 		"SessionsService.Get":                   h.get,
 		"SessionsService.ReadNativeUsage":       h.nativeUsage,

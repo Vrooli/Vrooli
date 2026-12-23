@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -15,11 +14,10 @@ import (
 // Removing the local Vrooli-credits session check must make the executable
 // journey fail: a cached lease/account hint alone cannot authorize metered AI.
 func TestWebConsoleExecutableJourneyRejectsSessionGateRemovalMutation(t *testing.T) {
-	_, testFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve mutation test location")
+	apiDir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
 	}
-	apiDir := filepath.Dir(testFile)
 	productionSource := filepath.Join(apiDir, "internal", "ai", "gateway.go")
 	source, err := os.ReadFile(productionSource)
 	if err != nil {

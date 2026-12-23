@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { request, requestRaw, studioResponse } from "./client";
 import { restrictPreviews } from "../app/previews";
 import type { Device } from "./deviceControl";
+import { hasTransportKind } from "./topology";
 import { scenarioOrigin } from "./scenarioOrigin";
 
 export type BrowserProvider = "managed" | "browserbase";
@@ -535,7 +536,7 @@ export const saveUnlock = (id: string, method: string, secret: string) =>
 export const lockable = (surface: Surface) =>
   surface.kind === "device" &&
   surface.device?.kind === "physical" &&
-  surface.device.strategy_id === "android-adb";
+  hasTransportKind(surface.device, "adb");
 // Turns the screen off, which locks a device that has a lock. A page that is
 // leaving sends restore: only a device found locked is locked again.
 export const lockDevice = (id: string, restore = false) =>

@@ -28,11 +28,23 @@ export function propertyWritable(surface: Surface, name: string, selected?: stri
   );
 }
 
-// Android TV Remote understands navigation and text but fewer named keys
-// than Android Debug Bridge. Do not offer keys the chosen route rejects.
+// The transport declares its accepted key vocabulary in the input capability
+// (key_support). Offer a key only when every admitted input route can accept it;
+// do not infer capability from a strategy id.
 export function acceptsAndroidKey(surface: Surface, key: string, selected?: string) {
-  if (!["Tab", "PageUp", "PageDown", "End", "Delete"].includes(key)) return true;
   const routes = active(surface, "input", selected);
-  if (routes.length) return routes.every((profile) => profile.strategy_id !== "android-tv-remote");
-  return surface.device?.strategy_id !== "android-tv-remote";
+  if (!routes.length) return true;
+  return routes.every((profile) => {
+    const capability = profile.capabilities?.input;
+    if (!capability) return true;
+    if (capability.input_steps && !capability.input_steps.includes("key")) return false;
+    const support = capability.key_support;
+    if (!support) return true;
+    if (support.mode === "any") return true;
+    if (support.mode !== "exact") return false;
+    const normalized = key.trim().toUpperCase().replace(/^KEYCODE_/, "");
+    if (!normalized) return false;
+    if ((support.keys ?? []).some((accepted) => accepted.trim().toUpperCase().replace(/^KEYCODE_/, "") === normalized)) return true;
+    return Boolean(support.allows_numeric && /^\d+$/.test(normalized));
+  });
 }

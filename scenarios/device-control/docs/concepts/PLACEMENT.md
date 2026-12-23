@@ -157,10 +157,10 @@ Device Control holds — Device Control stays the authority for lease semantics
 (D-008). Before a device-scoped dispatch, Device Control records the device's
 short-lived reach record with Bridge (`HoldDeviceLease`), dispatches, then
 releases it (`ReleaseDeviceLease`), so a released or expired token can never
-authorize a later dispatch. A node-scoped verb (a device inventory) is declared
-in the dispatch manifest and needs no lease; every other device-control verb is
-device-scoped by default. A remote request is refused when Bridge dispatch is not
-configured; it is never run locally.
+authorize a later dispatch. A node-scoped verb (a device inventory or one device's
+description) is declared in the dispatch manifest and needs no lease; every
+other device-control verb is device-scoped by default. A remote request is
+refused when Bridge dispatch is not configured; it is never run locally.
 
 The first operation routed by placement is a read: `device-control device state
 <id>` detects that the device is hosted on a trusted node, acquires a short
@@ -180,6 +180,64 @@ screenshot/record CLI and evidence-download surface therefore work unchanged on
 a remote device. A device without a stable cross-node identity (no serial or
 Bridge id) keeps its honest capability gap rather than routing a guess, and a
 host with no Bridge dispatch configured falls back to the local path.
+
+`device-control device actuate <id>` routes the same way. The control plane
+validates the lease it holds, registers the short-lived Bridge reach record,
+and dispatches `device actuate` to the host node with the serial, lease,
+transport, command and typed `--value-json` payload. The node resolves that
+cross-node serial/Bridge id to its own inventory row, asks Bridge to confirm the
+reach record, and applies the input under its own bounded session; the audit
+receipt is returned to the caller under the canonical control-plane device id.
+The node-side resolver also makes the existing `device state`, `device
+screenshot` and `device record` dispatch names work when the node's local
+inventory id differs from the serial.
+
+Multi-step flows route through the same lane (D-068). `flow run` keeps the
+control plane's lease and dispatches one bounded `flow run` job with the flow
+encoded as base64url JSON (`--encoded-flow`). The node resolves the serial,
+confirms the Bridge reach, mints one bounded local session for all steps, and
+rechecks that reach before each step. It returns the result and any retained
+evidence in a bounded gzip/tar bundle declared as a Bridge artifact
+(`--bundle-out`). The control plane verifies every evidence size and digest,
+retains the bytes in its own evidence store, canonicalizes the device and lease
+binding, and publishes the run for export and retention. A hand-written flow
+with WebView, artifact, recording or diagnostic evidence keeps the same
+contract; a missing or corrupt bundle fails closed.
+
+Human workspace native input uses that flow lane under the workspace lease.
+The workspace inventory projects a remote-only device from the node's
+node-scoped `device describe` read (cached briefly so inventory polling does
+not create a Bridge run each time), offering only the input, media, property
+and controller actions the node declares. Claim/input/actuation/controller
+requests revalidate the workspace lease, register the reach record with Bridge,
+and dispatch a bounded tap, swipe, key, text, media, property or controller flow
+under the reserved workspace actor. The node confirms that lease with Bridge,
+applies the normal screen and geometry checks, and rejects a revoked reach
+before a later step. `controller-clear` is a declared flow step for an explicit
+neutral release. Remote workspace frame viewing uses bounded node frame
+batches for one-shot stills (D-069), and a persistent node-side capture session
+for live viewing (D-072, D-077): the control plane holds one observation lease
+for the viewer, renews it, opens a `frames` or `h264` session, and receives
+length-prefixed `mediabundle` records over a persistent Bridge session byte
+stream (latest-frame images or ordered, gap-free H.264 pictures with an
+explicit `stale` continuation status). The node agent runs the node-local
+`device media-stream` pipeline through an argv-only adapter; the node captures
+continuously under its normal workspace display guard, reconfirms the control
+plane's Bridge reach and renews its local observation session, and stops
+capture on close, release, expiry, idleness or failure. Nodes without the media
+stream adapter fall back to the bounded `device media-open`/`media-pull`/
+`media-close` dispatch lane. Still observation normalizes a single frame to PNG.
+Remote surfaces advertise `frame`/`frame-stream` when the node declares
+screenshot observation and `h264-stream` only when the node transport declares
+the `live_capture` channel from its adapter's optional capture interfaces.
+Remote workspace turns and agent handoff use the same lane: share/take/return
+accept a remote-only target, agent input dispatches the workspace flow under
+the exact agent session actor, and a private workspace dispatch token registers
+its Bridge reach without exposing a human bearer. Remote screenshots,
+recordings, shared turns, frames and H.264 live pictures now route across nodes;
+delivery still polls the node through bounded Bridge dispatch jobs rather than
+one persistent byte stream, and long-lived remote Android guest sessions still
+need a host session owner.
 
 ## What is not done yet
 
@@ -222,24 +280,71 @@ substrate drops in without touching it.
   node with its consent step, or an explicit gap. The machine-derived **launch
   plan** travels with the boot: the resource reports it in its receipt, the
   provider carries it on the `Guest`, and `GET /api/v1/substrates/guest` returns
-  the `local_plan` a local guest would use. What remains: dispatch that plan to a
-  remote node (a guest is long-lived, so it needs a session lane rather than a
-  one-shot job), and implement the **Windows WHPX** / macOS **HVF** guest
-  runtimes (only Linux is implemented today).
-- Actuation and flow still run in-process against a remote device. Routing an
-  input is gated on a node-lease contract: the node's `device actuate` requires a
-  lease valid on the node, so the control plane must establish a node-side lease
-  first (see [D-034](../internal/DECISIONS.md)). That is the next design step.
-- **Host tools are resolved but not yet bundled.** Every host binary a
+  the `local_plan` a local guest would use. `Service.StartGuest` now executes
+  that plan: it tries a local provider when this host can host the guest and
+  falls back to a trusted Bridge fleet candidate when local boot is unavailable
+  (rented/cloud candidates still require explicit cost approval). The remote
+  host runs a persistent node-side guest session (`guest open`/`guest close`)
+  under a Bridge-confirmed reach and attaches the guest adapter as an exact
+  per-device strategy override, so the node's normal describe/state/flow/frame/
+  media verbs serve the temporary target; the control plane binds a synthetic
+  remote service to that reach so Studio/Agent claims, input, agent turns,
+  frames and media use the existing Bridge lanes (D-073). The control plane
+  polls the node's authenticated `guest status` probe under a short-lived
+  Bridge reach, so guest exit, expiry or repeated unreachability closes the
+  synthetic target and `Done` promptly (D-074). The local runtime is now
+  substrate-driven across **Linux KVM**, **Windows WHPX** and **macOS HVF**
+  (D-075): launch plans use the shared guest substrate, lifecycle locking and
+  process-tree ownership are cross-platform, and isolated Windows guests keep a
+  private home with required host system variables. The Windows and macOS paths
+  are compile-verified but await live qualification on those hosts. Control-plane
+  synthetic routed guest metadata is durable across a control-plane restart
+  (D-078): the database stores reach/node/device/owner/pool/plan/expiry and an
+  optional exact agent-turn binding, the Bridge reach token lives in the
+  credential authority, and restored guests reuse that token for liveness/close
+  while `GuestPool.RestoreRoutedGuests` reclaims Studio and Agent entries.
+  Node-side guest processes still end with their node API process by design.
+- Remote workspace media now uses a persistent Bridge session byte stream
+  (D-077) over the persistent node capture session (D-072), with length-prefixed
+  `mediabundle` records and a bounded-dispatch fallback for nodes without the
+  media-stream adapter. Remote state reads, direct actuation, capture,
+  multi-step flows, human/agent workspace input, frame/H.264 observation and
+  turn handoff route through the Bridge lane with Bridge reach revalidation
+  (D-034, D-065, D-068, D-069, D-072, D-077), and isolated Android guests run on
+  a placement-selected node through the persistent routed-guest session
+  (D-073), with liveness observed through the authenticated status probe
+  (D-074) and control-plane metadata restored across API restarts (D-078).
+  Physical TV qualification and signed/bundled host artifacts remain external.
+- **Host tools are declared, resolved and bundled.** Every host binary a
   transport shells out to — `adb` on the Android/Android TV path, and
   `ffmpeg`/`ffprobe` for recording, audio muxing and desktop streaming — is
-  resolved through [`api/internal/hosttools`](../../api/internal/hosttools):
-  the app's bundled `host-tools` directory first (`DEVICE_CONTROL_TOOL_DIR` and
-  the directories beside the executable), then the governed-host locations
+  declared once in `.vrooli/service.json` `hostTools` and resolved through
+  [`api/internal/hosttools`](../../api/internal/hosttools): the app's bundled
+  `host-tools` directory first (`DEVICE_CONTROL_TOOL_DIR` and the directories
+  beside the executable), then the governed-host locations
   (`ANDROID_HOME`/`ANDROID_SDK_ROOT` `platform-tools` and the android-sdk
   resource root), then `PATH`. The resolver answers readiness as data (`name`,
-  `path`, `source`, `next_action`), so a packaged build can ship its own tools
-  and a Linux or Windows desktop reaches a television without an SDK install.
-  The remaining work is the packaging step that stages those binaries under
-  `host-tools`; until then the `android-sdk` resource's shim on `PATH` is the
-  source, and `GET /api/v1/strategies` reports each tool's source.
+  `path`, `source`, `next_action`), and `hosttools.Tools()` is the single Go
+  source of the list (a guard test keeps it equal to the manifest). A desktop
+  bundle stages the binaries with `make host-tools-assets`
+  (`bundle/stage-host-tools.mjs`) into `resources/host-tools`. The stager reads
+  the same declared component catalog the API embeds
+  (`api/strategy/components.catalog.json`), so the tool set, the platform matrix
+  and the per-platform file names cannot drift from the resolver. It stages one
+  target platform at a time (`PLATFORM=linux-amd64`, `darwin-arm64` or
+  `windows-amd64`), copies the declared files including the Windows `adb.exe`
+  sidecars, records a `release.json` with each file's digest, license and
+  source, and refuses an undeclared platform. The reviewed lock
+  (`host-tools-freeze`) is the authority on what a release ships:
+  `host-tools-release` stages exactly the pinned tools, refuses any byte the
+  reviewed pin has not seen and leaves the rest host-provided. The committed
+  lock pins `adb` for `linux-amd64`, `macos-amd64`, `macos-arm64` and
+  `windows-amd64` from the official Android Platform-Tools r37.0.3 (artifacts are
+  versioned with a publisher-verified SHA-256; the macOS binary is a universal
+  x86_64/arm64 build). Deployment
+  Manager adds that directory to the bundle and points
+  `DEVICE_CONTROL_TOOL_DIR` at it, so a desktop reaches a television without an
+  SDK install, and `GET /api/v1/components` reports the `staged` provenance of a
+  bundled install. What remains: a reviewed redistributable `ffmpeg`/`ffprobe`
+  build to bundle the media tools, and on-target runtime qualification of the
+  reviewed `adb` on macOS and Windows.

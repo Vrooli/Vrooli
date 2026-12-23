@@ -48,14 +48,17 @@ type SessionStatus struct {
 // Assistant messages carry Time.Completed once finished; a zero Completed means
 // the message is still streaming and must not be appended yet.
 type MessageInfo struct {
+	Finish    string `json:"finish,omitempty"`
 	ID        string `json:"id"`
 	ParentID  string `json:"parentID"`
 	SessionID string `json:"sessionID"`
 	Role      string `json:"role"`
 	ModelID   string `json:"modelID"`
 	Tokens    struct {
-		Input int64 `json:"input"`
-		Cache struct {
+		Output    int64 `json:"output"`
+		Reasoning int64 `json:"reasoning"`
+		Input     int64 `json:"input"`
+		Cache     struct {
 			Read  int64 `json:"read"`
 			Write int64 `json:"write"`
 		} `json:"cache"`
@@ -81,8 +84,10 @@ type Part struct {
 
 // MessageWithParts is one element of `GET /session/{id}/message`.
 type MessageWithParts struct {
-	Info  MessageInfo `json:"info"`
-	Parts []Part      `json:"parts"`
+	CreditProvider  string      `json:"-"`
+	SuccessfulTools int         `json:"-"` // V2 tool results are separate from text projection.
+	Info            MessageInfo `json:"info"`
+	Parts           []Part      `json:"parts"`
 }
 
 // Event is one `data:` frame from the `GET /event` SSE stream. Properties is

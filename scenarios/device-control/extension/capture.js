@@ -3,6 +3,7 @@
 function stopPreview(lease) {
   lease.controls = null;
   lease.previewFrame = null;
+  if (typeof stopObservationStreams === 'function') stopObservationStreams(lease);
   const ready = lease.debuggerReady;
   lease.debuggerReady = null;
   if (ready) lease.debuggerStopping = ready.then(target => target && chrome.debugger.detach(target)).catch(() => {});
@@ -16,18 +17,40 @@ async function attachDebugger(lease) {
   if (!leaseIsLive(lease)) return;
   if (lease.debuggerReady) return lease.debuggerReady;
   const target = { tabId: lease.tabId };
-  const ready = chrome.debugger.attach(target, '1.3').then(async () => {
-    // A small, discarded screencast prevents a background compositor stall.
-    // Only verified Page.captureScreenshot frames can leave the worker.
-    if (lease.agentTab && leaseIsLive(lease) && lease.debuggerReady === ready) {
-      await tabDeadline(chrome.debugger.sendCommand(target, 'Page.startScreencast', {
-        format: 'jpeg', maxWidth: 10, maxHeight: 10, everyNthFrame: 10,
-      }), 500).catch(() => {});
-    }
-    return target;
-  });
+  const ready = chrome.debugger.attach(target, '1.3').then(() => target);
   lease.debuggerReady = ready;
+  // A full-rate screencast drives the compositor for a backgrounded tab and is
+  // the source of the live preview, so Page.captureScreenshot is not on the hot
+  // path. everyNthFrame must be 1 or a static page stops compositing.
+  void ready.then(async () => {
+    if (!leaseIsLive(lease) || lease.debuggerReady !== ready) return;
+    await tabDeadline(chrome.debugger.sendCommand(target, 'Page.startScreencast', {
+      format: 'jpeg', quality: 80, maxWidth: 1600, maxHeight: 1600, everyNthFrame: 1,
+    }), 500).catch(() => {});
+  }).catch(() => {});
   return ready;
+}
+
+// Wait for the next pushed screencast frame so a preview is never forced to fall
+// back to a background-tab Page.captureScreenshot.
+function waitForScreencastFrame(lease, timeoutMs) {
+  if (lease.screencastImage) return Promise.resolve();
+  return new Promise(resolve => {
+    const waiters = lease.screencastWaiters || (lease.screencastWaiters = []);
+    const done = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(done, timeoutMs);
+    waiters.push(done);
+  });
+}
+
+// Toggle simulated focus for a backgrounded tab. Chrome composites only while a
+// page is considered focused, and it is the *transition* that forces a fresh
+// frame: leaving the override on lets the next capture wait for the compositor
+// to time out. Best effort, and it never ends the share.
+async function setFocusEmulation(target, enabled, deadlineMs) {
+  try {
+    await tabDeadline(chrome.debugger.sendCommand(target, 'Emulation.setFocusEmulationEnabled', { enabled }), deadlineMs);
+  } catch { /* best effort; a slow capture is retried, never fatal */ }
 }
 
 // The script runs in the top-level isolated world. Presence of sensitive
@@ -68,7 +91,7 @@ function inspectPage(expectedURL, policy, text = false) {
     }
     return { title: document.title, url: location.href, text: parts.join(' ') };
   }
-  return { origin: location.origin, pageWidth: innerWidth, pageHeight: innerHeight };
+  return { origin: location.origin, pageWidth: innerWidth, pageHeight: innerHeight, hidden: document.hidden };
 }
 
 const maxJPEGLength = 1398100;
@@ -98,11 +121,20 @@ function previewSize(data) {
 
 async function captureFrame(lease, target) {
   const ready = lease.debuggerReady;
+  const metadata = { media_type: 'image/jpeg', captured_at: new Date().toISOString() };
+  // Prefer the newest pushed screencast frame. A backgrounded tab does not mark
+  // its surface dirty, so a fresh Page.captureScreenshot can wait for the
+  // compositor to time out; the screencast is already streaming the pixels.
+  const streamed = lease.screencastImage || (await waitForScreencastFrame(lease, 2000), lease.screencastImage);
+  if (streamed) {
+    const streamedSize = previewSize(streamed.data) ||
+      (streamed.width > 0 && streamed.height > 0 ? { width: streamed.width, height: streamed.height } : undefined);
+    if (streamedSize) return { data: streamed.data, ...streamedSize, ...metadata };
+  }
   const { data } = await chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
     format: 'jpeg', quality: 85, captureBeyondViewport: false,
   });
   if (!leaseIsLive(lease) || ready !== lease.debuggerReady || !data) return;
-  const metadata = { media_type: 'image/jpeg', captured_at: new Date().toISOString() };
   const size = previewSize(data);
   if (size) return { data, ...size, ...metadata };
   const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(data) : Uint8Array.from(atob(data), c => c.charCodeAt(0));
@@ -169,14 +201,32 @@ async function preview(requestId, lease, retry = true) {
     return proof;
   };
   async function capture() {
+    const began = Date.now();
     const target = await attachDebugger(lease);
     if (!target || !same() || epoch !== lease.epoch) return;
     const proof = await verify();
     if (!same() || epoch !== lease.epoch || !proof?.documentId) return;
+    // Pixels from a previous document are not valid for this one: drop them and
+    // let the screencast supply a frame for the current document.
+    if (proof.documentId !== lease.captureDocumentId) {
+      lease.captureDocumentId = proof.documentId;
+      lease.screencastImage = null;
+    }
     const { pageWidth, pageHeight, origin, private: hidden } = proof.result || {};
     if (hidden) return { hidden };
     if (origin !== new URL(tab.url).origin || !(pageWidth > 0 && pageHeight > 0)) return;
-    const screenshot = await captureFrame(lease, target);
+    // A backgrounded tab composites only while it is considered focused. Toggle
+    // the override around the capture: the transition forces a fresh frame.
+    const focusable = lease.background;
+    const attachment = lease.debuggerReady;
+    if (focusable) await setFocusEmulation(target, true, 1500);
+    let screenshot;
+    try {
+      const shotStart = Date.now();
+      screenshot = await captureFrame(lease, target);
+    } finally {
+      if (focusable && lease.debuggerReady === attachment) await setFocusEmulation(target, false, 1000);
+    }
     if (!same() || epoch !== lease.epoch) return;
     if (!screenshot?.data) throw new Error('Capture unavailable.');
     const current = await verify(proof.documentId);
@@ -186,7 +236,7 @@ async function preview(requestId, lease, retry = true) {
     return { screenshot, frame: { documentId: proof.documentId, pageWidth, pageHeight, url: tab.url, width: screenshot.width, height: screenshot.height } };
   }
   try {
-    const result = await tabDeadline(capture(), 2500);
+    const result = await tabDeadline(capture(), 4000);
     if (!same()) return;
     const after = await sharedTab(lease);
     if (!after) return revokeLease(lease);

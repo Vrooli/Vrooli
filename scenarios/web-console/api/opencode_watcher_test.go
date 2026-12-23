@@ -850,3 +850,27 @@ func TestOpenCodeWatcherSignalsSilentCaptureChanges(t *testing.T) {
 	w.reconcileSession(context.Background(), w.client, "ses_a", pane)
 	check(1)
 }
+
+func TestGoalWaitsForOpenCodeFinalAfterIdleStatus(t *testing.T) {
+	w := &OpenCodeWatcher{claimed: map[string]string{"native": "chat"}}
+	s := &Server{opencodeWatcher: &OpenCodeWatcherGroup{captures: []*OpenCodeWatcher{w}}}
+	step := ocAssistant("parent", 1, 2, "Let me record the work:")
+	step.Info.Finish = "tool-calls"
+	final := ocAssistant("parent", 3, 4, "GOAL-STATUS: continue - next film")
+	final.Info.Finish = "stop"
+	streaming := final
+	streaming.Info.Time.Completed = 0
+	o := goalObservation{Idle: true, ThreadID: "native", OutputSequence: 2, ReplyID: step.Info.ID}
+	for _, messages := range [][]opencode.MessageWithParts{{step}, {step, streaming}, {step, final}} {
+		w.cacheContextUsage("native", messages)
+		s.goalOpenCodeUsage(sessionstore.Metadata{}, &o)
+		if !o.UsagePending {
+			t.Fatal("evaluated intermediate progress")
+		}
+	}
+	o.ReplyID = final.Info.ID
+	s.goalOpenCodeUsage(sessionstore.Metadata{}, &o)
+	if o.UsagePending {
+		t.Fatal("final report never became eligible")
+	}
+}

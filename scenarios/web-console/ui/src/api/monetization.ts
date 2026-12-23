@@ -317,9 +317,17 @@ export interface CodingBackupConsent {
   expires_at: string;
   automatic: boolean;
 }
+export interface CodingLimit {
+  harness: string;
+  kind: string;
+  observed_at?: string;
+  resets_at?: string;
+  provider?: string;
+  billing_url?: string;
+}
 export interface CodingBackupStatus {
   revocation_pending?: boolean;
-  limit: { harness: string; kind: string; resets_at?: string };
+  limit: CodingLimit;
   consent: CodingBackupConsent | null;
   decision: string;
   on_credits: boolean;

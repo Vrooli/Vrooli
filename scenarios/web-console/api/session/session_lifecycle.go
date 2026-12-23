@@ -524,6 +524,11 @@ func (sm *Manager) ReattachInterrupted(ctx context.Context, store sessionstore.S
 // Startup and the watchdog share ownership, cleanup and shutdown tracking.
 func (sm *Manager) registerAttachment(ctx context.Context, store sessionstore.Store, meta sessionstore.Metadata, p pty.PTY) bool {
 	id := meta.ID
+	if sized, ok := p.(interface{ AttachmentSize() (uint16, uint16) }); ok {
+		if cols, rows := sized.AttachmentSize(); cols != 0 && rows != 0 {
+			meta.Cols, meta.Rows = cols, rows
+		}
+	}
 	sess := &Session{
 		ID:                      id,
 		Shell:                   meta.Shell,

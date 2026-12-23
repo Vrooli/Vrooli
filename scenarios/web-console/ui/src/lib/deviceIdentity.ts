@@ -48,9 +48,12 @@ export function deviceClassFromScreen(): DeviceArchetype {
   const long = Math.max(width, height);
   // Touch devices are sized by their short edge; a desktop display is not.
   const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
-  if (touch && short < 600) return "phone";
-  if (touch && short < 1100) return "tablet";
   const aspect = long / short;
+  if (touch && short < 600) return "phone";
+  // A tablet is a touch device that is not obviously landscape. Testing the
+  // short edge alone classified a 1080p touch laptop as a tablet (short 1080),
+  // which drew a portrait frame around a landscape desktop.
+  if (touch && short < 1100 && aspect < 1.6) return "tablet";
   if (aspect >= 2.1) return "ultrawide";
   if (long >= 2000) return "monitor";
   return "laptop";

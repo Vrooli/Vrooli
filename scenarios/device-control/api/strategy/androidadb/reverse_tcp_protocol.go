@@ -20,13 +20,25 @@ func (runner commandRunner) createReverseTCP(ctx context.Context, selector strin
 	return runner.createReverseTCPOnTransport(ctx, "host:transport:"+selector, devicePort, hostPort)
 }
 
-func (runner commandRunner) createReverseTCPOnTransport(ctx context.Context, request string, devicePort, hostPort int) error {
+func (runner commandRunner) reverseTCPServerAddress() (string, error) {
 	// Do not silently select a different daemon from the CLI operations used for
-	// inspection and removal. Nondefault daemon configurations need qualification.
+	// inspection and removal. A private app-owned daemon is addressed explicitly;
+	// opaque environment overrides remain refused.
 	if runner.requireDefaultADBServer {
-		return fmt.Errorf("reverse TCP protocol requires the default local ADB server")
+		return "", fmt.Errorf("reverse TCP protocol requires the default local ADB server")
 	}
-	c, err := (&net.Dialer{}).DialContext(ctx, "tcp", "127.0.0.1:5037")
+	if runner.privatePort != "" {
+		return net.JoinHostPort("127.0.0.1", runner.privatePort), nil
+	}
+	return "127.0.0.1:5037", nil
+}
+
+func (runner commandRunner) createReverseTCPOnTransport(ctx context.Context, request string, devicePort, hostPort int) error {
+	address, err := runner.reverseTCPServerAddress()
+	if err != nil {
+		return err
+	}
+	c, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
 	if err != nil {
 		return fmt.Errorf("connect to local ADB server: %w", err)
 	}

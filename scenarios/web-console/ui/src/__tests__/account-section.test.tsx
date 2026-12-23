@@ -25,7 +25,7 @@ vi.mock("../lib/auth", () => ({
 
 vi.mock("../api/machineConnect", async (importOriginal) => ({
   ...await importOriginal<typeof import("../api/machineConnect")>(),
-  machineConnect: vi.fn(),
+  machineConnect: vi.fn(async () => ({ status: "disconnected" })),
 }));
 
 import { canStartMachineSignIn, startSignIn, signOut } from "../lib/auth";

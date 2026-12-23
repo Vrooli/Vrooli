@@ -481,7 +481,9 @@
     ]
   },
   "environment": {
-    "DEVICE_CONTROL_MAX_VOLUME_PERCENT": "15"
+    "DEVICE_CONTROL_MAX_VOLUME_PERCENT": "15",
+    "DEVICE_CONTROL_DESKTOP_CONSENT": "disabled",
+    "DEVICE_CONTROL_APP_STORAGE_CATALOG": ""
   },
   "build_identity": {
     "exclude_paths": [
@@ -595,6 +597,16 @@
   },
   "hostTools": [
     {
+      "name": "adb",
+      "required": false,
+      "reason": "Enumerate, authorize and operate Android and Android TV devices over USB, Wi-Fi and network ADB",
+      "when": [
+        "setup",
+        "develop"
+      ],
+      "notes": "A packaged build ships adb under resources/host-tools and points DEVICE_CONTROL_TOOL_DIR at it, so an Android target works without an SDK install. Without it, only Cast, Android TV Remote, desktop and iOS targets are reachable."
+    },
+    {
       "name": "ffmpeg",
       "required": false,
       "reason": "Encode native desktop streams, decode Android video and combine device recordings with audio",
@@ -603,6 +615,16 @@
         "develop"
       ],
       "notes": "These device features need a compatible system FFmpeg. Managed browser recording uses the separately verified Playwright encoder."
+    },
+    {
+      "name": "ffprobe",
+      "required": false,
+      "reason": "Read recorded media duration and stream facts for recording evidence",
+      "when": [
+        "setup",
+        "develop"
+      ],
+      "notes": "Ships beside ffmpeg in a packaged build. Recording evidence names the media facts it could not measure when ffprobe is absent."
     }
   ]
 }

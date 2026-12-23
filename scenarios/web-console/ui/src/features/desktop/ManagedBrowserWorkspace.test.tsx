@@ -1182,8 +1182,11 @@ it("opens the selected emulator, uses the owner lease and remembers it across vi
     fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetPicker.title.switch }));
     const choice = await screen.findByRole("button", { name: "Aquila Android", description: `${strings.workspaceTargetPicker.kind.emulator} ${strings.workspaceTargetPicker.status.connected}` });
     fireEvent.click(choice);
+    expect(await screen.findByRole("region", { name: strings.nativeDeviceWorkspace.liveDevice })).toBeVisible();
+    // The canvas is mounted but hidden until the first frame has decoded.
+    const frame = await screen.findByLabelText(strings.nativeDeviceWorkspace.liveFrame);
+    await waitFor(() => expect(frame).toBeVisible(), { timeout: 3000 });
     const control = await idleSurface(true);
-    expect(screen.getByRole("region", { name: strings.nativeDeviceWorkspace.liveDevice })).toBeVisible();
     await selectTargetCommand(strings.workspaceTargetHeader.openStudio);
     expect(openStudio).toHaveBeenCalledWith("https://studio.example.test/devices/" + emulator.id, "_blank", "noopener,noreferrer");
     expect(calls.mock.calls.some(([url]) => url.endsWith("/claim"))).toBe(false);
@@ -1494,6 +1497,88 @@ it("takes an agent-driven browser on first tap and applies one click under the c
   }
 });
 
+it("drives an owner Chrome share with atomic clicks, never a held button", async () => {
+  const chrome = { id: "studio-chrome-share", name: strings.workspaceTargetPicker.chrome, provider: "chrome", availability: "ready", driver: "idle" };
+  const claimed = { ...chrome, driver: "human", lease_id: "chrome-lease", control_id: "chrome-control",
+    lease_expires_at: new Date(Date.now() + 60_000).toISOString() };
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 390, height: 844, close() {} })));
+  const fetch = vi.fn(async (url: string, _options: RequestInit) => {
+    if (url.endsWith("/browser/targets")) return Response.json({ targets: [chrome] });
+    if (url.endsWith("/device/targets")) return Response.json({ targets: [] });
+    if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
+    if (url.endsWith("/studio-chrome-share/open")) return Response.json(chrome);
+    if (url.endsWith("/studio-chrome-share/state")) return Response.json(chrome);
+    if (url.endsWith("/frame")) return new Response(new Uint8Array([1]), { headers: { "X-Browser-Frame-Width": "390", "X-Browser-Frame-Height": "844" } });
+    if (url.endsWith("/claim")) return Response.json(claimed);
+    if (url.endsWith("/input")) return Response.json({ status: "ok" });
+    throw new Error(`Unexpected request ${url}`);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const result = render(<ManagedBrowserWorkspace startInPicker onClose={() => undefined} />);
+  try {
+    const picker = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.targets });
+    fireEvent.click(within(picker).getByRole("button", { name: strings.workspaceTargetPicker.chrome }));
+    const surface = await screen.findByLabelText("Live browser surface");
+    await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 390, 844));
+    const tap = { pointerId: 1, isPrimary: true, button: 0, clientX: 40, clientY: 60 };
+    fireEvent.pointerDown(surface, tap);
+    fireEvent.pointerUp(surface, tap);
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/input"))).toHaveLength(1));
+    fireEvent.pointerDown(surface, { ...tap, pointerId: 2, clientX: 80, clientY: 120 });
+    fireEvent.pointerUp(surface, { ...tap, pointerId: 2, clientX: 80, clientY: 120 });
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/input"))).toHaveLength(2));
+    const actions = fetch.mock.calls.filter(([url]) => url.endsWith("/input"))
+      .map(([, options]) => JSON.parse(String(options.body)).action);
+    // The shared tab is driven like a personal attached tab: one atomic click
+    // per gesture, never a pointer button held across two requests.
+    expect(actions).toEqual(["click", "click"]);
+  } finally {
+    result.unmount();
+    canvas.mockRestore();
+  }
+});
+
+it("shows one address bar for an owner Chrome share and navigates it through the target route", async () => {
+  const chrome = { id: "studio-chrome-nav", name: strings.workspaceTargetPicker.chrome, provider: "chrome", availability: "ready", driver: "idle", control_id: "chrome-control" };
+  const claimed = { ...chrome, driver: "human", lease_id: "chrome-lease", lease_expires_at: new Date(Date.now() + 60_000).toISOString() };
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 390, height: 844, close() {} })));
+  const fetch = vi.fn(async (url: string, _options: RequestInit) => {
+    if (url.endsWith("/browser/targets")) return Response.json({ targets: [chrome] });
+    if (url.endsWith("/device/targets")) return Response.json({ targets: [] });
+    if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
+    if (url.endsWith("/studio-chrome-nav/open")) return Response.json(chrome);
+    if (url.endsWith("/studio-chrome-nav/state")) return Response.json(chrome);
+    if (url.endsWith("/frame")) return new Response(new Uint8Array([1]), { headers: { "X-Browser-Frame-Width": "390", "X-Browser-Frame-Height": "844" } });
+    if (url.endsWith("/claim")) return Response.json(claimed);
+    if (url.endsWith("/navigate")) return Response.json({ url: "https://example.com/" });
+    throw new Error(`Unexpected request ${url}`);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const result = render(<ManagedBrowserWorkspace startInPicker onClose={() => undefined} />);
+  try {
+    const picker = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.targets });
+    fireEvent.click(within(picker).getByRole("button", { name: strings.workspaceTargetPicker.chrome }));
+    const surface = await screen.findByLabelText("Live browser surface");
+    await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
+    // The managed pane owns the single address bar; the shared tab must not stack
+    // a second, non-functional one over the live stream.
+    const address = await screen.findByRole("textbox");
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    fireEvent.change(address, { target: { value: "https://example.com/" } });
+    fireEvent.submit(address.closest("form")!);
+    // A shared Chrome tab has no open-address route; navigation must use the
+    // ordinary navigate route so the address bar can actually resolve.
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith("/navigate"))).toBe(true));
+    expect(fetch.mock.calls.some(([url]) => url.endsWith("/open-address"))).toBe(false);
+  } finally {
+    result.unmount();
+    canvas.mockRestore();
+  }
+});
+
 it("opens Studio from the signed-in picker without claiming or exporting a target", async () => {
   const open = vi.fn();
   const calls = vi.fn((url: string, options?: RequestInit) => {
@@ -1560,4 +1645,36 @@ it("opens Studio directly from an empty local picker without signing in or creat
     expect(options?.method ?? "GET").toBe("GET");
     expect(new Headers(options?.headers).has("Authorization")).toBe(false);
   }
+});
+
+it("returns to the pane options from the picker's leading arrow instead of closing", async () => {
+  const calls = vi.fn((url: string) => {
+    if (url.endsWith("/browser/targets") || url.endsWith("/device/targets")) return Promise.resolve(Response.json({ targets: [] }));
+    throw new Error(`unexpected request: ${url}`);
+  });
+  vi.stubGlobal("fetch", calls);
+  vi.mocked(getAccessToken).mockResolvedValue(null);
+  const onClose = vi.fn();
+  const onBackToPaneOptions = vi.fn();
+  render(<ManagedBrowserWorkspace startInPicker onClose={onClose} onBackToPaneOptions={onBackToPaneOptions} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetPicker.action.closePicker }));
+
+  expect(onBackToPaneOptions).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it("still closes the pane from the picker's leading arrow when no pane options handler is given", async () => {
+  const calls = vi.fn((url: string) => {
+    if (url.endsWith("/browser/targets") || url.endsWith("/device/targets")) return Promise.resolve(Response.json({ targets: [] }));
+    throw new Error(`unexpected request: ${url}`);
+  });
+  vi.stubGlobal("fetch", calls);
+  vi.mocked(getAccessToken).mockResolvedValue(null);
+  const onClose = vi.fn();
+  render(<ManagedBrowserWorkspace startInPicker onClose={onClose} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetPicker.action.closePicker }));
+
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

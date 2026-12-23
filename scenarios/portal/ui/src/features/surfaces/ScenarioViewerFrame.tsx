@@ -14,6 +14,7 @@ import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
 import type { BridgeInspectResultPayload } from "@vrooli/iframe-bridge";
+import { currentDisplayMode } from "../../lib/displayMode";
 
 const MAX_BRIDGE_MESSAGE_BYTES = 700 * 1024;
 const MAX_LOG_EVENTS = 100;
@@ -164,6 +165,7 @@ function inspectSummary(value: unknown): InspectSummary | null {
  * messages from the current frame and has no native or top-level privileges. */
 export function ScenarioViewerFrame({ scenario, src, title, variant = "live", shadowAvailable = false, className = "", onClose, onComposerTarget, compact = false, onTargetChange, pinned = false, pinDisabled = false, onTogglePin }: Props) {
   const { t } = useTranslation();
+  const displayMode = useMemo(() => currentDisplayMode(), []);
   const access = useChatAccess();
   const frame = useRef<HTMLIFrameElement | null>(null);
   const [currentSrc, setCurrentSrc] = useState(src);
@@ -197,8 +199,11 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
     const url = resolveFrameUrl(currentSrc);
     url?.searchParams.set("__vrooli_bridge_nonce", bridgeNonce);
     url?.searchParams.set("__vrooli_bridge_require_nonce", "1");
+    // Carry the host display mode into the owner so its shared 10-foot layer
+    // turns on for TV viewers without per-scenario wiring.
+    if (url && displayMode === "tv") url.searchParams.set("display", "tv");
     return url;
-  }, [currentSrc, bridgeNonce]);
+  }, [currentSrc, bridgeNonce, displayMode]);
   const [failed, setFailed] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [inspect, setInspect] = useState(false);
@@ -222,6 +227,15 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
       onComposerTarget(null);
     };
   }, [bridgeReady, expectedOrigin, failed, onComposerTarget, bridgeNonce]);
+
+  // On a television the remote is the only pointer, and the embedded owner only
+  // receives it while its document holds focus. Once the owner bridge is ready,
+  // move focus into the frame so the D-pad drives the application instead of the
+  // Portal chrome. Back still returns through the host's own history.
+  useEffect(() => {
+    if (displayMode !== "tv" || !bridgeReady || failed) return;
+    frame.current?.focus();
+  }, [displayMode, bridgeReady, failed, bridgeNonce]);
 
   const pendingLogRequest = useRef("");
   const logStreamRequest = useRef("");
@@ -578,7 +592,11 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
       src={expected.href}
       className={`min-h-72 w-full flex-1 rounded border border-app-border ${compact ? "min-h-48" : "min-h-[480px]"}`}
       sandbox="allow-forms allow-scripts allow-same-origin"
-      allow={scenario === "web-console" && onComposerTarget ? `focus-without-user-activation ${expectedOrigin}` : undefined}
+      // An embedded owner keeps its own microphone: a scenario the operator
+      // opened may capture audio for its own voice control. Microphone is a
+      // user-gated capability, not a native or top-level privilege, so the
+      // sandbox still denies navigation and native IPC.
+      allow={scenario === "web-console" && onComposerTarget ? `microphone; focus-without-user-activation ${expectedOrigin}` : "microphone"}
       // Owner bridges bind to the exact parent origin from document.referrer.
       // Origin policy shares only Portal's origin, not its route or query.
       referrerPolicy="origin"
@@ -586,6 +604,9 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
         if (frameLoadTimeout.current) clearTimeout(frameLoadTimeout.current);
         frameLoadTimeout.current = null;
         setBridgeReady(false);
+        // On a television, hand the remote to the application as soon as its
+        // document loads; its shared spatial navigation is already initialized.
+        if (displayMode === "tv") frame.current?.focus();
         const ts = Date.now();
         pendingPingTs.current = ts;
         post({ v: 1, t: "PING", ts });

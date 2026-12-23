@@ -26,8 +26,19 @@ func Open(next http.Handler) http.Handler {
 		ctx := r.Context()
 		principal, _ := identity.PrincipalFromContext(ctx)
 		status, _ := identity.StatusFromContext(ctx)
-		if Local(ctx) || principal.IsVerified() || failedIdentity(status) || !sameOrigin(r) || delegated(r) ||
-			offered(r, "Authorization", "Cf-Access-Jwt-Assertion", "X-Vrooli-Local-Session", "X-Vrooli-Local-HTTP-Role") {
+		// This scenario authenticates no Cloudflare Access provider, so the
+		// access-protected tunnel's Cf-Access-Jwt-Assertion is an unverifiable
+		// credential: the shared layer records FailureUnavailable for it. The
+		// tunnel delivers a loopback request that is this machine's owner, so
+		// when that assertion is the only credential offered, it is inert and
+		// the local operator path stands. A resolved rejection (a real verifier
+		// refused it), a credential this service does understand, and every
+		// cross-site caller are still refused.
+		inertTunnelAssertion := status.FailureClass == identity.FailureUnavailable &&
+			offered(r, "Cf-Access-Jwt-Assertion") &&
+			!offered(r, "Authorization", "X-Vrooli-Local-Session", "X-Vrooli-Local-HTTP-Role")
+		if Local(ctx) || principal.IsVerified() || (failedIdentity(status) && !inertTunnelAssertion) || !sameOrigin(r) || delegated(r) ||
+			offered(r, "Authorization", "X-Vrooli-Local-Session", "X-Vrooli-Local-HTTP-Role") {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -9,6 +9,7 @@ import { useHandoffRequestStore } from "../../stores/useHandoffRequestStore";
 
 vi.mock("../../api/client", async (original) => ({ ...await original<object>(), authenticatedRestFetch: vi.fn() }));
 vi.mock("./RunBrowserTarget", () => ({ discoverRunBrowser: vi.fn() }));
+vi.mock("../../api/notifications", async (original) => ({ ...await original<object>(), fetchScenarioLink: vi.fn().mockResolvedValue("https://device-control.example.org") }));
 
 beforeEach(() => {
   vi.mocked(discoverRunBrowser).mockReset().mockResolvedValue(undefined);
@@ -232,12 +233,17 @@ it("requests approval on the selected machine and waits for a shared tab", async
   const { onConnected } = remoteSetup();
   const tab = { mode: "user-attached" } as const;
   vi.mocked(discoverRunBrowser).mockResolvedValueOnce(tab as Awaited<ReturnType<typeof discoverRunBrowser>>);
-  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(Response.json({ expires_at: new Date(Date.now() + 60000).toISOString() }));
+  vi.mocked(authenticatedRestFetch).mockImplementation((path: string) => {
+    if (path === "/api/v1/browser/hosts/request") return Promise.resolve(Response.json({ expires_at: new Date(Date.now() + 60000).toISOString() }));
+    if (path.startsWith("/api/v1/browser/hosts/tabs")) return Promise.resolve(Response.json({ tabs: [{ id: 5, title: "Mail", url: "https://mail.example.com/", active: true }] }));
+    return Promise.reject(new Error(`unexpected request ${path}`));
+  });
   fireEvent.click(await screen.findByText("chromeConnection.existing"));
+  fireEvent.click(await screen.findByRole("button", { name: "Mail" }));
   await waitFor(() => { expect(onConnected).toHaveBeenCalledWith(tab); });
-  expect(authenticatedRestFetch).toHaveBeenLastCalledWith("/api/v1/browser/hosts/request", expect.objectContaining({
+  expect(authenticatedRestFetch).toHaveBeenCalledWith("/api/v1/browser/hosts/request", expect.objectContaining({
     mode: "same-origin", method: "POST",
-    body: JSON.stringify({ host_id: "host-two", web_console_session_id: "session", destination: "existing" }),
+    body: JSON.stringify({ host_id: "host-two", web_console_session_id: "session", destination: "share-tab", tab_id: 5 }),
   }));
   expect(window.open).not.toHaveBeenCalled();
   expect(document.body.textContent).not.toContain("host-two");
@@ -426,8 +432,11 @@ it("shows the redesigned registered Chrome panel when the browser is offline", a
   expect(screen.getByText("chromeConnection.offlineHint")).toBeVisible();
   expect(screen.getByRole("button", { name: /chromeConnection\.startControlledTab/ })).toBeDisabled();
   expect(screen.getByRole("button", { name: /chromeConnection\.connectExistingTab/ })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "chromeConnection.refresh" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "chromeConnection.forget" })).toBeVisible();
+  // Host actions (refresh, reload, forget) live behind the overflow menu.
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.moreActions" }));
+  expect(await screen.findByRole("menuitem", { name: /chromeConnection\.refresh/ })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: /chromeConnection\.reloadExtension/ })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: /chromeConnection\.forget/ })).toBeVisible();
 });
 
 it("guides agent-tab opt-in when a registered browser has it off", async () => {
@@ -483,6 +492,87 @@ it("explains when no agent run is available to accept an existing shared tab", a
   expect(screen.getByRole("button", { name: "chromeConnection.tryAgain" })).toBeVisible();
   expect(onConnected).not.toHaveBeenCalled();
   expect(window.open).not.toHaveBeenCalled();
+});
+
+it("lists the machine's open tabs and shares the tab the owner picks", async () => {
+  vi.stubGlobal("location", new URL("https://console.example.org/devices"));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({})));
+  vi.stubGlobal("chrome", undefined);
+  const tabs = [
+    { id: 11, title: "Gmail", url: "https://mail.google.com/", active: false },
+    { id: 12, title: "Docs", url: "https://docs.google.com/", active: true },
+  ];
+  vi.mocked(authenticatedRestFetch).mockImplementation((path: string) => {
+    if (path === "/api/v1/browser/hosts") return Promise.resolve(Response.json({ hosts: [{ id: "work", label: "Work", online: true }] }));
+    if (path === "/api/v1/browser/hosts/request") return Promise.resolve(Response.json({ expires_at: new Date(Date.now() + 60000).toISOString() }));
+    if (path.startsWith("/api/v1/browser/hosts/tabs")) return Promise.resolve(Response.json({ tabs }));
+    return Promise.reject(new Error(`unexpected request ${path}`));
+  });
+  render(<ChromeConnection mode="connect" autoStart sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  await screen.findByText(/chromeConnection\.online · Work/);
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connectExistingTab" }));
+  const gmail = await screen.findByRole("button", { name: "Gmail" });
+  expect(screen.getByRole("button", { name: "Docs" })).toBeVisible();
+  fireEvent.click(gmail);
+  await waitFor(() => {
+    expect(authenticatedRestFetch).toHaveBeenCalledWith("/api/v1/browser/hosts/request", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ host_id: "work", web_console_session_id: "session", destination: "share-tab", tab_id: 11 }),
+    }));
+  });
+  // Picking swaps the list for a clear sharing state that still names the tab,
+  // instead of leaving a disabled list with no progress.
+  expect(await screen.findByText("chromeConnection.sharingTab")).toBeVisible();
+  expect(screen.getByText("Gmail")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Docs" })).toBeNull();
+});
+
+it("offers a live view of the owner's shared tab with no agent, straight from the prompt", async () => {
+  vi.stubGlobal("location", new URL("https://console.example.org/devices"));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({})));
+  vi.stubGlobal("chrome", undefined);
+  vi.stubGlobal("open", vi.fn());
+  const tabs = [{ id: 31, title: "News", url: "https://news.example.com/", active: true }];
+  const studioId = "11111111-2222-3333-4444-555555555555";
+  const onStudioTarget = vi.fn();
+  vi.mocked(authenticatedRestFetch).mockImplementation((path: string, init?: RequestInit) => {
+    if (path === "/api/v1/browser/hosts") return Promise.resolve(Response.json({ hosts: [{ id: "work", label: "Work", online: true }] }));
+    if (path.startsWith("/api/v1/browser/hosts/tabs")) return Promise.resolve(Response.json({ tabs }));
+    if (path === "/api/v1/browser/hosts/request") {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { destination?: string };
+      return Promise.resolve(Response.json({
+        expires_at: new Date(Date.now() + 60000).toISOString(),
+        ...(body.destination === "share-tab" ? { studio_target_id: studioId } : {}),
+      }));
+    }
+    return Promise.reject(new Error(`unexpected request ${path}`));
+  });
+  render(<ChromeConnection mode="connect" autoStart sessionId="session" onConnected={vi.fn()} onStudioTarget={onStudioTarget} disabled={false} />);
+  fireEvent.click(await screen.findByRole("button", { name: "chromeConnection.connectExistingTab" }));
+  fireEvent.click(await screen.findByRole("button", { name: "News" }));
+  // The owner opens their own live view in the Web Console pane; no agent run
+  // and no handoff required.
+  const live = await screen.findByRole("button", { name: "chromeConnection.openLiveView" });
+  expect(screen.queryByText(/vrooli browser open --backend chrome/)).toBeNull();
+  fireEvent.click(live);
+  expect(onStudioTarget).toHaveBeenCalledWith(studioId);
+});
+
+it("shows the remote tab picker even when the host loads after the click", async () => {
+  vi.stubGlobal("location", new URL("https://console.example.org/devices"));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({})));
+  vi.stubGlobal("chrome", undefined);
+  const tabs = [{ id: 21, title: "Inbox", url: "https://mail.example.com/", active: true }];
+  vi.mocked(authenticatedRestFetch).mockImplementation((path: string) => {
+    if (path === "/api/v1/browser/hosts") return Promise.resolve(Response.json({ hosts: [{ id: "work", label: "Work", online: true }] }));
+    if (path === "/api/v1/browser/hosts/request") return Promise.resolve(Response.json({ expires_at: new Date(Date.now() + 60000).toISOString() }));
+    if (path.startsWith("/api/v1/browser/hosts/tabs")) return Promise.resolve(Response.json({ tabs }));
+    return Promise.reject(new Error(`unexpected request ${path}`));
+  });
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  // No host is loaded yet, so this takes the load-then-request path.
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connectExistingTab" }));
+  expect(await screen.findByRole("button", { name: "Inbox" })).toBeVisible();
 });
 
 it("starts a controlled tab without a running agent and offers a copyable handoff prompt", async () => {

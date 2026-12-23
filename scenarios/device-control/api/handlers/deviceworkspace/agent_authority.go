@@ -51,6 +51,27 @@ type agentManagerAuthority struct {
 	client    *http.Client
 }
 
+// UseControlService routes guest provisioning through the control plane's
+// placement resolver: local when this host can host a guest, otherwise a
+// trusted Bridge node through the persistent routed-guest lane (D-073).
+func (a *agentManagerAuthority) UseControlService(service *control.Service) {
+	if a == nil || service == nil {
+		return
+	}
+	a.emulators.open = func(ctx context.Context, owner, poolKey string, studio bool) (*control.IsolatedAndroid, emulatorProvider, error) {
+		session, err := service.StartGuestRequest(ctx, control.GuestStartRequest{Owner: owner, PoolKey: poolKey, Studio: studio})
+		if err != nil {
+			return nil, nil, err
+		}
+		if session == nil || session.Service == nil {
+			return nil, nil, control.ErrAndroidEmulatorUnavailable
+		}
+		return session, session.Service, nil
+	}
+	a.emulators.available = service.GuestReadiness
+	a.emulators.restore = service.RestoreRemoteGuests
+}
+
 func AgentManagerAuthority(resolve func(context.Context) (string, error)) *agentManagerAuthority {
 	return &agentManagerAuthority{
 		resolve:   resolve,

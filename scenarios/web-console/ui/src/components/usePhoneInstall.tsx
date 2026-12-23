@@ -26,6 +26,6 @@ export function usePhoneInstall() {
       try { localStorage.setItem(dismissedKey, "yes"); } catch { /* Private browsing. */ }
     },
   };
-  return { banner, guide: open && <BottomSheet open title="Add to Home Screen" closeLabel="Close"
+  return { banner, guide: open && <BottomSheet avoidKeyboard open title="Add to Home Screen" closeLabel="Close"
     onClose={() => setOpen(false)} testId="phone-guide"><HomeScreenGuide appName="Web Console" /></BottomSheet> };
 }

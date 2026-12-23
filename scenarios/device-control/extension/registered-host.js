@@ -1,5 +1,7 @@
-// The user can remember a loopback Web Console. Only its authenticated poll
-// may open a new dedicated tab. Existing tabs always need a separate gesture.
+// The user can remember a loopback Web Console. Its authenticated poll may
+// open a new dedicated tab. tabGroups and site access are required manifest
+// permissions, so this needs no Chrome permission prompt. An existing tab is
+// still only shared through the tab the owner confirms.
 const HOST_ALARM = 'host-poll';
 const HOST_ORIGINS = ['http://127.0.0.1/*', 'http://localhost/*'];
 let pollController;
@@ -149,6 +151,62 @@ async function sendPendingReady(host, requestId) {
   await hostPost(host, 'pending', AbortSignal.timeout(4000), { request_id: requestId }).catch(() => null);
 }
 
+// Report the safe-to-display open tabs for an existing-tab request. The owner
+// picks one in Web Console; nothing is shared until they choose.
+async function reportTabs(host, requestId) {
+  try {
+    const tabs = await tabDeadline(chrome.tabs.query({}));
+    const list = [];
+    for (const tab of tabs) {
+      if (!Number.isInteger(tab.id) || tab.incognito || !tab.url || !/^https?:\/\//i.test(tab.url) || credentialAddress(tab.url)) continue;
+      // Chrome already resolved each tab's icon. Pass it through when it is a
+      // loadable URL (data: or http(s):) so Web Console shows the real favicon
+      // without a third-party lookup. Fall back to the page URL's icon in the UI.
+      const icon = typeof tab.favIconUrl === 'string' && /^(data:image\/|https?:)/i.test(tab.favIconUrl)
+        ? tab.favIconUrl.slice(0, 4096) : '';
+      list.push({ id: tab.id, title: String(tab.title || '').slice(0, 200), url: tab.url.slice(0, 2048), active: tab.active === true,
+        ...(icon ? { fav_icon: icon } : {}) });
+      if (list.length >= 100) break;
+    }
+    await hostPost(host, 'tabs', AbortSignal.timeout(4000), { request_id: requestId, tabs: list }).catch(() => null);
+  } catch {
+    // Host offline; the popup path still works.
+  }
+}
+
+// Share the exact tab the owner selected remotely. Mirrors pendingShareTab but
+// takes the tab id from the authenticated host request rather than a popup.
+async function deliverRemoteShare(request, host) {
+  if (!Number.isInteger(request.tab_id)) return;
+  if (active || pairing || await recordingInProgress()) return;
+  const tab = await chrome.tabs.get(request.tab_id).catch(() => null);
+  if (!tab || tab.incognito || tab.id !== request.tab_id || !tab.url || !/^https?:\/\//i.test(tab.url) || credentialAddress(tab.url)) return;
+  // The remote owner watches their own tab at once. Device Control minted a
+  // one-time studio code for this exact tab, so the extension pairs it directly
+  // and streams it to the owner with no agent run and no second permission.
+  // The owner drives this tab like their own browser, so the session follows
+  // the grant across sites instead of being pinned to the starting origin.
+  if (typeof request.studio_code === 'string' && request.studio_code.startsWith('studio-') && typeof request.studio_origin === 'string' && localOrigin(request.studio_origin)) {
+    try {
+      await pairSelectedTab({
+        prepared: false, origin: request.studio_origin, pairingCode: request.studio_code,
+        tabId: tab.id, tabURL: tab.url, background: true, acrossSites: true,
+      });
+      await chrome.action.setBadgeText({ text: 'ON' }).catch(() => {});
+      return;
+    } catch {
+      // The owner's own view is unavailable; fall back to the agent-ready
+      // pending share so the tab is never stranded with no path at all.
+      clearActive();
+    }
+  }
+  const parsed = Date.parse(request.expires_at);
+  const expiresAt = Number.isFinite(parsed) && parsed > Date.now() ? parsed : Date.now() + 8 * 3600 * 1000;
+  await savePendingTab(host, request.request_id, tab.id, null, 'existing', expiresAt);
+  await chrome.action.setBadgeText({ text: '' }).catch(() => {});
+  await sendPendingReady(host, request.request_id);
+}
+
 async function deliverPending(request, host) {
   if (request.destination === 'existing') {
     const parsed = Date.parse(request.expires_at);
@@ -262,7 +320,16 @@ async function createAgentTab(url) {
 async function deliverRequest(request, host) {
   if (await recordingInProgress()) return;
   if (typeof request?.request_id !== 'string' || !/^[!-~]{1,128}$/.test(request.request_id) ||
-      !['google-cloud', 'new-tab', 'existing', 'agent-tab', 'reload-extension'].includes(request.destination)) return;
+      !['google-cloud', 'new-tab', 'existing', 'agent-tab', 'reload-extension', 'share-tab'].includes(request.destination)) return;
+  // Starting a share or a controlled tab replaces the owner's own current
+  // selection: the newest owner request wins. Only an agent-owned tab is
+  // protected from displacement. Listing tabs and reloading never displace.
+  if (active && !active.agentTab && request.destination !== 'existing' && request.destination !== 'reload-extension') await revoke();
+  if (request.destination === 'existing') {
+    // Enumerate open tabs so the owner can select one in Web Console instead of
+    // the extension popup. The host poll keeps running for their choice.
+    await reportTabs(host, request.request_id);
+  }
   if (request.destination === 'reload-extension') {
     // Reload is an explicit owner command with a result. Refuse before
     // touching the runtime when anything is sharing, recording or pending.
@@ -281,6 +348,12 @@ async function deliverRequest(request, host) {
     await chrome.alarms.create(HOST_ALARM, { when: Date.now() + 1000, periodInMinutes: 1 });
     reloadScheduled = true;
     setTimeout(() => chrome.runtime.reload(), 50);
+    return;
+  }
+  if (request.destination === 'share-tab') {
+    // The owner picked one tab in Web Console. Share exactly that tab; no
+    // popup click and no pairing material are involved.
+    await deliverRemoteShare(request, host);
     return;
   }
   if (await pendingRequest()) return;
@@ -371,7 +444,11 @@ async function pollHost(restore = false) {
     // while the original one-time local request is still awaiting approval.
     if (!host.registering) {
       const { pending } = await chrome.storage.session.get('pending');
-      if (active || pending?.expiresAt > Date.now() || await recordingInProgress()) { retry = false; return; }
+      // An owner-selected tab is the owner's to replace, so it must not hide the
+      // host. Keep polling so Web Console still sees the browser online and can
+      // send the next request. A pending approval or an agent-owned tab holds the
+      // poll: a later request must never displace a run in progress.
+      if ((active && active.agentTab) || (pending?.expiresAt > Date.now() && !pending.fromHost) || await recordingInProgress()) { retry = false; return; }
       if (busy) return;
       waitingForRequest = true;
     }
@@ -390,7 +467,7 @@ async function pollHost(restore = false) {
       } else if (response.status === 204) {
         if (host.registering) await chrome.storage.local.set({ host: { ...host, registering: false } });
         healthy = true;
-      } else if (response.status === 200 && !host.registering && !active) {
+      } else if (response.status === 200 && !host.registering && (!active || !active.agentTab)) {
         if (request?.destination === 'resume') {
           // Wake after releasing the host poll lock.
           setTimeout(() => checkReturn(host.source, request.request_id), 0);

@@ -5,6 +5,7 @@ import "@xterm/xterm/css/xterm.css";
 import { useTranslation } from "react-i18next";
 import { useXtermLifecycle } from "../hooks/terminal/useXtermLifecycle";
 import { useFollowerPresentation } from "../hooks/terminal/useFollowerPresentation";
+import { useLeaderSurface } from "../hooks/terminal/useLeaderSurface";
 import { usePaneAttachments } from "../hooks/terminal/usePaneAttachments";
 import { strings } from "../consts/strings";
 import { useTerminalSession } from "../hooks/terminal/useTerminalSession";
@@ -176,8 +177,8 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
     // Delegate all WebSocket protocol handling to the session hook
   const {
     submitInput, sendControl, setMouseMode, mouseMode, scrollBy, returnToLive, scrolledBack, sendResize,
-	serverSize, followerMode: sessionFollowerMode, leaderDevice, leaderClass, leaderKbOpen,
-    takeLease, setKeyboardOpen, subscribeInputSettled, awaitOffset,
+	serverSize, followerMode: sessionFollowerMode, leaderDevice, leaderClass, leaderKbOpen, leaderSurface,
+    takeLease, setKeyboardOpen, setSurface, subscribeInputSettled, awaitOffset,
     subscribePendingInput, getPendingInputSnapshot, discardPendingInput,
     discardAllPendingInput, flushPendingInputNow, sendConversationAck,
   } = useTerminalSession({
@@ -224,10 +225,25 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
       serverSizeRef.current = serverSize;
 	    }, [sendResize, serverSize]);
 
-    // Declare this device's keyboard to the session. Only the leader's state
-    // is presented, but every pane declares so a lease handover is immediate.
+    // Declare this device's keyboard to the session. Only the leader's state is
+    // presented, but every pane declares so a lease handover is immediate. A
+    // virtual keyboard only exists on a touch device, so a desktop that merely
+    // focused an input never claims one; unmounting also retracts the claim so a
+    // disconnected pane cannot strand the session reporting a keyboard.
     const keyboardOpen = useWorkspaceStore((state) => state.keyboardOpen);
-    useEffect(() => { setKeyboardOpen(keyboardOpen); }, [keyboardOpen, setKeyboardOpen]);
+    const hasVirtualKeyboard = useMemo(
+      () => typeof navigator !== "undefined" && navigator.maxTouchPoints > 0,
+      [],
+    );
+    useEffect(() => { setKeyboardOpen(hasVirtualKeyboard && keyboardOpen); }, [hasVirtualKeyboard, keyboardOpen, setKeyboardOpen]);
+    useEffect(() => () => { setKeyboardOpen(false); }, [setKeyboardOpen]);
+
+    // Declare how this window composes the pane, so a follower draws the
+    // leader's sidebar, panel, header and composer instead of guessing them.
+    // `leaderSurfaceOwn` is this client's surface; `leaderSurface` (from the
+    // session) is the remote leader's.
+    const leaderSurfaceOwn = useLeaderSurface({ containerRef, view: viewMode });
+    useEffect(() => { setSurface(leaderSurfaceOwn); }, [leaderSurfaceOwn, setSurface]);
 
     const followerFrame = useFollowerPresentation({
       terminal,
@@ -237,6 +253,7 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
       paneSize,
 	  leaderClass,
       leaderKbOpen,
+      leaderSurface,
     });
 
     // One predicate for the whole follower presentation. The device chrome and
@@ -448,6 +465,7 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
             gridCols={appliedFrame.cols}
             gridRows={appliedFrame.rows}
             kbOpen={appliedFrame.kbOpen}
+            surface={appliedFrame.surface}
             paneTheme={paneTheme}
             onTakeOver={takeLease}
           />}

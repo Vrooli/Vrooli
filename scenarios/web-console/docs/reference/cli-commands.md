@@ -2,7 +2,13 @@
 
 The `web-console` CLI is a thin shell over the HTTP API. Command groups are registered in [CODE: cli/domains/domains.go]. For manifest-backed domains, `cli/manifest.json` owns command names, flags, positionals and RPC bindings; `cli/domains/<domain>/register.go` connects those bindings to handlers and adds aliases. `manifest_embed.go` embeds that canonical manifest at build time. Repair argument declarations in the manifest, not generated artifacts or handler-only test schemas. All `--body-file` flags accept a path to a JSON file matching the corresponding [API endpoint](./api-endpoints.md) request body.
 
-Run `web-console --help` for global flags (`--base-url`, `--timeout`, output format).
+Run `web-console --help` for global flags (`--api-base`, `--timeout`, output format).
+
+## Agent operation surface
+
+Use the CLI for Web Console operations instead of calling the local HTTP API directly. The supported commands cover session lifecycle and recovery (`session`), terminal screen/input/idle operations (`terminal`), conversation history (`conversation`), workspace roles and panes (`workspace`), target harness discovery and agent update/usage readings (`capabilities`), settings, and continuity inspection/reconciliation (`continuity`). Use `--json` for machine-readable results and `--body-file` for structured requests. This keeps API binding, validation, and output handling in the owner-maintained client.
+
+The terminal WebSocket bridge and multipart upload are browser transport surfaces, not general agent operations; use the structured terminal CLI for reads and input. When an API lacks a CLI operation, identify that exact operation before adding a client command instead of building a sequence of raw HTTP calls.
 
 ## Flat command groups
 
@@ -19,6 +25,8 @@ Fetch the snapshot returned by `GET /api/v1/metrics`.
 ### `web-console capabilities`
 [CODE: cli/domains/capabilities/register.go]
 Show capability inventory and liveness from `GET /api/v1/capabilities`.
+
+`web-console capabilities harnesses <target-id>` lists the target's supported agent harnesses. `web-console capabilities agent-update <target-id> <agent-id>` reports install/update state, and `web-console capabilities agent-usage <target-id> <agent-id>` reports provider usage and match confidence. These are read-only target-scoped operations; they use the typed CapabilitiesService client and support `--json`.
 
 ## `web-console target`
 [CODE: cli/domains/targets/register.go]

@@ -75,7 +75,11 @@ func (s *Service) observeSemantics(ctx context.Context, deviceID, actor, leaseTo
 }
 
 func (s *Service) ReadDeviceState(ctx context.Context, deviceID string) (strategy.DeviceState, error) {
-	return s.readDeviceState(ctx, deviceID, true)
+	resolved, err := s.resolveDeviceID(deviceID)
+	if err != nil {
+		return strategy.DeviceState{}, err
+	}
+	return s.readDeviceState(ctx, resolved, true)
 }
 
 // ReadDeviceStateOnTransport reads only the selected transport. It is for
@@ -86,6 +90,11 @@ func (s *Service) ReadDeviceStateOnTransport(ctx context.Context, deviceID, tran
 	if transport == "" {
 		return strategy.DeviceState{}, fmt.Errorf("an exact observed transport is required for hot-path state reads")
 	}
+	resolved, err := s.resolveDeviceID(deviceID)
+	if err != nil {
+		return strategy.DeviceState{}, err
+	}
+	deviceID = resolved
 	record, found := s.devices.Get(deviceID)
 	if !found {
 		return strategy.DeviceState{}, fmt.Errorf("unknown or unavailable device %q", deviceID)

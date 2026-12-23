@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen } from "@testing-library/react";
+import { renderWithProviders as render } from "../test-utils";
 import { HomeScreenGuide, phonePlatform } from "@vrooli/react-component-library/HomeScreenGuide/1";
 import { usePhoneInstall } from "../components/usePhoneInstall";
 import { phoneLink } from "../components/settings/PhoneSection";

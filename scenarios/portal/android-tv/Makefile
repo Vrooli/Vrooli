@@ -59,7 +59,7 @@ install: build ## Build and install over ADB
 
 verify: ## Run the launcher policy checks
 	ANDROID_HOME="$(ANDROID_SDK)" ANDROID_SDK_ROOT="$(ANDROID_SDK)" \
-		$(GRADLE) verifyNavigation verifyHomeOverride verifyLauncherHealthPolicy verifyLivingSceneMotion --console=plain
+		$(GRADLE) verifyNavigation verifyHomeOverride verifyLauncherHealthPolicy verifyLivingSceneMotion verifyWebViewAudioPermissionPolicy --console=plain
 
 clean: ## Remove the build directory
 	@rm -rf build app/build

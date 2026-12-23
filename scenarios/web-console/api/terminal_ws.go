@@ -60,6 +60,7 @@ func sizeInfoMessage(snapshot session.SizeLeaseSnapshot) TerminalMessage {
 		LeaderDevice: snapshot.LeaderDevice,
 		DeviceClass:  snapshot.LeaderClass,
 		KbOpen:       snapshot.LeaderKbOpen,
+		Surface:      wireSurface(snapshot.LeaderSurface),
 		HoldsLease:   snapshot.HoldsLease,
 		ViewerCount:  snapshot.ViewerCount,
 	}
@@ -74,8 +75,42 @@ func presenceMessage(state session.PresenceState) TerminalMessage {
 		LeaderDevice: state.LeaderDevice,
 		DeviceClass:  state.LeaderClass,
 		KbOpen:       state.LeaderKbOpen,
+		Surface:      wireSurface(state.LeaderSurface),
 		HoldsLease:   state.HoldsLease,
 		ViewerCount:  state.ViewerCount,
+	}
+}
+
+// wireSurface maps the domain surface to its wire twin. It is the one place the
+// two shapes meet, mirroring how the other presentation fields cross.
+func wireSurface(surface *session.SurfaceState) *wireproto.SurfaceState {
+	if surface == nil {
+		return nil
+	}
+	return &wireproto.SurfaceState{
+		View:   surface.View,
+		TX:     surface.TX,
+		TY:     surface.TY,
+		TW:     surface.TW,
+		TH:     surface.TH,
+		Aspect: surface.Aspect,
+		Chrome: surface.Chrome,
+	}
+}
+
+// sessionSurface maps a declared wire surface into the domain.
+func sessionSurface(surface *wireproto.SurfaceState) *session.SurfaceState {
+	if surface == nil {
+		return nil
+	}
+	return &session.SurfaceState{
+		View:   surface.View,
+		TX:     surface.TX,
+		TY:     surface.TY,
+		TW:     surface.TW,
+		TH:     surface.TH,
+		Aspect: surface.Aspect,
+		Chrome: surface.Chrome,
 	}
 }
 

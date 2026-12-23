@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -15,6 +16,11 @@ import (
 
 // ForInventoryEndpoint limits even the property reads in Enumerate to the
 // selected transport. A caller must still verify the returned device ID.
+// ScopeInventoryEndpoint implements strategy.InventoryEndpointScoper.
+func (a *Adapter) ScopeInventoryEndpoint(endpoint, expectedSerial string) strategy.Strategy {
+	return a.ForInventoryEndpoint(endpoint, expectedSerial)
+}
+
 func (a *Adapter) ForInventoryEndpoint(endpoint, expectedSerial string) *Adapter {
 	adapter := a.newScope()
 	adapter.identitySerial, adapter.endpoint = expectedSerial, endpoint
@@ -54,7 +60,7 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 				avdCounts[avd.identity]++
 				devices = append(devices, strategy.Device{
 					ID: avd.identity, Serial: avd.identity, IdentityKey: avd.identity, IdentityKind: string(identity.AndroidAVD),
-					Endpoint: serial, Model: avd.name, OSVersion: avd.version, StrategyID: a.ID(), Transport: "usb",
+					DeviceClass: strategy.ClassPhone, Endpoint: serial, Model: avd.name, OSVersion: avd.version, StrategyID: a.ID(), Transport: "usb",
 					Health: strategy.StatusAvailable, ObservedAt: now,
 				})
 			}
@@ -119,7 +125,7 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 				osVersion = strings.TrimSpace(string(version))
 			}
 		}
-		devices = append(devices, strategy.Device{ID: "android-" + hex.EncodeToString(digest[:8]), Serial: identitySerial, IdentityKey: identitySerial, IdentityKind: "adb-serial", Endpoint: endpoint, Model: model, OSVersion: osVersion, StrategyID: a.ID(), Transport: transportForSerial(serial), Health: health, HealthReason: reason, ObservedAt: now})
+		devices = append(devices, strategy.Device{ID: "android-" + hex.EncodeToString(digest[:8]), Serial: identitySerial, IdentityKey: identitySerial, IdentityKind: "adb-serial", DeviceClass: androidDeviceClass(model), Endpoint: endpoint, Model: model, OSVersion: osVersion, StrategyID: a.ID(), Transport: transportForSerial(serial), Health: health, HealthReason: reason, ObservedAt: now})
 	}
 	// Read-only copies of the same AVD can share an installation ID. Expose
 	// the target only when exactly one observed transport owns the identity.
@@ -136,6 +142,29 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 // directly attached (non-wireless) device. When the USB bus shows an Android
 // device but this is false, the local server is stale and must be restarted
 // before the phone can be reached over USB.
+// androidTVModelHint classifies an Android TV model label as a TV for display
+// presentation. Capability and routing decisions still come from probed
+// declarations; the control plane persists this hint as the device class.
+var androidTVModelHint = regexp.MustCompile(`(?i)(^|[^a-z0-9])((smart|android|google|fire|bravia|shield)[ _-]*)?tv([0-9]|[^a-z0-9]|$)|^(bravia|chromecast|nvidia[ _-]shield)([^a-z0-9]|$)`)
+
+func androidDeviceClass(model string) string {
+	if androidTVModelHint.MatchString(model) {
+		return strategy.ClassTV
+	}
+	return ""
+}
+
+// ShutdownADBServer stops an app-owned private ADB daemon. It is a no-op for
+// shared or isolated-guest runners; the owning lifecycle calls it on exit.
+func (a *Adapter) ShutdownADBServer(ctx context.Context) error {
+	runner, ok := a.runner.(commandRunner)
+	if !ok || runner.privatePort == "" || runner.guest != nil {
+		return nil
+	}
+	_, err := runner.Run(ctx, "adb", "kill-server")
+	return err
+}
+
 func (a *Adapter) ADBServerSeesUSBDevice(ctx context.Context) bool {
 	out, err := a.runner.Run(ctx, "adb", "devices", "-l")
 	if err != nil {
@@ -286,6 +315,7 @@ func (a *Adapter) describe(ctx context.Context, capture bool) (strategy.Declarat
 	caps[strategy.CapScreenControl] = screenCap
 	if input := caps[strategy.CapInput]; input.Status == strategy.StatusAvailable {
 		input.InputSteps = strategy.TouchInputSteps()
+		input.KeySupport = &strategy.KeySupport{Mode: "any", Note: "adb shell input keyevent accepts Android key codes"}
 		caps[strategy.CapInput] = input
 	}
 	debugState := a.readWirelessDebuggingState(ctx)

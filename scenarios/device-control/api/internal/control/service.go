@@ -4,19 +4,21 @@ import (
 	"context"
 	"database/sql"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/engine"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/audit"
 	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/usbonboarding"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
 	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
@@ -27,16 +29,53 @@ type routedDB interface {
 }
 
 type Service struct {
-	registry   *strategyregistry.Registry
-	db         routedDB
-	fileRoots  *filerouting.RoutedRoots
-	attached   AttachedReader
-	fleet      FleetReader
-	dispatch   FleetDispatch
-	leases     BridgeDeviceLeases
-	artifacts  BridgeArtifacts
-	hostNodeID string
+	registry    *strategyregistry.Registry
+	db          routedDB
+	fileRoots   *filerouting.RoutedRoots
+	attached    AttachedReader
+	fleet       FleetReader
+	dispatch    FleetDispatch
+	leases      BridgeDeviceLeases
+	artifacts   BridgeArtifacts
+	mediaStream RemoteMediaStream
+	hostNodeID  string
+	hostOS      substrate.HostOS
+	// usbInspect probes the host USB bus for the adb-server recovery heuristic.
+	// It defaults to usbonboarding.Inspect; a test substitutes it so recovery
+	// can be exercised without a real device.
+	usbInspect func(substrate.HostOS) usbonboarding.Inspection
 	mu         sync.Mutex
+	// remoteSurface caches a node's read-only device description briefly so
+	// repeated workspace inventory polls do not create a Bridge run each time.
+	remoteSurfaceMu    sync.Mutex
+	remoteSurfaceCache map[string]remoteSurfaceCacheEntry
+	// routedMediaSessions owns persistent node-side live-media capture sessions
+	// opened by a remote control plane under a Bridge-confirmed observation
+	// lease (D-072). The node captures continuously between bounded pulls.
+	routedMediaMu       sync.Mutex
+	routedMediaSessions map[string]*routedMediaSession
+	// routedGuests owns persistent node-side isolated Android guests opened by
+	// a remote control plane under a Bridge-confirmed reach (D-073). Each guest
+	// adapter is registered as an exact per-device strategy override so the
+	// node's normal description, state, flow and media lanes serve it.
+	deviceStrategyMu    sync.RWMutex
+	deviceStrategies    map[string]strategy.Strategy
+	routedGuestMu       sync.Mutex
+	routedGuests        map[string]*routedGuestSession
+	routedGuestByDevice map[string]string
+	routedGuestBoot     func(context.Context, string) (*IsolatedAndroid, error)
+	// remoteGuestPollInterval bounds how often the control plane checks that a
+	// synthetic remote guest is still alive on its host node (D-074). Zero uses
+	// the default; focused tests may shorten it.
+	remoteGuestPollInterval time.Duration
+	// remoteGuests tracks synthetic control-plane routed-guest sessions that are
+	// currently active on this service instance. Persisted metadata rehydrates
+	// them after a control-plane restart (D-078).
+	remoteGuestMu sync.Mutex
+	remoteGuests  map[string]struct{}
+	// guestPlacementOverride lets focused tests pin the placement verdict
+	// without depending on the host hypervisor or a live fleet.
+	guestPlacementOverride func(context.Context) substrate.Verdict
 	// Inventory and identity mutations remain ordered while probes run unlocked.
 	inventoryGate     chan struct{}
 	inventoryGateOnce sync.Once
@@ -46,6 +85,7 @@ type Service struct {
 	// Lease admission and cancellation must not wait for transport inventory.
 	sessionMu              sync.Mutex
 	sessions               map[string]Session
+	targetTokens           map[string]string
 	journal                audit.Journal
 	agents                 map[string]AgentRun
 	devices                *devicedomain.Store
@@ -82,6 +122,7 @@ type Service struct {
 	auditAliases            map[string]map[string]struct{}
 	agentPlanner            internalflows.AgentPlanner
 	agentObservationPolicy  internalflows.AgentObservationPolicy
+	localCDPDiscovery       func() (string, bool)
 	visualInferenceRunner   internalflows.InferenceRunner
 	semanticOptions         *internalflows.SemanticOptionController
 	apkInspector            androidartifact.APKInspector
@@ -110,6 +151,35 @@ func (s *Service) SetHostNodeID(id string) {
 	s.mu.Lock()
 	s.hostNodeID = strings.TrimSpace(id)
 	s.mu.Unlock()
+}
+
+// SetHostOS supplies the local host operating system. It is one machine fact
+// (substrate.HostOS) resolved once by the composition root; the onboarding USB
+// inspector selects its platform command from it. An empty value falls back to
+// this machine's OS so a directly constructed Service still behaves.
+func (s *Service) SetHostOS(host substrate.HostOS) {
+	s.mu.Lock()
+	s.hostOS = host
+	s.mu.Unlock()
+}
+
+// localHostOS is the resolved host operating system, defaulting to this
+// machine's OS when the composition root has not supplied one.
+func (s *Service) localHostOS() substrate.HostOS {
+	if s != nil && s.hostOS != "" {
+		return s.hostOS
+	}
+	return substrate.HostOSFromGOOS(runtime.GOOS)
+}
+
+// usbInspection probes the host USB bus, defaulting to the real inspector. A
+// test substitutes usbInspect to exercise recovery without a device.
+func (s *Service) usbInspection() usbonboarding.Inspection {
+	inspect := usbonboarding.Inspect
+	if s != nil && s.usbInspect != nil {
+		inspect = s.usbInspect
+	}
+	return inspect(s.localHostOS())
 }
 
 // lockInventory serializes inventory mutations while allowing canceled callers
@@ -183,6 +253,10 @@ func newService(registry *strategyregistry.Registry, anchors *internalflows.Anch
 		actuationCauses:     map[string]actuationCause{},
 		auditAliases:        map[string]map[string]struct{}{},
 		transportStrategies: map[string]strategy.Strategy{},
+		deviceStrategies:    map[string]strategy.Strategy{},
+		routedGuests:        map[string]*routedGuestSession{},
+		routedGuestByDevice: map[string]string{},
+		remoteGuests:        map[string]struct{}{},
 		leaseEffectAdapters: map[string]leasedEffectAdapter{},
 		transportStates:     map[string]transportState{},
 
@@ -200,6 +274,8 @@ func newService(registry *strategyregistry.Registry, anchors *internalflows.Anch
 		wirelessHeal:       &reconnectGate{},
 		pendingPairings:    map[string]pendingPairing{},
 		maxVolumePercent:   DefaultMaxVolumePercent,
+		hostOS:             substrate.HostOSFromGOOS(runtime.GOOS),
+		usbInspect:         usbonboarding.Inspect,
 	}
 }
 
@@ -267,11 +343,11 @@ func NewWithDB(registry *strategyregistry.Registry, db routedDB, roots ...*filer
 		return nil, err
 	}
 	s.auth = authStore
-	if remote, ok := s.registry.Get("android-tv-remote"); ok {
-		if configurable, ok := remote.(interface {
-			SetCertificateStore(androidtvremote.CertificateStore)
+	for _, adapter := range s.registry.Strategies() {
+		if configurable, ok := adapter.(interface {
+			SetPairingCredentialStore(strategy.PairingCertificateStore)
 		}); ok {
-			configurable.SetCertificateStore(authStore)
+			configurable.SetPairingCredentialStore(authStore)
 		}
 	}
 	if err := s.loadSessions(); err != nil {
@@ -324,3 +400,8 @@ func (s *Service) SetBridgeDeviceLeases(leases BridgeDeviceLeases) { s.leases = 
 // SetBridgeArtifacts wires the Bridge client that fetches a dispatched run's
 // produced artifact bytes.
 func (s *Service) SetBridgeArtifacts(artifacts BridgeArtifacts) { s.artifacts = artifacts }
+
+// SetRemoteMediaStream wires the persistent Bridge media byte-stream client.
+// When absent, remote viewers retain the bounded node-side media session
+// fallback from D-072.
+func (s *Service) SetRemoteMediaStream(media RemoteMediaStream) { s.mediaStream = media }

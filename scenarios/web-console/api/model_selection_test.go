@@ -99,7 +99,11 @@ func TestQualifiedPaidCodingChoiceIsApplicationOwnedAndFixed(t *testing.T) {
 			if choice.Model != "coding" || choice.LaunchModel != "coding" || choice.SourceLabel != "Vrooli credits" {
 				t.Fatalf("paid model must remain fixed to the qualified account-bound route: %+v", choice)
 			}
-			if choice.ContextWindowTokens != 0 || choice.ContextWindowSource != "" || len(choice.ContextLimitTokens) != 0 {
+			if (choice.ContextWindowTokens > 0 && choice.ContextWindowSource != harness.WindowSourceOpenCodeModelsCache) ||
+				(choice.ContextWindowTokens == 0 && choice.ContextWindowSource != "") {
+				t.Errorf("unexpected OpenCode window source: %+v", choice)
+			}
+			if len(choice.ContextLimitTokens) != 0 {
 				t.Fatalf("an authority window without a reader provenance must remain unknown: %+v", choice)
 			}
 			if choice.RouteKind != modelselection.RouteKindVrooliCredit || choice.ApplicableLimit.Kind != modelselection.LimitKindSelectableCredits || choice.ApplicableLimit.MaxValue != 25_000_000 || choice.ApplicableLimit.DefaultValue != 5_000_000 || !slices.Equal(choice.ApplicableLimit.Options, []int64{2_000_000, 5_000_000, 10_000_000, 25_000_000}) || choice.ApplicableLimit.DisplayMultiplier != 0.001 {
@@ -214,21 +218,33 @@ func TestOpenCodeOffersEveryHostedProviderModelItsResourceDeclares(t *testing.T)
 }
 
 func TestOpenCodeUsesProviderDisplayNames(t *testing.T) {
-	useRepoPolicy(t, "opencode", nil)
+	// Provider catalogs rotate. Check the names of the current launchable
+	// models instead of retaining a second, eventually stale list of IDs.
+	want := map[string]string{}
+	useRepoPolicy(t, "opencode", func(doc map[string]any) {
+		for _, raw := range doc["model_aliases"].(map[string]any) {
+			alias := raw.(map[string]any)
+			name, _ := alias["display_name"].(string)
+			if name != "" {
+				want[alias["canonical_model"].(string)] = name
+			}
+		}
+	})
 	result := (&Server{}).GetRoleModelChoices(t.Context(), "opencode", "local", "")
-	names := map[string]string{}
+	seen := map[string]bool{}
 	for _, choice := range result.Choices {
-		names[choice.LaunchModel] = choice.DisplayName
+		name, ok := want[choice.LaunchModel]
+		if !ok {
+			continue
+		}
+		seen[choice.Source] = true
+		if choice.DisplayName != name {
+			t.Errorf("%s label = %q, want provider name %q", choice.LaunchModel, choice.DisplayName, name)
+		}
 	}
-	for model, want := range map[string]string{
-		"abliteration/abliterated-model-large-v2": "Abliterated Large v2",
-		"openrouter/deepseek/deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
-		"opencode-go/longcat-2.0":                 "LongCat-2.0",
-		"orcarouter/openai/gpt-4o-mini":           "GPT-4o mini",
-		"ollama/gemma4:12b":                       "Gemma 4 12B",
-	} {
-		if names[model] != want {
-			t.Errorf("%s label = %q, want provider name %q", model, names[model], want)
+	for _, provider := range []string{"abliteration", "openrouter", "opencode-go", "orcarouter", "ollama"} {
+		if !seen[provider] {
+			t.Errorf("no named model offered for %s", provider)
 		}
 	}
 }
@@ -377,7 +393,11 @@ func TestHarnessWithoutContextLimitGetsNoLimitsAndMeteredChoicesAreMarked(t *tes
 	}
 	metered := map[string]bool{}
 	for _, choice := range result.Choices {
-		if choice.ContextWindowTokens != 0 || choice.ContextWindowSource != "" || len(choice.ContextLimitTokens) != 0 {
+		if (choice.ContextWindowTokens > 0 && choice.ContextWindowSource != harness.WindowSourceOpenCodeModelsCache) ||
+			(choice.ContextWindowTokens == 0 && choice.ContextWindowSource != "") {
+			t.Errorf("unexpected OpenCode window source: %+v", choice)
+		}
+		if len(choice.ContextLimitTokens) != 0 {
 			t.Errorf("%s offered a limit OpenCode cannot honour: %+v", choice.Model, choice)
 		}
 		metered[choice.Source] = choice.Metered
@@ -436,7 +456,7 @@ func TestBuiltinHarnessContextLimitAndWindowReaderDeclarationMatrix(t *testing.T
 		{"agy", "", "", "", nil},
 		{"claude", harness.WindowSourceClaudeStatusline, harness.ContextLimitEnv, "CLAUDE_CODE_AUTO_COMPACT_WINDOW", []string{"claude-subscription"}},
 		{"codex", harness.WindowSourceCodexModelsCache, harness.ContextLimitArg, "model_auto_compact_token_limit", []string{"codex-subscription"}},
-		{"opencode", "", "", "", []string{"opencode-go", "openrouter", "ollama", "orcarouter", "abliteration", "subq"}},
+		{"opencode", harness.WindowSourceOpenCodeModelsCache, "", "", []string{"opencode-go", "openrouter", "ollama", "orcarouter", "abliteration", "subq"}},
 		{"grok", "", "", "", nil},
 	}
 	for _, tc := range cases {

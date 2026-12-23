@@ -76,6 +76,22 @@ func checkDeclaration(s Strategy, d Declaration) ConformanceReport {
 			r.Failed = append(r.Failed, fmt.Sprintf("substrates: unknown execution substrate %q", kind))
 		}
 	}
+	// A declared profile is the topology the control plane routes on. An unknown
+	// scope or class would silently drop the adapter from a scan or a class
+	// query, so it must fail closed here. An adapter that declares no profile is
+	// asserting no topology (a synthetic fixture); the registry guard requires
+	// every shipped adapter to declare one.
+	if profiler, ok := s.(Profiler); ok {
+		if profile := profiler.Profile(); !profile.Zero() {
+			problems := ValidateProfile(profile)
+			for _, problem := range problems {
+				r.Failed = append(r.Failed, "profile: "+problem)
+			}
+			if len(problems) == 0 {
+				r.Passed = append(r.Passed, "topology-profile")
+			}
+		}
+	}
 	if d.Status != StatusAvailable {
 		r.Passed = append(r.Passed, "transcript-replay", "unavailable-disposition")
 		return r

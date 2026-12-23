@@ -9,11 +9,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// guestRuntimeUnavailable is "" on Linux, where the isolated guest runtime is
-// implemented. A host that offers the substrate but not the runtime fails closed
-// with its own reason so availability never overstates the launch.
-func guestRuntimeUnavailable() string { return "" }
-
 // avd-session is a dedicated resource process. Adopt the emulator's helpers
 // here so a late netsimd stats write cannot recreate a retired guest home.
 // Only the single-session CLI enables this. Persistent AVD starts stay detached.

@@ -18,6 +18,7 @@ import { deviceIdentity } from "../../lib/deviceIdentity";
 import { logActionFailure } from "../../lib/errors";
 import type { TerminalMessage } from "../../types/terminal";
 import { initialTerminalProtocolStateFor, reduceTerminalMessage, type FollowerMode } from "../../lib/terminalProtocol";
+import { surfaceToWire, surfacesEqual, type LeaderSurface } from "../../lib/leaderSurface";
 import {
   useTerminalTransport,
   type SocketFactory,
@@ -134,10 +135,17 @@ export interface UseTerminalSessionResult {
 	leaderClass: string;
 	/** The leader's virtual keyboard covers part of its viewport. */
 	leaderKbOpen: boolean;
+	/**
+	 * How the leader's window composes its terminal with the chrome around it,
+	 * or `null` when no leader has declared a surface.
+	 */
+	leaderSurface: LeaderSurface | null;
 	viewerCount: number;
 	takeLease: () => void;
 	/** Declare this client's virtual-keyboard state to the session. */
 	setKeyboardOpen: (open: boolean) => void;
+	/** Declare how this client's window composes its terminal to the session. */
+	setSurface: (surface: LeaderSurface | null) => void;
   subscribeInputSettled: (cb: InputSettledListener) => () => void;
   awaitOffset: (offset: number, cb: InputSettlementCallback) => () => void;
   subscribePendingInput: (cb: () => void) => () => void;
@@ -507,15 +515,30 @@ export function useTerminalSession({
   // server response (for example after a mobile reconnect).
   const takeLease = useCallback(() => { requestLease(true); }, [requestLease]);
 
-  // Presentational only: followers draw the leader's keyboard rather than
-  // inferring it from a grid that shrinks for many reasons. Sent on change,
-  // so the keyboard-animation polls upstream cost nothing.
+  // Presentational only: followers draw the leader's keyboard and window
+  // composition rather than inferring them. The two facts travel together on
+  // one `device_state` frame, because the wire cannot otherwise tell "keyboard
+  // closed" from "this frame only carried a surface", and a surface update
+  // would silently clear an open keyboard.
   const keyboardOpenRef = useRef(false);
+  const leaderSurfaceRef = useRef<LeaderSurface | null>(null);
+  const publishPresentation = useCallback(() => {
+    transport.sendJson({
+      type: "device_state",
+      kbOpen: keyboardOpenRef.current,
+      ...(leaderSurfaceRef.current ? { surface: surfaceToWire(leaderSurfaceRef.current) } : {}),
+    });
+  }, [transport]);
   const setKeyboardOpen = useCallback((open: boolean) => {
     if (keyboardOpenRef.current === open) return;
     keyboardOpenRef.current = open;
-    transport.sendJson({ type: "device_state", kbOpen: open });
-  }, [transport]);
+    publishPresentation();
+  }, [publishPresentation]);
+  const setSurface = useCallback((surface: LeaderSurface | null) => {
+    if (surfacesEqual(leaderSurfaceRef.current, surface)) return;
+    leaderSurfaceRef.current = surface;
+    publishPresentation();
+  }, [publishPresentation]);
 
   const submitInput = useCallback(
     (data: string, intent: Exclude<InputIntent, "control">): GateResult => {
@@ -552,7 +575,7 @@ export function useTerminalSession({
 	  const nextProtocol = reduceTerminalMessage(protocolStateRef.current, msg);
 	  protocolStateRef.current = nextProtocol;
 	  setLeaseState((previous) => {
-	      if (previous.holdsLease === nextProtocol.holdsLease && previous.leaderDevice === nextProtocol.leaderDevice && previous.leaderClass === nextProtocol.leaderClass && previous.leaderKbOpen === nextProtocol.leaderKbOpen && previous.viewerCount === nextProtocol.viewerCount && previous.followerMode === nextProtocol.followerMode && previous.leaderDeviceId === nextProtocol.leaderDeviceId) return previous;
+	      if (previous.holdsLease === nextProtocol.holdsLease && previous.leaderDevice === nextProtocol.leaderDevice && previous.leaderClass === nextProtocol.leaderClass && previous.leaderKbOpen === nextProtocol.leaderKbOpen && surfacesEqual(previous.leaderSurface, nextProtocol.leaderSurface) && previous.viewerCount === nextProtocol.viewerCount && previous.followerMode === nextProtocol.followerMode && previous.leaderDeviceId === nextProtocol.leaderDeviceId) return previous;
       return nextProtocol;
 	  });
 	  useWorkspaceStore.getState().setViewerCount(sessionId, nextProtocol.viewerCount);
@@ -568,6 +591,10 @@ export function useTerminalSession({
           stdin.flush();
 		  const pending = pendingResizeRef.current;
 		  if (pending) transport.sendJson({ type: "resize", cols: pending.cols, rows: pending.rows });
+          // A fresh socket carries no presentation state. Re-publish what this
+          // client last declared so a reconnect does not leave the server with
+          // the previous connection's keyboard or surface.
+          publishPresentation();
           break;
         }
         case "stdin_ack": {
@@ -751,7 +778,7 @@ export function useTerminalSession({
       }
     });
     return unsubscribe;
-  }, [clearOutputQueue, enqueueOutput, onFollowerModeChange, onStatus, scrollController, sessionId, stdin, transport]);
+  }, [clearOutputQueue, enqueueOutput, onFollowerModeChange, onStatus, publishPresentation, scrollController, sessionId, stdin, transport]);
 
   useEffect(() => {
     if (!terminal || !predictionContainer) return;
@@ -877,9 +904,11 @@ export function useTerminalSession({
 		leaderDevice: leaseState.leaderDevice,
 		leaderClass: leaseState.leaderClass,
 		leaderKbOpen: leaseState.leaderKbOpen,
+		leaderSurface: leaseState.leaderSurface,
 		viewerCount: leaseState.viewerCount,
 		takeLease,
 		setKeyboardOpen,
+		setSurface,
     subscribeInputSettled: stdin.subscribeInputSettled,
     awaitOffset: stdin.awaitOffset,
     subscribePendingInput: stdin.subscribePendingInput,

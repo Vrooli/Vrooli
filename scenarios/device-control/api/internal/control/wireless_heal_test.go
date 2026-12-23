@@ -63,3 +63,42 @@ func TestHealWirelessOnUSBIsRateLimited(t *testing.T) {
 
 	require.Empty(t, runner.calls)
 }
+
+type customWirelessState struct {
+	enabled bool
+}
+
+type customWirelessStrategy struct {
+	state  *customWirelessState
+	serial string
+}
+
+func (s *customWirelessStrategy) ID() string { return "custom-wireless" }
+func (s *customWirelessStrategy) Describe(context.Context) (strategy.Declaration, error) {
+	return strategy.Declaration{StrategyID: s.ID()}, nil
+}
+func (s *customWirelessStrategy) ForDevice(serial string) strategy.Strategy {
+	return &customWirelessStrategy{state: s.state, serial: serial}
+}
+func (s *customWirelessStrategy) SetWirelessDebugging(_ context.Context, enabled bool) error {
+	s.state.enabled = enabled
+	return nil
+}
+
+func TestHealWirelessUsesDeclaredOptionalControllerNotStrategyID(t *testing.T) {
+	serial := "CUSTOM123"
+	state := &customWirelessState{}
+	capability := &customWirelessStrategy{state: state}
+	svc := New(strategyregistry.New(capability))
+	now := time.Now().UTC()
+	svc.devices.UpsertIdentity(devicedomain.Record{
+		ID: "custom-" + serial, Kind: "physical", StrategyID: "custom-wireless", Serial: serial,
+		TransportKind: strategy.TransportKindADB, Status: strategy.StatusAvailable, ObservedAt: now,
+		Transports: []strategy.DeviceTransport{{
+			Name: "usb", StrategyID: "custom-wireless", TransportKind: strategy.TransportKindADB,
+			Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now),
+		}},
+	})
+	svc.healWirelessOnUSB(context.Background())
+	require.True(t, state.enabled)
+}

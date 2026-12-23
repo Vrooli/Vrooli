@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
 )
 
 // StudioTabs holds explicitly selected personal tabs for human operators.
@@ -331,7 +332,10 @@ func (t *StudioTab) Frame(ctx context.Context) (StudioFrame, error) {
 	socket := t.socket
 	t.mu.Unlock()
 
-	ctx, stop := context.WithTimeout(ctx, 3*time.Second)
+	// A heavy page can take several seconds to composite a screenshot, and the
+	// extension retries once on a slow capture. Keep the capture budget above
+	// that so a slow page is late, never "unavailable".
+	ctx, stop := context.WithTimeout(ctx, 10*time.Second)
 	defer stop()
 	if ctx.Err() != nil {
 		return StudioFrame{}, ctx.Err()
@@ -343,12 +347,15 @@ func (t *StudioTab) Frame(ctx context.Context) (StudioFrame, error) {
 		return StudioFrame{}, browsertargets.ErrOffline
 	}
 	if err != nil || preview.PreviewSource == "" || len(preview.PreviewSource) > 256 || !studioURL(preview.URL) {
-		t.viewport = tabViewport{}
+		// A failed capture (a canceled viewer request, a timeout or a document
+		// still committing) is not a document change. Keep the last binding:
+		// bindViewport already rotates the revision when the document actually
+		// changes, and the extension refuses input for a stale document. Clearing
+		// here would corrupt the shared viewport for concurrent input.
 		return StudioFrame{}, browsertargets.ErrUnavailable
 	}
 	pixels, err := decodeSelectedTabScreenshot(preview.Screenshot)
 	if err != nil || t.viewport.bindViewport(preview) != nil {
-		t.viewport = tabViewport{}
 		return StudioFrame{}, browsertargets.ErrUnavailable
 	}
 	return StudioFrame{pixels, preview.Screenshot.Width, preview.Screenshot.Height, t.viewport.tabInputSource}, nil
@@ -367,6 +374,12 @@ func (t *StudioTab) Input(ctx context.Context, token string, in TabInput) error 
 	default:
 		return browsertargets.ErrInvalid
 	}
+	if in.Source == "" {
+		// A browser pane sends one input per sampled frame and does not carry
+		// the revision; bind it to the last captured frame. The extension
+		// still refuses input whose target document no longer matches.
+		in.Source = t.viewport.tabInputSource
+	}
 	action, err := in.action(&t.viewport, studioURL)
 	if err != nil {
 		var driverErr *driver.Error
@@ -375,21 +388,35 @@ func (t *StudioTab) Input(ctx context.Context, token string, in TabInput) error 
 		}
 		return err
 	}
-	ctx, stop := context.WithTimeout(ctx, 3*time.Second)
+	// A wheel can wait on the page's compositor; keep the budget above a slow
+	// scroll acknowledgement so a normal input is late, never a false outage.
+	ctx, stop := context.WithTimeout(ctx, 15*time.Second)
 	defer stop()
-	address, err := t.socket.CurrentURL(ctx)
-	if err != nil || address != t.viewport.tabInputURL || !t.holds(token) || !t.ready() || ctx.Err() != nil {
+	// The extension re-checks the target document (URL, dimensions and hit
+	// point) before dispatching and refuses a stale frame, so a separate
+	// server-side URL round trip would only add latency and a race against the
+	// frame sampler.
+	if !t.holds(token) || !t.ready() || ctx.Err() != nil {
 		return browsertargets.ErrViewportChanged
 	}
 	if err = t.socket.Act(ctx, action); err != nil {
+		// A page-policy refusal is the target's own decision, not a provider
+		// outage. Report it as a rejected input so Web Console shows a clear,
+		// local result instead of "service temporarily unavailable".
+		if errors.Is(err, sessionpermission.ErrDenied) || errors.Is(err, ErrBrowserActionFailed) ||
+			errors.Is(err, errPrivateInputRequired) || errors.Is(err, errReferenceStale) {
+			return browsertargets.ErrInputRejected
+		}
 		return browsertargets.ErrUnavailable
 	}
 	return nil
 }
 
 // Command navigates or changes history under the same short human lease.
-// The revision is filled from the last captured frame when the caller does
-// not supply one, so the surface address bar needs no hidden protocol fields.
+// Navigation addresses the document, not a pixel revision, and the extension
+// re-checks the destination and current document itself. It therefore needs no
+// freshly bound frame, so the address bar stays usable immediately after a
+// navigation, before the next preview frame re-binds the viewport.
 func (t *StudioTab) Command(ctx context.Context, token string, in TabInput) (string, error) {
 	t.wire.Lock()
 	defer t.wire.Unlock()
@@ -398,27 +425,37 @@ func (t *StudioTab) Command(ctx context.Context, token string, in TabInput) (str
 	if !t.ready() || !t.holds(token) {
 		return "", browsertargets.ErrLease
 	}
-	if in.Type != "navigate" && in.Type != "history" {
+	var action TabAction
+	switch in.Type {
+	case "navigate":
+		if !studioURL(in.URL) {
+			return "", browsertargets.ErrInputRejected
+		}
+		action.Type, action.URL = "navigate", in.URL
+	case "history":
+		switch in.Operation {
+		case "go-back", "go-forward", "reload":
+			action.Type, action.Value = "history", in.Operation
+		default:
+			return "", browsertargets.ErrInputRejected
+		}
+	default:
 		return "", browsertargets.ErrInvalid
 	}
-	if in.Source == "" {
-		in.Source = t.viewport.tabInputSource
-	}
-	action, err := in.action(&t.viewport, studioURL)
-	if err != nil {
-		var driverErr *driver.Error
-		if errors.As(err, &driverErr) {
-			return "", browsertargets.ErrViewportChanged
-		}
-		return "", err
-	}
-	ctx, stop := context.WithTimeout(ctx, 3*time.Second)
+	// A wheel can wait on the page's compositor; keep the budget above a slow
+	// scroll acknowledgement so a normal input is late, never a false outage.
+	ctx, stop := context.WithTimeout(ctx, 15*time.Second)
 	defer stop()
-	address, err := t.socket.CurrentURL(ctx)
-	if err != nil || address != t.viewport.tabInputURL || !t.holds(token) || !t.ready() || ctx.Err() != nil {
+	// As with Input, the extension is the authority on the current document and
+	// destination scope, so no server-side pre-check is needed.
+	if !t.holds(token) || !t.ready() || ctx.Err() != nil {
 		return "", browsertargets.ErrViewportChanged
 	}
-	if err = t.socket.Act(ctx, action); err != nil {
+	if err := t.socket.Act(ctx, action); err != nil {
+		if errors.Is(err, sessionpermission.ErrDenied) || errors.Is(err, ErrBrowserActionFailed) ||
+			errors.Is(err, errPrivateInputRequired) || errors.Is(err, errReferenceStale) {
+			return "", browsertargets.ErrInputRejected
+		}
 		return "", browsertargets.ErrUnavailable
 	}
 	if action.Type == "navigate" {

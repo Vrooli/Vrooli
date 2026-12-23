@@ -1,3 +1,4 @@
+import { useSessionGoal } from "./SessionGoal";
 import { usePortalComposer } from "../hooks/usePortalComposer";
 import { useChromeTabShare } from "../features/desktop/useChromeTabShare";
 import { watchBrowserAccess } from "../api/browserAccess";
@@ -7,7 +8,7 @@ import { chromeTheme } from "@vrooli/react-component-library/ChromeTheme";
 // DOC: docs/concepts/ARCHITECTURE.md#system-layers
 // DOC: docs/internal/SEAMS.md#1-entry-presentation
 import { lazy, Profiler, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { ArrowLeft, ArrowRightLeft, Ellipsis, FolderTree, Globe, Inbox, Loader2, Menu, MessageSquareText, MonitorSmartphone, PanelRightOpen, Plus, Settings, SquareTerminal, TerminalSquare, X } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, FolderTree, Inbox, Loader2, Menu, MessageSquareText, MonitorSmartphone, PanelRightOpen, Plus, Settings, SquareTerminal, TerminalSquare, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -32,6 +33,7 @@ import { ACTION_FAILURE_NOTICE_EVENT, errorReference, logActionFailure, type Act
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { SidePagePanel } from "./SidePagePanel";
 import PaneChooser from "./PaneChooser";
+import SideSessionMenu, { type SideSessionRecent } from "./SideSessionMenu";
 import PaneSwitchMenu, { type PaneHistoryOption, type PaneSwitchOption } from "./PaneSwitchMenu";
 import type { GateResult, InputIntent } from "./terminal/inputGate";
 import { uploadFile } from "../api/uploads";
@@ -138,10 +140,6 @@ type PaneHistoryEntry =
   | { kind: "temp"; runId?: string; label: string }
   | { kind: "settings"; section?: string; label: string }
   | { kind: "attention"; filter?: string; itemId?: string; label: string };
-
-type MainOverride =
-  | { kind: "files"; request: { sessionId: string; path: string; source: PreviewSourceContext } }
-  | { kind: "temp"; runId: string };
 
 function pathBasename(path: string): string {
   const clean = path.replace(/[\\/]+$/, "");
@@ -448,7 +446,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   }, [approvalsShouldOpen, navigate]);
   useEffect(() => { setApprovalsOpen(attentionRouteActive); }, [attentionRouteActive]);
   const openComposer = useCallback(() => { setComposerOpen(true); }, []);
-  const closeComposer = useCallback(() => { setComposerOpen(false); }, []);
+
   // Desktop keyboard shortcut (Ctrl/Cmd+Shift+K) opens the composer.
   useComposerHotkey(openComposer);
   useWindowKeyDown(true, useCallback((event: KeyboardEvent) => {
@@ -521,17 +519,12 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     initialSidePane?.kind === "session" || initialSidePane?.kind === "new" || initialSidePane?.kind === "devices" ? initialSidePane : null);
   const sideBrowser = sidePage?.kind === "devices" && !browserWorkspaceEntry ? sidePage : undefined;
   const [paneChooserOpen, setPaneChooserOpen] = useState(() => initialSidePane?.kind === "chooser");
-  const [mainOverride, setMainOverride] = useState<MainOverride | null>(null);
-  const [mainFileLocation, setMainFileLocation] = useState("");
-  const [mainFileHandoff, setMainFileHandoff] = useState<{ sessionId: string; path: string } | null>(null);
   const [sideFileHandoff, setSideFileHandoff] = useState<{ sessionId: string; path: string } | null>(null);
   const [sideHistory, setSideHistory] = useState<PaneHistoryEntry[]>([]);
-  const [mainHistory, setMainHistory] = useState<PaneHistoryEntry[]>([]);
-  const keepMainOverrideOnRouteRef = useRef(false);
   const paneActionRef = useRef<HTMLButtonElement | null>(null);
   const browserWorkspaceActive = Boolean(browserWorkspaceEntry);
   const launcherOpen = !browserWorkspaceActive && !settingsRouteActive && !attentionRouteActive && route.kind !== "archive" && route.kind !== "devices" && (launcherRequested || (isHydrated && sessionPanes.length === 0));
-  const pageActive = (browserWorkspaceActive || launcherOpen || settingsRouteActive || attentionRouteActive) && !mainOverride;
+  const pageActive = browserWorkspaceActive || launcherOpen || settingsRouteActive || attentionRouteActive;
   const browserUnderlayStyle = pageActive ? { visibility: "hidden" as const, opacity: 0 } : undefined;
   const maskBrowserUnderlay = useCallback((node: HTMLDivElement | null) => {
     if (node) node.inert = pageActive;
@@ -544,8 +537,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       ? mobileSidebarToggle.current
       : opener ?? (active instanceof HTMLElement ? active : null);
     setMobileSidebarOpen(false);
-    setMainOverride(null);
-    setMainFileHandoff(null);
     setSidePage(page => page?.kind === "devices" ? null : page);
     setBrowserWorkspaceEntry({ sessionID, startInPicker, preferAgentBrowser });
     // Restore this conversation on a phone reload. The server rediscovers
@@ -679,8 +670,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     activatePane(sessionId);
   }, [activatePane, setConversationViewMode]);
   const activateSidebarPane = useCallback((sessionId: string) => {
-    setMainOverride(null);
-    setMainFileHandoff(null);
     setSidePage(current => current?.kind === "session" && current.sessionId === sessionId ? null : current);
     const pane = workspacePanes.find((item) => item.sessionId === sessionId);
     if (pane?.supportsMessagesView && getSessionUnreadCount(useConversationStore.getState(), sessionId) > 0) {
@@ -722,14 +711,15 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const [runCommandRequest, setRunCommandRequest] = useState<{ sessionId: string; command: string; workingDir: string } | null>(null);
   const filePreviewAreaRef = useRef<HTMLDivElement | null>(null);
   const openFilePreview = useCallback((sessionId: string, path: string, source: PreviewSourceContext) => {
-    setMainOverride(null);
-    setMainFileHandoff(null);
     setSidePage(null);
     activatePane(sessionId);
     setFilePreviewFocus(false);
     setShowFileFirst(true);
     setFilePreviewRequest({ sessionId, path, source });
   }, [activatePane, setFilePreviewRequest]);
+  const sessionGoal = useSessionGoal(activeSession?.id, composerDraft, openComposer, openFilePreview, activateSidebarPane,
+    workspacePanes.find(pane => pane.sessionId === activeSession?.id)?.name);
+  const closeComposer = () => { sessionGoal.close(); setComposerOpen(false); };
   const openDeepLinkedFile = useCallback((sessionId: string, path: string) => {
     openFilePreview(sessionId, path, "message_link");
   }, [openFilePreview]);
@@ -1134,8 +1124,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const openLauncher = useCallback(() => {
     setLauncherGroupId(null);
     setLauncherInitialTarget(undefined);
-    setMainOverride(null);
-    setMainFileHandoff(null);
     setBrowserWorkspaceEntry(undefined);
     setMobileSidebarOpen(false);
     setLauncherOpen(true);
@@ -1875,19 +1863,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   useEffect(() => watchBrowserAccess(changed => {
     if (changed && changed === activeConversation && !launcherOpen) void checkBrowser();
   }), [activeConversation, launcherOpen, checkBrowser]);
-  const { data: sharedTarget } = useQuery({
-    queryKey: ["conversation-target", activeConversation],
-    enabled: Boolean(activeConversation) && !pageActive,
-    queryFn: async ({ signal }) => {
-      if (!activeConversation) return false;
-      const { getConversationTarget } = await import("../features/desktop/workspaceTargetAPI");
-      return Boolean(await getConversationTarget(activeConversation, signal));
-    },
-    retry: false,
-    refetchInterval: 30000,
-  });
   const agentBrowserReady = browserAvailability.isSuccess && browserAvailability.data;
-  const attached = agentBrowserReady || sharedTarget;
   const [browserNotice, setBrowserNotice] = useState<string>();
   const lastReadyBrowser = useRef<string>();
   useEffect(() => {
@@ -2196,44 +2172,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     if (browserWorkspaceActive && browserExit.current) browserExit.current(move);
     else replaceSide(move);
   };
-  const ensureSessionRouteForMainOverride = useCallback(() => {
-    const sessionId = workspace.activePane ?? workspacePanes[0]?.sessionId;
-    if (!sessionId) return false;
-    const path = sessionPath(sessionId, activeViewMode);
-    if (location.pathname !== path) {
-      keepMainOverrideOnRouteRef.current = true;
-      navigate(path, { replace: true });
-    }
-    return true;
-  }, [activeViewMode, location.pathname, navigate, workspace.activePane, workspacePanes]);
-  const chooseMainFiles = useCallback(() => {
-    const sessionId = workspace.activePane ?? workspacePanes[0]?.sessionId;
-    if (!sessionId) return;
-    ensureSessionRouteForMainOverride();
-    setLauncherOpen(false);
-    setBrowserWorkspaceEntry(undefined);
-    setMainFileHandoff(null);
-    setMainFileLocation(".");
-    setMainOverride({ kind: "files", request: { sessionId, path: ".", source: "cli" } });
-  }, [ensureSessionRouteForMainOverride, workspace.activePane, workspacePanes]);
-  const chooseMainTemp = useCallback(async () => {
-    ensureSessionRouteForMainOverride();
-    setLauncherOpen(false);
-    setBrowserWorkspaceEntry(undefined);
-    if (mainOverride?.kind === "temp" && runs.some(run => run.id === mainOverride.runId)) return;
-    if (activeRun) {
-      setMainOverride({ kind: "temp", runId: activeRun.id });
-      return;
-    }
-    const session = await launchSession({ ephemeral: true });
-    if (!session) return;
-    setMainOverride({ kind: "temp", runId: session.id });
-  }, [activeRun, ensureSessionRouteForMainOverride, launchSession, mainOverride, runs]);
-  const chooseMainBrowser = useCallback(() => {
-    setMainOverride(null);
-    setMainFileHandoff(null);
-    openConversationBrowser(workspace.activePane ?? undefined, paneActionRef.current ?? undefined, !workspace.activePane, false);
-  }, [openConversationBrowser, workspace.activePane]);
   const sidePaneState = useMemo<SidePaneState | null>(() => {
     if (paneChooserOpen) return { kind: "chooser" };
     if (sidePage) return sidePage;
@@ -2259,7 +2197,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     if (target !== current) window.history.replaceState(window.history.state, "", target);
   }, [isHydrated, location.hash, location.pathname, location.search, sidePaneState]);
 
-  const mainRun = mainOverride?.kind === "temp" ? runs.find(run => run.id === mainOverride.runId) : undefined;
   const sideHistoryEntry = useMemo<PaneHistoryEntry | null>(() => {
     if (!sidePaneState || sidePaneState.kind === "chooser") return null;
     if (sidePaneState.kind === "new") return { kind: "new", label: "New session" };
@@ -2281,31 +2218,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       label: sidePaneState.path === "." ? "Browse files" : pathBasename(sidePaneState.path),
     };
   }, [runs, sidePaneState, workspacePanes]);
-  const mainHistoryEntry = useMemo<PaneHistoryEntry | null>(() => {
-    if (mainOverride?.kind === "files") {
-      const path = mainFileLocation || mainOverride.request.path;
-      return { kind: "files", sessionId: mainOverride.request.sessionId, path, source: mainOverride.request.source,
-        label: path === "." ? "Browse files" : pathBasename(path) };
-    }
-    if (mainOverride?.kind === "temp") {
-      return { kind: "temp", runId: mainOverride.runId, label: "Temp session" };
-    }
-    if (settingsRouteActive) return { kind: "settings", section: route.kind === "settings" ? route.section : undefined, label: "Settings" };
-    if (attentionRouteActive) return { kind: "attention",
-      filter: route.kind === "attention" ? route.filter : undefined,
-      itemId: route.kind === "attention" ? route.itemId : undefined, label: "Attention" };
-    if (browserWorkspaceActive) {
-      return { kind: "devices", sessionId: browserEntry?.sessionID, preferAgentBrowser: browserEntry?.preferAgentBrowser, label: "Browser & devices" };
-    }
-    if (launcherOpen) return { kind: "new", label: "New session" };
-    const sessionId = route.kind === "session" ? route.sessionId : workspace.activePane;
-    if (!sessionId) return null;
-    const meta = workspacePanes.find(pane => pane.sessionId === sessionId);
-    return { kind: "session", sessionId, view: activeViewMode, label: meta?.name ?? "Session" };
-  }, [activeViewMode, browserEntry, browserWorkspaceActive, launcherOpen, mainFileLocation, mainOverride, route, runs, settingsRouteActive, attentionRouteActive, workspace.activePane, workspacePanes]);
-
   const sidePreviousRef = useRef<PaneHistoryEntry | null>(null);
-  const mainPreviousRef = useRef<PaneHistoryEntry | null>(null);
   useEffect(() => {
     if (!sideHistoryEntry) return;
     const previous = sidePreviousRef.current;
@@ -2323,23 +2236,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       return unchanged ? history : next;
     });
   }, [sideHistoryEntry]);
-  useEffect(() => {
-    if (!mainHistoryEntry) return;
-    const previous = mainPreviousRef.current;
-    mainPreviousRef.current = mainHistoryEntry;
-    if (!previous) return;
-    const previousKey = paneHistoryKey(previous);
-    const currentKey = paneHistoryKey(mainHistoryEntry);
-    if (previousKey === currentKey) return;
-    setMainHistory((history) => {
-      const next = [previous, ...history.filter(entry => {
-        const key = paneHistoryKey(entry);
-        return key !== previousKey && key !== currentKey;
-      })].slice(0, 8);
-      const unchanged = next.length === history.length && next.every((entry, index) => paneHistoryKey(entry) === paneHistoryKey(history[index]!));
-      return unchanged ? history : next;
-    });
-  }, [mainHistoryEntry]);
 
   const handoffSessionMessages = useCallback((sessionId: string, mainPane: boolean) => {
     setConversationViewMode(sessionId, "messages");
@@ -2376,37 +2272,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       });
     }
   }, [choosePage, chooseTemp, replaceSide, runs, selectRun, setFilePreviewRequest]);
-  const restoreMainHistory = useCallback((entry: PaneHistoryEntry) => {
-    if (entry.kind === "session") {
-      setMainOverride(null); setMainFileHandoff(null);
-      if (entry.sessionId !== workspace.activePane) activatePane(entry.sessionId);
-      const view = entry.view ?? "terminal";
-      setConversationViewMode(entry.sessionId, view);
-      navigate(sessionPath(entry.sessionId, view));
-      return;
-    }
-    if (entry.kind === "new") { openLauncher(); return; }
-    if (entry.kind === "devices") {
-      setMainOverride(null); setMainFileHandoff(null);
-      openConversationBrowser(entry.sessionId, undefined, !entry.sessionId, entry.preferAgentBrowser ?? false);
-      return;
-    }
-    if (entry.kind === "settings") { setMainOverride(null); setMainFileHandoff(null); navigate(settingsPath(entry.section)); return; }
-    if (entry.kind === "attention") { setMainOverride(null); setMainFileHandoff(null); navigate(attentionPath(entry.filter, entry.itemId)); return; }
-    if (entry.kind === "files") {
-      ensureSessionRouteForMainOverride();
-      setLauncherOpen(false); setBrowserWorkspaceEntry(undefined);
-      setMainFileHandoff(null); setMainFileLocation(entry.path);
-      setMainOverride({ kind: "files", request: { sessionId: entry.sessionId, path: entry.path, source: entry.source } });
-      return;
-    }
-    if (entry.kind === "temp") {
-      ensureSessionRouteForMainOverride();
-      setLauncherOpen(false); setBrowserWorkspaceEntry(undefined);
-      if (entry.runId && runs.some(run => run.id === entry.runId)) setMainOverride({ kind: "temp", runId: entry.runId });
-      else void chooseMainTemp();
-    }
-  }, [activatePane, chooseMainTemp, ensureSessionRouteForMainOverride, navigate, openConversationBrowser, openLauncher, runs, setConversationViewMode, workspace.activePane]);
 
   const historyIcon = (entry: PaneHistoryEntry) => {
     if (entry.kind === "session") return entry.view === "messages" ? MessageSquareText : TerminalSquare;
@@ -2434,34 +2299,22 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       disabled: entry.kind === "session" && !workspacePanes.some(pane => pane.sessionId === entry.sessionId),
     }));
 
-  const mainHandoffSession = !mainOverride && !browserWorkspaceActive && !launcherOpen && !settingsRouteActive && !attentionRouteActive
-    ? workspacePanes.find(pane => pane.sessionId === workspace.activePane)
-    : undefined;
-  const mainHandoff = mainOverride?.kind === "files" && mainFileHandoff
-    ? { label: "Hand off", onSelect: () => openHandoff(mainFileHandoff.sessionId, mainFileHandoff.path) }
-    : mainHandoffSession?.supportsMessagesView
-      ? { label: "Hand off", onSelect: () => handoffSessionMessages(mainHandoffSession.sessionId, true) }
-      : null;
-  const mainPaneActions: PaneSwitchOption[] = [
-    { id: "new", label: "New session", icon: Plus, onSelect: openLauncher },
-    { id: "temp", label: "Temp session", icon: SquareTerminal, onSelect: () => { void chooseMainTemp(); } },
-    { id: "files", label: "Browse files", icon: FolderTree, onSelect: chooseMainFiles,
-      disabled: !workspace.activePane && workspacePanes.length === 0,
-      hint: workspace.activePane || workspacePanes.length > 0 ? undefined : "Start a session first" },
-    { id: "browser", label: "Browser & devices", icon: MonitorSmartphone, onSelect: chooseMainBrowser },
-  ];
-  const mainMenu = (
-    <PaneSwitchMenu
+  // The main pane's single side-pane control. One press opens the chooser
+  // directly; the chooser owns every pane option. It is hidden while a
+  // secondary pane is already open, since that pane has its own controls.
+  const openSidePane = hasSecondaryPane ? null : (
+    <IconButton
       ref={paneActionRef}
-      pane="main"
-      testId="workspace-switch-pane"
-      triggerTestId="workspace-switch-pane-button"
-      options={mainPaneActions}
-      secondaryActions={hasSecondaryPane ? [] : [{ id: "open-side", label: "Open side pane", icon: PanelRightOpen, onSelect: () => { setPaneChooserOpen(true); } }]}
-      history={historyOptions(mainHistory, restoreMainHistory)}
-      handoff={mainHandoff}
-      attached={attached}
-    />
+      data-testid="workspace-open-side-pane"
+      aria-label="Open side pane"
+      title="Open side pane"
+      surface="ghost"
+      size="xs"
+      shape="rounded"
+      onClick={() => { setPaneChooserOpen(true); }}
+    >
+      <PanelRightOpen aria-hidden="true" />
+    </IconButton>
   );
   const sideHandoffSession = sidePaneState?.kind === "session"
     ? workspacePanes.find(pane => pane.sessionId === sidePaneState.sessionId)
@@ -2580,16 +2433,43 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const alreadyVisible = sideMeta && !pageActive && sideMeta.sessionId === workspace.activePane;
   const sideSession = alreadyVisible ? undefined : sideMeta;
   const sideMode = (sideSession && conversationViewModes[sideSession.sessionId]) || "terminal";
+  const sideSessionRecents = useMemo<SideSessionRecent[]>(() => {
+    const seen = new Set<string>();
+    const items: SideSessionRecent[] = [];
+    for (const entry of sideHistory) {
+      if (entry.kind !== "session" || seen.has(entry.sessionId)) continue;
+      seen.add(entry.sessionId);
+      const meta = workspacePanes.find(pane => pane.sessionId === entry.sessionId);
+      if (meta) items.push({ sessionId: entry.sessionId, label: meta.name });
+      if (items.length >= 6) break;
+    }
+    return items;
+  }, [sideHistory, workspacePanes]);
+  const openPaneChooser = useCallback(() => {
+    setSidePage(null);
+    setPaneChooserOpen(true);
+  }, []);
   const sideSessionContent = (sidePage?.kind === "new" || sidePage?.kind === "session") && <>
     <header className="wc-chrome-surface wc-chrome-fg flex h-11 shrink-0 items-center gap-1 border-b border-wc-default px-2">
-      <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{sidePage.kind === "new" ? "New session" : sideMeta?.name ?? "Session"}</h2>
+      <IconButton data-testid="side-pane-back" size="xs" surface="ghost" shape="rounded" aria-label="Back to pane options" title="Back to pane options" onClick={openPaneChooser}>
+        <ArrowLeft />
+      </IconButton>
+      {sidePage.kind === "session" && sideMeta
+        ? <SideSessionMenu
+            name={sideMeta.name}
+            sessionId={sideMeta.sessionId}
+            canHandoff={sideMeta.supportsMessagesView}
+            onHandoff={() => { handoffSessionMessages(sideMeta.sessionId, false); }}
+            recent={sideSessionRecents}
+            onSelectSession={(sessionId) => { replaceSide(() => choosePage({ kind: "session", sessionId })); }}
+          />
+        : <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{sidePage.kind === "new" ? "New session" : sideMeta?.name ?? "Session"}</h2>}
       {sideSession?.supportsMessagesView && (
         <IconButton size="xs" surface="ghost" shape="rounded" aria-label={sideMode === "terminal" ? "Show messages" : "Show terminal"}
           onClick={() => toggleSideView(sideSession.sessionId, sideMode)}>
           {sideMode === "terminal" ? <MessageSquareText /> : <TerminalSquare />}
         </IconButton>
       )}
-      {sideMenu}
       <IconButton size="xs" surface="ghost" shape="rounded" aria-label="Close session pane" onClick={closeSideSession}><X /></IconButton>
     </header>
     <div className="relative min-h-0 flex-1 overflow-auto" data-testid="side-session">
@@ -2629,10 +2509,10 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       onFocus={() => { setFilePreviewFocus(true); }}
       onRestore={() => { setFilePreviewFocus(false); }}
       onClose={closeFilePreview}
+      onBack={openPaneChooser}
       onLocationChange={setFilePreviewLocation}
       onHandoff={openHandoff}
       onHandoffTargetChange={setSideFileHandoff}
-      paneActions={sideMenu}
       onRun={openRunScript}
       onRunCommand={openRunCommand}
     />
@@ -2643,11 +2523,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   // launcher open) on a render that still holds the previous route.
   const routeKey = `${location.pathname}${location.search}`;
   useEffect(() => {
-    if (keepMainOverrideOnRouteRef.current) keepMainOverrideOnRouteRef.current = false;
-    else {
-      setMainOverride(null);
-      setMainFileHandoff(null);
-    }
     switch (route.kind) {
       case "session":
         setLauncherOpen(false);
@@ -2793,42 +2668,10 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const sidebarHasFlagged = otherPanes.some((pane) => pane.manuallyUnread);
   const activePaneMeta = workspace.panes.find((pane) => pane.sessionId === workspace.activePane);
   const topbarTitle = activeSidebarPane?.name ?? t(strings.sessionSidebar.title);
-  const browserViewButton = agentBrowserReady ? (
-    <Button
-      data-testid="workspace-browser-view"
-      data-view-mode="browser"
-      variant="secondary"
-      size="sm"
-      disabled={viewSwitchPendingPane === activeConversation}
-      onClick={event => { openAgentBrowser(event.currentTarget); }}
-    >
-      <span className="inline-flex items-center gap-1.5">
-        <Globe aria-hidden="true" className="size-4 shrink-0" />
-        {t(strings.workspaceTargetPicker.viewBrowser)}
-      </span>
-    </Button>
-  ) : (
-    <IconButton
-      data-testid="workspace-browser-view"
-      data-view-mode="browser"
-      aria-label={t(strings.workspaceTargetPicker.title.targets)}
-      title={t(strings.workspaceTargetPicker.title.targets)}
-      surface="ghost"
-      shape="rounded"
-      size="xs"
-      disabled={viewSwitchPendingPane === activeConversation}
-      onClick={event => {
-        if (activeConversation) openConversationBrowser(activeConversation, event.currentTarget);
-      }}
-    >
-      <Globe />
-    </IconButton>
-  );
   const paneViewActions = (
     <>
-      {!browserWorkspaceActive && browserViewButton}
-      {!browserWorkspaceActive && !launcherOpen && !mainOverride && activePaneMeta?.supportsMessagesView && viewToggleButton}
-      {mainMenu}
+      {!browserWorkspaceActive && !launcherOpen && activePaneMeta?.supportsMessagesView && viewToggleButton}
+      {openSidePane}
     </>
   );
   const sidebarToggle = (
@@ -2857,12 +2700,13 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       <ManagedBrowserWorkspace
         key={browserConversationId ? `conversation:${browserConversationId}` : "workspace"}
         sidebarToggle={!sideBrowser && (isMobile || sidebarCollapsed) && sidebarToggle}
-        paneActions={sideBrowser ? sideMenu : mainMenu}
+        paneActions={sideBrowser ? sideMenu : openSidePane}
         startInPicker={browserEntry.startInPicker}
         preferAgentBrowser={browserEntry.preferAgentBrowser}
         agentBrowserReady={browserConversationId === activeConversation ? agentBrowserReady : undefined}
         exitRef={browserExit}
         onClose={closeBrowserToDestination}
+        onBackToPaneOptions={sideBrowser ? openPaneChooser : undefined}
         onOpenMachineDesktop={(desktopMachineId, returnFocus) => {
           machineDrawerReturnFocus.current = returnFocus;
           setMachineDrawer({ desktopMachineId });
@@ -2877,13 +2721,18 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     </Suspense>
   );
   const secondaryPane = paneChooserOpen ? (
-    <PaneChooser mobile={isMobile} canBrowseFiles={workspacePanes.length > 0} busy={isCreating}
-      onSelectNew={() => choosePage({ kind: "new" })}
-      onSelectFiles={() => { void chooseFiles(); }}
-      onSelectTemp={() => { void chooseTemp(); }}
-      onSelectBrowser={chooseBrowser}
-      paneActions={sideMenu}
-      onClose={() => setPaneChooserOpen(false)} />
+    <SidePagePanel containerRef={filePreviewAreaRef} mobile={overlaySecondaryPane} width={effectiveFilePreviewWidth}
+      maxWidth={maxFilePreviewWidth} onWidthChange={setFilePreviewWidth}>
+      <PaneChooser canBrowseFiles={workspacePanes.length > 0} busy={isCreating}
+        onSelectNew={() => choosePage({ kind: "new" })}
+        onSelectFiles={() => { void chooseFiles(); }}
+        onSelectTemp={() => { void chooseTemp(); }}
+        onSelectBrowser={chooseBrowser}
+        sessions={workspacePanes.map(pane => ({ sessionId: pane.sessionId, name: pane.name }))}
+        onSelectSession={(sessionId) => { choosePage({ kind: "session", sessionId }); }}
+        recent={historyOptions(sideHistory, restoreSideHistory)}
+        onClose={() => setPaneChooserOpen(false)} />
+    </SidePagePanel>
   ) : sideBrowser || sideSessionContent ? (
     <SidePagePanel containerRef={filePreviewAreaRef} mobile={overlaySecondaryPane} width={effectiveFilePreviewWidth}
       maxWidth={maxFilePreviewWidth} onWidthChange={setFilePreviewWidth}>
@@ -2921,6 +2770,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               "h-11 border-b border-wc-default", !sidebarCollapsed && "md:hidden")}
           >
             {sidebarToggle}
+            {!launcherOpen && (isMobile || sidebarCollapsed) && sessionGoal.badge}
             {launcherOpen ? <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
               <img alt="" src="/public/logo.svg" className="size-7" />Web Console
             </div> : <div
@@ -2989,6 +2839,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               aria-label={t(strings.workspace.terminalViewControls)}
               className="wc-chrome-surface wc-chrome-fg z-wc-chrome-raised flex h-11 shrink-0 items-center justify-end gap-1.5 border-b border-wc-default px-2"
             >
+              {!launcherOpen && sessionGoal.badge}
               <span className="min-w-0 flex-1 truncate text-sm font-medium" title={launcherOpen ? "Web Console" : topbarTitle}>
                 {launcherOpen ? "Web Console" : topbarTitle}
               </span>
@@ -2996,21 +2847,21 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
             </div>
           )}
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div ref={maskBrowserUnderlay} aria-hidden={pageActive || Boolean(mainOverride) || undefined}
-            style={mainOverride ? { visibility: "hidden", opacity: 0 } : browserUnderlayStyle}
+          <div ref={maskBrowserUnderlay} aria-hidden={pageActive || undefined}
+            style={browserUnderlayStyle}
             className={cn("relative min-h-0 min-w-0 flex-1 overflow-hidden", filePreviewFocus && "invisible")}>
             {orderedPanes.filter(pane => mountedTabSessions.has(pane.sessionId) && pane !== sideSession)
               .map(pane => renderSession(pane, false))}
           </div>
-          <div hidden={!launcherOpen || Boolean(mainOverride)} className="absolute inset-0 overflow-auto bg-wc-surface-base" data-testid={sessionPanes.length ? "launcher-workspace" : "first-run-journey"}>
+          <div hidden={!launcherOpen} className="absolute inset-0 overflow-auto bg-wc-surface-base" data-testid={sessionPanes.length ? "launcher-workspace" : "first-run-journey"}>
             {launcherOpen && !sessionPanes.length && <ActivationSetupCard />}
             {launcherOpen && hydrationError && <ErrorBanner error={hydrationError} onDismiss={clearHydrationError} onRetry={hydrationError.retry ? () => window.location.reload() : undefined} />}
             {/* Terminal Launcher */}
             {renderLauncher(false)}
 
           </div>
-          {browserWorkspaceActive && !mainOverride && <div className="absolute inset-0">{browserWorkspace}</div>}
-          {settingsRouteActive && !mainOverride && (
+          {browserWorkspaceActive && <div className="absolute inset-0">{browserWorkspace}</div>}
+          {settingsRouteActive && (
             <div className="absolute inset-0 z-wc-chrome-raised" data-testid="settings-route">
               <Suspense fallback={null}>
                 <SettingsPage
@@ -3024,7 +2875,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               </Suspense>
             </div>
           )}
-          {attentionRouteActive && !mainOverride && (
+          {attentionRouteActive && (
             <div className="absolute inset-0 z-wc-chrome-raised" data-testid="attention-route">
               <Suspense fallback={null}>
                 <ApprovalsDrawer
@@ -3038,62 +2889,9 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
                   }}
                   onClose={closeApprovals}
                   onActivateSession={openAttentionSession}
+                  onOpenFilePreview={activeSession ? (path, source) => openFilePreview(activeSession.id, path, source) : undefined}
                 />
               </Suspense>
-            </div>
-          )}
-          {mainOverride && (
-            <div className="absolute inset-0 z-wc-chrome-raised flex min-h-0 min-w-0 flex-col bg-wc-surface-base" data-testid="main-pane-page">
-              {mainOverride.kind === "files" ? (
-                <WorkspaceFilePreview
-                  request={mainOverride.request}
-                  mobile={false}
-                  embedded
-                  recentFiles={filePreviewRecent}
-                  onOpenRecent={(sessionId, path) => {
-                    setMainFileLocation(path);
-                    setMainFileHandoff(null);
-                    setMainOverride({ kind: "files", request: { sessionId, path, source: "message_link" } });
-                  }}
-                  width={effectiveFilePreviewWidth}
-                  maxWidth={maxFilePreviewWidth}
-                  focusMode={false}
-                  containerRef={filePreviewAreaRef}
-                  onWidthChange={setFilePreviewWidth}
-                  onFocus={() => {}}
-                  onRestore={() => {}}
-                  onClose={() => { setMainOverride(null); setMainFileHandoff(null); }}
-                  onLocationChange={setMainFileLocation}
-                  onHandoff={openHandoff}
-                  onHandoffTargetChange={setMainFileHandoff}
-                  onRun={openRunScript}
-                  onRunCommand={openRunCommand}
-                />
-              ) : mainRun ? (
-                <RunPanel
-                  runs={runs}
-                  active={mainRun.id}
-                  select={(id) => { setMainOverride({ kind: "temp", runId: id }); }}
-                  mobile={false}
-                  embedded
-                  containerRef={filePreviewAreaRef}
-                  width={effectiveFilePreviewWidth}
-                  maxWidth={maxFilePreviewWidth}
-                  onWidthChange={setFilePreviewWidth}
-                  keep={(id) => {
-                    pendingActivePaneRef.current = id;
-                    keepRun(id);
-                    markPendingIntents();
-                  }}
-                  close={async (id) => {
-                    const failure = await deletePanePermanently(id);
-                    if (!failure) setMainOverride(null);
-                    return !failure;
-                  }}
-                />
-              ) : (
-                <p role="status" className="p-4 text-sm text-wc-text-secondary">Starting temporary terminal…</p>
-              )}
             </div>
           )}
           </div>
@@ -3196,6 +2994,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           // In Messages the terminal is off screen: a send keeps focus in the bar.
           onFocusTerminal={activeViewMode === "terminal" ? handleFocusTerminal : undefined}
           activeSessionId={workspace.activePane}
+          goalControl={sessionGoal.more}
           draft={composerDraft}
           onExpandComposer={openComposer}
           voice={{
@@ -3240,6 +3039,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           (corner expand) and desktop (toolbar button + shortcut). It overlays
           the pane, so the xterm terminal stays mounted and never reflows. */}
       <FullScreenComposer
+        goalOption={sessionGoal.option}
+        goalTask={sessionGoal.task}
         open={composerOpen}
         onClose={closeComposer}
         draft={composerDraft}
@@ -3291,6 +3092,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         }
       />
 
+      {sessionGoal.overlays}
       <VoiceModeMenu
         anchor={voiceModeAnchor}
         nativeAvailable={voiceInput.native.capability.available}

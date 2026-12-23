@@ -2,6 +2,12 @@ import { buildApiUrl } from "@vrooli/api-base";
 
 import { API_BASE, request } from "./client";
 
+export type KeySupport = {
+  mode: "any" | "exact" | string;
+  keys?: string[];
+  allows_numeric?: boolean;
+  note?: string;
+};
 export type Capability = {
   name: string;
   status: string;
@@ -9,10 +15,14 @@ export type Capability = {
   next_action?: string;
   reason?: string;
   state_class?: string;
+  input_steps?: string[];
+  key_support?: KeySupport;
 };
 export type DeviceTransport = {
   strategy_id: string;
   name: string;
+  transport_kind?: string;
+  device_class?: string;
   endpoint?: string;
   endpoints?: string[];
   operations?: string[];
@@ -36,6 +46,7 @@ export type Device = {
   id: string;
   name: string;
   kind: string;
+  device_class?: string;
   onboarding_kind?: string;
   identity_key?: string;
   claims?: IdentityClaim[];
@@ -46,6 +57,7 @@ export type Device = {
   os_version?: string;
   host_node_id?: string;
   transport?: string;
+  transport_kind?: string;
   strategy_id: string;
   status: string;
   health?: string;
@@ -91,11 +103,34 @@ export type DeviceState = {
   unavailable?: Record<string, string>;
   conflicts?: Record<string, string>;
 };
+export type ActionSpec = {
+  id: string;
+  title: string;
+  description: string;
+  owner: string;
+  kind: string;
+  auto_runnable: boolean;
+  requires_approval?: boolean;
+  inputs?: Array<{ name: string; type: string; required?: boolean; description?: string; sensitive?: boolean }>;
+  instructions: string;
+  verification: string;
+  verify_command?: string;
+  command?: string;
+};
+export type StrategyProfile = {
+  platform?: string;
+  device_classes?: string[];
+  discovery_scopes?: string[];
+  transport_kind?: string;
+  transport_roles?: string[];
+  components?: Array<{ name: string; required: boolean; reason?: string }>;
+};
 export type Strategy = {
   id: string;
   description: string;
   status: string;
   reason?: string;
+  profile?: StrategyProfile;
   substrates?: string[];
   tiers: string[];
   executable_step_kinds: string[];
@@ -115,18 +150,95 @@ export type OnboardingRung = {
   id: string;
   prerequisite?: string;
   owner?: string;
-  optional?: "true" | "false";
+  // Machine-actionable fix handle from the server's fixed vocabulary; a UI can
+  // render a targeted fix from it instead of matching on prose.
+  action_id?: string;
+  action_spec?: ActionSpec;
+  optional?: boolean;
   status: string;
   next_action: string;
   // Set on the wireless-adb rung when a phone is advertising wireless
   // debugging over mDNS, even before this host has paired with it.
-  advertised?: "true" | "false";
+  advertised?: boolean;
 };
 export type OnboardingReport = { kind?: string; rungs: OnboardingRung[] | null; first_next_action: string };
 
 export const listDevices = (options?: { cached?: boolean }) =>
   request<{ devices: Device[] | null }>(`/api/v1/devices${options?.cached ? "?cached=true" : ""}`);
 export const listStrategies = () => request<{ strategies: Strategy[] | null }>("/api/v1/strategies");
+export type ComponentHealth = {
+  status: string;
+  observed_at: string;
+  exit_code?: number;
+  detail?: string;
+  duration_ms?: number;
+};
+export type ComponentReadiness = {
+  name: string;
+  title: string;
+  kind: string;
+  reason: string;
+  license?: string;
+  notice?: string;
+  notes?: string;
+  available: boolean;
+  path?: string;
+  source: string;
+  next_action?: string;
+  action_id?: string;
+  action_ids?: { install?: string; update?: string; repair?: string; verify?: string };
+  artifacts?: unknown[];
+  host_artifact?: unknown;
+  artifact_pinned?: boolean;
+  installable?: boolean;
+  install_reason?: string;
+  staged?: {
+    platform: string;
+    release: boolean;
+    executable?: string;
+    digest?: string;
+    source?: string;
+    license?: string;
+  };
+  required_by?: Array<{ strategy_id: string; required: boolean; reason?: string }>;
+  health_check?: { command?: string[]; description?: string; timeout_ms?: number };
+  health?: ComponentHealth;
+};
+export const listComponents = (verify = false) =>
+  request<{ components: ComponentReadiness[] | null; actions?: ActionSpec[] }>(
+    `/api/v1/components${verify ? "?verify=1" : ""}`,
+  );
+export const listActions = () => request<{ actions: ActionSpec[] | null }>("/api/v1/actions");
+export type ComponentActionOutcome = {
+  component: string;
+  action_id: string;
+  status: string;
+  message?: string;
+  next_action?: string;
+  health?: ComponentHealth;
+  readiness?: ComponentReadiness;
+};
+export const runComponentAction = (name: string, actionId: string) =>
+  request<ComponentActionOutcome>(
+    `/api/v1/components/${encodeURIComponent(name)}/actions/${encodeURIComponent(actionId)}`,
+    { method: "POST", body: "{}" },
+  );
+export type StorageApplication = {
+  id: string;
+  names?: string[] | null;
+  executables?: string[] | null;
+  directories: Record<string, string[]> | null;
+};
+export type AppStorageCatalog = {
+  catalog: { version: number; applications: StorageApplication[] | null };
+  source: string;
+  overlay_path?: string;
+  generation: number;
+  loaded_at: string;
+  error?: string;
+};
+export const getAppStorageCatalog = () =>
+  request<AppStorageCatalog>("/api/v1/app-storage/catalog");
 export const listSessions = () => request<{ sessions: Session[] }>("/api/v1/sessions");
 export const killSession = (id: string) =>
   request(`/api/v1/sessions/${encodeURIComponent(id)}/kill`, { method: "POST" });
@@ -172,6 +284,7 @@ export const discoverDevices = (signal?: AbortSignal) =>
     services: Array<{
       strategy_id: string;
       transport: string;
+      transport_kind?: string;
       service?: string;
       id: string;
       name: string;
@@ -181,6 +294,7 @@ export const discoverDevices = (signal?: AbortSignal) =>
       port?: number;
       txt?: Record<string, string>;
       identity_key?: string;
+      identity_kind?: string;
       paired?: boolean;
       pairing_available?: boolean;
     }> | null;

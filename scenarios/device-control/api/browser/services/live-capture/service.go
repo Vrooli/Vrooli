@@ -531,6 +531,12 @@ func (s *Service) ClosePage(ctx context.Context, sessionID string, pageID uuid.U
 		return s.AddTimelinePageEvent(ctx, sessionID, event)
 	})
 	if err != nil {
+		// The browser close was already acknowledged. Keep the local page
+		// closed while the journal is unavailable so a retry commits the
+		// receipt instead of issuing the same browser command again.
+		if _, closeErr := pages.ClosePage(pageID); closeErr != nil {
+			return nil, errors.Join(err, closeErr)
+		}
 		return nil, err
 	}
 	if selected != nil {

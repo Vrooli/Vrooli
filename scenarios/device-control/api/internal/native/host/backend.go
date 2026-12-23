@@ -29,7 +29,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appdata"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appstorage"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopvideo"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 )
@@ -103,13 +106,22 @@ type Backend struct {
 	activationRootX, activationRootY             int32
 	heldKeys                                     map[uint16]bool
 	heldButtons                                  map[desktopv1.PointerAction_Button]bool
+	storage                                      appstorage.Resolver
 	closeOnce                                    sync.Once
 	closeErr                                     error
+}
+
+// SetStorageResolver overrides the app-storage resolver used to report declared
+// application data directories. The zero resolver keeps using the embedded
+// catalog; the helper passes an operator-overlaid resolver from configuration.
+func (b *Backend) SetStorageResolver(resolver appstorage.Resolver) {
+	b.storage = resolver
 }
 
 type windowsApplication struct {
 	name, runtimeID string
 	processID       uint32
+	dataDirs        []string
 }
 
 type windowsElement struct {
@@ -124,9 +136,24 @@ type windowsElement struct {
 }
 
 type windowsApplicationRecord struct {
-	Name      string `json:"name"`
-	RuntimeID string `json:"runtime_id"`
-	ProcessID uint32 `json:"process_id"`
+	Name      string  `json:"name"`
+	RuntimeID string  `json:"runtime_id"`
+	ProcessID uint32  `json:"process_id"`
+	Focused   *bool   `json:"focused"`
+	Minimized *bool   `json:"minimized"`
+	X         *int32  `json:"x"`
+	Y         *int32  `json:"y"`
+	Width     *uint32 `json:"width"`
+	Height    *uint32 `json:"height"`
+}
+
+// windowBounds reports the optional screen geometry a record established. A
+// missing or non-positive size is unknown, never a zero-sized window.
+func (r windowsApplicationRecord) windowBounds() *sessions.DesktopBounds {
+	if r.X == nil || r.Y == nil || r.Width == nil || r.Height == nil || *r.Width == 0 || *r.Height == 0 {
+		return nil
+	}
+	return &sessions.DesktopBounds{X: *r.X, Y: *r.Y, Width: *r.Width, Height: *r.Height}
 }
 
 type windowsElementRecord struct {
@@ -195,7 +222,17 @@ func newBackendForPlatform(platform string, command commandFn, run runFn) *Backe
 	if platform == "darwin" {
 		display = "main"
 	}
-	return &Backend{platform: platform, command: command, run: run, lookPath: exec.LookPath, clipboardWrite: writeClipboard, display: display, heldKeys: make(map[uint16]bool), heldButtons: make(map[desktopv1.PointerAction_Button]bool)}
+	return &Backend{platform: platform, command: command, run: run, lookPath: resolveHostTool, clipboardWrite: writeClipboard, display: display, heldKeys: make(map[uint16]bool), heldButtons: make(map[desktopv1.PointerAction_Button]bool)}
+}
+
+// resolveHostTool resolves a command through the shared host-tool layer so a
+// packaged build's bundled binary (ffmpeg, ffprobe, adb) is found before PATH.
+// It is the default lookPath; a test may still inject its own.
+func resolveHostTool(name string) (string, error) {
+	if resolved := hosttools.Resolve(name); resolved.Available {
+		return resolved.Path, nil
+	}
+	return exec.LookPath(name)
 }
 
 // NativeProbe exposes permission and display metadata only. Reading
@@ -227,7 +264,7 @@ func (b *Backend) supportsVP8Encoder(ctx context.Context) bool {
 	if !b.hasVP8Encoder() || b == nil || b.command == nil {
 		return false
 	}
-	output, err := b.commandWithTimeout(ctx, []string{"ffmpeg", "-hide_banner", "-encoders"})
+	output, err := b.commandWithTimeout(ctx, []string{hosttools.Binary("ffmpeg"), "-hide_banner", "-encoders"})
 	if err != nil {
 		return false
 	}
@@ -503,8 +540,13 @@ func (b *Backend) Applications(ctx context.Context, leaseID string) (sessions.De
 			return sessions.DesktopApplications{}, ErrUnavailable
 		}
 		id := uuid.NewString()
-		apps[id] = windowsApplication{name: record.Name, runtimeID: record.RuntimeID, processID: record.ProcessID}
-		result.Applications = append(result.Applications, sessions.DesktopApplication{ID: id, Name: record.Name, ProcessID: record.ProcessID})
+		dataDirs := b.storage.Locations(b.platform, record.Name, "")
+		apps[id] = windowsApplication{name: record.Name, runtimeID: record.RuntimeID, processID: record.ProcessID, dataDirs: append([]string(nil), dataDirs...)}
+		result.Applications = append(result.Applications, sessions.DesktopApplication{
+			ID: id, Name: record.Name, ProcessID: record.ProcessID,
+			Focused: record.Focused, Minimized: record.Minimized, Bounds: record.windowBounds(),
+			DataDirs: dataDirs,
+		})
 	}
 	if err := b.CheckSession(ctx); err != nil {
 		return sessions.DesktopApplications{}, err
@@ -539,6 +581,141 @@ func (b *Backend) ObserveApplication(ctx context.Context, applicationID, revisio
 	}
 	snapshot.Semantic = semantic
 	return snapshot, nil
+}
+
+func (b *Backend) AppData(ctx context.Context, applicationID, revision, relativePath, leaseID string, limit int) (sessions.DesktopAppData, error) {
+	if (b.platform != "windows" && b.platform != "darwin") || strings.TrimSpace(leaseID) == "" {
+		return sessions.DesktopAppData{}, ErrUnavailable
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	app, ok := b.apps[applicationID]
+	if !ok || revision == "" || revision != b.appRev || leaseID != b.appLease || !time.Now().Before(b.appExpires) {
+		return sessions.DesktopAppData{}, ErrUnavailable
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppData{}, err
+	}
+	listing, err := appdata.List(app.dataDirs, relativePath, limit)
+	if err != nil {
+		return sessions.DesktopAppData{}, err
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppData{}, err
+	}
+	out := sessions.DesktopAppData{Truncated: listing.Truncated, Entries: make([]sessions.DesktopAppDataEntry, 0, len(listing.Entries))}
+	for _, entry := range listing.Entries {
+		out.Entries = append(out.Entries, sessions.DesktopAppDataEntry{
+			Name: entry.Name, Path: entry.Path, Directory: entry.Directory,
+			SizeBytes: entry.SizeBytes, SQLite: entry.SQLite, ModifiedAt: entry.ModifiedAt,
+		})
+	}
+	return out, nil
+}
+
+func (b *Backend) AppDataRead(ctx context.Context, applicationID, revision, relativePath, leaseID string, maxBytes int) (sessions.DesktopAppDataFile, error) {
+	if (b.platform != "windows" && b.platform != "darwin") || strings.TrimSpace(leaseID) == "" {
+		return sessions.DesktopAppDataFile{}, ErrUnavailable
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	app, ok := b.apps[applicationID]
+	if !ok || revision == "" || revision != b.appRev || leaseID != b.appLease || !time.Now().Before(b.appExpires) {
+		return sessions.DesktopAppDataFile{}, ErrUnavailable
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataFile{}, err
+	}
+	file, err := appdata.ReadFile(app.dataDirs, relativePath, maxBytes)
+	if err != nil {
+		return sessions.DesktopAppDataFile{}, err
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataFile{}, err
+	}
+	return sessions.DesktopAppDataFile{Path: file.Path, Data: file.Data, SizeBytes: file.SizeBytes, Truncated: file.Truncated}, nil
+}
+
+func (b *Backend) AppDataQuery(ctx context.Context, applicationID, revision, relativePath, query, leaseID string, maxRows, maxBytes int) (sessions.DesktopAppDataQuery, error) {
+	if (b.platform != "windows" && b.platform != "darwin") || strings.TrimSpace(leaseID) == "" {
+		return sessions.DesktopAppDataQuery{}, ErrUnavailable
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	app, ok := b.apps[applicationID]
+	if !ok || revision == "" || revision != b.appRev || leaseID != b.appLease || !time.Now().Before(b.appExpires) {
+		return sessions.DesktopAppDataQuery{}, ErrUnavailable
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataQuery{}, err
+	}
+	result, err := appdata.QuerySQLite(ctx, app.dataDirs, relativePath, query, maxRows, maxBytes)
+	if err != nil {
+		return sessions.DesktopAppDataQuery{}, err
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataQuery{}, err
+	}
+	return sessions.DesktopAppDataQuery{
+		Path: result.Path, Columns: result.Columns, Rows: result.Rows,
+		Truncated: result.Truncated, QueryAuthority: appdata.QueryAuthorityOnDevice,
+	}, nil
+}
+
+func (b *Backend) AppDataExport(ctx context.Context, applicationID, revision, relativePath string, offset uint64, maxBytes int, leaseID string) (sessions.DesktopAppDataExportChunk, error) {
+	if (b.platform != "windows" && b.platform != "darwin") || strings.TrimSpace(leaseID) == "" {
+		return sessions.DesktopAppDataExportChunk{}, ErrUnavailable
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	app, ok := b.apps[applicationID]
+	if !ok || revision == "" || revision != b.appRev || leaseID != b.appLease || !time.Now().Before(b.appExpires) {
+		return sessions.DesktopAppDataExportChunk{}, ErrUnavailable
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataExportChunk{}, err
+	}
+	chunk, err := appdata.ExportFileChunk(ctx, app.dataDirs, relativePath, offset, maxBytes)
+	if err != nil {
+		return sessions.DesktopAppDataExportChunk{}, err
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataExportChunk{}, err
+	}
+	return sessions.DesktopAppDataExportChunk{
+		Path: chunk.Path, Offset: chunk.Offset, NextOffset: chunk.NextOffset,
+		SizeBytes: chunk.SizeBytes, Data: chunk.Data, EOF: chunk.EOF, SHA256: chunk.SHA256,
+	}, nil
+}
+
+func (b *Backend) AppDataWrite(ctx context.Context, applicationID, revision, relativePath string, spec appdata.WriteSpec, leaseID string) (sessions.DesktopAppDataWriteResult, error) {
+	if (b.platform != "windows" && b.platform != "darwin") || strings.TrimSpace(leaseID) == "" {
+		return sessions.DesktopAppDataWriteResult{}, ErrUnavailable
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	app, ok := b.apps[applicationID]
+	if !ok || revision == "" || revision != b.appRev || leaseID != b.appLease || !time.Now().Before(b.appExpires) {
+		return sessions.DesktopAppDataWriteResult{}, ErrUnavailable
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataWriteResult{}, err
+	}
+	outcome, err := appdata.WriteSQLite(ctx, app.dataDirs, relativePath, spec)
+	if err != nil {
+		return sessions.DesktopAppDataWriteResult{}, err
+	}
+	if err := b.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataWriteResult{}, err
+	}
+	return sessions.DesktopAppDataWriteResult{
+		Path: outcome.Path, BackupPath: outcome.BackupPath, RowsAffected: outcome.RowsAffected,
+		BytesWritten: outcome.BytesWritten, SnapshotBytes: outcome.SnapshotBytes,
+		BackupBytes: outcome.BackupBytes, SnapshotSHA256: outcome.SnapshotSHA256,
+		BackupSHA256: outcome.BackupSHA256, WrittenSHA256: outcome.WrittenSHA256,
+		SnapshotChunks: outcome.SnapshotChunks, SnapshotLimitBytes: outcome.SnapshotLimitBytes,
+		WriteAuthority: outcome.WriteAuthority, Verified: outcome.Verified,
+	}, nil
 }
 
 func (b *Backend) ObserveProcess(ctx context.Context, processID uint32, leaseID string) (sessions.DesktopObservation, error) {
@@ -1431,7 +1608,7 @@ func windowsVerifyWindowProcessCommand(window uint64, pid uint32) []string {
 }
 
 func windowsApplicationsCommand() []string {
-	script := `Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $root=[System.Windows.Automation.AutomationElement]::RootElement; $windows=$root.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition); $out=@(); foreach($w in $windows){ try { $c=$w.Current; if($c.ProcessId -gt 0 -and $c.ControlType.Id -eq 50032){ $out += [pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($w.GetRuntimeId()))); process_id=[int]$c.ProcessId} } } catch {} }; if($out.Count -eq 0){ '[]' } else { $out | ConvertTo-Json -Compress -Depth 4 }`
+	script := `Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliAppFocus { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); }'; $root=[System.Windows.Automation.AutomationElement]::RootElement; $windows=$root.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition); $fg=[VrooliAppFocus]::GetForegroundWindow().ToInt64(); $out=@(); foreach($w in $windows){ try { $c=$w.Current; if($c.ProcessId -gt 0 -and $c.ControlType.Id -eq 50032){ $r=$c.BoundingRectangle; $minimized=$null; try { $wp=$w.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern); $minimized=($wp.Current.WindowVisualState -eq [System.Windows.Automation.WindowVisualState]::Minimized) } catch {}; $out += [pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($w.GetRuntimeId()))); process_id=[int]$c.ProcessId; focused=($c.NativeWindowHandle.ToInt64() -eq $fg); minimized=$minimized; x=[int32]$r.X; y=[int32]$r.Y; width=[uint32]$r.Width; height=[uint32]$r.Height} } } catch {} }; if($out.Count -eq 0){ '[]' } else { $out | ConvertTo-Json -Compress -Depth 4 }`
 	return windowsCommand(script)
 }
 
@@ -1455,7 +1632,7 @@ foreach($w in $windows){
 }
 
 func macOSApplicationsCommand() []string {
-	script := `const se=Application("System Events"); const out=[]; for (const p of se.applicationProcesses()) { try { const pid=Number(p.unixId()); const name=String(p.name()); if (pid>0 && name) out.push({name:name,runtime_id:"pid:"+pid,process_id:pid}); } catch(e) {} } JSON.stringify(out);`
+	script := `const se=Application("System Events"); const out=[]; for (const p of se.applicationProcesses()) { try { const pid=Number(p.unixId()); const name=String(p.name()); if (pid>0 && name) { const row={name:name,runtime_id:"pid:"+pid,process_id:pid}; try { row.focused=(p.frontmost()===true); } catch(e) {} let minimized=null; let bounds=null; try { const ws=p.windows(); if(ws && ws.length>0){ const win=ws[0]; try { const m=win.valueForKey("AXMinimized"); if(typeof m === "boolean") minimized=m; } catch(e) {} try { const pos=win.position(); const size=win.size(); const x=Number(pos[0]), y=Number(pos[1]), w=Number(size[0]), h=Number(size[1]); if(isFinite(x) && isFinite(y) && isFinite(w) && isFinite(h) && w>0 && h>0) bounds={x:x,y:y,width:w,height:h}; } catch(e) {} } } catch(e) {} if(minimized!==null) row.minimized=minimized; if(bounds){ row.x=bounds.x; row.y=bounds.y; row.width=bounds.width; row.height=bounds.height; } out.push(row); } } catch(e) {} } JSON.stringify(out);`
 	return []string{"osascript", "-l", "JavaScript", "-e", script}
 }
 

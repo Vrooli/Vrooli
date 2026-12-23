@@ -34,6 +34,8 @@ import { Connect } from "../devices/Connect";
 import { availability, nameOf, kinds, surfaceInfo, typeOf } from "../devices/identity";
 import Account from "./Account";
 import { Compute } from "../devices/Compute";
+import { HostComponents } from "../devices/HostComponents";
+import { AppStorageCatalog } from "../devices/AppStorageCatalog";
 import "./settings.css";
 
 function Toggle({
@@ -369,6 +371,8 @@ function Diagnostics() {
   return (
     <div className="stack">
       <HealthCard />
+      <HostComponents />
+      <AppStorageCatalog />
       <div className="panel">
         <div className="row wrap">
           <h3 className="grow">{t(strings.settings.applications)}</h3>

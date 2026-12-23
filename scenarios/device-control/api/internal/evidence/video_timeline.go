@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"strconv"
 	"time"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 )
 
 // VideoTimeline describes presentation-time continuity in the encoded video
@@ -103,7 +105,7 @@ func MeasureVideoTimeline(raw []byte) (VideoTimeline, error) {
 	if err := file.Close(); err != nil {
 		return VideoTimeline{}, fmt.Errorf("close timeline input: %w", err)
 	}
-	output, err := exec.Command("ffprobe", "-v", "error", "-show_streams", "-show_frames", "-show_entries", "stream=index,codec_type:frame=media_type,best_effort_timestamp_time", "-of", "json", path).Output()
+	output, err := exec.Command(hosttools.Binary("ffprobe"), "-v", "error", "-show_streams", "-show_frames", "-show_entries", "stream=index,codec_type:frame=media_type,best_effort_timestamp_time", "-of", "json", path).Output()
 	if err != nil {
 		return VideoTimeline{}, fmt.Errorf("read video presentation timestamps: %w", err)
 	}

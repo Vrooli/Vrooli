@@ -11,6 +11,7 @@ import type { ApprovalDecision } from "../../api/approvals";
 import { strings } from "../../consts/strings";
 import { safeContextUrl, sourceLabel } from "./approvalsFormat";
 import ApprovalLinkedText from "./ApprovalLinkedText";
+import type { PreviewSourceContext } from "@vrooli/file-viewer";
 
 /**
  * Pluggable per-source context panel.
@@ -28,9 +29,11 @@ import ApprovalLinkedText from "./ApprovalLinkedText";
 export default function ApprovalContextPanel({
   decision,
   contextUrl,
+  onOpenFilePreview,
 }: {
   decision: ApprovalDecision;
   contextUrl: string;
+  onOpenFilePreview?: (path: string, source: PreviewSourceContext) => void;
 }) {
   const { t } = useTranslation();
 
@@ -89,7 +92,7 @@ export default function ApprovalContextPanel({
           <Text as="p" textStyle="caption" tone="muted" data-testid="approval-context-link-inert">{contextUrl}</Text>
         ) : null}
       </Cluster>}
-      {decision.technicalDetails && <ApprovalLinkedText content={decision.technicalDetails} />}
+      {decision.technicalDetails && <ApprovalLinkedText content={decision.technicalDetails} onOpenFilePreview={onOpenFilePreview} />}
       {rows.length > 0 && (
         <details>
           <summary><Text as="span" textStyle="label">{t(strings.approvals.technicalDetails)}</Text></summary>

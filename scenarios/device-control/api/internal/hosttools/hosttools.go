@@ -40,8 +40,24 @@ type Resolution struct {
 
 // EnvToolDir names one or more host-tool directories, separated by the
 // platform path-list separator. An operator or a desktop launcher can point it
-// at the tools it shipped with the app.
+// at the tools it shipped with the app. A packaged build sets it to the
+// bundle-relative tools directory, because the API binary is staged several
+// directories below the bundle root and the exe-relative defaults cannot reach
+// it.
 const EnvToolDir = "DEVICE_CONTROL_TOOL_DIR"
+
+// EnvComponentDir names the app-managed component root. The component manager
+// installs each verified component into its own subdirectory there, and the
+// resolver searches those subdirectories after the bundled tools and before
+// PATH or SDK installations.
+const EnvComponentDir = "DEVICE_CONTROL_COMPONENT_DIR"
+
+// Tools is the single Go source of the host tools this scenario resolves, in
+// stable order: "adb" backs every Android and Android TV path; "ffmpeg" and
+// "ffprobe" back recording and media evidence. The service manifest's
+// hostTools entry must name exactly these (see the guard test), so the
+// declaration and the resolver cannot drift.
+func Tools() []string { return []string{"adb", "ffmpeg", "ffprobe"} }
 
 var cache sync.Map // name -> Resolution
 
@@ -136,6 +152,16 @@ func ToolRoots() []string {
 			filepath.Join(dir, "..", "resources", "host-tools"),
 		)
 	}
+	if managed := ComponentRoot(); managed != "" {
+		roots = append(roots, managed)
+		if entries, err := os.ReadDir(managed); err == nil {
+			for _, entry := range entries {
+				if entry.IsDir() {
+					roots = append(roots, filepath.Join(managed, entry.Name()))
+				}
+			}
+		}
+	}
 	return append(roots, wellKnownDirs()...)
 }
 
@@ -160,6 +186,18 @@ func wellKnownDirs() []string {
 		dirs = append(dirs, filepath.Join(home, ".vrooli", "bin"))
 	}
 	return dirs
+}
+
+// ComponentRoot returns the app-managed component root. DEVICE_CONTROL_COMPONENT_DIR
+// overrides the default under the operator's Vrooli data directory.
+func ComponentRoot() string {
+	if configured := strings.TrimSpace(os.Getenv(EnvComponentDir)); configured != "" {
+		return configured
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		return filepath.Join(home, ".vrooli", "device-control", "components")
+	}
+	return ""
 }
 
 // Readiness resolves each named tool, ready for a first-run checklist.

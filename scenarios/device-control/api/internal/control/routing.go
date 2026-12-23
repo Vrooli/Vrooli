@@ -9,11 +9,13 @@ import (
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/googlecast"
 )
 
 func (s *Service) strategyForDevice(deviceID string) (strategy.Strategy, bool) {
+	if strat, ok := s.deviceStrategy(deviceID); ok {
+		s.touchRoutedGuest(deviceID)
+		return strat, true
+	}
 	if strat, ok := s.registry.Get(deviceID); ok {
 		return strat, true
 	}
@@ -58,7 +60,7 @@ func (s *Service) strategyForEffect(deviceID, requestedTransport string) (strate
 // A flow can outlast a discovery result or a pairing credential. Resolve
 // connection-backed effects again before each attempt under the active lease.
 func (s *Service) flowEffectStrategy(ctx context.Context, session Session, transport string, selected strategy.Strategy) (strategy.Strategy, error) {
-	if _, remote := selected.(*androidtvremote.Strategy); !remote {
+	if _, connectionBacked := selected.(strategy.LeaseEffectPreparer); !connectionBacked {
 		return selected, nil
 	}
 	route, err := s.requireCurrentEffectRoute(session.DeviceID, transport)
@@ -84,11 +86,11 @@ func (s *Service) leasedEffectStrategy(ctx context.Context, session Session, dev
 	if !ok {
 		return nil, false, nil
 	}
-	remote, isRemote := adapter.(*androidtvremote.Strategy)
-	if !isRemote {
+	preparer, connectionBacked := adapter.(strategy.LeaseEffectPreparer)
+	if !connectionBacked {
 		return adapter, true, nil
 	}
-	prepared, key, err := remote.PrepareLease(ctx)
+	prepared, key, err := preparer.PrepareLeaseEffect(ctx)
 	s.sessionMu.Lock()
 	_, current, held := s.operationLeaseLocked(ctx, session, deviceID)
 	if !held {
@@ -173,6 +175,14 @@ func (s *Service) strategyForRoute(deviceID, requestedTransport string, bindObse
 	if ok && legacyEmulatorRecord(record) {
 		return nil, false
 	}
+	if override, found := s.deviceStrategy(deviceID); found && ok {
+		s.touchRoutedGuest(deviceID)
+		if requestedTransport == "" || requestedTransport == "usb" || requestedTransport == strings.ToLower(strings.TrimSpace(record.Transport)) ||
+			requestedTransport == strings.ToLower(strings.TrimSpace(record.StrategyID)) {
+			return override, true
+		}
+		return nil, false
+	}
 	if !ok {
 		if requestedTransport == "" || requestedTransport == "usb" {
 			return s.strategyForDevice(deviceID)
@@ -221,8 +231,8 @@ func (s *Service) strategyForRoute(deviceID, requestedTransport string, bindObse
 		}
 		if bindObservedRemote && strategyID == "android-tv-remote" && exactRemoteObservation(record, profile) {
 			base, _ := s.registry.Get(profile.StrategyID)
-			if remote, ok := base.(*androidtvremote.Strategy); ok {
-				return remote.ForObservedDevice(record.Serial, profile.Endpoint), true
+			if scoper, ok := base.(strategy.ObservedDeviceScoper); ok {
+				return scoper.ScopeObservedDevice(record.Serial, profile.Endpoint), true
 			}
 		}
 		return s.strategyForTransportProfile(record, profile)
@@ -274,16 +284,20 @@ func exactRemoteObservation(record devicedomain.Record, profile strategy.DeviceT
 }
 
 func (s *Service) strategyForTransportProfile(record devicedomain.Record, profile strategy.DeviceTransport) (strategy.Strategy, bool) {
+	if override, found := s.deviceStrategy(record.ID); found {
+		s.touchRoutedGuest(record.ID)
+		return override, true
+	}
 	base, found := s.registry.Get(profile.StrategyID)
 	if !found {
 		return nil, false
 	}
-	if cast, ok := base.(*googlecast.Strategy); ok {
+	if scoper, ok := base.(strategy.ReceiverTargetScoper); ok {
 		receiver, valid := retainedCast(record, profile)
 		if !valid {
 			return nil, false
 		}
-		return cast.ForReceiver(receiver), true
+		return scoper.ScopeReceiverTarget(receiver), true
 	}
 	// Apply the durable hardware identity before endpoint scoping. A composed
 	// identity can have a different primary serial and several live endpoints.

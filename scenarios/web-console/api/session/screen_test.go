@@ -350,6 +350,71 @@ func TestSession_KeyboardStateFollowsTheLeaseOwner(t *testing.T) {
 	}
 }
 
+// The leader's declared surface is presentational, so it must reach followers,
+// and a follower's own surface must not wake anybody.
+func TestSession_SurfaceFollowsTheLeaseOwner(t *testing.T) {
+	sess, _, _ := newPipedSession(t)
+	leader := sess.Subscribe()
+	follower := sess.Subscribe()
+	defer sess.Unsubscribe(leader.OutputCh)
+	defer sess.Unsubscribe(follower.OutputCh)
+
+	drain := func(ch <-chan PresenceState) {
+		for {
+			select {
+			case <-ch:
+			default:
+				return
+			}
+		}
+	}
+	awaitPresence := func(ch <-chan PresenceState) PresenceState {
+		t.Helper()
+		select {
+		case state := <-ch:
+			return state
+		case <-time.After(time.Second):
+			t.Fatal("timed out waiting for presence state")
+			return PresenceState{}
+		}
+	}
+
+	sess.SetClientDevice(leader.OutputCh, "desk-id", "Desktop", "monitor")
+	if err := sess.AcquireLease(leader.OutputCh, LeaseReasonExplicit); err != nil {
+		t.Fatalf("AcquireLease(leader): %v", err)
+	}
+	drain(leader.PresenceCh)
+	drain(follower.PresenceCh)
+
+	surface := &SurfaceState{View: "terminal", TX: 0.18, TY: 0.05, TW: 0.62, TH: 0.9, Chrome: []string{"sidebar", "composer"}}
+	sess.SetClientSurface(leader.OutputCh, surface)
+	got := awaitPresence(follower.PresenceCh)
+	if got.LeaderSurface == nil || got.LeaderSurface.TX != 0.18 || len(got.LeaderSurface.Chrome) != 2 {
+		t.Fatalf("follower presence after leader surface = %+v", got)
+	}
+	if snapshot := sess.SizeLeaseState(follower.OutputCh); snapshot.LeaderSurface == nil {
+		t.Fatalf("snapshot did not report the leader surface: %+v", snapshot)
+	}
+
+	// Repeating the same surface is not a change and must not republish.
+	drain(follower.PresenceCh)
+	sess.SetClientSurface(leader.OutputCh, &SurfaceState{View: "terminal", TX: 0.18, TY: 0.05, TW: 0.62, TH: 0.9, Chrome: []string{"sidebar", "composer"}})
+	select {
+	case republished := <-follower.PresenceCh:
+		t.Fatalf("unchanged surface republished presence: %+v", republished)
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	// A follower's own surface is nobody else's business.
+	drain(leader.PresenceCh)
+	sess.SetClientSurface(follower.OutputCh, &SurfaceState{View: "terminal", TX: 0, TY: 0, TW: 1, TH: 1})
+	select {
+	case got := <-leader.PresenceCh:
+		t.Fatalf("follower surface published presence to the leader: %+v", got)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
 // A handover must present the new leader immediately, including a keyboard
 // that was already open before the lease moved.
 func TestSession_LeaseHandoverCarriesDevicePresentation(t *testing.T) {

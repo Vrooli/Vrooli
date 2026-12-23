@@ -1,5 +1,30 @@
 # Progress — Portal
 
+## Remote microphone capture and scenario audio permission — 2026-12-21
+
+The TV remote's decoded microphone is delivered only to the preinstalled
+assistant over Google TV Remote's `BIND_TV_REMOTE_SERVICE` bridge, whose
+protection is `signature|privileged`, so a Portal APK can never bind it and the
+WebView only ever saw the dead built-in mic. Confirmed on the physical TV: the
+system `RecognitionService` captured `BUILTIN_AUDIO_ROUTE`, and the system voice
+input did not listen while Portal held the assistant component (the remote mic
+button keeps routing back to Portal). Portal therefore cannot receive the remote
+microphone: it reports silence honestly instead of faking capture, and the
+remote-mic assistant button is left with Google Assistant. Two attempts were
+tried and reverted — a plain `SpeechRecognizer` (built-in route) and launching
+`android.speech.action.RECOGNIZE_SPEECH` (the activity never listened). Portal
+still never binds the privileged bridge and never fakes audio.
+
+The app WebView (`MainActivity.openWeb`) now grants origin-scoped
+`RESOURCE_AUDIO_CAPTURE` through `WebViewAudioPermissionPolicy` (audio only, the
+exact HTTPS origin of the loaded document, runtime `RECORD_AUDIO`, all else
+denied), and embedded scenario frames carry `allow="microphone"`, so a scenario
+viewed in Portal can capture a real input device. Android's default
+`WebChromeClient` previously denied every `getUserMedia` request. `make verify`,
+`:app:assembleDebug -Pprofile=preview`, the new policy tests, Portal UI
+`TvVoiceOverlay`/`ScenarioViewerFrame`/`EmbeddedScenarioFrame` tests and
+`tsc --noEmit` pass.
+
 ## Launcher health, retry and Device Control management — 2026-12-18
 
 The TV launcher no longer turns a transient Home routing or foreground-start

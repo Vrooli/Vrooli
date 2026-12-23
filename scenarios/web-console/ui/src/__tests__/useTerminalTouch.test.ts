@@ -491,7 +491,7 @@ describe("useTerminalTouch", () => {
     });
 
     expect(terminal.select).toHaveBeenCalled();
-    expect(navigator.vibrate).toHaveBeenCalledWith(30);
+    expect(navigator.vibrate).toHaveBeenCalledWith([30]);
   });
 
   it("long press then drag extends selection", () => {

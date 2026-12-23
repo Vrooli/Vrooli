@@ -159,7 +159,7 @@ func TestBrowserTargetHTTPGatewayAndProjection(t *testing.T) {
 
 func TestPrivateBrowserTargetHandlerPreservesOwnerIsolation(t *testing.T) {
 	svc, _ := newTestService(t, t.TempDir())
-	handler := PrivateHandler(svc)
+	handler := PrivateHandler(svc, nil)
 	call := func(method, path, owner string) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, path, nil)
@@ -191,7 +191,7 @@ func TestBrowserTargetHTTPHandoffChecksOwnerAndCurrentTurn(t *testing.T) {
 	human, err := svc.Claim(t.Context(), ownerA, target.ID, "")
 	require.NoError(t, err)
 
-	handler := PrivateHandler(svc)
+	handler := PrivateHandler(svc, nil)
 	started := time.Now().UTC().Add(-time.Minute)
 	decision := targetHandoffDecision{TargetID: target.ID, RunID: uuid.New(), OwnerKey: ownerA,
 		GrantReceipt: "trusted-grant", InvocationStartedAt: started, ExpiresAt: started.Add(2 * time.Minute)}

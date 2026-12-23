@@ -172,12 +172,12 @@ func registerTransportSteps(s *gherkin.Suite[featureWorld]) {
 		require.NotEmpty(t, w.capture.NextActions)
 		require.Contains(t, w.capture.NextActions[0], a[0])
 	})
-	s.Step(`a capture fails with the reason (.+) and failure class (\S+)`, func(t *testing.T, w *featureWorld, a []string) {
+	s.Step(`a capture fails with failure code (\S+) and failure class (\S+)`, func(t *testing.T, w *featureWorld, a []string) {
 		class := a[1]
 		if class == "none" {
 			class = ""
 		}
-		w.failureNext = captureFailureNextActions(Device{ID: w.castID, Name: "moto"}, []Chapter{{Message: a[0], FailureClass: class}}, "UNLOCK-HINT")
+		w.failureNext = captureFailureNextActions(Device{ID: w.castID, Name: "moto"}, []Chapter{{FailureCode: a[0], FailureClass: class}}, "UNLOCK-HINT")
 	})
 	s.Step(`the next action contains (.+)`, func(t *testing.T, w *featureWorld, a []string) {
 		require.NotEmpty(t, w.failureNext)

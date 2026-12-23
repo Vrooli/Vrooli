@@ -21,6 +21,7 @@ const (
 	remoteDeviceStateVerb = "device state"
 	remoteScreenshotVerb  = "device screenshot"
 	remoteRecordingVerb   = "device record"
+	remoteActuationVerb   = "device actuate"
 )
 
 // RemoteCaptureOptions carries the capture intent a remote screenshot needs.
@@ -284,4 +285,167 @@ func remoteDeviceIdentity(record devicedomain.Record) string {
 		return bridgeID
 	}
 	return record.ID
+}
+
+// RemoteActuate sends one direct actuation to the node that hosts the device.
+// The control plane validates the lease it holds and registers the short-lived
+// Bridge reach record before dispatch; the node resolves the cross-node
+// identity, confirms the reach record with Bridge, and applies the input under
+// its own bounded session (D-034).
+func (s *Service) RemoteActuate(ctx context.Context, deviceID, actor, leaseToken string, request DirectActuation) (Audit, error) {
+	if s == nil || s.dispatch == nil {
+		return Audit{}, ErrFleetDispatchUnavailable
+	}
+	node, _, remote := s.deviceHostRoute(deviceID)
+	if !remote {
+		return Audit{}, fmt.Errorf("device %q is not hosted on a remote node; actuate it locally", deviceID)
+	}
+	if _, routable := s.routableRemoteNode(deviceID); !routable {
+		return Audit{}, fmt.Errorf("device %q is hosted on a remote node but has no stable cross-node identity", deviceID)
+	}
+	token := strings.TrimSpace(leaseToken)
+	if token == "" {
+		return Audit{}, fmt.Errorf("a held lease token is required to actuate a remote device")
+	}
+	if err := validateDirectActuationRequest(request); err != nil {
+		return Audit{}, err
+	}
+	record, ok := s.devices.Get(deviceID)
+	if !ok {
+		return Audit{}, fmt.Errorf("unknown device %q", deviceID)
+	}
+	args, err := remoteActuationArgs(record, actor, token, request)
+	if err != nil {
+		return Audit{}, err
+	}
+	run, err := s.DispatchDeviceVerb(ctx, FleetJob{
+		NodeID: node, Verb: remoteActuationVerb, Args: args,
+		DeviceID: deviceID, LeaseToken: token, Actor: actor,
+	})
+	if err != nil {
+		return Audit{}, err
+	}
+	if run.ExitCode != 0 {
+		return Audit{}, fmt.Errorf("remote actuation on node %q failed (%s): %s", node, run.Status, strings.TrimSpace(run.Output))
+	}
+	var envelope struct {
+		Audit Audit `json:"audit"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(run.Output)), &envelope); err != nil {
+		return Audit{}, fmt.Errorf("decode remote actuation audit from node %q: %w", node, err)
+	}
+	if envelope.Audit.ID == "" {
+		return Audit{}, fmt.Errorf("remote actuation on node %q returned no audit receipt", node)
+	}
+	envelope.Audit.DeviceID = deviceID
+	return envelope.Audit, nil
+}
+
+func remoteActuationArgs(record devicedomain.Record, actor, leaseToken string, request DirectActuation) ([]string, error) {
+	identity := strings.TrimSpace(remoteDeviceIdentity(record))
+	if identity == "" {
+		return nil, fmt.Errorf("remote actuation requires a stable cross-node device identity")
+	}
+	args := []string{identity}
+	add := func(flag, value string) {
+		if value != "" {
+			args = append(args, "--"+flag, value)
+		}
+	}
+	if key := strings.TrimSpace(request.Key); key != "" {
+		add("key", key)
+	}
+	if request.Text != "" {
+		add("text", request.Text)
+	}
+	if media := strings.TrimSpace(request.Media); media != "" {
+		add("media", media)
+	} else if action := strings.TrimSpace(request.Action); action != "" {
+		add("media", action)
+	}
+	if property := strings.TrimSpace(request.Property); property != "" {
+		add("property", property)
+	}
+	if request.Value != nil {
+		encoded, err := json.Marshal(request.Value)
+		if err != nil {
+			return nil, fmt.Errorf("encode remote actuation value: %w", err)
+		}
+		add("value-json", string(encoded))
+	}
+	if transport := strings.TrimSpace(request.Transport); transport != "" {
+		add("transport", transport)
+	}
+	if repeat := request.Repeat; repeat > 0 {
+		add("repeat", strconv.Itoa(repeat))
+	}
+	add("actor", actor)
+	add("lease", leaseToken)
+	args = append(args, "--json")
+	return args, nil
+}
+
+// validateDirectActuationRequest mirrors the local direct-actuation contract so
+// a malformed remote request fails before dispatch instead of producing a
+// node-side attempt.
+func validateDirectActuationRequest(request DirectActuation) error {
+	inputRequested := request.Key != "" || request.Text != ""
+	mediaAction := strings.TrimSpace(request.Media)
+	if mediaAction == "" {
+		mediaAction = strings.TrimSpace(request.Action)
+	}
+	requested := 0
+	if inputRequested {
+		requested++
+	}
+	if request.Property != "" {
+		requested++
+	}
+	if mediaAction != "" {
+		requested++
+	}
+	if requested != 1 {
+		return fmt.Errorf("direct actuation requires exactly one of key/text, media, or property")
+	}
+	if request.Key != "" && request.Text != "" {
+		return fmt.Errorf("direct actuation key and text cannot be combined")
+	}
+	repeat := request.Repeat
+	if repeat == 0 {
+		repeat = 1
+	}
+	if repeat < 1 || repeat > maxDirectActuationRepeat {
+		return fmt.Errorf("repeat must be between 1 and %d", maxDirectActuationRepeat)
+	}
+	if request.Key == "" && repeat != 1 {
+		return fmt.Errorf("repeat is supported only for key actuation")
+	}
+	return nil
+}
+
+// remoteOperationTarget reports whether a device should use the remote lane for
+// direct actuation. A device hosted on this control plane's own node, or a
+// Bridge attachment that also has a current local transport, stays local; a
+// remote-only device dispatches to its host node. Local routes always win so a
+// node never forwards its own attached hardware back through Bridge.
+func (s *Service) remoteOperationTarget(deviceID string) bool {
+	if s == nil || s.devices == nil || s.dispatch == nil {
+		return false
+	}
+	if _, _, remote := s.deviceHostRoute(deviceID); !remote {
+		return false
+	}
+	record, found := s.devices.Get(deviceID)
+	if !found {
+		return true
+	}
+	if !localDeviceRoute(record) {
+		return true
+	}
+	for _, profile := range record.Transports {
+		if profileAvailable(profile) {
+			return false
+		}
+	}
+	return true
 }

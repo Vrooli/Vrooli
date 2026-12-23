@@ -56,6 +56,54 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 	return cliapp.RenderListReport(ctx.Stdout(), report)
 }
 
+// waitForLabel replaces caller-side session-list polling with one bounded wait.
+// The caller supplies the stable label used at creation; this command owns the
+// retry cadence and returns the first matching active session.
+func (h *handlers) waitForLabel(ctx cliapp.RunContext) error {
+	label := strings.TrimSpace(ctx.Positional("label"))
+	if label == "" {
+		return fmt.Errorf("usage: session wait <label>")
+	}
+	timeout, err := time.ParseDuration(ctx.Flag("timeout"))
+	if err != nil || timeout <= 0 {
+		return fmt.Errorf("invalid --timeout %q (must be a positive duration)", ctx.Flag("timeout"))
+	}
+	interval, err := time.ParseDuration(ctx.Flag("interval"))
+	if err != nil || interval <= 0 {
+		return fmt.Errorf("invalid --interval %q (must be a positive duration)", ctx.Flag("interval"))
+	}
+	if interval > timeout {
+		interval = timeout
+	}
+	started := time.Now()
+	deadline := started.Add(timeout)
+	for {
+		resp, err := h.client.List(context.Background(), connect.NewRequest(&sessionsv1.ListRequest{}))
+		if err != nil {
+			return cliapp.WrapAPIError("session wait", err, nil)
+		}
+		for _, s := range resp.Msg.GetSessions() {
+			if s.GetDisplayLabel() != label {
+				continue
+			}
+			waited := time.Since(started).Round(time.Millisecond).String()
+			if ctx.JSON() {
+				return cliapp.PrintReportJSON(ctx.Stdout(), map[string]string{"session_id": s.GetId(), "label": label, "waited": waited})
+			}
+			_, err = fmt.Fprintf(ctx.Stdout(), "Session %s (%s) appeared after %s\n", s.GetId(), label, waited)
+			return err
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return fmt.Errorf("timed out after %s waiting for session label %q", timeout, label)
+		}
+		if interval > remaining {
+			interval = remaining
+		}
+		time.Sleep(interval)
+	}
+}
+
 func (h *handlers) archiveRetention(ctx cliapp.RunContext) error {
 	resp, err := h.client.GetArchiveRetention(context.Background(), connect.NewRequest(&sessionsv1.GetArchiveRetentionRequest{}))
 	if err != nil {

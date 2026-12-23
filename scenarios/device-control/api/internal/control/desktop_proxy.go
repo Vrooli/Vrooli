@@ -458,6 +458,141 @@ func (p *desktopOwnerRPC) Applications(ctx context.Context, r *connect.Request[d
 	return connect.NewResponse(out.Msg), nil
 }
 
+func (p *desktopOwnerRPC) AppData(ctx context.Context, r *connect.Request[desktopv1.OwnerAppDataRequest]) (*connect.Response[desktopv1.AppDataResponse], error) {
+	p.mu.Lock()
+	session, err := p.resolve(ctx, r.Msg.Session)
+	p.mu.Unlock()
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	out, err := p.helper.AppData(ctx, helperRequest(&desktopv1.AppDataRequest{
+		Lease: helperLease(session.grant), ApplicationId: r.Msg.ApplicationId,
+		ApplicationRevision: r.Msg.ApplicationRevision, Path: r.Msg.Path, Limit: r.Msg.Limit,
+	}, session.token))
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	return connect.NewResponse(out.Msg), nil
+}
+
+func (p *desktopOwnerRPC) AppDataRead(ctx context.Context, r *connect.Request[desktopv1.OwnerAppDataReadRequest]) (*connect.Response[desktopv1.AppDataReadResponse], error) {
+	p.mu.Lock()
+	session, err := p.resolve(ctx, r.Msg.Session)
+	p.mu.Unlock()
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	out, err := p.helper.AppDataRead(ctx, helperRequest(&desktopv1.AppDataReadRequest{
+		Lease: helperLease(session.grant), ApplicationId: r.Msg.ApplicationId,
+		ApplicationRevision: r.Msg.ApplicationRevision, Path: r.Msg.Path, MaxBytes: r.Msg.MaxBytes,
+	}, session.token))
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	return connect.NewResponse(out.Msg), nil
+}
+
+func (p *desktopOwnerRPC) AppDataQuery(ctx context.Context, r *connect.Request[desktopv1.OwnerAppDataQueryRequest]) (*connect.Response[desktopv1.AppDataQueryResponse], error) {
+	p.mu.Lock()
+	session, err := p.resolve(ctx, r.Msg.Session)
+	p.mu.Unlock()
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	out, err := p.helper.AppDataQuery(ctx, helperRequest(&desktopv1.AppDataQueryRequest{
+		Lease: helperLease(session.grant), ApplicationId: r.Msg.ApplicationId,
+		ApplicationRevision: r.Msg.ApplicationRevision, Path: r.Msg.Path,
+		Query: r.Msg.Query, MaxRows: r.Msg.MaxRows, MaxBytes: r.Msg.MaxBytes,
+	}, session.token))
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	return connect.NewResponse(out.Msg), nil
+}
+
+func (p *desktopOwnerRPC) AppDataWrite(ctx context.Context, r *connect.Request[desktopv1.OwnerAppDataWriteRequest]) (*connect.Response[desktopv1.AppDataWriteResponse], error) {
+	if !r.Msg.Confirmed {
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopConfirmationRequired)
+	}
+	p.mu.Lock()
+	session, err := p.resolve(ctx, r.Msg.Session)
+	p.mu.Unlock()
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	if !session.grant.Lease.Control || !p.owner.sessionActorAllowed(ctx, session.grant.Lease.Actor, true) {
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
+	}
+	out, err := p.helper.AppDataWrite(ctx, helperRequest(&desktopv1.AppDataWriteRequest{
+		Lease: helperLease(session.grant), ApplicationId: r.Msg.ApplicationId,
+		ApplicationRevision: r.Msg.ApplicationRevision, Path: r.Msg.Path,
+		Statement: r.Msg.Statement, Statements: r.Msg.Statements,
+		ExpectedChanges: r.Msg.ExpectedChanges, Confirmed: r.Msg.Confirmed,
+		MaxSnapshotBytes: r.Msg.MaxSnapshotBytes,
+	}, session.token))
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	return connect.NewResponse(out.Msg), nil
+}
+
+// AppDataWriteStream relays the helper's bounded progress events and final
+// result for one confirmed, control-lease-owned desktop write. The owner keeps
+// the helper grant and session authority private while the account and local
+// owner namespaces share the same implementation.
+func (p *desktopOwnerRPC) AppDataWriteStream(ctx context.Context, r *connect.Request[desktopv1.OwnerAppDataWriteRequest], stream *connect.ServerStream[desktopv1.AppDataWriteEvent]) error {
+	if !r.Msg.Confirmed {
+		return sessions.DesktopRPCError(sessions.ErrDesktopConfirmationRequired)
+	}
+	p.mu.Lock()
+	session, err := p.resolve(ctx, r.Msg.Session)
+	p.mu.Unlock()
+	if err != nil {
+		return sessions.DesktopRPCError(err)
+	}
+	if !session.grant.Lease.Control || !p.owner.sessionActorAllowed(ctx, session.grant.Lease.Actor, true) {
+		return sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
+	}
+	source, err := p.helper.AppDataWriteStream(ctx, helperRequest(&desktopv1.AppDataWriteRequest{
+		Lease: helperLease(session.grant), ApplicationId: r.Msg.ApplicationId,
+		ApplicationRevision: r.Msg.ApplicationRevision, Path: r.Msg.Path,
+		Statement: r.Msg.Statement, Statements: r.Msg.Statements,
+		ExpectedChanges: r.Msg.ExpectedChanges, Confirmed: r.Msg.Confirmed,
+		MaxSnapshotBytes: r.Msg.MaxSnapshotBytes,
+	}, session.token))
+	if err != nil {
+		return sessions.DesktopRPCError(err)
+	}
+	defer source.Close()
+	for source.Receive() {
+		if err := stream.Send(source.Msg()); err != nil {
+			return err
+		}
+	}
+	if err := source.Err(); err != nil {
+		return sessions.DesktopRPCError(err)
+	}
+	return nil
+}
+
+func (p *desktopOwnerRPC) AppDataExport(ctx context.Context, r *connect.Request[desktopv1.OwnerAppDataExportRequest]) (*connect.Response[desktopv1.AppDataExportResponse], error) {
+	p.mu.Lock()
+	session, err := p.resolve(ctx, r.Msg.Session)
+	p.mu.Unlock()
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	out, err := p.helper.AppDataExport(ctx, helperRequest(&desktopv1.AppDataExportRequest{
+		Lease: helperLease(session.grant), ApplicationId: r.Msg.ApplicationId,
+		ApplicationRevision: r.Msg.ApplicationRevision, Path: r.Msg.Path,
+		Offset: r.Msg.Offset, MaxBytes: r.Msg.MaxBytes,
+	}, session.token))
+	if err != nil {
+		return nil, sessions.DesktopRPCError(err)
+	}
+	return connect.NewResponse(out.Msg), nil
+}
+
 func (p *desktopOwnerRPC) Resolve(ctx context.Context, r *connect.Request[desktopv1.OwnerResolveRequest]) (*connect.Response[desktopv1.ResolveResponse], error) {
 	p.mu.Lock()
 	session, err := p.resolve(ctx, r.Msg.Session)

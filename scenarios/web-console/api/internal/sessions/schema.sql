@@ -405,3 +405,13 @@ CREATE TABLE IF NOT EXISTS ai_provider_configs (
     timeout_sec INTEGER NOT NULL DEFAULT 30,
     max_retries INTEGER NOT NULL DEFAULT 0
 );
+
+-- One pursuit per conversation. The revision fences competing browser tabs
+-- and workers. Only running pursuits need background observation.
+CREATE TABLE IF NOT EXISTS conversation_goals (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL,
+    active INTEGER NOT NULL,
+    record TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS conversation_goals_active ON conversation_goals(active) WHERE active = 1;

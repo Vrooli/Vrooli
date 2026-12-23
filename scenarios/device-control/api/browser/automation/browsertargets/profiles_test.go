@@ -32,7 +32,7 @@ func TestSavedBrowserProfileSeedsIndependentTarget(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	router := PrivateHandler(svc)
+	router := PrivateHandler(svc, nil)
 	call := func(method, path, owner, requestID, body string, status int) string {
 		t.Helper()
 		request := httptest.NewRequest(method, "/api/v1/browser/targets"+path, strings.NewReader(body))
@@ -80,7 +80,7 @@ func TestSavedBrowserProfileSeedsIndependentTarget(t *testing.T) {
 	require.NoError(t, svc.repository(ownerA).Delete(sourceID))
 
 	restarted, restored := newTestService(t, root)
-	router = PrivateHandler(restarted)
+	router = PrivateHandler(restarted, nil)
 	state := call(http.MethodGet, "/"+copied.ID.String()+"/state", ownerA, "", "", http.StatusOK)
 	require.Contains(t, state, `"session_profile_name":"Default browser"`)
 	require.Contains(t, state, `"availability":"offline"`)

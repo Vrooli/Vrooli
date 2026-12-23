@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "applications": [
+    {
+      "id": "google-chrome",
+      "names": ["Google Chrome", "google-chrome", "Google Chrome Beta", "google-chrome-stable"],
+      "executables": ["chrome", "google-chrome", "google-chrome-stable", "google-chrome-beta", "google-chrome-unstable"],
+      "directories": {
+        "linux": ["~/.config/google-chrome", "~/.config/google-chrome-beta", "~/.config/google-chrome-unstable", "~/.cache/google-chrome"],
+        "darwin": ["~/Library/Application Support/Google/Chrome", "~/Library/Application Support/Google/Chrome Beta", "~/Library/Application Support/Google/Chrome Canary", "~/Library/Caches/Google/Chrome"],
+        "windows": ["${LOCALAPPDATA}/Google/Chrome/User Data", "${LOCALAPPDATA}/Google/Chrome Beta/User Data", "${LOCALAPPDATA}/Google/Chrome SxS/User Data"]
+      }
+    },
+    {
+      "id": "chromium",
+      "names": ["Chromium", "chromium", "chromium-browser"],
+      "executables": ["chromium", "chromium-browser"],
+      "directories": {
+        "linux": ["~/.config/chromium", "~/.cache/chromium"],
+        "darwin": ["~/Library/Application Support/Chromium", "~/Library/Caches/Chromium"],
+        "windows": ["${LOCALAPPDATA}/Chromium/User Data"]
+      }
+    },
+    {
+      "id": "microsoft-edge",
+      "names": ["Microsoft Edge", "microsoft-edge", "msedge"],
+      "executables": ["msedge", "microsoft-edge", "microsoft-edge-stable", "microsoft-edge-beta", "microsoft-edge-dev"],
+      "directories": {
+        "linux": ["~/.config/microsoft-edge", "~/.config/microsoft-edge-beta", "~/.config/microsoft-edge-dev", "~/.cache/microsoft-edge"],
+        "darwin": ["~/Library/Application Support/Microsoft Edge", "~/Library/Application Support/Microsoft Edge Beta", "~/Library/Caches/Microsoft Edge"],
+        "windows": ["${LOCALAPPDATA}/Microsoft/Edge/User Data", "${LOCALAPPDATA}/Microsoft/Edge Beta/User Data"]
+      }
+    },
+    {
+      "id": "brave-browser",
+      "names": ["Brave", "Brave Browser", "brave-browser"],
+      "executables": ["brave", "brave-browser", "brave-browser-stable", "brave-browser-beta"],
+      "directories": {
+        "linux": ["~/.config/BraveSoftware/Brave-Browser", "~/.config/BraveSoftware/Brave-Browser-Beta", "~/.cache/BraveSoftware/Brave-Browser"],
+        "darwin": ["~/Library/Application Support/BraveSoftware/Brave-Browser", "~/Library/Application Support/BraveSoftware/Brave-Browser-Beta", "~/Library/Caches/BraveSoftware/Brave-Browser"],
+        "windows": ["${LOCALAPPDATA}/BraveSoftware/Brave-Browser/User Data", "${LOCALAPPDATA}/BraveSoftware/Brave-Browser-Beta/User Data"]
+      }
+    },
+    {
+      "id": "visual-studio-code",
+      "names": ["Code", "Visual Studio Code", "Code - OSS", "code"],
+      "executables": ["code", "code-insiders"],
+      "directories": {
+        "linux": ["~/.config/Code", "~/.config/Code - OSS", "~/.vscode"],
+        "darwin": ["~/Library/Application Support/Code", "~/.vscode"],
+        "windows": ["${APPDATA}/Code", "${USERPROFILE}/.vscode"]
+      }
+    },
+    {
+      "id": "codex",
+      "names": ["Codex", "codex"],
+      "executables": ["codex"],
+      "directories": {
+        "linux": ["~/.codex"],
+        "darwin": ["~/.codex"],
+        "windows": ["${USERPROFILE}/.codex"]
+      }
+    },
+    {
+      "id": "gnome-files",
+      "names": ["org.gnome.Nautilus", "Nautilus", "Files"],
+      "executables": ["nautilus"],
+      "directories": {
+        "linux": ["~/.config/nautilus", "~/.local/share/nautilus", "~/.cache/nautilus"]
+      }
+    },
+    {
+      "id": "firefox",
+      "names": ["Firefox", "firefox", "Mozilla Firefox"],
+      "executables": ["firefox", "firefox-esr"],
+      "directories": {
+        "linux": ["~/.mozilla/firefox", "~/.cache/mozilla/firefox"],
+        "darwin": ["~/Library/Application Support/Firefox", "~/Library/Caches/Firefox"],
+        "windows": ["${APPDATA}/Mozilla/Firefox", "${LOCALAPPDATA}/Mozilla/Firefox"]
+      }
+    }
+  ]
+}

@@ -22,6 +22,20 @@ changing operators ends it. **Host checks** reuses the last search.
 A separate temporary Android guest and a managed browser can run without
 searching personal devices. Device access still requires its own permission.
 
+Studio shows host tools in **Settings → Health** and after a TV discovery scan.
+**Check tools** invalidates stale resolution and probes each bundled, managed or
+PATH tool; a missing or failing tool expands its declared install/repair action.
+When the server reports the component `installable`, Studio can install or
+repair it from the reviewed artifact pinned in the component catalog into the
+app-managed component directory (`DEVICE_CONTROL_COMPONENT_DIR`, default
+`~/.vrooli/device-control/components`). Unpinned or host-package tools remain
+guided and never trigger an unverified download. The same catalog is available
+with `device-control strategy components --verify` and
+`device-control strategy actions`. Run one declared lifecycle action with
+`device-control strategy component-action <component> <action>` (for example
+`adb verify.adb`); unpinned or host-package tools return their guided
+instructions rather than downloading.
+
 Once a device is listed, inspect live state with
 `device-control device state <device-id> --json`. The report is sourced from
 the phone at request time; an unavailable field names the exact probe command.
@@ -113,7 +127,9 @@ sample; replace the cable before capturing evidence you intend to keep.
 
 ### Transport support today
 
-USB is the onboarding and release-evidence transport. After a trusted USB
+Device Control owns a private ADB daemon and key directory by default
+(`DEVICE_CONTROL_ADB_SERVER_MODE=private`); USB is the onboarding and
+release-evidence transport. After a trusted USB
 onboarding, Android devices may be promoted to wireless ADB with
 `device-control device promote --transport wireless`. Promotion keeps the same
 device id and verifies the recorded serial after connecting. The legacy TCP
@@ -345,7 +361,7 @@ exactly which controls it offers.
 
 | Failure | Meaning | Next action |
 |---|---|---|
-| No instances returned | multicast is blocked or the service is not advertised | confirm the LAN segment and host multicast firewall |
+| No instances returned | multicast is blocked or the service is not advertised | confirm the same LAN segment; on macOS enable Local Network access for Device Control, on Windows allow it on Private networks, or enter the endpoint manually |
 | Instance returned but unreachable | the endpoint stopped answering | wake the television and retry discovery |
 | Pairing refused | the code expired or is not six hexadecimal characters | reopen the TV prompt and pair with the new code |
 | Certificate rejected after a factory reset | the TV discarded the controller certificate | forget the retained identity and pair again |

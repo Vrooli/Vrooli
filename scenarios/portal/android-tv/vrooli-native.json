@@ -3,8 +3,8 @@
   "namespace": "com.vrooli.portal.tv",
   "app_name": "Vrooli TV",
   "target_sdk": 36,
-  "version_code": 98,
-  "version_name": "0.4.80",
+  "version_code": 99,
+  "version_name": "0.4.81",
   "default_profile": "daily",
   "profiles": {
     "preview": {

@@ -116,7 +116,7 @@ func workspaceOrigin(r *http.Request, port string, bindConversation bool) bool {
 	}
 	switch path {
 	case "/api/v1/desktop/{nodeID}/", "/api/v1/desktop-bridge/":
-	case chromeHostsPath, chromeHostsPath + "/access", chromeHostsPath + "/offer", chromeHostsPath + "/request", chromeHostsPath + "/forget", chromeHostsPath + "/reload", chromeHostsPath + "/pending", chromeExtensionPath, workspaceConversationTargetPath, "/api/v1/browser/stream", "/api/v1/browser/pane/sessions", "/api/v1/browser/pane/pair", "/api/v1/browser/pane/return":
+	case chromeHostsPath, chromeHostsPath + "/access", chromeHostsPath + "/offer", chromeHostsPath + "/request", chromeHostsPath + "/forget", chromeHostsPath + "/reload", chromeHostsPath + "/pending", chromeHostsPath + "/tabs", chromeExtensionPath, workspaceConversationTargetPath, "/api/v1/browser/stream", "/api/v1/browser/pane/sessions", "/api/v1/browser/pane/pair", "/api/v1/browser/pane/return":
 	case "/" + sessionsconnect.SessionsServiceName + "/":
 		// Connect mounts the entire service under one mux prefix. Restrict the
 		// proxy identity to exactly the two stable-create owner procedures.
@@ -129,19 +129,19 @@ func workspaceOrigin(r *http.Request, port string, bindConversation bool) bool {
 			return false
 		}
 	}
-	return localUIOrigin(r, port, path == "/api/v1/browser/stream" || (path == "/api/v1/desktop-bridge/" && r.URL.Path == macLoginPath+"/stream"))
+	return localUIOrigin(r, port, path == "/api/v1/browser/stream" || (path == "/api/v1/desktop-bridge/" && r.URL.Path == macLoginPath+"/stream"), path == chromeHostsPath || strings.HasPrefix(path, chromeHostsPath+"/"))
 }
 
 // Both the compact workspace and the Studio launcher require a browser request
 // through this installation's UI. A native token alone is insufficient.
-func localUIOrigin(r *http.Request, port string, stream bool) bool {
+func localUIOrigin(r *http.Request, port string, stream bool, allowAgent bool) bool {
 	if port == "" {
 		return false
 	}
 	if s, ok := identity.StatusFromContext(r.Context()); ok && s.FailureClass != "" && s.FailureClass != identity.FailureMissing {
 		return false
 	}
-	if provenance.FromContext(r.Context()).IsAgent() || !localOperatorTransport(r) {
+	if (!allowAgent && provenance.FromContext(r.Context()).IsAgent()) || !localOperatorTransport(r) {
 		return false
 	}
 	for _, h := range []string{"Authorization", "X-Forwarded-Proto"} {

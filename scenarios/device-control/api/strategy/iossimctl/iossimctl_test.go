@@ -13,13 +13,23 @@ import (
 // not macOS, so placement can resolve the simulator onto a trusted macOS node
 // instead of treating the requirement as a dead end.
 func TestDescribeDeclaresMacOSHostSubstrate(t *testing.T) {
-	previous := strategy.HostOS
-	strategy.HostOS = "linux"
-	t.Cleanup(func() { strategy.HostOS = previous })
-
-	declaration, err := NewWithUDID("simulator-123").Describe(context.Background())
+	declaration, err := NewWithConfig(Config{UDID: "simulator-123", HostOS: substrate.Linux}).Describe(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, []string{string(substrate.MacOSHost)}, declaration.Substrates)
+}
+
+// Enumerate is gated on the injected host operating system, not a package
+// global: a macOS control plane enumerates, a non-macOS one does not.
+func TestEnumerateIsGatedOnInjectedHostOS(t *testing.T) {
+	adapter := NewWithConfig(Config{UDID: "simulator-123", HostOS: substrate.Linux})
+	devices, err := adapter.Enumerate(context.Background())
+	require.NoError(t, err)
+	require.Empty(t, devices)
+
+	// ForDevice fences the selected UDID while preserving the injected host OS.
+	fenced, ok := adapter.ForDevice("other").(*Adapter)
+	require.True(t, ok)
+	require.Equal(t, substrate.Linux, fenced.hostOS)
 }
 
 func TestNewWithUDIDKeepsResolvedConfiguration(t *testing.T) {

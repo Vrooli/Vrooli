@@ -92,7 +92,12 @@ func (s *Service) requireCurrentDeviceObservation(deviceID string) (devicedomain
 	status := strings.ToLower(strings.TrimSpace(record.Status))
 	health := strings.ToLower(strings.TrimSpace(record.Health))
 	if status != strategy.StatusAvailable && health != strategy.StatusAvailable {
-		return devicedomain.Record{}, false, noCurrentEffectRoute(deviceID)
+		// A logical device is degraded when one transport is unreachable while
+		// another is fresh and available. Keep it actionable so route selection
+		// can choose the available profile and refuse only the failing one.
+		if (status != "degraded" && health != "degraded") || !hasFreshAvailableTransport(record, time.Now().UTC(), currentRouteObservationMaxAge) {
+			return devicedomain.Record{}, false, noCurrentEffectRoute(deviceID)
+		}
 	}
 	return record, true, nil
 }

@@ -698,8 +698,13 @@ function SharedTabAddress({ origin, source, managed, state, enabled, activate, s
     onChange={value => { setError(""); setDraft(value); }} onNavigate={url => request({ type: "navigate", url })} />;
   const message = error || (draft && !destination ? "Enter a valid HTTP or HTTPS address."
     : differentSite ? "To stay connected, enable “Keep sharing across sites” when sharing in Chrome." : "");
+  // The host owns the browser address bar. It provides a header slot and this
+  // portals the shared-tab navigation into it, so the pane never renders a
+  // second, non-functional address bar over the live stream. Hosts that give the
+  // pane no slot (the managed pane renders its own navigation) get none here.
+  if (!slot) return null;
   return <>
-    {slot ? createPortal(navigation, slot) : <div className="flex min-w-0 rounded-full border border-wc-default bg-wc-surface-raised ps-2">{navigation}</div>}
+    {createPortal(navigation, slot)}
     {message && <p className="px-3 py-1 text-xs text-wc-text-secondary" role="status">{message}</p>}
   </>;
 }

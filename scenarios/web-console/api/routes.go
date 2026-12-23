@@ -46,6 +46,9 @@ import (
 // of deliberate REST exceptions (WebSocket, SSE, uploads, and blob streaming).
 func (s *Server) setupRoutes() *sessionsH.Adapter {
 	s.router.Use(captureRouteOperation)
+	// Keep the remote browser surfaces on the owner's authority (see
+	// browser_access.go). This runs inside the framework's provenance layer.
+	s.router.Use(ownerDrivenBrowserSurface)
 	s.router.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeRequestCatalogError(w, r, "api.route.not_found", "endpoint_not_found", "The requested endpoint was not found")
 	})
@@ -281,6 +284,7 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	// to the origin this browser used (tunnel subdomain when present, localhost
 	// otherwise). The Notifications tab uses it to link to Notification Hub.
 	s.router.HandleFunc("/api/v1/external-url", handleExternalURL).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/link-destinations", handleLinkDestinations).Methods(http.MethodGet)
 	desktopBridge := func(ctx context.Context) (*nodereach.Client, error) {
 		client, base := bridgeNodeClient(ctx)
 		if client == nil || !base.Available {
@@ -306,6 +310,7 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	handoffRulesH.Module(s.handoffRules, nil).Mount(s.router)
 	snippetsH.Module(s.snippets, nil).Mount(s.router)
 	conversationH.Module(newConversationAdapter(s), nil).Mount(s.router)
+	s.router.HandleFunc("/api/v1/sessions/{id}/goal", s.handleConversationGoal).Methods(http.MethodGet, http.MethodPost)
 	s.router.HandleFunc("/api/v1/sessions/{id}/conversation/control/preflight", conversationControlRESTHandler("conversation.control.preflight", s.handleConversationControlPreflight)).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/sessions/{id}/conversation/control/execute", conversationControlRESTHandler("conversation.control.execute", s.handleConversationControlExecute)).Methods(http.MethodPost)
 	filePreviewH.Module(newFilePreviewAdapter(s), nil).Mount(s.router)

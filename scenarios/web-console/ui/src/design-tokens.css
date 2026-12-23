@@ -54,11 +54,28 @@ html:root:not([data-resolved-theme="light"]) {
   /* Enclosure body, and the shaded variant used for stands and side buttons. */
   --wc-device-body: color-mix(in srgb, var(--wc-device-theme-surface, var(--color-surface)) 72%, #8fa6c4 28%);
   --wc-device-body-shade: color-mix(in srgb, var(--wc-device-theme-surface, var(--color-surface)) 84%, #8fa6c4 16%);
+  /* Body material: a gentle top-to-bottom fall so the enclosure reads as an
+   * object with a lit upper edge rather than a flat slab. */
+  --wc-device-body-hi: color-mix(in srgb, var(--wc-device-body) 84%, #ffffff 16%);
+  --wc-device-body-lo: color-mix(in srgb, var(--wc-device-body) 88%, #05070d 12%);
+  /* Dark outer edge that separates the body from the pane behind it. */
+  --wc-device-edge: color-mix(in srgb, #05070d 42%, transparent);
   /* Lit top edge; what separates an enclosure from a filled rectangle. */
   --wc-device-rim: color-mix(in srgb, var(--wc-device-theme-fg, var(--color-foreground)) 26%, transparent);
+  --wc-device-rim-bright: color-mix(in srgb, var(--wc-device-theme-fg, var(--color-foreground)) 44%, transparent);
   /* Screen glass and the recess shadow around it. */
   --wc-device-screen: color-mix(in srgb, var(--wc-device-theme-bg, var(--color-background)) 92%, #000 8%);
+  --wc-device-screen-hi: color-mix(in srgb, var(--wc-device-screen) 90%, #8fa6c4 10%);
   --wc-device-screen-rim: color-mix(in srgb, #000 55%, transparent);
+  /* Leader chrome drawn inside the screen: the simplified sidebar, panel,
+   * header and composer of the window that owns the session. Low contrast by
+   * design — it explains the leader's layout, it is not the follower's UI. */
+  --wc-device-chrome: color-mix(in srgb, var(--wc-device-theme-bg, var(--color-background)) 90%, #fff 10%);
+  --wc-device-chrome-raised: color-mix(in srgb, var(--wc-device-chrome) 86%, var(--wc-device-theme-fg, var(--color-foreground)) 14%);
+  --wc-device-chrome-line: color-mix(in srgb, var(--wc-device-theme-fg, var(--color-foreground)) 13%, transparent);
+  --wc-device-chrome-item: color-mix(in srgb, var(--wc-device-theme-fg, var(--color-foreground)) 22%, transparent);
+  --wc-device-chrome-strong: color-mix(in srgb, var(--wc-device-theme-fg, var(--color-foreground)) 38%, transparent);
+  --wc-device-chrome-accent: color-mix(in srgb, var(--color-primary) 82%, transparent);
   /* Small relief details: home bar, camera, chin mark. */
   --wc-device-detail: color-mix(in srgb, var(--wc-device-theme-fg, var(--color-foreground)) 40%, transparent);
   /* Leader keyboard plate. Deliberately low contrast: it is an explanation of

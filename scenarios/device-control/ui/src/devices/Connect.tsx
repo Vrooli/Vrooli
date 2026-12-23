@@ -25,6 +25,7 @@ import {
   type BrowserProvider,
 } from "../api/surfaces";
 import { HostChecks, HostStatus } from "./HostChecks";
+import { HostComponents } from "./HostComponents";
 import { DeviceStatus } from "./status/DeviceStatus";
 import { WirelessPairing } from "./status/WirelessPairing";
 import { situationFromReport } from "./status/situation";
@@ -370,7 +371,7 @@ function SavedEmulators({ open }: { open: Open }) {
 
 function castReady(device?: Device) {
   return device?.transports?.some(
-    (route) => route.strategy_id === "google-cast" && route.health === "available",
+    (route) => route.transport_kind === "cast" && route.health === "available",
   );
 }
 
@@ -459,7 +460,7 @@ function Discovery({ open, owner }: { open: Open; owner: string }) {
       <div data-testid={selectors.pages.discoveryList}>
         {(services ?? []).map((service) => {
           const known = discoveryTarget(data?.surfaces ?? [], service);
-          const cast = service.strategy_id === "google-cast";
+          const cast = service.transport_kind === "cast";
           const label =
             displayLabel(service.name) ||
             displayLabel(service.model) ||
@@ -500,6 +501,7 @@ function Discovery({ open, owner }: { open: Open; owner: string }) {
         })}
       </div>
       {report && !paired && <HostChecks report={report} collapsible />}
+      {scan.isSuccess && <HostComponents compact />}
       <NetworkSetup open={open} />
     </section>
   );

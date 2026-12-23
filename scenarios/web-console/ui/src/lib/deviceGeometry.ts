@@ -51,6 +51,35 @@ export const DEVICE_GEOMETRY: Record<DeviceArchetype, DeviceGeometry> = {
   ultrawide: { width: 468, height: 190, radius: 8, bezel: 7, chin: 18, screenRadius: 3, base: "stand", baseHeight: 40 },
 };
 
+/** Lower and upper bounds on a declared screen aspect, so a bad frame cannot
+ * produce a degenerate silhouette. */
+const MIN_SCREEN_ASPECT = 0.32;
+const MAX_SCREEN_ASPECT = 4;
+
+/**
+ * The enclosure for an archetype at a particular screen aspect.
+ *
+ * The canonical table describes one shape per archetype, but the device it
+ * frames can be held in either orientation, and a tablet declared with a very
+ * different screen aspect must not silently keep the canonical one. Only the
+ * *width* follows the requested aspect: the screen height, bezel and chin are
+ * held constant, so the mapping is the exact inverse of the canonical shape at
+ * the canonical aspect and a smooth family of shapes everywhere else.
+ *
+ * A missing or non-finite aspect returns the canonical geometry unchanged.
+ */
+export function deviceGeometryFor(archetype: DeviceArchetype, screenAspect?: number | null): DeviceGeometry {
+  const geometry = DEVICE_GEOMETRY[archetype];
+  if (screenAspect === undefined || screenAspect === null || !Number.isFinite(screenAspect) || screenAspect <= 0) {
+    return geometry;
+  }
+  const aspect = Math.min(MAX_SCREEN_ASPECT, Math.max(MIN_SCREEN_ASPECT, screenAspect));
+  const screenHeight = geometry.height - geometry.bezel - geometry.chin;
+  const bezelRatio = geometry.bezel / screenHeight;
+  const width = (aspect + 2 * bezelRatio) * screenHeight;
+  return { ...geometry, width };
+}
+
 /** Screen rect in device units, for drawing. */
 export function screenBox(geometry: EnclosureGeometry): { x: number; y: number; width: number; height: number } {
   return {

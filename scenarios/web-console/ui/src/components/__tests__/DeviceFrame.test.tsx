@@ -36,6 +36,7 @@ function renderFrame(overrides: Partial<Parameters<typeof DeviceFrame>[0]> = {})
     gridCols={overrides.gridCols ?? 80}
     gridRows={overrides.gridRows ?? 24}
     kbOpen={overrides.kbOpen ?? false}
+    surface={overrides.surface ?? null}
     paneTheme={overrides.paneTheme ?? PANE_THEME}
     onTakeOver={onTakeOver}
   />);
@@ -119,6 +120,19 @@ describe("DeviceFrame", () => {
     const frame = screen.getByTestId("device-frame-full");
     expect(frame.dataset.keyboard).toBe("closed");
     expect(screen.queryByText(strings.deviceFrame.keyboardOpen)).toBeNull();
+  });
+
+  it("draws the leader's declared chrome inside the screen", () => {
+    renderFrame({
+      archetype: "monitor",
+      surface: { view: "terminal", tx: 0.2, ty: 0.08, tw: 0.6, th: 0.8, aspect: 1.8, chrome: ["sidebar", "panel", "header", "composer"] },
+    });
+    expect(screen.getByTestId("device-screen-chrome").dataset.chrome).toBe("sidebar,panel,header,composer");
+  });
+
+  it("draws no chrome for a leader that declared no surface", () => {
+    renderFrame({ archetype: "monitor", surface: null });
+    expect(screen.queryByTestId("device-screen-chrome")).toBeNull();
   });
 });
 

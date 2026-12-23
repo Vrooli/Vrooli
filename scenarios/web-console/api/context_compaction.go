@@ -8,6 +8,7 @@ package main
 // live only in this process. See docs/configuration/usage-modes.md.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -280,6 +281,7 @@ type goalScan struct {
 }
 
 type contextReading struct {
+	Window     int64
 	Tokens     int64
 	Model      string
 	GoalActive bool
@@ -308,7 +310,10 @@ func (m *compactionManager) readTranscriptContext(cs compactSession) (contextRea
 	if err != nil {
 		return out, err
 	}
-	out.Tokens, out.Model, out.Found = lastContextUsage(file, info.Size(), cs.Harness)
+	out, err = lastContextUsage(file, info.Size(), cs.Harness)
+	if err != nil {
+		return out, err
+	}
 	m.mu.Lock()
 	scan := m.goals[cs.Transcript]
 	m.mu.Unlock()
@@ -327,16 +332,42 @@ func (m *compactionManager) readTranscriptContext(cs compactSession) (contextRea
 	return out, err
 }
 
-// lastContextUsage finds the newest native context count and model in the last
-// 2 MB of a transcript.
-func lastContextUsage(file *os.File, size int64, harness string) (int64, string, bool) {
+// Read only the latest usage since the last native summary. A watcher or
+// a managed follow-up must never compact the same pre-summary sample twice.
+func lastContextUsage(file *os.File, size int64, harness string) (contextReading, error) {
 	const window = 2 << 20
 	start := max(size-window, 0)
-	buf := make([]byte, size-start)
-	if _, err := file.ReadAt(buf, start); err != nil && err != io.EOF {
-		return 0, "", false
+	data := make([]byte, size-start)
+	if _, err := file.ReadAt(data, start); err != nil {
+		return contextReading{}, err
 	}
-	return agenttranscript.LastContextUsage(buf, harness)
+	for len(data) > 0 {
+		i := bytes.LastIndexByte(data, '\n')
+		line := data[i+1:]
+		data = data[:max(i, 0)]
+		if agenttranscript.CompactionRecorded(line, harness) {
+			break
+		}
+		tokens, model, found := agenttranscript.LastContextUsage(line, harness)
+		if !found {
+			continue
+		}
+		reading := contextReading{Tokens: tokens, Model: model, Found: true}
+		if harness == "codex" {
+			var entry struct {
+				Payload struct {
+					Info struct {
+						Window int64 `json:"model_context_window"`
+					}
+				}
+			}
+			if json.Unmarshal(line, &entry) == nil {
+				reading.Window = entry.Payload.Info.Window
+			}
+		}
+		return reading, nil
+	}
+	return contextReading{}, nil
 }
 
 // compactionRecorded reports whether the transcript gained a compaction record
@@ -456,7 +487,8 @@ func (m *compactionManager) inspect(cs compactSession) sessionReading {
 
 // skipReason is why a session must not be compacted now, or "" when it may be.
 // Order matters: permanent reasons are reported before transient ones.
-func skipReason(r sessionReading) string {
+func skipReason(r sessionReading) string { return compactSkipReason(r, true) }
+func compactSkipReason(r sessionReading, manual bool) string {
 	switch {
 	case r.harness != "claude" && r.harness != "codex":
 		return skipHarness
@@ -470,7 +502,7 @@ func skipReason(r sessionReading) string {
 		return skipGoal
 	case r.readErr != nil || !r.found:
 		return skipNoReading
-	case r.tokens < compactMinTokens:
+	case manual && r.tokens < compactMinTokens:
 		return skipSmall
 	case r.state == string(session.ActivityWorking):
 		return skipBusy
@@ -570,6 +602,14 @@ func (m *compactionManager) record(id string, event compactEvent) compactEvent {
 // this moment. It re-reads the session first: a candidate list can be stale.
 func (m *compactionManager) Compact(ctx context.Context, id, trigger string) compactEvent {
 	event := compactEvent{At: m.now(), Trigger: trigger}
+	if d, ok := m.drv.(serverCompactDriver); ok && d.s.goals != nil {
+		release, reason := d.s.goals.reserveManualCompact(ctx, id)
+		if reason != "" {
+			event.Outcome, event.Reason = "skipped", reason
+			return event
+		}
+		defer release()
+	}
 	cs, ok := m.find(ctx, id)
 	if !ok {
 		event.Outcome, event.Reason = "skipped", skipNoSession

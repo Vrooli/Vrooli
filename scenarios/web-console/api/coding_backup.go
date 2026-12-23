@@ -205,6 +205,34 @@ func codingTranscriptLimit(harness, path string, now time.Time) cliutil.CodingLi
 	return last
 }
 
+// Only an owned, explicitly selected live session can report a provider
+// credit shortfall. Never propagate it to automatic backup on new sessions.
+func (s *Server) sessionCodingLimit(ctx context.Context, harness, sessionID string, onCredits bool) (cliutil.CodingLimit, string) {
+	if harness == "opencode" && sessionID != "" && !onCredits {
+		if provider, limited := s.openCodeCreditLimit(ctx, sessionID); limited && provider != "" {
+			return cliutil.CodingLimit{Harness: harness, Kind: "provider_limit", ObservedAt: time.Now()}, provider
+		}
+	}
+	return s.codingBackupLimit(ctx, harness, sessionID), ""
+}
+
+type codingLimitView struct {
+	cliutil.CodingLimit
+	Provider   string `json:"provider,omitempty"`
+	BillingURL string `json:"billing_url,omitempty"`
+}
+
+func limitView(limit cliutil.CodingLimit, provider string) codingLimitView {
+	view := codingLimitView{CodingLimit: limit, Provider: provider}
+	if provider != "" {
+		view.Kind = "provider_credit_shortfall"
+		if provider == "openrouter" {
+			view.BillingURL = "https://openrouter.ai/settings/credits"
+		}
+	}
+	return view
+}
+
 func (s *Server) codingBackupHandler(w http.ResponseWriter, r *http.Request) {
 	if !webConsoleSameOrigin(w, r) {
 		return
@@ -241,13 +269,13 @@ func (s *Server) codingBackupHandler(w http.ResponseWriter, r *http.Request) {
 		onCredits = sessionOnCredits(row)
 	}
 	if r.Method == http.MethodGet {
-		limit := s.codingBackupLimit(r.Context(), harness, r.URL.Query().Get("session_id"))
+		limit, provider := s.sessionCodingLimit(r.Context(), harness, sessionID, onCredits)
 		g := s.savedBackupGrant(r.Context(), harness)
 		var consent *cliutil.CodingBackupConsent
 		if g != nil && !g.RevocationPending {
 			consent = &g.Consent
 		}
-		writeNoStoreJSON(w, 200, map[string]any{"revocation_pending": g != nil && g.RevocationPending, "on_credits": onCredits, "limit": limit, "consent": consent, "decision": cliutil.CodingBackupDecision(time.Now(), limit, consent, "live", false)})
+		writeNoStoreJSON(w, 200, map[string]any{"revocation_pending": g != nil && g.RevocationPending, "on_credits": onCredits, "limit": limitView(limit, provider), "consent": consent, "decision": cliutil.CodingBackupDecision(time.Now(), limit, consent, "live", false)})
 		return
 	}
 	s.codingBackupOperations.Lock()

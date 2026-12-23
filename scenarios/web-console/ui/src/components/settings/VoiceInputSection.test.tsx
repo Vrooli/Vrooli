@@ -6,6 +6,15 @@ import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { renderWithProviders } from "../../test-utils";
 
 const audioMocks = vi.hoisted(() => ({
+  bytesToFeatures: vi.fn(),
+  updateWakeWordConfig: vi.fn(),
+  compareBest: vi.fn(),
+  liveTest: {
+    state: { status: "idle", history: [] as { score: number; timestamp: number; isMatch: boolean }[] },
+    startRecording: vi.fn(),
+    stopRecording: vi.fn(),
+    clearHistory: vi.fn(),
+  },
   getWakeWordConfig: vi.fn(),
   getVoiceStreamConfig: vi.fn(),
   getSpeakerVerificationStatus: vi.fn(),
@@ -13,6 +22,7 @@ const audioMocks = vi.hoisted(() => ({
   updateSpeakerVerificationConfig: vi.fn(),
   clearSpeakerVerificationProfile: vi.fn(),
   deleteSpeakerVerificationProfile: vi.fn(),
+  removeSpeakerVerificationProfile: vi.fn(),
   deleteWakeWordConfig: vi.fn(),
   fetchCapabilities: vi.fn(),
   probeWhisperHealth: vi.fn(),
@@ -20,6 +30,10 @@ const audioMocks = vi.hoisted(() => ({
 
 vi.mock("../../audio-integration", async (importActual) => ({
   ...(await importActual<typeof import("../../audio-integration")>()),
+  bytesToFeatures: audioMocks.bytesToFeatures,
+  createWakeWordEngine: () => ({ compareBest: audioMocks.compareBest }),
+  useWakeWordTest: () => audioMocks.liveTest,
+  updateWakeWordConfig: audioMocks.updateWakeWordConfig,
   getWakeWordConfig: audioMocks.getWakeWordConfig,
   getVoiceStreamConfig: audioMocks.getVoiceStreamConfig,
   getSpeakerVerificationStatus: audioMocks.getSpeakerVerificationStatus,
@@ -27,6 +41,7 @@ vi.mock("../../audio-integration", async (importActual) => ({
   updateSpeakerVerificationConfig: audioMocks.updateSpeakerVerificationConfig,
   clearSpeakerVerificationProfile: audioMocks.clearSpeakerVerificationProfile,
   deleteSpeakerVerificationProfile: audioMocks.deleteSpeakerVerificationProfile,
+  removeSpeakerVerificationProfile: audioMocks.removeSpeakerVerificationProfile,
   deleteWakeWordConfig: audioMocks.deleteWakeWordConfig,
   probeWhisperHealth: audioMocks.probeWhisperHealth,
 }));
@@ -35,7 +50,9 @@ vi.mock("../../api/capabilities", () => ({ fetchCapabilities: audioMocks.fetchCa
 describe("VoiceInputSection", () => {
   beforeEach(() => {
     vi.useRealTimers();
-    useWorkspaceStore.setState({ voiceEnabled: false, vadAutoStop: true, voiceLanguage: "auto", voiceShortcut: "Control+Space" });
+    vi.clearAllMocks();
+    audioMocks.liveTest.state = { status: "idle", history: [] };
+    useWorkspaceStore.setState({ agentVoiceMode: "auto", agentVoiceTransport: "webrtc", voiceEnabled: false, vadAutoStop: true, voiceLanguage: "auto", voiceShortcut: "Control+Space" });
     audioMocks.getWakeWordConfig.mockResolvedValue({ configured: false, template: null });
     audioMocks.getVoiceStreamConfig.mockResolvedValue({
       flushIntervalMs: 500,
@@ -161,12 +178,14 @@ describe("VoiceInputSection", () => {
     });
   });
 
-  it("removes an active speaker profile and routes the mic test refresh", async () => {
+  it("unbinds the active speaker profile without deleting it", async () => {
+    audioMocks.removeSpeakerVerificationProfile.mockResolvedValue({ profileIds: [] });
     useWorkspaceStore.setState({ voiceEnabled: true });
     renderWithProviders(<VoiceInputSection />);
     await waitFor(() => expect(screen.getByTestId("speaker-active-profiles")).toBeInTheDocument());
     fireEvent.click(screen.getByTitle(/removeProfileTitle/));
-    await waitFor(() => expect(audioMocks.updateSpeakerVerificationConfig).toHaveBeenCalled());
+    await waitFor(() => expect(audioMocks.removeSpeakerVerificationProfile).toHaveBeenCalledWith("profile-1"));
+    expect(audioMocks.deleteSpeakerVerificationProfile).not.toHaveBeenCalled();
   });
 
   it("shows failed voice and speaker checks and clears them after a successful refresh", async () => {
@@ -183,5 +202,128 @@ describe("VoiceInputSection", () => {
       expect(screen.queryByText("voice check unavailable")).not.toBeInTheDocument();
       expect(screen.queryByText("speaker check unavailable")).not.toBeInTheDocument();
     });
+  });
+
+  it("hides transport during dictation and restores the selected transport for agent voice", () => {
+    renderWithProviders(<VoiceInputSection />);
+    const route = screen.getByLabelText("agentVoice.route");
+    fireEvent.change(screen.getByLabelText("agentVoice.transport"), { target: { value: "websocket" } });
+    fireEvent.change(route, { target: { value: "dictation" } });
+    expect(screen.queryByLabelText("agentVoice.transport")).toBeNull();
+    expect(useWorkspaceStore.getState().agentVoiceMode).toBe("dictation");
+    fireEvent.change(route, { target: { value: "agent" } });
+    expect(screen.getByLabelText("agentVoice.transport")).toHaveValue("websocket");
+  });
+
+  it("abandons shortcut capture on blur without overwriting the shortcut", async () => {
+    useWorkspaceStore.setState({ voiceEnabled: true });
+    renderWithProviders(<VoiceInputSection />);
+    fireEvent.click(await screen.findByTestId("voice-shortcut-change"));
+    fireEvent.blur(screen.getByTestId("voice-shortcut-recording"));
+    expect(screen.queryByTestId("voice-shortcut-recording")).toBeNull();
+    expect(useWorkspaceStore.getState().voiceShortcut).toBe("Control+Space");
+  });
+
+  function commitSlider(id: string, value: number) {
+    const slider = screen.getByTestId(id);
+    fireEvent.change(slider, { target: { value: String(value) } });
+    fireEvent.blur(slider);
+  }
+
+  it("shares the silence timeout between auto-stop and persistent recording", async () => {
+    useWorkspaceStore.setState({ voiceEnabled: true });
+    renderWithProviders(<VoiceInputSection />);
+    await screen.findByTestId("advanced-streaming-toggle");
+    commitSlider("vad-silence-timeout-slider", 900);
+    expect(useWorkspaceStore.getState().segmentSilenceMs).toBe(900);
+    fireEvent.click(screen.getByTestId("persistent-mode-toggle"));
+    expect(await screen.findByTestId("segment-silence-slider")).toHaveValue("900");
+    commitSlider("segment-silence-slider", 1100);
+    expect(useWorkspaceStore.getState().vadSilenceTimeoutMs).toBe(1100);
+    await waitFor(() => expect(audioMocks.updateVoiceStreamConfig).toHaveBeenCalledWith({ vadSilenceMs: 1100 }));
+  });
+
+  it.each([
+    ["vs-flush-interval", "flushIntervalMs", 750],
+    ["vs-min-delta", "minDeltaBytes", 8192],
+    ["vs-overlap", "overlapBytes", 1024],
+    ["wake-word-threshold-slider", "wakeWordThreshold", 0.75],
+  ] as const)("persists the committed %s value", async (id, key, value) => {
+    useWorkspaceStore.setState({ voiceEnabled: true });
+    renderWithProviders(<VoiceInputSection />);
+    fireEvent.click(await screen.findByTestId("advanced-streaming-toggle"));
+    await screen.findByTestId(id);
+    commitSlider(id, value);
+    await waitFor(() => expect(audioMocks.updateVoiceStreamConfig).toHaveBeenCalledWith({ [key]: value }));
+  });
+
+  it("commits speaker sensitivity independently of stream configuration", async () => {
+    useWorkspaceStore.setState({ voiceEnabled: true });
+    renderWithProviders(<VoiceInputSection />);
+    await screen.findByTestId("speaker-active-profiles");
+    commitSlider("speaker-threshold-slider", 0.6);
+    await waitFor(() => expect(audioMocks.updateSpeakerVerificationConfig).toHaveBeenCalledWith(expect.objectContaining({ threshold: 0.6 })));
+    expect(audioMocks.updateVoiceStreamConfig).not.toHaveBeenCalled();
+  });
+
+  it.each(["getWakeWordConfig", "getSpeakerVerificationStatus", "fetchCapabilities", "getVoiceStreamConfig"] as const)(
+    "retries a failed %s from the error banner",
+    async (operation) => {
+      useWorkspaceStore.setState({ voiceEnabled: true });
+      audioMocks[operation].mockRejectedValueOnce(new Error("temporarily unavailable"));
+      renderWithProviders(<VoiceInputSection />);
+      if (operation === "getVoiceStreamConfig") fireEvent.click(await screen.findByTestId("advanced-streaming-toggle"));
+      fireEvent.click(await screen.findByTestId("error-retry-button"));
+      await waitFor(() => expect(screen.queryByText("temporarily unavailable")).toBeNull());
+      expect(audioMocks[operation]).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  function loadSamples() {
+    useWorkspaceStore.setState({ voiceEnabled: true });
+    audioMocks.bytesToFeatures.mockResolvedValue({ durationSec: 1 });
+    audioMocks.getWakeWordConfig.mockResolvedValue({
+      configured: true,
+      template: {
+        label: "Hello",
+        samples: Array.from({ length: 3 }, () => ({ audio: new Uint8Array([1, 2]), mime: "audio/webm" })),
+      },
+    });
+  }
+
+  it("compares restored clips and saves their audio with the renamed wake word", async () => {
+    loadSamples();
+    audioMocks.compareBest.mockReturnValue({ isMatch: true });
+    audioMocks.updateWakeWordConfig.mockResolvedValue({ configured: true });
+    renderWithProviders(<VoiceInputSection />);
+    await screen.findByTestId("wake-word-live-test");
+    fireEvent.click(screen.getByTestId("wake-word-test"));
+    expect(audioMocks.compareBest).toHaveBeenCalledTimes(3);
+    fireEvent.change(screen.getByTestId("wake-word-label"), { target: { value: " Console " } });
+    fireEvent.click(screen.getByTestId("wake-word-save"));
+    await waitFor(() => expect(audioMocks.updateWakeWordConfig).toHaveBeenCalledWith(expect.objectContaining({
+      label: "Console",
+      samples: Array.from({ length: 3 }, () => ({ audio: expect.any(Blob), sampleRateHz: 16000 })),
+    })));
+    fireEvent.click(screen.getAllByTitle(/\.remove$/)[0]!);
+    expect(screen.getByTestId("wake-word-save")).toBeDisabled();
+  });
+
+  it("ends a wake word test on mouse release, pointer exit or touch release and clears attempts", async () => {
+    loadSamples();
+    const live = audioMocks.liveTest;
+    live.state = { status: "recording", history: [{ score: 0.8, timestamp: 1, isMatch: true }] };
+    renderWithProviders(<VoiceInputSection />);
+    const button = await screen.findByTestId("wake-word-live-test");
+    fireEvent.mouseDown(button);
+    fireEvent.mouseUp(button);
+    fireEvent.mouseDown(button);
+    fireEvent.mouseLeave(button);
+    fireEvent.touchStart(button);
+    fireEvent.touchEnd(button);
+    expect(live.startRecording).toHaveBeenCalledTimes(3);
+    expect(live.stopRecording).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByTestId("wake-word-clear-history"));
+    expect(live.clearHistory).toHaveBeenCalledOnce();
   });
 });

@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidguest"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
@@ -29,6 +30,21 @@ type IsolatedAndroid struct {
 	// Plan is the machine-derived launch decision the guest runtime used, so a
 	// caller can record why these flags were chosen.
 	Plan substrate.LaunchPlan
+	// adapter is the guest's bound workspace adapter, used when a node attaches
+	// the guest to its primary service as a per-device strategy override.
+	adapter strategy.Strategy
+	// recordBinding persists an agent-run assignment for a routed guest so the
+	// exact turn can be restored after a control-plane restart (D-078).
+	recordBinding func(context.Context, DeviceTargetRunBinding) error
+}
+
+// RecordAgentBinding persists the exact fixed agent turn for a routed guest.
+// Local guests and Studio guests have no reversible binding and ignore this.
+func (g *IsolatedAndroid) RecordAgentBinding(ctx context.Context, binding DeviceTargetRunBinding) error {
+	if g == nil || g.recordBinding == nil {
+		return nil
+	}
+	return g.recordBinding(ctx, binding)
 }
 
 // RetireIdle atomically fences new input and replay leases before closure.
@@ -137,5 +153,5 @@ func StartIsolatedAndroid(ctx context.Context, owner string) (*IsolatedAndroid, 
 		}
 		return err
 	})
-	return &IsolatedAndroid{Service: service, Target: target, Done: done, Close: closeGuest, Plan: plan}, nil
+	return &IsolatedAndroid{Service: service, Target: target, Done: done, Close: closeGuest, Plan: plan, adapter: adapter}, nil
 }

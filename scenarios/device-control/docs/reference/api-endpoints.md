@@ -42,7 +42,9 @@ and mirrors `api-core/health.Response` field-for-field.
 
 Use the authenticated Studio owner route. `GET /api/v1/surfaces` includes
 `android_guest` with current capacity, host readiness, lifetime and idle
-timeout. Starting a temporary guest requires an installed image and KVM.
+timeout. Starting a temporary guest requires an installed image and a usable
+guest substrate on this host or on a reachable trusted fleet node (selected
+through placement; rented/cloud nodes require explicit cost approval).
 No personal profile or serial is accepted.
 
 | Owner request under `/api/v1/surfaces` | Result |
@@ -124,6 +126,39 @@ network capture currently return `no_evidence` with the WebView route; they do
 not assert that events were absent. Screenshots and recordings preserve the full frame by default and are not
 classified for private information. Explicit image redaction requires known
 sensitive regions; content-aware video redaction is unavailable.
+
+`POST /api/v1/devices/{id}/frames` accepts `actor`, `lease_token`, `count`
+(1-64) and `max_ms`, and returns a bounded `framebundle` (`application/vnd.vrooli.frame-bundle`)
+of workspace frames. The lease must be held locally or confirmed by Bridge's
+Bridge reach record; the node resolves the cross-node identity and uses its
+normal workspace display guard. Count 1 is a still observation; larger counts
+follow the live display and fall back to the current still when idle.
+
+`POST /api/v1/devices/{id}/media-sessions` accepts `actor`, `lease_token` and
+`mode` (`frames` or `h264`) and opens a persistent node-side live-media session
+under a locally held or Bridge-confirmed observation lease. `POST
+/api/v1/devices/{id}/media-sessions/{session}/pull` accepts `actor`,
+`lease_token`, `after` and `max_ms` and returns a bounded `mediabundle`
+(`application/vnd.vrooli.media-bundle`) with latest-frame images or an ordered,
+gap-free H.264 picture run; `status: "stale"` reports a dropped continuation
+that must restart from a keyframe. `POST
+/api/v1/devices/{id}/media-sessions/{session}/close` stops the session and
+releases its node-local observation session. Every pull rechecks the control
+plane's Bridge reach token.
+
+`POST /api/v1/routed-guests` accepts `reach_id`, `actor` and `lease_token`
+and starts a persistent node-side isolated Android guest under a
+Bridge-confirmed reach; it returns the guest id, cross-node serial, name and
+launch plan. The guest's adapter is registered as an exact per-device strategy
+override on the node so normal describe/state/flow/frames/media endpoints serve
+it. `POST /api/v1/routed-guests/{id}/close` stops the guest and removes its
+local target; closing is idempotent for a matching reach token and the node
+also closes on guest exit, five-minute idle or thirty-minute lifetime. `POST /api/v1/routed-guests/{id}/status` accepts `actor` and `lease_token`
+and reports structured liveness under the same Bridge-confirmed reach: alive
+answers include guest identity, last use, idle deadline and expiry, while a
+missing, stopping or exited guest returns `alive: false` with a reason and does
+not refresh the idle deadline. The control plane polls this probe for remote
+guests so a dead or unreachable guest closes its synthetic target promptly.
 
 `POST /api/v1/recordings/inspect` accepts `device_id`, `lease_token`, and
 `handle_id` for a recording retained by Device Control. It returns the owner's

@@ -24,7 +24,7 @@ type scenarioLinkResolver interface {
 // that browser through the public tunnel would ask the operator to sign in.
 // A tunnel can rewrite Host to loopback, so Host alone never selects this path.
 func resolveScenarioLink(r *http.Request, scenario string, resolver scenarioLinkResolver) (string, error) {
-	if scenario == "device-control" && localUIOrigin(r, os.Getenv("UI_PORT"), false) {
+	if scenario == "device-control" && localUIOrigin(r, os.Getenv("UI_PORT"), false, false) {
 		return resolver.ResolveExternalURL(r.Context(), scenario, "")
 	}
 	return resolver.ResolveExternalURLForNotice(r.Context(), scenario)

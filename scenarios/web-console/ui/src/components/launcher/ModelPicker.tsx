@@ -106,6 +106,15 @@ export default function ModelPicker({ restored, startWithSources = false, onOpen
 
   if (!open) return null;
 
+  // A tap on a model is the choice. There is nothing else to set on this
+  // screen: tuning for the current model lives on its own row and is applied
+  // when it is confirmed. The picker closes on the same tap.
+  const commit = (choice: RoleModelChoice) => {
+    if (loading || unavailable || choiceBlocked(choice)) return;
+    const draft = drafts[roleChoiceKey(choice)];
+    if (draft) setTuning(choice, validTuning(choice, draft));
+    onSelect(choice);
+  };
   const chosen = rows.find(row => row.id === pending);
   const missing = (pending && !choices.some(choice => roleChoiceKey(choice) === pending))
     || (sourceFilter !== ALL_SOURCES && !sources.some(source => source.id === sourceFilter));
@@ -121,6 +130,7 @@ export default function ModelPicker({ restored, startWithSources = false, onOpen
   );
   return (
     <FullPageDrawer
+      avoidKeyboard
       open
       onClose={onClose}
       title={showSources ? t("launcher.sources", "Model sources") : t(strings.terminalLauncher.modelPickerTitle)}
@@ -144,13 +154,6 @@ export default function ModelPicker({ restored, startWithSources = false, onOpen
           </div>
         </div>
       )}
-      footer={!showSources && <Button className="w-full" disabled={loading || unavailable || !chosen || chosen.blocked} onClick={() => {
-        if (!loading && !unavailable && chosen && !chosen.blocked) {
-          const draft = drafts[chosen.id];
-          if (draft) setTuning(chosen.choice, validTuning(chosen.choice, draft));
-          onSelect(chosen.choice);
-        }
-      }}>{t("launcher.useModel", "Use model")}</Button>}
     >
       {loading ? <p role="status" className="p-4">{t(strings.terminalLauncher.modelChoicesLoading)}</p>
         : unavailable ? <div className="space-y-3 p-4">
@@ -210,7 +213,8 @@ export default function ModelPicker({ restored, startWithSources = false, onOpen
           {sources.length > 1 && rows[index-1]?.source !== row.source && <h3 className="mb-3 pt-2 text-sm font-semibold">{row.sourceLabel}</h3>}
           <div className={cn("rounded-2xl border", active ? "border-wc-accent bg-wc-accent/5" : "border-wc-default")}>
           <button type="button" aria-pressed={active} disabled={row.blocked}
-            onClick={() => { setPending(row.id); }}
+            data-testid={`model-option-${choice.source}-${choice.model}`}
+            onClick={() => { commit(choice); }}
             className={cn("grid w-full gap-3 rounded-2xl p-4 text-start disabled:opacity-60", FOCUS_RING,
               !active && "hover:bg-wc-surface-input")}>
             <span className="flex flex-wrap items-baseline justify-between gap-2">

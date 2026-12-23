@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/recordings"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
@@ -21,9 +22,6 @@ func TestIOSSimulatorViewerPinsBootedSelectionAndRestrictsInput(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell fixture")
 	}
-	host := strategy.HostOS
-	strategy.HostOS = "darwin"
-	t.Cleanup(func() { strategy.HostOS = host })
 	dir := t.TempDir()
 	t.Setenv("PATH", dir)
 	t.Setenv("SIM_FIXTURE", dir)
@@ -46,7 +44,7 @@ else
   exit 2
 fi
 `), 0700))
-	adapter := iossimctl.NewWithUDID("selected")
+	adapter := iossimctl.NewWithConfig(iossimctl.Config{UDID: "selected", HostOS: substrate.MacOS})
 	_, err = adapter.ForDevice("other").(strategy.Observer).Observe(t.Context())
 	require.Error(t, err)
 	f := newAdapterFixture(t, adapter)

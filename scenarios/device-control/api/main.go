@@ -157,6 +157,7 @@ func main() {
 	controlService.SetFleetDispatch(control.NewBridgeFleetDispatch(http.DefaultClient, nil, bridgeCredentials))
 	controlService.SetBridgeDeviceLeases(control.NewBridgeDeviceLeases(http.DefaultClient, nil, bridgeCredentials))
 	controlService.SetBridgeArtifacts(control.NewBridgeArtifacts(http.DefaultClient, nil, bridgeCredentials))
+	controlService.SetRemoteMediaStream(control.NewBridgeMediaStream(http.DefaultClient, nil, bridgeCredentials))
 	maxVolumePercent, err := control.ParseMaxVolumePercent(environment.Value(processEnv, "DEVICE_CONTROL_MAX_VOLUME_PERCENT"))
 	if err != nil {
 		log.Fatalf("volume safety configuration failed: %v", err)
@@ -294,6 +295,10 @@ func main() {
 		return discovery.ResolveScenarioURLDefault(ctx, "agent-manager")
 	}
 	agentAuthority := deviceworkspaceH.AgentManagerAuthority(resolveAgentManager)
+	agentAuthority.UseControlService(controlService)
+	if err := agentAuthority.Guests().RestoreRoutedGuests(context.Background()); err != nil {
+		log.Printf("restore routed Android guests: %v", err)
+	}
 	defer agentAuthority.Close()
 	runAuthority := deviceworkspaceH.RunAuthorizer{
 		Current: controlService.DeviceTargetAgentSession,
@@ -388,6 +393,9 @@ func main() {
 			}
 			if err := controlService.QuiesceDeviceTargetHistory(ctx); err != nil {
 				return err
+			}
+			if err := controlService.ClosePrivateADBServer(ctx); err != nil {
+				log.Printf("close private ADB server: %v", err)
 			}
 			if browserErr != nil {
 				return browserErr

@@ -21,7 +21,7 @@ func (s *Service) healWirelessOnUSB(ctx context.Context) {
 	}
 	now := time.Now()
 	for _, record := range s.devices.ListActionable(now, 15*time.Minute) {
-		if record.StrategyID != "android-adb" || record.Kind != "physical" {
+		if !recordHasTransportKind(record, strategy.TransportKindADB) || record.Kind != "physical" {
 			continue
 		}
 		if !freshUSBTransport(record, now) {
@@ -57,24 +57,23 @@ func freshUSBTransport(record devicedomain.Record, now time.Time) bool {
 // adapter. Unsupported Android versions and an already-enabled setting both
 // return an error or a no-op, which is expected and ignored here.
 func (s *Service) enableNativeWireless(ctx context.Context, record devicedomain.Record) {
-	base, ok := s.registry.Get("android-adb")
-	if !ok {
-		return
-	}
-	scoped, ok := base.(strategy.DeviceScoped)
-	if !ok {
+	if s == nil || s.registry == nil {
 		return
 	}
 	serial := firstNonEmpty(record.ADBSerialClaim(), record.Serial)
 	if strings.TrimSpace(serial) == "" {
 		return
 	}
-	adapter := scoped.ForDevice(serial)
-	setter, ok := adapter.(interface {
-		SetWirelessDebugging(context.Context, bool) error
-	})
-	if !ok {
+	for _, base := range s.registry.Strategies() {
+		adapter := base
+		if scoped, ok := base.(strategy.DeviceScoped); ok {
+			adapter = scoped.ForDevice(serial)
+		}
+		setter, ok := adapter.(strategy.WirelessDebuggingController)
+		if !ok {
+			continue
+		}
+		_ = setter.SetWirelessDebugging(ctx, true)
 		return
 	}
-	_ = setter.SetWirelessDebugging(ctx, true)
 }

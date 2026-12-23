@@ -23,7 +23,7 @@ func (s *Service) evaluateFlowCondition(ctx context.Context, strat strategy.Stra
 			return err
 		}
 		if state.LockState != "unlocked" {
-			return fmt.Errorf("lock state is %q", state.LockState)
+			return strategy.NewFailureError(strategy.FailureDeviceLocked, fmt.Sprintf("lock state is %q", state.LockState))
 		}
 		return nil
 	case "screen-on", "screen-off":
@@ -37,7 +37,11 @@ func (s *Service) evaluateFlowCondition(ctx context.Context, strat strategy.Stra
 		}
 		want := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(condition.Kind)), "screen-")
 		if state.ScreenState != want {
-			return fmt.Errorf("screen state is %q; %s was not verified", state.ScreenState, want)
+			code := strategy.FailureScreenOff
+			if want != "on" {
+				code = strategy.FailurePrecondition
+			}
+			return strategy.NewFailureError(code, fmt.Sprintf("screen state is %q; %s was not verified", state.ScreenState, want))
 		}
 		return nil
 	case "capability":
@@ -79,6 +83,12 @@ func (s *Service) evaluateFlowCondition(ctx context.Context, strat strategy.Stra
 func classifyFlowFailure(err error) string {
 	if err == nil {
 		return ""
+	}
+	if failure, ok := strategy.FailureOf(err); ok {
+		switch failure.Code {
+		case strategy.FailureDeviceLocked, strategy.FailureScreenOff, strategy.FailureSurfaceUnavailable, strategy.FailurePrecondition, strategy.FailurePostcondition:
+			return "app-state"
+		}
 	}
 	if errors.Is(err, errWebViewStale) {
 		return "app-state"

@@ -41,7 +41,7 @@ it("[REQ:PORTAL-EVERYWHERE-EMB-02] renders the owner UI in a sandboxed frame on 
   const frame = screen.getByTitle("Notes");
   expect(frame).toHaveAttribute("sandbox", "allow-forms allow-scripts allow-same-origin");
   expect(frame).toHaveAttribute("referrerpolicy", "origin");
-  expect(frame).not.toHaveAttribute("allow");
+  expect(frame).toHaveAttribute("allow", "microphone");
   expect(frame).not.toHaveAttribute("allowfullscreen");
   expect(new URL((frame as HTMLIFrameElement).src).searchParams.get("__vrooli_bridge_require_nonce")).toBe("1");
 });
@@ -50,6 +50,28 @@ it("rejects a same-origin frame target so scripts cannot escape sandboxing", () 
   render(<ScenarioViewerFrame src="/apps/notes/proxy/" title="Notes" />);
   expect(screen.getByRole("alert")).toHaveTextContent("cannot be embedded");
   expect(screen.queryByTitle("Notes")).not.toBeInTheDocument();
+});
+
+it("[REQ:PORTAL-TV-INPUT] moves remote focus into the embedded owner on a television so the D-pad drives the app", () => {
+  window.history.replaceState({}, "", "/apps/notes?display=tv");
+  try {
+    render(<ScenarioViewerFrame src={target} title="Notes" />);
+    const frame = screen.getByTitle("Notes") as HTMLIFrameElement;
+    expect(document.activeElement).not.toBe(frame);
+    // Focus arrives as soon as the owner document loads, before the bridge
+    // handshake, so the remote controls the app immediately.
+    fireEvent.load(frame);
+    expect(document.activeElement).toBe(frame);
+  } finally {
+    window.history.replaceState({}, "", "/");
+  }
+});
+
+it("leaves focus on the Portal chrome on a desktop", () => {
+  render(<ScenarioViewerFrame src={target} title="Notes" />);
+  const frame = screen.getByTitle("Notes") as HTMLIFrameElement;
+  ready(frame);
+  expect(document.activeElement).not.toBe(frame);
 });
 
 it("[REQ:PORTAL-EVERYWHERE-EMB-01] accepts messages only from the current frame and exact owner origin", () => {

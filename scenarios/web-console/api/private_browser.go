@@ -55,7 +55,7 @@ func (p *privateBrowserLaunches) launch(w http.ResponseWriter, r *http.Request) 
 		writeRequestCatalogFailure(w, r, "private_browser.launch", "permission_denied", "A verified local desktop session is required", errors.New("desktop authorization requirements were not met"))
 		return
 	}
-	if !localUIOrigin(r, os.Getenv("UI_PORT"), false) {
+	if !localUIOrigin(r, os.Getenv("UI_PORT"), false, false) {
 		writeRequestCatalogFailure(w, r, "private_browser.launch", "permission_denied", "Same-origin desktop request required", errors.New("desktop origin validation failed"))
 		return
 	}

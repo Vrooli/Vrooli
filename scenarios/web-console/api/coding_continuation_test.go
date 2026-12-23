@@ -244,3 +244,19 @@ func TestExhaustedSourceFollowsTheLaunchCommand(t *testing.T) {
 		t.Fatalf("default source expected, got %q", got)
 	}
 }
+
+func TestContinuationProviderCreditShortfall(t *testing.T) {
+	f := limitedFacts(withSource(modelselection.RouteKindOwnKey, "openrouter", "blocked"), withSource(modelselection.RouteKindHosted, "opencode-go", "other"))
+	f.CreditProvider = "openrouter"
+	f.ExhaustedSource = ""
+	offer := planContinuation(f, continuationRules)
+	if offer.State != "limited" || offer.Limit.Kind != "provider_credit_shortfall" || offer.Limit.Provider != "openrouter" || offer.Limit.BillingURL != "https://openrouter.ai/settings/credits" || offer.Credits != nil || offer.Funding != nil {
+		t.Fatalf("unexpected provider offer %+v", offer)
+	}
+	if len(offer.Routes) != 2 || offer.Routes[0].Source != "opencode-go" || offer.Routes[1].Kind != routeWait {
+		t.Fatalf("routes %+v", offer.Routes)
+	}
+	if limitView(f.Limit, "openrouter.example").BillingURL != "" || limitView(f.Limit, "").Kind != "provider_limit" {
+		t.Fatal("unknown or ordinary limit exposed provider billing")
+	}
+}

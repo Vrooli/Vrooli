@@ -588,7 +588,7 @@ Web Console requests `?heartbeat=event` to detect a stalled stream even when the
 |-----------|---------|
 | `createSessionPreviewSource(sessionId)` / `sessionPreviewSource` | Decodes the proto responses into the viewer's models; scope is the session id, so repinning a pane resets the viewer. `sessionPreviewSource` caches by session so equal sessions share one object (the Markdown renderer compares sources by identity). |
 | `useFilePreviewController(source)` (package) | Owns the `idle → resolving → loadingText → ready \| unsupported \| error` state machine; request-id guarded; the only seam surfaces call to open a path. |
-| `FileViewer` (package) | The shell. Web Console adds its Hand off and Run buttons through `renderHeaderActions` (`ui/src/components/file-preview/ViewerActions.tsx`). |
+| `FileViewer` (package) | The shell. Web Console adds its Hand off and Run entries through `renderMenuItems`, inside the viewer's single actions menu (`ui/src/components/file-preview/ViewerActions.tsx`). |
 | `renderers` registry (package) | `Record<PreviewKind, PreviewRenderer>` — one lazily loaded component per kind; `rendererForKind` falls back to the unsupported renderer. |
 | `FileViewerHost` (`ui/src/components/FileViewerHost.tsx`) | Connects the viewer to the app: locale (i18next `cimode` becomes the viewer's `keys` pseudo-locale), the shared reading text size, localhost link rewriting. |
 

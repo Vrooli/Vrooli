@@ -104,6 +104,7 @@ func nativeThreadStatesProto(states []codex.NativeThreadState) *sessionsv1.ReadN
 		row := &sessionsv1.NativeThreadState{ThreadId: state.ThreadID, Status: state.Status, ActiveFlags: state.ActiveFlags, ActiveTurnId: state.ActiveTurnID, GoalAvailable: state.GoalAvailable}
 		if state.Goal != nil {
 			row.HasGoal = true
+			row.GoalObjective = state.Goal.Objective
 			row.GoalStatus = state.Goal.Status
 			row.TokensUsed = state.Goal.TokensUsed
 			row.TimeUsedSeconds = state.Goal.TimeUsedSeconds

@@ -1,11 +1,47 @@
 package hosttools
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"testing"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
+
+// The resolver's declared tool list and the service manifest's hostTools entry
+// must name exactly the same tools, so an operator reads one list and a new
+// dependency is declared in one place.
+func TestDeclaredToolsMatchServiceManifest(t *testing.T) {
+	raw, err := os.ReadFile("../../../.vrooli/service.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		HostTools []struct {
+			Name string `json:"name"`
+		} `json:"hostTools"`
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(manifest.HostTools))
+	for _, tool := range manifest.HostTools {
+		got = append(got, tool.Name)
+	}
+	want := Tools()
+	if len(got) != len(want) {
+		t.Fatalf("service.json hostTools = %v, hosttools.Tools() = %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("service.json hostTools = %v, hosttools.Tools() = %v", got, want)
+		}
+	}
+}
 
 func writeTool(t *testing.T, dir, name string, mode os.FileMode) string {
 	t.Helper()
@@ -139,5 +175,39 @@ func TestResolvePicksUpToolAfterInstall(t *testing.T) {
 	got := Resolve("adb")
 	if !got.Available || got.Source != SourceBundled {
 		t.Fatalf("after install = %+v, want bundled", got)
+	}
+}
+
+func TestComponentCatalogNamesTheSameHostTools(t *testing.T) {
+	// The strategy component catalog is the shared declaration consumed by
+	// readiness, while hosttools.Tools() is the resolver/CLI source. Keep them
+	// equal so a new host binary is added in both places or fails here.
+	require := slices.Equal(Tools(), strategy.HostToolComponentNames())
+	if !require {
+		t.Fatalf("hosttools.Tools() = %v, strategy host-tool components = %v", Tools(), strategy.HostToolComponentNames())
+	}
+}
+
+func TestComponentRootOverridesAndIsSearchedBeforePath(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(EnvComponentDir, root)
+	if got := ComponentRoot(); got != root {
+		t.Fatalf("ComponentRoot() = %q, want %q", got, root)
+	}
+	name := "adb"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	componentDir := filepath.Join(root, "adb")
+	if err := os.MkdirAll(componentDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(componentDir, name)
+	if err := os.WriteFile(path, []byte("fixture"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	resolved := Lookup("adb", ToolRoots(), func(string) (string, error) { return "/usr/bin/adb", nil })
+	if !resolved.Available || resolved.Source != SourceBundled || resolved.Path != path {
+		t.Fatalf("managed component was not preferred: %+v", resolved)
 	}
 }

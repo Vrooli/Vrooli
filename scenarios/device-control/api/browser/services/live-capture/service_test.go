@@ -709,6 +709,15 @@ func TestTabTransactionKeepsAdmittedSession(t *testing.T) {
 					return
 				}
 				if replacement.Load() == nil {
+					// The driver may retire the old lease and hand the same public
+					// session id to a replacement while the original transaction is
+					// awaiting this response. Close and forget the old owner first so
+					// the manager can admit the replacement under the same id.
+					if r.URL.Path == "/session/same/close" {
+						_, _ = w.Write([]byte(`{"success":true}`))
+						return
+					}
+					require.NoError(t, manager.Close(context.Background(), "same"))
 					fresh, err := manager.Create(context.Background(), autosession.Spec{ExecutionID: uuid.New(), Mode: autosession.ModeRecording})
 					require.NoError(t, err)
 					fresh.InitializePageTracking("https://replacement.test")

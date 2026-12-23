@@ -70,4 +70,19 @@ describe("full-screen composer snippets", () => {
     expect(screen.getByTestId("composer-input")).toHaveValue("");
     expect(touch).not.toHaveBeenCalled();
   });
+
+  it.each(["composer-save-snippet", "composer-save-snippet-expanded", "snippet-new"])(
+    "seeds %s from the draft and preserves it on cancel",
+    (action) => {
+      render(<Harness />);
+      fireEvent.change(screen.getByTestId("composer-input"), { target: { value: "Audit output" } });
+      if (action === "snippet-new") fireEvent.click(screen.getByTestId("composer-open-snippets-expanded"));
+      fireEvent.click(screen.getByTestId(action));
+      expect(screen.queryByTestId("snippet-picker")).toBeNull();
+      expect(screen.getByTestId("snippet-save-body")).toHaveValue("Audit output");
+      fireEvent.click(screen.getByText("snippets.cancel"));
+      expect(screen.queryByTestId("snippet-save-sheet")).toBeNull();
+      expect(screen.getByTestId("composer-input")).toHaveValue("Audit output");
+    },
+  );
 });

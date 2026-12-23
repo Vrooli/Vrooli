@@ -175,6 +175,12 @@ func validateAgainstDeclaration(ctx context.Context, flow Flow, d strategy.Strat
 func validateStepRoute(op strategy.NativeOperation, step Step, d strategy.Strategy, decl strategy.Declaration) error {
 	switch op.Route {
 	case strategy.RouteController:
+		if step.Kind == "controller-clear" {
+			if step.Target != "" || len(step.Arguments) != 0 || step.RetryBudget != 0 {
+				return fmt.Errorf("a controller-clear step cannot specify a target, arguments or retries")
+			}
+			return nil
+		}
 		state, _, err := parseControllerStep(step)
 		if err != nil {
 			return err

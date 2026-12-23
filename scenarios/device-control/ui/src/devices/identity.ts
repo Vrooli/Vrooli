@@ -2,6 +2,7 @@ import { AppWindow, Globe, Layers, Monitor, Smartphone, Speaker, Tv } from "luci
 import type { Inventory, Surface } from "../api/surfaces";
 import { strings } from "../consts/strings";
 import type { Preferences } from "../app/preferences";
+import { hasTransportKind, transportKindOf } from "../api/topology";
 
 export const kinds = {
   browser: Globe,
@@ -52,18 +53,22 @@ export function nameOf(surface: Surface, prefs: Preferences) {
   return (
     displayLabel(surface.name) ||
     displayLabel(surface.device?.model) ||
-    transportNames.get(surface.device?.strategy_id ?? "") ||
+    transportKindNames.get(transportKindOf(surface.device) ?? "") ||
     "Device"
   );
 }
 
+const transportKindNames = new Map([
+  ["tv-remote", "Android TV Remote"],
+  ["cast", "Google Cast"],
+  ["adb", "Android · ADB"],
+  ["desktop", "Desktop"],
+  ["ios-simulator", "iOS Simulator"],
+  ["ios-device", "iOS · XCUITest"],
+  ["home-assistant", "Home Assistant"],
+]);
+
 const transportNames = new Map([
-  ["android-tv-remote", "Android TV Remote"],
-  ["google-cast", "Google Cast"],
-  ["android-adb", "Android · ADB"],
-  ["ios-simctl", "iOS Simulator"],
-  ["ios-xcuitest", "iOS · XCUITest"],
-  ["ios-mirror", "iOS"],
   ["usb", "USB"],
   ["wireless", "Wi-Fi"],
   ["mdns", "mDNS"],
@@ -71,9 +76,17 @@ const transportNames = new Map([
   ["cast", "Google Cast"],
 ]);
 
-export function connectionName({ strategy_id, transport }: { strategy_id: string; transport?: string }) {
+export function connectionName({
+  transport,
+  transport_kind,
+}: {
+  transport?: string;
+  transport_kind?: string;
+}) {
   if (!transport || transport === "local") return;
-  if (transport === "mdns" && transportNames.has(strategy_id)) return transportNames.get(strategy_id);
+  if (transport === "mdns" && transport_kind && transportKindNames.has(transport_kind)) {
+    return transportKindNames.get(transport_kind);
+  }
   return transportNames.get(transport) ?? displayLabel(transport);
 }
 
@@ -81,7 +94,7 @@ export function surfaceInfo(surface: Surface) {
   const { device, kind, provider } = surface;
   // AVDs use the host's ADB selector and have no physical USB connection.
   const connection =
-    kind === "emulator" && device?.strategy_id === "android-adb" ? "ADB" : device && connectionName(device);
+    kind === "emulator" && hasTransportKind(device, "adb") ? "ADB" : device && connectionName(device);
   const info = [displayLabel(device?.host_node_id), displayLabel(device?.os_version), connection].filter(
     Boolean,
   );
@@ -99,7 +112,7 @@ export function surfaceInfo(surface: Surface) {
     }
     return provider === "browserbase" ? "Browserbase" : "Chromium";
   }
-  return displayLabel(device?.model) || transportNames.get(device?.strategy_id ?? "") || "";
+  return displayLabel(device?.model) || transportKindNames.get(transportKindOf(device) ?? "") || "";
 }
 
 // A discovered endpoint may have been merged into a single device with
@@ -107,16 +120,21 @@ export function surfaceInfo(surface: Surface) {
 // can select its Live destination. Similar names and suffixes are not IDs.
 export function discoveryTarget(
   surfaces: Surface[],
-  service: { id: string; identity_key?: string; strategy_id?: string },
+  service: {
+    id: string;
+    identity_key?: string;
+    identity_kind?: string;
+    transport_kind?: string;
+  },
 ): Surface | undefined {
   // A merged TV may show an ADB serial as its primary identity. Only
   // the Cast claim can identify its receiver. Never match by address.
-  if (service.strategy_id === "google-cast" && service.identity_key?.trim()) {
+  const cast =
+    service.identity_kind === "cast-id" || service.transport_kind === "cast";
+  if (cast && service.identity_key?.trim()) {
     const key = service.identity_key.toLowerCase();
     const matches = surfaces.filter(({ id, device }) => {
-      const claims =
-        device?.claims?.filter((claim) => claim.kind === "cast-id" && claim.strategy_id === "google-cast") ??
-        [];
+      const claims = device?.claims?.filter((claim) => claim.kind === "cast-id") ?? [];
       if (claims.length) return claims.every((claim) => claim.value.toLowerCase() === key);
       return id === service.id && (!device?.identity_key || device.identity_key.toLowerCase() === key);
     });
@@ -137,8 +155,8 @@ export function requiresPairing(surface: Surface) {
   return (
     surface.kind === "tv" &&
     surface.availability === "offline" &&
-    surface.device?.strategy_id === "android-tv-remote" &&
-    surface.device.health_reason === "pairing_required"
+    hasTransportKind(surface.device, "tv-remote") &&
+    surface.device?.health_reason === "pairing_required"
   );
 }
 

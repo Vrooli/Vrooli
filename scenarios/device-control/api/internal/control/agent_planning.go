@@ -84,6 +84,18 @@ func (t *agentIteration) direct(ctx context.Context) (bool, error) {
 			return true, nil
 		}
 	}
+	// A declared media or key step is free: it needs no observation and no
+	// inference. Take it as the first move so the agent matches the plan's
+	// deterministic ordering and a "pause"/"press down"/"volume up" goal costs
+	// nothing, instead of observing or consulting a controller first.
+	if initial {
+		if plan, ok := declaredAgentStepPlan(t.run.Goal, t.allowed, t.declaration); ok {
+			t.plan, t.usedDirectRoute = plan, true
+			t.run.StageMetrics.DirectDeclaredStepAttempts++
+			t.appendChapter("direct-declared-step-1", "passed", "resolved a declared media or key step without semantic observation or model planning")
+			return true, nil
+		}
+	}
 	if (t.iteration == 1 || t.memoryDisabled || agentHasCompletedHome(t.history)) && t.worldModel.Semantics != nil {
 		if semanticPlan, found := directAgentSemanticLabelPlan(t.run.Goal, *t.worldModel.Semantics, t.allowed); found {
 			t.plan, t.usedDirectRoute = semanticPlan, true

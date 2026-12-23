@@ -61,7 +61,8 @@ export interface ChromeHost {
 type HostAction = { host_id: string } | {
   host_id: string;
   web_console_session_id: string;
-  destination: "google-cloud" | "new-tab" | "existing" | "agent-tab";
+  destination: "google-cloud" | "new-tab" | "existing" | "agent-tab" | "share-tab";
+  tab_id?: number;
 };
 
 export async function chromePending(id: string, signal: AbortSignal) {
@@ -71,6 +72,23 @@ export async function chromePending(id: string, signal: AbortSignal) {
   if (!response.ok) return undefined;
   const payload = await readChromeResponse(response);
   return typeof payload.pending === "boolean" ? payload as { pending: boolean; expires_at?: string } : undefined;
+}
+
+export interface ChromeTabEntry {
+  id: number;
+  title: string;
+  url: string;
+  active: boolean;
+  fav_icon?: string;
+}
+// Open tabs the owner can connect remotely, without the extension popup.
+export async function chromeTabs(id: string, signal: AbortSignal) {
+  const response = await authenticatedRestFetch(`/api/v1/browser/hosts/tabs?session_id=${encodeURIComponent(id)}`, {
+    signal, mode: "same-origin", redirect: "error", cache: "no-store",
+  });
+  if (!response.ok) return undefined;
+  const payload = await readChromeResponse(response);
+  return Array.isArray(payload.tabs) ? (payload.tabs as ChromeTabEntry[]) : undefined;
 }
 
 export function reloadChromeHost(signal: AbortSignal, hostId: string) {

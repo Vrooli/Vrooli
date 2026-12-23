@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"sync"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appstorage"
 	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
@@ -43,6 +45,13 @@ func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context)
 		r.HandleFunc("/api/v1/devices/{id}", h.describeDevice).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/devices/{id}", h.forgetDevice).Methods(http.MethodDelete)
 		r.HandleFunc("/api/v1/devices/{id}/state", h.deviceState).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/observations", h.deviceObservations).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/surface", h.deviceSurfaceHandler).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/routes", h.deviceRoutes).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/applications", h.deviceApplications).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/plan", h.devicePlan).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/run", h.runGoal).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/stream", h.deviceObservationStream).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/devices/{id}/controller/hold", h.holdControllerState).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/controller/clear", h.clearControllerState).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/tv-hardware", h.tvHardware).Methods(http.MethodGet)
@@ -55,9 +64,22 @@ func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context)
 		r.HandleFunc("/api/v1/devices/{id}/actuate", h.actuateDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/screen", h.screenDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/capture", h.captureDevice).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/frames", h.deviceFrames).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/media-sessions", h.routedMediaOpen).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/media-sessions/{session}/pull", h.routedMediaPull).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/media-sessions/{session}/close", h.routedMediaClose).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/routed-guests", h.routedGuestOpen).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/routed-guests/{id}/close", h.routedGuestClose).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/routed-guests/{id}/status", h.routedGuestStatus).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/launch", h.launchApp).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/install", h.installApp).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/apps", h.appLifecycle).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/applications/{package}/data", h.deviceAppData).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/applications/{package}/data/file", h.deviceAppDataFile).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/applications/{package}/data/export", h.deviceAppDataExport).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/applications/{package}/data/query", h.deviceAppDataQuery).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/applications/{package}/data/write", h.deviceAppDataWrite).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/applications/{package}/data/write/stream", h.deviceAppDataWriteStream).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/volume", h.volumeDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/merge", h.mergeDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/split", h.splitDevice).Methods(http.MethodPost)
@@ -85,6 +107,11 @@ func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context)
 		r.HandleFunc("/api/v1/strategies", h.listStrategies).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/strategies/{id}/verify", h.verifyStrategy).Methods(http.MethodGet, http.MethodPost)
 		r.HandleFunc("/api/v1/operations", h.listOperations).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/observations", h.listObservations).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/components", h.listComponents).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/components/{name}/actions/{action}", h.runComponentAction).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/app-storage/catalog", h.appStorageCatalog).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/actions", h.listActions).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/fleet/dispatch", h.dispatchFleetJob).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/fleet/nodes", h.listFleetNodes).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/fleet/devices", h.listFleetDevices).Methods(http.MethodGet)
@@ -127,6 +154,10 @@ type handler struct {
 	anchors                    *internalflows.AnchorStore
 	resolveGatewayCreditCaller func(context.Context) (string, error)
 	authorizeAgentRun          func(context.Context, string, string) (func(context.Context) error, internal.Session, error)
+	storageMu                  sync.Mutex
+	storagePath                string
+	storageResolver            appstorage.Resolver
+	storageLoaded              bool
 }
 
 func write(w http.ResponseWriter, status int, v any) {
@@ -150,6 +181,19 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "devices_discover", Path: "/api/v1/devices/discover", Method: "POST", Summary: "Search selected device transports or browse nearby TV and Cast services", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_semantics", Path: "/api/v1/devices/{id}/semantics", Method: "POST", Summary: "Read a bounded accessibility snapshot under a device lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_state", Path: "/api/v1/devices/{id}/state", Method: "GET", Summary: "Read live device state", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_observations", Path: "/api/v1/devices/{id}/observations", Method: "GET", Summary: "Project the observation catalog against a device's per-transport declarations", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_surface", Path: "/api/v1/devices/{id}/surface", Method: "GET", Summary: "One device's executable steps, observation modalities, route plans and gaps, plus optional live state", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_routes", Path: "/api/v1/devices/{id}/routes", Method: "GET", Summary: "Server-owned ordered transport route plans for one device, with reasons for every unavailable candidate", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_applications", Path: "/api/v1/devices/{id}/applications", Method: "GET", Summary: "Installed applications with declared storage locations and the current foreground package", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_app_data", Path: "/api/v1/devices/{id}/applications/{package}/data", Method: "GET", Summary: "List bounded metadata below one installed application's declared data directory through the platform authority", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_app_data_file", Path: "/api/v1/devices/{id}/applications/{package}/data/file", Method: "GET", Summary: "Read bounded bytes of one regular file below an installed application's declared data directory", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_app_data_export", Path: "/api/v1/devices/{id}/applications/{package}/data/export", Method: "GET", Summary: "Read one resumable bounded chunk (with offset progress, EOF and SHA-256) of a regular file below an installed application's declared data directory", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_app_data_query", Path: "/api/v1/devices/{id}/applications/{package}/data/query", Method: "POST", Summary: "Run one bounded read-only SQL query against a SQLite database below an installed application's declared data directory", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_app_data_write", Path: "/api/v1/devices/{id}/applications/{package}/data/write", Method: "POST", Summary: "Apply one confirmed, lease-owned SQLite write or bounded atomic migration transactionally on an Android device with a pre-write backup below the declared data directory", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_app_data_write_stream", Path: "/api/v1/devices/{id}/applications/{package}/data/write/stream", Method: "POST", Summary: "Run one confirmed, lease-owned SQLite write while streaming bounded stage and per-chunk progress events and the final result or error over SSE", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_plan", Path: "/api/v1/devices/{id}/plan", Method: "GET", Summary: "Resolve a goal to a deterministic route, or the observation it needs, before any inference", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_run", Path: "/api/v1/devices/{id}/run", Method: "POST", Summary: "Execute a goal's cheapest deterministic route in one call, or report the observation it needs; never spends inference", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_observation_stream", Path: "/api/v1/devices/{id}/stream", Method: "GET", Summary: "Follow selected observation modalities live over SSE, with honest gap events", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "devices_pair_start", Path: "/api/v1/devices/{id}/pair/start", Method: "POST", Summary: "Start the owner-present Android TV Remote pairing handshake", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_pair_complete", Path: "/api/v1/devices/{id}/pair/complete", Method: "POST", Summary: "Complete an owner-present Android TV Remote pairing handshake", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_pair_cancel", Path: "/api/v1/devices/{id}/pair/cancel", Method: "POST", Summary: "Dismiss the active Android TV Remote pairing prompt", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
@@ -158,6 +202,13 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "devices_controller_clear", Path: "/api/v1/devices/{id}/controller/clear", Method: "POST", Summary: "Release all stateful controller buttons and axes under the current exclusive lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_screen", Path: "/api/v1/devices/{id}/screen", Method: "POST", Summary: "Wake, sleep or prepare a device with verified state", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_capture", Path: "/api/v1/devices/{id}/capture", Method: "POST", Summary: "Capture a still or bounded recording through the flow owner", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_frames", Path: "/api/v1/devices/{id}/frames", Method: "POST", Summary: "Capture a bounded batch of workspace frames under a locally held or Bridge-confirmed lease", Category: "devices", RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "The viewer decodes the bounded frame bundle bytes directly."}},
+	{ID: "devices_media_open", Path: "/api/v1/devices/{id}/media-sessions", Method: "POST", Summary: "Open a persistent node-side live-media session under a locally held or Bridge-confirmed observation lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_media_pull", Path: "/api/v1/devices/{id}/media-sessions/{session}/pull", Method: "POST", Summary: "Pull the next bounded frame or H.264 picture batch from a persistent live-media session", Category: "devices", RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "The viewer decodes the bounded media bundle bytes directly."}},
+	{ID: "devices_media_close", Path: "/api/v1/devices/{id}/media-sessions/{session}/close", Method: "POST", Summary: "Close a persistent live-media session and release its node-local observation session", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "routed_guests_open", Path: "/api/v1/routed-guests", Method: "POST", Summary: "Open a persistent node-side isolated Android guest under a Bridge-confirmed reach", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "routed_guests_close", Path: "/api/v1/routed-guests/{id}/close", Method: "POST", Summary: "Close a persistent node-side isolated Android guest and remove its local target", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "routed_guests_status", Path: "/api/v1/routed-guests/{id}/status", Method: "POST", Summary: "Report whether a routed Android guest is still alive without refreshing its idle deadline", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_tv_hardware", Path: "/api/v1/devices/{id}/tv-hardware", Method: "GET", Summary: "Read source-attributed Android TV input, CEC, firmware and capture-path facts", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "devices_tv_input_select", Path: "/api/v1/devices/{id}/tv-input/select", Method: "POST", Summary: "Select one freshly enumerated TV input under a lease and verify current-input readback", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_install", Path: "/api/v1/devices/{id}/install", Method: "POST", Summary: "Install a local APK, verify it, and optionally open and screenshot it", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
@@ -188,6 +239,11 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "android_conformance_plan", Path: "/api/v1/conformance/android", Method: "GET", Summary: "Describe the physical Android conformance plan", Category: "conformance", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "android_conformance_run", Path: "/api/v1/conformance/android/run", Method: "POST", Summary: "Run physical Android conformance against a fixture", Category: "conformance", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "operations_list", Path: "/api/v1/operations", Method: "GET", Summary: "List the native step kinds with their requirement and execution rules", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "observations_list", Path: "/api/v1/observations", Method: "GET", Summary: "List the observation modalities with their gating capability, acquisition shape and requirement", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "components_list", Path: "/api/v1/components", Method: "GET", Summary: "Resolve declared host components for this machine with artifacts, readiness and guided actions", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "components_action", Path: "/api/v1/components/{name}/actions/{action}", Method: "POST", Summary: "Run one declared host-component action: verify, install, update or repair", Category: "strategies", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "actions_list", Path: "/api/v1/actions", Method: "GET", Summary: "List shared onboarding and component action specs with owner, inputs, instructions and verification", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "app_storage_catalog", Path: "/api/v1/app-storage/catalog", Method: "GET", Summary: "Query the declared known-application storage catalog merged with its live-reloaded operator overlay", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "strategies_list", Path: "/api/v1/strategies", Method: "GET", Summary: "List strategy dispositions", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "strategy_verify", Path: "/api/v1/strategies/{id}/verify", Method: "GET", Summary: "Run fixed strategy conformance", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "fleet_dispatch", Path: "/api/v1/fleet/dispatch", Method: "POST", Summary: "Run a device-control verb on a trusted node", Category: "fleet", RESTException: module.ThirdPartyJSONREST("POST")},

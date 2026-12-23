@@ -16,7 +16,14 @@ export interface OffToolbarControl {
   node: ReactNode;
 }
 
+export interface GoalControl {
+  label: string;
+  icon: ReactNode;
+  open: () => void;
+}
+
 interface KeyComboPickerProps {
+  goalControl?: GoalControl;
   /**
    * Callback to inject input into the active terminal via the input
    * gate. KeyComboPicker always submits as the "named_key" intent.
@@ -46,6 +53,7 @@ export default function KeyComboPicker({
   triggerClassName,
   triggerStyle,
   triggerLabel,
+  goalControl,
   offToolbarControls = [],
   showKeyCombos = true,
 }: KeyComboPickerProps) {
@@ -160,7 +168,7 @@ export default function KeyComboPicker({
         {/* Controls that are not on the toolbar. Listed first because
             they are why the sheet is reachable at all — the key combos
             below are the long tail. */}
-        {offToolbarControls.length > 0 && (
+        {(goalControl || offToolbarControls.length > 0) && (
           <div data-testid="more-off-toolbar" className="border-b border-wc-default px-3 pb-3 pt-2">
             <h3 className="pb-1.5 text-xs font-semibold uppercase tracking-wider text-wc-text-muted">
               {t(strings.keyComboPicker.offToolbar)}
@@ -176,6 +184,14 @@ export default function KeyComboPicker({
                   <span className="min-w-0 truncate text-sm text-wc-text-secondary">{control.label}</span>
                 </div>
               ))}
+              {goalControl && (
+                <button type="button" data-testid="more-control-goal"
+                  className="flex items-center gap-3 text-sm text-wc-text-secondary"
+                  onClick={() => { setOpen(false); goalControl.open(); }}>
+                  <span className="grid size-11 place-items-center rounded-lg border border-wc-default bg-wc-surface-input">{goalControl.icon}</span>
+                  {goalControl.label}
+                </button>
+              )}
             </div>
           </div>
         )}

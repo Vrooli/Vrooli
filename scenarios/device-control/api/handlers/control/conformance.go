@@ -11,12 +11,6 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
-// hostTools are the external binaries a device transport may shell out to.
-// "adb" backs every Android and Android TV path; "ffmpeg" is the declared
-// optional host tool (see .vrooli/service.json hostTools). Resolving them here
-// makes first-run readiness a data query, not scattered prose.
-var hostTools = []string{"adb", "ffmpeg"}
-
 type androidConformanceRequest struct {
 	DeviceID   string `json:"device_id"`
 	Actor      string `json:"actor"`
@@ -55,7 +49,8 @@ func (h *handler) listStrategies(w http.ResponseWriter, r *http.Request) {
 		// Tiers are derived from the declared capabilities. Some strategies
 		// intentionally leave Declaration.Tiers empty so the capability model
 		// remains the single source of truth.
-		out = append(out, map[string]any{"id": d.StrategyID, "description": d.Description, "status": d.Status, "reason": d.Reason, "substrates": append([]string{}, d.Substrates...), "placement": verdicts[d.StrategyID], "capabilities": d.Capabilities, "tiers": strategy.Tiers(d), "executable_step_kinds": h.service.ExecutableSteps(d), "unavailable_step_kinds": h.service.UnavailableSteps(d), "next_actions": append([]string{}, d.NextActions...), "promotable": d.Promotable, "evidence_class": d.EvidenceClass, "minimum_useful_fps": d.MinimumUsefulFPS})
+		profile, _ := h.service.StrategyProfile(d.StrategyID)
+		out = append(out, map[string]any{"id": d.StrategyID, "description": d.Description, "status": d.Status, "reason": d.Reason, "profile": profile, "substrates": append([]string{}, d.Substrates...), "placement": verdicts[d.StrategyID], "capabilities": d.Capabilities, "tiers": strategy.Tiers(d), "executable_step_kinds": h.service.ExecutableSteps(d), "unavailable_step_kinds": h.service.UnavailableSteps(d), "next_actions": append([]string{}, d.NextActions...), "promotable": d.Promotable, "evidence_class": d.EvidenceClass, "minimum_useful_fps": d.MinimumUsefulFPS})
 	}
 	// The static catalogue and this host's own substrates are returned beside
 	// the live verdicts, so a consumer can answer "what substrates exist, what
@@ -65,7 +60,9 @@ func (h *handler) listStrategies(w http.ResponseWriter, r *http.Request) {
 		"strategies":          out,
 		"substrate_catalogue": substrate.Catalogue(),
 		"local_node":          h.service.LocalPlacementNode(),
-		"host_tools":          hosttools.Readiness(hostTools...),
+		"host_tools":          hosttools.Readiness(hosttools.Tools()...),
+		"components":          h.service.ComponentReadiness(r.Context(), false),
+		"actions":             strategy.Actions(),
 	})
 }
 

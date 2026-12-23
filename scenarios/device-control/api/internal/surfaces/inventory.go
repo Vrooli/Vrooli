@@ -89,6 +89,9 @@ func nativeView(t control.NativeSurface, guest *deviceworkspace.Guest) Surface {
 			v.handoff()
 		}
 	}
+	if t.Handoff && v.CanControl && !t.Android {
+		v.handoff()
+	}
 	return v
 }
 

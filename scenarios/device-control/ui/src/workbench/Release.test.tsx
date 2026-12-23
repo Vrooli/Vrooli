@@ -24,12 +24,12 @@ function fixture({expired=false, refused=false}={}) {
   const review:ReleaseReview={approval:{expires_at:Date.now()+(expired?-1000:300000),id:"run",signature:"receipt"},reconcile_previous:true,
     browser_steps:2,device_steps:1,device_seconds:60,scope:"reviewed",check,warnings:[]};
   const sessions=[
-    {id:"lab",kind:"device",name:"Lab",availability:"ready",driver:"idle",device:{id:"lab",kind:"physical",strategy_id:"android-adb"}},
-    {id:"guest",kind:"emulator",name:"Guest",availability:"ready",driver:"idle",isolated:true,device:{id:"guest",kind:"emulator",strategy_id:"android-adb"}},
-    {id:"tv",kind:"device",name:"TV",device_class:"tv",device:{id:"tv",kind:"physical",strategy_id:"android-adb"}},
-    {id:"ios",kind:"device",name:"Other",device:{id:"ios",kind:"physical",strategy_id:"ios"}},
-    {id:"busy",kind:"device",name:"Busy",availability:"ready",driver:"human",device:{id:"busy",kind:"physical",strategy_id:"android-adb"}},
-    {id:"wrong",kind:"device",name:"Foreign",device:{id:"lab",kind:"physical",strategy_id:"android-adb"}},
+    {id:"lab",kind:"device",name:"Lab",availability:"ready",driver:"idle",device:{id:"lab",kind:"physical",strategy_id:"android-adb",transport_kind:"adb"}},
+    {id:"guest",kind:"emulator",name:"Guest",availability:"ready",driver:"idle",isolated:true,device:{id:"guest",kind:"emulator",strategy_id:"android-adb",transport_kind:"adb"}},
+    {id:"tv",kind:"device",name:"TV",device_class:"tv",device:{id:"tv",kind:"physical",strategy_id:"android-adb",transport_kind:"adb"}},
+    {id:"ios",kind:"device",name:"Other",device:{id:"ios",kind:"physical",strategy_id:"ios",transport_kind:"ios-device"}},
+    {id:"busy",kind:"device",name:"Busy",availability:"ready",driver:"human",device:{id:"busy",kind:"physical",strategy_id:"android-adb",transport_kind:"adb"}},
+    {id:"wrong",kind:"device",name:"Foreign",device:{id:"lab",kind:"physical",strategy_id:"android-adb",transport_kind:"adb"}},
   ];
   const events:Array<{path:string;data:unknown}>=[];
   vi.spyOn(client,"request").mockImplementation((path,init)=>{

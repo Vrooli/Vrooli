@@ -17,6 +17,7 @@ function frameFixture(overrides: Partial<FollowerFrame> = {}): FollowerFrame {
     kbOpen: false,
     keyboardShare: 0,
     captionOffset: 8,
+    surface: null,
     ...overrides,
   };
 }

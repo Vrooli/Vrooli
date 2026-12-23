@@ -28,6 +28,12 @@ export interface AgentRailProps {
   targetKind: string;
   selectedAgentId: string | null;
   onSelect: (agentId: string) => void;
+  /**
+   * Called when the operator activates a card, not when arrow keys move the
+   * radio selection. The chooser closes on activation; keyboard browsing
+   * keeps it open.
+   */
+  onCommit?: () => void;
   disabled: boolean;
   usages: Readonly<Record<string, AgentUsage | null>>;
   usageLoading: boolean;
@@ -36,7 +42,7 @@ export interface AgentRailProps {
   needsAction: (agentId: string) => boolean;
 }
 
-export function AgentRail({ cards, targetKind, selectedAgentId, onSelect, disabled, usages, usageLoading, slots, declaredWindows, needsAction }: AgentRailProps) {
+export function AgentRail({ cards, targetKind, selectedAgentId, onSelect, onCommit, disabled, usages, usageLoading, slots, declaredWindows, needsAction }: AgentRailProps) {
   const { t } = useTranslation();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => { handleRadioKeys(event, (index) => { const card = cards[index]; if (card) onSelect(card.agentID); }); };
   const items = (
@@ -48,7 +54,7 @@ export function AgentRail({ cards, targetKind, selectedAgentId, onSelect, disabl
           <button key={card.key} type="button" role="radio" aria-checked={selected} tabIndex={selected ? 0 : -1}
             data-testid={`launcher-agent-${slugify(card.label)}`} data-capability-id={card.agentID} data-capability-state={card.state} data-capability-version={card.version}
             disabled={disabled || !cardSelectable(card, targetKind)} title={card.command}
-            onClick={() => { onSelect(card.agentID); }}
+            onClick={() => { onSelect(card.agentID); onCommit?.(); }}
             className={cn(CARD, "min-w-0", FOCUS_RING, "disabled:cursor-not-allowed disabled:opacity-60",
               selected
                 ? "border-wc-accent bg-wc-accent/10 shadow-[inset_0_0_0_1px_rgb(var(--wc-accent)),0_8px_24px_rgb(0_0_0_/_0.14)]"

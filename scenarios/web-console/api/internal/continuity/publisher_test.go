@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -115,7 +117,27 @@ func TestPublishPendingIsBoundedAndRetryable(t *testing.T) {
 		`CREATE TABLE continuity_publication_queue(session_id TEXT PRIMARY KEY, lifecycle_state TEXT, source_fingerprint TEXT, attempts INTEGER, last_error TEXT, published_fingerprint TEXT, updated_at TEXT)`,
 	})
 	store := NewSQLCatalogStore(db)
-	record := CatalogRecord{SessionID: "s1", LifecycleState: StateRecoverable, AgentType: "codex", CurrentTitle: "title", RolloutRef: "/tmp/rollout", CreatedAt: time.Unix(1, 0), LastActivityAt: time.Unix(1, 0), SourceFingerprint: "sha256:one"}
+	record := CatalogRecord{SessionID: "s1", LifecycleState: StateRecoverable, AgentType: "codex", CurrentTitle: "title", RolloutRef: filepath.Join(t.TempDir(), "rollout"), CreatedAt: time.Unix(1, 0), LastActivityAt: time.Unix(1, 0), SourceFingerprint: "sha256:one"}
+	if err := store.Upsert(context.Background(), record); err != nil {
+		t.Fatal(err)
+	}
+	client := &recordingPublisher{}
+	checkDeferred := func() {
+		t.Helper()
+		report, err := store.PublishPending(context.Background(), client, 1)
+		if err != nil || report.Attempted != 0 || report.Next != 1 || len(client.seen) != 0 {
+			t.Fatalf("missing transcript: %+v %v", report, err)
+		}
+	}
+	checkDeferred()
+	if err := os.WriteFile(record.RolloutRef, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Upsert(context.Background(), record); err != nil {
+		t.Fatal(err)
+	}
+	checkDeferred()
+	record.SourceFingerprint = "sha256:two"
 	if err := store.Upsert(context.Background(), record); err != nil {
 		t.Fatal(err)
 	}
@@ -129,5 +151,35 @@ func TestPublishPendingIsBoundedAndRetryable(t *testing.T) {
 	}
 	if len(succeeded.seen) != 1 || succeeded.seen[0].SessionID != "s1" {
 		t.Fatalf("published=%+v", succeeded.seen)
+	}
+
+	// A restored file with no fingerprint change also gets another chance.
+	record.SourceFingerprint = "sha256:three"
+	if err := os.Remove(record.RolloutRef); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Upsert(context.Background(), record); err != nil {
+		t.Fatal(err)
+	}
+	checkDeferred()
+	if err := os.WriteFile(record.RolloutRef, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE continuity_publication_queue SET updated_at=datetime('now','-61 minutes')"); err != nil {
+		t.Fatal(err)
+	}
+	if report, err := store.PublishPending(context.Background(), client, 1); err != nil || report.Published != 1 || report.Next != 0 {
+		t.Fatalf("restore: %+v %v", report, err)
+	}
+
+	// Deletion must reach the remote index even after native files are gone.
+	if err := os.Remove(record.RolloutRef); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.EnqueueTombstone(context.Background(), record.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	if report, err := store.PublishPending(context.Background(), client, 1); err != nil || report.Published != 1 || report.Next != 0 || client.seen[len(client.seen)-1].LifecycleState != StateDeleted {
+		t.Fatalf("tombstone: %+v %v", report, err)
 	}
 }

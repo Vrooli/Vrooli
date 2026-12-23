@@ -93,7 +93,7 @@ export interface DeviceRun {
   started_at: number;
   finished_at?: number;
   summary?: {
-    steps: { id: string; kind?: string; status: string; failure_class?: string; attempts?: number; evidence_ids?: string[] }[];
+    steps: { id: string; kind?: string; status: string; failure_class?: string; failure_code?: string; attempts?: number; evidence_ids?: string[] }[];
     evidence: { id: string; kind: string; redacted: boolean }[];
     failure?: string;
   };

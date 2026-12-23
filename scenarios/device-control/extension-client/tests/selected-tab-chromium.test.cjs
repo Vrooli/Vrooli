@@ -17,10 +17,10 @@ test('Chromium keeps the foreground tab active through agent navigation, preview
   const dir = path.join(root,'bridge');
   fs.cpSync(path.resolve(__dirname,'../../extension'),dir,{recursive:true});
   const manifest = require(path.join(dir,'manifest.json'));
-  manifest.permissions.push('tabGroups');
-  manifest.host_permissions = manifest.optional_host_permissions;
-  delete manifest.optional_host_permissions;
-  manifest.optional_permissions = ['management'];
+  // tabGroups and site access are required permissions now, so no runtime
+  // gesture is needed; keep the fixture manifest in the required shape.
+  if (!manifest.permissions.includes('tabGroups')) manifest.permissions.push('tabGroups');
+  manifest.optional_permissions = (manifest.optional_permissions || []).filter(name => name !== 'tabGroups');
   manifest.background.service_worker = 'fixture.js';
   fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
   let report;
@@ -63,12 +63,15 @@ test('Chromium keeps the foreground tab active through agent navigation, preview
   const origin = 'http://127.0.0.1:'+server.address().port;
   fs.writeFileSync(path.join(dir,'fixture.js'),`
     const base = '${origin}';
-    let frame, reply;
+    let frame, reply, observationStart, observationStopped, observationEvents = [];
     self.WebSocket = class extends EventTarget {
       static OPEN=1;
       constructor(){super();this.readyState=1;setTimeout(()=>this.dispatchEvent(new Event('open')),1);}
       send(raw){
         const msg = JSON.parse(raw);
+        if (msg.type === 'observation_started') { observationStart = msg; return; }
+        if (msg.type === 'observation_stopped') { observationStopped = msg; return; }
+        if (msg.type === 'observation_event') { observationEvents.push(msg); return; }
         reply=msg; if (msg.type==='lease') setTimeout(()=>this.dispatchEvent(new MessageEvent('message',{data:'{"type":"lease_accepted"}'})),5);
         if (msg.type==='previewed') frame=msg.selected_tab.screenshot.width;
       }
@@ -124,6 +127,19 @@ test('Chromium keeps the foreground tab active through agent navigation, preview
         const privateLabels=[];
         for (const id of ['a','b','c','d']) privateLabels.push((await selector('type','#field-'+id,'refuse')).reason);
         const richText=await selector('type','#editor','After');
+        await handleCommand({type:'observation_start',request_id:'observation',modalities:['console','network']},active);
+        await chrome.scripting.executeScript({target:{tabId:active.tabId},world:'MAIN',func:async()=>{
+          console.log('observation-console-marker');
+          try { await fetch('/observation-network-marker'); } catch {}
+        }});
+        const observationHit=modality=>observationEvents.some(event=>event.modality===modality && JSON.stringify(event).includes(modality==='console'?'observation-console-marker':'/observation-network-marker'));
+        for (let i=0; i<60 && !(observationHit('console') && observationHit('network')); i++) {
+          await new Promise(resolve=>setTimeout(resolve,50));
+        }
+        await handleCommand({type:'observation_stop',request_id:'observation'},active);
+        const observation={started:observationStart,stopped:observationStopped,
+          consoleHit:observationHit('console'),networkHit:observationHit('network'),
+          events:observationEvents.slice(0,8)};
         const [pointer]=await chrome.scripting.executeScript({target:{tabId:active.tabId},func:()=> {
           const p=globalThis.__vrooliPointer;
           return !!p?.isConnected && getComputedStyle(p).pointerEvents==='none' && p.shadowRoot===null;
@@ -151,7 +167,7 @@ test('Chromium keeps the foreground tab active through agent navigation, preview
         await observe('private-observe',active);
         const privateText=reply;
         const [state]=await chrome.scripting.executeScript({target:{tabId:active.tabId},world:'MAIN',func:()=>window.events});
-        result={contacts,events:state.result,deniedSecret,secretFrame,richText,editor:editor.result,denied,protectedShadow,deniedCard,deniedLabel,selectorClick,selectorType,pointer:pointer.result,privateFrame,privateText,foreground:(await chrome.tabs.get(before.id)).active,group:group.title,url:selected.url,frame};
+        result={contacts,events:state.result,deniedSecret,secretFrame,richText,editor:editor.result,denied,protectedShadow,deniedCard,deniedLabel,selectorClick,selectorType,pointer:pointer.result,privateFrame,privateText,foreground:(await chrome.tabs.get(before.id)).active,group:group.title,url:selected.url,frame,observation};
         result.labels={privateLabels,labelFrame,labelText};
         const tree = async () => {
           await handleCommand({type:'accessibility_tree',request_id:'controls'},active);
@@ -299,6 +315,12 @@ test('Chromium keeps the foreground tab active through agent navigation, preview
   assert.equal(outcome.labels.labelText.reason,'private_content');
   assert.equal(outcome.richText.type,'action_complete');
   assert.equal(outcome.editor,'After');
+  assert.equal(outcome.observation.started?.type,'observation_started');
+  assert.equal(outcome.observation.started?.request_id,'observation');
+  assert.equal(outcome.observation.stopped?.type,'observation_stopped');
+  assert.equal(outcome.observation.consoleHit,true,'live extension observation missed the console event');
+  assert.equal(outcome.observation.networkHit,true,'live extension observation missed the network event');
+  assert.ok(outcome.observation.events.some(event=>event.modality==='console' && event.kind==='console'),'console event was not projected');
   assert.equal(outcome.privateFrame.reason,'private_content');
   assert.equal(outcome.privateText.reason,'private_content');
   const semantics=outcome.semantics;

@@ -51,6 +51,22 @@ func userVerbsWithClock(core *cliapp.ScenarioApp, now func() time.Time) []cliapp
 			}
 			return nil
 		}),
+		command("tap", "Tap a control on an Android phone, tablet or TV by its label or resource id in one call, without x/y coordinates: resolves the live accessibility tree first and falls back to a verified visual match", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id or unique name"}}, Flags: []cliapp.Flag{{Name: "text", Description: "visible label of the control"}, {Name: "resource-id", Description: "Android resource id, for example com.example:id/sign_in"}, {Name: "description", Description: "content description of the control"}, {Name: "auth-profile", Description: "authentication profile id used to unlock a locked device before tapping"}, {Name: "transport", Description: "exact observed transport profile"}, {Name: "lease", Description: "existing device lease; acquired automatically if omitted"}, {Name: "actor", Default: "cli", Description: "audit actor"}}}, func(ctx cliapp.RunContext) error {
+			target, err := semanticSelector(ctx)
+			if err != nil {
+				return err
+			}
+			flow := map[string]any{"id": "operator-semantic-tap", "transport": ctx.Flag("transport"), "auth_profile_id": ctx.Flag("auth-profile"), "max_duration_ms": 30000, "steps": []map[string]any{{"id": "tap", "kind": "semantic-target", "target": target}}}
+			body := map[string]any{"device_id": ctx.Positional("id"), "actor": ctx.Flag("actor"), "flow": flow}
+			if lease := ctx.Flag("lease"); lease != "" {
+				body["lease_token"] = lease
+			}
+			raw, err := core.Request(http.MethodPost, "/flows/run", nil, mustJSON(body))
+			if err != nil {
+				return err
+			}
+			return reportFlowRun(ctx, raw, "Semantic tap")
+		}),
 		command("install", "Install an APK file on an Android phone and verify it by package state; --open launches it, --screenshot also captures its screen", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id or unique name"}}, Flags: []cliapp.Flag{{Name: "apk", Required: true, Description: "absolute path of the .apk to install"}, {Name: "open", Bool: true, Description: "open the app and verify it reached the foreground"}, {Name: "screenshot", Bool: true, Description: "open the app and save a screenshot of it"}, {Name: "out", Description: "file for the screenshot; default is a temp file"}, {Name: "actor", Default: "cli", Description: "audit actor"}}}, func(ctx cliapp.RunContext) error {
 			apk, err := filepath.Abs(ctx.Flag("apk"))
 			if err != nil {
@@ -201,4 +217,51 @@ func mustJSON(value any) []byte {
 
 func emitValue(ctx cliapp.RunContext, value any, title string) error {
 	return emit(ctx, mustJSON(value), title)
+}
+
+// semanticSelector requires exactly one accessibility selector flag and returns
+// the target string the flow resolver matches against resource-id, visible text
+// or content description. Requiring exactly one keeps a coordinate-free tap
+// unambiguous and fails before any device action when the caller is unclear.
+func semanticSelector(ctx cliapp.RunContext) (string, error) {
+	values := []string{}
+	for _, name := range []string{"text", "resource-id", "description"} {
+		if value := strings.TrimSpace(ctx.Flag(name)); value != "" {
+			values = append(values, value)
+		}
+	}
+	if len(values) != 1 {
+		return "", fmt.Errorf("provide exactly one of --text, --resource-id or --description")
+	}
+	return values[0], nil
+}
+
+// reportFlowRun prints a flow run result and, unless it passed, returns an error
+// so the caller's exit code reflects the device outcome instead of the transport
+// acknowledgement. A missing disposition is treated as success because the
+// underlying run already reported it in the printed body.
+func reportFlowRun(ctx cliapp.RunContext, raw []byte, title string) error {
+	if err := emit(ctx, raw, title); err != nil {
+		return err
+	}
+	var result struct {
+		Disposition string `json:"disposition"`
+		Chapters    []struct {
+			Title   string `json:"title"`
+			Message string `json:"message"`
+		} `json:"chapters"`
+	}
+	if err := json.Unmarshal(raw, &result); err != nil || result.Disposition == "" || result.Disposition == "passed" {
+		return nil
+	}
+	detail := ""
+	for _, chapter := range result.Chapters {
+		if chapter.Message != "" {
+			detail = chapter.Title + ": " + chapter.Message
+		}
+	}
+	if detail != "" {
+		return fmt.Errorf("%s %s (%s)", title, result.Disposition, detail)
+	}
+	return fmt.Errorf("%s %s", title, result.Disposition)
 }

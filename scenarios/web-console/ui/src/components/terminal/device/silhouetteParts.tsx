@@ -1,5 +1,6 @@
 import type { DeviceGeometry, EnclosureGeometry } from "../../../lib/deviceGeometry";
 import { KEYBOARD_COLUMNS, KEYBOARD_ROWS, keyboardColumns, keyboardKeyHeight, screenBox } from "../../../lib/deviceGeometry";
+import { surfaceChromeBands, type LeaderSurface, type Rect } from "../../../lib/leaderSurface";
 import type { MachineGeometry, MachineState } from "../../../lib/machineGeometry";
 
 /**
@@ -21,37 +22,41 @@ import type { MachineGeometry, MachineState } from "../../../lib/machineGeometry
  * while it drives a session, a machine passes the live-face token while it is
  * dispatchable, and everything else passes nothing.
  */
-export function Enclosure({ geometry, faceFill }: { geometry: EnclosureGeometry; faceFill?: string }) {
+export function Enclosure({ geometry, faceFill, bodyFill, screenFill }: { geometry: EnclosureGeometry; faceFill?: string; bodyFill?: string; screenFill?: string }) {
   const box = screenBox(geometry);
+  const radius = geometry.radius;
   return <>
-    <rect x="0" y="0" width={geometry.width} height={geometry.height} rx={geometry.radius} fill="var(--wc-device-body)" />
-    <rect
-      x="0.75"
-      y="0.75"
-      width={geometry.width - 1.5}
-      height={geometry.height - 1.5}
-      rx={Math.max(0, geometry.radius - 0.75)}
-      fill="none"
-      stroke="var(--wc-device-rim)"
-      strokeWidth="1.5"
-    />
+    {/* Outer edge: a hairline darker than the pane, so the body sits in front
+        of the surface behind it rather than merging with it. */}
+    <rect x="0" y="0" width={geometry.width} height={geometry.height} rx={radius} fill={bodyFill ?? "var(--wc-device-body)"} stroke="var(--wc-device-edge)" strokeWidth="1" />
+    {/* Recessed screen. */}
     <rect
       x={box.x}
       y={box.y}
       width={box.width}
       height={box.height}
       rx={geometry.screenRadius}
-      fill={faceFill ?? "var(--wc-device-screen)"}
+      fill={faceFill ?? screenFill ?? "var(--wc-device-screen)"}
     />
+    {/* Inner bezel shadow: the recess reads as cut into the body. */}
     <rect
-      x={box.x}
-      y={box.y}
-      width={box.width}
-      height={box.height}
-      rx={geometry.screenRadius}
+      x={box.x - 0.5}
+      y={box.y - 0.5}
+      width={box.width + 1}
+      height={box.height + 1}
+      rx={geometry.screenRadius + 0.5}
       fill="none"
       stroke="var(--wc-device-screen-rim)"
       strokeWidth="1"
+    />
+    {/* Lit top edge — the one highlight that makes the panel a lit object. */}
+    <path
+      d={`M${String(radius * 0.9)} 1.1 H${String(geometry.width - radius * 0.9)}`}
+      fill="none"
+      stroke="var(--wc-device-rim-bright)"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      opacity="0.7"
     />
   </>;
 }
@@ -214,6 +219,142 @@ export function KeyPlate({ x, y, width, height }: { x: number; y: number; width:
     {keys.map((key, index) => (
       <rect key={index} x={key.x} y={key.y} width={key.width} height={key.height} rx={radius} fill="var(--wc-device-keycap)" />
     ))}
+  </g>;
+}
+
+// ── Leader screen chrome ─────────────────────────────────────────────────────
+//
+// The simplified picture of the window that owns the session: its sidebar, side
+// panel, header and composer, drawn exactly where the leader declared them. The
+// bands are the complement of the declared terminal rect, so the terminal the
+// follower mirrors always lands in the hole the chrome leaves. Every shape is
+// low-contrast: this explains the leader's layout; it is never the follower's
+// own UI.
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
+/** Horizontal padding inside a chrome band, kept clear of hairline widths. */
+function bandPad(rect: Rect, share: number, min: number): number {
+  return Math.max(min, Math.min(rect.width, rect.height) * share);
+}
+
+export function ScreenChrome({
+  geometry,
+  surface,
+  keyboardShare,
+  kbOpen,
+  clipId,
+}: {
+  geometry: DeviceGeometry;
+  surface: LeaderSurface;
+  keyboardShare: number;
+  kbOpen: boolean;
+  clipId: string;
+}) {
+  const box = screenBox(geometry);
+  const plateHeight = kbOpen ? box.height * clamp01(keyboardShare) : 0;
+  const usable: Rect = { x: box.x, y: box.y, width: box.width, height: Math.max(1, box.height - plateHeight) };
+  const bands = surfaceChromeBands(surface, usable);
+  const has = (kind: LeaderSurface["chrome"][number]): boolean => surface.chrome.includes(kind);
+  return <g clipPath={`url(#${clipId})`} aria-hidden="true" data-testid="device-screen-chrome" data-chrome={surface.chrome.join(",")}>
+    {has("sidebar") && bands.sidebar.width > 0.5 && <SidebarBand rect={bands.sidebar} />}
+    {has("panel") && bands.panel.width > 0.5 && <PanelBand rect={bands.panel} />}
+    {has("header") && bands.header.height > 0.5 && <HeaderBand rect={bands.header} />}
+    {has("composer") && bands.composer.height > 0.5 && <ComposerBand rect={bands.composer} />}
+  </g>;
+}
+
+/** A left rail of session rows. */
+function SidebarBand({ rect }: { rect: Rect }) {
+  const pad = bandPad(rect, 0.14, 1.4);
+  const rowHeight = Math.max(1.2, Math.min(rect.height * 0.028, rect.width * 0.1));
+  const gap = rowHeight * 0.95;
+  const headerRow = rowHeight * 1.15;
+  const startY = rect.y + pad + headerRow + pad;
+  const available = rect.y + rect.height - pad - startY;
+  const rows = Math.max(0, Math.min(10, Math.floor((available + gap) / (rowHeight + gap))));
+  const full = Math.max(1, rect.width - pad * 2);
+  return <g>
+    <rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} fill="var(--wc-device-chrome)" />
+    <rect x={rect.x + rect.width - 0.6} y={rect.y} width="0.6" height={rect.height} fill="var(--wc-device-chrome-line)" />
+    {/* Brand chip and title, so the rail reads as an app sidebar. */}
+    <rect x={rect.x + pad} y={rect.y + pad} width={headerRow} height={headerRow} rx={headerRow * 0.3} fill="var(--wc-device-chrome-accent)" opacity="0.9" />
+    <rect x={rect.x + pad + headerRow + pad * 0.7} y={rect.y + pad + headerRow * 0.25} width={Math.max(1, full * 0.5)} height={headerRow * 0.5} rx={headerRow * 0.25} fill="var(--wc-device-chrome-strong)" />
+    {Array.from({ length: rows }).map((_, index) => (
+      <rect
+        key={index}
+        x={rect.x + pad}
+        y={startY + index * (rowHeight + gap)}
+        rx={rowHeight / 2}
+        width={index === 0 ? full : full * (0.66 + ((index * 7) % 6) / 20)}
+        height={rowHeight}
+        fill={index === 0 ? "var(--wc-device-chrome-strong)" : "var(--wc-device-chrome-item)"}
+      />
+    ))}
+  </g>;
+}
+
+/** A right inspector rail. */
+function PanelBand({ rect }: { rect: Rect }) {
+  const pad = bandPad(rect, 0.13, 1.4);
+  const bar = Math.max(1.1, Math.min(rect.height * 0.03, rect.width * 0.1));
+  const full = Math.max(1, rect.width - pad * 2);
+  const blocks = [0.6, 0.92, 0.72, 0.88, 0.5, 0.8, 0.66, 0.9];
+  return <g>
+    <rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} fill="var(--wc-device-chrome)" />
+    <rect x={rect.x} y={rect.y} width="0.6" height={rect.height} fill="var(--wc-device-chrome-line)" />
+    <rect x={rect.x + pad} y={rect.y + pad} width={Math.max(1, rect.width * 0.34)} height={bar * 1.2} rx={bar * 0.6} fill="var(--wc-device-chrome-strong)" />
+    {blocks.map((share, index) => (
+      <rect
+        key={index}
+        x={rect.x + pad}
+        y={rect.y + pad * 2.2 + bar * 1.8 + index * (bar + pad * 0.7)}
+        width={full * share}
+        height={bar * 0.8}
+        rx={bar * 0.4}
+        fill="var(--wc-device-chrome-item)"
+      />
+    ))}
+  </g>;
+}
+
+/** A title bar above the terminal. */
+function HeaderBand({ rect }: { rect: Rect }) {
+  const pad = bandPad(rect, 0.22, 1);
+  const height = Math.max(1.2, rect.height - pad * 2);
+  const rightW = Math.max(1.2, Math.min(rect.width * 0.12, height * 2.4));
+  return <g>
+    <rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} fill="var(--wc-device-chrome-raised)" />
+    <rect x={rect.x} y={rect.y + rect.height - 0.6} width={rect.width} height="0.6" fill="var(--wc-device-chrome-line)" />
+    <rect x={rect.x + pad} y={rect.y + pad} width={Math.max(1, rect.width * 0.3)} height={height} rx={height / 2} fill="var(--wc-device-chrome-strong)" />
+    <rect
+      x={rect.x + rect.width - pad - rightW}
+      y={rect.y + pad}
+      width={rightW}
+      height={height}
+      rx={height / 2}
+      fill="var(--wc-device-chrome-item)"
+    />
+  </g>;
+}
+
+/** The input bar at the foot of the window: a compact field and a send button
+ * that together occupy the middle of the band rather than filling it. */
+function ComposerBand({ rect }: { rect: Rect }) {
+  const field = Math.max(1.4, rect.height * 0.52);
+  const padX = Math.max(1.2, rect.width * 0.04);
+  const button = field;
+  const fieldWidth = Math.max(1, rect.width - padX * 3 - button);
+  const y = rect.y + (rect.height - field) / 2;
+  return <g>
+    <rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} fill="var(--wc-device-chrome-raised)" />
+    <rect x={rect.x} y={rect.y} width={rect.width} height="0.6" fill="var(--wc-device-chrome-line)" />
+    <rect x={rect.x + padX} y={y} width={fieldWidth} height={field} rx={field / 2} fill="var(--wc-device-chrome)" stroke="var(--wc-device-chrome-line)" strokeWidth="0.8" />
+    <rect x={rect.x + padX + field * 0.5} y={y + field * 0.34} width={Math.max(1, fieldWidth * 0.4)} height={field * 0.32} rx={field * 0.16} fill="var(--wc-device-chrome-item)" />
+    <circle cx={rect.x + rect.width - padX - button / 2} cy={rect.y + rect.height / 2} r={button / 2} fill="var(--wc-device-chrome-accent)" />
   </g>;
 }
 

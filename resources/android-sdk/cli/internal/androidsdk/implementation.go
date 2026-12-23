@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/envkit-go"
+	"github.com/vrooli/platform-go/substrate"
 	repocontract "github.com/vrooli/repo-contract-go"
 )
 
@@ -588,8 +589,8 @@ func status() error {
 		}
 		fmt.Printf("%s: %s\n", name, path)
 	}
-	present, writable, reason := kvmStatus()
-	fmt.Printf("kvm: present=%t writable=%t reason=%s\n", present, writable, reason)
+	kind, present, ready, reason := guestSubstrateStatus()
+	fmt.Printf("guest_substrate: kind=%s present=%t ready=%t reason=%s\n", kind, present, ready, reason)
 	if _, err := os.Stat(filepath.Join(layout.BinDir, executable("adb"))); err != nil {
 		return errors.New("android-sdk is not installed")
 	}
@@ -597,12 +598,39 @@ func status() error {
 }
 
 func reportKVM() error {
-	present, writable, reason := kvmStatus()
-	fmt.Printf("kvm: present=%t writable=%t reason=%s\n", present, writable, reason)
-	if !present || !writable {
-		return fmt.Errorf("/dev/kvm unavailable: %s; next action: enable KVM access or use a capable bridge host", reason)
+	kind, present, ready, reason := guestSubstrateStatus()
+	fmt.Printf("guest_substrate: kind=%s present=%t ready=%t reason=%s\n", kind, present, ready, reason)
+	if !ready {
+		return fmt.Errorf("%s unavailable: %s; next action: enable hardware virtualisation or use a capable bridge host", kind, reason)
 	}
 	return nil
+}
+
+// guestSubstrateStatus reports the shared substrate model's guest kind and
+// whether this host can actually launch one. Linux keeps the detailed /dev/kvm
+// diagnostic; Windows WHPX and macOS HVF consume the same probed machine facts
+// as placement, so availability is not inferred from the operating system.
+func guestSubstrateStatus() (substrate.SubstrateKind, bool, bool, string) {
+	kind := substrate.GuestKind()
+	if kind == "" {
+		return "", false, false, "no hardware-virtualisation substrate is defined for this host"
+	}
+	if kind == substrate.LinuxKVM {
+		present, writable, reason := kvmStatus()
+		return kind, present, writable, reason
+	}
+	if substrate.CurrentMachine().HasHypervisor(kind) {
+		return kind, true, true, string(kind) + " is available"
+	}
+	return kind, false, false, string(kind) + " is unavailable"
+}
+
+func guestSubstrateReady() (bool, string) {
+	kind, _, ready, reason := guestSubstrateStatus()
+	if kind == "" {
+		return false, reason
+	}
+	return ready, fmt.Sprintf("%s: %s", kind, reason)
 }
 
 func kvmStatus() (bool, bool, string) {
@@ -667,9 +695,33 @@ func sdkEnvironment(layout sdkLayout) []string {
 	env := append([]string{}, os.Environ()...)
 	env = append(env, "ANDROID_HOME="+layout.SDKRoot, "ANDROID_SDK_ROOT="+layout.SDKRoot)
 	if layout.AVDHome != "" {
-		// No inherited USB, remote ADB or personal emulator settings in a guest.
-		env = []string{"HOME=" + layout.AVDHome, "TMPDIR=" + layout.AVDHome, "PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8", "ANDROID_HOME=" + layout.SDKRoot,
-			"ANDROID_SDK_ROOT=" + layout.SDKRoot, "ANDROID_AVD_HOME=" + layout.AVDHome, "ADB_LOCAL_TRANSPORT_MAX_PORT=5553"}
+		// No inherited USB, remote ADB or personal emulator settings in a
+		// guest. HOME covers Unix tools; USERPROFILE and the Windows temp/app
+		// directories keep Windows Java/emulator state inside the same private
+		// home instead of the operator's profile.
+		env = []string{
+			"HOME=" + layout.AVDHome,
+			"USERPROFILE=" + layout.AVDHome,
+			"TMPDIR=" + layout.AVDHome,
+			"TEMP=" + layout.AVDHome,
+			"TMP=" + layout.AVDHome,
+			"LOCALAPPDATA=" + layout.AVDHome,
+			"APPDATA=" + layout.AVDHome,
+			"PATH=" + os.Getenv("PATH"),
+			"LANG=C.UTF-8",
+			"ANDROID_HOME=" + layout.SDKRoot,
+			"ANDROID_SDK_ROOT=" + layout.SDKRoot,
+			"ANDROID_AVD_HOME=" + layout.AVDHome,
+			"ADB_LOCAL_TRANSPORT_MAX_PORT=5553",
+		}
+		// Windows children still need system variables such as SystemRoot to
+		// load DLLs and start processes; these are host facts, not user device
+		// state, so they are preserved explicitly.
+		for _, name := range []string{"SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT"} {
+			if value := os.Getenv(name); value != "" {
+				env = append(env, name+"="+value)
+			}
+		}
 		if layout.SessionPort != "" {
 			env = append(env, "ANDROID_ADB_SERVER_PORT="+layout.SessionPort)
 		}

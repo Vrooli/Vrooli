@@ -449,6 +449,11 @@ export function setupRoutes(
     if (!sessionId) return;
     await routes.handleSessionAccessibilityTree(req, res, sessionId, sessionManager);
   });
+  router.get('/session/:id/observations/stream', async (req, res, params) => {
+    const sessionId = requireRouteParam(res, params, 'id');
+    if (!sessionId) return;
+    await routes.handleSessionObservations(req, res, sessionId, sessionManager);
+  });
   router.get('/session/:id/app-monitor-metrics', async (req, res, params) => {
     const sessionId = requireRouteParam(res, params, 'id');
     if (!sessionId) return;

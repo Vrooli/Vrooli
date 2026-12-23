@@ -2,6 +2,8 @@ package registry
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -200,4 +202,35 @@ func TestListDevicesReportsPerTargetCapabilityProfiles(t *testing.T) {
 	require.ElementsMatch(t, []string{strategy.CapProperty}, profiles["light-1"])
 	require.ElementsMatch(t, []string{strategy.CapInput, strategy.CapMedia}, profiles["tv-1"])
 	require.ElementsMatch(t, []string{strategy.CapSensor}, profiles["sensor-1"])
+}
+
+func TestAndroidADBConfigPrefersPrivateServerUnlessOperatorOverrides(t *testing.T) {
+	defaults := androidADBConfig(environment.MapReader{})
+	require.True(t, defaults.PrivateADBServer)
+	require.False(t, defaults.RequireDefaultServer)
+	require.Equal(t, filepath.Join(mustHome(t), ".vrooli", "device-control", "adb"), defaults.ADBUserHome)
+	require.Empty(t, defaults.ADBServerPort)
+
+	configured := androidADBConfig(environment.MapReader{
+		"DEVICE_CONTROL_ADB_SERVER_PORT": "5099",
+		"DEVICE_CONTROL_ADB_HOME":        "/tmp/device-control-adb",
+	})
+	require.True(t, configured.PrivateADBServer)
+	require.Equal(t, "5099", configured.ADBServerPort)
+	require.Equal(t, "/tmp/device-control-adb", configured.ADBUserHome)
+
+	shared := androidADBConfig(environment.MapReader{"DEVICE_CONTROL_ADB_SERVER_MODE": "shared"})
+	require.False(t, shared.PrivateADBServer)
+	require.False(t, shared.RequireDefaultServer)
+
+	override := androidADBConfig(environment.MapReader{"ANDROID_ADB_SERVER_PORT": "5037"})
+	require.True(t, override.RequireDefaultServer)
+	require.False(t, override.PrivateADBServer)
+}
+
+func mustHome(t *testing.T) string {
+	t.Helper()
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+	return home
 }

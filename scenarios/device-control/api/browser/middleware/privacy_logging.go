@@ -34,18 +34,21 @@ func NewPrivacySafeRequestLogger(logger *logrus.Logger) func(http.Handler) http.
 func safeRequestPath(path string) string {
 	parts := strings.Split(path, "/")
 	for i := range parts {
-		if i >= 2 && parts[i-2] == "ws" && parts[i-1] == "sessions" {
+		if i >= 2 && parts[i-2] == "ws" && parts[i-1] == "sessions" && parts[i] != "" {
 			parts[i] = ":session"
 		}
-		if i >= 4 && parts[i-4] == "api" && parts[i-3] == "v1" && parts[i-2] == "recordings" && parts[i-1] == "live" {
+		// Recording routes live under both /api/v1/recordings/live and
+		// /api/v1/browser/recordings/live. Sessions appear as either
+		// /live/session/{owner}/... or /live/{sessionId}/...
+		if i >= 2 && parts[i-2] == "recordings" && parts[i-1] == "live" {
 			if parts[i] == "session" && i+1 < len(parts) {
 				parts[i+1] = ":session"
 			} else if parts[i] != "" {
 				parts[i] = ":session"
 			}
 		}
-		if i >= 3 && parts[i-3] == "api" && parts[i-2] == "v1" && parts[i-1] == "browser" && parts[i] == "sessions" && i+1 < len(parts) {
-			parts[i+1] = ":session"
+		if i >= 2 && parts[i-2] == "browser" && parts[i-1] == "sessions" && parts[i] != "" {
+			parts[i] = ":session"
 		}
 	}
 	return strings.Join(parts, "/")

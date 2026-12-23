@@ -28,8 +28,10 @@ vi.mock("@vrooli/file-viewer", async (original) => ({
   FileViewer: (props: FileViewerProps) => (
     <div data-testid="mock-file-viewer" data-presentation={String(props.presentation ?? "drawer")} data-scope={props.source.scope}>
       {props.renderHeaderActions?.(mocks.viewerContext as never)}
+      <div data-testid="mock-file-menu">{props.renderMenuItems?.(mocks.viewerContext as never)}</div>
       <button type="button" onClick={() => props.onFocus?.()}>focus</button>
       <button type="button" onClick={() => props.onRestore?.()}>restore</button>
+      <button type="button" onClick={() => props.onBack?.()}>back</button>
       <button type="button" onClick={props.onClose}>close</button>
     </div>
   ),
@@ -63,9 +65,8 @@ describe("WorkspaceFilePreview", () => {
     expect(screen.getByTestId("workspace-pane-state")).toHaveAttribute("data-pane-state", "loading");
     const toolbar = screen.getByRole("toolbar", { name: "File preview controls" });
     expect(toolbar).toHaveAttribute("data-pane-state", "loading");
-    const controls = Array.from(toolbar.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
-    expect(controls[0]).toHaveAttribute("tabindex", "0");
-    controls.slice(1).forEach((control) => { expect(control).toHaveAttribute("tabindex", "-1"); });
+    // The one actions menu lives in the viewer; the host adds no second row of buttons.
+    expect(toolbar.querySelectorAll("button")).toHaveLength(0);
     expect(screen.getByRole("status")).toHaveTextContent(/File preview: Surface is loading/);
   });
 
@@ -88,11 +89,10 @@ describe("WorkspaceFilePreview", () => {
     expect(mocks.controller.openPreview).toHaveBeenCalledWith("/workspace/file.md", "message_link");
   });
 
-  it("keeps session actions in the viewer toolbar", () => {
+  it("keeps session actions in the viewer's single actions menu", () => {
     renderPreview();
-    expect(screen.getByRole("toolbar", { name: "File preview controls" })).toContainElement(
-      screen.getByTestId("handoff-file-viewer"),
-    );
+    expect(screen.getByRole("toolbar", { name: "File preview controls" })).not.toContainElement(screen.queryByTestId("handoff-file-viewer"));
+    expect(screen.getByTestId("mock-file-menu")).toContainElement(screen.getByTestId("handoff-file-viewer"));
     expect(screen.queryByTestId("open-design-authoring")).not.toBeInTheDocument();
   });
 
@@ -107,6 +107,18 @@ describe("WorkspaceFilePreview", () => {
     fireEvent.click(screen.getByRole("button", { name: "close" }));
     expect(onHandoff).toHaveBeenCalledWith("session-1", "/resolved/file.md");
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("forwards the host back handler to the viewer unless it is focused", () => {
+    const onBack = vi.fn();
+    const { unmount } = renderPreview({ onBack });
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(onBack).toHaveBeenCalledOnce();
+    unmount();
+
+    renderPreview({ onBack, focusMode: true });
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it("clamps desktop resize to the supported viewer width", () => {

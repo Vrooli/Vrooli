@@ -28,9 +28,9 @@ func TestEveryOnboardingRungNamesAMachineActionableStep(t *testing.T) {
 		rungs := (&Service{}).Onboarding(kind)
 		require.NotEmpty(t, rungs, kind)
 		for _, rung := range rungs {
-			label := kind + "/" + rung["id"]
-			require.NotEmpty(t, rung["action_id"], label)
-			require.True(t, known[rung["action_id"]], "%s action_id=%q is not in the vocabulary", label, rung["action_id"])
+			label := kind + "/" + rung.ID
+			require.NotEmpty(t, rung.ActionID, label)
+			require.True(t, known[rung.ActionID], "%s action_id=%q is not in the vocabulary", label, rung.ActionID)
 		}
 	}
 }

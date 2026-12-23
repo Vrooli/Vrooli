@@ -131,6 +131,22 @@ func New(options ...Option) *Strategy {
 
 func (s *Strategy) ID() string { return "android-tv-remote" }
 
+// Profile declares the Android TV topology: the android platform, the google-tv
+// discovery scope, and the tv class.
+func (s *Strategy) Profile() strategy.Profile {
+	return strategy.Profile{
+		Platform:        strategy.PlatformAndroid,
+		DeviceClasses:   []string{strategy.ClassTV},
+		DiscoveryScopes: []string{strategy.ScopeGoogleTV},
+		TransportKind:   strategy.TransportKindTVRemote,
+		TransportRoles:  []string{strategy.TransportRoleInput, strategy.TransportRoleMedia, strategy.TransportRoleState, strategy.TransportRoleController, strategy.TransportRolePairing},
+		Guidance: []strategy.GuidanceRef{
+			{Title: "Connect and authorize an Android device", Path: "docs/guides/connecting-a-device.md", Kind: strategy.GuidanceGuide},
+			{Title: "Device Control capabilities", Path: "docs/reference/capabilities.md", Kind: strategy.GuidanceReference},
+		},
+	}
+}
+
 // InspectTVHardware reports only identity fields supplied by the current
 // Android TV Remote discovery result. The Remote protocol does not expose TV
 // input inventory, CEC state, vendor services, or screen pixels; these remain
@@ -193,6 +209,12 @@ func (s *Strategy) ConformanceTarget() strategy.Strategy {
 // it never persists private material in its own database or declarations.
 func (s *Strategy) SetCertificateStore(store CertificateStore) { s.pairings = store }
 
+// SetPairingCredentialStore implements the protocol-neutral credential-owner
+// injection point used by the control-plane composition root.
+func (s *Strategy) SetPairingCredentialStore(store strategy.PairingCertificateStore) {
+	s.pairings = store
+}
+
 func (s *Strategy) IsPaired(ctx context.Context, serial string) bool {
 	if s.client != nil {
 		return true
@@ -207,7 +229,21 @@ func (s *Strategy) Describe(context.Context) (strategy.Declaration, error) {
 		Operations: []string{"play", "pause", "stop", "next", "previous", "volume-up", "volume-down", "mute"},
 		Substrates: []string{string(substrate.Native)}, Promotable: true, EvidenceClass: "transport-fixture",
 		Capabilities: map[string]strategy.Capability{
-			strategy.CapInput:           {Name: strategy.CapInput, Status: strategy.StatusAvailable, InputSteps: []string{"key", "text"}, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote key transport"},
+			strategy.CapInput: {
+				Name: strategy.CapInput, Status: strategy.StatusAvailable, InputSteps: []string{"key", "text"},
+				StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote key transport",
+				KeySupport: &strategy.KeySupport{
+					Mode:          "exact",
+					AllowsNumeric: true,
+					Keys: []string{
+						"HOME", "BACK", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT", "DPAD_CENTER",
+						"VOLUME_UP", "VOLUME_DOWN", "POWER", "VOLUME_MUTE", "MEDIA_PLAY_PAUSE", "MEDIA_STOP",
+						"MEDIA_NEXT", "MEDIA_PREVIOUS", "MEDIA_PLAY", "MEDIA_PAUSE", "ENTER", "DEL", "SPACE",
+						"MENU", "SEARCH",
+					},
+					Note: "Android TV Remote v2 exposes the navigation, media and remote control keys; it has no Tab, PageUp, PageDown, End or forward-delete key",
+				},
+			},
 			strategy.CapControllerState: {Name: strategy.CapControllerState, Status: strategy.StatusAvailable, Reason: "digital D-pad and navigation buttons support explicit press/release; analog axes are unsupported", NextAction: "Use an authorized bridge for analog axes", ProbeEvidence: "Android TV Remote v2 RemoteKeyInject START_LONG/END_LONG directions", ControllerProfile: controllerProfile()},
 			strategy.CapMedia:           {Name: strategy.CapMedia, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote media transport"},
 			strategy.CapPairing:         {Name: strategy.CapPairing, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote pairing-code/certificate exchange"},
@@ -238,6 +274,43 @@ func (s *Strategy) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 
 func (s *Strategy) DiscoverMDNS(ctx context.Context) ([]Device, error) {
 	return s.discoveredDevices(ctx)
+}
+
+// DiscoveredServiceTypes returns the mDNS service names this adapter answers.
+func (s *Strategy) DiscoveredServiceTypes() []string {
+	return append([]string(nil), discovery.AndroidTVRemoteServices...)
+}
+
+// DiscoverTargets implements strategy.ServiceDiscoverer.
+func (s *Strategy) DiscoverTargets(ctx context.Context) ([]strategy.DiscoveredTarget, error) {
+	devices, err := s.discoveredDevices(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]strategy.DiscoveredTarget, 0, len(devices))
+	for _, device := range devices {
+		out = append(out, strategy.DiscoveredTarget{
+			ID: device.InventoryID(), Serial: device.Serial, Name: device.Name, Model: device.Model,
+			Endpoint: device.Endpoint, Address: device.Address, Service: device.Service, Port: device.Port,
+			TXT: cloneTXT(device.TXT), IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind,
+			Transport: "android-tv-remote", Paired: s.IsPaired(ctx, device.Serial),
+			PairingAvailable: s.PairingAvailable(),
+		})
+	}
+	return out, nil
+}
+
+// ScopePairingTarget implements strategy.PairingTargetScoper.
+func (s *Strategy) ScopePairingTarget(target strategy.DiscoveredTarget) (strategy.Pairer, bool) {
+	if strings.TrimSpace(target.Serial) == "" || strings.TrimSpace(target.Endpoint) == "" {
+		return nil, false
+	}
+	device := Device{
+		Serial: target.Serial, Name: target.Name, Model: target.Model, Endpoint: target.Endpoint,
+		IdentityKey: target.IdentityKey, IdentityKind: target.IdentityKind, Service: target.Service,
+		Address: target.Address, Port: target.Port, TXT: cloneTXT(target.TXT),
+	}
+	return s.ForPairing(device), true
 }
 
 func (s *Strategy) discoveredDevices(ctx context.Context) ([]Device, error) {
@@ -291,6 +364,11 @@ func (s *Strategy) ForEndpoint(endpoint string) strategy.Strategy {
 // ForObservedDevice binds a Remote identity and endpoint from the same
 // current Device Control observation. Only a pairing with a verified peer
 // key can use that endpoint without another discovery.
+// ScopeObservedDevice implements strategy.ObservedDeviceScoper.
+func (s *Strategy) ScopeObservedDevice(serial, endpoint string) strategy.Strategy {
+	return s.ForObservedDevice(serial, endpoint)
+}
+
 func (s *Strategy) ForObservedDevice(serial, endpoint string) strategy.Strategy {
 	clone := *s
 	clone.serial = strings.TrimSpace(serial)
@@ -298,6 +376,16 @@ func (s *Strategy) ForObservedDevice(serial, endpoint string) strategy.Strategy 
 	clone.observedTarget = clone.serial != "" && clone.endpoint != ""
 	clone.controllerState = &controllerStateTracker{pressed: map[string]string{}}
 	return &clone
+}
+
+// PrepareLeaseEffect implements strategy.LeaseEffectPreparer with the
+// interface return type, keeping PrepareLease concrete inside this package.
+func (s *Strategy) PrepareLeaseEffect(ctx context.Context) (strategy.Strategy, string, error) {
+	prepared, key, err := s.PrepareLease(ctx)
+	if prepared == nil {
+		return nil, key, err
+	}
+	return prepared, key, err
 }
 
 // PrepareLease binds the same observed endpoint and credential to both the
@@ -823,7 +911,7 @@ func toDevices(devices []Device) []strategy.Device {
 		if serial == "" {
 			continue
 		}
-		out = append(out, strategy.Device{ID: device.InventoryID(), Serial: serial, IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint, StrategyID: "android-tv-remote", Transport: "mdns", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC()})
+		out = append(out, strategy.Device{ID: device.InventoryID(), Serial: serial, IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind, DeviceClass: strategy.ClassTV, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint, StrategyID: "android-tv-remote", Transport: "mdns", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC()})
 	}
 	return out
 }

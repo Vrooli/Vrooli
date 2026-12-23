@@ -9,7 +9,6 @@ import (
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 )
 
 // NativeSurface is one canonical inventory row and the live actions its
@@ -23,6 +22,9 @@ type NativeSurface struct {
 	Android             bool
 	ControllerProfile   *strategy.ControllerProfile
 	controllerTransport string
+	// Handoff marks a surface whose live control turn can be shared with an
+	// agent run even when it is not a local Android workspace target.
+	Handoff bool
 }
 
 func (s *Service) NativeSurfaces(ctx context.Context, owner string) ([]NativeSurface, bool) {
@@ -61,21 +63,32 @@ func (s *Service) NativeSurface(ctx context.Context, id, owner string) (NativeSu
 }
 
 func (s *Service) nativeSurface(ctx context.Context, row devices.Record, owner string) NativeSurface {
-	d := deviceFromRecord(row)
-	target := DeviceTarget{ID: row.ID, Name: targetName(row, "Device"), Kind: "device", Driver: "idle", Availability: "offline"}
-	if row.StrategyID == "ios-simctl" {
-		target.Kind, target.DeviceClass = "emulator", "ios-simulator"
-	} else if d.Kind == "desktop" || d.Kind == "emulator" {
-		target.Kind = d.Kind
-	} else if class := mediaClass(row); class != "" {
-		target.DeviceClass = class
-		fallback := "Android TV"
-		if class == "speaker" {
-			fallback = "Cast speaker"
-		} else if row.StrategyID == "google-cast" {
-			fallback = "Cast receiver"
+	if s.remoteOperationTarget(row.ID) {
+		if remote, ok := s.remoteNativeSurface(ctx, row, owner); ok {
+			return remote
 		}
-		target.Name = targetName(row, fallback)
+	}
+	d := deviceFromRecord(row)
+	primaryKind := s.transportKindForID(recordStrategyID(row))
+	target := DeviceTarget{ID: row.ID, Name: targetName(row, "Device"), Kind: "device", Driver: "idle", Availability: "offline"}
+	if primaryKind == strategy.TransportKindIOSSimulator || mediaClass(row) == strategy.ClassSimulator {
+		target.Kind, target.DeviceClass = "emulator", "ios-simulator"
+	} else if d.Kind == "desktop" {
+		target.Kind, target.DeviceClass = "desktop", strategy.ClassDesktop
+	} else if d.Kind == "emulator" {
+		target.Kind = d.Kind
+	}
+	if target.Kind != "emulator" && target.Kind != "desktop" {
+		if class := mediaClass(row); class != "" {
+			target.DeviceClass = class
+			fallback := "Android TV"
+			if class == strategy.ClassSpeaker {
+				fallback = "Cast speaker"
+			} else if primaryKind == strategy.TransportKindCast || row.TransportKind == strategy.TransportKindCast {
+				fallback = "Cast receiver"
+			}
+			target.Name = targetName(row, fallback)
+		}
 	}
 	android := localAndroidTarget(row)
 	var controller *strategy.ControllerProfile
@@ -87,8 +100,11 @@ func (s *Service) nativeSurface(ctx context.Context, row devices.Record, owner s
 		if target.CanObserve {
 			actions = append(actions, "frame")
 			if adapter, _ := s.deviceTargetAdapter(row, false); adapter != nil {
-				if _, ok := adapter.(*androidadb.Adapter); ok {
-					actions = append(actions, "frame-stream", "h264-stream")
+				if _, ok := adapter.(strategy.WorkspaceLiveCapturer); ok {
+					actions = append(actions, "frame-stream")
+				}
+				if _, ok := adapter.(strategy.WorkspaceH264Capturer); ok {
+					actions = append(actions, "h264-stream")
 				}
 			}
 		}
@@ -107,39 +123,47 @@ func (s *Service) nativeSurface(ctx context.Context, row devices.Record, owner s
 			if !profileAvailable(profile) || !recentRouteObservation(observed, time.Now().UTC()) {
 				continue
 			}
-			if profile.StrategyID == "android-adb" && !target.CanControl {
+			kind := s.transportKindForProfile(profile)
+			if kind == strategy.TransportKindADB && !target.CanControl {
 				continue
 			}
 			adapter, ok := s.strategyForTransportProfile(row, profile)
 			if !ok {
 				continue
 			}
-			if profile.StrategyID == "ios-simctl" && row.StrategyID == "ios-simctl" {
-				if _, ok := adapter.(strategy.Observer); ok && profile.Capabilities[strategy.CapScreenshot].Status == strategy.StatusAvailable {
-					actions = append(actions, "frame")
-					target.CanObserve = true
-				}
-				if _, ok := adapter.(strategy.InputActuator); ok && profile.Capabilities[strategy.CapInput].Status == strategy.StatusAvailable && slices.Contains(profile.Capabilities[strategy.CapInput].InputSteps, "navigate") {
-					actions = append(actions, "navigate")
-				}
+			available := func(name string) bool { return profile.Capabilities[name].Status == strategy.StatusAvailable }
+			if _, ok := adapter.(strategy.Observer); ok && available(strategy.CapScreenshot) {
+				actions = append(actions, "frame")
+				target.CanObserve = true
 			}
-			if profile.StrategyID == "android-tv-remote" && android && !target.CanObserve {
+			if _, ok := adapter.(strategy.InputActuator); ok && available(strategy.CapInput) && slices.Contains(profile.Capabilities[strategy.CapInput].InputSteps, "navigate") {
+				actions = append(actions, "navigate")
+			}
+			if kind == strategy.TransportKindTVRemote && android && !target.CanObserve {
 				// A retained but disconnected ADB transport cannot disable the
 				// active TV remote or authorize touch input on its behalf.
 				android = false
 			}
-			available := func(name string) bool { return profile.Capabilities[name].Status == strategy.StatusAvailable }
 			if cap := profile.Capabilities[strategy.CapControllerState]; controller == nil && cap.Status == strategy.StatusAvailable && cap.ControllerProfile != nil {
 				if _, ok := adapter.(strategy.StatefulController); ok {
 					controller, controllerTransport = cap.ControllerProfile, profile.Name
 					actions = append(actions, "controller")
 				}
 			}
-			if _, ok := adapter.(strategy.InputActuator); ok && available(strategy.CapInput) && (profile.StrategyID == "android-adb" || profile.StrategyID == "android-tv-remote") {
-				if profile.StrategyID == "android-tv-remote" {
-					actions = append(actions, "key", "text")
+			if _, ok := adapter.(strategy.InputActuator); ok && available(strategy.CapInput) {
+				inputCap := profile.Capabilities[strategy.CapInput]
+				added := false
+				if slices.Contains(inputCap.InputSteps, "key") {
+					actions = append(actions, "key")
+					added = true
 				}
-				transports[strategy.CapInput] = append(transports[strategy.CapInput], profile.Name)
+				if slices.Contains(inputCap.InputSteps, "text") {
+					actions = append(actions, "text")
+					added = true
+				}
+				if added {
+					transports[strategy.CapInput] = append(transports[strategy.CapInput], profile.Name)
+				}
 			}
 			if _, ok := adapter.(strategy.MediaController); ok && available(strategy.CapMedia) && len(profile.Operations) > 0 {
 				actions = append(actions, strategy.CapMedia)
@@ -231,6 +255,9 @@ func (s *Service) ActuateNativeSurface(ctx context.Context, id, owner, token str
 	if !target.CanControl || !slices.Contains(target.Actions, capability) {
 		return Audit{}, ErrDeviceTargetUnavailable
 	}
+	if s.remoteOperationTarget(id) {
+		return s.remoteWorkspaceActuation(ctx, session, owner, command)
+	}
 	receipt, err := s.actuate(ctx, session, session.Actor, command)
 	if err != nil && !errors.Is(err, ErrDeviceTargetLease) {
 		return Audit{}, ErrDeviceTargetUnavailable
@@ -251,6 +278,9 @@ func (s *Service) SetNativeController(ctx context.Context, id, owner, token stri
 		return nil, ErrDeviceTargetUnavailable
 	}
 	if hold == 0 && len(state.Buttons) == 0 && len(state.Axes) == 0 {
+		if s.remoteOperationTarget(id) {
+			return s.remoteWorkspaceController(ctx, lease, owner, strategy.ControllerState{}, 0)
+		}
 		return s.clearControllerState(ctx, lease, target.controllerTransport, 0)
 	}
 	if hold < time.Millisecond || hold > maxControllerHold || validateControllerState(state, false) != nil {
@@ -259,6 +289,9 @@ func (s *Service) SetNativeController(ctx context.Context, id, owner, token stri
 	normalized, err := normalizeControllerStateForProfile(state, *target.ControllerProfile)
 	if err != nil {
 		return nil, ErrDeviceTargetInput
+	}
+	if s.remoteOperationTarget(id) {
+		return s.remoteWorkspaceController(ctx, lease, owner, normalized, hold)
 	}
 	return s.holdControllerState(ctx, lease, target.controllerTransport, normalized, hold, 0)
 }

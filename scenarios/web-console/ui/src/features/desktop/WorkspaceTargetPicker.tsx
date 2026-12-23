@@ -55,6 +55,15 @@ function targetStatus(target: WorkspaceTargetSummary, t: (key: string) => string
   return { label: t(target.kind === "browser" ? "workspaceTargetPicker.status.ready" : "workspaceTargetPicker.status.connected"), color: "--wc-success" };
 }
 
+export interface DependencyRecovery {
+  message: string;
+  actionLabel: string;
+  pendingLabel: string;
+  pending: boolean;
+  onRun: () => void;
+  outcome?: { success: boolean; text: string };
+}
+
 interface WorkspaceTargetPickerProps {
   open: boolean;
   returnFocusRef: RefObject<HTMLElement | null>;
@@ -65,6 +74,9 @@ interface WorkspaceTargetPickerProps {
   onRefresh?: () => void;
   error?: string;
   inventoryError?: string;
+  // A recoverable dependency problem (for example Device Control being down),
+  // with a heal action and its async state.
+  recovery?: DependencyRecovery;
   onClose: () => void;
   onSelect: (target: WorkspaceTargetSummary) => void;
   browserDefault?: string;
@@ -108,7 +120,7 @@ interface WorkspaceTargetPickerProps {
 }
 
 export function WorkspaceTargetPicker({
-  open, returnFocusRef, targets, selected, busy, loading, onRefresh, error, inventoryError, onClose, onSelect, chromeConnection, onBrowseChrome, studio, browserDefault, onFresh, onPersonal, onAuto, onFreshGoogle, onNewBrowser, onBrowseEmulators, onBrowsePhysical, emulatorSetup, physicalSetup,
+  open, returnFocusRef, targets, selected, busy, loading, onRefresh, error, inventoryError, recovery, onClose, onSelect, chromeConnection, onBrowseChrome, studio, browserDefault, onFresh, onPersonal, onAuto, onFreshGoogle, onNewBrowser, onBrowseEmulators, onBrowsePhysical, emulatorSetup, physicalSetup,
   onBrowseMachines, machineSetup, onBrowseBrowserProfiles, browserProfileSetup, focusChrome,
 }: WorkspaceTargetPickerProps) {
   const { t: translateRaw } = useTranslation();
@@ -354,6 +366,19 @@ export function WorkspaceTargetPicker({
       ) : (
         <div>
           {(error || inventoryError) && <p role="alert" className="mb-4 text-sm leading-6 text-wc-text-secondary">{error || inventoryError}</p>}
+          {recovery && <div className="mb-4 grid gap-2 rounded-xl border border-wc-default bg-wc-surface-raised px-3 py-2.5">
+            <p className="m-0 text-sm leading-6 text-wc-text-secondary">{recovery.message}</p>
+            {recovery.outcome && <p role="status" aria-live="polite"
+              className={"m-0 text-sm leading-6 " + (recovery.outcome.success ? "text-wc-success" : "text-wc-danger")}>{recovery.outcome.text}</p>}
+            <div>
+              <Button type="button" variant="secondary" size="sm" disabled={recovery.pending} onClick={recovery.onRun}>
+                <span className="inline-flex items-center gap-1.5">
+                  {recovery.pending && <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                  {recovery.pending ? recovery.pendingLabel : recovery.actionLabel}
+                </span>
+              </Button>
+            </div>
+          </div>}
           <ul aria-label={t("workspaceTargetPicker.action.targetsLabel")} className="space-y-6">
             {Object.entries(groups).map(([group, members]) => (members.length > 0 || (group === "availableGroup" && onBrowseChrome)) && (
               <li key={group}>

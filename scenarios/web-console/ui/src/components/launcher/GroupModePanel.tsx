@@ -74,7 +74,7 @@ function TemplatePicker({
         <span className="ms-auto min-w-0 truncate font-semibold">{selected?.name ?? "Start from scratch"}</span>
         <ChevronRight className="size-4 shrink-0" />
       </button>
-      {open && <ResponsiveDialog open onClose={() => setOpen(false)} title={t(strings.launcher.template)}
+      {open && <ResponsiveDialog avoidKeyboard open onClose={() => setOpen(false)} title={t(strings.launcher.template)}
         testId="launcher-template-menu" closeLabel={t(strings.terminalLauncher.closeAriaLabel)} panelClassName="wc-rcl-theme">
         <div className="space-y-2 p-4">
           {[null, ...templates].map((tpl) => {
@@ -224,7 +224,7 @@ export default function GroupModePanel({
         <Button variant="secondary" className="min-h-12 w-full" data-testid="launcher-add-session" onClick={() => setAdding(true)}>
           <span className="inline-flex items-center gap-2"><Plus className="size-4" />Add session</span>
         </Button>
-        {adding && <ResponsiveDialog open title="Add session" onClose={() => setAdding(false)} closeLabel="Close" panelClassName="wc-rcl-theme">
+        {adding && <ResponsiveDialog avoidKeyboard open title="Add session" onClose={() => setAdding(false)} closeLabel="Close" panelClassName="wc-rcl-theme">
           <div className="grid gap-2 p-4">
             {agents.map(agent => <Button key={agent.command} variant="secondary" onClick={() => add(agent.label, agent.command)}>
               <span className="inline-flex items-center gap-2"><Bot className="size-4" />{agent.label}</span>

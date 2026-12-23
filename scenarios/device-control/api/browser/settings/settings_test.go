@@ -9,7 +9,7 @@ import (
 )
 
 func TestSourceDesktopAndRetainedSettings(t *testing.T) {
-	root, err := filepath.Abs("../..")
+	root, err := filepath.Abs("../../..")
 	require.NoError(t, err)
 	t.Setenv("VROOLI_SCENARIO_DIR", root)
 	t.Setenv("VROOLI_DESKTOP_MODE", "")

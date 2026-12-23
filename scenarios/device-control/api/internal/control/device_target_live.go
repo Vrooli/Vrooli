@@ -3,20 +3,53 @@ package control
 import (
 	"context"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 )
+
+// displayGuardInterval bounds how often a live viewer repeats the expensive
+// ADB display/power probe. Route, attachment and lease checks still run on
+// every call; only the wireless shell probe is cached briefly. Input checks
+// keep their own fresh read and never use this cache.
+const displayGuardInterval = time.Second
+
+// cachedDisplayGuard runs check at most once per interval while cheap route
+// checks remain the caller's responsibility on every call. A failed check is
+// never cached, so the stream ends immediately and a later caller re-probes.
+func cachedDisplayGuard(interval time.Duration, now func() time.Time, check func() bool) func() bool {
+	if now == nil {
+		now = time.Now
+	}
+	var mu sync.Mutex
+	var last time.Time
+	return func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		if !last.IsZero() && now().Sub(last) < interval {
+			return true
+		}
+		if !check() {
+			last = time.Time{}
+			return false
+		}
+		last = now()
+		return true
+	}
+}
 
 // WatchDeviceTargetH264Pictures creates a fresh encoder for each
 // call; callers must not join an existing stream without keyframe recovery.
 // A stale picture ends the stream because dropping inter-predicted pictures
 // and continuing would corrupt subsequent decoding.
-func (s *Service) WatchDeviceTargetH264Pictures(ctx context.Context, id string, publish func(androidadb.WorkspaceH264Picture) error) error {
+func (s *Service) WatchDeviceTargetH264Pictures(ctx context.Context, id string, publish func(strategy.WorkspaceH264Picture) error) error {
 	if publish == nil {
 		return ErrDeviceTargetUnavailable
+	}
+	if s.remoteOperationTarget(id) {
+		return s.watchRemoteDeviceTargetH264Pictures(ctx, id, publish)
 	}
 	record, err := s.deviceTarget(id)
 	if err != nil {
@@ -28,12 +61,12 @@ func (s *Service) WatchDeviceTargetH264Pictures(ctx context.Context, id string, 
 		return err
 	}
 	provider, route := s.deviceTargetAdapter(record, false)
-	adapter, ok := provider.(*androidadb.Adapter)
+	scoper, ok := provider.(strategy.WorkspaceScoper)
 	if !ok {
 		return ErrDeviceTargetUnavailable
 	}
 	startCtx, cancelStart := context.WithTimeout(ctx, deviceTargetIOTimeout)
-	adapter, err = adapter.ForWorkspaceOperation(startCtx)
+	adapter, err := scoper.ScopeWorkspace(startCtx)
 	if err != nil {
 		cancelStart()
 		return ErrDeviceTargetUnavailable
@@ -44,6 +77,12 @@ func (s *Service) WatchDeviceTargetH264Pictures(ctx context.Context, id string, 
 	if err != nil || display.Width < 1 || display.Height < 1 || display.Width > deviceTargetPixelLimit/display.Height {
 		return ErrDeviceTargetUnavailable
 	}
+	displayCheck := cachedDisplayGuard(displayGuardInterval, time.Now, func() bool {
+		checkCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
+		defer cancel()
+		observed, err := readNativeDeviceTargetDisplay(checkCtx, adapter, tv)
+		return err == nil && observed == display
+	})
 	guard := func() bool {
 		current, err := s.deviceTarget(id)
 		if err != nil || attachmentOf(current) != binding || (binding.ID != "" && s.checkAttachment(ctx, id, binding) != nil) {
@@ -53,24 +92,25 @@ func (s *Service) WatchDeviceTargetH264Pictures(ctx context.Context, id string, 
 		if provider == nil || currentRoute != route {
 			return false
 		}
-		checkCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
-		defer cancel()
-		observed, err := readNativeDeviceTargetDisplay(checkCtx, adapter, tv)
-		return err == nil && observed == display
+		return displayCheck()
 	}
-	return guardWorkspaceH264(ctx, func(captureCtx context.Context, deliver func(androidadb.WorkspaceH264Picture) error) error {
-		return adapter.CaptureWorkspaceH264Pictures(captureCtx, display, deliver)
+	capturer, ok := adapter.(strategy.WorkspaceH264Capturer)
+	if !ok {
+		return ErrDeviceTargetUnavailable
+	}
+	return guardWorkspaceH264(ctx, func(captureCtx context.Context, deliver func(strategy.WorkspaceH264Picture) error) error {
+		return capturer.CaptureWorkspaceH264Pictures(captureCtx, display, deliver)
 	}, guard, publish)
 }
 
-func guardWorkspaceH264(ctx context.Context, capture func(context.Context, func(androidadb.WorkspaceH264Picture) error) error, guard func() bool, publish func(androidadb.WorkspaceH264Picture) error) error {
+func guardWorkspaceH264(ctx context.Context, capture func(context.Context, func(strategy.WorkspaceH264Picture) error) error, guard func() bool, publish func(strategy.WorkspaceH264Picture) error) error {
 	streamCtx, cancel := context.WithCancel(ctx)
-	pictures := make(chan androidadb.WorkspaceH264Picture, 24)
+	pictures := make(chan strategy.WorkspaceH264Picture, 24)
 	var queuedBytes atomic.Int64
 	done := make(chan struct{})
 	var captureErr error
 	go func() {
-		captureErr = capture(streamCtx, func(picture androidadb.WorkspaceH264Picture) error {
+		captureErr = capture(streamCtx, func(picture strategy.WorkspaceH264Picture) error {
 			size := int64(len(picture.AnnexB))
 			if size == 0 || queuedBytes.Add(size) > 16<<20 {
 				queuedBytes.Add(-size)
@@ -99,7 +139,7 @@ func guardWorkspaceH264(ctx context.Context, capture func(context.Context, func(
 	idle := time.NewTimer(idleInterval)
 	defer idle.Stop()
 	for {
-		var first androidadb.WorkspaceH264Picture
+		var first strategy.WorkspaceH264Picture
 		var ok bool
 		select {
 		case <-ctx.Done():
@@ -113,7 +153,7 @@ func guardWorkspaceH264(ctx context.Context, capture func(context.Context, func(
 				return ErrDeviceTargetUnavailable
 			}
 			if started {
-				if err := publish(androidadb.WorkspaceH264Picture{Heartbeat: true}); err != nil {
+				if err := publish(strategy.WorkspaceH264Picture{Heartbeat: true}); err != nil {
 					return err
 				}
 			}
@@ -127,7 +167,7 @@ func guardWorkspaceH264(ctx context.Context, capture func(context.Context, func(
 		}
 		idle.Reset(idleInterval)
 		queuedBytes.Add(-int64(len(first.AnnexB)))
-		batch := []androidadb.WorkspaceH264Picture{first}
+		batch := []strategy.WorkspaceH264Picture{first}
 		for len(batch) < 8 {
 			select {
 			case picture, open := <-pictures:
@@ -172,6 +212,9 @@ func guardWorkspaceH264(ctx context.Context, capture func(context.Context, func(
 // still frame endpoint. A screen lock or display change ends this feed so its
 // viewer can establish fresh geometry. Observation does not acquire a lease.
 func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publish func(strategy.Frame)) error {
+	if s.remoteOperationTarget(id) {
+		return s.watchRemoteDeviceTargetFrames(ctx, id, publish)
+	}
 	record, err := s.deviceTarget(id)
 	if err != nil {
 		return err
@@ -182,13 +225,13 @@ func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publis
 		return err
 	}
 	provider, route := s.deviceTargetAdapter(record, false)
-	adapter, ok := provider.(*androidadb.Adapter)
+	scoper, ok := provider.(strategy.WorkspaceScoper)
 	if !ok {
 		return ErrDeviceTargetUnavailable
 	}
 
 	startCtx, cancelStart := context.WithTimeout(ctx, deviceTargetIOTimeout)
-	adapter, err = adapter.ForWorkspaceOperation(startCtx)
+	adapter, err := scoper.ScopeWorkspace(startCtx)
 	if err != nil {
 		cancelStart()
 		return ErrDeviceTargetUnavailable
@@ -199,13 +242,17 @@ func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publis
 	if err != nil || display.Width > deviceTargetPixelLimit/display.Height {
 		return ErrDeviceTargetUnavailable
 	}
+	capturer, ok := adapter.(strategy.WorkspaceLiveCapturer)
+	if !ok {
+		return ErrDeviceTargetUnavailable
+	}
 
 	streamCtx, cancel := context.WithCancel(ctx)
 	samples := make(chan strategy.Frame, 1)
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		_ = adapter.CaptureWorkspaceLive(streamCtx, display, tv, func(frame strategy.Frame) {
+		_ = capturer.CaptureWorkspaceLive(streamCtx, display, tv, func(frame strategy.Frame) {
 			select {
 			case <-samples:
 			default:
@@ -219,6 +266,12 @@ func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publis
 	}()
 
 	const idleProbeInterval = 500 * time.Millisecond
+	displayCheck := cachedDisplayGuard(displayGuardInterval, time.Now, func() bool {
+		checkCtx, cancelCheck := context.WithTimeout(ctx, deviceTargetIOTimeout)
+		defer cancelCheck()
+		now, err := readNativeDeviceTargetDisplay(checkCtx, adapter, tv)
+		return err == nil && now == display
+	})
 	guard := func() bool {
 		current, err := s.deviceTarget(id)
 		if err != nil || attachmentOf(current) != binding || (binding.ID != "" && s.checkAttachment(ctx, id, binding) != nil) {
@@ -228,10 +281,7 @@ func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publis
 		if provider == nil || currentRoute != route {
 			return false
 		}
-		checkCtx, cancelCheck := context.WithTimeout(ctx, deviceTargetIOTimeout)
-		defer cancelCheck()
-		now, err := readNativeDeviceTargetDisplay(checkCtx, adapter, tv)
-		return err == nil && now == display
+		return displayCheck()
 	}
 	idle := time.NewTimer(idleProbeInterval)
 	firstFrame := time.NewTimer(8 * time.Second)

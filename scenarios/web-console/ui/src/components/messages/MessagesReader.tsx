@@ -14,7 +14,7 @@ import { FIND_HIGHLIGHT_CSS, paintMatches, rangesInElement } from "./findInText"
 import { MessageActionList, useMessageActions } from "./MessageActionList";
 import type { MessageActionContext } from "./messageActions";
 import { eventTime, speakerKey, speakerParams, voiceReceiptKey } from "./speaker";
-import { clampReaderFontSize, READER_FONT_DEFAULT, useTypographyPinch } from "@vrooli/file-viewer";
+import { clampReaderFontSize, READER_FONT_DEFAULT, useTypographyPinch, useSelectAllWithin } from "@vrooli/file-viewer";
 import { ReaderStepper } from "./ReaderStepper";
 import type { ReplyPosition } from "./replyTrack";
 import type { OutboxState, SentEcho } from "../../lib/echoMatch";
@@ -147,6 +147,8 @@ export function MessagesReader({
   }, [event.id]);
 
   const pinchSize = useTypographyPinch(bodyRef, fontSize, onFontSizeChange);
+  // Ctrl/⌘-A in the reply selects the message, not the whole console.
+  useSelectAllWithin(bodyRef);
 
   const step = (delta: number) => {
     if (matchCount === 0) return;
@@ -177,7 +179,7 @@ export function MessagesReader({
       className="absolute inset-0 z-wc-chrome-raised flex flex-col bg-wc-surface-base outline-none"
     >
       <style>{FIND_HIGHLIGHT_CSS}</style>
-      <header data-testid="reader-header" className="flex shrink-0 items-center gap-1 border-b border-wc-default px-2 py-1.5">
+      <header data-testid="reader-header" className="wc-chrome-surface wc-chrome-fg flex min-h-11 shrink-0 items-center gap-1 border-b border-wc-default px-2">
         <IconButton data-testid="reader-back" aria-label={t(strings.reader.back)} title={t(strings.reader.back)} surface="ghost" size="sm" onClick={onClose}>
           <ArrowLeft />
         </IconButton>

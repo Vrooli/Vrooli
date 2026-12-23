@@ -34,6 +34,9 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	h := newHandlers(core)
 	bindings := map[string]func(cliapp.RunContext) error{
 		"CapabilitiesService.Get": h.run,
+		"CapabilitiesService.ListHarnesses": h.harnesses,
+		"CapabilitiesService.AgentUpdate": h.agentUpdate,
+		"CapabilitiesService.AgentUsage": h.agentUsage,
 	}
 	group, err := cliapp.LoadFromManifest(manifest, "capabilities", bindings)
 	if err != nil {

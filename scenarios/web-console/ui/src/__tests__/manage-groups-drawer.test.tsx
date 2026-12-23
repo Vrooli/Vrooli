@@ -181,7 +181,7 @@ describe("ManageGroupsDrawer", () => {
     const nextColor = HEADER_COLORS[3] ?? "#444444";
     fireEvent.click(screen.getByTestId(`manage-groups-color-${nextColor}`));
 
-    await waitFor(() => { expect(mockUpdateTabGroup).toHaveBeenCalledWith("ga", { color: nextColor }); });
+    await waitFor(() => { expect(mockUpdateTabGroup).toHaveBeenCalledWith("ga", { name: "Alpha", is_collapsed: false, color: nextColor }); });
     expect(useWorkspaceStore.getState().groups.find((g) => g.id === "ga")?.color).toBe(nextColor);
   });
 

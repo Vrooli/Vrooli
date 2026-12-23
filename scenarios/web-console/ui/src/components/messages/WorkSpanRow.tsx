@@ -1,8 +1,10 @@
+import { MarkdownRenderer } from "@vrooli/file-viewer";
+import { sessionPreviewSource } from "../../api/filePreview";
 import { memo, useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Presence } from "@vrooli/react-component-library/Presence/1";
 import { Spinner } from "@vrooli/react-component-library/Spinner";
-import { getConversationWork, type ConversationEvent, type ConversationWorkSpan } from "../../api/conversation";
+import { getConversationWork, resolveConversationEvents, type ConversationEvent, type ConversationWorkSpan } from "../../api/conversation";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
 import { logActionFailure } from "../../lib/errors";
@@ -11,8 +13,14 @@ import { workKindLabel, workRowLine, workSummary, type Translate } from "./workS
 
 // DOC: docs/internal/MESSAGES-VIEW-PROJECTION-UX.md#work-between-messages
 
-interface WorkSpanRowProps {
+interface ContextMarkdown {
   sessionId: string;
+  onLinkClick: (href: string, event: React.MouseEvent<HTMLAnchorElement>) => void;
+  onFileReferenceClick: (path: string) => void;
+  onMermaidOpen: (code: string) => void;
+}
+
+interface WorkSpanRowProps extends ContextMarkdown {
   /** The work row: its span is what the line summarises and what opens. */
   event: ConversationEvent & { work: ConversationWorkSpan };
   /** When the conversation row before and after it were written (the line's duration). */
@@ -56,7 +64,7 @@ function workKey(sessionId: string, event: ConversationEvent & { work: Conversat
  * Rows are fetched when the span opens, as previews, so the list never
  * carries tool output it does not show.
  */
-function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onToggle, highlightSequences }: WorkSpanRowProps) {
+function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onToggle, highlightSequences, ...handlers }: WorkSpanRowProps) {
   const t = useTranslate();
   const summary = workSummary(event.work, t, previousAt, nextAt);
   const key = workKey(sessionId, event);
@@ -133,7 +141,7 @@ function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onTog
           {load.state === "loaded" && load.rows.length > 0 && (
             <ol className="space-y-0.5">
               {load.rows.map((row) => (
-                <WorkItem key={row.id} row={row} t={t} highlighted={highlightSequences?.has(row.sequence) ?? false} />
+                <WorkItem sessionId={sessionId} {...handlers} key={row.id} row={row} t={t} highlighted={highlightSequences?.has(row.sequence) ?? false} />
               ))}
             </ol>
           )}
@@ -143,8 +151,19 @@ function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onTog
   );
 }
 
-function WorkItem({ row, t, highlighted }: { row: ConversationEvent; t: Translate; highlighted: boolean }) {
+function WorkItem({ row, t, highlighted, sessionId, ...handlers }: ContextMarkdown & { row: ConversationEvent; t: Translate; highlighted: boolean }) {
   const [open, setOpen] = useState(highlighted);
+  const [fullContext, setFullContext] = useState<string>();
+  useEffect(() => {
+    if (!open || row.kind !== "context" || !row.textTruncated || fullContext !== undefined) return;
+    let cancelled = false;
+    void resolveConversationEvents(sessionId, [row.id]).then(({ events }) => {
+      if (!cancelled) setFullContext(events.find((event) => event.id === row.id)?.text);
+    }).catch((cause: unknown) => {
+      if (!cancelled) logActionFailure("conversation.context.load", cause, { session_id: sessionId });
+    });
+    return () => { cancelled = true; };
+  }, [open, row.id, row.kind, row.textTruncated, sessionId, fullContext]);
   const kindLabel = workKindLabel(row.kind);
   const line = workRowLine(row);
   const title = row.kind === "tool_call" ? line.title ?? (kindLabel ? t(kindLabel) : "") : kindLabel ? t(kindLabel) : "";
@@ -160,12 +179,18 @@ function WorkItem({ row, t, highlighted }: { row: ConversationEvent; t: Translat
         )}
       >
         <span className={cn("shrink-0 font-medium", row.kind === "tool_call" ? "font-mono text-wc-text-secondary" : "text-wc-text-faint")}>{title}</span>
-        <span className="min-w-0 truncate font-mono text-[11px] text-wc-text-faint">{line.detail}</span>
+        {(!open || row.kind !== "context") && <span className="min-w-0 truncate font-mono text-[11px] text-wc-text-faint">{line.detail}</span>}
       </button>
       {open && (
         <div className="mb-1 ms-1">
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-wc-surface-input/40 p-2 font-mono text-[11px] text-wc-text-secondary [overflow-wrap:anywhere]">{row.text}</pre>
-          {row.textTruncated && <p className="mt-0.5 text-[10px] text-wc-text-faint">{t(strings.messagesPane.work.truncated)}</p>}
+          {row.kind === "context" ? (
+            <div className="rounded-lg bg-wc-surface-input/40 p-3 text-sm leading-relaxed text-wc-text-primary [overflow-wrap:anywhere]">
+              <MarkdownRenderer content={fullContext ?? row.text} timeAnchor={row.createdAt} imageSource={sessionPreviewSource(sessionId)} {...handlers} />
+            </div>
+          ) : (
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-wc-surface-input/40 p-2 font-mono text-[11px] text-wc-text-secondary [overflow-wrap:anywhere]">{row.text}</pre>
+          )}
+          {row.textTruncated && fullContext === undefined && <p className="mt-0.5 text-[10px] text-wc-text-faint">{t(strings.messagesPane.work.truncated)}</p>}
         </div>
       )}
     </li>

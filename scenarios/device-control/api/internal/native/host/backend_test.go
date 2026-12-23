@@ -3,12 +3,15 @@ package host
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"image"
 	"image/jpeg"
 	"image/png"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,8 +19,10 @@ import (
 	"github.com/vrooli/api-core/targetmodel"
 	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appdata"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
+	_ "modernc.org/sqlite"
 )
 
 func framePNG(t *testing.T) []byte {
@@ -31,7 +36,7 @@ func darwinFixture(t *testing.T) (*Backend, *desktopDisplay) {
 	t.Helper()
 	v := &desktopDisplay{user: "fixture", width: 64, height: 48, screen: true, input: true, id: 7}
 	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if name != "ffmpeg" {
+		if !strings.HasSuffix(name, "ffmpeg") {
 			t.Fatalf("unexpected readiness or session command %q", name)
 		}
 		return []byte(" V....D libvpx               libvpx VP8 (codec vp8)\n"), nil
@@ -529,6 +534,122 @@ func TestWindowsUIAutomationEnumeratesResolvesAndSetsText(t *testing.T) {
 	require.Len(t, runs, 1)
 	require.Contains(t, runs[0][len(runs[0])-1], "SetValue")
 	require.NotEmpty(t, commands)
+}
+
+func TestWindowsApplicationsReportFocusGeometryAndMinimized(t *testing.T) {
+	command := func(_ context.Context, name string, args ...string) ([]byte, error) {
+		script := args[len(args)-1]
+		switch {
+		case strings.Contains(script, "GetCurrentProcess().SessionId"):
+			return []byte("7\n"), nil
+		case strings.Contains(script, "GetForegroundWindow"):
+			return []byte(`[{"name":"Browser","runtime_id":"1,2","process_id":42,"focused":true,"minimized":false,"x":10,"y":20,"width":800,"height":600},{"name":"Other","runtime_id":"1,3","process_id":43,"focused":false,"minimized":true,"x":0,"y":0,"width":0,"height":0}]`), nil
+		default:
+			t.Fatalf("unexpected applications command: %s", script)
+			return nil, errors.New("unexpected applications command")
+		}
+	}
+	b := newBackendForPlatform("windows", command, nil)
+	catalog, err := b.Applications(context.Background(), "session-1")
+	require.NoError(t, err)
+	require.Len(t, catalog.Applications, 2)
+	first := catalog.Applications[0]
+	require.NotNil(t, first.Focused)
+	require.True(t, *first.Focused)
+	require.NotNil(t, first.Minimized)
+	require.False(t, *first.Minimized)
+	require.NotNil(t, first.Bounds)
+	require.Equal(t, int32(10), first.Bounds.X)
+	require.Equal(t, uint32(600), first.Bounds.Height)
+	second := catalog.Applications[1]
+	require.NotNil(t, second.Minimized)
+	require.True(t, *second.Minimized)
+	require.Nil(t, second.Bounds, "a zero-sized window is unknown, not a real bound")
+}
+
+func TestMacOSApplicationsResolveDeclaredStorageForKnownApp(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, "Library", "Application Support", "Google", "Chrome")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	dbPath := filepath.Join(dir, "History")
+	sqlDB, err := sql.Open("sqlite", dbPath)
+	require.NoError(t, err)
+	_, err = sqlDB.Exec(`CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO items(name) VALUES ('alpha'), ('beta');`)
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+	command := func(_ context.Context, name string, args ...string) ([]byte, error) {
+		if name == "osascript" && strings.Contains(args[len(args)-1], "applicationProcesses") {
+			return []byte(`[{"name":"Google Chrome","runtime_id":"pid:42","process_id":42,"focused":true}]`), nil
+		}
+		return nil, errors.New("unexpected macOS applications command")
+	}
+	b := newBackendForPlatform("darwin", command, func(context.Context, string, ...string) error { return nil })
+	b.displayFacts = func(context.Context) (desktopDisplay, error) {
+		return desktopDisplay{user: "fixture", id: 7, width: 4, height: 5, screen: true, input: true}, nil
+	}
+	catalog, err := b.Applications(context.Background(), "lease-mac")
+	require.NoError(t, err)
+	require.Len(t, catalog.Applications, 1)
+	require.Equal(t, []string{dir}, catalog.Applications[0].DataDirs)
+	listing, err := b.AppData(context.Background(), catalog.Applications[0].ID, catalog.Revision, "", "lease-mac", 0)
+	require.NoError(t, err)
+	require.Len(t, listing.Entries, 1)
+	require.Equal(t, "History", listing.Entries[0].Name)
+	require.True(t, listing.Entries[0].SQLite)
+	read, err := b.AppDataRead(context.Background(), catalog.Applications[0].ID, catalog.Revision, "History", "lease-mac", 16)
+	require.NoError(t, err)
+	require.Equal(t, []byte("SQLite format 3\x00"), read.Data)
+	require.True(t, read.Truncated)
+	query, err := b.AppDataQuery(context.Background(), catalog.Applications[0].ID, catalog.Revision, "History", "SELECT name FROM items ORDER BY id", "lease-mac", 10, 0)
+	require.NoError(t, err)
+	require.Equal(t, [][]any{{"alpha"}, {"beta"}}, query.Rows)
+	one := int64(1)
+	outcome, err := b.AppDataWrite(context.Background(), catalog.Applications[0].ID, catalog.Revision, "History", appdata.WriteSpec{
+		Statement: "UPDATE items SET name = 'written' WHERE id = 1", ExpectedChanges: &one,
+	}, "lease-mac")
+	require.NoError(t, err)
+	require.True(t, outcome.Verified)
+	require.Equal(t, dbPath, outcome.Path)
+	require.FileExists(t, outcome.BackupPath)
+	require.NotZero(t, outcome.BackupBytes)
+	require.Len(t, outcome.SnapshotSHA256, 64)
+	require.Len(t, outcome.BackupSHA256, 64)
+	require.Len(t, outcome.WrittenSHA256, 64)
+	require.Equal(t, uint64(appdata.DefaultSQLiteSnapshotBytes), outcome.SnapshotLimitBytes)
+	_, err = b.AppDataWrite(context.Background(), catalog.Applications[0].ID, catalog.Revision, "History", appdata.WriteSpec{Statement: "DELETE FROM items"}, "other-lease")
+	require.Error(t, err)
+	outcome, err = b.AppDataWrite(context.Background(), catalog.Applications[0].ID, catalog.Revision, "History", appdata.WriteSpec{
+		Statements: []string{"CREATE TABLE audit (id INTEGER PRIMARY KEY)", "INSERT INTO audit (id) VALUES (1)"},
+	}, "lease-mac")
+	require.NoError(t, err)
+	require.True(t, outcome.Verified)
+	query, err = b.AppDataQuery(context.Background(), catalog.Applications[0].ID, catalog.Revision, "History", "SELECT id FROM audit", "lease-mac", 10, 0)
+	require.NoError(t, err)
+	require.Equal(t, [][]any{{int64(1)}}, query.Rows)
+	chunk, err := b.AppDataExport(context.Background(), catalog.Applications[0].ID, catalog.Revision, "History", 0, 8, "lease-mac")
+	require.NoError(t, err)
+	require.Equal(t, []byte("SQLite f"), chunk.Data)
+	require.Equal(t, uint64(8), chunk.NextOffset)
+	require.False(t, chunk.EOF)
+	require.Len(t, chunk.SHA256, 64)
+	_, err = b.AppDataExport(context.Background(), catalog.Applications[0].ID, catalog.Revision, "History", 1<<62, 8, "lease-mac")
+	require.Error(t, err)
+	_, err = b.AppDataExport(context.Background(), catalog.Applications[0].ID, catalog.Revision, "History", 0, 8, "other-lease")
+	require.Error(t, err)
+}
+
+func TestApplicationWindowFactsCommandsDeclareWhatTheyRead(t *testing.T) {
+	windows := windowsApplicationsCommand()
+	windowsScript := windows[len(windows)-1]
+	for _, want := range []string{"GetForegroundWindow", "WindowVisualState", "NativeWindowHandle", "width", "height"} {
+		require.Contains(t, windowsScript, want)
+	}
+	mac := macOSApplicationsCommand()
+	macScript := mac[len(mac)-1]
+	for _, want := range []string{"frontmost()", "AXMinimized", "position()", "size()", "width", "height"} {
+		require.Contains(t, macScript, want)
+	}
 }
 
 func TestAcceptanceNAT03WindowsSemanticInvoke(t *testing.T) {

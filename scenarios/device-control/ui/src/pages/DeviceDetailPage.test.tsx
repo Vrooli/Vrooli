@@ -307,7 +307,7 @@ describe("locking a phone from its live page", () => {
   const phone = (extra: Partial<Surface>) =>
     television({
       kind: "device",
-      device: { id: "tv", name: "Phone", kind: "physical", strategy_id: "android-adb", status: "available", capabilities: [] },
+      device: { id: "tv", name: "Phone", kind: "physical", strategy_id: "android-adb", transport_kind: "adb", status: "available", capabilities: [] },
       ...extra,
     });
   const locks = () =>

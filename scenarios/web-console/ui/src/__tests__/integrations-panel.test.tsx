@@ -178,15 +178,18 @@ describe("IntegrationsPanel", () => {
     }
   });
 
-  it("offers the discovered HTTPS owner console after a local Google identity failure", async () => {
+  it.each([
+    ["http://localhost:8000", /Sign in in Account settings/, "/settings/account"],
+    ["https://remote.example.test", /Connect Gmail · console.example.test/, "https://console.example.test/settings/integrations?setup=gmail"],
+  ] as const)("offers the appropriate account recovery link on %s", async (origin, name, href) => {
+    vi.stubGlobal("location", new URL(origin));
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
     mocks.fetchScenarioLink.mockResolvedValue("https://console.example.test/?ignored=value");
     mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [] });
     mocks.getGoogleClientProfile.mockRejectedValueOnce(new APIError(403, { error: "denied" }));
     renderWithProviders(<IntegrationsPanel open />);
     fireEvent.click(await screen.findByRole("button", { name: "Connect Gmail" }));
-    expect(await screen.findByRole("link", { name: /Connect Gmail · console.example.test/ }))
-      .toHaveAttribute("href", "https://console.example.test/settings/integrations?setup=gmail");
+    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", href);
   });
 
   it("recovers a failed profile lookup before accepting credentials for a changed origin", async () => {

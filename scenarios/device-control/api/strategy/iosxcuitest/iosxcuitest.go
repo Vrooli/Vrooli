@@ -13,6 +13,22 @@ type Adapter struct{}
 func New() *Adapter           { return &Adapter{} }
 func (a *Adapter) ID() string { return "ios-xcuitest" }
 
+// Profile declares the iOS device topology: the ios platform and discovery
+// scope, and the phone and tablet classes.
+func (a *Adapter) Profile() strategy.Profile {
+	return strategy.Profile{
+		Platform:        strategy.PlatformIOS,
+		DeviceClasses:   []string{strategy.ClassPhone, strategy.ClassTablet},
+		DiscoveryScopes: []string{strategy.ScopeIOS},
+		TransportKind:   strategy.TransportKindIOSDevice,
+		TransportRoles:  []string{strategy.TransportRoleDisplay, strategy.TransportRoleInput, strategy.TransportRoleLifecycle},
+		Guidance: []strategy.GuidanceRef{
+			{Title: "Connect and authorize an Apple target", Path: "docs/guides/connecting-a-device.md", Kind: strategy.GuidanceGuide},
+			{Title: "Device Control capabilities", Path: "docs/reference/capabilities.md", Kind: strategy.GuidanceReference},
+		},
+	}
+}
+
 // Describe stamps the macOS host substrate requirement. devicectl and
 // WebDriverAgent require a native macOS host with the Apple toolchain, so a
 // Linux or Windows control plane can reach it only through a trusted macOS node.

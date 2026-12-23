@@ -110,10 +110,17 @@ func TestNormalizeObservationPreferenceIsExplicitAndDefaultsToSemanticFirst(t *t
 	got, err := NormalizeObservationPreference("")
 	require.NoError(t, err)
 	require.Equal(t, ObservationSemanticFirst, got)
-	for _, preference := range []string{ObservationSemanticFirst, ObservationImageFirst, ObservationSemanticOnly, ObservationImageOnly} {
-		got, err := NormalizeObservationPreference(preference)
+
+	// The listed policy options and the normalizer read one source, so a new
+	// option is validated and discoverable together.
+	options := ObservationPreferences()
+	require.Len(t, options, 4)
+	require.Equal(t, ObservationSemanticFirst, options[0].Value)
+	for _, option := range options {
+		require.NotEmpty(t, option.Description)
+		got, err := NormalizeObservationPreference(option.Value)
 		require.NoError(t, err)
-		require.Equal(t, preference, got)
+		require.Equal(t, option.Value, got)
 	}
 	_, err = NormalizeObservationPreference("unrestricted")
 	require.Error(t, err)

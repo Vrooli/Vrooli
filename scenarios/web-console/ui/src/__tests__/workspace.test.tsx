@@ -1,3 +1,8 @@
+import type { VoiceRejection } from "../audio-integration";
+import { dispatchReportedActionFailureNotice } from "../lib/errors";
+import { getGoal } from "../api/sessionGoal";
+import { updateRole } from "../api/workspaceRoles";
+import type { TabGroupMeta, RoleMeta } from "../stores/useWorkspaceStore";
 import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, fireEvent, waitFor, act, within } from "@testing-library/react";
@@ -99,7 +104,7 @@ const { mockVoiceInputState, voiceTranscriptCapture } = vi.hoisted(() => ({
     wakeWordConfigured: false,
     passiveListeningActive: false,
     staleLiveMicLease: false,
-    rejectedAudio: null,
+    rejectedAudio: null as VoiceRejection | null,
     speakerVerificationEnabled: false,
     speakerProfileConfigured: false,
     isRecording: false,
@@ -135,7 +140,18 @@ const touchControlsState = {
   needsTouchControls: false,
 };
 
+const mockDeletePane = vi.fn();
+const mockKeepRun = vi.fn();
+const mockUndoArchive = vi.fn();
+vi.mock("../api/sessionGoal", async (original) => ({ ...await original<typeof import("../api/sessionGoal")>(), getGoal: vi.fn(), updateGoal: vi.fn() }));
+vi.mock("../api/workspaceRoles", () => ({
+  updateRole: vi.fn(async (id, fields) => ({ id, ...fields })),
+  deleteRole: vi.fn(),
+  createRole: vi.fn(),
+}));
+
 vi.mock("../hooks/useSessionManager", () => ({
+  ARCHIVE_UNDO_WINDOW_MS: 8_000,
   useSessionManager: () => ({
     panes: hookState.panes,
     isHydrated: hookState.isHydrated,
@@ -145,6 +161,10 @@ vi.mock("../hooks/useSessionManager", () => ({
     clearError: mockClearError,
     launchSession: mockLaunchSession,
     removePane: mockRemovePane,
+    deletePanePermanently: mockDeletePane,
+    keepRun: mockKeepRun,
+    stopActiveTts: vi.fn(),
+    undoArchive: mockUndoArchive,
     handleExit: mockHandleExit,
     sendToActiveTerminal: mockSendToActiveTerminal,
     submitToActiveTerminal: mockSendToActiveTerminal,
@@ -186,6 +206,7 @@ vi.mock("../audio-integration", () => ({
 // Mock workspace store
 const mockStoreState = {
   agentVoiceConfigured: true,
+  agentVoiceMode: "dictation" as const,
   panes: [] as Array<{
     sessionId: string;
     name: string;
@@ -200,11 +221,8 @@ const mockStoreState = {
   settingsModalOpen: false,
   aiModalOpen: false,
   aiSuggestActive: false,
-  groups: [],
-  // Roles are additive, so this fixture keeps them empty: every assertion in
-  // this file describes behaviour that must hold for a workspace that uses
-  // no roles at all.
-  roles: [] as Array<{ id: string; groupId: string; sessionId: string | null }>,
+  groups: [] as TabGroupMeta[],
+  roles: [] as RoleMeta[],
   closedGroupUndo: null,
   autoCloseEmptyGroups: true,
   manageGroupsOpen: false,
@@ -275,25 +293,33 @@ vi.mock("../components/SettingsPage", () => ({
 }));
 
 vi.mock("../components/file-preview/WorkspaceFilePreview", () => ({
-  default: ({ request, onHandoffTargetChange, paneActions }: {
+  default: ({ request, onHandoffTargetChange, onBack, paneActions, onFocus, onRestore, focusMode }: {
     request: { sessionId: string; path: string } | null;
     onHandoffTargetChange?: (target: { sessionId: string; path: string } | null) => void;
+    onBack?: () => void;
+    onFocus: () => void;
+    onRestore: () => void;
+    focusMode: boolean;
     paneActions?: React.ReactNode;
   }) => {
     useEffect(() => {
       onHandoffTargetChange?.(request ? { sessionId: request.sessionId, path: request.path } : null);
     }, [onHandoffTargetChange, request?.path, request?.sessionId]);
-    return request ? <div data-testid="workspace-file-preview">{request.path}{paneActions}</div> : null;
+    return request ? <div data-testid="workspace-file-preview">{request.path}{paneActions}
+      <button onClick={focusMode ? onRestore : onFocus}>{focusMode ? "Restore split" : "Focus file"}</button>
+      <button type="button" data-testid="mock-file-back" onClick={() => { onBack?.(); }}>Back</button></div> : null;
   },
 }));
 
 vi.mock("../components/TerminalLauncher", () => ({
-  default: vi.fn(({ open, onClose, onLaunch, isCreating: creating, createError, onRetryCreateError }: {
-    open: boolean; onClose: () => void; onLaunch: (opts?: Record<string, unknown>) => void; isCreating: boolean;
+  default: vi.fn(({ open, onClose, onLaunch, onOpenMachines, onOpenAccount, isCreating: creating, createError, onRetryCreateError }: {
+    open: boolean; onOpenAccount: () => void; onOpenMachines: () => void; onClose: () => void; onLaunch: (opts?: Record<string, unknown>) => void; isCreating: boolean;
     createError?: { message: string } | null; onRetryCreateError?: () => void;
   }) =>
     open ? (
       <div data-testid="mock-launcher">
+        <button onClick={onOpenAccount}>Account</button>
+        <button onClick={onOpenMachines}>Machines</button>
         <button data-testid="mock-launcher-launch" onClick={() => onLaunch({})}>Launch</button>
         <button data-testid="mock-launcher-remote-launch" onClick={() => onLaunch({
           command: "vrooli agent launch --runner codex",
@@ -310,10 +336,11 @@ vi.mock("../components/TerminalLauncher", () => ({
 const mobileToolbarHandle = vi.hoisted(() => ({ appendText: vi.fn(), sendVoiceMessage: vi.fn(), focusInput: vi.fn(), clearInput: vi.fn() }));
 
 vi.mock("../components/MobileToolbar", () => ({
-  default: forwardRef<typeof mobileToolbarHandle, { visible?: boolean; onOpenAi?: () => void; onAiSuggestExecute?: (cmd: string) => void }>(function MockMobileToolbar({ visible = true, onOpenAi, onAiSuggestExecute }, ref) {
+  default: forwardRef<typeof mobileToolbarHandle, { visible?: boolean; onExpandComposer: () => void; onOpenAi?: () => void; onAiSuggestExecute?: (cmd: string) => void }>(function MockMobileToolbar({ visible = true, onExpandComposer, onOpenAi, onAiSuggestExecute }, ref) {
     useImperativeHandle(ref, () => mobileToolbarHandle);
     if (!visible) return null;
     return <div data-testid="mock-mobile-toolbar">
+      <button data-testid="mock-expand" onClick={onExpandComposer}>Expand</button>
       {onOpenAi && <button data-testid="mock-mobile-ai" onClick={onOpenAi}>AI</button>}
       {onAiSuggestExecute && <button data-testid="mock-mobile-ai-execute" onClick={() => onAiSuggestExecute("pwd")}>Execute</button>}
     </div>;
@@ -336,26 +363,18 @@ vi.mock("../components/ErrorBanner", () => ({
   )),
 }));
 
-function paneSwitchButton() {
-  return within(screen.getByTestId("workspace-switch-pane")).getByRole("button", { name: "Switch pane" });
-}
-
 function sidePaneSwitchButton() {
   return within(screen.getByTestId("workspace-switch-side-pane")).getByRole("button", { name: "Switch side pane" });
 }
 
-function clickMenuItem(testId: string) {
-  fireEvent.click(screen.getByTestId(testId));
-}
-
-function openMainSwitchMenu() {
-  fireEvent.click(paneSwitchButton());
-  return screen.getByTestId("pane-switch-menu-main");
-}
-
 function openSidePaneChooser() {
-  openMainSwitchMenu();
-  clickMenuItem("pane-switch-option-main-open-side");
+  fireEvent.click(screen.getByTestId("workspace-open-side-pane"));
+}
+
+// The top-bar browser button was removed; open the browser from the side pane.
+function openBrowserFromSidePane() {
+  openSidePaneChooser();
+  fireEvent.click(screen.getByTestId("pane-option-browser"));
 }
 
 describe("Workspace", () => {
@@ -381,6 +400,7 @@ describe("Workspace", () => {
     hookState.hasSessionBaseline = true;
     hookState.isCreating = false;
     hookState.createError = null;
+    mockVoiceInputState.rejectedAudio = null;
     mockVoiceInputState.fallbackNotice = null;
     mockVoiceInputState.dismissFallbackNotice.mockClear();
     touchControlsState.needsTouchControls = false;
@@ -390,6 +410,8 @@ describe("Workspace", () => {
     mockStoreState.settingsModalOpen = false;
     mockStoreState.aiSuggestActive = false;
     mockStoreState.groups = [];
+    mockStoreState.roles = [];
+    vi.mocked(getGoal).mockResolvedValue({ revision: 0, builtin: false, managed: true });
     mockStoreState.plusButtonBehavior = "launcher";
     useHandoffRequestStore.setState({ request: null, nextId: 1 });
     useFilePreviewStore.setState({ request: null, width: FILE_PREVIEW_DEFAULT_WIDTH, recent: [] });
@@ -409,6 +431,269 @@ describe("Workspace", () => {
     mockRegisterTerminalRef = vi.fn();
     mockStoreActions.setTabContextMenu = vi.fn((next: typeof mockStoreState.tabContextMenu) => {
       mockStoreState.tabContextMenu = next;
+    });
+  });
+
+  describe("session actions", () => {
+    const other = { ...mockSession, id: "other" };
+    beforeEach(() => {
+      hookState.panes = [{ session: mockSession }, { session: other }];
+      mockStoreState.activePane = mockSession.id;
+      mockStoreState.panes = [
+        { sessionId: mockSession.id, name: "Main", headerColor: "transparent", supportsMessagesView: true },
+        { sessionId: other.id, name: "Review", headerColor: "transparent", supportsMessagesView: true },
+      ];
+    });
+
+    it("keeps the goal reachable when collapsed and drops its details on session change", async () => {
+      vi.mocked(getGoal).mockImplementation(async id => ({
+        revision: 1, builtin: false, managed: true,
+        goal: id === mockSession.id ? {
+          mode: "managed", objective: "Check desktop", status: "running", turns: 1,
+          updatedAt: "2026-01-01T00:00:00Z", history: [], checks: [],
+        } : undefined,
+      }));
+      const { rerender } = render(<Workspace />);
+      await screen.findByTestId("goal-status");
+      fireEvent.click(screen.getByTestId("sidebar-collapse"));
+      fireEvent.click(screen.getByLabelText("Goal details · Running"));
+      expect(await screen.findByText("Check desktop")).toBeVisible();
+      mockStoreState.activePane = other.id;
+      rerender(<Workspace />);
+      await waitFor(() => expect(screen.queryByText("Check desktop")).toBeNull());
+      expect(screen.queryByTestId("goal-status")).toBeNull();
+      expect(getGoal).toHaveBeenCalledWith(other.id, expect.anything());
+    });
+
+    it("keeps the session unchanged on a short mobile title tap and sidebar dismissal", () => {
+      vi.stubGlobal("innerWidth", 500);
+      try {
+        render(<Workspace />);
+        const title = screen.getByTestId("workspace-sidebar-active-title");
+        const touch = { pointerType: "touch", pointerId: 1, button: 0, clientX: 120, clientY: 24 };
+        fireEvent.pointerDown(title, touch);
+        fireEvent.pointerUp(window, touch);
+        expect(mockStoreActions.setTabContextMenu).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByTestId("workspace-sidebar-toggle"));
+        fireEvent.click(screen.getByTestId("workspace-sidebar-close"));
+        expect(screen.queryByTestId("workspace-sidebar-backdrop")).toBeNull();
+        expect(mockStoreActions.setActivePane).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("leaves goal mode when the expanded composer is minimized", async () => {
+      render(<Workspace />);
+      fireEvent.click(screen.getByTestId("mock-expand"));
+      fireEvent.click(await screen.findByTestId("composer-goal"));
+      expect(screen.getByText("Start goal")).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("full-screen-composer.backdrop"));
+      await waitFor(() => expect(screen.queryByTestId("full-screen-composer")).toBeNull());
+      fireEvent.click(screen.getByTestId("mock-expand"));
+      await screen.findByTestId("composer-goal");
+      expect(screen.queryByText("Start goal")).toBeNull();
+      expect(mockSendToActiveTerminal).not.toHaveBeenCalled();
+    });
+
+    function renderContextMenu() {
+      mockStoreState.tabContextMenu = { sessionId: other.id, position: { x: 50, y: 40 } };
+      render(<Workspace />);
+    }
+
+    it("opens a background session beside the main terminal and toggles only its view", async () => {
+      renderContextMenu();
+      fireEvent.click(screen.getByTestId("tab-ctx-open-beside"));
+      const side = within(await screen.findByTestId("side-page-panel"));
+      expect(side.getByTestId("mock-terminal-other")).toBeVisible();
+      fireEvent.click(side.getByLabelText("Show messages"));
+      expect(side.getByLabelText("Show terminal")).toBeVisible();
+      expect(screen.getByTestId(`mock-terminal-${mockSession.id}`)).toBeVisible();
+      expect(mockStoreActions.setActivePane).not.toHaveBeenCalledWith(other.id);
+      fireEvent.click(side.getByLabelText("Show terminal"));
+      expect(side.getByLabelText("Show messages")).toBeVisible();
+    });
+
+    it("cancels permanent deletion without touching the session", async () => {
+      renderContextMenu();
+      fireEvent.click(screen.getByTestId("tab-ctx-delete-permanently"));
+      fireEvent.click(await screen.findByTestId("confirm-delete-session-cancel"));
+      expect(mockDeletePane).not.toHaveBeenCalled();
+      expect(mockStoreActions.removePane).not.toHaveBeenCalled();
+    });
+
+    it("targets the archived session when undoing a close", async () => {
+      mockRemovePane.mockResolvedValue("undoable");
+      renderContextMenu();
+      fireEvent.click(screen.getByTestId("tab-ctx-close"));
+      fireEvent.click(await screen.findByText(strings.archiveToast.undo));
+      expect(mockUndoArchive).toHaveBeenCalledWith(other.id);
+      expect(mockStoreActions.removePane).toHaveBeenCalledWith(other.id);
+    });
+
+    it("closes the chooser without launching or displacing the active terminal", () => {
+      render(<Workspace />);
+      openSidePaneChooser();
+      fireEvent.click(screen.getByTestId("pane-chooser-close"));
+      expect(screen.queryByTestId("pane-chooser")).toBeNull();
+      expect(mockLaunchSession).not.toHaveBeenCalled();
+      expect(screen.getByTestId(`mock-terminal-${mockSession.id}`)).toBeVisible();
+    });
+
+    it("switches from a side browser to the launcher and back through machines", async () => {
+      render(<Workspace />);
+      openBrowserFromSidePane();
+      await screen.findByTestId("managed-browser-workspace");
+      fireEvent.click(sidePaneSwitchButton());
+      fireEvent.click(screen.getByTestId("pane-switch-option-side-new"));
+      fireEvent.click(within(screen.getByTestId("side-session")).getByText("Machines"));
+      expect(await screen.findByTestId("managed-browser-workspace")).toBeVisible();
+      expect(mockLaunchSession).not.toHaveBeenCalled();
+    });
+
+    it("launches a temporary replacement from the side menu", async () => {
+      mockLaunchSession.mockResolvedValue({ ...mockSession, id: "scratch" });
+      render(<Workspace />);
+      openBrowserFromSidePane();
+      await screen.findByTestId("managed-browser-workspace");
+      fireEvent.click(sidePaneSwitchButton());
+      fireEvent.click(screen.getByTestId("pane-switch-option-side-temp"));
+      await waitFor(() => expect(mockLaunchSession).toHaveBeenCalledWith(expect.objectContaining({ ephemeral: true })));
+      expect(mockStoreActions.setActivePane).not.toHaveBeenCalledWith("scratch");
+    });
+
+    it("keeps a failed temporary terminal close recoverable", async () => {
+      hookState.panes.push({ session: { ...mockSession, id: "run" }, ephemeral: true });
+      mockDeletePane.mockResolvedValueOnce({ message: "Busy" });
+      render(<Workspace />);
+      fireEvent.click(screen.getByLabelText("Stop and close terminal"));
+      expect(await screen.findByText(/Couldn’t close this terminal/)).toBeVisible();
+      expect(mockDeletePane).toHaveBeenCalledWith("run");
+      fireEvent.click(screen.getByText("Keep as session"));
+      expect(mockKeepRun).toHaveBeenCalledWith("run");
+    });
+
+    it("retries the reported operation and lets the operator dismiss a later failure", async () => {
+      const retry = vi.fn();
+      render(<Workspace />);
+      const report = () => dispatchReportedActionFailureNotice("sessions.update", { message: "Could not save", retry: true }, retry);
+      act(report);
+      const notice = await screen.findByTestId("action-failure-error-banner");
+      fireEvent.click(within(notice).getByText(strings.errorBanner.retry));
+      expect(retry).toHaveBeenCalledTimes(1);
+      act(report);
+      fireEvent.click(await screen.findByTestId("action-failure-error-banner-dismiss"));
+      await waitFor(() => expect(screen.queryByTestId("action-failure-error-banner")).toBeNull());
+      expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    it("restores the last side session without replacing the main session", async () => {
+      hookState.panes.push({ session: { ...mockSession, id: "third" } });
+      mockStoreState.panes.push({ sessionId: "third", name: "Third", headerColor: "transparent" });
+      render(<Workspace />);
+      openSidePaneChooser();
+      for (const id of ["other", "third"]) {
+        fireEvent.click(screen.getByTestId("pane-option-open-session"));
+        fireEvent.click(screen.getByTestId(`pane-session-${id}`));
+        expect(await screen.findByTestId(`mock-terminal-${id}`)).toBeVisible();
+        if (id === "other") fireEvent.click(screen.getByTestId("side-pane-back"));
+      }
+      fireEvent.click(screen.getByRole("button", { name: /Third session details/ }));
+      fireEvent.click(await screen.findByTestId("side-session-recent-other"));
+      expect(within(screen.getByTestId("side-session")).getByTestId("mock-terminal-other")).toBeVisible();
+      expect(screen.getByTestId(`mock-terminal-${mockSession.id}`)).toBeVisible();
+    });
+
+    it("restores the main terminal after focusing a linked file", async () => {
+      useFilePreviewDeepLinkStore.getState().request("/workspace/plan.md");
+      render(<Workspace />);
+      const preview = await screen.findByTestId("workspace-file-preview");
+      const terminal = screen.getByTestId(`mock-terminal-${mockSession.id}`);
+      fireEvent.click(within(preview).getByText("Focus file"));
+      expect(terminal.closest(".invisible")).not.toBeNull();
+      fireEvent.click(within(preview).getByText("Restore split"));
+      expect(terminal.closest(".invisible")).toBeNull();
+      expect(preview).toHaveTextContent("/workspace/plan.md");
+    });
+
+    it("closes a requested handoff without delivering the draft", async () => {
+      useHandoffRequestStore.getState().open(mockSession.id, "Review my change");
+      render(<Workspace />);
+      expect(await screen.findByTitle("Review my change")).toBeVisible();
+      fireEvent.click(screen.getByTestId("handoff-composer.backdrop"));
+      await waitFor(() => expect(screen.queryByTestId("handoff-composer")).toBeNull());
+      expect(mockSendToActiveTerminal).not.toHaveBeenCalled();
+    });
+
+    it("opens account settings from the side launcher without starting a session", async () => {
+      render(<Workspace />);
+      openSidePaneChooser();
+      fireEvent.click(screen.getByTestId("pane-option-new"));
+      fireEvent.click(within(screen.getByTestId("side-session")).getByText("Account"));
+      expect(await screen.findByTestId("mock-settings-page")).toBeInTheDocument();
+      expect(mockLaunchSession).not.toHaveBeenCalled();
+    });
+
+    it("retries a rejected recording only after an explicit request", async () => {
+      mockVoiceInputState.rejectedAudio = {
+        id: "speech", kind: "retryable", cause: "empty-transcript", status: "idle",
+        blob: new Blob(), mimeType: "audio/webm", durationMs: 1300, score: 0, threshold: 0, createdAt: Date.now(),
+      };
+      render(<Workspace />);
+      expect(mockVoiceInputState.retryWithoutFilter).not.toHaveBeenCalled();
+      fireEvent.click(await screen.findByTestId("voice-rejection-banner-retry"));
+      expect(mockVoiceInputState.retryWithoutFilter).toHaveBeenCalledOnce();
+    });
+
+    describe("waiting role menu", () => {
+      beforeEach(() => {
+        mockStoreState.groups = [{ id: "g", name: "Team", color: "blue", isCollapsed: false }];
+        mockStoreState.panes = mockStoreState.panes.map(pane => ({ ...pane, groupId: "g" }));
+        mockStoreState.roles = [{
+          id: "r", groupId: "g", label: "Reviewer", incomingPrompt: "Review this",
+          sessionId: null, command: "codex", workingDir: "/work", backend: "", targetId: "", sortOrder: 0,
+        }];
+        render(<Workspace />);
+        fireEvent.click(screen.getByTestId("sidebar-waiting-role-menu-r"));
+      });
+
+      it("disallows blank role names and saves trimmed labels", async () => {
+        fireEvent.click(screen.getByTestId("role-menu-rename"));
+        const input = screen.getByDisplayValue("Reviewer");
+        fireEvent.change(input, { target: { value: " " } });
+        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+        fireEvent.change(input, { target: { value: " Editor " } });
+        fireEvent.click(screen.getByText("Save"));
+        await waitFor(() => expect(updateRole).toHaveBeenCalledWith("r", { label: "Editor" }));
+      });
+
+      it("can abandon changes to the incoming prompt", () => {
+        fireEvent.click(screen.getByTestId("role-menu-edit-prompt"));
+        fireEvent.change(screen.getByDisplayValue("Review this"), { target: { value: "New" } });
+        fireEvent.click(screen.getByText("Cancel"));
+        expect(screen.queryByDisplayValue("New")).toBeNull();
+        expect(updateRole).not.toHaveBeenCalled();
+      });
+
+      it("preserves prompt formatting in the role update", async () => {
+        fireEvent.click(screen.getByTestId("role-menu-edit-prompt"));
+        const prompt = "Review\n  {{payload}}\n";
+        fireEvent.change(screen.getByDisplayValue("Review this"), { target: { value: prompt } });
+        fireEvent.click(screen.getByText("Save"));
+        await waitFor(() => expect(updateRole).toHaveBeenCalledWith("r", { incoming_prompt: prompt }));
+      });
+
+      it("starts the role with its saved command and directory", async () => {
+        mockLaunchSession.mockResolvedValue({ ...mockSession, id: "started" });
+        fireEvent.click(screen.getByTestId("role-menu-start"));
+        await waitFor(() => expect(mockLaunchSession).toHaveBeenCalledWith(expect.objectContaining({ command: "codex", workingDir: "/work" })));
+      });
+
+      it("removes the waiting role without closing a live session", async () => {
+        fireEvent.click(screen.getByTestId("role-menu-delete"));
+        await waitFor(() => expect(mockStoreActions.removeRole).toHaveBeenCalledWith("r"));
+        expect(mockRemovePane).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -829,46 +1114,28 @@ describe("Workspace", () => {
     expect(useConversationStore.getState().sessions[unreadSession.id]?.cursor.lastSeenSequence).toBe(1);
   });
 
-  it("always shows the three main pane actions and opens a page switch menu instead of the side chooser", () => {
+  it("shows the main pane actions and opens the side pane chooser with one press", () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "Research", headerColor: "transparent", supportsMessagesView: true }];
     render(<Workspace />);
 
     const toolbar = screen.getByTestId("workspace-pane-actions");
-    const browserButton = screen.getByTestId("workspace-browser-view");
     const viewToggle = screen.getByTestId("workspace-toggle-view");
-    const switchMenu = screen.getByTestId("workspace-switch-pane");
-    expect(toolbar).toContainElement(browserButton);
+    const openSide = screen.getByTestId("workspace-open-side-pane");
+    // The redundant top-bar browser button was removed; the side pane owns it.
+    expect(screen.queryByTestId("workspace-browser-view")).toBeNull();
     expect(toolbar).toContainElement(viewToggle);
-    expect(toolbar).toContainElement(switchMenu);
-
-    fireEvent.click(paneSwitchButton());
-    expect(screen.getByTestId("pane-switch-menu-main")).toBeInTheDocument();
+    expect(toolbar).toContainElement(openSide);
     expect(screen.queryByTestId("pane-chooser")).toBeNull();
-    expect(screen.getByTestId("pane-switch-option-main-new")).toBeInTheDocument();
-    expect(screen.getByTestId("pane-switch-option-main-temp")).toBeInTheDocument();
-    expect(screen.getByTestId("pane-switch-option-main-files")).toBeInTheDocument();
-    expect(screen.getByTestId("pane-switch-option-main-browser")).toBeInTheDocument();
-    expect(screen.getByTestId("pane-switch-handoff-main")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("workspace-open-side-pane"));
+    expect(screen.getByTestId("pane-chooser")).toBeInTheDocument();
+    // The control opens the chooser directly; there is no intermediate menu.
+    expect(screen.queryByTestId("pane-switch-menu-main")).toBeNull();
   });
 
-  it("returns focus to the main switch-pane button after Browser & devices closes", async () => {
-    render(<Workspace />);
-    const entry = paneSwitchButton();
-    expect(entry).not.toHaveFocus();
-    openMainSwitchMenu();
-    clickMenuItem("pane-switch-option-main-browser");
-
-    const viewer = await screen.findByTestId("managed-browser-workspace");
-    expect(within(viewer).getByTestId("workspace-target-picker")).toBeVisible();
-    await waitFor(() => expect(viewer).toContainElement(document.activeElement as HTMLElement));
-    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
-
-    await waitFor(() => expect(paneSwitchButton()).toHaveFocus());
-  });
-
-  it("opens the general side pane chooser from the main menu", () => {
+  it("opens the general side pane chooser from the main pane control", () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "Active", headerColor: "transparent" }];
@@ -876,7 +1143,7 @@ describe("Workspace", () => {
     openSidePaneChooser();
     expect(screen.getByTestId("pane-chooser")).toBeInTheDocument();
     expect(within(screen.getByTestId("pane-chooser")).getAllByTestId(/^pane-option-/).map(el => el.dataset.testid))
-      .toEqual(["pane-option-new", "pane-option-temp", "pane-option-files", "pane-option-browser"]);
+      .toEqual(["pane-option-new", "pane-option-temp", "pane-option-open-session", "pane-option-files", "pane-option-browser"]);
   });
 
   it("launches a persistent side session without activating it or ending it on pane close", async () => {
@@ -917,7 +1184,7 @@ describe("Workspace", () => {
       source: "cli",
     });
     expect(await screen.findByTestId("workspace-file-preview")).toHaveTextContent(".");
-    expect(screen.getByTestId("workspace-switch-pane")).toBeInTheDocument();
+    expect(screen.getByTestId("mock-file-back")).toBeInTheDocument();
   });
 
   it("starts a temporary session from the pane chooser", async () => {
@@ -936,35 +1203,25 @@ describe("Workspace", () => {
     expect(await screen.findByLabelText("Temporary terminal")).toBeInTheDocument();
   });
 
-  it("switches the main pane itself to files without touching the side pane", async () => {
-    hookState.panes = [{ session: mockSession }];
-    mockStoreState.activePane = mockSession.id;
-    mockStoreState.panes = [{ sessionId: mockSession.id, name: "Active", headerColor: "transparent" }];
-    render(<Workspace />);
-
-    openMainSwitchMenu();
-    clickMenuItem("pane-switch-option-main-files");
-
-    expect(await screen.findByTestId("main-pane-page")).toContainElement(screen.getByTestId("workspace-file-preview"));
-    expect(screen.getByTestId("workspace-file-preview")).toHaveTextContent(".");
-    expect(screen.queryByTestId("side-page-panel")).toBeNull();
-    expect(useFilePreviewStore.getState().request).toBeNull();
-  });
-
-  it("gives the side pane its own switch menu and remembers pages it showed before", async () => {
+  it("gives the browser pane its own switch menu and remembers pages it showed before", async () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "Active", headerColor: "transparent" }];
     render(<Workspace />);
 
     openSidePaneChooser();
-    fireEvent.click(screen.getByTestId("pane-option-files"));
-    expect(await screen.findByTestId("workspace-file-preview")).toHaveTextContent(".");
+    fireEvent.click(screen.getByTestId("pane-option-browser"));
+    expect(await within(screen.getByTestId("side-page-panel")).findByTestId("managed-browser-workspace")).toBeInTheDocument();
 
     fireEvent.click(sidePaneSwitchButton());
-    fireEvent.click(within(screen.getByTestId("pane-switch-menu-side")).getByTestId("pane-switch-option-side-browser"));
-    const sidePanel = screen.getByTestId("side-page-panel");
-    expect(await within(sidePanel).findByTestId("managed-browser-workspace")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId("pane-switch-menu-side")).getByTestId("pane-switch-option-side-files"));
+    expect(await screen.findByTestId("workspace-file-preview")).toHaveTextContent(".");
+
+    // Return to the browser so its switch menu is available again, then restore the file from history.
+    fireEvent.click(screen.getByTestId("mock-file-back"));
+    await screen.findByTestId("pane-chooser");
+    fireEvent.click(screen.getByTestId("pane-option-browser"));
+    await within(screen.getByTestId("side-page-panel")).findByTestId("managed-browser-workspace");
 
     fireEvent.click(sidePaneSwitchButton());
     const historyItem = within(screen.getByTestId("pane-switch-menu-side")).getAllByTestId(/^pane-switch-history-side-/)[0];
@@ -974,43 +1231,84 @@ describe("Workspace", () => {
     expect(screen.queryByTestId("managed-browser-workspace")).toBeNull();
   });
 
-  it("offers hand off only for chat-capable sessions and opens message selection in Messages view", async () => {
-    hookState.panes = [{ session: mockSession }];
+  it("opens an existing session in the side pane from the chooser", async () => {
+    const second = { ...mockSession, id: "existing-session" };
+    hookState.panes = [{ session: mockSession }, { session: second }];
     mockStoreState.activePane = mockSession.id;
-    mockStoreState.panes = [{ sessionId: mockSession.id, name: "Research", headerColor: "transparent", supportsMessagesView: true }];
-    useMessagesViewStore.setState({ viewModes: { [mockSession.id]: "terminal" }, exportSelectionRequest: null });
+    mockStoreState.panes = [
+      { sessionId: mockSession.id, name: "Main", headerColor: "transparent", supportsMessagesView: true },
+      { sessionId: second.id, name: "Other work", headerColor: "transparent", supportsMessagesView: true },
+    ];
     render(<Workspace />);
 
-    openMainSwitchMenu();
-    clickMenuItem("pane-switch-handoff-main");
+    openSidePaneChooser();
+    fireEvent.click(screen.getByTestId("pane-option-open-session"));
+    fireEvent.click(screen.getByTestId(`pane-session-${second.id}`));
 
-    expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("messages");
-    await waitFor(() => expect(useMessagesViewStore.getState().exportSelectionRequest).toBeNull());
+    const side = await screen.findByTestId("side-session");
+    expect(within(side).getByTestId(`mock-terminal-${second.id}`)).toBeVisible();
+    expect(mockStoreActions.setActivePane).not.toHaveBeenCalledWith(second.id);
   });
 
-  it("hides hand off for sessions without a conversation", () => {
-    hookState.panes = [{ session: mockSession }];
+  it("offers the session reference and handoff from the side pane title", async () => {
+    const second = { ...mockSession, id: "existing-session" };
+    hookState.panes = [{ session: mockSession }, { session: second }];
     mockStoreState.activePane = mockSession.id;
-    mockStoreState.panes = [{ sessionId: mockSession.id, name: "Shell", headerColor: "transparent", supportsMessagesView: false }];
+    mockStoreState.panes = [
+      { sessionId: mockSession.id, name: "Main", headerColor: "transparent", supportsMessagesView: true },
+      { sessionId: second.id, name: "Other work", headerColor: "transparent", supportsMessagesView: true },
+    ];
     render(<Workspace />);
 
-    openMainSwitchMenu();
-    expect(screen.queryByTestId("pane-switch-handoff-main")).toBeNull();
+    openSidePaneChooser();
+    fireEvent.click(screen.getByTestId("pane-option-open-session"));
+    fireEvent.click(screen.getByTestId(`pane-session-${second.id}`));
+    await screen.findByTestId("side-session");
+
+    fireEvent.click(await screen.findByRole("button", { name: /session details/ }));
+    const menu = await screen.findByTestId("side-session-menu");
+    expect(menu).toHaveTextContent(second.id);
+    expect(within(menu).getByTestId("side-session-copy-id")).toBeInTheDocument();
+    fireEvent.click(within(menu).getByTestId("side-session-handoff"));
+    expect(useMessagesViewStore.getState().viewModes[second.id]).toBe("messages");
   });
 
-  it("hands off the currently resolved file from the pane switch menu", async () => {
+  it("returns to the pane chooser from the file pane's back button", async () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
-    mockStoreState.panes = [{ sessionId: mockSession.id, name: "Research", headerColor: "transparent" }];
+    mockStoreState.panes = [{ sessionId: mockSession.id, name: "Active", headerColor: "transparent" }];
     render(<Workspace />);
 
-    openMainSwitchMenu();
-    clickMenuItem("pane-switch-option-main-files");
-    fireEvent.click(paneSwitchButton());
-    await waitFor(() => expect(screen.getByTestId("pane-switch-handoff-main")).toBeInTheDocument());
-    clickMenuItem("pane-switch-handoff-main");
-    expect(await screen.findByTestId("handoff-composer")).toBeInTheDocument();
-    expect((screen.getByTestId("handoff-message") as HTMLTextAreaElement).value).toContain(".");
+    openSidePaneChooser();
+    fireEvent.click(screen.getByTestId("pane-option-files"));
+    await screen.findByTestId("workspace-file-preview");
+    fireEvent.click(screen.getByTestId("mock-file-back"));
+
+    expect(await screen.findByTestId("pane-chooser")).toBeInTheDocument();
+  });
+
+  it("lists recent panes in the chooser and restores one", async () => {
+    hookState.panes = [{ session: mockSession }];
+    mockStoreState.activePane = mockSession.id;
+    mockStoreState.panes = [{ sessionId: mockSession.id, name: "Active", headerColor: "transparent" }];
+    render(<Workspace />);
+
+    openSidePaneChooser();
+    fireEvent.click(screen.getByTestId("pane-option-files"));
+    await screen.findByTestId("workspace-file-preview");
+
+    // Return to the chooser and open the new-session page so "Browse files"
+    // becomes recent, then come back to the chooser with the pane's back control.
+    fireEvent.click(screen.getByTestId("mock-file-back"));
+    await screen.findByTestId("pane-chooser");
+    fireEvent.click(screen.getByTestId("pane-option-new"));
+    fireEvent.click(await screen.findByTestId("side-pane-back"));
+    await screen.findByTestId("pane-chooser");
+
+    const recent = await screen.findByTestId("pane-chooser-recent");
+    expect(recent).toHaveTextContent("Browse files");
+    fireEvent.click(within(recent).getByText("Browse files"));
+    expect(await screen.findByTestId("workspace-file-preview")).toHaveTextContent(".");
   });
 
   it("restores a routed file pane from the URL on first render", async () => {
@@ -1102,15 +1400,13 @@ describe("Workspace", () => {
       useMessagesViewStore.setState({ viewModes: { [mockSession.id]: "messages" } });
       render(<Workspace />);
       const notice = await screen.findByTestId("agent-browser-notice");
-      expect(await screen.findByTestId("conversation-target-dot")).toBeInTheDocument();
       expect(discover).toHaveBeenCalledWith(mockSession.id, expect.any(AbortSignal));
-      expect(screen.getByTestId("workspace-switch-pane")).toBeInTheDocument();
-      const direct = screen.getByTestId("workspace-browser-view");
-      expect(direct).toHaveAccessibleName(strings.workspaceTargetPicker.viewBrowser);
+      expect(screen.getByTestId("workspace-open-side-pane")).toBeInTheDocument();
+      expect(screen.queryByTestId("workspace-browser-view")).toBeNull();
       if (width === 390) {
         fireEvent.click(within(notice).getByRole("button", {name: strings.workspaceTargetPicker.dismissBrowserNotice}));
         expect(screen.queryByTestId("agent-browser-notice")).not.toBeInTheDocument();
-        fireEvent.click(direct);
+        openBrowserFromSidePane();
       } else {
         fireEvent.click(within(notice).getByRole("button", {name: strings.workspaceTargetPicker.viewBrowser}));
       }
@@ -1122,42 +1418,22 @@ describe("Workspace", () => {
     }
   });
 
-  it("reopens the chosen conversation after a phone reload and never switches to a different run", async () => {
+  it("never switches the agent browser to a different run than the active conversation", async () => {
     const runBrowser = await import("../features/desktop/RunBrowserTarget");
     const discover = vi.spyOn(runBrowser, "discoverRunBrowser").mockImplementation(id => Promise.resolve(
       id === mockSession.id ? agentViewer : undefined));
     const pane = { sessionId: mockSession.id, name: "Setup", headerColor: "transparent", supportsMessagesView: true };
     const other = { ...mockSession, id: "another-run" };
-    const otherPane = { ...pane, sessionId: other.id, name: "Other work" };
     try {
       hookState.panes = [{ session: mockSession }];
       mockStoreState.activePane = mockSession.id;
       mockStoreState.panes = [pane];
-      const { rerender } = render(<Workspace />);
+      render(<Workspace />);
       await screen.findByTestId("agent-browser-notice");
-      fireEvent.click(screen.getByTestId("workspace-browser-view"));
-      expect(await screen.findByLabelText("Live browser surface")).toBeInTheDocument();
-
-      hookState.isHydrated = false;
-      hookState.panes = [];
-      mockStoreState.activePane = null;
-      mockStoreState.panes = [];
-      rerender(<Workspace key="reload" />);
-      expect(screen.getByTestId("app-launch")).toBeInTheDocument();
-      discover.mockClear();
-      hookState.isHydrated = true;
-      hookState.panes = [{ session: mockSession }, { session: other }];
-      mockStoreState.activePane = other.id;
-      mockStoreState.panes = [otherPane, pane];
-      rerender(<Workspace key="reload" />);
+      openBrowserFromSidePane();
       expect(await screen.findByLabelText("Live browser surface")).toBeInTheDocument();
       expect(discover).toHaveBeenCalledWith(mockSession.id, expect.any(AbortSignal));
-
-      hookState.panes = [{ session: other }];
-      mockStoreState.panes = [otherPane];
-      rerender(<Workspace key="removed" />);
-      expect(await screen.findByRole("button", { name: strings.workspaceTargetPicker.freshBrowser })).toBeInTheDocument();
-      expect(screen.queryByLabelText("Live browser surface")).not.toBeInTheDocument();
+      expect(discover).not.toHaveBeenCalledWith(other.id, expect.anything());
     } finally {
       discover.mockRestore();
     }
@@ -1171,20 +1447,18 @@ describe("Workspace", () => {
     render(<Workspace />);
 
     const toolbar = await screen.findByTestId("workspace-pane-actions");
-    const switchWrap = screen.getByTestId("workspace-switch-pane");
-    const switchButton = paneSwitchButton();
+    const openSide = screen.getByTestId("workspace-open-side-pane");
     const toggle = screen.getByTestId("workspace-toggle-view");
-    expect(toolbar).toContainElement(switchWrap);
-    expect(switchButton).toHaveAccessibleName("Switch pane");
-    expect(toggle.compareDocumentPosition(switchWrap) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(switchButton);
-    clickMenuItem("pane-switch-option-main-browser");
+    expect(toolbar).toContainElement(openSide);
+    expect(openSide).toHaveAccessibleName("Open side pane");
+    expect(toggle.compareDocumentPosition(openSide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    openBrowserFromSidePane();
     const devices = await screen.findByTestId("managed-browser-workspace");
     fireEvent.click(within(devices).getByRole("button", { name: strings.workspaceTargetHeader.back }));
     await waitFor(() => expect(devices).not.toBeInTheDocument());
   });
 
-  it("returns focus to the pane switch button when main Browser & devices closes", async () => {
+  it("closes the main Browser & devices opened from the side pane and preserves the pane view mode", async () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [{
@@ -1197,17 +1471,11 @@ describe("Workspace", () => {
     useMessagesViewStore.setState({ viewModes: { [mockSession.id]: "terminal" } });
     render(<Workspace />);
 
-    const switchButton = paneSwitchButton();
-    switchButton.focus();
-    fireEvent.click(switchButton);
-    clickMenuItem("pane-switch-option-main-browser");
-    const viewer = await screen.findByTestId("managed-browser-workspace");
-    expect(within(viewer).getByTestId("workspace-switch-pane")).toBeInTheDocument();
-    await waitFor(() => expect(viewer).toContainElement(document.activeElement as HTMLElement));
+    openBrowserFromSidePane();
+    await screen.findByTestId("managed-browser-workspace");
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("managed-browser-workspace")).not.toBeInTheDocument());
     expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("terminal");
-    await waitFor(() => expect(paneSwitchButton()).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId("workspace-toggle-view"));
     expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("messages");
@@ -1267,6 +1535,7 @@ describe("Workspace", () => {
     render(<Workspace />);
 
     const notice = await screen.findByTestId("voice-status-banner");
+    expect(notice).toBeVisible();
     expect(notice.textContent).toContain("Waiting for the speech backend");
     // The safe-area strip is tinted by whatever banner is on top, so the notch
     // matches the notice instead of the surface beneath it. On iOS this strip

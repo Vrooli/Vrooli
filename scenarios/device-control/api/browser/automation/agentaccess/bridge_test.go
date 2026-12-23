@@ -1124,6 +1124,32 @@ type selectedTabTestPeer struct {
 	revokedOnce    sync.Once
 	actionCount    atomic.Int64
 	sideEffectDone atomic.Bool
+
+	observationMu         sync.Mutex
+	observationID         string
+	observationModalities []string
+	observationStarted    chan struct{}
+	observationStopped    chan struct{}
+	observationStartOnce  sync.Once
+	observationStopOnce   sync.Once
+}
+
+func (p *selectedTabTestPeer) observation() (string, []string) {
+	p.observationMu.Lock()
+	defer p.observationMu.Unlock()
+	return p.observationID, append([]string(nil), p.observationModalities...)
+}
+
+func (p *selectedTabTestPeer) sendObservation(modality, kind string, data any) {
+	id, _ := p.observation()
+	p.write(map[string]any{
+		"type": "observation_event", "request_id": id,
+		"modality": modality, "kind": kind, "data": data,
+	})
+}
+
+func (p *selectedTabTestPeer) sendObservationError(requestID, errorCode string) {
+	p.write(map[string]string{"type": "error", "request_id": requestID, "error": errorCode})
 }
 
 func newSelectedTabBrokerHarness(t *testing.T) *selectedTabBrokerHarness {
@@ -1173,7 +1199,10 @@ func newSelectedTabBrokerHarness(t *testing.T) *selectedTabBrokerHarness {
 		server.Close()
 		t.Fatalf("actual bridge lease response=%#v err=%v", leaseResponse, err)
 	}
-	peer := &selectedTabTestPeer{conn: client, actionSeen: make(chan struct{}), revoked: make(chan struct{}), commit: make(chan struct{})}
+	peer := &selectedTabTestPeer{
+		conn: client, actionSeen: make(chan struct{}), revoked: make(chan struct{}), commit: make(chan struct{}),
+		observationStarted: make(chan struct{}), observationStopped: make(chan struct{}),
+	}
 	go peer.run()
 	t.Cleanup(func() { _ = client.Close(); server.Close() })
 	select {
@@ -1187,9 +1216,10 @@ func newSelectedTabBrokerHarness(t *testing.T) *selectedTabBrokerHarness {
 func (p *selectedTabTestPeer) run() {
 	for {
 		var message struct {
-			Type      string `json:"type"`
-			RequestID string `json:"request_id"`
-			URL       string `json:"url"`
+			Type       string   `json:"type"`
+			RequestID  string   `json:"request_id"`
+			URL        string   `json:"url"`
+			Modalities []string `json:"modalities"`
 		}
 		if err := p.conn.ReadJSON(&message); err != nil {
 			return
@@ -1197,6 +1227,16 @@ func (p *selectedTabTestPeer) run() {
 		switch message.Type {
 		case "scope_check":
 			p.write(map[string]string{"type": "scope_checked", "request_id": message.RequestID, "url": "https://example.test/public/start"})
+		case "observation_start":
+			p.observationMu.Lock()
+			p.observationID = message.RequestID
+			p.observationModalities = append([]string(nil), message.Modalities...)
+			p.observationMu.Unlock()
+			p.write(map[string]any{"type": "observation_started", "request_id": message.RequestID, "url": "https://example.test/public/start"})
+			p.observationStartOnce.Do(func() { close(p.observationStarted) })
+		case "observation_stop":
+			p.write(map[string]string{"type": "observation_stopped", "request_id": message.RequestID})
+			p.observationStopOnce.Do(func() { close(p.observationStopped) })
 		case "act":
 			p.actionCount.Add(1)
 			p.actionOnce.Do(func() { close(p.actionSeen) })

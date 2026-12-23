@@ -185,16 +185,19 @@ func (s *Service) Capture(ctx context.Context, request CaptureRequest) (RunResul
 
 func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWirelessRecovery bool, requestStartedAt time.Time) (RunResult, error) {
 	kind := strings.ToLower(strings.TrimSpace(request.Kind))
-	if kind != "screenshot" && kind != "recording" && kind != "logs" && kind != "console" && kind != "network" {
-		return RunResult{}, fmt.Errorf("capture kind must be screenshot, recording, logs, console, or network")
+	// The accepted kinds and each one's requirement are declared once in the
+	// observation catalog, so the capture owner carries no switch over kind names.
+	observation, ok := strategy.Observation(kind)
+	if !ok || !observation.Capture {
+		return RunResult{}, fmt.Errorf("capture kind must be one of %s", strings.Join(strategy.CaptureKinds(), ", "))
 	}
-	if kind == "recording" && (request.Seconds < 1 || request.Seconds > maxCaptureRecordingSeconds) {
+	if kind == strategy.ModalityRecording && (request.Seconds < 1 || request.Seconds > maxCaptureRecordingSeconds) {
 		return RunResult{}, fmt.Errorf("recording duration must be between 1 and %d seconds", maxCaptureRecordingSeconds)
 	}
-	if request.RequireAudio && kind != "recording" {
+	if request.RequireAudio && kind != strategy.ModalityRecording {
 		return RunResult{}, fmt.Errorf("audio is available only for recording")
 	}
-	if kind == "logs" && strings.TrimSpace(request.Package) == "" {
+	if kind == strategy.ModalityLogs && strings.TrimSpace(request.Package) == "" {
 		return RunResult{}, fmt.Errorf("application logs require an exact package")
 	}
 	device, err := s.resolveExactOrUniqueDevice(ctx, request.Device)
@@ -206,15 +209,18 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 	// persisted here as evidence. This is the operation-level routing a remote
 	// placement selects; a local device, or one without a stable cross-node
 	// identity, keeps the in-process path below.
-	if kind == "screenshot" || kind == "recording" {
+	if observation.Preparable {
 		if node, ok := s.routableRemoteNode(device.ID); ok {
 			return s.remoteCaptureRun(ctx, device, request, node, kind)
 		}
 	}
-	if kind == "console" || kind == "network" {
-		return RunResult{Disposition: "no_evidence", Binding: RunBinding{DeviceID: device.ID}, Chapters: []Chapter{{ID: "capture", Title: kind, Disposition: "unavailable", Message: "Direct device capture is unavailable; a debuggable WebView may be inspected through the WebView attachment and browser workflow. No conclusion about events is possible."}}}, nil
+	// A modality with no direct device acquisition reports the catalog's honest
+	// requirement instead of a hardcoded per-kind branch. The bytes remain
+	// unavailable, so no conclusion about events is possible.
+	if !observation.Direct {
+		return RunResult{Disposition: "no_evidence", Binding: RunBinding{DeviceID: device.ID}, Chapters: []Chapter{{ID: "capture", Title: kind, Disposition: "unavailable", Message: observation.Requirement}}}, nil
 	}
-	prepare := (request.Home || request.Wake) && (kind == "screenshot" || kind == "recording")
+	prepare := (request.Home || request.Wake) && observation.Preparable
 	profiles := device.Transports
 	if len(profiles) == 0 {
 		profiles = []strategy.DeviceTransport{{Name: device.Transport}}
@@ -258,26 +264,10 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 		if probeErr != nil || declaration.Status != strategy.StatusAvailable {
 			continue
 		}
-		if kind == "screenshot" {
-			_, supported := candidate.(strategy.Observer)
-			if !supported || declaration.Capabilities[strategy.CapScreenshot].Status != strategy.StatusAvailable {
-				continue
-			}
-		} else if kind == "recording" {
-			_, supported := candidate.(strategy.SessionRecorder)
-			if !supported || (declaration.Capabilities[strategy.CapNativeRecording].Status != strategy.StatusAvailable && declaration.Capabilities[strategy.CapScreenRecording].Status != strategy.StatusAvailable) {
-				continue
-			}
-			if request.RequireAudio {
-				if _, ok := candidate.(strategy.AudioSessionRecorder); !ok || declaration.Capabilities[strategy.CapRecordingAudio].Status != strategy.StatusAvailable {
-					continue
-				}
-			}
-		} else {
-			_, supported := candidate.(strategy.ApplicationLogReader)
-			if !supported || declaration.Capabilities[strategy.CapDeviceLogs].Status != strategy.StatusAvailable {
-				continue
-			}
+		// The modality's declared capability and typed executor method are checked
+		// together in one place, so a new capture kind needs no branch here.
+		if supported, _ := strategy.CaptureSupport(candidate, declaration, kind, request.RequireAudio); !supported {
+			continue
 		}
 		transport, found = profile.Name, true
 		break
@@ -292,7 +282,7 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 		}
 		return RunResult{Disposition: "capability_gap", Binding: RunBinding{DeviceID: device.ID}, Chapters: []Chapter{{ID: "capture", Title: kind, Disposition: "unavailable", Message: message}}, NextActions: s.captureGapNextActions(ctx, device, kind)}, nil
 	}
-	flow := Flow{ID: "capture-" + uuid.NewString(), Name: kind + " capture", Transport: transport, RedactSensitiveContent: kind == "logs", MaxDurationMS: 65000, RestoreInitialState: prepare, RequestStartedAt: requestStartedAt}
+	flow := Flow{ID: "capture-" + uuid.NewString(), Name: kind + " capture", Transport: transport, RedactSensitiveContent: kind == strategy.ModalityLogs, MaxDurationMS: 65000, RestoreInitialState: prepare, RequestStartedAt: requestStartedAt}
 	if prepare {
 		// Keep wake, optional home, capture, and restoration inside one leased
 		// flow. If Android is locked, use only the active credential profile
@@ -311,9 +301,9 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 			flow.Steps = append(flow.Steps, Step{ID: "home", Kind: "key", Target: "HOME", RequiredCapabilities: []string{strategy.CapInput}, TimeoutMS: 15000})
 		}
 	}
-	if kind == "screenshot" {
+	if kind == strategy.ModalityScreenshot {
 		flow.Steps = append(flow.Steps, Step{ID: "capture", Kind: "observe", RequiredCapabilities: []string{strategy.CapScreenshot}, TimeoutMS: 20000})
-	} else if kind == "recording" {
+	} else if kind == strategy.ModalityRecording {
 		startTimeoutMS, waitTimeoutMS, stopTimeoutMS, flowTimeoutMS := captureRecordingSchedule(request.Seconds, request.RequireAudio, prepare, request.Home)
 		flow.MaxDurationMS = flowTimeoutMS
 		flow.Steps = append(flow.Steps, Step{ID: "record", Kind: "recording-start", TimeoutMS: startTimeoutMS, Arguments: map[string]any{"require_audio": request.RequireAudio}}, Step{ID: "duration", Kind: "wait", TimeoutMS: waitTimeoutMS, Arguments: map[string]any{"settle_ms": float64(requestedCaptureDurationMS(request.Seconds))}}, Step{ID: "stop", Kind: "recording-stop", Target: "record", TimeoutMS: stopTimeoutMS, Arguments: map[string]any{"minimum_duration_ms": float64(minimumCapturedDurationMS(request.Seconds))}})

@@ -25,6 +25,8 @@ import { useCommandHistory } from "../hooks/useCommandHistory";
 type ComposerSendStatus = "idle" | "uploading" | "sending" | "queued" | "failed";
 
 interface FullScreenComposerProps {
+  goalOption?: ReactNode;
+  goalTask?: { title: string; placeholder: string; label: string; submit: (payload: string) => Promise<void> };
   /** Whether the composer overlay is open. */
   open: boolean;
   /** Minimize the composer WITHOUT losing the draft (Escape/backdrop/close/send). */
@@ -92,6 +94,8 @@ interface FullScreenComposerProps {
  * composer, not a terminal-key surface.
  */
 export default function FullScreenComposer({
+  goalOption,
+  goalTask,
   open,
   onClose,
   draft,
@@ -206,12 +210,13 @@ export default function FullScreenComposer({
   // intercept close and prompt to discard first. Send/clear paths call onClose
   // directly (after clearing), so they never hit this prompt.
   const requestClose = useCallback(() => {
+    if (goalTask && (status === "sending" || status === "uploading")) return;
     if (hasAttachments) {
       setShowDiscardPrompt(true);
       return;
     }
     onClose();
-  }, [hasAttachments, onClose]);
+  }, [goalTask, status, hasAttachments, onClose]);
 
   const confirmDiscard = useCallback(() => {
     onClearAttachments?.();
@@ -233,6 +238,12 @@ export default function FullScreenComposer({
   const handleSend = useCallback(async (pressEnter = false) => {
     if (agentVoiceActive || status === "sending" || status === "uploading") return;
     const text = draft.getValue();
+    const goalSession = draft.getSessionId();
+    if (goalTask && !text.trim()) {
+      setStatus("failed");
+      setErrorMsg("Add an objective or guidance before sending.");
+      return;
+    }
     if (text.length === 0 && !hasAttachments) return;
     setErrorMsg(null);
 
@@ -250,8 +261,32 @@ export default function FullScreenComposer({
     }
 
     const payload = composeComposerPayload(text, paths);
-    // Snapshot the session: the ack can settle after the user switches
-    // sessions, and the clear below must target the session we sent from.
+    if (goalTask) {
+      if (paths.length !== attachments.length) {
+        setStatus("failed");
+        setErrorMsg(t(strings.composer.uploadFailed));
+        return;
+      }
+      setStatus("sending");
+      try {
+        // Restore the terminal viewport before checking the harness prompt.
+        textareaRef.current?.blur();
+        await goalTask.submit(payload);
+        pushHistory(payload);
+        if (draft.getSessionId() === goalSession) {
+          if (draft.getValue() === text) draft.reset(goalSession);
+          onClearAttachments?.();
+          setAttachError(null);
+          onClose();
+        }
+        setStatus("idle");
+      } catch (error) {
+        setStatus("failed");
+        setErrorMsg(error instanceof Error ? error.message : "Goal request failed");
+      }
+      return;
+    }
+    // The ack may arrive after the user changes sessions.
     const sentFrom = draft.getSessionId();
     const result = onInput(payload, "bulk_text");
 
@@ -305,9 +340,12 @@ export default function FullScreenComposer({
     }
   }, [
     agentVoiceActive,
+    goalTask,
+    pushHistory,
     status,
     draft,
     hasAttachments,
+    attachments.length,
     resolveAttachmentPaths,
     onInput,
     awaitOffset,
@@ -362,7 +400,7 @@ export default function FullScreenComposer({
       open={open}
       onClose={requestClose}
       closeLabel={t(strings.composer.closeAriaLabel)}
-      title={t(strings.composer.title)}
+      title={goalTask?.title ?? t(strings.composer.title)}
       headerActions={expandedHeaderActions}
       testId="full-screen-composer"
       avoidKeyboard
@@ -373,10 +411,11 @@ export default function FullScreenComposer({
         [data-rcl-full-page-drawer][data-expanded="true"] [data-testid="composer-attachment-tray"] button[data-testid^="composer-attachment-preview-"] { width: 3.5rem; height: 3.5rem; }
       `}</style>
       <div className="relative flex h-full flex-col">
-        <div className="composer-normal-actions flex min-h-11 items-center gap-1 border-b border-wc-default px-3">
+        <div data-goal-tools={!!goalOption} className="composer-normal-actions flex min-h-11 items-center gap-1 border-b border-wc-default px-3">
           <button type="button" data-testid="composer-open-snippets" onClick={() => setShowSnippetPicker(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs text-wc-text-secondary hover:bg-wc-surface-input hover:text-wc-text-primary"><Library className="h-4 w-4" />{t(strings.snippets.picker.title)}</button>
-          <button type="button" data-testid="composer-save-snippet" onClick={() => setShowSnippetSave(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs text-wc-text-secondary hover:bg-wc-surface-input hover:text-wc-text-primary"><BookmarkPlus className="h-4 w-4" />{t(strings.messageActions.saveAsSnippet)}</button>
+          <button type="button" aria-label={t(strings.messageActions.saveAsSnippet)} data-testid="composer-save-snippet" onClick={() => setShowSnippetSave(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs text-wc-text-secondary hover:bg-wc-surface-input hover:text-wc-text-primary"><BookmarkPlus className="h-4 w-4" />{t(strings.messageActions.saveAsSnippet)}</button>
           <button type="button" data-testid="composer-open-history" onClick={() => { setShowHistory(true); }} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs text-wc-text-secondary hover:bg-wc-surface-input hover:text-wc-text-primary"><History className="h-4 w-4" />{t(strings.sentHistory.control)}</button>
+          {goalOption}
         </div>
         {/* The overlay is absolutely positioned against this box, so its
             metrics must match the textarea's exactly — same padding, same
@@ -403,11 +442,11 @@ export default function FullScreenComposer({
             autoComplete="off"
             autoCorrect="on"
             spellCheck
-            aria-label={t(strings.composer.placeholder)}
+            aria-label={(goalTask?.placeholder ?? t(strings.composer.placeholder))}
             readOnly={agentVoiceActive}
             tabIndex={agentVoiceActive ? -1 : undefined}
             aria-hidden={agentVoiceActive || undefined}
-            placeholder={agentVoiceActive || interimTranscript ? "" : t(strings.composer.placeholder)}
+            placeholder={agentVoiceActive || interimTranscript ? "" : (goalTask?.placeholder ?? t(strings.composer.placeholder))}
             className={cn(
               "relative z-10 min-h-0 flex-1 resize-none bg-transparent px-4 py-3 text-base caret-wc-text-primary placeholder:text-wc-text-muted outline-none",
               // Hand the glyphs to the mirror while a hypothesis is on screen,
@@ -486,7 +525,7 @@ export default function FullScreenComposer({
           )}
           {mic}
           <div className="min-w-0 flex-1" />
-          {!agentVoiceActive && (
+          {!goalTask && !agentVoiceActive && (
             <button
               type="button"
               data-testid="composer-send-and-enter"
@@ -505,14 +544,14 @@ export default function FullScreenComposer({
             onClick={agentVoiceActive ? onEndAgentVoice : () => { void handleSend(false); }}
             disabled={agentVoiceActive ? !onEndAgentVoice : !canSend || isBusy}
             className="inline-flex shrink-0 items-center gap-1.5 rounded border border-wc-accent bg-wc-accent/20 px-4 py-2 text-sm font-medium text-wc-text-primary transition active:bg-wc-accent-active disabled:opacity-60"
-            title={agentVoiceActive ? t(strings.agentVoice.end) : isBusy ? t(strings.composer.sendingTitle) : t(strings.composer.sendTitle)}
+            title={agentVoiceActive ? t(strings.agentVoice.end) : isBusy ? t(strings.composer.sendingTitle) : goalTask?.label ?? t(strings.composer.sendTitle)}
           >
             {agentVoiceActive ? <Square className="h-4 w-4" /> : isBusy ? (
               <Loader2 data-testid="composer-sending" className="h-4 w-4 animate-spin" />
             ) : (
               <SendHorizontal className="h-4 w-4" />
             )}
-            <span>{t(agentVoiceActive ? strings.agentVoice.end : strings.composer.sendTitle)}</span>
+            <span>{agentVoiceActive ? t(strings.agentVoice.end) : goalTask?.label ?? t(strings.composer.sendTitle)}</span>
           </button>
         </div>
 
@@ -533,6 +572,7 @@ export default function FullScreenComposer({
           onClose={() => { setShowHistory(false); }}
           onInsert={(text) => { draft.appendAtCaret(text); }}
           onSend={(text) => {
+            if (goalTask) { draft.appendAtCaret(text); return; }
             // Resend types the text through the same lane as Send (no Enter)
             // and, once acknowledged, shows its echo and records it again.
             const sentFrom = draft.getSessionId();

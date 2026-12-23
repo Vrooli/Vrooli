@@ -7,7 +7,6 @@ import { useModelReturn } from "./launcher/useModelReturn";
 import type { ModelDraft } from "./launcher/modelReturn";
 import ModelPicker from "./launcher/ModelPicker";
 import { priceSummary, routeLimitDisclosure } from "./launcher/modelFacts";
-import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { ProjectPicker } from "./launcher/ProjectPicker";
@@ -410,34 +409,18 @@ export default function TerminalLauncher({
     agentLaunch,
   });
 
-  // A workspace sign-in or model selection never authorizes spending.
-  // Invalidate the review if its route, payer or session inputs change.
-  const [review, setReview] = useState<string>();
+  // A spent launch states its cost beside the model name, so choosing the
+  // model and pressing Start is already an informed action. No second review.
   const paid = agentModeOpen && !model.literal && effectiveChoice && (effectiveChoice.metered || model.usesVrooliCredits)
     ? effectiveChoice : undefined;
-  const payer = model.usesVrooliCredits ? billing.accounts.find(item => item.id === billing.accountId) : undefined;
-  const cost = paid && (payer
-    ? [payer.display_name, t(strings.terminalLauncher.routeLimitCreditsCap, { maximum: new Intl.NumberFormat(i18n.resolvedLanguage).format(billing.maxCredits) })].join(" · ")
-    : [priceSummary(paid, i18n.resolvedLanguage), routeLimitDisclosure(paid, t, i18n.resolvedLanguage)].filter(Boolean).join(" · "));
-  const reviewKey = paid && !launchBlocked && !modelBlocked && !model.loading && !invalidStepLimit
-    && (!model.usesVrooliCredits || !billing.blocked)
-    ? JSON.stringify([model.identity, selected.id, workingDir, destinationGroupId, roleChoiceKey(paid),
-      paid.launchModel, paid.routeKind, payer?.id, cost, tuning, stepLimit, selectedBackend, selectedPolicyKey])
+  const costLabel = paid
+    ? priceSummary(paid, i18n.resolvedLanguage) ?? (model.usesVrooliCredits ? routeLimitDisclosure(paid, t, i18n.resolvedLanguage) : undefined)
     : undefined;
-  useEffect(() => {
-    if (review !== reviewKey) setReview(undefined);
-  }, [review, reviewKey]);
 
   // The launch carries what was chosen and the server composes the command. A
   // command the operator wrote stays literal, so nothing is sent with it.
-  const launchAgent = (approval?: string) => {
+  const launchAgent = () => {
     if (!selectedCard || launchBlocked || invalidStepLimit || (model.usesVrooliCredits && billing.blocked) || modelBlocked || model.loading) return;
-    if (approval !== undefined && (approval !== review || approval !== reviewKey)) return;
-    if (paid && !approval) {
-      setReview(reviewKey);
-      return;
-    }
-    setReview(undefined);
     // A stale metered default is replaced by a launchable choice. Name that
     // replacement on the launch, or the server would compose the paused default
     // from the policy and defeat the block.
@@ -557,7 +540,7 @@ export default function TerminalLauncher({
     <section aria-labelledby="launcher-agents-heading">
       <AgentRailHeader actionCount={actionCount} onManage={() => { setManagePage("list"); }} manageRef={manageButton} />
       {railCards.length > 0
-        ? <AgentRail cards={railCards} targetKind={selected.kind} selectedAgentId={selectedAgentId} onSelect={id => { remember(agentKey, id); }} disabled={launchBlocked} usages={usageState.usages} usageLoading={usageState.loading} slots={slots} declaredWindows={declaredWindows} needsAction={needsAction} />
+        ? <AgentRail cards={railCards} targetKind={selected.kind} selectedAgentId={selectedAgentId} onSelect={id => { remember(agentKey, id); }} onCommit={() => { setPanel(null); }} disabled={launchBlocked} usages={usageState.usages} usageLoading={usageState.loading} slots={slots} declaredWindows={declaredWindows} needsAction={needsAction} />
         : <p data-testid="launcher-no-agents" className="mx-4 rounded-xl border border-dashed border-wc-default px-3 py-6 text-center text-sm text-wc-text-muted">{t(strings.launcher.noAgentsShown)}</p>}
     </section>
   );
@@ -615,7 +598,7 @@ export default function TerminalLauncher({
   const sourceChoice = effectiveChoice ?? model.defaultChoice;
 
   const paths = [...new Set(folders.filter(f => f.target === selected.id).map(f => f.path))];
-  const row = (Icon: typeof Bot, title: string, value: string, target: NonNullable<typeof panel>) => (
+  const row = (Icon: typeof Bot, title: string, value: React.ReactNode, target: NonNullable<typeof panel>) => (
     <button type="button" data-testid={"launcher-open-" + (Icon === Cpu ? "model" : target)} ref={Icon === Cpu ? modelButton : undefined} onClick={() => { setPanel(target); }}
       className="flex min-h-14 w-full items-center gap-3 border-b border-wc-default py-3 text-start text-sm hover:text-wc-accent md:min-h-16 md:text-base">
       <Icon aria-hidden className="size-5 shrink-0 text-wc-text-muted" />
@@ -640,7 +623,12 @@ export default function TerminalLauncher({
         {sessionType !== "group" && row(FolderOpen, project, workingDir.split(/[\\/]/).filter(Boolean).pop() || workingDir || t("launcher.defaultFolder", "Default folder"), "project")}
         {agent && <>
           {row(Bot, agentTitle, selectedCard?.label ?? (shortcutsLoading ? t(strings.app.loading) : t(strings.terminalLauncher.launchChooseAgent)), "agent")}
-          {selectedCard && row(Cpu, modelTitle, model.loading ? t(strings.app.loading) : model.literal ? t(strings.terminalLauncher.modelSetByCommand) : effectiveModelName ?? t(strings.terminalLauncher.summaryDefaultModel), browse || routeChanged ? "model" : "options")}
+          {selectedCard && row(Cpu, modelTitle, model.loading ? t(strings.app.loading) : model.literal ? t(strings.terminalLauncher.modelSetByCommand) : (
+            <span className="flex flex-col items-end gap-0.5">
+              <span>{effectiveModelName ?? t(strings.terminalLauncher.summaryDefaultModel)}</span>
+              {costLabel && <span data-testid="launcher-model-cost" className="text-[11px] font-normal leading-4 text-wc-text-muted">{costLabel}</span>}
+            </span>
+          ), browse || routeChanged ? "model" : "options")}
         </>}
         {sessionType === "shell" && shellPanel}
         {sessionType === "group" ? groupPanel : <>
@@ -671,7 +659,7 @@ export default function TerminalLauncher({
         title={panel === "agent" ? agentTitle : panel === "project" ? project : options}
         closeLabel={t(strings.terminalLauncher.closeAriaLabel)} avoidKeyboard panelClassName="wc-rcl-theme">
         <div className="space-y-5 p-4">
-          {panel === "agent" ? <>{agentChoice}<Button className="w-full" onClick={() => { setPanel(null); }}>{t("launcher.done", "Done")}</Button></> : panel === "project" ? <ProjectPicker key={selected.id} local={selected.kind === "local"} current={workingDir} recent={paths} choose={path => {
+          {panel === "agent" ? agentChoice : panel === "project" ? <ProjectPicker key={selected.id} local={selected.kind === "local"} current={workingDir} recent={paths} choose={path => {
               writeStoredChoice(folderKey, path);
               setDirectories(prev => ({...prev, [selected.id]:path}));
               setPanel(null);
@@ -688,14 +676,6 @@ export default function TerminalLauncher({
           model.choose(roleChoiceKey(choice));
           closePicker();
         }} />}
-      {paid && review && review === reviewKey && (
-        <AlertDialog open title={t("launcher.reviewPaidSession", "Review metered session")}
-          description={[paid.displayName || paid.model, paid.sourceLabel || paid.source, selected.label, cost].filter(Boolean).join(" · ")}
-          cancelLabel={t("launcher.cancelPaidSession", "Cancel")}
-          confirmLabel={t("launcher.startPaidSession", "Start")}
-          onCancel={() => { setReview(undefined); }}
-          onConfirm={() => { launchAgent(review); }} />
-      )}
       <UsageModeSheet open={usageSheet !== null} initialAgentId={usageSheet?.agentId} modelName={(id) => modelLabel(model, id) ?? id} onClose={() => { setUsageSheet(null); }} usageMode={usageMode} />
       {manager}
     </main>

@@ -1,8 +1,14 @@
 package agentaccess
 
 import (
+	"context"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
+	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
 )
 
 func TestStudioConsentSeparatesOwnersAndExpires(t *testing.T) {
@@ -77,3 +83,54 @@ func TestStudioConsentSeparatesOwnersAndExpires(t *testing.T) {
 		t.Fatal("revoked share remained addressable")
 	}
 }
+
+func studioTestTab(t *testing.T) (*StudioTab, *websocket.Conn) {
+	t.Helper()
+	attached, peer := openTypedTestTab(t, 0)
+	socket, ok := attached.(*webSocketTab)
+	if !ok {
+		t.Fatal("expected a websocket tab")
+	}
+	return &StudioTab{
+		id: uuid.New(), owner: "owner", socket: socket, token: "lease",
+		deadline: time.Now().Add(time.Minute), expires: time.Now().Add(time.Hour),
+	}, peer
+}
+
+// The owner's address bar must keep working immediately after a navigation,
+// before the next preview frame re-binds the viewport. Navigation addresses the
+// document, so it must not depend on a bound frame; pixel input still must.
+func TestStudioCommandNavigatesWithoutABoundFrame(t *testing.T) {
+	studio, peer := studioTestTab(t)
+	if studio.viewport.tabInputSource != "" || studio.viewport.tabInputURL != "" {
+		t.Fatal("expected an unbound viewport")
+	}
+	type command struct {
+		Type   string    `json:"type"`
+		ID     string    `json:"request_id"`
+		Action TabAction `json:"action"`
+	}
+	done := make(chan error, 1)
+	var address string
+	go func() {
+		next, err := studio.Command(context.Background(), "lease", TabInput{Type: "navigate", URL: "https://example.test/next"})
+		address = next
+		done <- err
+	}()
+	require.NoError(t, peer.SetReadDeadline(time.Now().Add(2*time.Second)))
+	var in command
+	require.NoError(t, peer.ReadJSON(&in))
+	require.Equal(t, "act", in.Type)
+	require.Equal(t, "navigate", in.Action.Type)
+	require.Equal(t, "https://example.test/next", in.Action.URL)
+	require.NoError(t, peer.WriteJSON(map[string]any{"type": "action_complete", "request_id": in.ID}))
+	require.NoError(t, <-done)
+	require.Equal(t, "https://example.test/next", address)
+
+	// Pixel input still requires a frame that was captured for the document.
+	require.ErrorIs(t, studio.Input(context.Background(), "lease", TabInput{
+		Type: "pointer", Action: "click", Button: "left", X: i32(10), Y: i32(10), Width: 390, Height: 844,
+	}), browsertargets.ErrViewportChanged)
+}
+
+func i32(value int32) *int32 { return &value }

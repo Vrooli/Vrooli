@@ -126,6 +126,29 @@ func TestUnavailableBridgeRouteCannotUnlock(t *testing.T) {
 	require.Zero(t, fake.describes.Load(), "unlock must fail before the selected adapter is queried")
 }
 
+func TestRequireCurrentEffectRouteUsesAvailableProfileOnDegradedDevice(t *testing.T) {
+	fake := fakes.New("fake-adb", strategy.StatusAvailable, strategy.CapInput)
+	svc := New(strategyregistry.New(fake))
+	now := time.Now().UTC()
+	staleUSB := now.Add(-time.Hour)
+	svc.devices.Upsert(devicedomain.Record{
+		ID: "degraded-device", Kind: "physical", StrategyID: fake.ID(), Transport: "wireless",
+		Status: "degraded", Health: "degraded", HealthReason: "restored transport has not been probed yet; wireless transport is available",
+		ObservedAt: now, Transports: []strategy.DeviceTransport{
+			{Name: "usb", StrategyID: fake.ID(), Health: strategy.HealthUnreachable, HealthReason: "restored transport has not been probed yet", ObservedAt: strategy.TimePtr(staleUSB)},
+			{Name: "wireless", StrategyID: fake.ID(), Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now),
+				Capabilities: map[string]strategy.Capability{strategy.CapInput: {Name: strategy.CapInput, Status: strategy.StatusAvailable}}},
+		},
+	})
+
+	route, err := svc.requireCurrentEffectRoute("degraded-device", "wireless")
+	require.NoError(t, err)
+	require.Equal(t, "wireless", route)
+
+	_, err = svc.requireCurrentEffectRoute("degraded-device", "usb")
+	require.ErrorContains(t, err, `transport "usb" has no current Device Control observation`)
+}
+
 func TestRequireCurrentEffectRouteRejectsStaleProfile(t *testing.T) {
 	fake := fakes.New("fake-usb", strategy.StatusAvailable, strategy.CapInput)
 	svc := New(strategyregistry.New(fake))

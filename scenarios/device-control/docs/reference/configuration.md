@@ -23,13 +23,17 @@ scenario starts a separate listener process.
 | `VROOLI_DEVICE_CONTROL_EXTENSION_DIR` | bundled/repository extension directory | Optional explicit local source directory for the Device Control Chrome extension. Device Control and Web Console inspect its manifest key, version, channel, protocol versions and capabilities for the connection UI and release verification. |
 | `VROOLI_DEVICE_CONTROL_EXTENSION_STORE_URL` | unset | Optional HTTPS Chrome Web Store listing URL. When set and valid, the connection UI offers the Store install/update action and exposes `install_mode: "store"`; the unpacked folder remains available only as an advanced fallback. An invalid URL is ignored. |
 | `DEVICE_CONTROL_WORKSPACE_PREPARE_OWNERS` | unset | Optional JSON restriction mapping exact physical Android target IDs to the lowercase SHA-256 hex of a verified Web Console writer's canonical subject. An unset policy lets the verified Web Console writer and the Studio operator of that workspace wake and unlock their own devices. A malformed policy denies all workspace Prepare requests. |
-| `DEVICE_CONTROL_TOOL_DIR` | unset | One or more directories the host-tool resolver searches for `adb`, `ffmpeg` and `ffprobe` before `PATH`, separated by the platform path-list separator (`:` on macOS/Linux, `;` on Windows). A packaged desktop build sets this to the `host-tools` directory it ships so a television or phone works without an SDK install. Unset, the resolver still checks the `host-tools` and `resources/host-tools` directories beside the executable, then the governed-host locations (`ANDROID_HOME`/`ANDROID_SDK_ROOT` `platform-tools`, and `~/.vrooli/resources/android-sdk/platform-tools`), then `PATH`. A resolution is cached once found; a miss is not, so installing the SDK mid-session is picked up on the next attempt. `GET /api/v1/strategies` reports each tool's source and availability. |
+| `DEVICE_CONTROL_TOOL_DIR` | unset | One or more directories the host-tool resolver searches for `adb`, `ffmpeg` and `ffprobe` before `PATH`, separated by the platform path-list separator (`:` on macOS/Linux, `;` on Windows). A packaged desktop build sets this to the `host-tools` directory it ships so a television or phone works without an SDK install. Unset, the resolver still checks the `host-tools` and `resources/host-tools` directories beside the executable, then the governed-host locations (`ANDROID_HOME`/`ANDROID_SDK_ROOT` `platform-tools`, and `~/.vrooli/resources/android-sdk/platform-tools`), then `PATH`. A resolution is cached once found; a miss is not, so installing the SDK mid-session is picked up on the next attempt. `GET /api/v1/strategies` reports each tool's source and availability; `GET /api/v1/components` resolves its platform artifact, consumers, health probe and guided install/repair/verify action, and — for a bundled install whose stager wrote a release manifest — the `staged` provenance (target platform, whether it was a reviewed release staging, the resolved executable's recorded digest and its license). |
+| `DEVICE_CONTROL_ADB_SERVER_MODE` | `private` | `private` makes Device Control own an ADB daemon on loopback with its own per-process port and key/state directory, so it never collides with Android Studio or a stale operator daemon. `shared` uses the ambient ADB server. Setting `ADB_SERVER_SOCKET`, `ANDROID_ADB_SERVER_ADDRESS` or `ANDROID_ADB_SERVER_PORT` also keeps shared/operator mode so the explicit configuration is honored. The private daemon is stopped during API cleanup; shared daemons and isolated guests are left untouched. |
+| `DEVICE_CONTROL_ADB_SERVER_PORT` | free loopback port | Optional explicit port for the app-owned private ADB daemon. When empty a free loopback port is selected once per adapter process. |
+| `DEVICE_CONTROL_ADB_HOME` | `~/.vrooli/device-control/adb` | Private ADB state and key directory exported as `ANDROID_USER_HOME` for app-owned ADB commands. It is created with owner-only permissions; an operator who previously authorized devices in `~/.android` may need to accept the TV/phone prompt once in shared mode or with the prior home. |
 | `DEVICE_CONTROL_KEEP_CONNECTED` | `true` | Keeps saved phones, TVs and Cast devices connected. Every 30 seconds Device Control reads the local ADB listing and retries the saved route of each absent device, verified against its stored identity, backing off to 10 minutes for one that stays away. It never browses for new devices, pairs, wakes a screen or sends input, and skips a device waiting for USB authorization. Set `false` on a host that must contact devices only when asked. Any other value prevents API startup. |
 | `DEVICE_CONTROL_RELOCK_ON_LEAVE` | `true` | A physical Android device that was found locked and unlocked from the workspace has its screen turned off again when its Live page is left, or after 45 seconds with no watched picture and no control turn. A device found unlocked is never locked. `false` leaves every device to its own screen timeout. The record is kept in memory and does not survive an API restart. |
 | `DEVICE_CONTROL_MAX_VOLUME_PERCENT` | `15` | Safety ceiling for semantic volume operations, as a percentage of normalized volume (`0`–`100`). Absolute requests above it are refused; upward property setpoints clamp to it; upward remote-key operations refuse when state is unavailable and are bounded by the selected transport's key step. Device Control's manifest sets `15` for the household TV. Invalid values prevent API startup. Omit this variable only to raise the limit deliberately for a trusted target. |
 | `DEVICE_CONTROL_ANDROID_UIAUTOMATOR_COMPRESSED` | `false` | Experimental measurement switch for compressed semantic hierarchy capture. Android may omit non-important nodes, so keep it off by default and only enable it on an isolated candidate with matched semantic-assertion coverage. Set it in the scenario manifest's lifecycle environment; caller-shell variables do not propagate to scenario processes. |
 | `DEVICE_CONTROL_SEMANTIC_OPTION_POLICY_FILE` | `<OS user config dir>/vrooli/device-control/semantic-option-policy.json` | Optional path override for the strict version 1 JSON policy for Device Control semantic decisions. When unset, Device Control reads that per-user config file if it exists, otherwise it uses compiled defaults. The policy sets warm, cold-start and fallback deadlines, warm-model TTL, default confidence threshold, and exact resolved-model overrides. Invalid policy prevents API startup. Restart Device Control to load changes. Each decision records `policy_revision` as the SHA-256 of the loaded file. |
 | `DEVICE_CONTROL_AGENT_OBSERVATION_POLICY_FILE` | `<OS user config dir>/vrooli/device-control/agent-observation-policy.json` | Optional path override for the strict version 1 agent observation-selection policy. JSON accepts `{"version":1,"mode":"available"}` with modes `available`, `accessibility-first`, `accessibility-only`, `image-only`, or `text-only`. The policy constrains capture as well as model input: excluded images or semantic snapshots are not collected, and an incompatible strict request preference is refused. Strict accessibility/image modes fail closed when the required live observation is unavailable. The default `available` mode preserves existing capture behavior. Agent stage metrics and each inference receipt record the selected modalities, policy mode, file revision, and selection reason. Invalid policy prevents API startup. Restart Device Control to load changes. |
+| `DEVICE_CONTROL_APP_STORAGE_CATALOG` | unset | Optional path to an operator-declarable desktop app-storage overlay (strict version 1 JSON with `applications`, each having `id`, `names` and/or `executables`, and per-platform `directories`). It is merged over the embedded `api/internal/appstorage/catalog.json`; an overlay entry with the same `id` replaces that entry, otherwise it is appended. Paths may use `~/` or environment variables and are reported only when the directory exists. The resolver re-reads the overlay when its file signature changes, so a valid update is picked up without restarting the helper or API; an unreadable, malformed or size-exceeding (>256 KiB) overlay fails closed (and `GET /api/v1/app-storage/catalog` reports a conflict) until fixed. Set it in the manifest lifecycle environment; an initial invalid overlay still fails helper startup. |
 
 ### Browser evidence and execution
 
@@ -218,7 +222,8 @@ Agent Manager supplies the current identity for agent requests. Shared
 targets require the matching active grant and control ID. Fresh Android
 guests have isolated in-memory inventory, a separate temporary profile and
 a private ADB server. The resource command `resource-android-sdk avd-session`
-requires an installed Android image and Linux KVM. See
+requires an installed Android image and a host guest substrate (Linux KVM,
+Windows WHPX or macOS HVF). See
 [agent commands](cli-commands.md#android-controls-for-agents) for creation,
 input, duration limits and release.
 
@@ -318,10 +323,84 @@ through the protected bootstrap and managed restart returns to plain X11.
 
 Use `device-control desktop applications --socket <owner.sock> --request <request.json>`
 with the `session` returned by desktop open. The catalog returns opaque
-application IDs, a revision and expiry. Observe with `session`, `application_id`
+application IDs, a revision and expiry, ordered focused-first. Each application
+also carries the window facts its backend can establish: `focused` and
+`minimized` (present as booleans only when known, absent when unknown), `bounds`
+(screen `x`, `y`, `width`, `height` when the window has a real size), and
+`data_dirs` (persistent-storage paths the backend can declare; the paths are
+reported, never read). Desktop `data_dirs` come from the declared known-app
+storage catalog (`api/internal/appstorage/catalog.json`): a running app is
+matched by display-name alias or executable basename, and only declared
+directories that actually exist on the helper host are returned (an unmatched
+app stays unknown rather than guessing a path). Observe with `session`, `application_id`
 and `application_revision`, plus `--output <new.png>`. Do not combine application
 selection with `process_id`. Choose a window from the semantic observation using
 its opaque `window_id`.
+
+`device-control desktop app-data --socket <owner.sock> --request <request.json>`
+takes the same `session`, `application_id` and `application_revision` plus an
+optional root-relative `path` and `limit` (default 50, maximum 200). It returns
+a bounded, read-only metadata listing below the application's declared
+`data_dirs`: `name`, resolved absolute `path`, `directory`, `size_bytes`,
+`modified_at` and a `sqlite` flag for regular files that begin with the SQLite
+header, with `truncated` when more entries exist. File contents are never
+returned; traversal, absolute paths and symlinks leaving the declared root are
+refused or skipped, and the call requires an active observation lease and the
+retained application catalog revision.
+
+`device-control desktop app-data-read --socket <owner.sock> --request <request.json>`
+reads at most `max_bytes` (default 64 KiB, maximum 256 KiB) of one regular file
+below those roots. `path` must be a clean root-relative path (an empty path, a
+directory, traversal, and symlinks resolving outside the root are refused).
+The response returns base64 `data` in JSON with the resolved `path`,
+`size_bytes` and `truncated`; reads are governed by the same observation lease
+and application revision.
+
+`device-control desktop app-data-query --socket <owner.sock> --request <request.json>`
+runs one bounded read-only SQL query against a SQLite file below those roots.
+The request adds `query`, optional `max_rows` (default 50, max 200) and
+`max_bytes` (default 64 KiB, max 256 KiB). Only a single `SELECT` or `WITH`
+statement is accepted and the database opens read-only with `query_only`
+enabled; writes, schema/file directives and multiple statements are refused.
+Rows are returned as scalar arrays with `columns`, `path`, `truncated` and
+`query_authority: "on-device"` from the desktop helper's own read-only SQLite
+engine; no host snapshot copy is created.
+
+`device-control desktop app-data-export --socket <owner.sock> --request <request.json>`
+reads one resumable bounded chunk of a regular file below those roots without
+loading the whole file. The request adds `path`, optional `offset` (default 0;
+offsets above 32 MiB are supported) and `max_bytes` (default 1 MiB, maximum
+4 MiB). The response carries base64 `data`, `offset`, `next_offset`,
+`size_bytes` and `eof` for progress/completion plus `sha256`, the hex digest of
+the returned chunk bytes only. A changing file fails with `app_data_export_changed`;
+traversal, outside-root symlinks and non-regular files are refused.
+
+`device-control desktop app-data-write --socket <owner.sock> --request <request.json>`
+applies one confirmed, control-lease-owned SQLite write or bounded migration
+below those roots. The request adds `statement` (one
+`INSERT`/`UPDATE`/`DELETE`/`REPLACE`), or `statements` (up to 64 atomic
+`INSERT`/`UPDATE`/`DELETE`/`REPLACE`/`CREATE`/`ALTER`/`DROP` entries), plus
+`confirmed: true` and optional `expected_changes` (single statement only).
+Optional `max_snapshot_bytes` raises the pre-write backup bound from the
+default 32 MiB up to 512 MiB; oversized images are refused before work starts.
+It requires a control session with the `act` authority; observation-only
+leases and unconfirmed requests are refused. The helper creates a consistent
+standalone pre-write backup beside the live database as
+`<path>.dc-backup-<suffix>` using SQLite's online `VACUUM INTO`, then applies
+the change in one immediate live transaction through its own SQLite engine,
+checking `expected_changes` and `PRAGMA integrity_check` before commit and
+rolling back on failure. It does not copy the database to a temporary snapshot
+or replace the live file. The response returns `path`, `backup_path`,
+`rows_affected`, `bytes_written`, `snapshot_bytes`/`backup_bytes` and their
+hashes for the pre-write backup, `written_sha256`, `snapshot_chunks`,
+`snapshot_limit_bytes`, `write_authority` (`on-device`), `verified` and an
+`app-data-write` application receipt (`receipt`). A post-write verification
+failure reports `verified: false` and names the backup rather than inviting a
+blind retry; quiesce or close the application before writing because it may
+retain stale in-memory state after an external live write. With `--stream`, the CLI calls the
+owner/account streaming RPC, prints bounded `progress` events as JSON lines
+followed by one `result` event, and prints an `error` event with a non-zero exit
+when the write fails after progress begins.
 
 `device-control desktop resolve --socket <owner.sock> --request <request.json>`
 accepts `session` and `selector` containing `observation_revision`, `window_id`,

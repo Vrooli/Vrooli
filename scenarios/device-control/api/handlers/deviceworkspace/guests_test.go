@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func TestStudioGuestCapacityCancellationAndReceiptRecovery(t *testing.T) {
 	a := AgentManagerAuthority(nil)
 	p := a.Guests()
 	var started, stopped atomic.Int32
-	p.open = func(ctx context.Context, owner string) (*control.IsolatedAndroid, emulatorProvider, error) {
+	p.open = func(ctx context.Context, owner, _ string, _ bool) (*control.IsolatedAndroid, emulatorProvider, error) {
 		started.Add(1)
 		<-ctx.Done()
 		stopped.Add(1)
@@ -89,7 +90,7 @@ func TestStudioGuestOwnerApprovalAndRetirementFence(t *testing.T) {
 	initial := svc.ListDeviceTargets(t.Context(), owner)[0]
 	require.Equal(t, "emulator", initial.Kind)
 	id := initial.ID
-	p.open = func(ctx context.Context, o string) (*control.IsolatedAndroid, emulatorProvider, error) {
+	p.open = func(ctx context.Context, o, _ string, _ bool) (*control.IsolatedAndroid, emulatorProvider, error) {
 		return &control.IsolatedAndroid{Target: initial, Service: svc, Done: make(chan struct{}), Close: func() error { return svc.QuiesceObservers(context.Background()) }}, svc, nil
 	}
 	boot, err := p.Begin(owner, "fixture")
@@ -173,4 +174,60 @@ func TestStudioGuestOwnerApprovalAndRetirementFence(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, boot.ID, receipt.ID)
 	require.Equal(t, "guest_closed", receipt.Code)
+}
+
+func TestUseControlServiceInstallsPlacedGuestOpenAndReadiness(t *testing.T) {
+	a := AgentManagerAuthority(nil)
+	defer a.Close()
+	service := control.New(registry.New(fakes.New("android-adb", strategy.StatusAvailable, strategy.CapScreenshot, strategy.CapInput)))
+	a.UseControlService(service)
+	if a.emulators.open == nil {
+		t.Fatal("placed guest opener was not installed")
+	}
+	if a.emulators.available == nil {
+		t.Fatal("placed guest readiness was not installed")
+	}
+	if a.emulators.restore == nil {
+		t.Fatal("placed guest restore was not installed")
+	}
+}
+
+func TestGuestPoolRestoresDurableStudioGuestEntry(t *testing.T) {
+	a := AgentManagerAuthority(nil)
+	defer a.Close()
+	p := a.Guests()
+	svc := control.New(registry.New(guestAndroidFixture{handoffAndroid{fakes.New("android-adb", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot)}}))
+	const owner = "alice"
+	initial := svc.ListDeviceTargets(t.Context(), owner)[0]
+	key := uuid.NewString()
+	p.available = func(context.Context) (bool, string) { return true, "" }
+	var closes atomic.Int32
+	var closeOnce sync.Once
+	session := &control.IsolatedAndroid{
+		Target: initial, Service: svc, Done: make(chan struct{}),
+		Close: func() error {
+			closeOnce.Do(func() { closes.Add(1) })
+			return nil
+		},
+	}
+	p.restore = func(context.Context) ([]control.RestoredRoutedGuest, error) {
+		return []control.RestoredRoutedGuest{{
+			Guest: session, ReachID: initial.ID, NodeID: "mac-mini", Owner: owner,
+			PoolKey: key, Studio: true, ExpiresAt: time.Now().Add(20 * time.Minute),
+		}}, nil
+	}
+	require.NoError(t, p.RestoreRoutedGuests(t.Context()))
+	boot, ok := p.Boot(owner, key)
+	require.True(t, ok)
+	require.Equal(t, "ready", boot.State)
+	require.NotNil(t, boot.Target)
+	require.Equal(t, initial.ID, boot.Target.ID)
+	require.NotNil(t, p.Resolve(owner, initial.ID))
+	require.Nil(t, p.Resolve("bob", initial.ID))
+	listed, availability := p.Inventory(t.Context(), owner)
+	require.Len(t, listed, 1)
+	require.True(t, availability.Available)
+	require.NoError(t, p.CloseGuest(owner, initial.ID))
+	require.Nil(t, p.Resolve(owner, initial.ID))
+	require.Equal(t, int32(1), closes.Load())
 }

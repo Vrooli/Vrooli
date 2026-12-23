@@ -10,8 +10,6 @@ import (
 
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
 )
 
 const maxDeviceTargetSwipeMS = 1000
@@ -65,9 +63,7 @@ func (action DeviceTargetInput) volumeKeyCode() string {
 }
 
 func deviceTargetIsTelevision(record devicedomain.Record) bool {
-	return record.StrategyID == "android-tv-remote" || slices.ContainsFunc(record.Transports, func(profile strategy.DeviceTransport) bool {
-		return profile.StrategyID == "android-tv-remote"
-	})
+	return mediaClass(record) == strategy.ClassTV
 }
 
 func wirelessTVTarget(record devicedomain.Record, route string) bool {
@@ -85,12 +81,14 @@ func (s *Service) deviceTargetVolumeRoute(record devicedomain.Record, action str
 		if input, ok := adapter.(strategy.InputActuator); ok {
 			return func(ctx context.Context, causationID string) error {
 				selected := input
-				if native, ok := adapter.(*androidadb.Adapter); ok {
-					scoped, err := native.ForWorkspaceOperation(ctx)
+				if scoper, ok := adapter.(strategy.WorkspaceScoper); ok {
+					scopedStrategy, err := scoper.ScopeWorkspace(ctx)
 					if err != nil {
 						return err
 					}
-					selected = scoped
+					if scopedInput, ok := scopedStrategy.(strategy.InputActuator); ok {
+						selected = scopedInput
+					}
 				}
 				return selected.Actuate(ctx, strategy.Actuation{CausationID: causationID, Key: &strategy.KeyEvent{Kind: "press", Key: keyCode}})
 			}, route
@@ -123,8 +121,8 @@ func (s *Service) deviceTargetVolumeRoute(record devicedomain.Record, action str
 		adapter, found := s.strategyForTransportProfile(current, profile)
 		if media, ok := adapter.(strategy.MediaController); found && ok {
 			return func(ctx context.Context, causationID string) error {
-				if remote, ok := adapter.(*androidtvremote.Strategy); ok {
-					defer remote.Close()
+				if closer, ok := adapter.(interface{ Close() error }); ok {
+					defer closer.Close()
 				}
 				return media.ControlMedia(ctx, strategy.MediaCommand{Action: action, CausationID: causationID})
 			}, firstNonEmpty(profile.Name, profile.StrategyID)
@@ -141,15 +139,14 @@ func (action DeviceTargetInput) checkScreen(ctx context.Context, adapter strateg
 	if action.keyCode() != "" {
 		return requireDeviceTargetScreen(ctx, adapter, tv)
 	}
-	if native, ok := adapter.(*androidadb.Adapter); ok {
-		display, err := readNativeDeviceTargetDisplay(ctx, native, tv)
+	if display, err := readNativeDeviceTargetDisplay(ctx, adapter, tv); !errors.Is(err, errDeviceTargetDisplayReaderUnsupported) {
 		if err == nil {
 			if display.Width != action.Width || display.Height != action.Height {
 				return ErrDeviceTargetFrame
 			}
 			return nil
 		}
-		if errors.Is(err, androidadb.ErrWorkspaceDisplayUnready) {
+		if errors.Is(err, strategy.ErrWorkspaceDisplayUnready) {
 			return ErrDeviceTargetUnavailable
 		}
 		// Older vendor dumps can omit the focused display fields. Retain the

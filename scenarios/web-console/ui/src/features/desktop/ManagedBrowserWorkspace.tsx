@@ -6,6 +6,7 @@ import { Globe, Hand, History, Keyboard, Loader2, Share2, Undo2 } from "lucide-r
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";
+import { runCapabilityAction } from "../../api/capabilities";
 import { APIError, createFailureSequenceReporter, errorReference, logActionFailure, requireSuccessfulResponse, toErrorInfo } from "../../lib/errors";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
@@ -28,6 +29,7 @@ import type { PaneViewMode } from "../../stores/useMessagesViewStore";
 
 type BrowserTarget = WorkspaceTargetSummary & {
   kind: "browser";
+  provider?: string;
   url?: string;
   is_default?: boolean;
   control_id?: string;
@@ -134,6 +136,12 @@ interface ManagedBrowserWorkspaceProps {
   preferAgentBrowser?: boolean;
   exitRef?: Ref<(afterRelease?: () => void) => void>;
   onClose: (destination?: BrowserWorkspaceDestination) => void;
+  /**
+   * Where the leading arrow goes when there is nowhere left to step back
+   * inside the browser (the picker root). A host that shows this workspace in a
+   * side pane uses it to return to the pane's options instead of closing it.
+   */
+  onBackToPaneOptions?: () => void;
   onOpenMachineDesktop?: (machineId: string, returnFocus: HTMLElement | null) => void;
   conversation?: { id: string; name?: string };
   handoffConversation?: { id: string; name: string };
@@ -142,7 +150,7 @@ interface ManagedBrowserWorkspaceProps {
 }
 
 export function ManagedBrowserWorkspace({
-  sidebarToggle, paneActions, startInPicker: requestedPicker = false, agentBrowserReady, preferAgentBrowser, exitRef, onClose, onOpenMachineDesktop, conversation, handoffConversation,
+  sidebarToggle, paneActions, startInPicker: requestedPicker = false, agentBrowserReady, preferAgentBrowser, exitRef, onClose, onBackToPaneOptions, onOpenMachineDesktop, conversation, handoffConversation,
   conversationViews, canOpenSourceConversation,
 }: ManagedBrowserWorkspaceProps) {
   const { t: translateRaw } = useTranslation();
@@ -185,6 +193,8 @@ export function ManagedBrowserWorkspace({
   const runBrowserPane = useRef<BrowserHubPaneHandle>(null);
   const afterRunBrowserClose = useRef<() => void>();
   const [inventoryErrors, setInventoryErrors] = useState<Partial<Record<TargetProvider, "browserTargetsUnavailable" | "deviceTargetsUnavailable" | "inventoryRestricted">>>({});
+  // Async state for the dependency heal action (restarting, failed, done).
+  const [providerFix, setProviderFix] = useState<{ pending: boolean; outcome?: { success: boolean; text: string } }>({ pending: false });
   const [inventoryLoading, setInventoryLoading] = useState<TargetProvider[]>([]);
   const inventoryRequest = useRef<AbortController>();
   const openingRequest = useRef<AbortController>();
@@ -369,6 +379,33 @@ export function ManagedBrowserWorkspace({
     }
     return signal;
   }, []);
+
+  // Heal the browser/device inventory provider (Device Control) when it is down.
+  const restartDeviceControl = useCallback(async () => {
+    setProviderFix({ pending: true });
+    try {
+      const result = await runCapabilityAction("device-control", "scenario_restart");
+      if (result.success) {
+        setProviderFix({ pending: false, outcome: { success: true, text: t(strings.workspaceTargetError.deviceControlRestarted) } });
+        refreshTargets();
+      } else {
+        setProviderFix({ pending: false, outcome: { success: false, text: result.message || t(strings.workspaceTargetError.deviceControlRestartFailed) } });
+      }
+    } catch (cause) {
+      logActionFailure("workspace_target.device_control.restart", cause);
+      setProviderFix({ pending: false, outcome: { success: false, text: t(strings.workspaceTargetError.deviceControlRestartFailed) } });
+    }
+  }, [refreshTargets, t]);
+
+  const dependencyDown = inventoryErrors.browser === "browserTargetsUnavailable" || inventoryErrors.device === "deviceTargetsUnavailable";
+  const recovery = dependencyDown ? {
+    message: t(strings.workspaceTargetError.deviceControlDown),
+    actionLabel: t(strings.workspaceTargetError.restartDeviceControl),
+    pendingLabel: t(strings.workspaceTargetError.restartingDeviceControl),
+    pending: providerFix.pending,
+    onRun: () => { void restartDeviceControl(); },
+    ...(providerFix.outcome ? { outcome: providerFix.outcome } : {}),
+  } : undefined;
 
   const stopOpening = () => {
     openingRequest.current?.abort();
@@ -856,6 +893,7 @@ export function ManagedBrowserWorkspace({
     leaveMachineSetup();
     leaveBrowserProfiles();
     if (displayedTarget) setPicker(false);
+    else if (onBackToPaneOptions) onBackToPaneOptions();
     else close();
   };
 
@@ -1135,7 +1173,11 @@ export function ManagedBrowserWorkspace({
       const viewport = browserStart && !returnedToBrowserStart && !narrowBrowser && "url" in destination &&
         window.matchMedia?.("(max-width: 639px) and (pointer: coarse)").matches ? phoneViewport() : undefined;
       let result: { url?: string };
-      if ("url" in destination && browser.control_id && (!lease || viewport)) {
+      // The owner's shared Chrome tab is controlled through the plain navigate
+      // route. open-address belongs to managed browsers (it mints a claim and a
+      // viewport for a fresh sandbox) and the chrome target has no such route, so
+      // sending it there left the address bar unable to resolve anything.
+      if ("url" in destination && browser.control_id && browser.provider !== "chrome" && (!lease || viewport)) {
         const response = await browserRequest(route(browser.id, "open-address"), {
           method: "POST", lease, data: { url: destination.url, control_id: browser.control_id, viewport },
         });
@@ -1203,7 +1245,11 @@ export function ManagedBrowserWorkspace({
     : undefined;
   const session: BrowserPaneSession | undefined = browser && {
     sessionId: browser.id,
-    mode: "managed",
+    // The owner's own shared Chrome tab is a personal, attached tab, not a
+    // managed sandbox. Classifying it as such sends atomic clicks (never a
+    // held button) and batches typing, matching the extension's shared-tab
+    // contract. Every other browser target stays managed.
+    mode: browser.provider === "chrome" ? "user-attached" : "managed",
     state: browserDisconnected ? "disconnected" : lease ? "controller" : size ? "viewer" : "connecting",
     controller: Boolean(lease) && !checkpoint && !waitingForViewport && !waitingForBrowserPaint && !navigating,
     controlReceipt: lease || undefined,
@@ -1557,6 +1603,7 @@ export function ManagedBrowserWorkspace({
         open={picker} studio={studio} returnFocusRef={viewer} busy={busy || switchingFromRun}
         error={error} selected={displayedTarget}
         inventoryError={Array.from(new Set([lookupError, ...Object.values(inventoryErrors).map(key => key && t(strings.workspaceTargetError[key]))])).filter(Boolean).join(" ")}
+        recovery={recovery}
         loading={inventoryLoading.length > 0}
         onRefresh={() => openPicker()}
         targets={inventory}
@@ -1577,6 +1624,14 @@ export function ManagedBrowserWorkspace({
               setRunBrowserAvailable(true);
               setPicker(false);
             }); });
+          }}
+          onStudioTarget={(id) => {
+            // The owner's shared tab is a browser target. Open it in the pane
+            // here, with no agent run and no second application.
+            setPicker(false);
+            select({ id, kind: "browser", provider: "chrome", name: t(strings.workspaceTargetPicker.chrome),
+              availability: "ready", driver: "idle" } as BrowserTarget);
+            refreshTargets();
           }} /> : undefined}
         onBrowseBrowserProfiles={browseBrowserProfiles}
         browserProfileSetup={showBrowserProfiles ? {

@@ -67,6 +67,8 @@ vi.mock("../hooks/terminal/useTerminalSession", () => {
 
 vi.mock("../stores/useWorkspaceStore", () => {
   const baseState = {
+    paneStatuses: {},
+    setPaneStatus: vi.fn(),
     panes: [{ sessionId: "test-session", fontSize: 14, themeId: "slate-ocean" }],
     renamePaneById: vi.fn(),
     startMutedOnLoad: true,

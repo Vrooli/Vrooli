@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -429,7 +431,13 @@ func upsertCatalogRecord(ctx context.Context, writer catalogWriter, r CatalogRec
 	if err != nil {
 		return err
 	}
-	_, err = writer.ExecContext(ctx, `INSERT INTO continuity_publication_queue(session_id, lifecycle_state, source_fingerprint, attempts, last_error, published_fingerprint, updated_at) VALUES (?, ?, ?, 0, '', '', ?) ON CONFLICT(session_id) DO UPDATE SET lifecycle_state=excluded.lifecycle_state, source_fingerprint=excluded.source_fingerprint, updated_at=excluded.updated_at WHERE continuity_publication_queue.published_fingerprint <> excluded.source_fingerprint`, r.SessionID, string(r.LifecycleState), r.SourceFingerprint, formatCatalogTime(time.Now().UTC()))
+	_, err = writer.ExecContext(ctx, `INSERT INTO continuity_publication_queue
+		(session_id, lifecycle_state, source_fingerprint, attempts, last_error, published_fingerprint, updated_at)
+		VALUES (?, ?, ?, 0, '', '', ?)
+		ON CONFLICT(session_id) DO UPDATE SET lifecycle_state=excluded.lifecycle_state,
+			source_fingerprint=excluded.source_fingerprint, attempts=0, last_error='', updated_at=excluded.updated_at
+		WHERE continuity_publication_queue.source_fingerprint <> excluded.source_fingerprint
+		   OR continuity_publication_queue.lifecycle_state <> excluded.lifecycle_state`, r.SessionID, string(r.LifecycleState), r.SourceFingerprint, formatCatalogTime(time.Now().UTC()))
 	return err
 }
 
@@ -586,6 +594,8 @@ func (s *SQLCatalogStore) EnqueueTombstone(ctx context.Context, sessionID string
 	return err
 }
 
+const missingTranscript = "waiting for native transcript"
+
 // PublishPending drains a bounded durable queue. A successful call is marked
 // only after Agent Manager acknowledges the source identity; failed calls stay
 // queued for a later retry.
@@ -608,7 +618,9 @@ func (s *SQLCatalogStore) PublishPending(ctx context.Context, client Publication
 		      AND TRIM(COALESCE(c.rollout_ref, '')) <> '')`, formatCatalogTime(time.Now().UTC()), string(StateDeleted)); err != nil {
 		return PublicationReport{}, fmt.Errorf("classify local-only publication records: %w", err)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT q.session_id, q.lifecycle_state, COALESCE(c.agent_type, ''), COALESCE(c.current_title, ''), COALESCE(c.rollout_ref, ''), q.source_fingerprint FROM continuity_publication_queue q LEFT JOIN conversation_catalog c ON c.session_id=q.session_id WHERE q.published_fingerprint <> q.source_fingerprint ORDER BY q.updated_at, q.session_id LIMIT ?`, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT q.session_id, q.lifecycle_state, COALESCE(c.agent_type, ''), COALESCE(c.current_title, ''), COALESCE(c.rollout_ref, ''), q.source_fingerprint FROM continuity_publication_queue q LEFT JOIN conversation_catalog c ON c.session_id=q.session_id WHERE q.published_fingerprint <> q.source_fingerprint
+		AND (q.lifecycle_state = ? OR q.last_error <> ? OR julianday(q.updated_at) <= julianday('now', '-1 hour'))
+		ORDER BY q.updated_at, q.session_id LIMIT ?`, string(StateDeleted), missingTranscript, limit)
 	if err != nil {
 		return PublicationReport{}, fmt.Errorf("load publication queue: %w", err)
 	}
@@ -629,6 +641,17 @@ func (s *SQLCatalogStore) PublishPending(ctx context.Context, client Publication
 	}
 	report := PublicationReport{}
 	for _, record := range records {
+		// Native absolute paths belong to this host. A missing file may return
+		// after restore. Keep it pending without dispatching a doomed import.
+		if record.LifecycleState != StateDeleted && filepath.IsAbs(record.RolloutRef) {
+			if _, err := os.Stat(record.RolloutRef); errors.Is(err, os.ErrNotExist) {
+				if _, err := s.db.ExecContext(ctx, `UPDATE continuity_publication_queue SET last_error=?,updated_at=?
+					WHERE session_id=? AND source_fingerprint=? AND lifecycle_state=?`, missingTranscript, formatCatalogTime(time.Now().UTC()), record.SessionID, record.SourceFingerprint, string(record.LifecycleState)); err != nil {
+					return report, fmt.Errorf("defer missing transcript: %w", err)
+				}
+				continue
+			}
+		}
 		report.Attempted++
 		var publishErr error
 		if record.LifecycleState == StateDeleted {

@@ -136,6 +136,52 @@ func TestDeviceWatchUsesVersionedScenarioPath(t *testing.T) {
 	}
 }
 
+func TestDeviceFollowUsesModalityQuery(t *testing.T) {
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/devices/tv-1/stream" {
+			t.Fatalf("request = %s %s, want GET /api/v1/devices/tv-1/stream", r.Method, r.URL.Path)
+		}
+		if got := r.URL.Query()["modality"]; len(got) != 3 || got[0] != "state" || got[1] != "semantics" || got[2] != "logs" {
+			t.Fatalf("modality query = %v, want state, semantics and logs", got)
+		}
+		if r.URL.Query().Get("interval_ms") != "500" {
+			t.Fatalf("interval_ms = %q, want 500", r.URL.Query().Get("interval_ms"))
+		}
+		if r.URL.Query().Get("package") != "com.example.app" {
+			t.Fatalf("package query = %q, want com.example.app", r.URL.Query().Get("package"))
+		}
+		if r.URL.Query().Get("cdp") != "ws://127.0.0.1:9222/devtools/page/1" {
+			t.Fatalf("cdp query = %q, want the loopback endpoint", r.URL.Query().Get("cdp"))
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("data: {\"modality\":\"semantics\",\"kind\":\"snapshot\"}\n\n"))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{
+		Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true,
+	})
+	if err != nil {
+		t.Fatalf("NewStandardScenarioApp: %v", err)
+	}
+	var stdout bytes.Buffer
+	ctx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &stdout, Stderr: &stdout})
+	if err := followObservations(ctx, core, "tv-1", []string{"state", "semantics", "logs"}, "500", "com.example.app", "ws://127.0.0.1:9222/devtools/page/1"); err != nil {
+		t.Fatalf("followObservations: %v", err)
+	}
+	if !strings.Contains(stdout.String(), `"modality":"semantics"`) {
+		t.Fatalf("follow output = %q, want event payload", stdout.String())
+	}
+}
+
+func TestDeviceFollowRejectsInvalidInterval(t *testing.T) {
+	core := testutil.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("data: {}\n\n"))
+	}))
+	ctx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core})
+	if err := followObservations(ctx, core, "tv-1", nil, "10", "", ""); err == nil || !strings.Contains(err.Error(), "interval-ms must be between") {
+		t.Fatalf("follow error = %v, want invalid interval", err)
+	}
+}
+
 func TestAgentStartSerializesBooleanFlags(t *testing.T) {
 	t.Setenv("VROOLI_AI_CONSENT_GRANT", "fixture-consent-receipt")
 	t.Setenv("VROOLI_AI_AUTH_TOKEN", "gateway-human-token")
@@ -466,6 +512,97 @@ func TestDeviceObserveDefaultsToFullFrame(t *testing.T) {
 	}
 }
 
+// TestDeviceTapBuildsCoordinateFreeSemanticFlow proves the one-call tap verb
+// reaches the flow owner with a single semantic-target step and no coordinate
+// or caller-supplied lease, so the owner acquires and releases its own lease.
+func TestDeviceTapBuildsCoordinateFreeSemanticFlow(t *testing.T) {
+	var received struct {
+		DeviceID   string `json:"device_id"`
+		Actor      string `json:"actor"`
+		LeaseToken string `json:"lease_token"`
+		Flow       struct {
+			Transport string `json:"transport"`
+			Steps     []struct {
+				Kind   string `json:"kind"`
+				Target string `json:"target"`
+			} `json:"steps"`
+		} `json:"flow"`
+	}
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/flows/run" {
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte(`{"disposition":"passed"}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tap cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "tap" {
+			tap = candidate
+		}
+	}
+	if tap.RunCtx == nil {
+		t.Fatal("tap command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(tap.Args, []string{"phone-1", "--text", "Sign in", "--actor", "agent", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tap.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if received.DeviceID != "phone-1" || received.Actor != "agent" {
+		t.Fatalf("tap request lost scope: %+v", &received)
+	}
+	if received.LeaseToken != "" {
+		t.Fatalf("tap should let the owner acquire an implicit lease, got %q", received.LeaseToken)
+	}
+	if len(received.Flow.Steps) != 1 || received.Flow.Steps[0].Kind != "semantic-target" || received.Flow.Steps[0].Target != "Sign in" {
+		t.Fatalf("tap flow = %+v, want one semantic-target step bound to the selector", received.Flow)
+	}
+}
+
+// TestDeviceTapRequiresExactlyOneSelector proves an ambiguous tap fails before
+// any device request, so a caller cannot silently tap the wrong control.
+func TestDeviceTapRequiresExactlyOneSelector(t *testing.T) {
+	hit := false
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hit = true
+		_, _ = w.Write([]byte(`{"disposition":"passed"}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tap cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "tap" {
+			tap = candidate
+		}
+	}
+	if tap.RunCtx == nil {
+		t.Fatal("tap command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(tap.Args, []string{"phone-1", "--text", "Sign in", "--resource-id", "com.example:id/sign_in", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tap.RunCtx(ctx); err == nil || !strings.Contains(err.Error(), "exactly one") {
+		t.Fatalf("two selectors should fail before any request, got %v", err)
+	}
+	if hit {
+		t.Fatal("tap sent a request despite an ambiguous selector")
+	}
+}
+
 func TestFlowRunSendsOneShotConfirmationOutsideTheFlow(t *testing.T) {
 	var received struct {
 		Confirmed bool `json:"confirmed"`
@@ -635,5 +772,580 @@ func TestDeviceDiscoveryRequiresAnExplicitScopedPost(t *testing.T) {
 				t.Fatalf("requested %d scans", seen.Load())
 			}
 		})
+	}
+}
+
+// TestDeviceObservationsReadsThePerDeviceSurface proves the device observations
+// verb reads the projected catalog for one exact device and never scans or
+// leases: it is a single read of the retained declaration.
+func TestDeviceObservationsReadsThePerDeviceSurface(t *testing.T) {
+	var path string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		if r.Method != http.MethodGet {
+			t.Fatalf("unexpected method %s", r.Method)
+		}
+		_, _ = w.Write([]byte(`{"device_id":"phone-1","transports":[{"transport":"usb","observations":[{"modality":"screenshot","available":true}]}]}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var observations cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "observations" {
+			observations = candidate
+		}
+	}
+	if observations.RunCtx == nil {
+		t.Fatal("device observations command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(observations.Args, []string{"phone-1", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := observations.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/api/v1/devices/phone-1/observations" {
+		t.Fatalf("device observations path = %q", path)
+	}
+	if !strings.Contains(out.String(), "screenshot") {
+		t.Fatalf("device observations output = %q, want the projected modalities", out.String())
+	}
+}
+
+// TestStrategyObservationsReadsTheCatalog proves the strategy observations verb
+// reads the modality catalog endpoint.
+func TestStrategyObservationsReadsTheCatalog(t *testing.T) {
+	var path string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_, _ = w.Write([]byte(`{"observations":[{"modality":"semantics","requirement":"semantic-tree"}],"modalities":["semantics"]}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var observations cliapp.Command
+	for _, candidate := range StrategyGroup(core).Subcommands {
+		if candidate.Name == "observations" {
+			observations = candidate
+		}
+	}
+	if observations.RunCtx == nil {
+		t.Fatal("strategy observations command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(observations.Args, []string{"--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := observations.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/api/v1/observations" {
+		t.Fatalf("strategy observations path = %q", path)
+	}
+	if !strings.Contains(out.String(), "semantics") {
+		t.Fatalf("strategy observations output = %q, want the modality catalog", out.String())
+	}
+}
+
+// TestDeviceSurfaceReadsTheUnifiedSurface proves the surface verb reads one
+// device's composed capability and observation surface, and that --state asks
+// the read to include a live state probe.
+func TestDeviceSurfaceReadsTheUnifiedSurface(t *testing.T) {
+	var path, query string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, query = r.URL.Path, r.URL.RawQuery
+		_, _ = w.Write([]byte(`{"device":{"id":"phone-1"},"transports":[{"transport":"usb","executable_steps":["observe"]}]}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var surface cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "surface" {
+			surface = candidate
+		}
+	}
+	if surface.RunCtx == nil {
+		t.Fatal("device surface command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(surface.Args, []string{"phone-1", "--state", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := surface.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/api/v1/devices/phone-1/surface" {
+		t.Fatalf("surface path = %q", path)
+	}
+	if query != "state=1" {
+		t.Fatalf("surface query = %q, want state=1", query)
+	}
+	if !strings.Contains(out.String(), "executable_steps") {
+		t.Fatalf("surface output = %q, want the composed surface", out.String())
+	}
+}
+
+// TestDeviceApplicationsReadsTheInventory proves the applications verb reads the
+// installed-app inventory endpoint.
+func TestDeviceApplicationsReadsTheInventory(t *testing.T) {
+	var path string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_, _ = w.Write([]byte(`{"device_id":"phone-1","foreground_package":"com.example.app","apps":[{"package":"com.example.app"}]}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var applications cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "applications" {
+			applications = candidate
+		}
+	}
+	if applications.RunCtx == nil {
+		t.Fatal("device applications command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(applications.Args, []string{"phone-1", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := applications.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/api/v1/devices/phone-1/applications" {
+		t.Fatalf("applications path = %q", path)
+	}
+	if !strings.Contains(out.String(), "com.example.app") {
+		t.Fatalf("applications output = %q, want the inventory", out.String())
+	}
+}
+
+// TestDeviceAppDataVerbsForwardPackagePathAndBounds proves the Android app-data
+// verbs target the package-scoped endpoints with typed query parameters.
+func TestDeviceAppDataVerbsForwardPackagePathAndBounds(t *testing.T) {
+	var path, query string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, query = r.URL.Path, r.URL.RawQuery
+		_, _ = w.Write([]byte(`{"package":"com.example.app","entries":[]}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands := map[string]cliapp.Command{}
+	for _, candidate := range Group(core).Subcommands {
+		commands[candidate.Name] = candidate
+	}
+	for name, args := range map[string][]string{
+		"app-data":      {"phone-1", "--package", "com.example.app", "--path", "shared_prefs", "--limit", "7", "--json"},
+		"app-data-file": {"phone-1", "--package", "com.example.app", "--path", "files/a.json", "--max-bytes", "64", "--json"},
+	} {
+		command := commands[name]
+		if command.RunCtx == nil {
+			t.Fatalf("%s command missing", name)
+		}
+		var out bytes.Buffer
+		ctx, err := cliapp.NewTestRunContextFromArgs(command.Args, args, core, &out, &out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := command.RunCtx(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if name == "app-data" {
+			if path != "/api/v1/devices/phone-1/applications/com.example.app/data" || query != "limit=7&path=shared_prefs" {
+				t.Fatalf("app-data request = %s?%s", path, query)
+			}
+		} else if path != "/api/v1/devices/phone-1/applications/com.example.app/data/file" || query != "max_bytes=64&path=files%2Fa.json" {
+			t.Fatalf("app-data-file request = %s?%s", path, query)
+		}
+	}
+}
+
+// TestStrategyStorageCatalogReadsTheLiveReloadEndpoint proves the catalog verb
+// reaches the queryable storage catalog endpoint.
+func TestStrategyStorageCatalogReadsTheLiveReloadEndpoint(t *testing.T) {
+	var path string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_, _ = w.Write([]byte(`{"source":"embedded","generation":1,"catalog":{"version":1,"applications":[]}}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var command cliapp.Command
+	for _, candidate := range StrategyGroup(core).Subcommands {
+		if candidate.Name == "storage-catalog" {
+			command = candidate
+		}
+	}
+	if command.RunCtx == nil {
+		t.Fatal("strategy storage-catalog command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(command.Args, []string{"--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/api/v1/app-storage/catalog" {
+		t.Fatalf("storage-catalog path = %q", path)
+	}
+	if !strings.Contains(out.String(), "embedded") {
+		t.Fatalf("storage-catalog output = %q", out.String())
+	}
+}
+
+// TestDeviceAppDataQueryPostsBoundedSQLRequest proves the SQL query verb targets
+// the package-scoped query endpoint with a typed JSON body.
+func TestDeviceAppDataQueryPostsBoundedSQLRequest(t *testing.T) {
+	var method, path string
+	var body map[string]any
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path = r.Method, r.URL.Path
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"package":"com.example.app","columns":["name"],"rows":[["alpha"]]}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var command cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "app-data-query" {
+			command = candidate
+		}
+	}
+	if command.RunCtx == nil {
+		t.Fatal("device app-data-query command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(command.Args, []string{"phone-1", "--package", "com.example.app", "--path", "databases/app.db", "--query", "SELECT name FROM items", "--max-rows", "5", "--max-bytes", "1024", "--max-snapshot-bytes", "67108864", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if method != http.MethodPost || path != "/api/v1/devices/phone-1/applications/com.example.app/data/query" {
+		t.Fatalf("app-data-query request = %s %s", method, path)
+	}
+	if body["path"] != "databases/app.db" || body["query"] != "SELECT name FROM items" || body["max_rows"] != float64(5) || body["max_bytes"] != float64(1024) || body["max_snapshot_bytes"] != float64(67108864) {
+		t.Fatalf("app-data-query body = %#v", body)
+	}
+}
+
+// TestDeviceAppDataExportRequestsResumableChunk proves the export verb passes
+// path, offset and chunk bound on the package-scoped export endpoint.
+func TestDeviceAppDataExportRequestsResumableChunk(t *testing.T) {
+	var method, path, rawQuery string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path, rawQuery = r.Method, r.URL.Path, r.URL.RawQuery
+		_, _ = w.Write([]byte(`{"package":"com.example.app","offset":34359738368,"next_offset":34359740416,"eof":true,"sha256":"abc"}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var command cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "app-data-export" {
+			command = candidate
+		}
+	}
+	if command.RunCtx == nil {
+		t.Fatal("device app-data-export command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(command.Args, []string{"phone-1", "--package", "com.example.app", "--path", "files/large.bin", "--offset", "34359738368", "--max-bytes", "2048", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if method != http.MethodGet || path != "/api/v1/devices/phone-1/applications/com.example.app/data/export" {
+		t.Fatalf("app-data-export request = %s %s", method, path)
+	}
+	if !strings.Contains(rawQuery, "path=files%2Flarge.bin") || !strings.Contains(rawQuery, "offset=34359738368") || !strings.Contains(rawQuery, "max_bytes=2048") {
+		t.Fatalf("app-data-export query = %q", rawQuery)
+	}
+}
+
+// TestDeviceAppDataWritePostsConfirmedLeaseOwnedRequest proves the write verb
+// targets the package-scoped endpoint with confirmation, lease and bounds.
+func TestDeviceAppDataWritePostsConfirmedLeaseOwnedRequest(t *testing.T) {
+	var method, path string
+	var body map[string]any
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path = r.Method, r.URL.Path
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"command_id":"cmd","result":{"rows_affected":1,"verified":true}}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var command cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "app-data-write" {
+			command = candidate
+		}
+	}
+	if command.RunCtx == nil {
+		t.Fatal("device app-data-write command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(command.Args, []string{"phone-1", "--package", "com.example.app", "--path", "databases/app.db", "--statement", "DELETE FROM items WHERE id = 1", "--lease", "lease-token", "--actor", "operator", "--confirmed", "--expect-changes", "1", "--max-snapshot-bytes", "67108864", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if method != http.MethodPost || path != "/api/v1/devices/phone-1/applications/com.example.app/data/write" {
+		t.Fatalf("app-data-write request = %s %s", method, path)
+	}
+	if body["confirmed"] != true || body["lease_token"] != "lease-token" || body["actor"] != "operator" || body["expected_changes"] != float64(1) || body["max_snapshot_bytes"] != float64(67108864) || body["statement"] != "DELETE FROM items WHERE id = 1" {
+		t.Fatalf("app-data-write body = %#v", body)
+	}
+}
+
+func TestDeviceAppDataWriteRepeatedStatementBuildsAtomicMigration(t *testing.T) {
+	var body map[string]any
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"command_id":"cmd","result":{"rows_affected":1,"verified":true}}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var command cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "app-data-write" {
+			command = candidate
+		}
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(command.Args, []string{"phone-1", "--package", "com.example.app", "--path", "databases/app.db", "--statement", "CREATE TABLE audit (id INTEGER PRIMARY KEY)", "--statement", "INSERT INTO audit (id) VALUES (1)", "--lease", "lease-token", "--confirmed", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := body["statement"]; exists {
+		t.Fatalf("migration body included single statement: %#v", body)
+	}
+	statements, ok := body["statements"].([]any)
+	if !ok || len(statements) != 2 || statements[0] != "CREATE TABLE audit (id INTEGER PRIMARY KEY)" || statements[1] != "INSERT INTO audit (id) VALUES (1)" {
+		t.Fatalf("migration body = %#v", body)
+	}
+
+	badCtx, err := cliapp.NewTestRunContextFromArgs(command.Args, []string{"phone-1", "--package", "com.example.app", "--path", "databases/app.db", "--statement", "DELETE FROM a", "--statement", "DELETE FROM b", "--lease", "lease-token", "--confirmed", "--expect-changes", "1", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RunCtx(badCtx); err == nil || !strings.Contains(err.Error(), "--expect-changes applies only to a single --statement") {
+		t.Fatalf("migration expectation error = %v", err)
+	}
+}
+
+func TestDeviceAppDataWriteStreamPrintsProgressAndFailsOnErrorEvent(t *testing.T) {
+	var path string
+	var accept string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		accept = r.Header.Get("Accept")
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("data: {\"event\":\"progress\",\"stage\":\"snapshot\",\"bytes_done\":4096,\"bytes_total\":8192}\n\n"))
+		if strings.Contains(r.URL.Path, "/write/stream") {
+			_, _ = w.Write([]byte("data: {\"event\":\"result\",\"status\":200,\"response\":{\"result\":{\"rows_affected\":1}}}\n\n"))
+		}
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var command cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "app-data-write" {
+			command = candidate
+		}
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(command.Args, []string{"phone-1", "--package", "com.example.app", "--path", "databases/app.db", "--statement", "DELETE FROM items WHERE id = 1", "--lease", "lease-token", "--confirmed", "--stream", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/api/v1/devices/phone-1/applications/com.example.app/data/write/stream" || accept != "text/event-stream" {
+		t.Fatalf("stream request = %s accept=%q", path, accept)
+	}
+	if !strings.Contains(out.String(), `"event":"progress"`) || !strings.Contains(out.String(), `"event":"result"`) {
+		t.Fatalf("stream output = %q", out.String())
+	}
+
+	errorServer := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("data: {\"event\":\"error\",\"code\":\"app_data_snapshot_too_large\",\"message\":\"too large\"}\n\n"))
+	}))
+	errorCore, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: errorServer.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var errorCommand cliapp.Command
+	for _, candidate := range Group(errorCore).Subcommands {
+		if candidate.Name == "app-data-write" {
+			errorCommand = candidate
+		}
+	}
+	var errorOut bytes.Buffer
+	errorCtx, err := cliapp.NewTestRunContextFromArgs(errorCommand.Args, []string{"phone-1", "--package", "com.example.app", "--path", "databases/app.db", "--statement", "DELETE FROM items WHERE id = 1", "--lease", "lease-token", "--confirmed", "--stream"}, errorCore, &errorOut, &errorOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errorCommand.RunCtx(errorCtx); err == nil || !strings.Contains(err.Error(), "app_data_snapshot_too_large") {
+		t.Fatalf("stream error = %v", err)
+	}
+	if !strings.Contains(errorOut.String(), `"event":"error"`) {
+		t.Fatalf("stream error output = %q", errorOut.String())
+	}
+}
+
+// TestDevicePlanSendsGoalQuery proves the plan verb forwards the goal as a query
+// parameter to the planning endpoint.
+func TestDevicePlanSendsGoalQuery(t *testing.T) {
+	var path, goal string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, goal = r.URL.Path, r.URL.Query().Get("goal")
+		_, _ = w.Write([]byte(`{"deterministic":true,"route":{"step_kind":"launch"}}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plan cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "plan" {
+			plan = candidate
+		}
+	}
+	if plan.RunCtx == nil {
+		t.Fatal("device plan command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(plan.Args, []string{"phone-1", "--goal", "open package:com.x", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plan.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/api/v1/devices/phone-1/plan" {
+		t.Fatalf("plan path = %q", path)
+	}
+	if goal != "open package:com.x" {
+		t.Fatalf("plan goal = %q, want the forwarded goal", goal)
+	}
+	if !strings.Contains(out.String(), "launch") {
+		t.Fatalf("plan output = %q, want the route", out.String())
+	}
+}
+
+// TestDeviceRunPostsGoalAndExecutesRoute proves the run verb POSTs its goal and
+// dry-run intent to the run endpoint and reports a performed route.
+func TestDeviceRunPostsGoalAndExecutesRoute(t *testing.T) {
+	var method, path, raw string
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path = r.Method, r.URL.Path
+		body, _ := io.ReadAll(r.Body)
+		raw = string(body)
+		_, _ = w.Write([]byte(`{"executed":true,"plan":{"deterministic":true,"route":{"step_kind":"key"}},"run":{"disposition":"passed"}}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var run cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "run" {
+			run = candidate
+		}
+	}
+	if run.RunCtx == nil {
+		t.Fatal("device run command missing")
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(run.Args, []string{"phone-1", "--goal", "press down", "--dry-run", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run.RunCtx(ctx); err != nil {
+		t.Fatalf("run verb failed: %v", err)
+	}
+	if method != http.MethodPost {
+		t.Fatalf("run method = %q, want POST", method)
+	}
+	if path != "/api/v1/devices/phone-1/run" {
+		t.Fatalf("run path = %q", path)
+	}
+	var body map[string]any
+	if err := json.Unmarshal([]byte(raw), &body); err != nil {
+		t.Fatalf("run body is not JSON: %v (%q)", err, raw)
+	}
+	if body["goal"] != "press down" {
+		t.Fatalf("run body goal = %v, want the forwarded goal", body["goal"])
+	}
+	if body["dry_run"] != true {
+		t.Fatalf("run body dry_run = %v, want true", body["dry_run"])
+	}
+	if !strings.Contains(out.String(), "executed") {
+		t.Fatalf("run output = %q, want the result", out.String())
+	}
+}
+
+// TestDeviceRunFailsWhenNoRouteMatched proves a non-deterministic goal exits
+// non-zero so a caller learns the task did not run and must spend inference.
+func TestDeviceRunFailsWhenNoRouteMatched(t *testing.T) {
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"executed":false,"reason":"no deterministic route without semantics observation; bounded inference is required to satisfy this goal","plan":{"deterministic":false,"needs_observation":["semantics"]}}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var run cliapp.Command
+	for _, candidate := range Group(core).Subcommands {
+		if candidate.Name == "run" {
+			run = candidate
+		}
+	}
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(run.Args, []string{"phone-1", "--goal", "open Settings", "--json"}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run.RunCtx(ctx); err == nil {
+		t.Fatal("run verb must fail when no deterministic route matched")
+	} else if !strings.Contains(err.Error(), "not executed") {
+		t.Fatalf("run error = %v, want an explicit not-executed reason", err)
 	}
 }

@@ -13,6 +13,8 @@ async function handleCommand(command, lease) {
     return send({ type: 'scope_checked', request_id: command.request_id, url: tab.url });
   }
   if (command.type === 'extension_inventory') return reportExtensionInventory(command.request_id, lease);
+  if (command.type === 'observation_start') return startObservationStream(command, lease);
+  if (command.type === 'observation_stop') return stopObservationStream(command, lease);
   if (command.type === 'preview') return preview(command.request_id, lease);
   if (command.type === 'accessibility_tree') return observeControls(command.request_id, lease);
   if (command.type === 'observe') return observe(command.request_id, lease);

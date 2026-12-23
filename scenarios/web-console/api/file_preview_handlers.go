@@ -46,6 +46,18 @@ func (a *filePreviewAdapter) Resolve(ctx context.Context, in filePreviewH.Resolv
 		cwd = ""
 	}
 
+	// A shared Web Console preview link names an expiring session-bound
+	// resource. Never treat its opaque ID as a path or cross session ownership.
+	if strings.HasPrefix(in.Path, "/api/v1/sessions/") {
+		parts := strings.Split(strings.TrimSuffix(in.Path, "/"), "/")
+		if len(parts) == 8 && parts[5] == "file-previews" && (parts[7] == "blob" || parts[7] == "runtime") {
+			entry, err := a.srv.filePreviews.Lookup(in.SessionID, parts[6])
+			if err != nil || parts[4] != in.SessionID || entry.RootID != "" || a.srv.filePreviews.Fresh(entry) != nil {
+				return filePreviewH.ResolveResult{}, filePreviewH.ErrNotFound
+			}
+			in.Path = entry.ResolvedPath
+		}
+	}
 	resolved, err := a.srv.filePreviewResolver.ResolveDetailed(cwd, cwdErr, in.Path)
 	if err != nil {
 		return filePreviewH.ResolveResult{}, mapFilePreviewError(err)

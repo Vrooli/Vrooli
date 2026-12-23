@@ -53,9 +53,11 @@ export function HostChecks({
     <section data-testid={selectors.pages.onboardingReport}>
       {report.rungs.map((item) => {
         const entry = steps.get(item.id);
+        const spec = item.action_spec;
         const available = item.status === "available";
-        const optional = item.optional === "true";
-        const action = entry ? t(entry[1]) : item.next_action || item.prerequisite;
+        const optional = item.optional;
+        const title = entry ? t(entry[0]) : spec?.title || item.id;
+        const action = spec?.instructions || (entry ? t(entry[1]) : item.next_action || item.prerequisite);
         return (
           <div key={item.id} className="item row host-check">
             {available ? (
@@ -64,12 +66,14 @@ export function HostChecks({
               <CircleHelp color="var(--muted)" size={18} aria-hidden />
             )}
             <div className="grow">
-              <strong>{entry ? t(entry[0]) : item.id}</strong>
+              <strong>{title}</strong>
               <small>
                 <HostStatus value={item.status} />
                 {optional && " · " + t(checks.optional)}
               </small>
               {!available && action && <p>{action}</p>}
+              {!available && spec?.verification && <small>{spec.verification}</small>}
+              {!available && spec?.command && <code>{spec.command}</code>}
             </div>
           </div>
         );

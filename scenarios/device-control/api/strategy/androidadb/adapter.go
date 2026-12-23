@@ -29,6 +29,7 @@ type Adapter struct {
 	semanticChannel        *semanticChannelState
 	workspaceInputs        *workspaceInputRegistry
 	workspaceInput         *workspaceInputState
+	captureProfiles        *captureProfileMemory
 }
 
 // semanticChannelState belongs to one verified Android identity and is shared
@@ -106,12 +107,21 @@ func newAdapter(runner Runner, serial string) *Adapter {
 	if strings.TrimSpace(serial) != "" {
 		identity = "serial:" + strings.TrimSpace(serial)
 	}
-	return &Adapter{runner: runner, serial: serial, identitySerial: serial, transport: transportForSerial(serial), recordings: map[string]activeRecording{}, rendererTarget: discoverWebViewRenderer, signingInspector: androidartifact.AndroidSDKSigningInspector{ADBPath: "adb"}, probes: newProbeCache(), semanticChannels: channels, semanticChannel: channels.forIdentity(identity), workspaceInputs: inputs, workspaceInput: inputs.forIdentity(identity)}
+	return &Adapter{runner: runner, serial: serial, identitySerial: serial, transport: transportForSerial(serial), recordings: map[string]activeRecording{}, rendererTarget: discoverWebViewRenderer, signingInspector: androidartifact.AndroidSDKSigningInspector{ADBPath: "adb"}, probes: newProbeCache(), semanticChannels: channels, semanticChannel: channels.forIdentity(identity), workspaceInputs: inputs, workspaceInput: inputs.forIdentity(identity), captureProfiles: newCaptureProfileMemory()}
 }
 
 type Config struct {
 	Serial               string
 	RequireDefaultServer bool
+	// PrivateADBServer starts and uses an app-owned ADB daemon on loopback and
+	// a per-process port instead of the operator's ambient ADB server.
+	PrivateADBServer bool
+	// ADBServerPort optionally pins the private daemon port; empty chooses a
+	// free loopback port once for this adapter process.
+	ADBServerPort string
+	// ADBUserHome is the private ADB state directory (keys and device state).
+	// It is exported to adb as ANDROID_USER_HOME when set.
+	ADBUserHome string
 	// CompressedSemanticDump opts into UIAutomator's compressed hierarchy for
 	// measurement. It remains disabled by default because Android may omit
 	// non-important nodes that a semantic controller expects.
@@ -123,7 +133,14 @@ type Config struct {
 func New() *Adapter { return NewWithConfig(Config{}) }
 
 func NewWithConfig(config Config) *Adapter {
-	adapter := newAdapter(commandRunner{requireDefaultADBServer: config.RequireDefaultServer}, strings.TrimSpace(config.Serial))
+	runner := commandRunner{requireDefaultADBServer: config.RequireDefaultServer, adbUserHome: strings.TrimSpace(config.ADBUserHome)}
+	if config.PrivateADBServer && !config.RequireDefaultServer {
+		runner.privatePort = strings.TrimSpace(config.ADBServerPort)
+		if runner.privatePort == "" {
+			runner.privatePort = freeADBServerPort()
+		}
+	}
+	adapter := newAdapter(runner, strings.TrimSpace(config.Serial))
 	adapter.compressedSemanticDump = config.CompressedSemanticDump
 	return adapter
 }
@@ -181,10 +198,33 @@ func (a *Adapter) newScope() *Adapter {
 		signingInspector: a.signingInspector, probes: a.probes,
 		semanticChannels: a.semanticChannels, semanticChannel: a.semanticChannels.forIdentity(a.semanticIdentityKey()),
 		workspaceInputs: a.workspaceInputs, workspaceInput: a.workspaceInputs.forIdentity(a.semanticIdentityKey()),
+		captureProfiles: a.captureProfiles,
 	}
 }
 
 func (a *Adapter) ID() string { return "android-adb" }
+
+// Profile declares the Android phone/tablet topology: the android platform, the
+// android discovery scope, and the phone and tablet classes. A television
+// reached over ADB keeps its tv class from the target's model, not this adapter.
+func (a *Adapter) Profile() strategy.Profile {
+	return strategy.Profile{
+		Platform:        strategy.PlatformAndroid,
+		DeviceClasses:   []string{strategy.ClassPhone, strategy.ClassTablet, strategy.ClassTV},
+		DiscoveryScopes: []string{strategy.ScopeAndroid},
+		TransportKind:   strategy.TransportKindADB,
+		TransportRoles:  []string{strategy.TransportRoleDisplay, strategy.TransportRoleInput, strategy.TransportRoleState, strategy.TransportRoleLifecycle, strategy.TransportRoleRecording, strategy.TransportRoleController},
+		Components: []strategy.ComponentRequirement{
+			{Name: strategy.ComponentADB, Required: true, Reason: "every ADB command runs through the adb host tool"},
+			{Name: strategy.ComponentFFmpeg, Required: false, Reason: "needed for audio recording, muxing and video fallback transcode"},
+			{Name: strategy.ComponentFFprobe, Required: false, Reason: "needed to measure recorded media evidence"},
+		},
+		Guidance: []strategy.GuidanceRef{
+			{Title: "Connect and authorize an Android device", Path: "docs/guides/connecting-a-device.md", Kind: strategy.GuidanceGuide},
+			{Title: "Device Control CLI reference", Path: "docs/reference/cli-commands.md", Kind: strategy.GuidanceReference},
+		},
+	}
+}
 
 func (a *Adapter) adbSelector() string {
 	if a.endpoint != "" {

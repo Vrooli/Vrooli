@@ -7,6 +7,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// workspaceDisplayTransaction builds the marker-delimited output the combined
+// display probe transaction emits for the scripted runner.
+func workspaceDisplayTransaction(tv bool, policy, window, power, engine string) []byte {
+	values := map[string]string{"policy": policy, "window": window, "power": power, "engine": engine}
+	var out strings.Builder
+	for _, probe := range workspaceDisplayProbes(tv) {
+		out.WriteString(probe.marker)
+		out.WriteString("\n")
+		if value := values[probe.name]; value != "" {
+			out.WriteString(value)
+			if !strings.HasSuffix(value, "\n") {
+				out.WriteString("\n")
+			}
+		}
+	}
+	return []byte(out.String())
+}
+
+func workspaceDisplayCommand(serial string, tv bool) string {
+	return "adb -s " + serial + " shell " + workspaceDisplayScript(tv)
+}
+
 func TestWorkspaceDisplayUsesDefaultWindowAndRefusesUnreadyScreens(t *testing.T) {
 	const power = `mWakefulness=Awake
 mWakefulnessChanging=false
@@ -23,15 +45,15 @@ Display Power: state=ON`
     mRotation=1
     mCurrentRotation=ROTATION_90
 `
+	key := workspaceDisplayCommand("serial", false)
 	runner := &scriptedRunner{responses: map[string][]byte{
-		"adb -s serial shell " + workspacePowerProbe:  []byte(power),
-		"adb -s serial shell " + workspacePolicyProbe: []byte(policy),
-		"adb -s serial shell " + workspaceWindowProbe: []byte(windows),
+		key: workspaceDisplayTransaction(false, policy, windows, power, ""),
 	}}
 	adapter := NewWithRunner(runner, "serial")
 	display, err := adapter.ReadWorkspaceDisplay(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, WorkspaceDisplay{Width: 2270, Height: 1080, Rotation: "1"}, display)
+	require.Len(t, runner.calls, 1, "all text display probes share one bounded ADB shell transaction")
 
 	for name, change := range map[string][2]string{
 		"dozing while power is on": {"mWakefulness=Awake", "mWakefulness=Dozing"},
@@ -50,10 +72,45 @@ Display Power: state=ON`
 
 	// Even if the display geometry is missing, explicit keyguard evidence
 	// must keep the compatibility path from approaching a locked screen.
-	runner.responses["adb -s serial shell "+workspacePolicyProbe] = []byte(strings.Replace(policy, "showing=false", "showing=true", 1))
-	runner.responses["adb -s serial shell "+workspaceWindowProbe] = nil
+	runner.responses[key] = workspaceDisplayTransaction(false, strings.Replace(policy, "showing=false", "showing=true", 1), "", power, "")
 	_, err = adapter.ReadWorkspaceDisplay(t.Context())
 	require.ErrorIs(t, err, ErrWorkspaceDisplayUnready)
+}
+
+func TestWorkspaceDisplayProbeTransactionFailsClosedOnMissingSections(t *testing.T) {
+	phone := workspaceDisplayScript(false)
+	require.Contains(t, phone, workspaceDisplayMarkerPolicy)
+	require.Contains(t, phone, workspaceDisplayMarkerWindow)
+	require.Contains(t, phone, workspaceDisplayMarkerPower)
+	require.Contains(t, phone, workspacePolicyProbe)
+	require.Contains(t, phone, workspaceWindowProbe)
+	require.Contains(t, phone, workspacePowerProbe)
+	require.NotContains(t, phone, workspaceDisplayMarkerEngine)
+	require.True(t, strings.HasSuffix(phone, "true"))
+	tv := workspaceDisplayScript(true)
+	require.Contains(t, tv, workspaceDisplayMarkerEngine)
+	require.Contains(t, tv, workspaceTVDisplayPowerProbe)
+	require.NotContains(t, tv, workspaceDisplayMarkerPower)
+	require.True(t, strings.HasSuffix(tv, "true"))
+
+	// CRLF from a PTY and noise before the first marker must not leak into a
+	// section; a missing section stays absent rather than reusing prior bytes.
+	output := "adbd banner\r\n" + workspaceDisplayMarkerPolicy + "\r\nshowing=false\r\n" +
+		workspaceDisplayMarkerWindow + "\r\ncur=320x640\r\n" +
+		workspaceDisplayMarkerEngine + "\r\nmScreenState=ON\r\n"
+	parsed := parseWorkspaceDisplayProbes(output, true)
+	require.Equal(t, "showing=false\n", parsed["policy"])
+	require.Equal(t, "cur=320x640\n", parsed["window"])
+	require.Equal(t, "mScreenState=ON\n", parsed["engine"])
+	require.Empty(t, parsed["power"])
+
+	// The same output parsed as a phone transaction has no engine marker, so
+	// the trailing bytes belong to the phone's power section; callers only
+	// parse output produced by the same tv flag, and an unrecognized marker
+	// cannot silently populate a TV-only section.
+	withoutPower := workspaceDisplayMarkerPolicy + "\nshowing=false\n" + workspaceDisplayMarkerWindow + "\ncur=320x640\n"
+	malformed := parseWorkspaceDisplayProbes(withoutPower, false)
+	require.Empty(t, malformed["power"])
 }
 
 func TestWorkspaceDisplayAllowsInteractiveAndroidTVAmbientMode(t *testing.T) {

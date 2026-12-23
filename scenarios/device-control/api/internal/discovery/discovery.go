@@ -11,6 +11,7 @@ import (
 type (
 	Options         = mdns.Options
 	ServiceInstance = mdns.ServiceInstance
+	Diagnostic      = mdns.Diagnostic
 )
 
 var (
@@ -21,3 +22,7 @@ var (
 func Browse(ctx context.Context, services []string, options Options) ([]ServiceInstance, error) {
 	return mdns.Browse(ctx, services, options)
 }
+
+// Diagnose classifies a discovery error into an actionable platform-specific
+// reason and next action for CLI, API and onboarding callers.
+func Diagnose(err error) Diagnostic { return mdns.Diagnose(err) }

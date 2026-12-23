@@ -59,6 +59,19 @@ func runAVDSession(ctx context.Context, args []string, in io.Reader, out io.Writ
 	return layout.avdSession(ctx, plan.SystemImage, in, out, startGuestADB, drain)
 }
 
+// guestRuntimeUnavailable reports whether this host's guest substrate has an
+// implemented isolated runtime. Linux KVM, Windows WHPX and macOS HVF all use
+// the same Android emulator session path now; only an unknown substrate lacks
+// a runtime.
+func guestRuntimeUnavailable() string {
+	switch substrate.GuestKind() {
+	case substrate.LinuxKVM, substrate.WindowsWHPX, substrate.MacOSHVF:
+		return ""
+	default:
+		return "android_guest_runtime_unimplemented"
+	}
+}
+
 // guestSubstrateUnavailable reports why this host cannot host an isolated
 // guest, or "" when the substrate prerequisite is met. The platform set and the
 // host mapping come from the shared substrate model, so this resource never
@@ -159,7 +172,7 @@ func (layout sdkLayout) avdSession(ctx context.Context, image string, in io.Read
 	}
 	defer server.stop()
 	layout.SessionPort = server.port
-	ready, process, err := layout.launchAVD(boot, runtimeDir, profile, server.port)
+	ready, process, err := layout.launchAVD(boot, runtimeDir, profile, server.port, true)
 	finish()
 	if err != nil {
 		return err
@@ -203,12 +216,18 @@ func startGuestADB(ctx context.Context, layout sdkLayout) (*guestADB, error) {
 	address := "127.0.0.1:" + port
 	cmd := exec.Command(filepath.Join(layout.PlatformTools, executable("adb")), "-L", "tcp:"+port, "--one-device", "no-usb-"+filepath.Base(layout.AVDHome), "server", "nodaemon")
 	cmd.Env = sdkEnvironment(layout)
+	cmd.SysProcAttr = androidSDKDetachedProcessAttrs()
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
 	exited := make(chan struct{})
 	go func() { _ = cmd.Wait(); close(exited) }()
-	process := avdProcess{process: cmd.Process, exited: exited}
+	process, err := newAVDProcess(cmd.Process, exited, true)
+	if err != nil {
+		_ = cmd.Process.Kill()
+		<-exited
+		return nil, err
+	}
 	deadline, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	tick := time.NewTicker(60 * time.Millisecond)
@@ -223,7 +242,7 @@ func startGuestADB(ctx context.Context, layout sdkLayout) (*guestADB, error) {
 		case <-tick.C:
 			if c, err := net.DialTimeout("tcp4", address, time.Second); err == nil {
 				_ = c.Close()
-				return &guestADB{port: port, stop: process.stop, exited: exited}, nil
+				return &guestADB{port: port, stop: func() { process.stop() }, exited: exited}, nil
 			}
 		}
 	}

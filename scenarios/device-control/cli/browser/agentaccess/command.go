@@ -113,6 +113,7 @@ func Register(ctx *appctx.Context, manifest *cliapp.Manifest) (cliapp.Subcommand
 		},
 		"BrowserSessionService.OpenSession":    func(rc cliapp.RunContext) error { return open(ctx, rc) },
 		"BrowserSessionService.Observe":        existing(ctx, observe),
+		"events":                               existing(ctx, events),
 		"BrowserSessionService.Act":            existing(ctx, act),
 		"BrowserSessionService.AttachSession":  existing(ctx, attach),
 		"BrowserSessionService.DraftTrace":     existing(ctx, draftTrace),

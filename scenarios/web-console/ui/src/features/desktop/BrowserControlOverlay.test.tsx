@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
+import { renderWithProviders as render } from "../../test-utils";
 import { expect, it, vi } from "vitest";
 import { setLocale } from "../../i18n";
 import { BrowserControlOverlay } from "./BrowserControlOverlay";

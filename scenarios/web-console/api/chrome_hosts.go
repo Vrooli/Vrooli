@@ -19,11 +19,16 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/identity"
 	browserextension "github.com/vrooli/vrooli/packages/browserextension-go"
 	"web-console/internal/dbx"
 )
 
 const chromeHostsPath = "/api/v1/browser/hosts"
+
+// chromePresenceGrace keeps a registered host "online" between polls: the MV3
+// service worker suspends and its alarm wakes it roughly once a minute.
+const chromePresenceGrace = 90 * time.Second
 const chromeExtensionOrigin = "chrome-extension://" + browserextension.DeviceControlExtensionID
 
 // Only the extension's receipt digest survives restart. A registration routes
@@ -37,9 +42,26 @@ CREATE INDEX IF NOT EXISTS chrome_hosts_owner ON chrome_hosts(owner_key);`
 
 type chromeRequest struct {
 	panePairResponse
-	RequestID   string `json:"request_id"`
-	Destination string `json:"destination"`
-	Pending     bool   `json:"pending,omitempty"`
+	RequestID    string `json:"request_id"`
+	Destination  string `json:"destination"`
+	TabID        int    `json:"tab_id,omitempty"`
+	Pending      bool   `json:"pending,omitempty"`
+	StudioID     string `json:"studio_id,omitempty"`
+	StudioOrigin string `json:"studio_origin,omitempty"`
+	StudioCode   string `json:"studio_code,omitempty"`
+}
+type chromeTabEntry struct {
+	ID      int    `json:"id"`
+	Title   string `json:"title"`
+	URL     string `json:"url"`
+	Active  bool   `json:"active"`
+	FavIcon string `json:"fav_icon,omitempty"`
+}
+type chromeTabList struct {
+	owner   string
+	host    string
+	expires time.Time
+	tabs    []chromeTabEntry
 }
 type chromeHostExtension struct {
 	Version      string   `json:"version,omitempty"`
@@ -150,10 +172,15 @@ type chromeHosts struct {
 	access         map[string]chromeAccess
 	returns        map[string]chromeReturn
 	pending        map[string]chromePending
+	tabLists       map[string]chromeTabList
+	lastSeen       map[string]time.Time
+	agentTabsSeen  map[string]bool
+	queued         map[string]chromeRequest
 	hub            *ConversationHub
 	hosts          map[string]chromeHostExtension
 	reloads        map[string]*chromeReloadCommand
 	reloadTimeout  time.Duration
+	sharing        *chromeSharing
 }
 
 func newChromeHosts(db dbx.Handle) *chromeHosts {
@@ -162,7 +189,12 @@ func newChromeHosts(db dbx.Handle) *chromeHosts {
 		listeners: make(map[string]chan chromeRequest), agentListeners: make(map[string]chan chromeRequest),
 		ready: make(map[string]string), launching: make(map[string]bool), access: make(map[string]chromeAccess), returns: make(map[string]chromeReturn),
 		pending: make(map[string]chromePending), hosts: make(map[string]chromeHostExtension), reloads: make(map[string]*chromeReloadCommand),
+		tabLists:      make(map[string]chromeTabList),
+		lastSeen:      make(map[string]time.Time),
+		agentTabsSeen: make(map[string]bool),
+		queued:        make(map[string]chromeRequest),
 		reloadTimeout: defaultChromeReloadTimeout,
+		sharing:       newChromeSharing(),
 	}
 }
 func chromeDigest(value string) string {
@@ -170,9 +202,13 @@ func chromeDigest(value string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// Chrome host control is not human-gated: the owner's verified agents may
+// register, reload and drive the browser for that owner, just as the owner can.
+// Same-origin and the web-console capability checks still apply, and an
+// unverified caller is rejected.
 func chromeOwner(r *http.Request) string {
-	p, err := authn.RequireIndependentHuman(r.Context())
-	if err != nil || !validPaneHuman(p) || p.OwnerSubject() == "" || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+	p, ok := identity.PrincipalFromContext(r.Context())
+	if !ok || !validChromeOwner(p) || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
 		return ""
 	}
 	capability := "web-console:read"
@@ -186,6 +222,16 @@ func chromeOwner(r *http.Request) string {
 		return ""
 	}
 	return chromeDigest(p.OwnerSubject())
+}
+
+func validChromeOwner(p identity.Principal) bool {
+	if !p.Verified || p.OwnerSubject() == "" {
+		return false
+	}
+	if p.Kind == identity.ActorAgent {
+		return true
+	}
+	return validPaneHuman(p)
 }
 
 // The extension checks a pinned loopback origin with an opaque routing
@@ -244,13 +290,22 @@ func (h *chromeHosts) mount(router *mux.Router, resolver *webConsoleBrowserPaneR
 	router.HandleFunc(chromeHostsPath+"/return", h.collectReturn(resolver)).Methods(http.MethodPost)
 	router.HandleFunc(chromeHostsPath+"/access", h.conversationAccess(resolver)).Methods(http.MethodPost)
 	router.HandleFunc(chromeHostsPath+"/pending", h.console(resolver)).Methods(http.MethodGet)
-	for _, path := range []string{"/register", "/poll", "/unregister", "/ready", "/pending", "/ack"} {
+	router.HandleFunc(chromeHostsPath+"/tabs", h.console(resolver)).Methods(http.MethodGet)
+	for _, path := range []string{"/register", "/poll", "/unregister", "/ready", "/pending", "/ack", "/tabs"} {
 		router.HandleFunc(chromeHostsPath+path, h.extension).Methods(http.MethodPost)
 	}
 }
 
 func decodeChromeBody(w http.ResponseWriter, r *http.Request, v any) bool {
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	return decodeChromeBodyLimit(w, r, v, 4096)
+}
+
+// Host tab reports carry a per-tab favicon, so they need a larger body budget
+// than the small console/extension control messages.
+const chromeTabsBodyLimit = 512 << 10
+
+func decodeChromeBodyLimit(w http.ResponseWriter, r *http.Request, v any, max int64) bool {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, max))
 	d.DisallowUnknownFields()
 	if d.Decode(v) != nil || d.Decode(new(any)) != io.EOF {
 		w.WriteHeader(http.StatusBadRequest)
@@ -272,6 +327,10 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 				h.pendingStatus(w, r, owner)
 				return
 			}
+			if r.URL.Path == chromeHostsPath+"/tabs" {
+				h.tabListStatus(w, r, owner)
+				return
+			}
 			h.list(w, r, owner)
 			return
 		}
@@ -290,6 +349,7 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 			Host        string `json:"host_id"`
 			Session     string `json:"web_console_session_id"`
 			Destination string `json:"destination"`
+			TabID       int    `json:"tab_id"`
 		}
 		if !decodeChromeBody(w, r, &body) {
 			return
@@ -342,8 +402,34 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 			h.waitForReload(w, r, requestID, command)
 			return
 		}
-		if strings.TrimSpace(body.Session) == "" || (body.Destination != "new-tab" && body.Destination != "existing" && body.Destination != "google-cloud" && body.Destination != "agent-tab") {
+		if strings.TrimSpace(body.Session) == "" || (body.Destination != "new-tab" && body.Destination != "existing" && body.Destination != "google-cloud" && body.Destination != "agent-tab" && body.Destination != "share-tab") {
 			w.WriteHeader(400)
+			return
+		}
+		if body.Destination == "share-tab" || body.Destination == "existing" {
+			// An existing-tab request only needs the host to enumerate its open
+			// tabs; a later share-tab carries the owner's exact choice. Neither
+			// needs pairing material, so a remote owner is never stranded.
+			if body.Destination == "share-tab" && body.TabID <= 0 {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			expiry := time.Now().Add(15 * time.Minute)
+			request := chromeRequest{Destination: body.Destination, RequestID: body.Session, TabID: body.TabID,
+				panePairResponse: panePairResponse{ExpiresAt: expiry}}
+			response := map[string]any{"expires_at": expiry}
+			// The owner watches their own tab at once: mint the one-time studio
+			// share and hand the extension the exact code and origin to pair it.
+			// No agent run and no second permission are involved. When the mint
+			// is unavailable the existing agent-ready request is unchanged.
+			if body.Destination == "share-tab" {
+				if invite, ok := h.sharing.invite(r.Context(), owner); ok {
+					request.StudioID, request.StudioOrigin, request.StudioCode = invite.ID, invite.Origin, invite.Code
+					response["studio_target_id"] = invite.ID
+				}
+			}
+			h.queueOrDeliver(id, request)
+			writeNoStoreJSON(w, http.StatusOK, response)
 			return
 		}
 		h.mu.Lock()
@@ -499,8 +585,10 @@ func (h *chromeHosts) list(w http.ResponseWriter, r *http.Request, owner string)
 			return
 		}
 		h.mu.Lock()
-		online := h.listeners[id] != nil
-		agentTabs := h.agentListeners[id] != nil
+		// A host is online if it is long-polling now or was seen within the grace
+		// window. Presence must not flap while the MV3 worker rests between polls.
+		online := h.listeners[id] != nil || time.Since(h.lastSeen[id]) < chromePresenceGrace
+		agentTabs := h.agentListeners[id] != nil || h.agentTabsSeen[id]
 		meta, hasMeta := h.hosts[id]
 		h.mu.Unlock()
 		entry := map[string]any{"id": id, "label": "Chrome · " + hostname, "online": online, "agent_tabs": agentTabs}
@@ -539,6 +627,44 @@ func (h *chromeHosts) pendingStatus(w http.ResponseWriter, r *http.Request, owne
 	writeNoStoreJSON(w, http.StatusOK, map[string]any{"pending": true, "expires_at": entry.expires})
 }
 
+// tabListStatus returns the owner's most recent existing-tab snapshot for a
+// session so Web Console can show the real tabs without the extension popup.
+func (h *chromeHosts) tabListStatus(w http.ResponseWriter, r *http.Request, owner string) {
+	session := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	if !validBrowserSessionSelector(session) {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	h.mu.Lock()
+	entry, ok := h.tabLists[session]
+	if ok && (entry.owner != owner || !entry.expires.After(time.Now())) {
+		delete(h.tabLists, session)
+		ok = false
+	}
+	h.mu.Unlock()
+	if !ok {
+		writeNoStoreJSON(w, http.StatusOK, map[string]any{"tabs": []chromeTabEntry{}})
+		return
+	}
+	writeNoStoreJSON(w, http.StatusOK, map[string]any{"tabs": entry.tabs})
+}
+
+// queueOrDeliver hands a request to the host's live long poll, or stores the
+// latest request for the host's next poll. A host between polls (MV3 worker
+// asleep, or just after a server restart) must not fail an owner request.
+func (h *chromeHosts) queueOrDeliver(id string, request chromeRequest) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if ch := h.listeners[id]; ch != nil {
+		select {
+		case ch <- request:
+			return
+		default:
+		}
+	}
+	h.queued[id] = request
+}
+
 func (h *chromeHosts) remove(w http.ResponseWriter, r *http.Request, id string) {
 	var removed []string
 	h.mu.Lock()
@@ -559,6 +685,13 @@ func (h *chromeHosts) remove(w http.ResponseWriter, r *http.Request, id string) 
 			delete(h.pending, session)
 		}
 	}
+	for session, entry := range h.tabLists {
+		if entry.host == id {
+			delete(h.tabLists, session)
+		}
+	}
+	delete(h.lastSeen, id)
+	delete(h.agentTabsSeen, id)
 	delete(h.agentListeners, id)
 	delete(h.hosts, id)
 	for requestID, command := range h.reloads {
@@ -629,18 +762,19 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Token            string   `json:"token"`
-		AgentTabs        bool     `json:"agent_tabs"`
-		SessionID        string   `json:"session_id"`
-		RequestID        string   `json:"request_id"`
-		ExtensionVersion string   `json:"extension_version"`
-		ProtocolVersions []string `json:"protocol_versions"`
-		Capabilities     []string `json:"capabilities"`
-		Outcome          string   `json:"outcome"`
-		Reason           string   `json:"reason"`
-		ReloadRequestID  string   `json:"reload_request_id"`
+		Token            string           `json:"token"`
+		AgentTabs        bool             `json:"agent_tabs"`
+		SessionID        string           `json:"session_id"`
+		RequestID        string           `json:"request_id"`
+		ExtensionVersion string           `json:"extension_version"`
+		ProtocolVersions []string         `json:"protocol_versions"`
+		Capabilities     []string         `json:"capabilities"`
+		Outcome          string           `json:"outcome"`
+		Reason           string           `json:"reason"`
+		ReloadRequestID  string           `json:"reload_request_id"`
+		Tabs             []chromeTabEntry `json:"tabs"`
 	}
-	if !decodeChromeBody(w, r, &body) {
+	if !decodeChromeBodyLimit(w, r, &body, chromeTabsBodyLimit) {
 		return
 	}
 	if len(body.Token) != 64 {
@@ -675,6 +809,10 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 	}
 	if meta.reported() {
 		h.hosts[id] = meta
+	}
+	if r.URL.Path == chromeHostsPath+"/poll" || r.URL.Path == chromeHostsPath+"/register" {
+		h.lastSeen[id] = time.Now()
+		h.agentTabsSeen[id] = body.AgentTabs
 	}
 	if r.URL.Path == chromeHostsPath+"/ack" {
 		if body.RequestID == "" || len(body.RequestID) > 128 || len(body.Reason) > 64 ||
@@ -731,6 +869,27 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if r.URL.Path == chromeHostsPath+"/tabs" {
+		if !validBrowserSessionSelector(body.RequestID) || len(body.Tabs) > 200 {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var owner string
+		if err := h.db.QueryRowContext(r.Context(), "SELECT owner_key FROM chrome_hosts WHERE id=?", id).Scan(&owner); err != nil {
+			h.mu.Unlock()
+			if errors.Is(err, sql.ErrNoRows) {
+				w.WriteHeader(403)
+			} else {
+				w.WriteHeader(503)
+			}
+			return
+		}
+		h.tabLists[body.RequestID] = chromeTabList{owner: owner, host: id, expires: time.Now().Add(15 * time.Minute), tabs: body.Tabs}
+		h.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if r.URL.Path == chromeHostsPath+"/ready" {
 		defer h.mu.Unlock()
 		if body.SessionID == "" || len(body.SessionID) > 128 {
@@ -760,6 +919,12 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		// the extension clears it and opens a fresh long poll.
 		h.mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if queued, ok := h.queued[id]; ok {
+		delete(h.queued, id)
+		h.mu.Unlock()
+		writeNoStoreJSON(w, http.StatusOK, queued)
 		return
 	}
 	if h.listeners[id] != nil {

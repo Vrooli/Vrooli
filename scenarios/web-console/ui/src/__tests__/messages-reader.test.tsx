@@ -105,6 +105,24 @@ describe("messages reader", () => {
     expect(useConversationStore.getState().echoes["sess-1"]?.[0]?.state).toBe("submitted");
   });
 
+  it("scopes Ctrl+A to the reply body instead of the whole console", () => {
+    render(<MessagesPane {...props} />);
+    fireEvent.click(screen.getByTestId("msg-open-reader-long"));
+    const body = screen.getByTestId("messages-reader-body");
+    const range = document.createRange();
+    range.setStart(body.firstChild ?? body, 0);
+    range.collapse(true);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+
+    const handled = !fireEvent.keyDown(window, { key: "a", ctrlKey: true });
+    expect(handled).toBe(true);
+    expect(window.getSelection()?.toString()).toContain("Findings");
+    // The header's find field is not part of the selection.
+    expect(window.getSelection()?.toString()).not.toContain(strings.reader.find);
+  });
+
   it("distinguishes captured handoffs from voice-only transcripts and preserves the receipt in the reader", () => {
     seed([
       { ...event("voice", 1, "The quick brown fox"), role: "user", source: "codex_voice" },

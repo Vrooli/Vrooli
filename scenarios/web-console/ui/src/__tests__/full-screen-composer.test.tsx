@@ -35,7 +35,12 @@ function Harness({ onInput = () => ({ status: "sent", offset: 1 }), subscribe, i
   const settlement = makeSettlement();
   const awaitOffset = (offset: number, cb: InputSettlementCallback) => {
     const source = subscribe ?? settlement.subscribe;
-    return source((ackSeq, ok) => { if (ackSeq === offset) cb(ok); });
+    const unsubscribe = source((ackSeq, ok) => {
+      if (ackSeq !== offset) return;
+      unsubscribe();
+      cb(ok);
+    });
+    return unsubscribe;
   };
   return (
     <>
@@ -152,5 +157,31 @@ describe("FullScreenComposer", () => {
     fireEvent.click(screen.getByTestId("composer-send"));
     expect(onInput).not.toHaveBeenCalled();
     expect(screen.getByTestId("full-screen-composer")).toBeTruthy();
+  });
+
+  it("waits for text acknowledgement before sending Enter and makes the text reusable", async () => {
+    const settlement = makeSettlement();
+    const onInput = vi.fn(() => ({ status: "sent" as const, offset: 1 }));
+    render(<Harness subscribe={settlement.subscribe} onInput={onInput} />);
+    fireEvent.change(screen.getByTestId("composer-input"), { target: { value: "show changes" } });
+    fireEvent.click(screen.getByTestId("composer-send-and-enter"));
+    expect(onInput).toHaveBeenCalledTimes(1);
+    expect(onInput).toHaveBeenCalledWith("show changes", "bulk_text");
+    act(() => settlement.fire(true));
+    expect(onInput).toHaveBeenLastCalledWith("\r", "typing");
+
+    fireEvent.click(screen.getByTestId("ext-open"));
+    fireEvent.click(await screen.findByTestId("composer-open-history"));
+    fireEvent.click(screen.getByTestId("sent-history-insert"));
+    expect(screen.getByTestId("composer-input")).toHaveValue("show changes");
+    expect(screen.queryByTestId("sent-history-sheet")).toBeNull();
+    expect(onInput).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByTestId("composer-open-history"));
+    fireEvent.click(screen.getByTestId("sent-history-resend"));
+    act(() => settlement.fire(true));
+    expect(onInput).toHaveBeenCalledTimes(3);
+    expect(onInput).toHaveBeenLastCalledWith("show changes", "bulk_text");
+    expect(screen.getByTestId("composer-input")).toHaveValue("show changes");
   });
 });

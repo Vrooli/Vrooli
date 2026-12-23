@@ -88,15 +88,20 @@ func TestCastFramesUseBigEndianLengthAndHandlePartialReads(t *testing.T) {
 func TestCastObserveRefreshesHeartbeatOnPeerPong(t *testing.T) {
 	server, client := net.Pipe()
 	defer server.Close()
+	// The peer answers every PING with PONG. Keep a wide margin between the
+	// pong cadence and the heartbeat timeout so a loaded parallel test process
+	// cannot turn scheduler jitter into a false heartbeat timeout, while the
+	// timeout still fires well before the caller's deadline if PONG handling
+	// stops refreshing it.
 	observer := &wireClient{
 		endpoint:          "fixture",
 		dialer:            func(context.Context) (net.Conn, error) { return client, nil },
-		heartbeatInterval: 10 * time.Millisecond,
-		heartbeatTimeout:  50 * time.Millisecond,
+		heartbeatInterval: 15 * time.Millisecond,
+		heartbeatTimeout:  400 * time.Millisecond,
 	}
 
 	serverDone := make(chan error, 1)
-	pongs := make(chan struct{}, 32)
+	pongs := make(chan struct{}, 256)
 	go func() {
 		defer server.Close()
 		if _, err := readCast(server); err != nil { // CONNECT
@@ -132,11 +137,11 @@ func TestCastObserveRefreshesHeartbeatOnPeerPong(t *testing.T) {
 		}
 	}()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
 	defer cancel()
 	err := observer.Observe(ctx, func(strategy.StateChangeEvent) {})
 	require.Error(t, err)
-	require.Greater(t, len(pongs), 0, "observer should send heartbeat pings")
+	require.GreaterOrEqual(t, len(pongs), 2, "observer should send heartbeat pings and receive pongs")
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	select {
 	case serverErr := <-serverDone:

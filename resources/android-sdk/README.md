@@ -21,7 +21,8 @@ healthy. The wrapper selects the governed JDK automatically. The default API lev
 (`ANDROID_API_LEVEL` may select a newer level but cannot select an older one).
 AVD create, list, start, stop, and delete are explicit lifecycle actions.
 `resource-android-sdk avd-list --json` lists the configured AVDs available on a
-Linux KVM host. To start a profile, run
+host with a hardware virtualisation substrate (Linux KVM, Windows WHPX or macOS
+HVF). To start a profile, run
 `AVD_NAME=<profile> resource-android-sdk avd-start --json`. The resource launches
 the selected profile without snapshots, or reuses the same running profile,
 and returns its profile and ADB serial after verifying its identity and
@@ -39,17 +40,27 @@ and reserve an even port pair with `ANDROID_EMULATOR_CONSOLE_PORT`.
 ### Temporary Android guests
 
 `resource-android-sdk avd-session --check --json` reports local readiness
-for Device Control. It checks KVM, SDK tools and the installed image without
-starting ADB, creating profiles or enumerating the user's devices.
+for Device Control. It checks the host's guest substrate (Linux KVM, Windows
+WHPX or macOS HVF through the shared substrate probe), SDK tools and the
+installed image without starting ADB, creating profiles or enumerating the
+user's devices. `kvm-check` reports the same substrate readiness and keeps its
+command name for compatibility.
 
 Device Control calls `resource-android-sdk avd-session --json` with an open
 stdin pipe. The command uses the already installed image and a new empty
 profile. It starts a private loopback ADB server with a USB selector that
 matches no real device and launches the emulator outside the ordinary ADB
-discovery range. The first line on stdout identifies the booted profile,
-serial, private server port and temporary home for the calling provider.
-Keep these coordinates internal to the provider.
+discovery range. The launch plan is derived from the host's guest substrate
+(KVM/WHPX/HVF) and machine profile. The first line on stdout identifies the
+booted profile, serial, private server port and temporary home for the calling
+provider. Keep these coordinates internal to the provider.
 
+The isolated guest owns its process tree: Linux uses a subreaper and process
+group, macOS uses the detached session process group, and Windows assigns the
+emulator to a kill-on-close job object. Isolated Windows environments redirect
+HOME, USERPROFILE, TEMP/TMP, LOCALAPPDATA/APPDATA and Android homes into the
+private guest home while retaining only system variables such as SystemRoot.
+AVD lifecycle file locks use Unix flock or Windows LockFileEx.
 Closing the pipe ends this guest and its private ADB server and removes the
 temporary directory. Existing profiles and the operator's ADB server remain
 independent. The command takes no profile or device selector. It never

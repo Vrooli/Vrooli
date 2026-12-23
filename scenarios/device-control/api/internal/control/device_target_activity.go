@@ -21,11 +21,11 @@ func (s *Service) SubscribeDeviceTargetActivity(ctx context.Context, id, owner s
 	if owner == "" || binding.Owner != owner || check == nil {
 		return nil, ErrDeviceTargetLease
 	}
-	record, err := s.deviceTarget(id)
+	record, err := s.workspaceTarget(id)
 	if err != nil {
 		return nil, err
 	}
-	view := s.deviceTargetView(ctx, record, owner)
+	view := s.workspaceTargetView(ctx, record, owner)
 	if !view.CanObserve || !view.CanControl || view.ControlID != session.ID {
 		return nil, ErrDeviceTargetUnavailable
 	}

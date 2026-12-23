@@ -7,8 +7,6 @@ import (
 	"sync"
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/googlecast"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
@@ -23,52 +21,49 @@ func (s *Service) DeviceTargetSnapshot(ctx context.Context, owner string) ([]Dev
 type inventoryScan struct {
 	scope       string
 	retained    bool
-	cast        *googlecast.Device
+	cast        *strategy.DiscoveredTarget
 	id          string // only the selected, server-observed service or retained device
 	adbEndpoint string // only a verified boot receipt or an enrolled endpoint
 	adbSerial   string // enrolled identity, independent of the address
 }
 
-func (p inventoryScan) includes(id string) bool {
-	switch p.scope {
-	case "all":
+// includes reports whether an adapter id belongs to this scan's scope. Scope
+// membership is the adapter's declared Profile, so a new adapter joins a scope
+// by declaring it rather than by editing this function.
+func (p inventoryScan) includes(all *registry.Registry, id string) bool {
+	if p.scope == strategy.ScopeAll {
 		return true
-	case "android":
-		return id == "android-adb"
-	case "google-tv":
+	}
+	profile, ok := all.Profile(id)
+	if !ok || !profile.DeclaresScope(p.scope) {
+		return false
+	}
+	// A selected TV or Cast id narrows the google-tv scope to one adapter.
+	if p.scope == strategy.ScopeGoogleTV {
 		if p.cast != nil {
 			return id == "google-cast"
 		}
 		if p.id != "" {
 			return (strings.HasPrefix(p.id, "android-tv:") && id == "android-tv-remote") || (strings.HasPrefix(p.id, "google-cast:") && id == "google-cast")
 		}
-		return id == "android-tv-remote" || id == "google-cast"
-	case "ios":
-		return id == "ios-xcuitest" || id == "ios-mirror"
-	case "ios-simulator":
-		return id == "ios-simctl"
-	case "desktop":
-		return id == "host-desktop"
-	case "home-assistant":
-		return id == "home-assistant-rest"
 	}
-	return false
+	return true
 }
 
 func (p inventoryScan) registry(all *registry.Registry) *registry.Registry {
-	if p.scope == "all" {
+	if p.scope == strategy.ScopeAll {
 		return all
 	}
 	var selected []strategy.Strategy
 	for _, adapter := range all.Strategies() {
-		if !p.includes(adapter.ID()) {
+		if !p.includes(all, adapter.ID()) {
 			continue
 		}
-		if adb, ok := adapter.(*androidadb.Adapter); ok && p.adbEndpoint != "" {
-			adapter = adb.ForInventoryEndpoint(p.adbEndpoint, p.adbSerial)
+		if scoper, ok := adapter.(strategy.InventoryEndpointScoper); ok && p.adbEndpoint != "" {
+			adapter = scoper.ScopeInventoryEndpoint(p.adbEndpoint, p.adbSerial)
 		}
-		if cast, ok := adapter.(*googlecast.Strategy); ok && p.cast != nil {
-			adapter = cast.ForReceiver(*p.cast)
+		if scoper, ok := adapter.(strategy.ReceiverTargetScoper); ok && p.cast != nil {
+			adapter = scoper.ScopeReceiverTarget(*p.cast)
 		}
 		selected = append(selected, adapter)
 	}
@@ -78,20 +73,20 @@ func (p inventoryScan) registry(all *registry.Registry) *registry.Registry {
 // DiscoverDevices restricts both capability probes and enumeration to the
 // requested transports. A selected TV or Cast ID never supplies an endpoint.
 func (s *Service) DiscoverDevices(ctx context.Context, scope, id string) ([]Device, error) {
-	switch scope {
-	case "android", "google-tv", "desktop", "ios", "ios-simulator", "home-assistant", "all":
-	default:
+	// The accepted scopes are the declared vocabulary, so a new scope reaches
+	// this path by being declared rather than by editing a switch.
+	if !strategy.IsDiscoveryScope(scope) && scope != strategy.ScopeAll {
 		return nil, ErrDiscoveryScope
 	}
 	if id != "" {
 		prefix, key, ok := strings.Cut(id, ":")
-		if scope != "google-tv" || !ok || (prefix != "android-tv" && prefix != "google-cast") ||
+		if scope != strategy.ScopeGoogleTV || !ok || (prefix != "android-tv" && prefix != "google-cast") ||
 			key == "" || len(id) > 512 || strings.ContainsAny(id, "/\\?#\r\n\t\x00") {
 			return nil, ErrDiscoveryScope
 		}
 	}
 	rows, err := s.refreshInventory(ctx, inventoryScan{scope: scope, id: id})
-	if err == nil && (scope == "all" || scope == "android") {
+	if err == nil && (scope == strategy.ScopeAll || scope == strategy.ScopeAndroid) {
 		// A plugged-in phone that lost Wireless Debugging on reboot heals
 		// itself, so unplugging still leaves it reachable.
 		s.healWirelessOnUSB(ctx)
@@ -204,21 +199,18 @@ func (s *Service) ReconnectDevice(ctx context.Context, id string) (Device, error
 		}
 		return Device{}, err
 	}
-	scan := inventoryScan{scope: deviceFromRecord(row).OnboardingKind, id: id, retained: true}
-	switch row.StrategyID {
-	case "android-adb":
-		scan.scope, scan.adbEndpoint = "android", firstNonEmpty(row.Endpoint, row.Serial)
+	// The reconnect scan scope is the adapter's declared discovery scope; an
+	// adapter with no declared scope has no reconnect route.
+	scan := inventoryScan{scope: s.registry.ScopeOf(row.StrategyID), id: id, retained: true}
+	if scan.scope == "" {
+		return Device{}, ErrDeviceTargetUnavailable
+	}
+	if row.StrategyID == "android-adb" {
+		scan.adbEndpoint = firstNonEmpty(row.Endpoint, row.Serial)
 		scan.adbSerial = firstNonEmpty(row.ADBSerialClaim(), row.Serial)
 		if scan.adbEndpoint == "" {
 			return Device{}, ErrDeviceTargetUnavailable
 		}
-	case "host-desktop":
-		scan.scope = "desktop"
-	case "home-assistant-rest":
-		scan.scope = "home-assistant"
-	case "android-tv-remote", "google-cast", "ios-simctl", "ios-xcuitest", "ios-mirror":
-	default:
-		return Device{}, ErrDeviceTargetUnavailable
 	}
 	observed, err := s.refreshInventory(ctx, scan)
 	if err != nil {

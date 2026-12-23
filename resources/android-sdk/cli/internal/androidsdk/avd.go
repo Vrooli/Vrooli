@@ -72,8 +72,8 @@ func runAVD(ctx context.Context, verb string, args []string) error {
 		return err
 	}
 	if verb != "avd-stop" {
-		if _, writable, reason := kvmStatus(); !writable {
-			return fmt.Errorf("/dev/kvm unavailable: %s", reason)
+		if ready, reason := guestSubstrateReady(); !ready {
+			return fmt.Errorf("Android guest substrate unavailable: %s", reason)
 		}
 	}
 	if verb == "avd-list" {
@@ -314,16 +314,36 @@ func (layout sdkLayout) startAVD(ctx context.Context, runtimeDir, name string) (
 	if serial != "" {
 		return layout.awaitAVD(ctx, profile, serial, nil)
 	}
-	ready, _, err := layout.launchAVD(ctx, runtimeDir, profile, serverPort)
+	ready, _, err := layout.launchAVD(ctx, runtimeDir, profile, serverPort, false)
 	return ready, err
 }
 
 type avdProcess struct {
-	process *os.Process
-	exited  <-chan struct{}
+	process  *os.Process
+	exited   <-chan struct{}
+	stopTree func()
+}
+
+func newAVDProcess(process *os.Process, exited <-chan struct{}, owned bool) (*avdProcess, error) {
+	p := &avdProcess{process: process, exited: exited}
+	if owned {
+		stopTree, err := attachProcessTree(process)
+		if err != nil {
+			return nil, err
+		}
+		p.stopTree = stopTree
+	}
+	return p, nil
 }
 
 func (p *avdProcess) stop() {
+	if p == nil {
+		return
+	}
+	if p.stopTree != nil {
+		p.stopTree()
+		p.stopTree = nil
+	}
 	_ = p.process.Kill()
 	<-p.exited
 }
@@ -342,7 +362,7 @@ func envPositiveInt(name string) int {
 	return number
 }
 
-func (layout sdkLayout) launchAVD(ctx context.Context, runtimeDir string, profile avdProfile, serverPort string) (avdReady, *avdProcess, error) {
+func (layout sdkLayout) launchAVD(ctx context.Context, runtimeDir string, profile avdProfile, serverPort string, owned bool) (avdReady, *avdProcess, error) {
 	name := profile.ID
 	port, releasePort, err := reserveAVDPort(runtimeDir, layout.AVDHome != "")
 	if err != nil {
@@ -366,13 +386,7 @@ func (layout sdkLayout) launchAVD(ctx context.Context, runtimeDir string, profil
 	// hardware accelerator the machine actually offers, and a core/memory budget
 	// scaled to this host. An operator can force any field through the
 	// ANDROID_EMULATOR_* overrides.
-	plan := substrate.PlanLaunch(substrate.LinuxKVM, substrate.CurrentMachine(), substrate.LaunchOptions{
-		Headless: true,
-		Accel:    substrate.AccelMode(strings.TrimSpace(os.Getenv("ANDROID_EMULATOR_ACCEL"))),
-		GPU:      substrate.GPUMode(strings.TrimSpace(os.Getenv("ANDROID_EMULATOR_GPU"))),
-		Cores:    envPositiveInt("ANDROID_EMULATOR_CORES"),
-		MemoryMB: envPositiveInt("ANDROID_EMULATOR_MEMORY_MB"),
-	})
+	plan := guestLaunchPlan()
 	args := []string{
 		"-avd", name, "-port", strconv.Itoa(port), "-no-snapshot", "-no-audio", "-no-boot-anim",
 		"-gpu", string(plan.GPU), "-accel", string(plan.Accel), "-cores", strconv.Itoa(plan.Cores), "-memory", strconv.Itoa(plan.MemoryMB),
@@ -395,16 +409,34 @@ func (layout sdkLayout) launchAVD(ctx context.Context, runtimeDir string, profil
 		_ = cmd.Wait()
 		close(exited)
 	}()
-	ready, err := layout.awaitAVD(ctx, profile, serial, exited)
+	process, err := newAVDProcess(cmd.Process, exited, owned)
 	if err != nil {
-		// Kill only the process we launched. A reused console port must not
-		// let a failed boot stop a different emulator.
 		_ = cmd.Process.Kill()
 		<-exited
+		return avdReady{}, nil, fmt.Errorf("own %s process tree: %w", name, err)
+	}
+	ready, err := layout.awaitAVD(ctx, profile, serial, exited)
+	if err != nil {
+		// Kill only the process tree we launched. A reused console port must
+		// not let a failed boot stop a different emulator.
+		process.stop()
 		return avdReady{}, nil, fmt.Errorf("%w (see %s)", err, logPath)
 	}
 	ready.Plan = &plan
-	return ready, &avdProcess{process: cmd.Process, exited: exited}, nil
+	return ready, process, nil
+}
+
+// guestLaunchPlan derives the launch decision from this host's guest substrate
+// and machine profile. The emulator itself supports KVM, WHPX and HVF, so the
+// plan never hard-codes a Linux accelerator.
+func guestLaunchPlan() substrate.LaunchPlan {
+	return substrate.PlanLaunch(substrate.GuestKind(), substrate.CurrentMachine(), substrate.LaunchOptions{
+		Headless: true,
+		Accel:    substrate.AccelMode(strings.TrimSpace(os.Getenv("ANDROID_EMULATOR_ACCEL"))),
+		GPU:      substrate.GPUMode(strings.TrimSpace(os.Getenv("ANDROID_EMULATOR_GPU"))),
+		Cores:    envPositiveInt("ANDROID_EMULATOR_CORES"),
+		MemoryMB: envPositiveInt("ANDROID_EMULATOR_MEMORY_MB"),
+	})
 }
 
 func (layout sdkLayout) awaitAVD(ctx context.Context, profile avdProfile, serial string, exited <-chan struct{}) (avdReady, error) {

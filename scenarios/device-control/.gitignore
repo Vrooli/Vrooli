@@ -40,4 +40,6 @@
 /resources/playwright/
 /resources/playwright-driver/
 /resources/managed-browser/
+/resources/host-tools/
 /resources/.build-driver-*/
+/resources/.build-host-tools-*/

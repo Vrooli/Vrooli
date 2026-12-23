@@ -9,13 +9,13 @@ import (
 
 func TestWorkspaceTVDisplayUsesFastGuardWithTextFallback(t *testing.T) {
 	const (
-		prefix      = "adb -s tv shell "
-		protoProbe  = prefix + "-T dumpsys power --proto"
-		powerProbe  = prefix + workspacePowerProbe
-		policyProbe = prefix + workspacePolicyProbe
-		engineProbe = prefix + workspaceTVDisplayPowerProbe
-		unlocked    = "KeyguardServiceDelegate\n  showing=false\n"
+		prefix     = "adb -s tv shell "
+		protoProbe = prefix + "-T dumpsys power --proto"
+		powerProbe = prefix + workspacePowerProbe
+		unlocked   = "KeyguardServiceDelegate\n  showing=false\n"
 	)
+	const geometry = "  Display: mDisplayId=0\n    cur=1920x1080\n    mRotation=0\n"
+	combinedProbe := prefix + workspaceDisplayScript(true)
 	const textPower = `mWakefulness=Dreaming
 mWakefulnessChanging=false
 mHalInteractiveModeEnabled=true
@@ -48,21 +48,23 @@ Display Power: state=ON`
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			runner := &scriptedRunner{responses: map[string][]byte{
-				protoProbe:                    test.power,
-				engineProbe:                   []byte(test.engine),
-				policyProbe:                   []byte(test.policy),
-				powerProbe:                    []byte(textPower),
-				prefix + workspaceWindowProbe: []byte("  Display: mDisplayId=0\n    cur=1920x1080\n    mRotation=0\n"),
+				protoProbe:    test.power,
+				combinedProbe: workspaceDisplayTransaction(true, test.policy, geometry, "", test.engine),
+				powerProbe:    []byte(textPower),
 			}}
 			display, err := NewWithRunner(runner, "tv").ReadWorkspaceTVDisplay(t.Context())
 			require.ErrorIs(t, err, test.want)
 			if test.want == nil {
 				require.Equal(t, WorkspaceDisplay{Width: 1920, Height: 1080, Rotation: "0"}, display)
 			}
+			require.Equal(t, 1, countCalls(runner, protoProbe))
+			require.Equal(t, 1, countCalls(runner, combinedProbe), "all text TV display probes share one transaction")
 			if test.fallback {
 				require.Equal(t, 1, countCalls(runner, powerProbe))
+				require.Len(t, runner.calls, 3, "fallback adds only the generic text power probe")
 			} else {
 				require.Zero(t, countCalls(runner, powerProbe))
+				require.Len(t, runner.calls, 2, "the TV fast path uses one combined text transaction plus the protobuf power probe")
 			}
 		})
 	}

@@ -70,5 +70,5 @@ func scenarioRootDir() (string, error) {
 	if !ok || !filepath.IsAbs(source) {
 		return "", fmt.Errorf("locate device-control scenario root: set VROOLI_SCENARIO_DIR")
 	}
-	return filepath.Clean(filepath.Join(filepath.Dir(source), "../..")), nil
+	return filepath.Clean(filepath.Join(filepath.Dir(source), "../../..")), nil
 }

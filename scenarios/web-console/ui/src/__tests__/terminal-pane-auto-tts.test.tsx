@@ -119,6 +119,8 @@ const storeState: Record<string, unknown> = {
   ttsBackendPreference: "auto",
   deviceFontSize: {},
   voiceShortcut: "",
+  paneStatuses: {},
+  setPaneStatus: vi.fn(),
   panes: [{ sessionId: "tts-test", name: "test", headerColor: "transparent", themeId: "default", fontSize: 14, groupId: null }],
   activePane: "tts-test",
   renamePaneById: vi.fn(),

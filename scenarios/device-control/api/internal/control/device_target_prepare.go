@@ -12,7 +12,6 @@ import (
 	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 )
 
 const deviceTargetPrepareActorPrefix = "web-console:device-target-prepare:"
@@ -96,7 +95,7 @@ func knownDeviceTargetScreen(state strategy.DeviceState) bool {
 		(state.LockState == "unlocked" || state.LockState == "locked")
 }
 
-func deviceTargetPrepareRoute(record devicedomain.Record, route string, adapter strategy.Strategy) bool {
+func (s *Service) deviceTargetPrepareRoute(record devicedomain.Record, route string, adapter strategy.Strategy) bool {
 	_, canControl := adapter.(strategy.ScreenController)
 	_, canRead := adapter.(strategy.StateReader)
 	_, canUnlock := adapter.(strategy.Unlocker)
@@ -105,7 +104,7 @@ func deviceTargetPrepareRoute(record devicedomain.Record, route string, adapter 
 	}
 	if len(record.Transports) != 0 {
 		for _, profile := range record.Transports {
-			if profile.StrategyID == "android-adb" && firstNonEmpty(profile.Name, profile.StrategyID) == route {
+			if s.transportKindForProfile(profile) == strategy.TransportKindADB && firstNonEmpty(profile.Name, profile.StrategyID) == route {
 				return profile.Capabilities[strategy.CapScreenControl].Status == strategy.StatusAvailable
 			}
 		}
@@ -192,10 +191,10 @@ func (s *Service) deviceTargetScreen(ctx context.Context, id, owner, operation s
 	if adapter == nil {
 		adapter, route = s.deviceTargetRoute(record, false, false)
 	}
-	if !deviceTargetPrepareRoute(record, route, adapter) {
+	if !s.deviceTargetPrepareRoute(record, route, adapter) {
 		return ErrDeviceTargetUnavailable
 	}
-	if native, ok := adapter.(*androidadb.Adapter); ok && native.VerifyWorkspaceWirelessIdentity(opCtx) != nil {
+	if verifier, ok := adapter.(strategy.WorkspaceIdentityVerifier); ok && verifier.VerifyWorkspaceIdentity(opCtx) != nil {
 		return ErrDeviceTargetUnavailable
 	}
 	profileID := s.deviceTargetPrepareProfile(opCtx, id)

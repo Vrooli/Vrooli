@@ -15,6 +15,7 @@ export default function PlanComparison({ onClose }: { onClose: () => void }) {
   });
   return (
     <BottomSheet
+      avoidKeyboard
       open
       title="Compare plans"
       closeLabel="Close"

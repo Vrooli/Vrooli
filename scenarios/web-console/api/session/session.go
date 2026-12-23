@@ -129,6 +129,8 @@ type Session struct {
 	// held while calling a PTY method; re-attach can therefore swap the
 	// pointer without blocking emulator or client state.
 	ptyMu          sync.RWMutex
+	inputMu        sync.Mutex
+	inputRevision  uint64
 	inputQueue     chan queuedInput
 	inputStopCh    chan struct{}
 	inputStopOnce  sync.Once
@@ -584,14 +586,51 @@ func (s *Session) applyInput(data []byte, kind pty.InputKind) error {
 // returns a completion channel. The send itself is non-blocking; callers that
 // need synchronous semantics can wait on the returned channel.
 func (s *Session) EnqueueInput(data []byte, kind pty.InputKind) (<-chan error, error) {
+	return s.enqueueAtRevision(data, kind, nil)
+}
+
+// InputRevision identifies the latest input admitted to the ordered lane.
+func (s *Session) InputRevision() uint64 {
+	s.inputMu.Lock()
+	defer s.inputMu.Unlock()
+	return s.inputRevision
+}
+
+// SendInputAtRevision lets multi-step inputs abort if another writer typed
+// between observation and submission. Never hold the admission lock over I/O.
+func (s *Session) SendInputAtRevision(in SessionInput, expected uint64) error {
+	data, err := in.resolveBytes(s.keyMap)
+	if err != nil {
+		return err
+	}
+	result, err := s.enqueueAtRevision(data, in.ptyKind(), &expected)
+	if err != nil {
+		return err
+	}
+	select {
+	case err := <-result:
+		return err
+	case <-s.inputStopCh:
+		return ErrPTYClosed
+	}
+}
+
+func (s *Session) enqueueAtRevision(data []byte, kind pty.InputKind, expected *uint64) (<-chan error, error) {
+	s.inputMu.Lock()
+	defer s.inputMu.Unlock()
+	if expected != nil && *expected != s.inputRevision {
+		return nil, errors.New("session input changed before submission")
+	}
 	result := make(chan error, 1)
 	request := queuedInput{data: append([]byte(nil), data...), kind: kind, result: result}
 	if s.inputQueue == nil {
+		s.inputRevision++
 		go func() { result <- s.writeInput(request.data, request.kind) }()
 		return result, nil
 	}
 	select {
 	case s.inputQueue <- request:
+		s.inputRevision++
 		return result, nil
 	case <-s.inputStopCh:
 		return nil, ErrPTYClosed

@@ -43,6 +43,29 @@ const (
 	StdinAckReasonQueueFull      = "input_queue_full"
 )
 
+// SurfaceState describes how the leader's window composes a terminal with the
+// chrome around it: where the terminal sits inside the leader viewport, as
+// fractions of that viewport, and which chrome the leader currently shows.
+//
+// It is display-only. A follower renders this descriptor instead of guessing
+// the leader's device state from the shared grid, which reads as a wide tablet
+// just as often as it reads as a laptop with a sidebar and side panel open.
+type SurfaceState struct {
+	// View is the leader's active view: "terminal" or "messages".
+	View string `json:"view,omitempty"`
+	// Terminal rect as fractions of the leader viewport (0..1).
+	TX float64 `json:"tx"`
+	TY float64 `json:"ty"`
+	TW float64 `json:"tw"`
+	TH float64 `json:"th"`
+	// Aspect is the leader's physical screen aspect (width/height), or 0 when
+	// the leader did not declare one.
+	Aspect float64 `json:"aspect,omitempty"`
+	// Chrome names the regions the leader shows around the terminal. Known
+	// values are "sidebar", "panel", "header" and "composer".
+	Chrome []string `json:"chrome,omitempty"`
+}
+
 // TerminalMessage is the JSON message exchanged by terminal WebSockets.
 //
 // Tag casing is historically mixed: the lease and presence fields are
@@ -80,9 +103,15 @@ type TerminalMessage struct {
 	DeviceClass string `json:"deviceClass,omitempty"`
 	// KbOpen reports whether the leader's virtual keyboard currently covers
 	// part of its viewport. Followers draw this state instead of inferring it
-	// from the grid, which changes for many reasons besides a keyboard.
-	KbOpen          bool `json:"kbOpen,omitempty"`
-	HoldsLease      bool `json:"holdsLease"`
+	// from the grid, which changes for many reasons besides a keyboard. It is
+	// always serialized so a lease handover to a device with no keyboard clears
+	// the previous leader's claim instead of leaving it stale.
+	KbOpen bool `json:"kbOpen"`
+	// Surface is the leader's declared window composition. It is display-only
+	// and null until a leader declares one; it is always serialized so a
+	// handover to a leader with no surface clears the previous one.
+	Surface         *SurfaceState `json:"surface"`
+	HoldsLease      bool          `json:"holdsLease"`
 	ViewerCount     int  `json:"viewerCount,omitempty"`
 	EchoKnown       bool `json:"echo_known,omitempty"`
 	EchoEnabled     bool `json:"echo_enabled,omitempty"`

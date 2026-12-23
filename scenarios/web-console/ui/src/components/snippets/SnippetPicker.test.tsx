@@ -191,4 +191,51 @@ describe("SnippetPicker", () => {
     expect(within(row).getByLabelText("snippets.variableCount")).toHaveTextContent("2");
     expect(within(screen.getByTestId("snippet-row-plain")).queryByLabelText("snippets.variableCount")).toBeNull();
   });
+
+  it("combines supplied and typed variables, discarding cancelled edits", async () => {
+    const onInsert = vi.fn();
+    render(<SnippetPicker open onClose={vi.fn()} onInsert={onInsert} autoValues={{ scenario: "web-console" }} />);
+    fireEvent.click(screen.getByTestId("snippet-row-vars"));
+    fireEvent.change(screen.getByTestId("snippet-variable-input-owner"), { target: { value: "old" } });
+    fireEvent.click(screen.getByText("snippets.cancel"));
+    expect(onInsert).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("snippet-row-vars"));
+    expect(screen.getByTestId("snippet-variable-input-owner")).toHaveValue("");
+    fireEvent.change(screen.getByTestId("snippet-variable-input-owner"), { target: { value: "Sam" } });
+    fireEvent.click(screen.getByTestId("snippet-variable-insert"));
+    await waitFor(() => expect(touch).toHaveBeenCalledWith("vars"));
+    expect(onInsert).toHaveBeenCalledWith("Check web-console with Sam", snippets[1]);
+  });
+
+  it.each(["snippet-new", "snippet-swipe-plain.action.edit"])("saves changes through %s and returns to the list", async (action) => {
+    render(<SnippetPicker open onClose={vi.fn()} onInsert={vi.fn()} />);
+    fireEvent.click(screen.getByTestId(action));
+    fireEvent.change(screen.getByTestId("snippet-save-name"), { target: { value: "Review" } });
+    fireEvent.change(screen.getByTestId("snippet-save-body"), { target: { value: "Review logs" } });
+    fireEvent.click(screen.getByTestId("snippet-save-submit"));
+    await waitFor(() => expect(screen.queryByTestId("snippet-save-sheet")).toBeNull());
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      name: "Review", body: "Review logs", ...(action === "snippet-new" ? {} : { id: "plain" }),
+    }));
+    expect(screen.getByTestId("snippet-list")).toBeInTheDocument();
+  });
+
+  it.each(["pin", "delete", "insert"])("retries the original %s action on the selected snippet", async (action) => {
+    const onInsert = vi.fn();
+    const operation = action === "pin" ? save : action === "delete" ? remove : onInsert;
+    const onClose = vi.fn();
+    operation.mockRejectedValueOnce({ message: "Offline", retry: true });
+    render(<SnippetPicker open onClose={onClose} onInsert={onInsert} />);
+    fireEvent.click(screen.getByTestId(action === "insert" ? "snippet-row-plain" : `snippet-swipe-plain.action.${action}`));
+    if (action === "delete") fireEvent.click(screen.getByTestId("snippet-picker-delete-confirm"));
+    fireEvent.click(await screen.findByTestId("error-retry-button"));
+    if (action === "insert") {
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(touch).toHaveBeenCalledOnce();
+    } else {
+      await waitFor(() => expect(screen.queryByTestId("snippet-action-error")).toBeNull());
+    }
+    expect(operation).toHaveBeenCalledTimes(2);
+    expect(operation.mock.calls[1]).toEqual(operation.mock.calls[0]);
+  });
 });

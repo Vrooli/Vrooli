@@ -10,14 +10,18 @@ export { createSelectorRegistry, defineDynamicSelector } from "@vrooli/ui-select
 
 const literalSelectors = {
   appLibrary: {
+    viewerBackToApps: "scenario-viewer-back-to-apps",
     viewerDirectOpen: "scenario-viewer-direct-open",
     viewerFullscreen: "scenario-viewer-fullscreen",
     viewerInspect: "scenario-viewer-inspect",
     viewerInspectResult: "scenario-viewer-inspect-result",
+    viewerLoading: "scenario-viewer-loading",
     viewerLogs: "scenario-viewer-logs",
     viewerPin: "scenario-viewer-pin",
     viewerReport: "scenario-viewer-report",
+    viewerRoute: "scenario-viewer-route",
     viewerSwarmFix: "scenario-viewer-swarm-fix",
+    viewerUnavailable: "scenario-viewer-unavailable",
     viewerVariant: "scenario-viewer-variant",
   },
   app: {
@@ -88,8 +92,13 @@ const literalSelectors = {
     select: "theme-select",
   },
   pages: {
+    apps: "page-apps",
     dashboard: "page-dashboard",
     settings: "page-settings",
+  },
+  apps: {
+    list: "apps-list",
+    search: "apps-search",
   },
   errorBoundary: {
     root: "error-boundary-root",
@@ -118,9 +127,14 @@ const dynamicSelectorDefinitions = {
       description: "App shell navigation link by canonical nav key",
       testIdPattern: "layout-nav-link-${key}",
       params: {
-        key: { type: "enum", values: ["dashboard", "settings"] as const },
+        key: { type: "enum", values: ["dashboard", "apps", "settings"] as const },
       },
     }),
+  },
+  apps: {
+    card: defineDynamicSelector({ description: "Application card by scenario", testIdPattern: "apps-card-${scenario}", params: { scenario: { type: "string" } } }),
+    open: defineDynamicSelector({ description: "Open action by scenario", testIdPattern: "apps-open-${scenario}", params: { scenario: { type: "string" } } }),
+    start: defineDynamicSelector({ description: "Start action by scenario", testIdPattern: "apps-start-${scenario}", params: { scenario: { type: "string" } } }),
   },
   settingsPage: {
     themeOption: defineDynamicSelector({

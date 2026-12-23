@@ -71,6 +71,7 @@ public final class MainActivity extends Activity {
     private boolean discovering;
     private FrameLayout root, content, browser;
     private VoiceOverlayHost voiceOverlay;
+    private android.webkit.PermissionRequest pendingAppAudioPermission;
     private boolean voiceKeyDown;
     private AlertDialog voiceRemoteDialog;
     private String voiceRequestId;
@@ -80,12 +81,7 @@ public final class MainActivity extends Activity {
     private long lastSecureDiscoveryAt;
     private long lastSecureUpgradeAt;
     private final Runnable assistantVoiceRelease = () -> {
-        if (voiceKeyDown) {
-            voiceKeyDown = false;
-            String requestId = voiceRequestId;
-            voiceRequestId = null;
-            if (requestId != null && voiceOverlay != null) voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_UP, requestId);
-        }
+        if (voiceKeyDown) finishVoiceGesture();
     };
     private LinearLayout shell;
     private View libraryShade;
@@ -135,6 +131,7 @@ public final class MainActivity extends Activity {
     private Runnable locationTimeout;
     private android.os.Handler locationHandler;
     private static final int WEATHER_LOCATION_PERMISSION_REQUEST = 4701;
+    private static final int APP_RECORD_AUDIO_REQUEST = 4802;
     private static final long WEATHER_LOCATION_MAX_AGE_MS = 30 * 60 * 1000L;
     private WebView web;
     private ScrollView currentScroll;
@@ -854,20 +851,32 @@ public final class MainActivity extends Activity {
         voiceAssistHandler.removeCallbacks(assistantVoiceRelease);
         if (voiceOverlay != null) voiceOverlay.dismiss();
     }
+    /**
+     * Start one assistant-button gesture. The platform only delivers the paired
+     * remote's audio to the system voice surface, so Portal shows its own hold
+     * surface and captures through the WebView; the TV's built-in microphone is
+     * reported honestly when it yields no signal.
+     */
+    private void startVoiceGesture() {
+        voiceKeyDown = true;
+        voiceRequestId = RemoteVoiceKeyPolicy.newRequestId();
+        voiceOverlay.show();
+        voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_DOWN, voiceRequestId);
+    }
+    /** Finish the gesture that was started on key-down. */
+    private void finishVoiceGesture() {
+        voiceKeyDown = false;
+        String requestId = voiceRequestId;
+        voiceRequestId = null;
+        if (requestId != null && voiceOverlay != null) voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_UP, requestId);
+    }
     private void openVoiceFromAssistant() {
         if (!VoiceAssistantRole.enabled(this)) return;
         if (voiceOverlay == null) refreshVoiceOverlay();
         if (voiceOverlay == null) { showVoiceAssistantUnavailable(); return; }
         voiceAssistHandler.removeCallbacks(assistantVoiceRelease);
-        if (voiceKeyDown) {
-            voiceKeyDown = false;
-            String previous = voiceRequestId;
-            if (previous != null) voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_UP, previous);
-        }
-        voiceKeyDown = true;
-        voiceRequestId = RemoteVoiceKeyPolicy.newRequestId();
-        voiceOverlay.show();
-        voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_DOWN, voiceRequestId);
+        if (voiceKeyDown) finishVoiceGesture();
+        startVoiceGesture();
         // The system consumes KEYCODE_VOICE_ASSIST before app key-up dispatch, so
         // the overlay's VAD ends a spoken turn and this bounded release avoids a
         // permanently open listening surface when no speech arrives.
@@ -875,6 +884,12 @@ public final class MainActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         int keyCode = event.getKeyCode();
+        if (browser != null && web != null) {
+            View f = getCurrentFocus();
+            android.util.Log.i("PortalKey", "dispatch key=" + keyCode + " action=" + event.getAction()
+                + " src=" + event.getSource() + " focus=" + (f == null ? "null" : f.getClass().getSimpleName())
+                + " webFocus=" + web.hasFocus());
+        }
         if (voiceOverlay != null && voiceOverlay.isVisible() && (keyCode == android.view.KeyEvent.KEYCODE_BACK || keyCode == android.view.KeyEvent.KEYCODE_ESCAPE)) {
             if (event.getAction() == android.view.KeyEvent.ACTION_UP) dismissVoice();
             return true;
@@ -884,19 +899,13 @@ public final class MainActivity extends Activity {
         if (voiceOverlay != null && RemoteVoiceKeyPolicy.consume(keyCode, portalSurfaceForVoice)) {
             if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                 if (RemoteVoiceKeyPolicy.shouldStart(voiceKeyDown, keyCode, event.getAction(), event.getRepeatCount(), portalSurfaceForVoice)) {
-                    voiceKeyDown = true;
-                    voiceRequestId = RemoteVoiceKeyPolicy.newRequestId();
-                    voiceOverlay.show();
-                    voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_DOWN, voiceRequestId);
+                    startVoiceGesture();
                 }
                 return true;
             }
             if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
                 if (RemoteVoiceKeyPolicy.shouldFinish(voiceKeyDown, keyCode, event.getAction())) {
-                    voiceKeyDown = false;
-                    String requestId = voiceRequestId;
-                    voiceRequestId = null;
-                    if (requestId != null) voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_UP, requestId);
+                    finishVoiceGesture();
                 }
                 return true;
             }
@@ -941,7 +950,33 @@ public final class MainActivity extends Activity {
                 return true;
             }
         }
+        // While an application is open in the WebView, the application owns
+        // remote navigation. The WebView delivers an injected D-pad key to the
+        // page, but not the physical remote's: Android's framework focus
+        // traversal swallows the hardware arrow before the page sees it (the
+        // native walk finds no target behind the full-screen web view). Merge
+        // the two paths by re-emitting the arrow as the DOM key event the app's
+        // spatial navigation already listens for, and consume the original.
+        if (browser != null && web != null && arrowKeyName(keyCode) != null) {
+            if (event.getAction() != android.view.KeyEvent.ACTION_UP) {
+                String key = arrowKeyName(keyCode);
+                web.evaluateJavascript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'" + key
+                    + "',code:'" + key + "',bubbles:true,cancelable:true}))", null);
+                android.util.Log.i("PortalKey", "re-emit arrow " + key);
+            }
+            return true;
+        }
         return super.dispatchKeyEvent(event);
+    }
+
+    private static String arrowKeyName(int keyCode) {
+        switch (keyCode) {
+            case android.view.KeyEvent.KEYCODE_DPAD_UP: return "ArrowUp";
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN: return "ArrowDown";
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT: return "ArrowLeft";
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT: return "ArrowRight";
+            default: return null;
+        }
     }
     private boolean hasCoarseLocationPermission() {
         return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -1132,6 +1167,16 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (voiceOverlay != null && voiceOverlay.onPermissionResult(requestCode, grantResults)) return;
+        if (requestCode == APP_RECORD_AUDIO_REQUEST) {
+            android.webkit.PermissionRequest request = pendingAppAudioPermission;
+            pendingAppAudioPermission = null;
+            if (request != null) {
+                if (grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else request.deny();
+            }
+            return;
+        }
         if (requestCode != WEATHER_LOCATION_PERMISSION_REQUEST) return;
         if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             preferences.edit().putString("weather-location-mode", "device").remove("weather-attempted-at-ms").remove("weather-error").apply();
@@ -1633,7 +1678,7 @@ public final class MainActivity extends Activity {
         TextView connectionSettings = TvTheme.action(this, "Connection", () -> navigate("Settings"));
         LinearLayout.LayoutParams csp = new LinearLayout.LayoutParams(-2, dp(36)); csp.leftMargin = dp(10); footer.addView(connectionSettings, csp);
         if (catalogueError != null && !server.isEmpty()) {
-            TextView login = TvTheme.action(this, "Open Portal", () -> openWeb(server, true)); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(36)); lp.leftMargin = dp(12); footer.addView(login, lp);
+            TextView login = TvTheme.action(this, "Open Portal", () -> openWeb(withDisplayParam(server), true)); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(36)); lp.leftMargin = dp(12); footer.addView(login, lp);
         }
         body.addView(footer);
         pageHost.addView(body, new FrameLayout.LayoutParams(-1, -1));
@@ -2261,15 +2306,9 @@ public final class MainActivity extends Activity {
             voiceOverlay.show();
             voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_LEGACY_PRESS, RemoteVoiceKeyPolicy.newRequestId());
         } else if (RemoteVoiceKeyPolicy.ACTION_KEY_DOWN.equals(action)) {
-            if (!voiceKeyDown) {
-                voiceKeyDown = true; voiceRequestId = RemoteVoiceKeyPolicy.newRequestId();
-                voiceOverlay.show(); voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_DOWN, voiceRequestId);
-            }
+            if (!voiceKeyDown) startVoiceGesture();
         } else if (RemoteVoiceKeyPolicy.ACTION_KEY_UP.equals(action)) {
-            if (voiceKeyDown) {
-                voiceKeyDown = false; String requestId = voiceRequestId; voiceRequestId = null;
-                if (requestId != null) voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_UP, requestId);
-            }
+            if (voiceKeyDown) finishVoiceGesture();
         } else if ("dismiss".equals(action)) {
             dismissVoice();
         }
@@ -2298,7 +2337,7 @@ public final class MainActivity extends Activity {
         pending = network.submit(() -> {
             try {
                 JSONObject request = new JSONObject(); request.put("scenario", identity); request.put("useGateway", true);
-                String address = new URI(connection.origin + "/").resolve(connection.rpc("ResolveApplication", request).getString("url")).toString();
+                String address = withDisplayParam(new URI(connection.origin + "/").resolve(connection.rpc("ResolveApplication", request).getString("url")).toString());
                 runOnUiThread(() -> { if (!destroyed && generation == requestVersion) openWeb(address, false); });
             } catch (Exception error) {
                 String message = failure(error);
@@ -2330,6 +2369,13 @@ public final class MainActivity extends Activity {
         openingCaption.setText(message); openingCancel.setOnClickListener(view -> cancel.run()); openingPanel.setVisibility(View.VISIBLE);
         shell.setVisibility(View.GONE); openingCancel.requestFocus(); UiTimings.surface(state.page, true, true);
     }
+    // Portal's shared 10-foot layer activates from a `display=tv` signal; the TV
+    // shell is the authoritative source for every WebView it opens, so append it
+    // to both resolved app URLs and the Portal origin.
+    private static String withDisplayParam(String address) {
+        if (address == null || address.isEmpty()) return address;
+        return Uri.parse(address).buildUpon().appendQueryParameter("display", "tv").build().toString();
+    }
     @SuppressWarnings("SetJavaScriptEnabled") private void openWeb(String address, boolean signIn) {
         if (!safePage(address)) { showLoading("This address cannot be opened safely.", () -> closeWeb(false)); return; }
         destroyWeb(); webIsSignIn = signIn;
@@ -2355,7 +2401,33 @@ public final class MainActivity extends Activity {
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) { closeWeb(false); notice("The app closed. Your library is still available."); return true; }
         });
-        web.setWebChromeClient(new WebChromeClient());
+        final WebView owner = web;
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(android.webkit.PermissionRequest request) {
+                if (request == null) return;
+                String origin = request.getOrigin() == null ? null : request.getOrigin().toString();
+                // Grant only audio capture, only to the exact HTTPS origin this
+                // shell loaded, so a scenario's own voice control can capture the
+                // microphone while every other WebView permission stays denied.
+                if (owner != web
+                        || !WebViewAudioPermissionPolicy.isAudioCaptureRequest(request.getResources())
+                        || !WebViewAudioPermissionPolicy.allowsAudioCapture(origin, owner.getUrl(), BuildConfig.DEBUG)) {
+                    request.deny();
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    return;
+                }
+                if (pendingAppAudioPermission != null) pendingAppAudioPermission.deny();
+                pendingAppAudioPermission = request;
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, APP_RECORD_AUDIO_REQUEST);
+            }
+
+            @Override public void onPermissionRequestCanceled(android.webkit.PermissionRequest request) {
+                if (pendingAppAudioPermission == request) pendingAppAudioPermission = null;
+            }
+        });
         web.loadUrl(address);
     }
     private void closeWeb(boolean retrySignIn) {
@@ -2369,7 +2441,7 @@ public final class MainActivity extends Activity {
         UiTimings.surface(state.page, false, false);
         if (retry && LIBRARY.equals(state.page)) { catalogueError = null; refreshCatalogue(); }
     }
-    private void destroyWeb() { if (web != null) { WebView previous = web; web = null; previous.stopLoading(); if (previous.getParent() instanceof ViewGroup) ((ViewGroup) previous.getParent()).removeView(previous); previous.destroy(); } }
+    private void destroyWeb() { if (pendingAppAudioPermission != null) { pendingAppAudioPermission.deny(); pendingAppAudioPermission = null; } if (web != null) { WebView previous = web; web = null; previous.stopLoading(); if (previous.getParent() instanceof ViewGroup) ((ViewGroup) previous.getParent()).removeView(previous); previous.destroy(); } }
     private void cancelRequest() { ++requestVersion; catalogueRefreshing = false; if (pending != null) pending.cancel(true); pending = null; if (client != null) client.cancel(); }
     private String failure(Exception error) {
         String code = "request_failed", message = "Portal is unavailable. Your TV apps still work.";

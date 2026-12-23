@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appdata"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopinput"
 
 	"connectrpc.com/connect"
@@ -21,6 +22,7 @@ import (
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -256,8 +258,43 @@ func DesktopRPCError(err error) error {
 		result.Meta().Set(resultHeader, "sharing_declined")
 		return result
 	}
+	if errors.As(err, &upstream) {
+		switch upstream.Code() {
+		case connect.CodeInvalidArgument:
+			return connect.NewError(connect.CodeInvalidArgument, ErrDesktopInvalidRequest)
+		case connect.CodePermissionDenied:
+			return connect.NewError(connect.CodePermissionDenied, ErrDesktopAdmission)
+		case connect.CodeFailedPrecondition:
+			message := upstream.Message()
+			if message == ErrDesktopConfirmationRequired.Error() {
+				return connect.NewError(connect.CodeFailedPrecondition, ErrDesktopConfirmationRequired)
+			}
+			if strings.HasPrefix(message, "desktop app-data write was not verified; backup path ") || message == "app-data SQL write changed an unexpected number of rows" {
+				return connect.NewError(connect.CodeFailedPrecondition, errors.New(message))
+			}
+			if message == ErrDesktopSnapshotTooLarge.Error() {
+				return connect.NewError(connect.CodeFailedPrecondition, ErrDesktopSnapshotTooLarge)
+			}
+		}
+	}
+	if errors.Is(err, ErrDesktopConfirmationRequired) {
+		return connect.NewError(connect.CodeFailedPrecondition, ErrDesktopConfirmationRequired)
+	}
+	if errors.Is(err, ErrDesktopInvalidRequest) {
+		return connect.NewError(connect.CodeInvalidArgument, ErrDesktopInvalidRequest)
+	}
 	if errors.Is(err, ErrDesktopAdmission) {
 		return connect.NewError(connect.CodePermissionDenied, ErrDesktopAdmission)
+	}
+	if errors.Is(err, ErrDesktopSnapshotTooLarge) {
+		return connect.NewError(connect.CodeFailedPrecondition, ErrDesktopSnapshotTooLarge)
+	}
+	var public *DesktopPublicError
+	if errors.As(err, &public) && public.Message != "" && len(public.Message) <= 1024 {
+		if errors.Is(public.Cause, ErrDesktopSnapshotTooLarge) || public.Message == ErrDesktopSnapshotTooLarge.Error() {
+			return connect.NewError(connect.CodeFailedPrecondition, ErrDesktopSnapshotTooLarge)
+		}
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New(public.Message))
 	}
 	return connect.NewError(connect.CodeUnavailable, errors.New("desktop operation incomplete; do not blindly retry input"))
 }
@@ -399,11 +436,203 @@ func (s *desktopRPC) Applications(ctx context.Context, r *connect.Request[deskto
 	if err != nil {
 		return nil, DesktopRPCError(err)
 	}
-	out := &desktopv1.ApplicationsResponse{Revision: catalog.Revision, ExpiresAt: timestamppb.New(catalog.ExpiresAt)}
-	for _, app := range catalog.Applications {
-		out.Applications = append(out.Applications, &desktopv1.Application{ApplicationId: app.ID, Name: app.Name, ProcessId: app.ProcessID})
+	return connect.NewResponse(desktopApplicationsToWire(catalog)), nil
+}
+
+func (s *desktopRPC) AppData(ctx context.Context, r *connect.Request[desktopv1.AppDataRequest]) (*connect.Response[desktopv1.AppDataResponse], error) {
+	lease, err := leaseFromWire(r.Msg.Lease)
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	listing, err := s.controller.AppData(ctx, lease, r.Msg.ApplicationId, r.Msg.ApplicationRevision, r.Msg.Path, int(r.Msg.Limit))
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	return connect.NewResponse(desktopAppDataToWire(listing)), nil
+}
+
+func (s *desktopRPC) AppDataRead(ctx context.Context, r *connect.Request[desktopv1.AppDataReadRequest]) (*connect.Response[desktopv1.AppDataReadResponse], error) {
+	lease, err := leaseFromWire(r.Msg.Lease)
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	file, err := s.controller.AppDataRead(ctx, lease, r.Msg.ApplicationId, r.Msg.ApplicationRevision, r.Msg.Path, int(r.Msg.MaxBytes))
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	return connect.NewResponse(desktopAppDataReadToWire(file)), nil
+}
+
+func (s *desktopRPC) AppDataQuery(ctx context.Context, r *connect.Request[desktopv1.AppDataQueryRequest]) (*connect.Response[desktopv1.AppDataQueryResponse], error) {
+	lease, err := leaseFromWire(r.Msg.Lease)
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	result, err := s.controller.AppDataQuery(ctx, lease, r.Msg.ApplicationId, r.Msg.ApplicationRevision, r.Msg.Path, r.Msg.Query, int(r.Msg.MaxRows), int(r.Msg.MaxBytes))
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	out, err := desktopAppDataQueryToWire(result)
+	if err != nil {
+		return nil, DesktopRPCError(ErrDesktopAdmission)
 	}
 	return connect.NewResponse(out), nil
+}
+
+func desktopAppDataWriteCommand(applicationID, revision, path, statement string, statements []string, expectedChanges *int64, confirmed bool, maxSnapshotBytes int64) DesktopAppDataWriteCommand {
+	return DesktopAppDataWriteCommand{
+		ApplicationID: applicationID, Revision: revision, RelativePath: path,
+		Statement: statement, Statements: statements,
+		ExpectedChanges: expectedChanges, Confirmed: confirmed,
+		MaxSnapshotBytes: maxSnapshotBytes,
+	}
+}
+
+func desktopAppDataWriteResponse(result DesktopAppDataWriteResult, receipt DesktopReceipt) *desktopv1.AppDataWriteResponse {
+	return &desktopv1.AppDataWriteResponse{
+		Path: result.Path, BackupPath: result.BackupPath, RowsAffected: result.RowsAffected,
+		BytesWritten: result.BytesWritten, SnapshotBytes: result.SnapshotBytes,
+		BackupBytes: result.BackupBytes, SnapshotSha256: result.SnapshotSHA256,
+		BackupSha256: result.BackupSHA256, WrittenSha256: result.WrittenSHA256,
+		SnapshotChunks: uint32(result.SnapshotChunks), SnapshotLimitBytes: result.SnapshotLimitBytes,
+		WriteAuthority: result.WriteAuthority, Verified: result.Verified,
+		Receipt: &desktopv1.Receipt{CommandId: receipt.CommandID, Digest: receipt.Digest, Outcome: receipt.Outcome},
+	}
+}
+
+func desktopAppDataWriteProgressEvent(progress appdata.WriteProgress) *desktopv1.AppDataWriteEvent {
+	return &desktopv1.AppDataWriteEvent{Payload: &desktopv1.AppDataWriteEvent_Progress{Progress: &desktopv1.AppDataWriteProgress{
+		Stage: progress.Stage, BytesDone: progress.BytesDone, BytesTotal: progress.BytesTotal,
+		ChunksDone: uint32(progress.ChunksDone), Detail: progress.Detail,
+	}}}
+}
+
+func (s *desktopRPC) AppDataWrite(ctx context.Context, r *connect.Request[desktopv1.AppDataWriteRequest]) (*connect.Response[desktopv1.AppDataWriteResponse], error) {
+	lease, err := leaseFromWire(r.Msg.Lease)
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	result, receipt, err := s.controller.AppDataWrite(ctx, lease, desktopAppDataWriteCommand(
+		r.Msg.ApplicationId, r.Msg.ApplicationRevision, r.Msg.Path, r.Msg.Statement, r.Msg.Statements,
+		r.Msg.ExpectedChanges, r.Msg.Confirmed, r.Msg.MaxSnapshotBytes,
+	))
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	return connect.NewResponse(desktopAppDataWriteResponse(result, receipt)), nil
+}
+
+// AppDataWriteStream runs the same governed write while emitting bounded
+// progress events before the final result. Progress is queued without blocking
+// the controller's state lock and sent by one dedicated goroutine, so a slow
+// client can lose intermediate diagnostic events without stalling human
+// takeover; the final result or Connect error remains authoritative.
+func (s *desktopRPC) AppDataWriteStream(ctx context.Context, r *connect.Request[desktopv1.AppDataWriteRequest], stream *connect.ServerStream[desktopv1.AppDataWriteEvent]) error {
+	lease, err := leaseFromWire(r.Msg.Lease)
+	if err != nil {
+		return DesktopRPCError(err)
+	}
+	writeCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	progress := make(chan appdata.WriteProgress, 512)
+	sendDone := make(chan error, 1)
+	go func() {
+		for item := range progress {
+			if err := stream.Send(desktopAppDataWriteProgressEvent(item)); err != nil {
+				cancel()
+				sendDone <- err
+				return
+			}
+		}
+		sendDone <- nil
+	}()
+	writeCtx = appdata.WithWriteProgress(writeCtx, func(item appdata.WriteProgress) {
+		select {
+		case progress <- item:
+		default:
+		}
+	})
+	result, receipt, writeErr := s.controller.AppDataWrite(writeCtx, lease, desktopAppDataWriteCommand(
+		r.Msg.ApplicationId, r.Msg.ApplicationRevision, r.Msg.Path, r.Msg.Statement, r.Msg.Statements,
+		r.Msg.ExpectedChanges, r.Msg.Confirmed, r.Msg.MaxSnapshotBytes,
+	))
+	close(progress)
+	if sendErr := <-sendDone; sendErr != nil {
+		return sendErr
+	}
+	if writeErr != nil {
+		return DesktopRPCError(writeErr)
+	}
+	return stream.Send(&desktopv1.AppDataWriteEvent{Payload: &desktopv1.AppDataWriteEvent_Result{Result: desktopAppDataWriteResponse(result, receipt)}})
+}
+
+func (s *desktopRPC) AppDataExport(ctx context.Context, r *connect.Request[desktopv1.AppDataExportRequest]) (*connect.Response[desktopv1.AppDataExportResponse], error) {
+	lease, err := leaseFromWire(r.Msg.Lease)
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	chunk, err := s.controller.AppDataExport(ctx, lease, r.Msg.ApplicationId, r.Msg.ApplicationRevision, r.Msg.Path, r.Msg.Offset, int(r.Msg.MaxBytes))
+	if err != nil {
+		return nil, DesktopRPCError(err)
+	}
+	return connect.NewResponse(&desktopv1.AppDataExportResponse{
+		Path: chunk.Path, Offset: chunk.Offset, NextOffset: chunk.NextOffset,
+		SizeBytes: chunk.SizeBytes, Data: append([]byte(nil), chunk.Data...),
+		Eof: chunk.EOF, Sha256: chunk.SHA256,
+	}), nil
+}
+
+func desktopAppDataQueryToWire(result DesktopAppDataQuery) (*desktopv1.AppDataQueryResponse, error) {
+	out := &desktopv1.AppDataQueryResponse{
+		Path: result.Path, Columns: append([]string(nil), result.Columns...),
+		Truncated: result.Truncated, QueryAuthority: result.QueryAuthority,
+	}
+	for _, row := range result.Rows {
+		wireRow := &desktopv1.AppDataQueryRow{Values: make([]*structpb.Value, 0, len(row))}
+		for _, value := range row {
+			wireValue, err := structpb.NewValue(value)
+			if err != nil {
+				return nil, err
+			}
+			wireRow.Values = append(wireRow.Values, wireValue)
+		}
+		out.Rows = append(out.Rows, wireRow)
+	}
+	return out, nil
+}
+
+func desktopAppDataReadToWire(file DesktopAppDataFile) *desktopv1.AppDataReadResponse {
+	return &desktopv1.AppDataReadResponse{
+		Data: append([]byte(nil), file.Data...), Path: file.Path,
+		SizeBytes: file.SizeBytes, Truncated: file.Truncated,
+	}
+}
+
+func desktopAppDataToWire(listing DesktopAppData) *desktopv1.AppDataResponse {
+	out := &desktopv1.AppDataResponse{Truncated: listing.Truncated}
+	for _, entry := range listing.Entries {
+		out.Entries = append(out.Entries, &desktopv1.AppDataEntry{
+			Name: entry.Name, Path: entry.Path, Directory: entry.Directory,
+			SizeBytes: entry.SizeBytes, Sqlite: entry.SQLite, ModifiedAt: timestamppb.New(entry.ModifiedAt),
+		})
+	}
+	return out
+}
+
+// desktopApplicationsToWire projects the helper catalog onto the wire. Absent
+// window facts stay absent so a caller can distinguish unknown from false or
+// empty; the focused ordering is preserved.
+func desktopApplicationsToWire(catalog DesktopApplications) *desktopv1.ApplicationsResponse {
+	out := &desktopv1.ApplicationsResponse{Revision: catalog.Revision, ExpiresAt: timestamppb.New(catalog.ExpiresAt)}
+	for _, app := range catalog.Applications {
+		item := &desktopv1.Application{ApplicationId: app.ID, Name: app.Name, ProcessId: app.ProcessID, Focused: app.Focused, Minimized: app.Minimized}
+		if app.Bounds != nil {
+			item.Bounds = &desktopv1.DesktopBounds{X: app.Bounds.X, Y: app.Bounds.Y, Width: app.Bounds.Width, Height: app.Bounds.Height}
+		}
+		item.DataDirs = append([]string(nil), app.DataDirs...)
+		out.Applications = append(out.Applications, item)
+	}
+	return out
 }
 
 func (s *desktopRPC) Resolve(ctx context.Context, r *connect.Request[desktopv1.ResolveRequest]) (*connect.Response[desktopv1.ResolveResponse], error) {

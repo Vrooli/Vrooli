@@ -8,7 +8,9 @@ import {
 
 import { AppShell } from "../layout/AppShell";
 import { DashboardPage } from "../pages/DashboardPage";
+import { AppsPage } from "../pages/AppsPage";
 import { SettingsPage } from "../pages/SettingsPage";
+import { ApplicationViewerPage } from "../features/surfaces/ApplicationViewerPage";
 import { TvVoiceOverlay } from "../features/voice/TvVoiceOverlay";
 
 const routerFuture = {
@@ -32,6 +34,8 @@ export const routes: RouteObject[] = [
     element: <AppShell />,
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: "apps", element: <AppsPage /> },
+      { path: "apps/:scenario", element: <ApplicationViewerPage /> },
       { path: "settings", element: <SettingsPage /> },
     ],
   },

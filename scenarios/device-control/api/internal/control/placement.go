@@ -103,6 +103,9 @@ func (s *Service) PlacementFor(ctx context.Context, d strategy.Declaration) subs
 // the guest answer cannot drift from the strategy answer. It is a plan, not a
 // dispatch: a remote candidate names the consent a caller must obtain.
 func (s *Service) GuestPlacement(ctx context.Context) substrate.Verdict {
+	if s != nil && s.guestPlacementOverride != nil {
+		return s.guestPlacementOverride(ctx)
+	}
 	return substrate.Resolve(substrate.GuestRequirement(), s.PlacementInventory(ctx))
 }
 

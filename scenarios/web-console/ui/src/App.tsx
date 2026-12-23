@@ -64,6 +64,14 @@ export default function App() {
   // terminal followers consume this same keyboard state after they mount.
   const setKeyboardOpen = useWorkspaceStore((state) => state.setKeyboardOpen);
   useAppViewport({ onKeyboardChange: setKeyboardOpen });
+  // A hidden page has no keyboard on screen. A phone that locked or was
+  // backgrounded with its keyboard up would otherwise leave the leader's
+  // declared state stuck at open until the socket closed.
+  useEffect(() => {
+    const onVisibilityChange = () => { if (document.visibilityState === "hidden") setKeyboardOpen(false); };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => { document.removeEventListener("visibilitychange", onVisibilityChange); };
+  }, [setKeyboardOpen]);
   const handedness = useWorkspaceStore((state) => state.handedness);
   const audioIntent = useWorkspaceStore((state) => state.audioIntent);
   const { t } = useTranslation();

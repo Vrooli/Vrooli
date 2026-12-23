@@ -1,6 +1,7 @@
 package browsertargets
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -30,10 +32,43 @@ const (
 var GatewayRole = principalrole.NewRole("scenario-authenticator:device-control", scope,
 	"device-control", "-browser-targets", "browser targets gateway")
 
+// ChromeSharing mints the owner-driven Chrome share an authenticated operator
+// picks a tab from, and projects that share as a browser target. It is the
+// Device Control "Studio" tab lease: no agent run and no second permission
+// gate. browsertargets only relays the one-time pairing code and the owner's
+// view/control requests; Device Control owns the tab lease.
+type ChromeSharing interface {
+	Invite(owner string) (ChromeInvite, error)
+	List(owner string) []Target
+	State(owner, id string) (Target, bool)
+	Frame(ctx context.Context, owner, id string) (ChromeFrame, error)
+	Claim(owner, id, token string) (Target, error)
+	Release(owner, id, token string) error
+	Input(ctx context.Context, owner, id, token string, event InputEvent) error
+	Navigate(ctx context.Context, owner, id, token, address string, operation driver.HistoryNavigation) (string, error)
+}
+
+// ChromeInvite is the one-time, owner-scoped request to share one Chrome tab.
+type ChromeInvite struct {
+	ID      string    `json:"id"`
+	Origin  string    `json:"bridge_origin"`
+	Code    string    `json:"pairing_code"`
+	Expires time.Time `json:"expires_at"`
+}
+
+// ChromeFrame is one fresh JPEG of the owner's shared tab plus the revision
+// that binds the next input event to it.
+type ChromeFrame struct {
+	JPEG     []byte
+	Width    int
+	Height   int
+	Revision string
+}
+
 // Register mounts the Web Console TCP contract inside /api/v1/browser.
 func Register(r chi.Router, service *Service, verifier authn.TokenVerifier) {
 	if verifier == nil {
-		registerTargets(r, nil)
+		registerTargets(r, nil, nil)
 		return
 	}
 	provider := authn.TokenProvider{ProviderSource: identity.SourceScenarioAuthenticator, Verifier: verifier,
@@ -44,21 +79,21 @@ func Register(r chi.Router, service *Service, verifier authn.TokenVerifier) {
 			}
 			return strings.TrimSpace(value)
 		}}
-	registerTargets(r, service, authn.Middleware(authn.Config{Providers: []authn.Provider{provider}}), requireGateway)
+	registerTargets(r, service, nil, authn.Middleware(authn.Config{Providers: []authn.Provider{provider}}), requireGateway)
 }
 
 // PrivateHandler serves only the browser workspace contract. Mount it on the
 // native workspace IPC listener, which admits the running Web Console API.
 // The gateway supplies the owner key after resolving its human caller.
-func PrivateHandler(service *Service) http.Handler {
+func PrivateHandler(service *Service, chrome ChromeSharing) http.Handler {
 	r := chi.NewRouter()
 	r.Route("/api/v1/browser", func(routes chi.Router) {
-		registerTargets(routes, service)
+		registerTargets(routes, service, chrome)
 	})
 	return r
 }
 
-func registerTargets(r chi.Router, service *Service, gateway ...func(http.Handler) http.Handler) {
+func registerTargets(r chi.Router, service *Service, chrome ChromeSharing, gateway ...func(http.Handler) http.Handler) {
 	r.Route("/targets", func(targets chi.Router) {
 		if service == nil {
 			targets.HandleFunc("/*", func(w http.ResponseWriter, _ *http.Request) {
@@ -76,8 +111,25 @@ func registerTargets(r chi.Router, service *Service, gateway ...func(http.Handle
 		targets.Use(gateway...)
 		targets.Use(requireTargetOwner)
 
+		if chrome != nil {
+			// The remote owner picks a Chrome tab to watch at once. Device
+			// Control mints the owner's one-time studio code; the extension
+			// pairs it directly and the tab streams to the owner, with no
+			// agent run and no separate permission.
+			targets.Post("/chrome", func(w http.ResponseWriter, req *http.Request) {
+				invite, err := chrome.Invite(req.Header.Get(OwnerHeader))
+				writeResult(w, http.StatusOK, invite, err)
+			})
+		}
+
 		targets.Get("/", func(w http.ResponseWriter, req *http.Request) {
-			list, err := service.List(req.Header.Get(OwnerHeader))
+			owner := req.Header.Get(OwnerHeader)
+			list, err := service.List(owner)
+			if err == nil && chrome != nil {
+				// The owner's own shared Chrome tabs are browser targets too, so
+				// Web Console's existing pane shows and drives them inline.
+				list = append(chrome.List(owner), list...)
+			}
 			writeResult(w, http.StatusOK, map[string]any{"targets": list}, err)
 		})
 		targets.Get("/profiles", func(w http.ResponseWriter, req *http.Request) {
@@ -98,6 +150,7 @@ func registerTargets(r chi.Router, service *Service, gateway ...func(http.Handle
 			writeResult(w, http.StatusOK, target, err)
 		})
 		targets.Route("/{id}", func(perTarget chi.Router) {
+			perTarget.Use(chromeTargetMiddleware(chrome))
 			registerTargetHandoffRoutes(perTarget, service)
 			registerTargetStateRoute(perTarget, service)
 			registerHistoryRoutes(perTarget, service)
@@ -274,6 +327,7 @@ func writeError(w http.ResponseWriter, err error) {
 		{ErrLease, http.StatusConflict},
 		{ErrOriginChanged, http.StatusConflict},
 		{ErrViewportChanged, http.StatusConflict},
+		{ErrInputRejected, http.StatusConflict},
 		{ErrInvalid, http.StatusBadRequest},
 	} {
 		if errors.Is(err, mapped.failure) {

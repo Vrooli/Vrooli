@@ -21,17 +21,10 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
-var ErrWorkspaceLiveCaptureUnavailable = errors.New("Android live encoder is unavailable")
+var ErrWorkspaceLiveCaptureUnavailable = strategy.ErrWorkspaceLiveCaptureUnavailable
 
-// WorkspaceH264Picture is one assembled H.264 picture. ReceivedAt is host
-// receipt time, not an Android presentation timestamp or a latency measure.
-type WorkspaceH264Picture struct {
-	AnnexB        []byte
-	Keyframe      bool
-	Heartbeat     bool
-	ReceivedAt    time.Time
-	Width, Height int
-}
+// WorkspaceH264Picture aliases the strategy contract type.
+type WorkspaceH264Picture = strategy.WorkspaceH264Picture
 
 // CaptureWorkspaceH264Pictures assembles complete pictures from a newly
 // opened device encoder. It does not enforce workspace display or lease
@@ -42,15 +35,34 @@ func (a *Adapter) CaptureWorkspaceH264Pictures(ctx context.Context, display Work
 	if publish == nil {
 		return ErrWorkspaceLiveCaptureUnavailable
 	}
-	width, height := workspaceLiveSize(display)
+	identity := a.semanticIdentityKey()
+	plan := a.captureProfiles.plan(identity, strategy.CaptureProfileRequest{Transport: a.transport, Guest: false, LowSDK: false})
+	profile := plan.Selected
+	if profile.Mode != strategy.CaptureModeH264 {
+		profile, _ = strategy.CaptureProfileByID("h264-1080")
+		if a.transport == "wireless" {
+			profile, _ = strategy.CaptureProfileByID("h264-720")
+		}
+	}
+	width, height := workspaceLiveSizeCapped(display, profile.MaxSide)
 	if width < 2 || height < 2 {
 		return ErrWorkspaceLiveCaptureUnavailable
 	}
-	if a.pinnedGuest() != nil && width == display.Width && height == display.Height {
-		return a.captureGuestVideo(ctx, display, publish)
+	frames, bytes := 0, int64(0)
+	started := time.Now()
+	countPublish := func(picture WorkspaceH264Picture) error {
+		frames++
+		bytes += int64(len(picture.AnnexB))
+		return publish(picture)
 	}
-	raw, stop, err := a.startWorkspaceRecorder(ctx, "h264", width, height)
+	if a.pinnedGuest() != nil && width == display.Width && height == display.Height {
+		err := a.captureGuestVideo(ctx, display, countPublish)
+		a.captureProfiles.record(identity, profile.ID, frames, bytes, time.Since(started), 0, err != nil && ctx.Err() == nil)
+		return err
+	}
+	raw, stop, err := a.startWorkspaceRecorder(ctx, "h264", width, height, profile.Bitrate)
 	if err != nil {
+		a.captureProfiles.record(identity, profile.ID, 0, 0, time.Since(started), 0, true)
 		return err
 	}
 	defer stop()
@@ -59,9 +71,12 @@ func (a *Adapter) CaptureWorkspaceH264Pictures(ctx context.Context, display Work
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		a.captureProfiles.record(identity, profile.ID, 0, 0, time.Since(started), 0, true)
 		return err
 	}
-	return assembleWorkspaceH264(ctx, input, display, publish)
+	err = assembleWorkspaceH264(ctx, input, display, countPublish)
+	a.captureProfiles.record(identity, profile.ID, frames, bytes, time.Since(started), 0, err != nil && ctx.Err() == nil)
+	return err
 }
 
 func assembleWorkspaceH264(ctx context.Context, input io.Reader, display WorkspaceDisplay, publish func(WorkspaceH264Picture) error) error {
@@ -99,16 +114,57 @@ const (
 // This path leaves device power, settings, and the input lease untouched.
 func (a *Adapter) CaptureWorkspaceLive(ctx context.Context, display WorkspaceDisplay, tv bool, publish func(strategy.Frame)) error {
 	// Idle displays can emit a single H.264 access unit and then wait for
-	// the screen to change. A byte-stream decoder holds that unit until it
-	// can identify the next one. Use framed pixels on that route so an idle
-	// display or a single update can be painted immediately.
-	if a.useFramedWorkspaceCapture(ctx) {
-		started, err := a.captureFramedWorkspace(ctx, display, tv, publish)
-		if started || ctx.Err() != nil {
+	// the screen to change. Use the adaptive planner: older routes prefer
+	// framed pixels, modern routes prefer H.264, and measured pressure steps
+	// down to a lower profile while retaining the last healthy choice.
+	lowSDK := a.useFramedWorkspaceCapture(ctx)
+	identity := a.semanticIdentityKey()
+	plan := a.captureProfiles.plan(identity, strategy.CaptureProfileRequest{
+		Transport: a.transport, TV: tv, Guest: a.pinnedGuest() != nil, LowSDK: lowSDK,
+	})
+	candidates := append([]strategy.CaptureProfile{plan.Selected}, plan.Fallbacks...)
+	var lastErr error
+	for _, profile := range candidates {
+		if profile.Mode != strategy.CaptureModeFramed && profile.Mode != strategy.CaptureModeH264 {
+			continue
+		}
+		frames, bytes := 0, int64(0)
+		startedAt := time.Now()
+		countPublish := func(frame strategy.Frame) {
+			frames++
+			bytes += int64(len(frame.Bytes))
+			publish(frame)
+		}
+		if profile.Mode == strategy.CaptureModeFramed {
+			started, err := a.captureFramedWorkspace(ctx, display, tv, profile, countPublish)
+			failed := err != nil && ctx.Err() == nil
+			if started || err == nil || ctx.Err() != nil {
+				a.captureProfiles.record(identity, profile.ID, frames, bytes, time.Since(startedAt), 0, failed)
+			}
+			if started || ctx.Err() != nil {
+				return err
+			}
+			if err != nil {
+				a.captureProfiles.record(identity, profile.ID, 0, 0, time.Since(startedAt), 0, true)
+				lastErr = err
+			}
+			continue
+		}
+		err := a.captureWorkspaceH264(ctx, display, profile, countPublish)
+		if err == nil || ctx.Err() != nil {
+			a.captureProfiles.record(identity, profile.ID, frames, bytes, time.Since(startedAt), 0, err != nil && ctx.Err() == nil)
+			return err
+		}
+		a.captureProfiles.record(identity, profile.ID, frames, bytes, time.Since(startedAt), 0, err != nil && errors.Is(err, ErrWorkspaceLiveCaptureUnavailable))
+		lastErr = err
+		if !errors.Is(err, ErrWorkspaceLiveCaptureUnavailable) {
 			return err
 		}
 	}
-	return a.captureWorkspaceH264(ctx, display, publish)
+	if lastErr != nil {
+		return lastErr
+	}
+	return ErrWorkspaceLiveCaptureUnavailable
 }
 
 func (a *Adapter) useFramedWorkspaceCapture(ctx context.Context) bool {
@@ -130,7 +186,7 @@ func (a *Adapter) useFramedWorkspaceCapture(ctx context.Context) bool {
 	return err == nil && parseErr == nil && sdk > 0 && sdk <= 30
 }
 
-func (a *Adapter) startWorkspaceRecorder(ctx context.Context, format string, width, height int) (io.ReadCloser, func(), error) {
+func (a *Adapter) startWorkspaceRecorder(ctx context.Context, format string, width, height, bitrate int) (io.ReadCloser, func(), error) {
 	runner, ok := a.runner.(streamingRunner)
 	if !ok || (a.serial == "" && a.endpoint == "") {
 		return nil, nil, ErrWorkspaceLiveCaptureUnavailable
@@ -200,15 +256,17 @@ exit "$status"`, format, width, height, watch)
 	}, nil
 }
 
-func (a *Adapter) captureFramedWorkspace(ctx context.Context, display WorkspaceDisplay, tv bool, publish func(strategy.Frame)) (bool, error) {
-	maxSide, bytesPerSecond := 720, 8<<20
-	if a.transport == "wireless" {
-		maxSide, bytesPerSecond = 640, 4<<20
-		if tv {
-			// A 480×270 RGB TV frame uses 44% less wireless bandwidth
-			// than 640×360 while keeping the full input geometry.
-			maxSide = 480
-		}
+func (a *Adapter) captureFramedWorkspace(ctx context.Context, display WorkspaceDisplay, tv bool, profile strategy.CaptureProfile, publish func(strategy.Frame)) (bool, error) {
+	maxSide, bytesPerSecond := profile.MaxSide, profile.MaxBytesPerSecond
+	if maxSide <= 0 {
+		maxSide = 720
+	}
+	if bytesPerSecond <= 0 {
+		bytesPerSecond = 8 << 20
+	}
+	quality := profile.JPEGQuality
+	if quality <= 0 {
+		quality = 75
 	}
 	width, height := workspaceLiveSizeCapped(display, maxSide)
 	contentWidth, contentHeight := workspaceLiveContentSize(width, height, display)
@@ -219,7 +277,7 @@ func (a *Adapter) captureFramedWorkspace(ctx context.Context, display WorkspaceD
 	defer cancel()
 	startup := time.AfterFunc(3*time.Second, cancel)
 	defer startup.Stop()
-	raw, stop, err := a.startWorkspaceRecorder(streamCtx, "frames", width, height)
+	raw, stop, err := a.startWorkspaceRecorder(streamCtx, "frames", width, height, 3000000)
 	if err != nil {
 		return false, err
 	}
@@ -254,7 +312,7 @@ func (a *Adapter) captureFramedWorkspace(ctx context.Context, display WorkspaceD
 			}
 		}
 		var jpegFrame bytes.Buffer
-		if err := jpeg.Encode(&jpegFrame, content, &jpeg.Options{Quality: 75}); err != nil {
+		if err := jpeg.Encode(&jpegFrame, content, &jpeg.Options{Quality: quality}); err != nil {
 			return sent, ErrWorkspaceLiveCaptureUnavailable
 		}
 		if err := streamCtx.Err(); err != nil {
@@ -315,13 +373,21 @@ func readWorkspaceRGBFrame(raw io.Reader, width, height int, pixels []byte) erro
 	return nil
 }
 
-func (a *Adapter) captureWorkspaceH264(ctx context.Context, display WorkspaceDisplay, publish func(strategy.Frame)) error {
-	width, height := workspaceLiveSize(display)
+func (a *Adapter) captureWorkspaceH264(ctx context.Context, display WorkspaceDisplay, profile strategy.CaptureProfile, publish func(strategy.Frame)) error {
+	maxSide := profile.MaxSide
+	if maxSide <= 0 {
+		maxSide = workspaceLiveMaxSide
+	}
+	width, height := workspaceLiveSizeCapped(display, maxSide)
 	contentWidth, contentHeight := workspaceLiveContentSize(width, height, display)
 	if contentWidth < 2 || contentHeight < 2 {
 		return ErrWorkspaceLiveCaptureUnavailable
 	}
-	raw, stop, err := a.startWorkspaceRecorder(ctx, "h264", width, height)
+	bitrate := profile.Bitrate
+	if bitrate <= 0 {
+		bitrate = 3000000
+	}
+	raw, stop, err := a.startWorkspaceRecorder(ctx, "h264", width, height, bitrate)
 	if err != nil {
 		return err
 	}

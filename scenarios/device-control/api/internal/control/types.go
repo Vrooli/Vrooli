@@ -21,6 +21,7 @@ type Device struct {
 	IdentityReason string                         `json:"identity_reason,omitempty"`
 	Name           string                         `json:"name"`
 	Kind           string                         `json:"kind"`
+	DeviceClass    string                         `json:"device_class,omitempty"`
 	OnboardingKind string                         `json:"onboarding_kind,omitempty"`
 	Serial         string                         `json:"serial,omitempty"`
 	Endpoint       string                         `json:"endpoint,omitempty"`
@@ -32,6 +33,7 @@ type Device struct {
 	HealthReason   string                         `json:"health_reason,omitempty"`
 	HostNodeID     string                         `json:"host_node_id,omitempty"`
 	Transport      string                         `json:"transport,omitempty"`
+	TransportKind  string                         `json:"transport_kind,omitempty"`
 	Capabilities   []strategy.Capability          `json:"capabilities"`
 	Properties     []strategy.PropertyDescriptor  `json:"properties,omitempty"`
 	Transports     []strategy.DeviceTransport     `json:"transports,omitempty"`
@@ -45,31 +47,18 @@ func deviceFromRecord(record devicedomain.Record) Device {
 	copy(capabilities, record.Capabilities)
 	kind := record.Kind
 	// Retained identities can outlive the transport observation that created
-	// them. Re-derive the stable kind from an unambiguous strategy/serial pair
-	// so a disconnected emulator or desktop does not regress to a physical
-	// device in the API after restart.
-	if record.StrategyID == "android-adb" && strings.HasPrefix(strings.ToLower(strings.TrimSpace(record.Serial)), "emulator-") {
+	// them. Re-derive the stable kind from declared transport topology so a
+	// disconnected emulator, simulator or desktop does not regress to a
+	// physical device in the API after restart.
+	if recordHasTransportKind(record, strategy.TransportKindADB) && strings.HasPrefix(strings.ToLower(strings.TrimSpace(record.Serial)), "emulator-") {
 		kind = "emulator"
 	}
-	if record.StrategyID == "host-desktop" {
+	if recordHasTransportKind(record, strategy.TransportKindDesktop) {
 		kind = "desktop"
 	}
-	onboardingKind := ""
-	switch record.StrategyID {
-	case "android-adb":
-		onboardingKind = "android"
-	case "android-tv-remote", "google-cast":
-		onboardingKind = "google-tv"
-	case "ios-simctl":
-		onboardingKind, kind = "ios-simulator", "emulator"
-	case "ios-xcuitest", "ios-mirror":
-		onboardingKind = "ios"
-	}
-	for _, profile := range record.Transports {
-		if profile.StrategyID == "android-tv-remote" {
-			onboardingKind = "google-tv"
-			break
-		}
+	onboardingKind := onboardingKindForRecord(record)
+	if onboardingKind == "ios-simulator" {
+		kind = "emulator"
 	}
 	health, healthReason := devicedomain.AggregateHealth(record, time.Now().UTC(), 15*time.Minute)
 	// A reachable Bridge identity can have no actionable local routes.
@@ -84,7 +73,7 @@ func deviceFromRecord(record devicedomain.Record) Device {
 	for i := range transports {
 		transports[i].CastPeerSHA256 = ""
 	}
-	return Device{ID: record.ID, IdentityKey: record.IdentityKey, Claims: append([]identitydomain.IdentityClaim(nil), record.Claims...), IdentityReason: record.IdentityReason, Name: record.Name, Kind: kind, OnboardingKind: onboardingKind, Serial: record.Serial, Endpoint: record.Endpoint, Model: record.Model, OSVersion: record.OSVersion, StrategyID: record.StrategyID, Status: status, Health: health, HealthReason: healthReason, HostNodeID: record.HostNodeID, Transport: record.Transport, Capabilities: capabilities, Properties: append([]strategy.PropertyDescriptor(nil), record.Properties...), Transports: transports, ObservedAt: record.ObservedAt, FirstSeenAt: record.FirstSeenAt, LastSeenAt: record.LastSeenAt}
+	return Device{ID: record.ID, IdentityKey: record.IdentityKey, Claims: append([]identitydomain.IdentityClaim(nil), record.Claims...), IdentityReason: record.IdentityReason, Name: record.Name, Kind: kind, DeviceClass: firstNonEmpty(record.DeviceClass, mediaClass(record)), OnboardingKind: onboardingKind, Serial: record.Serial, Endpoint: record.Endpoint, Model: record.Model, OSVersion: record.OSVersion, StrategyID: record.StrategyID, Status: status, Health: health, HealthReason: healthReason, HostNodeID: record.HostNodeID, Transport: record.Transport, TransportKind: recordTransportKind(record), Capabilities: capabilities, Properties: append([]strategy.PropertyDescriptor(nil), record.Properties...), Transports: transports, ObservedAt: record.ObservedAt, FirstSeenAt: record.FirstSeenAt, LastSeenAt: record.LastSeenAt}
 }
 
 type (
@@ -183,6 +172,7 @@ type (
 		FallbackOutcome                         string   `json:"fallback_outcome,omitempty"`
 		DirectRouteSteps                        int      `json:"direct_route_steps"`
 		DirectTypedRouteAttempts                int      `json:"direct_typed_route_attempts"`
+		DirectDeclaredStepAttempts              int      `json:"direct_declared_step_attempts"`
 		DirectHomeNavigationAttempts            int      `json:"direct_home_navigation_attempts"`
 		DirectSemanticLabelMatches              int      `json:"direct_semantic_label_matches"`
 		NavigationMemoryReplayAttempts          int      `json:"navigation_memory_replay_attempts"`

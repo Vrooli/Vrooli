@@ -3,6 +3,8 @@ package control
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -131,7 +133,7 @@ func (c *deviceConnect) ConnectDevice(ctx context.Context, req *connect.Request[
 	out := make([]*devicesv1.OnboardingRung, 0, len(rungs))
 	first := internal.FirstOnboardingAction(rungs)
 	for _, rung := range rungs {
-		out = append(out, &devicesv1.OnboardingRung{Id: rung["id"], Prerequisite: rung["prerequisite"], Owner: rung["owner"], Status: rung["status"], NextAction: rung["next_action"]})
+		out = append(out, &devicesv1.OnboardingRung{Id: rung.ID, Prerequisite: rung.Prerequisite, Owner: rung.Owner, Status: rung.Status, NextAction: rung.NextAction})
 	}
 	return connect.NewResponse(&devicesv1.ConnectDeviceResponse{Rungs: out, FirstNextAction: first}), nil
 }
@@ -174,7 +176,7 @@ func (c *deviceConnect) CaptureDevice(ctx context.Context, req *connect.Request[
 	}
 	if len(result.Chapters) > 0 {
 		last := result.Chapters[len(result.Chapters)-1]
-		response.Message, response.FailureClass = last.Message, last.FailureClass
+		response.Message, response.FailureClass, response.FailureCode = last.Message, last.FailureClass, last.FailureCode
 		for i := len(result.Chapters) - 1; i >= 0; i-- {
 			if result.Chapters[i].Outcome != nil {
 				response.Outcome = flowOperationOutcomeProto(result.Chapters[i].Outcome)
@@ -199,6 +201,73 @@ func (c *deviceConnect) InstallApp(ctx context.Context, req *connect.Request[dev
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return connect.NewResponse(&devicesv1.InstallAppResponse{Status: result.Status, DeviceId: result.DeviceID, Package: result.Package, VersionName: result.VersionName, VersionCode: result.VersionCode, Detail: result.Detail, LaunchStatus: result.LaunchStatus, ForegroundPackage: result.ForegroundPackage, NextAction: strings.Join(result.NextActions, "\n"), EvidenceIds: result.EvidenceIDs, InstallAccepted: result.Outcome.DispatchStatus == "acknowledged", ObservedPackage: result.ObservedPackage, ObservedVersionName: result.ObservedVersionName, ObservedVersionCode: result.ObservedVersionCode, PackageReadbackStatus: legacyPackageReadbackStatus(result.Outcome.ObservationStatus), Outcome: deviceOperationOutcomeProto(result.Outcome)}), nil
+}
+
+// PlanDevice binds the cheap-route query to the same selector the bounded agent
+// uses, so a program can pick the free path deliberately. It is read-only and
+// takes no lease.
+func (c *deviceConnect) PlanDevice(ctx context.Context, req *connect.Request[devicesv1.PlanDeviceRequest]) (*connect.Response[devicesv1.DevicePlan], error) {
+	plan, err := c.h.service.PlanGoal(ctx, req.Msg.GetDevice(), req.Msg.GetGoal(), req.Msg.GetExpectForeground(), req.Msg.GetProbe())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	return connect.NewResponse(devicePlanProto(plan)), nil
+}
+
+// RunDevice executes a goal's cheapest deterministic route as one call, or
+// reports the observation it needs. It never spends inference.
+func (c *deviceConnect) RunDevice(ctx context.Context, req *connect.Request[devicesv1.RunDeviceRequest]) (*connect.Response[devicesv1.RunDeviceResponse], error) {
+	if strings.TrimSpace(req.Msg.GetDevice()) == "" || strings.TrimSpace(req.Msg.GetGoal()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("device and goal are required"))
+	}
+	result, err := c.h.service.RunGoal(ctx, internal.GoalRunRequest{
+		Device: req.Msg.GetDevice(), Actor: req.Msg.GetActor(), Goal: req.Msg.GetGoal(),
+		ExpectedForeground: req.Msg.GetExpectForeground(), Probe: req.Msg.GetProbe(), DryRun: req.Msg.GetDryRun(),
+	})
+	if err != nil && result.Plan.DeviceID == "" {
+		// The device could not be resolved at all, so no plan exists to report.
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	response := &devicesv1.RunDeviceResponse{Plan: devicePlanProto(result.Plan), Executed: result.Executed, Reason: result.Reason}
+	if result.Run != nil {
+		response.Run = volumeStruct(result.Run)
+	}
+	if err != nil {
+		// A deterministic route was selected but could not be dispatched. Keep the
+		// plan in the response and explain why nothing ran rather than dropping it.
+		if response.Reason == "" {
+			response.Reason = err.Error()
+		}
+	}
+	return connect.NewResponse(response), nil
+}
+
+// SurfaceDevice is the program-runtime form of the one-read capability plane: a
+// program can learn a device's executable steps, observation modalities, every
+// gap and its fix, and the live channels it can follow, before acting.
+func (c *deviceConnect) SurfaceDevice(ctx context.Context, req *connect.Request[devicesv1.SurfaceDeviceRequest]) (*connect.Response[devicesv1.SurfaceDeviceResponse], error) {
+	surface, err := c.h.service.DeviceSurface(ctx, req.Msg.GetDevice(), req.Msg.GetState())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	return connect.NewResponse(&devicesv1.SurfaceDeviceResponse{Surface: volumeStruct(surface)}), nil
+}
+
+func devicePlanProto(plan internal.DevicePlan) *devicesv1.DevicePlan {
+	out := &devicesv1.DevicePlan{
+		DeviceId: plan.DeviceID, Goal: plan.Goal, Transport: plan.Transport,
+		Deterministic: plan.Deterministic, NeedsObservation: plan.NeedsObservation, Notes: plan.Notes,
+		Cost:     &devicesv1.PlanCost{InferenceCalls: int32(plan.Cost.InferenceCalls), Class: plan.Cost.Class},
+		Fallback: &devicesv1.PlanCost{InferenceCalls: int32(plan.Fallback.InferenceCalls), Class: plan.Fallback.Class},
+	}
+	if plan.Route != nil {
+		route := &devicesv1.PlanRoute{StepKind: plan.Route.StepKind, Action: plan.Route.Action, Source: plan.Route.Source}
+		if plan.Route.Value != nil {
+			route.Value, _ = structpb.NewValue(plan.Route.Value)
+		}
+		out.Route = route
+	}
+	return out
 }
 
 func legacyPackageReadbackStatus(status string) string {
@@ -273,6 +342,72 @@ func (c *strategyConnect) VerifyStrategy(ctx context.Context, req *connect.Reque
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 	return connect.NewResponse(&strategiesv1.ConformanceReport{StrategyId: r.StrategyID, Status: r.Status, Passed: r.Passed, Failed: r.Failed, Tiers: r.Tiers, ExecutableStepKinds: r.ExecutableStepKinds, NextActions: r.NextActions, Promotable: r.Promotable, EvidenceClass: r.EvidenceClass, MinimumUsefulFps: r.MinimumUsefulFPS}), nil
+}
+
+// ListOperations and ListObservations expose the two declared catalogs to
+// Program Runtime, so a program can enumerate what device-control can do and
+// observe without a device and without parsing CLI documentation.
+func (c *strategyConnect) ListOperations(ctx context.Context, _ *connect.Request[strategiesv1.ListOperationsRequest]) (*connect.Response[strategiesv1.ListOperationsResponse], error) {
+	catalog := strategy.OperationCatalog()
+	out := make([]*structpb.Struct, 0, len(catalog))
+	for _, op := range catalog {
+		out = append(out, volumeStruct(op))
+	}
+	return connect.NewResponse(&strategiesv1.ListOperationsResponse{Operations: out}), nil
+}
+
+func (c *strategyConnect) ListObservations(ctx context.Context, _ *connect.Request[strategiesv1.ListObservationsRequest]) (*connect.Response[strategiesv1.ListObservationsResponse], error) {
+	catalog := strategy.ObservationCatalog()
+	out := make([]*structpb.Struct, 0, len(catalog))
+	for _, observation := range catalog {
+		out = append(out, volumeStruct(observation))
+	}
+	return connect.NewResponse(&strategiesv1.ListObservationsResponse{Observations: out}), nil
+}
+
+// ListComponents exposes the declared host-component readiness and action
+// catalog to Program Runtime. It resolves the host without mutating it unless
+// the caller explicitly asks for health verification.
+func (c *strategyConnect) ListComponents(ctx context.Context, req *connect.Request[strategiesv1.ListComponentsRequest]) (*connect.Response[strategiesv1.ListComponentsResponse], error) {
+	readiness := c.h.service.ComponentReadiness(ctx, req.Msg.GetVerify())
+	components := make([]*structpb.Struct, 0, len(readiness))
+	for _, component := range readiness {
+		components = append(components, volumeStruct(component))
+	}
+	return connect.NewResponse(&strategiesv1.ListComponentsResponse{
+		Components: components,
+		Actions:    actionStructs(strategy.Actions()),
+	}), nil
+}
+
+// ListActions exposes the shared onboarding and component lifecycle catalog.
+func (c *strategyConnect) ListActions(context.Context, *connect.Request[strategiesv1.ListActionsRequest]) (*connect.Response[strategiesv1.ListActionsResponse], error) {
+	return connect.NewResponse(&strategiesv1.ListActionsResponse{Actions: actionStructs(strategy.Actions())}), nil
+}
+
+// RunComponentAction executes one declared lifecycle action over Connect. The
+// outcome keeps the REST server's honest guided/installed/verified status.
+func (c *strategyConnect) RunComponentAction(ctx context.Context, req *connect.Request[strategiesv1.RunComponentActionRequest]) (*connect.Response[strategiesv1.RunComponentActionResponse], error) {
+	outcome, err := c.h.service.RunComponentAction(ctx, req.Msg.GetComponent(), req.Msg.GetAction())
+	if err != nil {
+		switch {
+		case errors.Is(err, internal.ErrComponentUnknown):
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		case errors.Is(err, internal.ErrComponentActionInvalid):
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		default:
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+	}
+	return connect.NewResponse(&strategiesv1.RunComponentActionResponse{Outcome: volumeStruct(outcome)}), nil
+}
+
+func actionStructs(actions []strategy.ActionSpec) []*structpb.Struct {
+	out := make([]*structpb.Struct, 0, len(actions))
+	for _, action := range actions {
+		out = append(out, volumeStruct(action))
+	}
+	return out
 }
 
 func strategyProto(d strategy.Declaration, steps []string) *strategiesv1.Strategy {
@@ -380,7 +515,7 @@ func runResultProto(result internal.RunResult) *flowsv1.RunResult {
 		},
 	}
 	for _, ch := range result.Chapters {
-		chapter := &flowsv1.Chapter{Id: ch.ID, Title: ch.Title, Disposition: ch.Disposition, Message: ch.Message, EvidenceIds: ch.EvidenceIDs, FailureClass: ch.FailureClass, Attempts: int32(ch.Attempts), Outcome: flowOperationOutcomeProto(ch.Outcome)}
+		chapter := &flowsv1.Chapter{Id: ch.ID, Title: ch.Title, Disposition: ch.Disposition, Message: ch.Message, EvidenceIds: ch.EvidenceIDs, FailureClass: ch.FailureClass, FailureCode: ch.FailureCode, Attempts: int32(ch.Attempts), Outcome: flowOperationOutcomeProto(ch.Outcome)}
 		if proof := ch.ArtifactInstall; proof != nil {
 			chapter.ArtifactInstall = &flowsv1.ArtifactInstallProof{
 				ImmutableRef: proof.ImmutableRef, ArtifactChecksum: proof.ArtifactChecksum, ApkChecksum: proof.APKChecksum,

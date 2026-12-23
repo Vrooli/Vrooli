@@ -111,6 +111,7 @@ type timerHandle interface{ Stop() bool }
 // holds the detector lock); the scheduled callback does the network work off
 // that path.
 type sessionNotifier struct {
+	creditFailure map[string]string
 	// publish sends a built event to Vrooli Events. Swapped in tests.
 	publish func(ctx context.Context, event eventbus.DomainEvent) error
 	// notice resolves a scenario's operator-facing (tunnel-preferring) URL for
@@ -160,6 +161,12 @@ func (n *sessionNotifier) observe(sessionID string, a session.Activity) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
+	if n.creditFailure[sessionID] != "" && state == session.ActivityIdle {
+		// A provider refusal ends a turn without completing the work.
+		delete(n.active, sessionID)
+		n.last[sessionID] = state
+		return
+	}
 	prev, had := n.last[sessionID]
 	prevPromptKind := n.lastPromptKind[sessionID]
 	n.last[sessionID] = state
@@ -300,6 +307,7 @@ func (n *sessionNotifier) forget(sessionID string) {
 	}
 	n.mu.Lock()
 	delete(n.last, sessionID)
+	delete(n.creditFailure, sessionID)
 	delete(n.lastPromptKind, sessionID)
 	delete(n.active, sessionID)
 	n.cancelLocked(sessionID)

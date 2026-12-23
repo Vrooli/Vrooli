@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { DeviceArchetype } from "../../lib/deviceArchetype";
 import { type ChromeTier, type FollowerRect } from "../../lib/followerViewport";
+import type { LeaderSurface } from "../../lib/leaderSurface";
 import { FOLLOWER_ENCLOSURE_Z, FOLLOWER_TRANSITION } from "../../hooks/terminal/useFollowerViewportLayout";
 import { strings } from "../../consts/strings";
 import { DeviceSilhouette } from "./device/DeviceSilhouette";
@@ -22,6 +23,12 @@ export interface DeviceFrameProps {
   gridRows: number;
   kbOpen: boolean;
   /**
+   * The leader's declared window composition. When present the silhouette draws
+   * the leader's sidebar, panel, header and composer; when absent it draws a
+   * bare screen, which is all an older leader has declared.
+   */
+  surface?: LeaderSurface | null;
+  /**
    * Active terminal palette, so the enclosure belongs to the terminal it
    * surrounds. Only two values cross the boundary; every device token is
    * derived from them in `design-tokens.css`.
@@ -33,7 +40,7 @@ export interface DeviceFrameProps {
 // [REQ:P0-002e] The silhouette is decorative chrome around the leader grid. It
 // draws a recognisable enclosure for a self-declared device family and never
 // asserts which physical hardware the leader is using.
-export function DeviceFrame({ archetype, chromeTier, rect, keyboardShare, captionOffset, leaderDevice, gridCols, gridRows, kbOpen, paneTheme, onTakeOver }: DeviceFrameProps) {
+export function DeviceFrame({ archetype, chromeTier, rect, keyboardShare, captionOffset, leaderDevice, gridCols, gridRows, kbOpen, surface = null, paneTheme, onTakeOver }: DeviceFrameProps) {
   const { t } = useTranslation();
   // Fall back to the translated archetype name rather than leaking the raw
   // enum value into every locale.
@@ -66,7 +73,7 @@ export function DeviceFrame({ archetype, chromeTier, rect, keyboardShare, captio
         Above it, the device would simply hide the session it frames. */}
     <div
       className="pointer-events-none absolute"
-      style={{ ...geometry, zIndex: FOLLOWER_ENCLOSURE_Z }}
+      style={{ ...geometry, zIndex: FOLLOWER_ENCLOSURE_Z, filter: strip ? undefined : "drop-shadow(0 10px 26px rgb(0 0 0 / 0.42))" }}
       data-testid={`device-frame-${chromeTier}`}
       data-archetype={archetype}
       data-keyboard={kbOpen ? "open" : "closed"}
@@ -75,7 +82,7 @@ export function DeviceFrame({ archetype, chromeTier, rect, keyboardShare, captio
         ? <svg aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
           <path d="M0 1H100" stroke="var(--wc-device-frame-line)" vectorEffect="non-scaling-stroke" />
         </svg>
-        : <DeviceSilhouette archetype={archetype} keyboardShare={keyboardShare} kbOpen={kbOpen} />}
+        : <DeviceSilhouette archetype={archetype} keyboardShare={keyboardShare} kbOpen={kbOpen} surface={surface} />}
     </div>
 
     {/* The caption and its control are chrome, and stay above everything. */}

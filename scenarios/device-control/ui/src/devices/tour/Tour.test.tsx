@@ -61,7 +61,12 @@ describe("gallery tour", () => {
     await user.click(tour.getByTestId(selectors.pages.tourReset));
     expect(replay).toBeDisabled();
     expect(tour.queryAllByRole("listitem")).toHaveLength(0);
-    expect(fetch.mock.calls.every((call: unknown[]) => String(call[0]).endsWith("/surfaces"))).toBe(true);
+    const inventory = ["/surfaces", "/surfaces/compute", "/surfaces/desktop/computers"];
+    expect(
+      fetch.mock.calls.every((call: unknown[]) =>
+        inventory.some((path) => String(call[0]).endsWith(path)),
+      ),
+    ).toBe(true);
   });
 
   it("links the start page to the full example", async () => {

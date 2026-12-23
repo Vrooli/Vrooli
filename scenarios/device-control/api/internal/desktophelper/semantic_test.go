@@ -2,7 +2,10 @@ package desktophelper
 
 import (
 	"context"
+	"database/sql"
 	"image"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/targetmodel"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appdata"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -160,12 +164,17 @@ func TestSemanticInvokeUsesExplicitNativeActionName(t *testing.T) {
 type applicationAccessFixture struct {
 	semanticAccessFixture
 	owner       string
+	name        string
 	selected    atspi.Ref
 	resolutions int
 }
 
 func (f *applicationAccessFixture) Applications(context.Context, string) ([]atspi.Application, error) {
-	return []atspi.Application{{Ref: atspi.Ref{Owner: f.owner, Path: "/org/a11y/atspi/accessible/root", PID: 42}, Name: "Editor"}}, nil
+	name := f.name
+	if name == "" {
+		name = "Editor"
+	}
+	return []atspi.Application{{Ref: atspi.Ref{Owner: f.owner, Path: "/org/a11y/atspi/accessible/root", PID: 42}, Name: name}}, nil
 }
 
 func (f *applicationAccessFixture) ProcessRoot(context.Context, string, uint32) (atspi.Ref, error) {
@@ -179,6 +188,174 @@ func (f *applicationAccessFixture) Name(_ context.Context, ref atspi.Ref) (strin
 		return "", atspi.ErrRefused
 	}
 	return "Editor", nil
+}
+
+type enrichedApplicationAccessFixture struct{ applicationAccessFixture }
+
+func (f *enrichedApplicationAccessFixture) ApplicationWindow(context.Context, atspi.Application) (atspi.ApplicationWindow, bool) {
+	return atspi.ApplicationWindow{X: 10, Y: 20, Width: 800, Height: 600, BoundsKnown: true, Focused: true, FocusedKnown: true, Minimized: false, MinimizedKnown: true}, true
+}
+
+func TestApplicationCatalogCarriesOptionalWindowFacts(t *testing.T) {
+	access := &enrichedApplicationAccessFixture{applicationAccessFixture{owner: ":1.42"}}
+	backend := &semanticBackend{pixels: semanticPixelFixture{}, access: access, busID: "bus"}
+	catalog, err := backend.Applications(context.Background(), "lease-1")
+	require.NoError(t, err)
+	require.Len(t, catalog.Applications, 1)
+	app := catalog.Applications[0]
+	require.NotNil(t, app.Focused)
+	require.True(t, *app.Focused)
+	require.NotNil(t, app.Minimized)
+	require.False(t, *app.Minimized)
+	require.NotNil(t, app.Bounds)
+	require.Equal(t, sessions.DesktopBounds{X: 10, Y: 20, Width: 800, Height: 600}, *app.Bounds)
+}
+
+func TestApplicationCatalogReportsDeclaredStorageForKnownApp(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	config := filepath.Join(home, ".config", "google-chrome")
+	require.NoError(t, os.MkdirAll(filepath.Join(config, "databases"), 0o700))
+	dbPath := filepath.Join(config, "databases", "History")
+	sqlDB, err := sql.Open("sqlite", dbPath)
+	require.NoError(t, err)
+	_, err = sqlDB.Exec(`CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO items(name) VALUES ('alpha'), ('beta');`)
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+	access := &applicationAccessFixture{owner: ":1.42", name: "Google Chrome"}
+	backend := &semanticBackend{pixels: semanticPixelFixture{}, access: access, busID: "bus"}
+	catalog, err := backend.Applications(context.Background(), "lease-1")
+	require.NoError(t, err)
+	require.Len(t, catalog.Applications, 1)
+	require.Equal(t, []string{config}, catalog.Applications[0].DataDirs)
+
+	appID := catalog.Applications[0].ID
+	listing, err := backend.AppData(context.Background(), appID, catalog.Revision, "databases", "lease-1", 0)
+	require.NoError(t, err)
+	require.Len(t, listing.Entries, 1)
+	require.Equal(t, "History", listing.Entries[0].Name)
+	require.True(t, listing.Entries[0].SQLite)
+	require.Equal(t, dbPath, listing.Entries[0].Path)
+	_, err = backend.AppData(context.Background(), appID, catalog.Revision, "databases", "other-lease", 0)
+	require.Error(t, err)
+
+	read, err := backend.AppDataRead(context.Background(), appID, catalog.Revision, "databases/History", "lease-1", 8)
+	require.NoError(t, err)
+	require.Equal(t, []byte("SQLite f"), read.Data)
+	require.True(t, read.Truncated)
+	require.Greater(t, read.SizeBytes, uint64(8))
+	_, err = backend.AppDataRead(context.Background(), appID, catalog.Revision, "databases/History", "other-lease", 8)
+	require.Error(t, err)
+
+	query, err := backend.AppDataQuery(context.Background(), appID, catalog.Revision, "databases/History", "SELECT id, name FROM items ORDER BY id", "lease-1", 1, 0)
+	require.NoError(t, err)
+	require.Len(t, query.Rows, 1)
+	require.True(t, query.Truncated)
+	require.Equal(t, appdata.QueryAuthorityOnDevice, query.QueryAuthority)
+	require.Equal(t, []any{int64(1), "alpha"}, query.Rows[0])
+	_, err = backend.AppDataQuery(context.Background(), appID, catalog.Revision, "databases/History", "DELETE FROM items", "lease-1", 10, 0)
+	require.Error(t, err)
+	_, err = backend.AppDataQuery(context.Background(), appID, catalog.Revision, "databases/History", "SELECT * FROM items", "other-lease", 10, 0)
+	require.Error(t, err)
+}
+
+func TestApplicationAppDataWriteBacksUpReplacesAndMigratesWithinDeclaredRoot(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	config := filepath.Join(home, ".config", "google-chrome")
+	require.NoError(t, os.MkdirAll(filepath.Join(config, "databases"), 0o700))
+	dbPath := filepath.Join(config, "databases", "History")
+	sqlDB, err := sql.Open("sqlite", dbPath)
+	require.NoError(t, err)
+	_, err = sqlDB.Exec(`CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO items(name) VALUES ('alpha'), ('beta');`)
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+	access := &applicationAccessFixture{owner: ":1.42", name: "Google Chrome"}
+	backend := &semanticBackend{pixels: semanticPixelFixture{}, access: access, busID: "bus"}
+	catalog, err := backend.Applications(context.Background(), "lease-1")
+	require.NoError(t, err)
+	appID := catalog.Applications[0].ID
+
+	one := int64(1)
+	outcome, err := backend.AppDataWrite(context.Background(), appID, catalog.Revision, "databases/History", appdata.WriteSpec{
+		Statement: "UPDATE items SET name = 'written' WHERE id = 1", ExpectedChanges: &one,
+	}, "lease-1")
+	require.NoError(t, err)
+	require.True(t, outcome.Verified)
+	require.Equal(t, appdata.WriteAuthorityOnDevice, outcome.WriteAuthority)
+	require.Equal(t, int64(1), outcome.RowsAffected)
+	require.Equal(t, dbPath, outcome.Path)
+	require.FileExists(t, outcome.BackupPath)
+	require.NotZero(t, outcome.BackupBytes)
+	require.Len(t, outcome.SnapshotSHA256, 64)
+	require.Len(t, outcome.BackupSHA256, 64)
+	require.Len(t, outcome.WrittenSHA256, 64)
+	require.GreaterOrEqual(t, outcome.SnapshotChunks, 1)
+	require.Equal(t, uint64(appdata.DefaultSQLiteSnapshotBytes), outcome.SnapshotLimitBytes)
+	query, err := backend.AppDataQuery(context.Background(), appID, catalog.Revision, "databases/History", "SELECT name FROM items ORDER BY id", "lease-1", 10, 0)
+	require.NoError(t, err)
+	require.Equal(t, [][]any{{"written"}, {"beta"}}, query.Rows)
+
+	outcome, err = backend.AppDataWrite(context.Background(), appID, catalog.Revision, "databases/History", appdata.WriteSpec{
+		Statements: []string{"CREATE TABLE audit (id INTEGER PRIMARY KEY, note TEXT)", "INSERT INTO audit (note) VALUES ('migrated')"},
+	}, "lease-1")
+	require.NoError(t, err)
+	require.True(t, outcome.Verified)
+	query, err = backend.AppDataQuery(context.Background(), appID, catalog.Revision, "databases/History", "SELECT note FROM audit", "lease-1", 10, 0)
+	require.NoError(t, err)
+	require.Equal(t, [][]any{{"migrated"}}, query.Rows)
+
+	for _, selection := range []struct {
+		revision, lease, path, statement string
+	}{
+		{catalog.Revision, "other-lease", "databases/History", "DELETE FROM items"},
+		{"wrong-revision", "lease-1", "databases/History", "DELETE FROM items"},
+		{catalog.Revision, "lease-1", "databases/../History", "DELETE FROM items"},
+		{catalog.Revision, "lease-1", "databases/History", "SELECT * FROM items"},
+	} {
+		_, err := backend.AppDataWrite(context.Background(), appID, selection.revision, selection.path, appdata.WriteSpec{Statement: selection.statement}, selection.lease)
+		require.Error(t, err)
+	}
+	// The live database still has both rows and the audit migration was atomic.
+	query, err = backend.AppDataQuery(context.Background(), appID, catalog.Revision, "databases/History", "SELECT id, name FROM items ORDER BY id", "lease-1", 10, 0)
+	require.NoError(t, err)
+	require.Equal(t, [][]any{{int64(1), "written"}, {int64(2), "beta"}}, query.Rows)
+}
+
+func TestApplicationAppDataExportStreamsChunkAboveThirtyTwoMegabytes(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	config := filepath.Join(home, ".config", "google-chrome")
+	require.NoError(t, os.MkdirAll(filepath.Join(config, "files"), 0o700))
+	path := filepath.Join(config, "files", "large.bin")
+	const size = int64(33<<20 + 32)
+	file, err := os.Create(path)
+	require.NoError(t, err)
+	require.NoError(t, file.Truncate(size))
+	_, err = file.WriteAt([]byte("tail-marker"), size-11)
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+	access := &applicationAccessFixture{owner: ":1.42", name: "Google Chrome"}
+	backend := &semanticBackend{pixels: semanticPixelFixture{}, access: access, busID: "bus"}
+	catalog, err := backend.Applications(context.Background(), "lease-1")
+	require.NoError(t, err)
+	appID := catalog.Applications[0].ID
+
+	offset := uint64(size - 11)
+	chunk, err := backend.AppDataExport(context.Background(), appID, catalog.Revision, "files/large.bin", offset, 64, "lease-1")
+	require.NoError(t, err)
+	require.Equal(t, []byte("tail-marker"), chunk.Data)
+	require.Equal(t, offset, chunk.Offset)
+	require.Equal(t, uint64(size), chunk.NextOffset)
+	require.Equal(t, uint64(size), chunk.SizeBytes)
+	require.True(t, chunk.EOF)
+	require.Len(t, chunk.SHA256, 64)
+	_, err = backend.AppDataExport(context.Background(), appID, catalog.Revision, "files/large.bin", offset, 64, "other-lease")
+	require.Error(t, err)
+	_, err = backend.AppDataExport(context.Background(), appID, "wrong-revision", "files/large.bin", offset, 64, "lease-1")
+	require.Error(t, err)
+	_, err = backend.AppDataExport(context.Background(), appID, catalog.Revision, "../escape", 0, 64, "lease-1")
+	require.Error(t, err)
 }
 
 func TestApplicationSelectionRetainsExactOwnerAndLease(t *testing.T) {

@@ -1,6 +1,7 @@
 // [REQ:P0-002e] Multi-Device Follower Presentation
 import { DEVICE_ARCHETYPES, type DeviceArchetype } from "./deviceArchetype";
-import { DEVICE_GEOMETRY, KEYBOARD_MAX_SCREEN_SHARE, keyboardPlateHeight, screenBox } from "./deviceGeometry";
+import { DEVICE_GEOMETRY, deviceGeometryFor, KEYBOARD_MAX_SCREEN_SHARE, keyboardPlateHeight, screenBox, type DeviceGeometry } from "./deviceGeometry";
+import { clampSurfaceBands, surfaceTerminalRegion, type LeaderSurface } from "./leaderSurface";
 
 export const MIN_LEGIBLE_FONT_PX = 9;
 
@@ -75,8 +76,12 @@ export function deviceControlsLane(archetype: DeviceArchetype, tier: ChromeTier)
  * size and put the caption on top of the stand at every other.
  */
 export function silhouetteExtent(archetype: DeviceArchetype, tier: ChromeTier): number {
+  return silhouetteExtentFor(DEVICE_GEOMETRY[archetype], tier);
+}
+
+/** {@link silhouetteExtent} for a geometry already derived from a screen aspect. */
+export function silhouetteExtentFor(geometry: DeviceGeometry, tier: ChromeTier): number {
   if (tier === "strip") return 1;
-  const geometry = DEVICE_GEOMETRY[archetype];
   return 1 + geometry.baseHeight / geometry.height;
 }
 
@@ -85,7 +90,11 @@ export function silhouetteExtent(archetype: DeviceArchetype, tier: ChromeTier): 
  * pixels can reproduce the drawn curve without knowing device units.
  */
 export function screenRadiusRatio(archetype: DeviceArchetype): number {
-  const geometry = DEVICE_GEOMETRY[archetype];
+  return screenRadiusRatioFor(DEVICE_GEOMETRY[archetype]);
+}
+
+/** {@link screenRadiusRatio} for a geometry already derived from a screen aspect. */
+export function screenRadiusRatioFor(geometry: DeviceGeometry): number {
   return geometry.screenRadius / geometry.height;
 }
 
@@ -94,12 +103,21 @@ export function hasStand(archetype: DeviceArchetype): boolean {
   return DEVICE_GEOMETRY[archetype].base !== "none";
 }
 
+/** Outer panel aspect (width ÷ height) for a derived geometry. */
+export function frameAspectFor(geometry: DeviceGeometry): number {
+  return geometry.width / geometry.height;
+}
+
 // The terminal must fit the visible display, not the frame's outer bezel.
 // Values are normalized to the outer silhouette and leave room for rounded
 // corners, bezel, and the monitor/laptop base below the display.
 export function screenAperture(archetype: DeviceArchetype, tier: ChromeTier): ScreenAperture {
+  return screenApertureFor(DEVICE_GEOMETRY[archetype], tier);
+}
+
+/** {@link screenAperture} for a geometry already derived from a screen aspect. */
+export function screenApertureFor(geometry: DeviceGeometry, tier: ChromeTier): ScreenAperture {
   if (tier === "strip") return { x: 0, y: 0, width: 1, height: 1 };
-  const geometry = DEVICE_GEOMETRY[archetype];
   const box = screenBox(geometry);
   return {
     x: box.x / geometry.width,
@@ -127,8 +145,8 @@ export function fitDeviceGrid(
   cellAspect: number,
   aperture: ScreenAperture,
   frameAspect: number,
-  options: { kbOpen?: boolean; screenRadiusRatio?: number; verticalExtent?: number; captionLane?: number } = {},
-): { frame: FollowerRect; screen: FollowerRect; aperture: ApertureRect; keyboardShare: number; captionOffset: number } {
+  options: { kbOpen?: boolean; screenRadiusRatio?: number; verticalExtent?: number; captionLane?: number; surface?: LeaderSurface | null } = {},
+): { frame: FollowerRect; screen: FollowerRect; aperture: ApertureRect; keyboardShare: number; captionOffset: number; surface: LeaderSurface | null } {
   // The silhouette may draw below its panel — a stand, a laptop base — and that
   // overhang scales with the panel. Size the panel so the *whole* drawing plus
   // its caption fits the pane, rather than sizing the panel and hoping.
@@ -158,11 +176,17 @@ export function fitDeviceGrid(
     : 0;
   const usableHeight = Math.max(1, apertureHeight - plateHeight);
 
-  // Letterbox the grid into what remains, without distorting its cells.
+  // The leader's declared surface says where its terminal sits inside the area
+  // the keyboard does not cover. Without one the terminal is that whole area,
+  // which is the pre-surface behavior.
+  const usable = { x: apertureX, y: apertureY, width: apertureWidth, height: usableHeight };
+  const region = options.surface ? surfaceTerminalRegion(options.surface, usable) : usable;
+
+  // Letterbox the grid into the terminal region, without distorting its cells.
   const gridAspect = (gridCols * cellAspect) / gridRows;
-  let screenWidth = Math.min(apertureWidth, usableHeight * gridAspect);
+  let screenWidth = Math.min(region.width, region.height * gridAspect);
   let screenHeight = screenWidth / gridAspect;
-  if (screenHeight > usableHeight) { screenHeight = usableHeight; screenWidth = screenHeight * gridAspect; }
+  if (screenHeight > region.height) { screenHeight = region.height; screenWidth = screenHeight * gridAspect; }
 
   const calculated = screenWidth / (gridCols * cellAspect);
   const fontSize = Math.max(MIN_LEGIBLE_FONT_PX, calculated);
@@ -170,11 +194,10 @@ export function fitDeviceGrid(
 
   const frame = { x: frameX, y: frameY, width, height, fontSize, scale };
   const screen = {
-    // Centred in the region the keyboard is not using, which puts it at the
-    // middle of the screen when there is no keyboard and above the plate when
-    // there is.
-    x: apertureX + (apertureWidth - screenWidth) / 2,
-    y: apertureY + (usableHeight - screenHeight) / 2,
+    // Centred within the leader's terminal region. Whatever space is left over
+    // is the leader's own screen around its terminal, not an invented margin.
+    x: region.x + (region.width - screenWidth) / 2,
+    y: region.y + (region.height - screenHeight) / 2,
     width: screenWidth,
     height: screenHeight,
     fontSize,
@@ -195,6 +218,7 @@ export function fitDeviceGrid(
     keyboardShare: apertureHeight > 0 ? plateHeight / apertureHeight : 0,
     // Distance from the panel's bottom edge to the caption: clears the stand.
     captionOffset: height * (extent - 1) + CAPTION_GAP_PX,
+    surface: options.surface ?? null,
   };
 }
 
@@ -215,18 +239,29 @@ export function fitFollowerPresentation(options: {
   cellAspect: number;
   /** The leader's virtual keyboard covers the bottom of its screen. */
   kbOpen?: boolean;
-}): { frame: FollowerRect; screen: FollowerRect; aperture: ApertureRect; tier: ChromeTier; keyboardShare: number; captionOffset: number } {
-  const { archetype, gridCols, gridRows, paneWidth, paneHeight, cellAspect, kbOpen } = options;
-  const frameAspect = FRAME_ASPECT[archetype];
+  /** The leader's declared window composition; absent falls back to the grid. */
+  surface?: LeaderSurface | null;
+}): { frame: FollowerRect; screen: FollowerRect; aperture: ApertureRect; tier: ChromeTier; keyboardShare: number; captionOffset: number; surface: LeaderSurface | null } {
+  const { archetype, gridCols, gridRows, paneWidth, paneHeight, cellAspect, kbOpen, surface } = options;
+  // A leader's true band proportions are the truth on a leader-sized screen,
+  // but a follower is usually smaller; the caps keep the terminal dominant.
+  const declared = surface ? clampSurfaceBands(surface) : null;
+  // The enclosure's proportions follow the leader's declared screen aspect when
+  // it has one, so a laptop with a landscape screen never renders as a portrait
+  // tablet. Without a surface the canonical archetype shape is used.
+  const geometry = deviceGeometryFor(archetype, declared?.aspect ?? surface?.aspect ?? null);
+  const frameAspect = frameAspectFor(geometry);
 
   const layoutFor = (tier: ChromeTier) => {
     const aspect = tier === "strip" ? (gridCols * cellAspect) / gridRows : frameAspect;
-    return fitDeviceGrid(gridCols, gridRows, paneWidth, paneHeight, cellAspect, screenAperture(archetype, tier), aspect, {
+    return fitDeviceGrid(gridCols, gridRows, paneWidth, paneHeight, cellAspect, screenApertureFor(geometry, tier), aspect, {
       kbOpen,
       // The strip tier draws no enclosure, so it has no rounded screen to clip to.
-      screenRadiusRatio: tier === "strip" ? 0 : screenRadiusRatio(archetype),
-      verticalExtent: silhouetteExtent(archetype, tier),
+      screenRadiusRatio: tier === "strip" ? 0 : screenRadiusRatioFor(geometry),
+      verticalExtent: silhouetteExtentFor(geometry, tier),
       captionLane: deviceControlsLane(archetype, tier),
+      // The strip tier draws no device screen, so it cannot show chrome either.
+      surface: tier === "strip" ? null : declared,
     });
   };
 

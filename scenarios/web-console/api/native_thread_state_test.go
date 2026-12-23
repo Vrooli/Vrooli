@@ -38,7 +38,7 @@ func TestNativeThreadStatesPreserveUnavailableAndNoGoal(t *testing.T) {
 		} else if id == "bad-goal" {
 			value = map[string]any{"goal": map[string]any{"threadId": "other", "status": "complete"}}
 		} else {
-			value = map[string]any{"goal": map[string]any{"threadId": id, "status": "active", "tokensUsed": 12, "timeUsedSeconds": 3, "tokenBudget": 100}}
+			value = map[string]any{"goal": map[string]any{"threadId": id, "objective": "finish the admitted task", "status": "active", "tokensUsed": 12, "timeUsedSeconds": 3, "tokenBudget": 100}}
 		}
 		data, _ := json.Marshal(value)
 		return json.Unmarshal(data, out)
@@ -47,7 +47,7 @@ func TestNativeThreadStatesPreserveUnavailableAndNoGoal(t *testing.T) {
 	if len(got) != 4 || calls != 7 {
 		t.Fatalf("rows=%d calls=%d", len(got), calls)
 	}
-	if got[0].GetStatus() != "active" || !got[0].GetHasGoal() || got[0].GetGoalStatus() != "active" || got[0].GetTokensUsed() != 12 || got[0].GetTokenBudget() != 100 || len(got[0].GetActiveFlags()) != 1 {
+	if got[0].GetStatus() != "active" || !got[0].GetHasGoal() || got[0].GetGoalObjective() != "finish the admitted task" || got[0].GetGoalStatus() != "active" || got[0].GetTokensUsed() != 12 || got[0].GetTokenBudget() != 100 || len(got[0].GetActiveFlags()) != 1 {
 		t.Fatalf("active row=%+v", got[0])
 	}
 	if !got[1].GetGoalAvailable() || got[1].GetHasGoal() {
@@ -153,7 +153,7 @@ func TestTerminalCodexWithoutDaemonReportsStoredGoal(t *testing.T) {
 	}
 	for _, stmt := range []string{
 		`CREATE TABLE thread_goals (thread_id TEXT PRIMARY KEY NOT NULL, goal_id TEXT NOT NULL, objective TEXT NOT NULL, status TEXT NOT NULL, token_budget INTEGER, tokens_used INTEGER NOT NULL DEFAULT 0, time_used_seconds INTEGER NOT NULL DEFAULT 0, created_at_ms INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL)`,
-		`INSERT INTO thread_goals VALUES ('` + lead + `', 'g', 'objective', 'paused', NULL, 340295820, 86400, 0, 0)`,
+		`INSERT INTO thread_goals VALUES ('` + lead + `', 'g', 'stored objective text', 'paused', NULL, 340295820, 86400, 0, 0)`,
 	} {
 		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
@@ -169,7 +169,7 @@ func TestTerminalCodexWithoutDaemonReportsStoredGoal(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("rows = %+v", rows)
 	}
-	if r := rows[0]; r.GetStatus() != "unavailable" || !r.GetGoalAvailable() || !r.GetHasGoal() || r.GetGoalStatus() != "paused" || r.GetTokensUsed() != 340295820 || r.GetTimeUsedSeconds() != 86400 {
+	if r := rows[0]; r.GetStatus() != "unavailable" || !r.GetGoalAvailable() || !r.GetHasGoal() || r.GetGoalObjective() != "stored objective text" || r.GetGoalStatus() != "paused" || r.GetTokensUsed() != 340295820 || r.GetTimeUsedSeconds() != 86400 {
 		t.Fatalf("lead row = %+v, want unavailable status with the stored paused goal", r)
 	}
 	if r := rows[1]; r.GetStatus() != "unavailable" || !r.GetGoalAvailable() || r.GetHasGoal() {

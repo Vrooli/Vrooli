@@ -10,7 +10,8 @@ import type { ConversationEvent, ConversationThreadSummary } from "../api/conver
 // work between them collapsed into one line, injected content as quiet
 // notices, and each subagent as a group that opens its own conversation.
 
-const { mockGetConversationWork, mockGetConversationSession } = vi.hoisted(() => ({
+const { mockResolveEvents, mockGetConversationWork, mockGetConversationSession } = vi.hoisted(() => ({
+  mockResolveEvents: vi.fn(),
   mockGetConversationWork: vi.fn(),
   mockGetConversationSession: vi.fn(),
 }));
@@ -23,14 +24,10 @@ vi.mock("../hooks/useConversationSession", () => ({
 
 vi.mock("../api/conversation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/conversation")>()),
+  resolveConversationEvents: mockResolveEvents,
   getConversationWork: mockGetConversationWork,
   getConversationSession: mockGetConversationSession,
   searchConversation: vi.fn().mockResolvedValue({ matches: [], truncated: false, totalMatches: 0, hasMore: false, nextAfterSequence: 0 }),
-}));
-
-vi.mock("@vrooli/file-viewer", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@vrooli/file-viewer")>()),
-  MarkdownRenderer: ({ content }: { content: string }) => <div data-testid="mock-markdown">{content}</div>,
 }));
 
 const at = (seconds: number) => new Date(Date.UTC(2026, 10, 26, 10, 0, seconds)).toISOString();
@@ -92,6 +89,22 @@ describe("Messages view projection", () => {
     useConversationStore.setState({ sessions: {} });
     vi.stubGlobal("IntersectionObserver", vi.fn().mockImplementation(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })));
     vi.stubGlobal("ResizeObserver", vi.fn().mockImplementation(() => ({ observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() })));
+  });
+
+  it("opens a file from a formatted context update without collapsing it", async () => {
+    seed([row({ id: "u9", sequence: 9 }), work("work::10", 10, 10, { context: 1 }), row({ id: "a11", sequence: 11 })]);
+    const context = row({ id: "goal", sequence: 10, kind: "context", text: "**Review** [plan](/tmp/plan.md)" });
+    mockGetConversationWork.mockResolvedValue([{ ...context, text: "**Review**", textTruncated: true }]);
+    mockResolveEvents.mockResolvedValue({ events: [context] });
+    render(<MessagesPane {...props} />);
+    fireEvent.click(screen.getByTestId("work-toggle-work::10"));
+    const item = within(await screen.findByTestId("work-item-goal"));
+    fireEvent.click(item.getByRole("button"));
+    expect(item.getByText("Review").tagName).toBe("STRONG");
+    fireEvent.click(await item.findByRole("link", { name: "plan" }));
+    expect(mockResolveEvents).toHaveBeenCalledWith("sess-1", ["goal"]);
+    expect(props.onOpenFilePreview).toHaveBeenCalledWith("/tmp/plan.md", "message_link");
+    expect(item.getByRole("button")).toHaveAttribute("aria-expanded", "true");
   });
 
   it("collapses the work between two messages into one line that opens to the tool calls", async () => {

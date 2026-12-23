@@ -213,7 +213,7 @@ func TestFlowProtoCarriesReliabilityContract(t *testing.T) {
 }
 
 func TestRunResultProtoCarriesDisconnectMetadata(t *testing.T) {
-	got := runResultProto(internal.RunResult{RunID: "run-1", Disposition: "device_disconnected", Incomplete: true, DisconnectReason: "ADB endpoint disappeared", DisconnectStep: "actuate", Binding: internal.RunBinding{DeviceID: "phone-1", Transport: "usb", LeaseID: "lease-1", LeaseEpoch: 4, ApplicationID: "app", ApplicationRevision: "rev", SavedFlowID: "flow-7", SavedFlowVersion: 3, ContextKey: "settings:v1"}, Chapters: []internal.Chapter{{ID: "actuate", Attempts: 2, FailureClass: "transport", EvidenceIDs: []string{"e1"}, Outcome: &internal.OperationOutcome{Action: "launch", DispatchStatus: "adapter_error", ObservationStatus: "matching", PostconditionStatus: "verified", CausalityStatus: "unproven"}}}})
+	got := runResultProto(internal.RunResult{RunID: "run-1", Disposition: "device_disconnected", Incomplete: true, DisconnectReason: "ADB endpoint disappeared", DisconnectStep: "actuate", Binding: internal.RunBinding{DeviceID: "phone-1", Transport: "usb", LeaseID: "lease-1", LeaseEpoch: 4, ApplicationID: "app", ApplicationRevision: "rev", SavedFlowID: "flow-7", SavedFlowVersion: 3, ContextKey: "settings:v1"}, Chapters: []internal.Chapter{{ID: "actuate", Attempts: 2, FailureClass: "transport", FailureCode: "screen-off", EvidenceIDs: []string{"e1"}, Outcome: &internal.OperationOutcome{Action: "launch", DispatchStatus: "adapter_error", ObservationStatus: "matching", PostconditionStatus: "verified", CausalityStatus: "unproven"}}}})
 	require.Equal(t, "run-1", got.RunId)
 	require.Equal(t, "device_disconnected", got.Disposition)
 	require.True(t, got.Incomplete)
@@ -226,6 +226,7 @@ func TestRunResultProtoCarriesDisconnectMetadata(t *testing.T) {
 	require.Equal(t, uint64(4), got.Binding.LeaseEpoch)
 	require.Equal(t, int32(2), got.Chapters[0].Attempts)
 	require.Equal(t, "transport", got.Chapters[0].FailureClass)
+	require.Equal(t, "screen-off", got.Chapters[0].FailureCode)
 	require.Equal(t, []string{"e1"}, got.Chapters[0].EvidenceIds)
 	require.Equal(t, "launch", got.Chapters[0].Outcome.Action)
 	require.Equal(t, "adapter_error", got.Chapters[0].Outcome.DispatchStatus)

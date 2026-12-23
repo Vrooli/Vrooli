@@ -193,7 +193,9 @@ func TestCaptureNetworkAndConsoleDoNotClaimAbsentEvents(t *testing.T) {
 		result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: kind})
 		require.NoError(t, err)
 		require.Equal(t, "no_evidence", result.Disposition)
-		require.Contains(t, result.Chapters[0].Message, "No conclusion")
+		// Capture does not claim events are absent; it names the CDP surface the
+		// console/network modalities are read from.
+		require.Contains(t, result.Chapters[0].Message, "debug-enabled WebView")
 	}
 	require.Empty(t, adapter.Calls())
 }

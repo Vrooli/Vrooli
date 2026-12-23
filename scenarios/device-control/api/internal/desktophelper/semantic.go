@@ -13,6 +13,8 @@ import (
 
 	"github.com/google/uuid"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appdata"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appstorage"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -51,12 +53,14 @@ type semanticBackend struct {
 	observed                              []sessions.DesktopSemanticElement
 	pixels                                semanticPixels
 	access                                semanticAccess
+	storage                               appstorage.Resolver
 	busID                                 string
 	mu                                    sync.Mutex
 	revision, leaseID, geometry           string
 	expires                               time.Time
 	entries                               map[string]semanticEntry
 	applications                          map[string]atspi.Ref
+	appData                               map[string][]string
 	applicationRevision, applicationLease string
 	applicationExpires                    time.Time
 	refreshEpoch                          uint64
@@ -64,6 +68,7 @@ type semanticBackend struct {
 
 func (b *semanticBackend) clearApplications() {
 	b.applications = nil
+	b.appData = nil
 	b.applicationRevision = ""
 	b.applicationLease = ""
 }
@@ -93,13 +98,71 @@ func (b *semanticBackend) Applications(ctx context.Context, leaseID string) (ses
 	}
 	catalog := sessions.DesktopApplications{Revision: uuid.NewString(), ExpiresAt: time.Now().Add(30 * time.Second)}
 	refs := map[string]atspi.Ref{}
+	dataDirs := map[string][]string{}
+	windowAccess, canEnrich := access.(interface {
+		ApplicationWindow(context.Context, atspi.Application) (atspi.ApplicationWindow, bool)
+	})
+	enrichCtx, enrichCancel := context.WithTimeout(ctx, 750*time.Millisecond)
+	defer enrichCancel()
 	for _, app := range apps {
 		id := uuid.NewString()
 		refs[id] = app.Ref
-		catalog.Applications = append(catalog.Applications, sessions.DesktopApplication{ID: id, Name: app.Name, ProcessID: app.Ref.PID})
+		item := sessions.DesktopApplication{
+			ID: id, Name: app.Name, ProcessID: app.Ref.PID,
+			DataDirs: b.storage.LocationsForProcess("linux", app.Name, app.Ref.PID),
+		}
+		if canEnrich && enrichCtx.Err() == nil {
+			if window, ok := windowAccess.ApplicationWindow(enrichCtx, app); ok {
+				if window.BoundsKnown {
+					item.Bounds = &sessions.DesktopBounds{X: window.X, Y: window.Y, Width: window.Width, Height: window.Height}
+				}
+				if window.FocusedKnown {
+					focused := window.Focused
+					item.Focused = &focused
+				}
+				if window.MinimizedKnown {
+					minimized := window.Minimized
+					item.Minimized = &minimized
+				}
+			}
+		}
+		if len(item.DataDirs) > 0 {
+			dataDirs[id] = append([]string(nil), item.DataDirs...)
+		}
+		catalog.Applications = append(catalog.Applications, item)
 	}
-	b.applications, b.applicationRevision, b.applicationLease, b.applicationExpires = refs, catalog.Revision, leaseID, catalog.ExpiresAt
+	b.applications, b.appData = refs, dataDirs
+	b.applicationRevision, b.applicationLease, b.applicationExpires = catalog.Revision, leaseID, catalog.ExpiresAt
 	return catalog, nil
+}
+
+func (b *semanticBackend) AppData(ctx context.Context, id, revision, relativePath, leaseID string, limit int) (sessions.DesktopAppData, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.clear()
+	if _, ok := b.applications[id]; !ok || leaseID == "" || leaseID != b.applicationLease || revision != b.applicationRevision || !time.Now().Before(b.applicationExpires) {
+		return sessions.DesktopAppData{}, atspi.ErrRefused
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppData{}, err
+	}
+	listing, err := appdata.List(b.appData[id], relativePath, limit)
+	if err != nil {
+		return sessions.DesktopAppData{}, err
+	}
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppData{}, err
+	}
+	out := sessions.DesktopAppData{Truncated: listing.Truncated, Entries: make([]sessions.DesktopAppDataEntry, 0, len(listing.Entries))}
+	for _, entry := range listing.Entries {
+		out.Entries = append(out.Entries, sessions.DesktopAppDataEntry{
+			Name: entry.Name, Path: entry.Path, Directory: entry.Directory,
+			SizeBytes: entry.SizeBytes, SQLite: entry.SQLite, ModifiedAt: entry.ModifiedAt,
+		})
+	}
+	return out, nil
 }
 
 func (b *semanticBackend) ObserveApplication(ctx context.Context, id, revision, leaseID string) (sessions.DesktopObservation, error) {
@@ -114,6 +177,107 @@ func (b *semanticBackend) ObserveApplication(ctx context.Context, id, revision, 
 	defer cancel()
 	// Traverse the retained unique owner. Never resolve a replacement by PID.
 	return b.observeRoot(ctx, root, leaseID)
+}
+
+func (b *semanticBackend) AppDataRead(ctx context.Context, id, revision, relativePath, leaseID string, maxBytes int) (sessions.DesktopAppDataFile, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.clear()
+	if _, ok := b.applications[id]; !ok || leaseID == "" || leaseID != b.applicationLease || revision != b.applicationRevision || !time.Now().Before(b.applicationExpires) {
+		return sessions.DesktopAppDataFile{}, atspi.ErrRefused
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataFile{}, err
+	}
+	file, err := appdata.ReadFile(b.appData[id], relativePath, maxBytes)
+	if err != nil {
+		return sessions.DesktopAppDataFile{}, err
+	}
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataFile{}, err
+	}
+	return sessions.DesktopAppDataFile{Path: file.Path, Data: file.Data, SizeBytes: file.SizeBytes, Truncated: file.Truncated}, nil
+}
+
+func (b *semanticBackend) AppDataQuery(ctx context.Context, id, revision, relativePath, query, leaseID string, maxRows, maxBytes int) (sessions.DesktopAppDataQuery, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.clear()
+	if _, ok := b.applications[id]; !ok || leaseID == "" || leaseID != b.applicationLease || revision != b.applicationRevision || !time.Now().Before(b.applicationExpires) {
+		return sessions.DesktopAppDataQuery{}, atspi.ErrRefused
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataQuery{}, err
+	}
+	result, err := appdata.QuerySQLite(ctx, b.appData[id], relativePath, query, maxRows, maxBytes)
+	if err != nil {
+		return sessions.DesktopAppDataQuery{}, err
+	}
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataQuery{}, err
+	}
+	return sessions.DesktopAppDataQuery{
+		Path: result.Path, Columns: result.Columns, Rows: result.Rows,
+		Truncated: result.Truncated, QueryAuthority: appdata.QueryAuthorityOnDevice,
+	}, nil
+}
+
+func (b *semanticBackend) AppDataExport(ctx context.Context, id, revision, relativePath string, offset uint64, maxBytes int, leaseID string) (sessions.DesktopAppDataExportChunk, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.clear()
+	if _, ok := b.applications[id]; !ok || leaseID == "" || leaseID != b.applicationLease || revision != b.applicationRevision || !time.Now().Before(b.applicationExpires) {
+		return sessions.DesktopAppDataExportChunk{}, atspi.ErrRefused
+	}
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataExportChunk{}, err
+	}
+	chunk, err := appdata.ExportFileChunk(ctx, b.appData[id], relativePath, offset, maxBytes)
+	if err != nil {
+		return sessions.DesktopAppDataExportChunk{}, err
+	}
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataExportChunk{}, err
+	}
+	return sessions.DesktopAppDataExportChunk{
+		Path: chunk.Path, Offset: chunk.Offset, NextOffset: chunk.NextOffset,
+		SizeBytes: chunk.SizeBytes, Data: chunk.Data, EOF: chunk.EOF, SHA256: chunk.SHA256,
+	}, nil
+}
+
+func (b *semanticBackend) AppDataWrite(ctx context.Context, id, revision, relativePath string, spec appdata.WriteSpec, leaseID string) (sessions.DesktopAppDataWriteResult, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.clear()
+	if _, ok := b.applications[id]; !ok || leaseID == "" || leaseID != b.applicationLease || revision != b.applicationRevision || !time.Now().Before(b.applicationExpires) {
+		return sessions.DesktopAppDataWriteResult{}, atspi.ErrRefused
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataWriteResult{}, err
+	}
+	outcome, err := appdata.WriteSQLite(ctx, b.appData[id], relativePath, spec)
+	if err != nil {
+		return sessions.DesktopAppDataWriteResult{}, err
+	}
+	if err := b.pixels.CheckSession(ctx); err != nil {
+		return sessions.DesktopAppDataWriteResult{}, err
+	}
+	return sessions.DesktopAppDataWriteResult{
+		Path: outcome.Path, BackupPath: outcome.BackupPath, RowsAffected: outcome.RowsAffected,
+		BytesWritten: outcome.BytesWritten, SnapshotBytes: outcome.SnapshotBytes,
+		BackupBytes: outcome.BackupBytes, SnapshotSHA256: outcome.SnapshotSHA256,
+		BackupSHA256: outcome.BackupSHA256, WrittenSHA256: outcome.WrittenSHA256,
+		SnapshotChunks: outcome.SnapshotChunks, SnapshotLimitBytes: outcome.SnapshotLimitBytes,
+		WriteAuthority: outcome.WriteAuthority, Verified: outcome.Verified,
+	}, nil
 }
 
 func (b *semanticBackend) clear() { b.observed = nil; b.entries = nil; b.revision = ""; b.leaseID = "" }

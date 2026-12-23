@@ -10,7 +10,9 @@ import (
 	"errors"
 	"time"
 
-	"google.golang.org/protobuf/encoding/protowire"
+	wirev1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/wire"
+
+	"google.golang.org/protobuf/proto"
 )
 
 // The Cast TLS certificate is short-lived. Bind each new connection to
@@ -32,10 +34,15 @@ func receiverProof(conn *tls.Conn) (string, error) {
 		return "", err
 	}
 	// DeviceAuthMessage.challenge with sender_nonce and SHA256.
-	challenge := protowire.AppendBytes(protowire.AppendTag(nil, 2, protowire.BytesType), nonce)
-	challenge = protowire.AppendVarint(protowire.AppendTag(challenge, 3, protowire.VarintType), 1)
-	msg := castMessage{SourceID: "sender-0", DestinationID: "receiver-0", Namespace: deviceAuthNS,
-		PayloadBinary: protowire.AppendBytes(protowire.AppendTag(nil, 1, protowire.BytesType), challenge)}
+	challenge, err := proto.Marshal(&wirev1.DeviceAuthMessage{
+		Challenge: &wirev1.DeviceAuthMessage_Challenge{
+			SenderNonce: nonce, HashAlgorithm: proto.Uint64(1),
+		},
+	})
+	if err != nil {
+		return "", errReceiverProof
+	}
+	msg := castMessage{SourceID: "sender-0", DestinationID: "receiver-0", Namespace: deviceAuthNS, PayloadBinary: challenge}
 	if err := writeCast(conn, msg); err != nil {
 		return "", err
 	}
@@ -50,68 +57,25 @@ func receiverProof(conn *tls.Conn) (string, error) {
 }
 
 func verifiedKey(payload, nonce, tlsCertificate []byte, now time.Time) (string, error) {
-	field, kind, n := protowire.ConsumeTag(payload)
-	if n < 0 || field != 2 || kind != protowire.BytesType {
+	var message wirev1.DeviceAuthMessage
+	if err := proto.Unmarshal(payload, &message); err != nil || len(message.ProtoReflect().GetUnknown()) != 0 || message.Challenge != nil || message.Response == nil {
 		return "", errReceiverProof
 	}
-	response, consumed := protowire.ConsumeBytes(payload[n:])
-	if consumed < 0 || n+consumed != len(payload) {
+	response := message.Response
+	if len(response.ProtoReflect().GetUnknown()) != 0 {
 		return "", errReceiverProof
 	}
-	var signature, certificate, echo []byte
-	var digest uint64
-	// AuthResponse contains the signature, signing certificate, echoed
-	// nonce and algorithms. Reject duplicate or incorrectly typed fields.
-	var seen uint32
-	for len(response) != 0 {
-		field, kind, n = protowire.ConsumeTag(response)
-		if n < 0 {
-			return "", errReceiverProof
-		}
-		response = response[n:]
-		size := protowire.ConsumeFieldValue(field, kind, response)
-		if size < 0 {
-			return "", errReceiverProof
-		}
-		if field == 1 || field == 2 || field == 4 || field == 5 || field == 6 {
-			bit := uint32(1) << field
-			if seen&bit != 0 {
-				return "", errReceiverProof
-			}
-			seen |= bit
-			if field == 4 || field == 6 {
-				if kind != protowire.VarintType {
-					return "", errReceiverProof
-				}
-				v, _ := protowire.ConsumeVarint(response)
-				if field == 4 && v != 1 {
-					return "", errReceiverProof
-				}
-				if field == 6 {
-					digest = v
-				}
-			} else {
-				if kind != protowire.BytesType {
-					return "", errReceiverProof
-				}
-				v, _ := protowire.ConsumeBytes(response)
-				switch field {
-				case 1:
-					signature = v
-				case 2:
-					certificate = v
-				case 5:
-					echo = v
-				}
-			}
-		}
-		response = response[size:]
-	}
-	if digest != 1 || !bytes.Equal(echo, nonce) {
+	if response.HashAlgorithm != nil && *response.HashAlgorithm != 1 {
 		return "", errReceiverProof
 	}
-	cert, err := x509.ParseCertificate(certificate)
-	if err != nil || now.Before(cert.NotBefore) || now.After(cert.NotAfter) || cert.CheckSignature(x509.SHA256WithRSA, append(nonce[:len(nonce):len(nonce)], tlsCertificate...), signature) != nil {
+	if response.SignatureAlgorithm == nil || *response.SignatureAlgorithm != 1 {
+		return "", errReceiverProof
+	}
+	if len(response.Signature) == 0 || len(response.Certificate) == 0 || !bytes.Equal(response.SenderNonce, nonce) {
+		return "", errReceiverProof
+	}
+	cert, err := x509.ParseCertificate(response.Certificate)
+	if err != nil || now.Before(cert.NotBefore) || now.After(cert.NotAfter) || cert.CheckSignature(x509.SHA256WithRSA, append(nonce[:len(nonce):len(nonce)], tlsCertificate...), response.Signature) != nil {
 		return "", errReceiverProof
 	}
 	key := sha256.Sum256(cert.RawSubjectPublicKeyInfo)

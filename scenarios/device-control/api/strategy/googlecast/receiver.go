@@ -101,13 +101,15 @@ func (s *Strategy) probeStatus(ctx context.Context, d *Device) error {
 	}
 	var key string
 	c := wireClient{endpoint: d.Endpoint, expectedKey: d.PeerSHA256, recordKey: func(v string) { key = v }}
-	reply, err := c.request(attempt, receiverNS, map[string]any{"type": "GET_STATUS"}, "receiver-0")
+	reply, err := c.request(attempt, receiverNS, castRequest{Type: "GET_STATUS"}, "receiver-0")
 	if err != nil {
 		return err
 	}
-	if _, ok := reply["status"].(map[string]any); !ok || key == "" {
+	if len(reply.Status) == 0 || key == "" {
 		return errReceiverProof
 	}
+	status, _ := decodeCastStatus(reply.Status)
+	_ = status
 	d.PeerSHA256 = key
 	return nil
 }

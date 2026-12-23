@@ -175,7 +175,7 @@ type continuationOffer struct {
 	State       string                       `json:"state"`
 	Harness     string                       `json:"harness"`
 	HarnessName string                       `json:"harness_name"`
-	Limit       cliutil.CodingLimit          `json:"limit"`
+	Limit       codingLimitView              `json:"limit"`
 	Primary     string                       `json:"primary,omitempty"`
 	Routes      []continuationRoute          `json:"routes"`
 	Credits     *creditTerms                 `json:"credits,omitempty"`
@@ -222,6 +222,7 @@ type continuationFacts struct {
 	OnCredits         bool
 	RevocationPending bool
 	Consent           *cliutil.CodingBackupConsent
+	CreditProvider    string
 	ExhaustedSource   string
 	Sources           []sourceFact
 	Handoffs          []harnessFact
@@ -232,7 +233,7 @@ type continuationFacts struct {
 // --- Pure planning --------------------------------------------------------------
 
 func planContinuation(f continuationFacts, policy continuationPolicy) continuationOffer {
-	offer := continuationOffer{State: "clear", Harness: f.Harness.ID, HarnessName: f.Harness.Name, Limit: f.Limit, Routes: []continuationRoute{}, Consent: f.Consent}
+	offer := continuationOffer{State: "clear", Harness: f.Harness.ID, HarnessName: f.Harness.Name, Limit: limitView(f.Limit, f.CreditProvider), Routes: []continuationRoute{}, Consent: f.Consent}
 	switch {
 	case f.RevocationPending:
 		offer.State = "revocation_pending"
@@ -298,7 +299,7 @@ func canLead(route continuationRoute) bool {
 
 func sourceRoutes(f continuationFacts) []continuationRoute {
 	var routes []continuationRoute
-	seen := map[string]bool{f.ExhaustedSource: true}
+	seen := map[string]bool{f.ExhaustedSource: true, f.CreditProvider: true}
 	for _, source := range f.Sources {
 		choice := source.Choice
 		if seen[choice.Source] {
@@ -446,9 +447,10 @@ func harnessDisplayName(id string) string {
 // the routes it vouches for; waiting is always available.
 func (s *Server) gatherContinuationFacts(ctx context.Context, row sessionstore.Metadata) continuationFacts {
 	id := string(row.AgentType)
-	f := continuationFacts{Now: time.Now(), Harness: harnessFact{ID: id, Name: harnessDisplayName(id)}}
-	f.Limit = s.codingBackupLimit(ctx, id, row.ID)
+	f := continuationFacts{Harness: harnessFact{ID: id, Name: harnessDisplayName(id)}}
 	f.OnCredits = sessionOnCredits(row)
+	f.Limit, f.CreditProvider = s.sessionCodingLimit(ctx, id, row.ID, f.OnCredits)
+	f.Now = time.Now()
 	if g := s.savedBackupGrant(ctx, id); g != nil {
 		f.RevocationPending = g.RevocationPending
 		if !g.RevocationPending {
@@ -463,7 +465,9 @@ func (s *Server) gatherContinuationFacts(ctx context.Context, row sessionstore.M
 		return f
 	}
 	choices := s.GetRoleModelChoices(ctx, id, "local", id)
-	f.ExhaustedSource = exhaustedSource(choices.Choices, row.LaunchCommand)
+	if f.CreditProvider == "" {
+		f.ExhaustedSource = exhaustedSource(choices.Choices, row.LaunchCommand)
+	}
 	f.Sources = s.probeSources(ctx, choices.Choices)
 	f.Handoffs = installedCreditHarnesses(id)
 	harnesses := []string{id}

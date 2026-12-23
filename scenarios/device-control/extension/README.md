@@ -129,6 +129,20 @@ Choose **Record this page**, perform the steps and choose **Stop recording**. Op
 - The recorder is limited to the current top-level document. Finish sign-in before recording. A sign-in code or token in the address prevents recording. Sensitive fields, navigation or a tab switch stop recording. A recording ends after five minutes or 250 events.
 - Chrome session storage holds the draft for up to 15 minutes after stopping. **Discard** removes it immediately. A downloaded file stays where you saved it. No recording is sent to the workspace automatically.
 
+## Follow live console and network events
+
+Extension 1.9 and later can follow a consented selected tab's console and
+network events through the same lease-scoped debugger attachment used for
+preview and trusted input. The broker authorizes one `observe` admission and
+rechecks the live lease, view permission, URL scope, private-content guard and
+selected-tab consent before and during the stream. Only bounded projected
+console, exception, browser-log, request, response and load-failure events
+cross the bridge; no raw CDP endpoint or arbitrary debugger command is exposed.
+Navigation to a credential address or private content, debugger detach, preview
+teardown, human takeover or revocation ends the stream with an explicit failure
+or `gap` event. Use `device-control browser events --session <id> --modality
+console --modality network` against the broker SSE route.
+
 ## Control and permissions
 
 The extension connects to a loopback Web Console. It exchanges a one-time request at `/api/v1/browser/bridge/pair`, opens only the matching `/api/v1/browser/bridge/socket` and proves the approved tab and document. It retains the active lease in worker memory. A brief disconnect can reconnect that same lease until its expiry. No input command is replayed after an uncertain result.

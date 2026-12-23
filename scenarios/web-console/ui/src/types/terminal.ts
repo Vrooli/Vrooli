@@ -10,6 +10,19 @@
  *
  * [REQ:P0-002b] WebSocket I/O Streaming
  */
+
+/** Leader-declared surface layout, as it appears on the wire. */
+export interface SurfaceWire {
+	view?: string;
+	tx?: number;
+	ty?: number;
+	tw?: number;
+	th?: number;
+	/** Leader physical screen aspect (width ÷ height), or absent when unknown. */
+	aspect?: number;
+	chrome?: string[];
+}
+
 export interface TerminalMessage {
   type:
     | "stdin"
@@ -101,6 +114,14 @@ export interface TerminalMessage {
 	 * reasons besides a keyboard.
 	 */
 	kbOpen?: boolean;
+	/**
+	 * How the leader's window composes its terminal with the chrome around it.
+	 * Followers render this descriptor instead of guessing the leader's device
+	 * state from the shared grid. See `lib/leaderSurface.ts`. A null value
+	 * means the leader declared no surface and is always sent, so a handover
+	 * clears a previous leader's declaration.
+	 */
+	surface?: SurfaceWire | null;
 	holdsLease?: boolean;
 	viewerCount?: number;
 	/** Server-owned predictive-input authorization. Unknown is fail-closed. */

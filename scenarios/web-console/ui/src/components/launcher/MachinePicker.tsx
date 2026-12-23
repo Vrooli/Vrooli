@@ -204,7 +204,7 @@ export default function MachinePicker({
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-wc-text-faint transition", open && "rotate-180")} aria-hidden />
       </button>
 
-      {open && <ResponsiveDialog testId="launcher-machine-menu" open={open} onClose={close}
+      {open && <ResponsiveDialog avoidKeyboard testId="launcher-machine-menu" open={open} onClose={close}
         title={t(strings.launcher.chooseMachine)} closeLabel={t(strings.terminalLauncher.closeAriaLabel)} panelClassName="wc-rcl-theme">
         <div className="p-3">
           <div className="flex items-center justify-between gap-2 px-3">

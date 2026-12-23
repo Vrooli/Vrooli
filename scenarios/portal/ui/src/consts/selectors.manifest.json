@@ -1,6 +1,10 @@
 {
   "schemaVersion": 1,
   "selectors": {
+    "appLibrary.viewerBackToApps": {
+      "testId": "scenario-viewer-back-to-apps",
+      "selector": "[data-testid=\"scenario-viewer-back-to-apps\"]"
+    },
     "appLibrary.viewerDirectOpen": {
       "testId": "scenario-viewer-direct-open",
       "selector": "[data-testid=\"scenario-viewer-direct-open\"]"
@@ -17,6 +21,10 @@
       "testId": "scenario-viewer-inspect-result",
       "selector": "[data-testid=\"scenario-viewer-inspect-result\"]"
     },
+    "appLibrary.viewerLoading": {
+      "testId": "scenario-viewer-loading",
+      "selector": "[data-testid=\"scenario-viewer-loading\"]"
+    },
     "appLibrary.viewerLogs": {
       "testId": "scenario-viewer-logs",
       "selector": "[data-testid=\"scenario-viewer-logs\"]"
@@ -29,9 +37,17 @@
       "testId": "scenario-viewer-report",
       "selector": "[data-testid=\"scenario-viewer-report\"]"
     },
+    "appLibrary.viewerRoute": {
+      "testId": "scenario-viewer-route",
+      "selector": "[data-testid=\"scenario-viewer-route\"]"
+    },
     "appLibrary.viewerSwarmFix": {
       "testId": "scenario-viewer-swarm-fix",
       "selector": "[data-testid=\"scenario-viewer-swarm-fix\"]"
+    },
+    "appLibrary.viewerUnavailable": {
+      "testId": "scenario-viewer-unavailable",
+      "selector": "[data-testid=\"scenario-viewer-unavailable\"]"
     },
     "appLibrary.viewerVariant": {
       "testId": "scenario-viewer-variant",
@@ -233,6 +249,10 @@
       "testId": "theme-select",
       "selector": "[data-testid=\"theme-select\"]"
     },
+    "pages.apps": {
+      "testId": "page-apps",
+      "selector": "[data-testid=\"page-apps\"]"
+    },
     "pages.dashboard": {
       "testId": "page-dashboard",
       "selector": "[data-testid=\"page-dashboard\"]"
@@ -240,6 +260,14 @@
     "pages.settings": {
       "testId": "page-settings",
       "selector": "[data-testid=\"page-settings\"]"
+    },
+    "apps.list": {
+      "testId": "apps-list",
+      "selector": "[data-testid=\"apps-list\"]"
+    },
+    "apps.search": {
+      "testId": "apps-search",
+      "selector": "[data-testid=\"apps-search\"]"
     },
     "errorBoundary.root": {
       "testId": "error-boundary-root",
@@ -281,8 +309,42 @@
           "type": "enum",
           "values": [
             "dashboard",
+            "apps",
             "settings"
           ]
+        }
+      ]
+    },
+    "apps.card": {
+      "description": "Application card by scenario",
+      "selectorPattern": "[data-testid=\"apps-card-${scenario}\"]",
+      "testIdPattern": "apps-card-${scenario}",
+      "params": [
+        {
+          "name": "scenario",
+          "type": "string"
+        }
+      ]
+    },
+    "apps.open": {
+      "description": "Open action by scenario",
+      "selectorPattern": "[data-testid=\"apps-open-${scenario}\"]",
+      "testIdPattern": "apps-open-${scenario}",
+      "params": [
+        {
+          "name": "scenario",
+          "type": "string"
+        }
+      ]
+    },
+    "apps.start": {
+      "description": "Start action by scenario",
+      "selectorPattern": "[data-testid=\"apps-start-${scenario}\"]",
+      "testIdPattern": "apps-start-${scenario}",
+      "params": [
+        {
+          "name": "scenario",
+          "type": "string"
         }
       ]
     },
@@ -381,7 +443,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "a86dcb2275ded483acf76c320914cb0f46616c5b67535e607f230168344b5f13",
-    "ui/src/consts/selectors.ts": "b6b61d23cb830029a2072a81b05d4593821a1fa1c97a225f49d68b6fe095c5da",
+    "ui/src/consts/selectors.ts": "f376e3704ca1941731bd3af6324d0cd75365127446f50b0da6eccac67d975425",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

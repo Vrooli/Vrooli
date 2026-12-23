@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { useGroupActions } from "../hooks/useGroupActions";
 import { useWorkspaceStore, type TabGroupMeta } from "../stores/useWorkspaceStore";
@@ -36,7 +36,7 @@ describe("group collapse persistence", () => {
     act(() => { result.current.toggleGroupCollapsed("g1"); });
 
     expect(useWorkspaceStore.getState().groups[0]?.isCollapsed).toBe(true);
-    expect(mockUpdateTabGroup).toHaveBeenCalledWith("g1", { is_collapsed: true });
+    expect(mockUpdateTabGroup).toHaveBeenCalledWith("g1", { name: "Ship it", color: "#22d3ee", is_collapsed: true });
   });
 
   // The expand half has to persist too, or a collapsed group could never be
@@ -47,18 +47,18 @@ describe("group collapse persistence", () => {
     act(() => { result.current.toggleGroupCollapsed("g1"); });
 
     expect(useWorkspaceStore.getState().groups[0]?.isCollapsed).toBe(false);
-    expect(mockUpdateTabGroup).toHaveBeenCalledWith("g1", { is_collapsed: false });
+    expect(mockUpdateTabGroup).toHaveBeenCalledWith("g1", { name: "Ship it", color: "#22d3ee", is_collapsed: false });
   });
 
   // Guards the read-back: negating a stale value would persist the opposite of
   // what the store now holds.
-  it("persists the value the store ended on, not the one it started from", () => {
+  it("persists the value the store ended on, not the one it started from", async () => {
     const { result } = renderHook(() => useGroupActions());
     act(() => { result.current.toggleGroupCollapsed("g1"); });
     act(() => { result.current.toggleGroupCollapsed("g1"); });
 
-    expect(mockUpdateTabGroup).toHaveBeenNthCalledWith(1, "g1", { is_collapsed: true });
-    expect(mockUpdateTabGroup).toHaveBeenNthCalledWith(2, "g1", { is_collapsed: false });
+    expect(mockUpdateTabGroup).toHaveBeenNthCalledWith(1, "g1", { name: "Ship it", color: "#22d3ee", is_collapsed: true });
+    await waitFor(() => expect(mockUpdateTabGroup).toHaveBeenNthCalledWith(2, "g1", { name: "Ship it", color: "#22d3ee", is_collapsed: false }));
   });
 
   it("does nothing for a group that is not in the store", () => {

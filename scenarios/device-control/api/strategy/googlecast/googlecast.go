@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -88,6 +89,22 @@ func New(options ...Option) *Strategy {
 
 func (s *Strategy) ID() string { return "google-cast" }
 
+// Profile declares the Cast topology: the cast platform, the google-tv
+// discovery scope, and the tv and speaker classes.
+func (s *Strategy) Profile() strategy.Profile {
+	return strategy.Profile{
+		Platform:        strategy.PlatformCast,
+		DeviceClasses:   []string{strategy.ClassTV, strategy.ClassSpeaker},
+		DiscoveryScopes: []string{strategy.ScopeGoogleTV},
+		TransportKind:   strategy.TransportKindCast,
+		TransportRoles:  []string{strategy.TransportRoleState, strategy.TransportRoleMedia, strategy.TransportRoleProperty, strategy.TransportRoleSensor},
+		Guidance: []strategy.GuidanceRef{
+			{Title: "Connect and authorize a TV or receiver", Path: "docs/guides/connecting-a-device.md", Kind: strategy.GuidanceGuide},
+			{Title: "Device Control capabilities", Path: "docs/reference/capabilities.md", Kind: strategy.GuidanceReference},
+		},
+	}
+}
+
 func (s *Strategy) Describe(context.Context) (strategy.Declaration, error) {
 	return strategy.Declaration{
 		StrategyID: s.ID(), Description: "Google Cast receiver transport", Status: strategy.StatusAvailable,
@@ -157,11 +174,23 @@ func (d Device) observed(health string) strategy.Device {
 	if key == "" {
 		key = d.ID
 	}
-	device := strategy.Device{ID: d.InventoryID(), Serial: key, IdentityKey: key, IdentityKind: string(identity.CastID), Name: d.Name, Model: d.Model, Endpoint: d.Endpoint, StrategyID: "google-cast", Transport: "cast", Health: health, ObservedAt: time.Now().UTC()}
+	device := strategy.Device{ID: d.InventoryID(), Serial: key, IdentityKey: key, IdentityKind: string(identity.CastID), DeviceClass: deviceClass(d), Name: d.Name, Model: d.Model, Endpoint: d.Endpoint, StrategyID: "google-cast", Transport: "cast", Health: health, ObservedAt: time.Now().UTC()}
 	if d.PeerSHA256 != "" {
 		device.Transports = []strategy.DeviceTransport{{StrategyID: device.StrategyID, Name: device.Transport, CastPeerSHA256: d.PeerSHA256}}
 	}
 	return device
+}
+
+// deviceClass is the Cast adapter's declared class hint: a speaker-class
+// device model is a speaker, otherwise the receiver is a TV. The control plane
+// persists this class and does not re-classify by model.
+var castSpeakerModel = regexp.MustCompile(`(?i)(^|[^a-z0-9])(speakers?|sound[ _-]?bar|google[ _-]home([ _-](mini|max))?|nest[ _-](mini|audio)|chromecast[ _-]audio|audio[ _-]group)([^a-z0-9]|$)`)
+
+func deviceClass(d Device) string {
+	if castSpeakerModel.MatchString(d.Model) || castSpeakerModel.MatchString(d.Name) {
+		return strategy.ClassSpeaker
+	}
+	return strategy.ClassTV
 }
 
 func (s *Strategy) ForDevice(serial string) strategy.Strategy {
@@ -170,6 +199,12 @@ func (s *Strategy) ForDevice(serial string) strategy.Strategy {
 
 // ForReceiver is scoped by the Cast identity, even on a composed TV with
 // a different primary serial. Only the profile owner supplies an address.
+// ScopeReceiver returns one receiver-scoped strategy through the strategy
+// interface so discovery/control need not assert the concrete adapter type.
+func (s *Strategy) ScopeReceiver(receiver Device) strategy.Strategy {
+	return s.ForReceiver(receiver)
+}
+
 func (s *Strategy) ForReceiver(receiver Device) *Strategy {
 	clone := *s
 	clone.selected = &receiver
@@ -178,6 +213,41 @@ func (s *Strategy) ForReceiver(receiver Device) *Strategy {
 
 func (s *Strategy) DiscoverCast(ctx context.Context) ([]Device, error) {
 	return s.discoveredDevices(ctx)
+}
+
+// DiscoveredServiceTypes returns the mDNS service names this adapter answers.
+func (s *Strategy) DiscoveredServiceTypes() []string {
+	return append([]string(nil), discovery.GoogleCastServices...)
+}
+
+// DiscoverTargets implements strategy.ServiceDiscoverer.
+func (s *Strategy) DiscoverTargets(ctx context.Context) ([]strategy.DiscoveredTarget, error) {
+	devices, err := s.discoveredDevices(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]strategy.DiscoveredTarget, 0, len(devices))
+	for _, device := range devices {
+		serial := strings.TrimSpace(device.IdentityKey)
+		if serial == "" {
+			serial = strings.TrimSpace(device.ID)
+		}
+		out = append(out, strategy.DiscoveredTarget{
+			ID: device.InventoryID(), Serial: serial, Name: device.Name, Model: device.Model,
+			Endpoint: device.Endpoint, Address: device.Address, Service: device.Service, Port: device.Port,
+			TXT: cloneTXT(device.TXT), IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind,
+			PeerSHA256: device.PeerSHA256, Transport: "google-cast",
+		})
+	}
+	return out, nil
+}
+
+// ScopeReceiverTarget implements strategy.ReceiverTargetScoper.
+func (s *Strategy) ScopeReceiverTarget(target strategy.DiscoveredTarget) strategy.Strategy {
+	return s.ForReceiver(Device{
+		ID: target.ID, Name: target.Name, Model: target.Model, Endpoint: target.Endpoint,
+		IdentityKey: target.IdentityKey, IdentityKind: target.IdentityKind, PeerSHA256: target.PeerSHA256,
+	})
 }
 
 func (s *Strategy) discoveredDevices(ctx context.Context) ([]Device, error) {

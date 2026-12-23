@@ -13,7 +13,6 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidinput"
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 
 	"github.com/google/uuid"
 )
@@ -88,15 +87,7 @@ func localAndroidTarget(record devicedomain.Record) bool {
 	if !localDeviceRoute(record) || strings.HasPrefix(record.ID, "unreachable:") {
 		return false
 	}
-	if record.StrategyID == "android-adb" {
-		return true
-	}
-	for _, profile := range record.Transports {
-		if profile.StrategyID == "android-adb" {
-			return true
-		}
-	}
-	return false
+	return recordHasTransportKind(record, strategy.TransportKindADB)
 }
 
 func (s *Service) ListDeviceTargets(ctx context.Context, owner string) []DeviceTarget {
@@ -124,6 +115,26 @@ func (s *Service) deviceTarget(id string) (devicedomain.Record, error) {
 	return record, nil
 }
 
+// workspaceTarget resolves a local Android target or a remote-only device that
+// belongs to this workspace. Local-only operations still use deviceTarget; the
+// turn and handoff owner admits remote-only surfaces through this helper.
+func (s *Service) workspaceTarget(id string) (devicedomain.Record, error) {
+	record, found := s.devices.Get(id)
+	if !found || id != record.ID || (!localAndroidTarget(record) && !s.remoteOperationTarget(id)) {
+		return devicedomain.Record{}, ErrDeviceTargetUnknown
+	}
+	return record, nil
+}
+
+func (s *Service) workspaceTargetView(ctx context.Context, record devicedomain.Record, owner string) DeviceTarget {
+	if s.remoteOperationTarget(record.ID) {
+		if remote, ok := s.remoteNativeSurface(ctx, record, owner); ok {
+			return remote.DeviceTarget
+		}
+	}
+	return s.deviceTargetView(ctx, record, owner)
+}
+
 func (s *Service) deviceTargetView(ctx context.Context, record devicedomain.Record, owner string) DeviceTarget {
 	target := DeviceTarget{ID: record.ID, Kind: "device", Availability: "offline", Driver: "idle"}
 	fallback := "Android device"
@@ -132,7 +143,7 @@ func (s *Service) deviceTargetView(ctx context.Context, record devicedomain.Reco
 	} else if record.Status == "unauthorized" {
 		target.ConnectionIssue = "authorization_required"
 	}
-	if deviceTargetIsTelevision(record) || (target.Kind != "emulator" && mediaClass(record) == "tv") {
+	if class := mediaClass(record); class == strategy.ClassTV && (target.Kind != "emulator" || record.DeviceClass == strategy.ClassTV) {
 		target.DeviceClass, fallback = "tv", "Android TV"
 	}
 	target.Name = targetName(record, fallback)
@@ -189,6 +200,9 @@ func (s *Service) targetDriver(ctx context.Context, owner string, target DeviceT
 }
 
 func (s *Service) GetDeviceTarget(ctx context.Context, id, owner string) (DeviceTarget, error) {
+	if s.remoteOperationTarget(id) {
+		return s.remoteWorkspaceTargetState(ctx, id, owner)
+	}
 	record, err := s.deviceTarget(id)
 	if err != nil {
 		return DeviceTarget{}, err
@@ -232,17 +246,82 @@ func (s *Service) GetDeviceTarget(ctx context.Context, id, owner string) (Device
 	target.Relock = s.lockOwed(id, state)
 	if deviceTargetScreenReady(state) {
 		target.CanLock = (target.Driver == "idle" || target.ControlID != "") && s.canPrepareDeviceTarget(probeCtx, record, owner) &&
-			deviceTargetPrepareRoute(record, route, adapter)
+			s.deviceTargetPrepareRoute(record, route, adapter)
 	}
 	if !deviceTargetScreenReady(state) {
 		target.CanObserve, target.CanControl = false, false
 		if target.Driver == "idle" {
 			target.ControlID = ""
 			target.CanPrepare = knownDeviceTargetScreen(state) && s.canPrepareDeviceTarget(probeCtx, record, owner) &&
-				deviceTargetPrepareRoute(record, route, adapter)
+				s.deviceTargetPrepareRoute(record, route, adapter)
 		}
 	}
 	return target, nil
+}
+
+// remoteWorkspaceTargetState projects a remote-only workspace target and
+// refreshes its state from the host node. A screen/lock observation that is
+// known to be unready withdraws the same capabilities as a local target; a
+// screenless companion keeps its declared control surface.
+func (s *Service) remoteWorkspaceTargetState(ctx context.Context, id, owner string) (DeviceTarget, error) {
+	record, found := s.devices.Get(id)
+	if !found || id != record.ID {
+		return DeviceTarget{}, ErrDeviceTargetUnknown
+	}
+	surface, ok := s.remoteNativeSurface(ctx, record, owner)
+	if !ok {
+		return DeviceTarget{}, ErrDeviceTargetUnknown
+	}
+	target := surface.DeviceTarget
+	state, readErr := s.ReadDeviceState(ctx, id)
+	if readErr != nil || !hasObservedDeviceState(state) {
+		target.Availability, target.CanObserve, target.CanControl = "offline", false, false
+		if target.Driver == "idle" {
+			target.ControlID = ""
+		}
+		return target, nil
+	}
+	if state.ScreenState == "on" || state.ScreenState == "off" {
+		target.ScreenState = state.ScreenState
+	}
+	if state.LockState == "locked" || state.LockState == "unlocked" {
+		target.LockState = state.LockState
+	}
+	known := (target.ScreenState != "" && target.ScreenState != "unknown") || (target.LockState != "" && target.LockState != "unknown")
+	if known && !deviceTargetScreenReady(state) {
+		target.CanObserve, target.CanControl = false, false
+		if target.Driver == "idle" {
+			target.ControlID = ""
+		}
+	}
+	return s.targetDriver(ctx, owner, target), nil
+}
+
+// probeRoutedWorkspaceTarget verifies a workspace turn's current screen on the
+// host node (or the local adapter), without holding a route to a sleeping or
+// locked device. A screenless remote companion has no screen/lock observation
+// to gate and keeps its declared control surface.
+func (s *Service) probeRoutedWorkspaceTarget(ctx context.Context, record devicedomain.Record) error {
+	if s.remoteOperationTarget(record.ID) {
+		state, err := s.ReadDeviceState(ctx, record.ID)
+		if err != nil {
+			return ErrDeviceTargetUnavailable
+		}
+		if state.ScreenState == "" && state.LockState == "" {
+			return nil
+		}
+		if !deviceTargetScreenReady(state) {
+			return ErrDeviceTargetUnavailable
+		}
+		return nil
+	}
+	adapter, route := s.deviceTargetAdapter(record, true)
+	if adapter == nil {
+		return ErrDeviceTargetUnavailable
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
+	defer cancel()
+	return requireDeviceTargetScreen(probeCtx, adapter, wirelessTVTarget(record, route))
 }
 
 func readDeviceTargetScreen(ctx context.Context, adapter strategy.Strategy) (strategy.DeviceState, error) {
@@ -261,11 +340,20 @@ func deviceTargetScreenReady(state strategy.DeviceState) bool {
 	return state.ScreenState == "on" && state.LockState == "unlocked"
 }
 
-func readNativeDeviceTargetDisplay(ctx context.Context, adapter *androidadb.Adapter, tv bool) (androidadb.WorkspaceDisplay, error) {
+var errDeviceTargetDisplayReaderUnsupported = errors.New("device target display reader is unsupported")
+
+// readNativeDeviceTargetDisplay uses the optional display-reader contracts, so
+// a future transport with verified geometry works without a concrete type.
+func readNativeDeviceTargetDisplay(ctx context.Context, adapter strategy.Strategy, tv bool) (strategy.WorkspaceDisplay, error) {
 	if tv {
-		return adapter.ReadWorkspaceTVDisplay(ctx)
+		if reader, ok := adapter.(strategy.TVDisplayReader); ok {
+			return reader.ReadWorkspaceTVDisplay(ctx)
+		}
 	}
-	return adapter.ReadWorkspaceDisplay(ctx)
+	if reader, ok := adapter.(strategy.DisplayReader); ok {
+		return reader.ReadWorkspaceDisplay(ctx)
+	}
+	return strategy.WorkspaceDisplay{}, errDeviceTargetDisplayReaderUnsupported
 }
 
 // Private target turns may only drive a ready display. The same last-mile
@@ -292,12 +380,11 @@ func (s *Service) requireTargetInputScreen(ctx context.Context, session Session)
 }
 
 func requireDeviceTargetScreen(ctx context.Context, adapter strategy.Strategy, tv bool) error {
-	if native, ok := adapter.(*androidadb.Adapter); ok {
-		_, err := readNativeDeviceTargetDisplay(ctx, native, tv)
+	if _, err := readNativeDeviceTargetDisplay(ctx, adapter, tv); !errors.Is(err, errDeviceTargetDisplayReaderUnsupported) {
 		if err == nil {
 			return nil
 		}
-		if errors.Is(err, androidadb.ErrWorkspaceDisplayUnready) {
+		if errors.Is(err, strategy.ErrWorkspaceDisplayUnready) {
 			return ErrDeviceTargetUnavailable
 		}
 	}
@@ -336,7 +423,7 @@ func (s *Service) deviceTargetRoute(record devicedomain.Record, capture, touch b
 	for _, preferred := range []bool{true, false} {
 		for _, profile := range profiles {
 			transport := firstNonEmpty(profile.Name, profile.StrategyID)
-			if preferred != (transport == selected) || profile.StrategyID != "android-adb" ||
+			if preferred != (transport == selected) || s.transportKindForProfile(profile) != strategy.TransportKindADB ||
 				(touch && profile.Capabilities[strategy.CapInput].Status != strategy.StatusAvailable) {
 				continue
 			}
@@ -348,7 +435,7 @@ func (s *Service) deviceTargetRoute(record devicedomain.Record, capture, touch b
 				continue
 			}
 			adapter, found := s.strategyForTransportProfile(record, profile)
-			if !found || adapter.ID() != "android-adb" {
+			if !found || s.transportKindForID(adapter.ID()) != strategy.TransportKindADB {
 				continue
 			}
 			if !capture {
@@ -366,7 +453,7 @@ func (s *Service) deviceTargetRoute(record devicedomain.Record, capture, touch b
 				// Passive discovery never reads pixels. An installed capture
 				// route can be tried on demand, subject to current display
 				// readiness and frame validation before publishing.
-				if _, native := adapter.(*androidadb.Adapter); native && captureFallback == nil &&
+				if _, displayCapable := adapter.(strategy.DisplayReader); displayCapable && captureFallback == nil &&
 					(profile.Capabilities[strategy.CapScreenshot].Status == strategy.StatusUnverified ||
 						profile.Capabilities[strategy.CapNativeRecording].Status == strategy.StatusAvailable) {
 					captureFallback, fallbackTransport = adapter, transport
@@ -378,8 +465,8 @@ func (s *Service) deviceTargetRoute(record devicedomain.Record, capture, touch b
 }
 
 func readTargetPNG(ctx context.Context, adapter strategy.Strategy, tv bool) (strategy.Frame, error) {
-	if native, ok := adapter.(*androidadb.Adapter); ok {
-		scoped, err := native.ForWorkspaceOperation(ctx)
+	if scoper, ok := adapter.(strategy.WorkspaceScoper); ok {
+		scoped, err := scoper.ScopeWorkspace(ctx)
 		if err != nil {
 			return strategy.Frame{}, ErrDeviceTargetUnavailable
 		}
@@ -441,6 +528,9 @@ func normalizeTargetPNG(frame strategy.Frame) (strategy.Frame, error) {
 // ObserveDeviceTarget reads the native display without preparing the screen,
 // touching the device, competing with its driver, or retaining its pixels.
 func (s *Service) ObserveDeviceTarget(ctx context.Context, id string) (strategy.Frame, error) {
+	if s.remoteOperationTarget(id) {
+		return s.remoteObserveDeviceTarget(ctx, id)
+	}
 	record, err := s.deviceTarget(id)
 	if err != nil {
 		return strategy.Frame{}, err
@@ -455,6 +545,30 @@ func (s *Service) ObserveDeviceTarget(ctx context.Context, id string) (strategy.
 }
 
 func (s *Service) ClaimDeviceTarget(ctx context.Context, id, owner, token string) (DeviceTargetClaim, error) {
+	if s.remoteOperationTarget(id) {
+		record, err := s.workspaceTarget(id)
+		if err != nil {
+			return DeviceTargetClaim{}, err
+		}
+		actor := deviceTargetActorPrefix + owner
+		var session Session
+		if token == "" {
+			if err := s.probeRoutedWorkspaceTarget(ctx, record); err != nil {
+				return DeviceTargetClaim{}, err
+			}
+			session, err = s.acquireSession(ctx, id, actor, deviceTargetTTL, false)
+		} else {
+			session, err = s.renewDeviceTarget(ctx, id, actor, token)
+		}
+		if err != nil {
+			return DeviceTargetClaim{}, err
+		}
+		target := s.workspaceTargetView(ctx, record, owner)
+		if target.ControlID != session.ID {
+			return DeviceTargetClaim{}, ErrDeviceTargetLease
+		}
+		return DeviceTargetClaim{DeviceTarget: target, LeaseToken: session.LeaseToken}, nil
+	}
 	record, err := s.deviceTarget(id)
 	if err != nil {
 		return DeviceTargetClaim{}, err
@@ -558,6 +672,9 @@ func (s *Service) InputDeviceTarget(ctx context.Context, id, owner, token string
 	if err != nil {
 		return err
 	}
+	if s.remoteOperationTarget(id) {
+		return s.remoteWorkspaceInput(ctx, session, owner, action)
+	}
 	return s.inputDeviceTarget(ctx, session, action)
 }
 
@@ -573,6 +690,15 @@ func (s *Service) InputDeviceTargetAgent(ctx context.Context, binding DeviceTarg
 	}
 	ctx, cancel := context.WithDeadline(ctx, binding.ExpiresAt)
 	defer cancel()
+	if s.remoteOperationTarget(binding.TargetID) {
+		if err := s.remoteWorkspaceInput(ctx, session, binding.Owner, input); err != nil {
+			return err
+		}
+		if event := input.activity(); event.Kind != "" {
+			s.presentDeviceActivity(ctx, session, event)
+		}
+		return nil
+	}
 	return s.inputDeviceTarget(ctx, session, input)
 }
 
@@ -647,8 +773,8 @@ func (s *Service) deviceTargetScreenAction(opCtx context.Context, record deviced
 	}
 	var fastInput func(androidinput.Command) error
 	release := func() {}
-	if native, ok := adapter.(*androidadb.Adapter); ok {
-		scoped, err := native.ForWorkspaceOperation(opCtx)
+	if scoper, ok := adapter.(strategy.WorkspaceScoper); ok {
+		scoped, err := scoper.ScopeWorkspace(opCtx)
 		if err != nil {
 			if opCtx.Err() != nil {
 				return nil, nil, "", ErrDeviceTargetLease
@@ -659,9 +785,13 @@ func (s *Service) deviceTargetScreenAction(opCtx context.Context, record deviced
 		// Swipes can remain down for up to a second. Keep the existing route
 		// until the persistent helper can explicitly cancel an active gesture.
 		if action.Kind != "swipe" {
-			fastInput, release, err = scoped.AcquireWorkspaceInput(opCtx)
-			if err != nil {
-				return nil, nil, "", ErrDeviceTargetLease
+			if acquirer, ok := scoped.(interface {
+				AcquireWorkspaceInput(context.Context) (func(androidinput.Command) error, func(), error)
+			}); ok {
+				fastInput, release, err = acquirer.AcquireWorkspaceInput(opCtx)
+				if err != nil {
+					return nil, nil, "", ErrDeviceTargetLease
+				}
 			}
 		}
 	}

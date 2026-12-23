@@ -20,7 +20,7 @@ func TestOpenAddressFencesControlAndIssuesLeaseAfterNavigation(t *testing.T) {
 	target, err := svc.OpenDefault(t.Context(), ownerA)
 	require.NoError(t, err)
 	browser := (*browsers)[0]
-	handler := PrivateHandler(svc)
+	handler := PrivateHandler(svc, nil)
 	send := func(owner, lease, epoch string, size *ViewportSize, status int) openAddressResponse {
 		t.Helper()
 		body, err := json.Marshal(openAddressRequest{

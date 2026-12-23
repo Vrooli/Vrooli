@@ -92,4 +92,75 @@ describe("useFollowerPresentation", () => {
     const frame = present({ leaderClass: "phone", paneSize: { width: 120, height: 120 } });
     expect(frame?.tier).toBe("strip");
   });
+
+  it("places the grid inside the terminal region a surface declares", () => {
+    const bare = present({ leaderClass: "monitor", serverSize: { cols: 120, rows: 34 } });
+    const withChrome = present({
+      leaderClass: "monitor",
+      serverSize: { cols: 120, rows: 34 },
+      leaderSurface: {
+        view: "terminal",
+        tx: 0.2,
+        ty: 0.08,
+        tw: 0.6,
+        th: 0.8,
+        aspect: 1.8,
+        chrome: ["sidebar", "header", "composer"],
+      },
+    });
+    expect(bare?.surface).toBeNull();
+    expect(withChrome?.surface?.chrome).toEqual(["sidebar", "header", "composer"]);
+    // A declared landscape screen keeps the frame landscape, whatever the
+    // archetype's canonical proportion is.
+    expect((withChrome?.rect.width ?? 0) / (withChrome?.rect.height ?? 1)).toBeGreaterThan(1.4);
+    // The grid moves into the declared region: right of the sidebar and below
+    // the header.
+    const aperture = withChrome!.apertureRect;
+    const framed = withChrome!.screenRect;
+    expect(framed.x).toBeGreaterThanOrEqual(aperture.x + aperture.width * 0.2 - 0.5);
+    expect(framed.y).toBeGreaterThanOrEqual(aperture.y + aperture.height * 0.08 - 0.5);
+    expect(framed.x + framed.width).toBeLessThanOrEqual(aperture.x + aperture.width * 0.8 + 0.5);
+  });
+
+  it("caps an outsized side panel so the terminal keeps the screen", () => {
+    const frame = present({
+      leaderClass: "laptop",
+      serverSize: { cols: 120, rows: 40 },
+      leaderSurface: {
+        view: "terminal", tx: 0.16, ty: 0.04, tw: 0.5, th: 0.82, aspect: 1.78,
+        chrome: ["sidebar", "panel", "header", "composer"],
+      },
+    });
+    const surface = frame!.surface!;
+    // The declared panel was 0.34 wide and the composer 0.14 tall; both are
+    // capped so the terminal is not crowded off a small follower screen.
+    expect(1 - (surface.tx + surface.tw)).toBeLessThanOrEqual(0.221);
+    expect(1 - (surface.ty + surface.th)).toBeLessThanOrEqual(0.101);
+    expect(surface.chrome).toEqual(["sidebar", "panel", "header", "composer"]);
+  });
+
+  it("shapes the frame from the leader's declared screen aspect", () => {
+    const landscape = present({
+      leaderClass: "tablet",
+      serverSize: { cols: 120, rows: 34 },
+      leaderSurface: { view: "terminal", tx: 0, ty: 0, tw: 1, th: 1, aspect: 1.8, chrome: [] },
+    });
+    const portrait = present({
+      leaderClass: "tablet",
+      serverSize: { cols: 120, rows: 34 },
+      leaderSurface: { view: "terminal", tx: 0, ty: 0, tw: 1, th: 1, aspect: 0.75, chrome: [] },
+    });
+    expect(landscape!.rect.width).toBeGreaterThan(landscape!.rect.height);
+    expect(portrait!.rect.height).toBeGreaterThan(portrait!.rect.width);
+  });
+
+  it("carries the surface only to the device tiers that can draw it", () => {
+    const strip = present({
+      leaderClass: "phone",
+      paneSize: { width: 120, height: 120 },
+      leaderSurface: { view: "terminal", tx: 0.2, ty: 0, tw: 0.6, th: 1, aspect: 0.5, chrome: ["sidebar"] },
+    });
+    expect(strip?.tier).toBe("strip");
+    expect(strip?.surface).toBeNull();
+  });
 });

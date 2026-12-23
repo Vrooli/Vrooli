@@ -66,6 +66,28 @@
     "variantUnavailable": "نسخة التطبيق {{variant}} غير متاحة.",
     "viewerControls": "عناصر تحكم {{app}}"
   },
+  "applications": {
+    "title": "التطبيقات",
+    "description": "افتح سيناريو قيد التشغيل، أو ابدأ سيناريو متوقفًا.",
+    "search": "ابحث في التطبيقات",
+    "loading": "جارٍ تحميل التطبيقات…",
+    "loadFailed": "تعذّر تحميل التطبيقات.",
+    "empty": "لا توجد تطبيقات متاحة.",
+    "noMatches": "لا توجد تطبيقات تطابق بحثك.",
+    "running": "قيد التشغيل",
+    "stopped": "متوقف",
+    "unknown": "غير معروف",
+    "open": "فتح",
+    "opening": "جارٍ الفتح…",
+    "start": "تشغيل",
+    "starting": "جارٍ التشغيل…",
+    "startFailed": "تعذّر تشغيل التطبيق.",
+    "startRequiresAccount": "سجّل الدخول لبدء تطبيق.",
+    "openDirect": "افتح في علامة تبويب جديدة",
+    "openFullAppFor": "افتح التطبيق الكامل لـ {{app}}",
+    "backToApplications": "العودة إلى التطبيقات",
+    "viewerUnavailable": "التطبيق غير متاح."
+  },
   "app": {
     "title": "Vrooli Portal"
   },

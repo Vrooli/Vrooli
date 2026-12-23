@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { resolveArchetype, type DeviceArchetype } from "../../lib/deviceArchetype";
 import { FALLBACK_CELL_ASPECT, fitFollowerPresentation, type ApertureRect, type ChromeTier, type FollowerRect } from "../../lib/followerViewport";
+import type { LeaderSurface } from "../../lib/leaderSurface";
 import type { FollowerMode } from "../../lib/terminalProtocol";
 
 /**
@@ -31,6 +32,8 @@ export interface FollowerFrame {
   keyboardShare: number;
   /** Distance below the panel where the caption clears any stand or base. */
   captionOffset: number;
+  /** The leader's declared window composition, or `null` for a bare grid. */
+  surface: LeaderSurface | null;
 }
 
 /**
@@ -53,8 +56,10 @@ export function useFollowerPresentation(options: {
   /** Leader-declared device family. Absent leaders fall back to grid geometry. */
   leaderClass?: string;
   leaderKbOpen?: boolean;
+  /** Leader-declared window composition. Absent leaders fall back to a bare grid. */
+  leaderSurface?: LeaderSurface | null;
 }): FollowerFrame | null {
-	const { terminal, serverSize, followerMode, viewMode = "terminal", paneSize, leaderClass, leaderKbOpen } = options;
+	const { terminal, serverSize, followerMode, viewMode = "terminal", paneSize, leaderClass, leaderKbOpen, leaderSurface } = options;
   return useMemo<FollowerFrame | null>(() => {
     const size = serverSize;
 		if (viewMode === "messages" || followerMode !== "follower" || !size || paneSize.width <= 0 || paneSize.height <= 0) return null;
@@ -73,6 +78,7 @@ export function useFollowerPresentation(options: {
       paneHeight: paneSize.height,
       cellAspect,
       kbOpen: leaderKbOpen === true,
+      surface: leaderSurface ?? null,
     });
     return {
       rect: layout.frame,
@@ -85,6 +91,7 @@ export function useFollowerPresentation(options: {
       kbOpen: leaderKbOpen === true,
       keyboardShare: layout.keyboardShare,
       captionOffset: layout.captionOffset,
+      surface: layout.surface,
     };
-	}, [serverSize, followerMode, viewMode, paneSize, terminal, leaderClass, leaderKbOpen]);
+	}, [serverSize, followerMode, viewMode, paneSize, terminal, leaderClass, leaderKbOpen, leaderSurface]);
 }

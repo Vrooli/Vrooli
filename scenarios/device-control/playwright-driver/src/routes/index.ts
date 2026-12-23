@@ -36,6 +36,7 @@ export * from './artifacts';
 export * from './session-start';
 export * from './session-run';
 export * from './session-accessibility-tree';
+export * from './session-observations';
 export * from './session-app-monitor-metrics';
 export * from './session-app-monitor-capture';
 export * from './session-reset';

@@ -23,6 +23,7 @@ import (
 // HomeGoal is one row of a Codex home's goal store (goals_1.sqlite).
 type HomeGoal struct {
 	ThreadID        string
+	Objective       string
 	Status          string // active | paused | blocked | usage_limited | budget_limited | complete
 	Updated         time.Time
 	TokensUsed      int64
@@ -40,7 +41,7 @@ func (g HomeGoal) NativeGoal() *NativeGoalState {
 	case "budget_limited":
 		status = "budgetLimited"
 	}
-	return &NativeGoalState{ThreadID: g.ThreadID, Status: status, TokensUsed: g.TokensUsed, TimeUsedSeconds: g.TimeUsedSeconds, TokenBudget: g.TokenBudget}
+	return &NativeGoalState{ThreadID: g.ThreadID, Objective: g.Objective, Status: status, TokensUsed: g.TokensUsed, TimeUsedSeconds: g.TimeUsedSeconds, TokenBudget: g.TokenBudget}
 }
 
 // ReadHomeGoals returns every goal in a Codex home. A home without a goal
@@ -60,7 +61,7 @@ func ReadHomeGoals(ctx context.Context, home string) ([]HomeGoal, error) {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	rows, err := db.QueryContext(ctx, `SELECT thread_id, status, updated_at_ms, tokens_used, time_used_seconds, token_budget FROM thread_goals ORDER BY updated_at_ms DESC`)
+	rows, err := db.QueryContext(ctx, `SELECT thread_id, objective, status, updated_at_ms, tokens_used, time_used_seconds, token_budget FROM thread_goals ORDER BY updated_at_ms DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +71,7 @@ func ReadHomeGoals(ctx context.Context, home string) ([]HomeGoal, error) {
 		var goal HomeGoal
 		var updated int64
 		var budget sql.NullInt64
-		if err := rows.Scan(&goal.ThreadID, &goal.Status, &updated, &goal.TokensUsed, &goal.TimeUsedSeconds, &budget); err != nil {
+		if err := rows.Scan(&goal.ThreadID, &goal.Objective, &goal.Status, &updated, &goal.TokensUsed, &goal.TimeUsedSeconds, &budget); err != nil {
 			return nil, err
 		}
 		goal.Updated = time.UnixMilli(updated)

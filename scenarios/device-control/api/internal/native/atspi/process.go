@@ -87,6 +87,90 @@ func (c *Client) Applications(ctx context.Context, busID string) ([]Application,
 	return result, nil
 }
 
+// ApplicationWindow is the optional top-level window summary the accessibility
+// bus can establish for one application root. The *Known flags distinguish an
+// observed false from a fact the bus did not provide, so absent data is never
+// presented as a zero-sized or unfocused window.
+type ApplicationWindow struct {
+	X, Y           int32
+	Width, Height  uint32
+	BoundsKnown    bool
+	Focused        bool
+	FocusedKnown   bool
+	Minimized      bool
+	MinimizedKnown bool
+}
+
+// ApplicationWindow reads bounded metadata for the top-level window children
+// of one exact application root. It prefers a bounded read over failing the
+// whole application catalog: unsupported or slow objects yield ok=false or a
+// partially known summary.
+func (c *Client) ApplicationWindow(ctx context.Context, app Application) (ApplicationWindow, bool) {
+	ctx, cancel := context.WithTimeout(ctx, 750*time.Millisecond)
+	defer cancel()
+	var result ApplicationWindow
+	children, err := c.Children(ctx, app.Ref)
+	if err != nil {
+		return result, false
+	}
+	type windowBounds struct {
+		x, y          int32
+		width, height uint32
+	}
+	found, stateRead := false, false
+	var fallbackBounds, activeBounds windowBounds
+	fallbackKnown, activeKnown := false, false
+	for index, child := range children {
+		if index >= 16 || ctx.Err() != nil {
+			break
+		}
+		role, err := c.Role(ctx, child)
+		if err != nil || (role != 23 && role != 16 && role != 69) {
+			continue
+		}
+		found = true
+		active := false
+		if states, stateErr := c.State(ctx, child); stateErr == nil {
+			stateRead = true
+			for _, state := range states {
+				switch state {
+				case "active", "focused":
+					active = true
+					result.Focused = true
+				case "iconified":
+					result.Minimized = true
+				}
+			}
+		}
+		x, y, width, height, ok, boundsErr := c.Bounds(ctx, child)
+		if boundsErr != nil || !ok {
+			continue
+		}
+		// Prefer the active/focused window's bounds; an app can expose several
+		// top-level window children and the first is not necessarily the one
+		// the user is looking at.
+		if active && !activeKnown {
+			activeBounds = windowBounds{x: x, y: y, width: width, height: height}
+			activeKnown = true
+		} else if !fallbackKnown {
+			fallbackBounds = windowBounds{x: x, y: y, width: width, height: height}
+			fallbackKnown = true
+		}
+	}
+	if activeKnown {
+		result.X, result.Y, result.Width, result.Height = activeBounds.x, activeBounds.y, activeBounds.width, activeBounds.height
+		result.BoundsKnown = true
+	} else if fallbackKnown {
+		result.X, result.Y, result.Width, result.Height = fallbackBounds.x, fallbackBounds.y, fallbackBounds.width, fallbackBounds.height
+		result.BoundsKnown = true
+	}
+	if stateRead {
+		result.FocusedKnown = true
+		result.MinimizedKnown = true
+	}
+	return result, found
+}
+
 func (c *Client) ProcessRoot(ctx context.Context, busID string, pid uint32) (Ref, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()

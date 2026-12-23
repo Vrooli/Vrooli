@@ -54,6 +54,15 @@ linked terminal machines as separate horizontal rails. Device cards expose
 recognition-only labels and safe actions; the caller's own device cannot be
 disconnected by the service.
 
+A leader also declares a **surface**: where its terminal sits inside its own
+window, which chrome (sidebar, side panel, header, composer) surrounds it, and
+its physical screen aspect. The follower composes that declaration into the
+device screen, so a laptop with its sidebar and side panel open reads as a
+laptop with a sidebar and side panel — not as a portrait tablet. The declared
+surface is presentation-only, travels beside the existing keyboard and device
+class on the terminal WebSocket, and is drawn by `DeviceSilhouette`; a leader
+that declares nothing keeps the pre-surface framing.
+
 ### Audit disposition
 
 - Shipped: D1-D6 (identity/lease reconciliation, reconnect reclaim, follower

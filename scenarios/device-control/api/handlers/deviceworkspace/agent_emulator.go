@@ -28,7 +28,7 @@ type emulatorProvider interface {
 	ShareDeviceTarget(context.Context, control.DeviceTargetRunBinding, string, string) (control.DeviceTarget, error)
 }
 
-func openGuest(ctx context.Context, owner string) (*control.IsolatedAndroid, emulatorProvider, error) {
+func openGuest(ctx context.Context, owner, _ string, _ bool) (*control.IsolatedAndroid, emulatorProvider, error) {
 	session, err := control.StartIsolatedAndroid(ctx, owner)
 	if err != nil {
 		return nil, nil, err

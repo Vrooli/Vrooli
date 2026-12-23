@@ -36,15 +36,15 @@ Feature: One TV, several transports
     Then the capture is a capability gap
     And the first next action contains "onboard-network --endpoint 192.168.1.158:5555 --attach-to google-cast:tv"
 
-  Scenario Outline: A failed capture says how to recover from the reason it gave
+  Scenario Outline: A failed capture says how to recover from its typed failure code
     Given a phone named "moto"
-    When a capture fails with the reason <reason> and failure class <class>
+    When a capture fails with failure code <code> and failure class <class>
     Then the next action contains <command>
 
     Examples:
-      | reason                                                      | class     | command                               |
-      | visible surface unavailable: lock state is "locked"        | none      | UNLOCK-HINT                  |
-      | screen is off                                               | app-state | device screenshot phone-1             |
+      | code          | class     | command                   |
+      | device-locked | none      | UNLOCK-HINT               |
+      | screen-off    | app-state | device screenshot phone-1 |
 
   Scenario Outline: ADB owner actions
     When the ADB transport on "SmartTV 4K" over <transport> is <health> because "<reason>"

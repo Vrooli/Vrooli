@@ -248,6 +248,11 @@ func (s *Service) clearControllerState(ctx context.Context, lease Session, trans
 		return ControllerClearResult{}, err
 	}
 	defer finish()
+	return s.applyControllerClear(opCtx, lease, transport)
+}
+
+func (s *Service) applyControllerClear(opCtx context.Context, lease Session, transport string) (ControllerClearResult, error) {
+	deviceID := lease.DeviceID
 	resolved, err := s.requireCurrentEffectRoute(deviceID, transport)
 	if err != nil {
 		return ControllerClearResult{}, err
@@ -272,7 +277,7 @@ func (s *Service) clearControllerState(ctx context.Context, lease Session, trans
 		outcome = "release_failed"
 	}
 	result := ControllerClearResult{ReleaseAcknowledged: err == nil, Verified: false}
-	result.AuditID = s.auditControllerState(ctx, lease, deviceID, resolved, "controller-clear", outcome, 0, 0, 0, err == nil)
+	result.AuditID = s.auditControllerState(opCtx, lease, deviceID, resolved, "controller-clear", outcome, 0, 0, 0, err == nil)
 	return result, err
 }
 

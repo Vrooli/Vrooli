@@ -73,7 +73,10 @@ type ClientInfo struct {
 	DeviceClass string
 	// KbOpen tracks whether this client's virtual keyboard currently covers
 	// part of its viewport.
-	KbOpen          bool
+	KbOpen bool
+	// Surface is how this client's window composes its terminal with the chrome
+	// around it. Display-only, and nil until the client declares one.
+	Surface         *SurfaceState
 	SubscribedOrder uint64
 	// ConnID names this WebSocket connection for the lifetime of the
 	// connection. It is used by roster projections and never exposed as an
@@ -93,10 +96,11 @@ type PresenceState struct {
 	LeaderDevice string
 	// LeaderClass and LeaderKbOpen let a follower present the leader's device
 	// without deriving it from the shared grid.
-	LeaderClass  string
-	LeaderKbOpen bool
-	HoldsLease   bool
-	ViewerCount  int
+	LeaderClass     string
+	LeaderKbOpen    bool
+	LeaderSurface   *SurfaceState
+	HoldsLease      bool
+	ViewerCount     int
 }
 
 // broadcast feeds PTY output into the durable emulator and fans out the

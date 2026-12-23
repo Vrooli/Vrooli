@@ -151,7 +151,7 @@ The machine control opens the target list. Link starts fleet pairing and Manage
 opens the fleet. Closing the fleet refreshes the available targets.
 
 The source control and model drawer use the same list of launch routes.
-A source filters the list until you confirm a model. Vrooli plans opens
+A source filters the list until you choose a model. Vrooli plans opens
 Account. Saving a key or signing in does not by itself enable an agent route.
 Only the harness catalog and eligible account offers supply those routes.
 
@@ -159,8 +159,9 @@ Only the harness catalog and eligible account offers supply those routes.
 home directory, then choose **Use this folder**. A remote target offers its
 own recent folders and manual paths. A default folder clears the override.
 
-**Use model** confirms the model and provider for this machine and agent.
-Each model and provider pair remembers its own tuning. The slider sets a
+Choosing a model confirms the model and provider for this machine and agent
+and closes the drawer on the same tap. Reopen it to tune the chosen model:
+each model and provider pair remembers its own tuning. The slider sets a
 history compaction threshold within the model's window. Only offered points
 are valid. The launcher offers 100K increments up to 1M and retains 150K.
 It uses connected buttons for up to three thresholds and a slider for more.

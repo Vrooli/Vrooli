@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "device-control",
   "generator": "v1.0.0",
-  "manifest_hash": "0c145d70700411f9016cdbe5cbf0eba01b097cd0f1dedc3222098bb084b32d29",
+  "manifest_hash": "f535a70b812de564ce9d238c2bf976147e09dca3805f488c50664274dd599205",
   "commands": [
     {
       "path": "agent abort",
@@ -220,6 +220,12 @@
       "path": "browser elements",
       "group": "browser",
       "command": "elements",
+      "binding": "."
+    },
+    {
+      "path": "browser events",
+      "group": "browser",
+      "command": "events",
       "binding": "."
     },
     {
@@ -733,6 +739,36 @@
       "binding": "."
     },
     {
+      "path": "desktop app-data",
+      "group": "desktop",
+      "command": "app-data",
+      "binding": "."
+    },
+    {
+      "path": "desktop app-data-export",
+      "group": "desktop",
+      "command": "app-data-export",
+      "binding": "."
+    },
+    {
+      "path": "desktop app-data-query",
+      "group": "desktop",
+      "command": "app-data-query",
+      "binding": "."
+    },
+    {
+      "path": "desktop app-data-read",
+      "group": "desktop",
+      "command": "app-data-read",
+      "binding": "."
+    },
+    {
+      "path": "desktop app-data-write",
+      "group": "desktop",
+      "command": "app-data-write",
+      "binding": "."
+    },
+    {
       "path": "desktop applications",
       "group": "desktop",
       "command": "applications",
@@ -829,6 +865,42 @@
       "binding": "."
     },
     {
+      "path": "device app-data",
+      "group": "device",
+      "command": "app-data",
+      "binding": "."
+    },
+    {
+      "path": "device app-data-export",
+      "group": "device",
+      "command": "app-data-export",
+      "binding": "."
+    },
+    {
+      "path": "device app-data-file",
+      "group": "device",
+      "command": "app-data-file",
+      "binding": "."
+    },
+    {
+      "path": "device app-data-query",
+      "group": "device",
+      "command": "app-data-query",
+      "binding": "."
+    },
+    {
+      "path": "device app-data-write",
+      "group": "device",
+      "command": "app-data-write",
+      "binding": "."
+    },
+    {
+      "path": "device applications",
+      "group": "device",
+      "command": "applications",
+      "binding": "."
+    },
+    {
       "path": "device capture",
       "group": "device",
       "command": "capture",
@@ -865,9 +937,39 @@
       "binding": "."
     },
     {
+      "path": "device follow",
+      "group": "device",
+      "command": "follow",
+      "binding": "."
+    },
+    {
       "path": "device forget",
       "group": "device",
       "command": "forget",
+      "binding": "."
+    },
+    {
+      "path": "device frames",
+      "group": "device",
+      "command": "frames",
+      "binding": "."
+    },
+    {
+      "path": "device guest-close",
+      "group": "device",
+      "command": "guest-close",
+      "binding": "."
+    },
+    {
+      "path": "device guest-open",
+      "group": "device",
+      "command": "guest-open",
+      "binding": "."
+    },
+    {
+      "path": "device guest-status",
+      "group": "device",
+      "command": "guest-status",
       "binding": "."
     },
     {
@@ -895,9 +997,39 @@
       "binding": "DeviceService.ListDevices"
     },
     {
+      "path": "device media-close",
+      "group": "device",
+      "command": "media-close",
+      "binding": "."
+    },
+    {
+      "path": "device media-open",
+      "group": "device",
+      "command": "media-open",
+      "binding": "."
+    },
+    {
+      "path": "device media-pull",
+      "group": "device",
+      "command": "media-pull",
+      "binding": "."
+    },
+    {
+      "path": "device media-stream",
+      "group": "device",
+      "command": "media-stream",
+      "binding": "."
+    },
+    {
       "path": "device merge",
       "group": "device",
       "command": "merge",
+      "binding": "."
+    },
+    {
+      "path": "device observations",
+      "group": "device",
+      "command": "observations",
       "binding": "."
     },
     {
@@ -923,6 +1055,23 @@
       "group": "device",
       "command": "pair",
       "binding": "."
+    },
+    {
+      "path": "device pair-wireless",
+      "group": "device",
+      "command": "pair-wireless",
+      "binding": "."
+    },
+    {
+      "path": "device performance",
+      "group": "device",
+      "command": "performance"
+    },
+    {
+      "path": "device plan",
+      "group": "device",
+      "command": "plan",
+      "binding": "DeviceService.PlanDevice"
     },
     {
       "path": "device promote",
@@ -955,6 +1104,18 @@
       "binding": "."
     },
     {
+      "path": "device routes",
+      "group": "device",
+      "command": "routes",
+      "binding": "."
+    },
+    {
+      "path": "device run",
+      "group": "device",
+      "command": "run",
+      "binding": "DeviceService.RunDevice"
+    },
+    {
       "path": "device screen",
       "group": "device",
       "command": "screen",
@@ -982,6 +1143,18 @@
       "path": "device state",
       "group": "device",
       "command": "state",
+      "binding": "."
+    },
+    {
+      "path": "device surface",
+      "group": "device",
+      "command": "surface",
+      "binding": "DeviceService.SurfaceDevice"
+    },
+    {
+      "path": "device tap",
+      "group": "device",
+      "command": "tap",
       "binding": "."
     },
     {
@@ -1129,16 +1302,74 @@
       "binding": "SessionService.ReleaseSession"
     },
     {
+      "path": "strategy actions",
+      "group": "strategy",
+      "command": "actions",
+      "binding": "StrategyService.ListActions"
+    },
+    {
+      "path": "strategy component-action",
+      "group": "strategy",
+      "command": "component-action",
+      "binding": "StrategyService.RunComponentAction"
+    },
+    {
+      "path": "strategy components",
+      "group": "strategy",
+      "command": "components",
+      "binding": "StrategyService.ListComponents"
+    },
+    {
       "path": "strategy list",
       "group": "strategy",
       "command": "list",
       "binding": "StrategyService.ListStrategies"
     },
     {
+      "path": "strategy matrix",
+      "group": "strategy",
+      "command": "matrix"
+    },
+    {
+      "path": "strategy observations",
+      "group": "strategy",
+      "command": "observations",
+      "binding": "StrategyService.ListObservations"
+    },
+    {
+      "path": "strategy placement",
+      "group": "strategy",
+      "command": "placement",
+      "binding": "."
+    },
+    {
+      "path": "strategy steps",
+      "group": "strategy",
+      "command": "steps"
+    },
+    {
+      "path": "strategy storage-catalog",
+      "group": "strategy",
+      "command": "storage-catalog",
+      "binding": "."
+    },
+    {
       "path": "strategy verify",
       "group": "strategy",
       "command": "verify",
       "binding": "StrategyService.VerifyStrategy"
+    },
+    {
+      "path": "substrate doctor",
+      "group": "substrate",
+      "command": "doctor",
+      "binding": "."
+    },
+    {
+      "path": "substrate report",
+      "group": "substrate",
+      "command": "report",
+      "binding": "."
     },
     {
       "path": "verify evidence",

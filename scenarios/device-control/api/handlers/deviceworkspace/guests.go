@@ -3,11 +3,12 @@ package deviceworkspace
 import (
 	"context"
 	"errors"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/engine"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/engine"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 )
 
@@ -18,7 +19,9 @@ const guestLifetime = 30 * time.Minute
 // transport is ever enrolled in the persistent device inventory.
 type GuestPool struct {
 	WebViews  *engine.AndroidWebViewEngine // configured once, before the first guest
-	open      func(context.Context, string) (*control.IsolatedAndroid, emulatorProvider, error)
+	open      func(context.Context, string, string, bool) (*control.IsolatedAndroid, emulatorProvider, error)
+	restore   func(context.Context) ([]control.RestoredRoutedGuest, error)
+	available func(context.Context) (bool, string)
 	mu        sync.Mutex
 	guests    map[uuid.UUID]*guest
 	finished  []finishedGuest
@@ -73,7 +76,7 @@ func (p *GuestPool) start(parent context.Context, g *guest, admit admission) err
 	stop := context.AfterFunc(g.ctx, finish)
 	defer finish()
 	defer stop()
-	session, provider, err := p.open(boot, g.owner)
+	session, provider, err := p.open(boot, g.owner, g.key.String(), g.studio)
 	if err != nil {
 		p.retire(g, "boot_failed")
 		return err
@@ -89,6 +92,13 @@ func (p *GuestPool) start(parent context.Context, g *guest, admit admission) err
 		p.retire(g, "boot_failed")
 		return errors.Join(err, boot.Err())
 	}
+	if binding.RunID != uuid.Nil {
+		if err = session.RecordAgentBinding(context.WithoutCancel(boot), binding); err != nil {
+			g.closeErr = session.Close()
+			p.retire(g, "boot_failed")
+			return err
+		}
+	}
 
 	p.mu.Lock()
 	if session.Service != nil {
@@ -102,20 +112,91 @@ func (p *GuestPool) start(parent context.Context, g *guest, admit admission) err
 	}
 	g.idle = time.AfterFunc(emulatorIdle, g.cancel)
 	p.mu.Unlock()
-	go func() {
-		select {
-		case <-session.Done:
-		case <-g.ctx.Done():
+	go p.watch(g)
+	return nil
+}
+
+func (p *GuestPool) watch(g *guest) {
+	select {
+	case <-g.session.Done:
+	case <-g.ctx.Done():
+	}
+	g.cancel()
+	cleanup, done := context.WithTimeout(context.Background(), 5*time.Second)
+	if held, epoch, err := g.provider.DeviceTargetAgentTurn(cleanup, g.session.Target.ID); err == nil {
+		_ = g.provider.ReleaseDeviceTargetAgent(cleanup, held, epoch)
+	}
+	done()
+	g.closeErr = g.session.Close()
+	p.retire(g, "guest_closed")
+}
+
+// RestoreRoutedGuests reinstates Studio and Agent pool entries for durable
+// routed guests restored by the control plane (D-078). Entries that cannot fit
+// the active slots or no longer match are closed rather than leaked.
+func (p *GuestPool) RestoreRoutedGuests(ctx context.Context) error {
+	if p == nil || p.restore == nil {
+		return nil
+	}
+	restored, err := p.restore(ctx)
+	if err != nil {
+		return err
+	}
+	if len(restored) == 0 {
+		return nil
+	}
+	var toClose []*control.IsolatedAndroid
+	var toWatch []*guest
+	now := time.Now().UTC()
+	p.mu.Lock()
+	if p.guests == nil {
+		p.guests = map[uuid.UUID]*guest{}
+	}
+	for _, item := range restored {
+		if item.Guest == nil || item.Guest.Service == nil || strings.TrimSpace(item.PoolKey) == "" {
+			if item.Guest != nil {
+				toClose = append(toClose, item.Guest)
+			}
+			continue
 		}
-		g.cancel()
-		cleanup, done := context.WithTimeout(context.Background(), 5*time.Second)
-		if held, epoch, err := provider.DeviceTargetAgentTurn(cleanup, session.Target.ID); err == nil {
-			_ = provider.ReleaseDeviceTargetAgent(cleanup, held, epoch)
+		key, parseErr := uuid.Parse(strings.TrimSpace(item.PoolKey))
+		if parseErr != nil || key == uuid.Nil || p.guests[key] != nil || p.closed || len(p.guests) >= maxGuests {
+			toClose = append(toClose, item.Guest)
+			continue
 		}
-		done()
-		g.closeErr = session.Close()
-		p.retire(g, "guest_closed")
-	}()
+		expires := item.ExpiresAt
+		if expires.IsZero() || expires.After(now.Add(guestLifetime)) {
+			expires = now.Add(guestLifetime)
+		}
+		if !expires.After(now) || strings.TrimSpace(item.Owner) == "" {
+			toClose = append(toClose, item.Guest)
+			continue
+		}
+		gctx, cancel := context.WithDeadline(context.Background(), expires)
+		if p.WebViews != nil {
+			item.Guest.Service.SetWebViewEngine(p.WebViews)
+		}
+		g := &guest{
+			key: key, studio: item.Studio, owner: item.Owner, ctx: gctx, cancel: cancel,
+			done: make(chan struct{}), session: item.Guest, provider: item.Guest.Service,
+		}
+		if item.Binding != nil {
+			g.binding = *item.Binding
+			g.agentOwner = item.Binding.Owner
+		} else if item.Studio {
+			g.viewers = NewViewers(item.Guest.Service)
+		}
+		g.idle = time.AfterFunc(emulatorIdle, g.cancel)
+		p.guests[key] = g
+		toWatch = append(toWatch, g)
+	}
+	p.mu.Unlock()
+	for _, session := range toClose {
+		_ = session.Close()
+	}
+	for _, g := range toWatch {
+		go p.watch(g)
+	}
 	return nil
 }
 
@@ -261,7 +342,15 @@ func (p *GuestPool) Inventory(ctx context.Context, owner string) ([]*Guest, Gues
 	p.readiness.Lock()
 	defer p.readiness.Unlock()
 	if time.Since(p.lastCheck) >= time.Minute {
-		p.reason = (control.AndroidEmulators{}).GuestUnavailable(ctx)
+		if p.available != nil {
+			ok, reason := p.available(ctx)
+			p.reason = ""
+			if !ok {
+				p.reason = reason
+			}
+		} else {
+			p.reason = (control.AndroidEmulators{}).GuestUnavailable(ctx)
+		}
 		if ctx.Err() == nil {
 			p.lastCheck = time.Now()
 		}

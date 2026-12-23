@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iosxcuitest"
 
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/platform-go/substrate"
 )
 
 type successfulProbeRunner struct{}
@@ -78,12 +79,10 @@ func TestHostResolutionIsTerminalBeforePrerequisites(t *testing.T) {
 }
 
 // On the host that can supply the substrate, the adapter reports a typed
-// unavailable disposition with the exact prerequisite to satisfy.
-func TestSupportedHostUsesPrerequisiteDispositionOnForcedDarwin(t *testing.T) { // [REQ:DVC-P0-001]
-	old := strategy.HostOS
-	t.Cleanup(func() { strategy.HostOS = old })
-	strategy.HostOS = "darwin"
-	for _, adapter := range []strategy.Strategy{iossimctl.New(), iosxcuitest.New(), iosmirror.New()} {
+// unavailable disposition with the exact prerequisite to satisfy. The host OS
+// is injected into the macOS adapter, not read from a package global.
+func TestSupportedHostUsesPrerequisiteDispositionOnMacOS(t *testing.T) { // [REQ:DVC-P0-001]
+	for _, adapter := range []strategy.Strategy{iossimctl.NewWithConfig(iossimctl.Config{HostOS: substrate.MacOS}), iosxcuitest.New(), iosmirror.New()} {
 		declaration, err := adapter.Describe(context.Background())
 		require.NoError(t, err, adapter.ID())
 		require.Equal(t, strategy.StatusUnavailable, declaration.Status, adapter.ID())
@@ -92,9 +91,6 @@ func TestSupportedHostUsesPrerequisiteDispositionOnForcedDarwin(t *testing.T) { 
 }
 
 func TestEvidenceClassIsStructuralAndIosMirrorIsNotPromotable(t *testing.T) { // [REQ:DVC-P1-003]
-	old := strategy.HostOS
-	t.Cleanup(func() { strategy.HostOS = old })
-	strategy.HostOS = "linux"
 	for _, adapter := range []strategy.Strategy{iossimctl.New(), iosxcuitest.New(), iosmirror.New()} {
 		declaration, err := adapter.Describe(context.Background())
 		require.NoError(t, err, adapter.ID())

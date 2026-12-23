@@ -58,6 +58,26 @@ audit supplies no score.
 For a signed-in journey, use the [personal tab handoff](../agent-skill.md#sharing-a-personal-chrome-tab)
 and review the actual result in that tab.
 
+## Follow browser events
+
+`device-control browser events --session <id> --modality console --modality network`
+follows a managed browser session's or consented selected tab's console,
+exceptions, browser log, requests, responses and load failures as server-sent
+events at
+`GET /api/v1/browser/sessions/{sessionID}/observations/stream?modality=console&modality=network`.
+It prints one JSON event per data line. A managed session reads through the
+Playwright driver's private, read-only CDP session; a selected tab reads through
+the Vrooli Chrome extension's lease-scoped debugger attachment. No raw CDP
+endpoint or handle is returned to the caller. The broker checks the agent
+identity, session lease, view permission, URL scope, selected-tab consent and
+current caller before opening the stream, and rechecks ownership, human
+takeover, caller identity, profile drift and selected-tab consent while events
+flow. A selected-tab share whose extension predates 1.9 fails with an explicit
+unavailable reason. A private field or credential-bearing address in the
+shared tab ends the stream with an explicit reason. An authorization or
+takeover interruption after the stream opens arrives as a `gap` event with
+`reason` and `next_action` rather than a silently closed channel.
+
 ## Global flags (provided by cli-core)
 
 Every command supports the following flags. **Do not reimplement them
@@ -143,6 +163,7 @@ device-control device pair <id> --pin-stdin
 device-control device actuate "<id>" --lease "<lease>" --key DPAD_DOWN
 device-control device actuate "<id>" --lease "<lease>" --key DPAD_DOWN --repeat 1
 device-control device actuate "<id>" --lease "<lease>" --media pause
+device-control device actuate "<id>" --lease "<lease>" --property volume --value-json 0.25
 device-control device watch "<id>"
 device-control device merge "<canonical-id>" "<member-id>" --claim "cast-id=<receiver-id>"
 device-control device split "<canonical-id>"
@@ -186,8 +207,9 @@ from normal actionable selection.
 
 ### Android controls for agents
 
-From an active Agent Manager run, open a clean Android guest on a Linux KVM
-host with the Android SDK image installed.
+From an active Agent Manager run, open a clean Android guest on a host that
+can run the guest runtime, or on a placement-selected trusted fleet node with
+the Android SDK image installed.
 
 ```bash
 device-control agent emulator --json
@@ -198,7 +220,10 @@ Calling the command again during the same turn recovers that guest. Each
 guest has a fresh profile, a private ADB server and its own inventory. It
 closes on release, five minutes of inactivity, the grant deadline or provider
 shutdown. A turn lasts at most 30 minutes. This command cannot select a
-personal phone or an existing emulator.
+personal phone or an existing emulator. On a host without a usable local guest
+runtime, placement routes the guest to a reachable trusted fleet node through
+Bridge; the control plane keeps the same target and control requests while the
+node hosts the temporary guest under a Bridge-confirmed reach.
 
 For a temporary guest the operator created in Devices, use the guest ID
 from the Live address and run `device-control agent attach "$target" --json`.
@@ -278,6 +303,34 @@ device-control device state "<device-id>" --json
 device-control device performance "<device-id>" --sample-seconds 3 --out /tmp/before.json --json
 device-control device performance "<device-id>" --sample-seconds 3 --baseline /tmp/before.json --json
 device-control device semantics "<device-id>" --json
+device-control device observations "<device-id>" --json
+device-control device surface "<device-id>" --json
+device-control device surface "<device-id>" --state --json
+device-control device routes "<device-id>" --json
+device-control device routes "<device-id>" --operation key --key KEYCODE_TAB --transport remote --json
+device-control device routes "<device-id>" --operation volume --media-action volume-set --state-domain receiver_volume --json
+device-control device applications "<device-id>" --json
+device-control device app-data "<device-id>" --package com.example.app --path shared_prefs --json
+device-control device app-data-file "<device-id>" --package com.example.app --path files/state.json --max-bytes 65536 --json
+device-control device app-data-query "<device-id>" --package com.example.app --path databases/app.db --query "SELECT name FROM sqlite_master LIMIT 5" --json
+device-control device app-data-export "<device-id>" --package com.example.app --path databases/app.db --offset 34359738368 --max-bytes 1048576 --json
+device-control device app-data-write "<device-id>" --package com.example.app --path databases/app.db --statement "UPDATE items SET name = 'x' WHERE id = 1" --lease <token> --actor operator --confirmed --expect-changes 1 --max-snapshot-bytes 67108864 --json
+device-control device app-data-write "<device-id>" --package com.example.app --path databases/app.db --statement "CREATE TABLE audit (id INTEGER PRIMARY KEY)" --statement "INSERT INTO audit (id) VALUES (1)" --lease <token> --actor operator --confirmed --json
+device-control device plan "<device-id>" --goal "open package:com.example.app" --json
+device-control device plan "<device-id>" --goal "open Gmail" --probe --json
+device-control device run "<device-id>" --goal "press down" --json
+device-control device run "<device-id>" --goal "open package:com.example.app" --dry-run --json
+device-control strategy observations --json
+device-control strategy components --verify --json
+device-control strategy actions --json
+device-control strategy storage-catalog --json
+device-control device follow "<device-id>" --modality state
+device-control device follow "<device-id>" --modality semantics --modality state --interval-ms 500
+device-control device follow "<device-id>" --modality logs --package com.example.app --interval-ms 500
+device-control device follow "<device-id>" --modality property --interval-ms 1000
+device-control device tap "<device-id>" --text "Sign in" --json
+device-control device tap "<device-id>" --resource-id com.example.app:id/sign_in --json
+device-control device tap "<device-id>" --description "Play" --lease "<token>" --json
 device-control device screen "<device-id>" --operation wake --json
 device-control device screen "<device-id>" --operation sleep --json
 device-control device screen "<device-id>" --operation ready --auth-profile "<profile-id>" --json
@@ -298,6 +351,250 @@ device-control agent start --device <device-id> --goal 'Keep display awake' --sk
 Screenshots and recordings preserve the full frame by default and are not
 classified for private information. An explicitly redacted image flow must
 provide exact sensitive regions; content-aware video redaction is unavailable.
+
+`device observations` and `strategy observations` expose the observation
+catalog. `strategy observations` lists every modality with its gating
+capability, executor interface, snapshot/stream shape, whether a live channel
+exists, and the exact verb, endpoint or flow step that acquires it.
+`device observations` projects that catalog against one device's per-transport
+declarations, so "what can I observe here, and why not" is one read: an
+unavailable modality carries the capability's own reason and next action
+instead of a bare gap. Both are read-only and never probe or take a lease.
+`GET /api/v1/observations` and `GET /api/v1/devices/{id}/observations` serve the
+same data to a program. The catalog read also lists the supported
+`observation_preference` orderings (`semantic-first`, `image-first`,
+`semantic-only`, `image-only`) that the agent loop accepts, so the routing policy
+and the modality vocabulary come from one query. Both catalogs are first-class
+Program Runtime reads: `StrategyService.ListObservations` (the
+`device-control/strategy/observations` binding) returns the observer vocabulary,
+and `StrategyService.ListOperations` (the `device-control/substrate/steps`
+binding) returns the native step kinds with their route, risk class and agent
+eligibility, so a program can reason about what device-control can do and observe
+without a device. Host-component readiness is a Program Runtime read too:
+`StrategyService.ListComponents` (`device-control/strategy/components`) returns
+the resolved components with platform artifacts, installability, optional health
+verification and guided actions; `StrategyService.ListActions`
+(`device-control/strategy/actions`) returns the shared ActionSpec catalog; and
+`StrategyService.RunComponentAction` (`device-control/strategy/component-action`)
+executes one declared lifecycle action, preserving the honest `guided` outcome
+for unpinned or host-package tools.
+
+`device routes` (`GET /api/v1/devices/{id}/routes`) reads the server-owned
+route plan for one device: without `--operation` it returns the standard
+operation set, and with `--operation` it resolves one exact request with
+optional `--transport`, `--key`, `--property`, `--state-domain`,
+`--media-action` and `--writable`. Every candidate carries `status`, `reason`,
+`next_action`, `basis` and `state_class`; an unavailable transport pin is never
+substituted. `strategy components` (`GET /api/v1/components`) resolves declared
+host components for this machine with artifacts, consumers and guided actions;
+`--verify` runs each resolved health probe. `strategy component-action
+<component> <action>` runs a declared lifecycle action such as `verify.adb` or
+`install.android-sdk`; an unpinned or host-package artifact returns `guided`
+with the declared instructions instead of downloading. `strategy actions`
+(`GET /api/v1/actions`) lists the shared onboarding and component action specs.
+The complete generated tables are in [routing, components and actions](routing.md).
+
+`strategy storage-catalog` (`GET /api/v1/app-storage/catalog`) returns the
+declared known-application storage catalog as `catalog`, its `source`
+(`embedded` or `overlay`), `overlay_path`, live-reload `generation`,
+`loaded_at` and any `error`. The server re-reads a changed operator overlay on
+the next request and fails closed with `app_storage_catalog_invalid` when the
+new declaration is malformed; correcting the file restores the catalog and
+advances the generation.
+
+
+`device surface` composes both catalogs into one per-device read
+(`GET /api/v1/devices/{id}/surface`): each transport's executable flow steps
+(with the exact interface or capability gap), its observation modalities (with
+the gap and the follow command) and any declared operations, plus an aggregated
+`next_actions` list of the fixes for every gap. Add `--state` for a bounded live
+state read; a failed probe is recorded in `state_error` rather than failing the
+read. The surface is the natural first call for an unfamiliar target: it answers
+"what is this device, what can it do, what can I observe, and what is missing" in
+one request. When a debug-enabled WebView is attached it also carries
+`live_cdp_endpoint`, and a local desktop transport discovers a running Chrome
+or Chromium-family browser's loopback `DevToolsActivePort`, so the same read
+tells a caller that `console` and `network` are followable now. When a live
+capture has run on a transport, that
+transport also carries `capture_profile` — the last measured `profile`,
+`observed_fps`, `observed_bytes_per_second`, `observed_dropped`,
+`recent_failures` and `measured_at` — so adaptive capture selection and its
+evidence are queryable; an unmeasured transport omits it rather than guessing.
+Each transport also carries its declared
+`guidance` (documentation title, scenario-relative path and kind), and the
+surface aggregates the deduplicated union as `references`; read only the guide
+for the transport you are about to use instead of loading every transport's
+documentation up front. `device observations` carries the same per-transport
+`guidance`.
+
+The surface is a Program Runtime capability too: `DeviceService.SurfaceDevice`
+(read) is the `device-control/device/surface` binding, and the built-in
+`device-control.capabilities` program returns it as a bounded envelope
+(`program-runtime library run device-control.capabilities --input
+device=<id-or-name>`), so a program can query a device's whole capability plane
+before planning or acting.
+
+`device applications` (`GET /api/v1/devices/{id}/applications`) lists the
+installed applications with each package's code path and the platform's standard
+per-application data directory (`/data/data/<package>`), the current
+`foreground_package`, and the reason any transport could not supply it.
+Focused applications sort first and platform applications last, so the natural
+question order ("what is open now, then what is installed") is the row order. A
+data directory is reported as the path a package owns; its contents are never
+read here — reading private application data is a separate, governed operation.
+The read is bounded and read-only, and takes no lease.
+
+`device app-data` (`GET /api/v1/devices/{id}/applications/{package}/data?path=&limit=`)
+lists bounded metadata below one installed application's declared data
+directory through the platform's own authority (on Android, `adb shell run-as`).
+`device app-data-file` (`GET /api/v1/devices/{id}/applications/{package}/data/file?path=&max_bytes=`)
+reads at most `max_bytes` (default 64 KiB, max 256 KiB) of one regular file and
+returns base64 `data`, the declared `path`, `size_bytes` and `truncated`. Paths
+must be clean relative paths with shell-safe segments; traversal, symlinks and
+non-regular files are refused. `run-as` only authorizes packages the platform
+permits (debuggable builds or shell-owned packages), and refusal is reported
+with that exact reason rather than as an empty listing.
+
+`device app-data-query` (`POST /api/v1/devices/{id}/applications/{package}/data/query`)
+runs one bounded read-only `SELECT` or `WITH` SQL statement against a SQLite
+database below the declared data directory. The JSON body carries `path`,
+`query`, optional `max_rows` (default 50, max 200) and `max_bytes` (default
+64 KiB, max 256 KiB). Android runs the query on the device through the same
+pinned source-built helper dex used for writes: the helper verifies the SQLite
+header, opens the database for reading (reopening read-write only when SQLite
+must recover a WAL without a live shared-memory file), executes the validated
+query as the app UID through a cursor and returns only bounded rows. No
+database copy or host snapshot is created, so databases larger than 32 MiB
+query at default bounds. `max_snapshot_bytes` is accepted and range-validated
+for request compatibility but does not bound on-device execution. The response
+returns the device `path`, `columns`, scalar `rows`, `truncated` and
+`query_authority: "on-device"`; `snapshot_*` fields are omitted for on-device
+queries. Writes, directives, non-SQLite files, traversal and symlinks are
+refused.
+
+`device app-data-write` (`POST /api/v1/devices/{id}/applications/{package}/data/write`)
+applies one confirmed, lease-owned SQLite write or bounded atomic migration.
+The JSON body carries `actor`, `lease_token`, `confirmed: true`, `path`, and
+either one `statement` (`INSERT`, `UPDATE`, `DELETE` or `REPLACE`) or a
+`statements` array of up to 64 DML/DDL entries whose total length is at most
+64 KiB; optional `expected_changes` applies only to a single statement (a
+row-count mismatch rolls back), and optional `max_snapshot_bytes` defaults to
+32 MiB with a maximum of 512 MiB. Sending both forms or `expected_changes` with
+a migration is refused. On the CLI, repeat `--statement` to build a migration
+(`--statement "CREATE TABLE ..." --statement "INSERT ..."`). The call requires
+an active **control** lease; observation-only leases are refused. Confirmation
+is required (HTTP 428 `confirmation_required` when missing). On Android the
+application process must be stopped (otherwise refused); the adapter stages a
+pinned, source-built SQLite helper dex inside the application sandbox and runs
+it as the application UID through `run-as` and `app_process`. The helper
+checkpoints the database, copies a complete pre-write backup to
+`<path>.dc-backup-<suffix>` inside app data, applies the statement or migration
+in one SQLite transaction against Android's own SQLite engine, verifies
+`PRAGMA integrity_check` before commit, checkpoints the result and hashes the
+written image on the device. The live database is changed by SQLite itself on
+the device; no host snapshot is copied back and no replacement file is pushed.
+The response reports `backup_path`, `rows_affected`, `write_authority`
+(`on-device`), `snapshot_bytes`, `backup_bytes`, `bytes_written`,
+`snapshot_sha256` and `backup_sha256` (the checkpointed pre-write image digest),
+`written_sha256`, `snapshot_limit_bytes`, `verified` plus an `app-data-write`
+audit receipt; `snapshot_chunks` is omitted because no host snapshot transfer
+occurs. A write that cannot confirm its postcondition returns `verified: false`
+and tells the caller to inspect the backup before retrying. A database above the
+bound returns HTTP 409 `app_data_snapshot_too_large` before staging or touching
+the database rather than truncating; retry with an explicit `max_snapshot_bytes`
+after checking the database size.
+
+`POST /api/v1/devices/{id}/applications/{package}/data/write/stream` (CLI
+`device app-data-write --stream`) runs the same confirmed, lease-owned write
+and returns `text/event-stream`: a `starting` progress event, then bounded
+`progress` events with `stage` (`backup`, `write`, `verify` on Android and
+desktop), cumulative `bytes_done`/`bytes_total` and `chunks_done` where the
+adapter streams or digests chunks, and finally one `result` event
+with the full write response or one `error` event with `status`, `code` and
+`message`. Validation, confirmation and lease refusals that happen before work
+starts still return a JSON HTTP error; a failure after the stream starts is an
+explicit `error` event, so a broken stream is never mistaken for a completed
+write. `device app-data-write --stream` prints each event as one JSON line and
+exits non-zero after an `error` event.
+
+`device plan` (`GET /api/v1/devices/{id}/plan?goal=...`) resolves a goal against
+one device's declared capabilities **before any inference** and reports the first
+deterministic route the bounded agent would take: a typed direct route (for
+example an explicit `open package:<id>` launch, a settings route, or a key), then
+a declared media/key step. It carries a cost class (`free`) and the inference
+fallback (`tokens`). When no deterministic route matches it names what must be
+observed (`needs_observation`, usually `semantics`); `--probe` permits one bounded
+semantic read to attempt the semantic-label route, which then appears as
+`source: semantic-label`. Use it to decide the cheap path deliberately instead of
+paying for a planner.
+
+`device run` (`POST /api/v1/devices/{id}/run` with a `goal`, and optionally
+`expect_foreground`, `probe`, `dry_run`) is the executable twin of `device plan`.
+It resolves the same plan and, when a deterministic route exists, dispatches it
+as one native step through the flow owner — lease, readback and honest
+verification included — so the goal is performed **without spending inference**.
+`--dry-run` resolves and validates the route but suppresses the actuation, so a
+caller can confirm the cheap path without moving the device. When no
+deterministic route exists the command reports the observation the goal needs
+(`needs_observation`) and exits non-zero rather than guessing; use
+`device-control.do-task` only then, to spend bounded inference deliberately.
+
+Both are also first-class Program Runtime capabilities, so a program can take the
+cheap route the same way the CLI does: `DeviceService.PlanDevice` (read) and
+`DeviceService.RunDevice` (write) are the Connect bindings behind the
+`device-control/device/plan` and `device-control/device/run` capabilities. They
+call the same route selection the REST endpoints and the bounded agent use, and
+they read the transport's live declaration, so the plan cannot promise a free
+route the agent would not take. The built-in `device-control.run-goal` program
+composes them: `program-runtime library run device-control.run-goal --input
+device=<id-or-name> --input actor=<actor> --input goal="<goal>"` reads the plan,
+runs the deterministic route through the flow owner, and reports
+`needs_observation` (status `unavailable`) when no free route exists — it never
+spends inference, so reach for it before `device-control.do-task`.
+
+`device follow` selects what is being received live. It streams server-sent
+events at `GET /api/v1/devices/{id}/stream?modality=<m>&interval_ms=<n>` for the
+requested modalities (default `state`; add `semantics` to follow the
+accessibility tree, `logs` with `&package=<pkg>` to follow an application log,
+`property` to follow every property a TV/receiver declares, or `console` and
+`network` to follow a debug surface's console and requests). Each event names its
+`modality` and `kind` (`snapshot`, `change`, `gap`, or `health`): `semantics`,
+`logs` and `property` are polled at `--interval-ms` and emit a snapshot on the
+first read and a change when the window differs; `state` forwards the existing
+state-change stream. A selected-but-unavailable modality yields a `gap` event
+carrying the catalog's reason and next action, so a missing channel is never
+silent. A `logs` follow without a package is refused before streaming. Following
+takes no lease: like the state observer it is read-only. The server refuses an
+unknown or non-live modality before streaming and names its one-shot acquisition
+instead.
+
+`console` and `network` are not transport-direct reads: they follow a
+Chrome-DevTools-protocol surface. By default the stream reads the device's
+currently attached WebView (`device-control device webview attach`), which opens
+a loopback CDP endpoint. For a local desktop transport it otherwise discovers a
+browser launched with remote debugging automatically: on Linux the bounded
+process scan matches declared browser executables (`google-chrome`, `chromium`,
+`msedge`, `brave-browser`) and resolves `--user-data-dir`/`--remote-debugging-port`;
+on every platform the declared app-storage roots are scanned for a regular
+bounded `DevToolsActivePort` file (Chrome, Chromium, Edge and Brave). A caller
+can still pass `--cdp <endpoint>` (`&cdp=<endpoint>` on the stream URL) to
+observe any browser started with remote debugging explicitly. The endpoint must
+be loopback — `ws://…`/`wss://…`, or an `http(s)://` origin whose `/json/list`
+is read — so a follow can never be turned into a request forwarder, and remote
+devices never inherit a browser running on this host. The read enables the
+console, browser-log and network domains and emits one event per occurrence
+(`event` names the specific DevTools kind, for example `console`, `exception`,
+`log`, `request`, `response` or `failure` under `detail`). It never evaluates a
+script, navigates, or mutates the page. When no WebView is attached, no local
+browser was discovered and no `--cdp` endpoint is given, each selected modality
+gets an honest `gap` naming exactly how to acquire one.
+
+A managed browser session exposes the same console/network event contract
+through `GET /api/v1/browser/sessions/{sessionID}/observations/stream` (CLI
+`device-control browser events`), read from the Playwright driver's own private
+CDP session instead of an external endpoint. A consented selected-tab share
+uses the same route, relayed through the Vrooli Chrome extension's
+lease-scoped debugger attachment. See [Follow browser events](#follow-browser-events).
 
 Agent inference defaults to local-only. Remote `own-key` or `vrooli-credits`
 selection requires `VROOLI_AI_AUTH_TOKEN` (the Gateway user bearer) and
@@ -343,6 +640,18 @@ device can provide an idle accessibility hierarchy; other transports may report
 it unavailable. Labels can still contain private information.
 Android snapshots include `selected` where reported and `checked` for
 checkable controls where reported; an omitted value is unknown, not false.
+
+`device tap` performs one coordinate-free activation on an Android phone,
+tablet or TV. Supply exactly one of `--text`, `--resource-id` or
+`--description`; it resolves the live accessibility tree first and, when the
+tree is absent or truncated, falls back to a verified visual match. The target
+must resolve to one control (an ambiguous or missing selector fails without
+sending input) and the recorded resolution rung is returned. The verb acquires
+and releases its own lease unless `--lease` supplies one, uses `--auth-profile`
+to unlock a locked device before tapping, and exits non-zero unless the run
+passed. Prefer this over `actuate` coordinates or `device-control.do-task` for a
+single known control, because it uses no planner inference and returns in one
+call.
 An agent dry run stops at its first actionable proposal and returns
 `state: planned` and `proposed_step`; it does not simulate later screen
 changes or verify the goal. A semantic proposal can contain a screen label.
@@ -378,6 +687,42 @@ when a launcher override is active.
 On a stale wireless connection use the identity-verifying `device reconnect`
 operation first. A screenless transport or unknown state returns a failure,
 not a successful wake claim.
+
+`device-control flow run` routes automatically to the trusted host node when
+the target device is remote-only, using the same file or a dispatched
+`--encoded-flow` payload. The node returns the result and any evidence in a
+bounded artifact bundle (`--bundle-out` for dispatch); normal callers keep
+using `--file` and receive the same chapters, evidence references and canonical
+device/lease binding.
+
+`device-control device frames <id> --lease <token> --bundle-out <path>` captures
+a bounded batch of workspace frames on the node that hosts the device. The
+lease is admitted locally or confirmed with Bridge; the command writes a
+versioned `framebundle` artifact (count 1-64, bounded window) used by remote
+still and live viewing. The control plane owns the viewer's observation lease
+and renews it across batches.
+
+`device-control device media-open <id> --lease <token> --mode frames|h264`
+opens a persistent node-side live-media session; `device media-pull <id>
+--session <sid> --lease <token> --after <seq> --bundle-out <path>` pulls one
+bounded `mediabundle` (latest-frame images or a gap-free H.264 picture run, or
+an explicit `stale` continuation); `device media-close <id> --session <sid>
+--lease <token>` stops capture and releases the node-local observation session;
+`device media-stream <id> --lease <token> --mode frames|h264` writes
+length-prefixed `mediabundle` records to stdout until stdin closes or the
+command is interrupted (the node half of the persistent Bridge media stream).
+Each pull rechecks the control plane's Bridge reach and renews the node-local
+session; a released, expired or idle session stops capture.
+
+`device-control device guest-open <reach> --lease <token>` starts a persistent
+isolated Android guest on the node under a Bridge-confirmed reach and
+`device-control device guest-close <reach> --lease <token>` stops it, and
+`device-control device guest-status <reach> --lease <token>` reports structured
+liveness under the same Bridge-confirmed reach without refreshing idle time. The
+control plane's Studio/Agent guest pool selects the guest host through
+placement (local first, then a trusted fleet node) and uses these verbs for
+remote guests; node-local forwards, frames and media serve the guest through the
+same routes as any Android target.
 
 `device-control flow runs --json` lists cached completed run IDs and a
 point-in-time active-flow count. It does not prevent new work, include every
@@ -439,6 +784,80 @@ groups that use them. Native workspace actions live in
 Keep authority, target selection, effects and cleanup in the owning API.
 A new workspace action also needs an exact credential destination and tests
 that reject stale targets, expired grants and invalid input before any effect.
+
+## Desktop owner application catalog
+
+`device-control desktop applications --socket <owner.sock> --request <request.json>`
+returns the running desktop applications for the opened `session`, ordered
+focused-first. Each row carries the opaque `application_id`, `name`,
+`process_id`, and the window facts the backend could establish: optional
+`focused`/`minimized` booleans, `bounds` (`x`, `y`, `width`, `height`) and
+`data_dirs` (declared storage paths; reported, never read). Absent optional
+fields mean unknown; a zero-sized window has no `bounds`. Use `application_id`
+and the returned `revision` with `desktop observe`; never resolve a window by
+name or PID.
+
+`device-control desktop app-data --socket <owner.sock> --request <request.json>`
+uses the same `session`, `application_id` and `application_revision` with an
+optional root-relative `path` and `limit` (default 50, max 200). It returns a
+bounded read-only listing below the app's declared `data_dirs` — `name`,
+resolved absolute `path`, `directory`, `size_bytes`, `modified_at`, and
+`sqlite` for files carrying the SQLite header — plus `truncated`. File contents
+are never returned; paths escaping the declared root are refused or skipped and
+the observation lease must still be current.
+
+`device-control desktop app-data-read --socket <owner.sock> --request <request.json>`
+takes the same `session`, `application_id` and `application_revision` plus a
+root-relative `path` and optional `max_bytes` (default 64 KiB, max 256 KiB). It
+reads at most that many bytes of one regular file below the declared roots and
+returns base64 `data`, resolved `path`, `size_bytes` and `truncated`. Empty
+paths, directories, traversal and symlinks resolving outside the root are
+refused; the observation lease and application revision must be current.
+
+`device-control desktop app-data-query --socket <owner.sock> --request <request.json>`
+takes the same `session`, `application_id`, `application_revision` and `path`
+plus `query`, optional `max_rows` (default 50, max 200) and `max_bytes` (default
+64 KiB, max 256 KiB). It runs one bounded read-only `SELECT`/`WITH` query on the
+target desktop helper's SQLite engine against the discovered database and
+returns `path`, `columns`, scalar `rows`, `truncated` and
+`query_authority: "on-device"`; no host snapshot copy is created.
+
+`device-control desktop app-data-export --socket <owner.sock> --request <request.json>`
+reads one resumable bounded chunk of a regular file below the declared roots:
+the request carries `session`, `application_id`, `application_revision`, `path`,
+optional `offset` (offsets above 32 MiB are supported) and `max_bytes` (default
+1 MiB, maximum 4 MiB). The response returns base64 `data`, `offset`,
+`next_offset`, `size_bytes`, `eof` and `sha256` (digest of the returned chunk
+bytes only); a file that changes mid-export fails, and a stale observation
+lease or application revision is refused.
+
+`device-control desktop app-data-write --socket <owner.sock> --request <request.json>`
+applies one confirmed SQLite write or bounded migration below the declared
+roots. The request carries the same `session`, `application_id`,
+`application_revision` and `path`, plus `confirmed: true` and either `statement`
+(one `INSERT`/`UPDATE`/`DELETE`/`REPLACE`) or `statements` (up to 64 atomic
+DML/DDL migration entries), with optional `expected_changes` for a single
+statement. Optional `max_snapshot_bytes` raises the default 32 MiB pre-write backup bound
+up to 512 MiB; oversized images are refused before work starts. It requires a
+control session's `act` authority; observation-only leases and unconfirmed
+requests are refused. The helper creates a consistent pre-write backup at
+`<path>.dc-backup-<suffix>` with SQLite's online `VACUUM INTO`, then applies the
+statements in one immediate live transaction through its local SQLite engine,
+verifying `expected_changes` and `PRAGMA integrity_check` before commit and
+rolling back on failure. It does not copy the database to a temporary snapshot
+or replace the live file. The response returns `path`, `backup_path`,
+`rows_affected`, `bytes_written`, `snapshot_bytes`/`backup_bytes` and their
+hashes for the pre-write backup, `written_sha256`, `snapshot_chunks`,
+`snapshot_limit_bytes`, `write_authority` (`on-device`), `verified` and
+`receipt`. Quiesce or close the application before writing because it may hold
+stale in-memory state. Add `--stream` to call the owner/account `AppDataWriteStream`
+server-streaming RPC and print one JSON event per line using the same envelope
+as the device write stream: `{"event":"progress","stage":...}` with cumulative
+`bytes_done`/`bytes_total` and per-chunk `chunks_done`, then one
+`{"event":"result","response":{...}}` event, or `{"event":"error","code":...,
+"message":...}` followed by a non-zero exit. Progress is diagnostic and
+bounded; a slow consumer may miss intermediate events, while the result or
+error is authoritative.
 
 ## Cross-references
 

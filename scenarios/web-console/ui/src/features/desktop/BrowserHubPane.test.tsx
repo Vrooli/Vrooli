@@ -1,9 +1,10 @@
 import { setLocale } from "../../i18n";
-import { createRef } from "react";
+import { createRef, useState, type ReactNode } from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserHubPane, decodeBrowserHubBinaryFrame, decodeBrowserHubSessionFrame, MAX_BROWSER_FRAME_PIXELS, validateDecodedBrowserFrame, type BrowserHubPaneHandle, type HubMessage } from "./BrowserHubPane";
+import { BrowserNavigationSlot } from "./ManagedBrowserNavigation";
 
 const cue = vi.hoisted(() => vi.fn());
 vi.mock("@vrooli/surface-presentation", () => ({
@@ -676,12 +677,22 @@ describe("BrowserHubPane", () => {
   });
 });
 
+// The pane portals its shared-tab address bar into a host slot. A standalone
+// pane with no host is not a topology the app renders, so the test supplies one.
+function NavigationHost({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  return <>
+    <div data-testid="navigation-slot" ref={setSlot} />
+    <BrowserNavigationSlot.Provider value={slot}>{children}</BrowserNavigationSlot.Provider>
+  </>;
+}
+
 it.each(["navigate", "go-back", "go-forward", "reload", "changed-page"])("takes control before shared tab %s and binds it to the displayed source", async operation => {
   vi.stubGlobal("WebSocket", FakeWebSocket);
   vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 100, height: 100, close() {} })));
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
-  render(<BrowserHubPane session={{ sessionId: "shared", mode: "user-attached", state: "viewer", controller: false,
-    association: { source: "agent-run", verified: true }, capabilities: { observe: true, control: true, frames: true } }} />);
+  render(<NavigationHost><BrowserHubPane session={{ sessionId: "shared", mode: "user-attached", state: "viewer", controller: false,
+    association: { source: "agent-run", verified: true }, capabilities: { observe: true, control: true, frames: true } }} /></NavigationHost>);
   const source = "b".repeat(32);
   const paint = async (index: number) => {
     await waitFor(() => expect(FakeWebSocket.created).toHaveLength(index + 1));

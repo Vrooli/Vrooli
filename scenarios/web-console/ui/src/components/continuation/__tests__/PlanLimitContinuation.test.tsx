@@ -74,6 +74,138 @@ describe("plan-limit continuation sheet", () => {
     getCodingBackup.mockResolvedValue(limited);
   });
   afterEach(() => { vi.restoreAllMocks(); });
+  const shortfall = { harness: "opencode", kind: "provider_credit_shortfall", provider: "openrouter" };
+
+  it("shows provider billing separately from switching to an offered local model", async () => {
+    const limit = { ...shortfall, billing_url: "https://openrouter.ai/settings/credits" };
+    getCodingBackup.mockResolvedValue({ ...limited, decision: "subscription", limit });
+    getContinuationOffer.mockResolvedValue(offer({ harness: "opencode", harness_name: "OpenCode", limit, primary: localRoute.id, routes: [localRoute, route({})] }));
+    continueSession.mockResolvedValue({ id: "local" });
+    await openSheet();
+    expect(await screen.findByText(/OpenRouter declined this request/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Manage OpenRouter credits/ }).getAttribute("href")).toBe(limit.billing_url);
+    expect(screen.queryByText(/reset/i)).toBeNull();
+    expect(startFunding).not.toHaveBeenCalled();
+    expect(continueSession).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("coding-backup-primary"));
+    expect(continueSession).toHaveBeenCalledWith({ session_id: "s1", route_id: localRoute.id });
+    await waitFor(() => { expect(onRestarted).toHaveBeenCalledWith("local"); });
+  });
+
+  it("offers a manual retry without inventing a billing link or reset", async () => {
+    getCodingBackup.mockResolvedValue({ ...limited, limit: shortfall });
+    getContinuationOffer.mockResolvedValue(offer({ limit: shortfall, primary: "wait", routes: [route({})] }));
+    await openSheet();
+    expect(await screen.findByText(/retry in this session/)).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText(/reset/i)).toBeNull();
+    fireEvent.click(screen.getByTestId("coding-backup-primary"));
+    expect(continueSession).not.toHaveBeenCalled();
+    expect(startFunding).not.toHaveBeenCalled();
+  });
+
+  it("rechecks payment on returning to the tab and continues once", async () => {
+    const funding = { route_id: "credits:codex", cents: 2500, currency: "USD" };
+    getContinuationOffer.mockResolvedValueOnce(offer({ funding: { ...funding, state: "awaiting" } }))
+      .mockResolvedValue(offer({ funding: { ...funding, state: "credited" } }));
+    continueSession.mockResolvedValue({ id: "paid" });
+    await openSheet();
+    expect(await screen.findByText(/Finish the secure payment/)).toBeTruthy();
+    expect(continueSession).not.toHaveBeenCalled();
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => { expect(onRestarted).toHaveBeenCalledWith("paid"); });
+    expect(continueSession).toHaveBeenCalledOnce();
+    expect(startFunding).not.toHaveBeenCalled();
+  });
+
+  it("applies a lower cap without enrolling future sessions", async () => {
+    getContinuationOffer.mockResolvedValue(offer());
+    continueSession.mockResolvedValue({ id: "one-off" });
+    await openSheet();
+    fireEvent.change(await screen.findByLabelText("Backup cap"), { target: { value: "2000000" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Auto-continue/ }));
+    fireEvent.click(screen.getByTestId("coding-backup-primary"));
+    expect(continueSession).toHaveBeenCalledWith({ session_id: "s1", route_id: "credits:codex", cap_credits: 2_000_000, automatic: false });
+    await waitFor(() => { expect(onRestarted).toHaveBeenCalledWith("one-off"); });
+  });
+
+  it("switches an active backup back to the subscription without a new credit cap", async () => {
+    getContinuationOffer.mockResolvedValue(offer({ state: "on_credits", routes: [route({ id: "plan", kind: "subscription" })] }));
+    continueSession.mockResolvedValue({ id: "resumed" });
+    await openSheet();
+    fireEvent.click(await screen.findByRole("button", { name: "Switch back to Codex" }));
+    expect(continueSession).toHaveBeenCalledWith({ session_id: "s1", route_id: "plan" });
+    await waitFor(() => { expect(onRestarted).toHaveBeenCalledWith("resumed"); });
+  });
+
+  it("retries incomplete backup revocation without starting another conversation", async () => {
+    getContinuationOffer.mockResolvedValueOnce(offer({ state: "on_credits" }))
+      .mockResolvedValueOnce(offer({ state: "revocation_pending" }))
+      .mockResolvedValue(offer({ state: "clear" }));
+    removeCodingBackup.mockRejectedValueOnce(new Error("timeout")).mockResolvedValue(undefined);
+    await openSheet();
+    fireEvent.click(await screen.findByText("Turn off backup"));
+    fireEvent.click(await screen.findByText("Retry revocation"));
+    expect(await screen.findByText("Codex is available")).toBeTruthy();
+    expect(removeCodingBackup.mock.calls).toEqual([["codex"], ["codex"]]);
+    fireEvent.click(screen.getByText("Done"));
+    await waitFor(() => { expect(screen.queryByTestId("coding-backup-dialog")).toBeNull(); });
+    expect(continueSession).not.toHaveBeenCalled();
+  });
+
+  it("rechecks unavailable credits without taking the local route", async () => {
+    getContinuationOffer.mockResolvedValueOnce(offer({ primary: localRoute.id, routes: [localRoute], credits: terms({ state: "unavailable" }) }))
+      .mockResolvedValue(offer());
+    await openSheet();
+    fireEvent.click(await screen.findByText("Try again"));
+    expect(await screen.findByText("Continue on credits")).toBeTruthy();
+    expect(continueSession).not.toHaveBeenCalled();
+  });
+
+  it("settles keyboard and slider amounts in the selected currency", async () => {
+    const custom = terms().top_ups.find(option => option.variable);
+    if (!custom) throw new Error("Expected a variable top-up");
+    getContinuationOffer.mockResolvedValue(offer({ routes: [creditsRoute("low")], credits: terms({
+      state: "low", top_ups: [custom, { ...custom, currency: "EUR", price_id: "euro" }],
+    }) }));
+    await openSheet();
+    fireEvent.change(await screen.findByLabelText("Currency"), { target: { value: "EUR" } });
+    const input = await screen.findByLabelText("Amount in EUR");
+    fireEvent.change(input, { target: { value: "42.23" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input).toHaveValue("42");
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "0" } });
+    expect(input).toHaveValue("5");
+    expect(screen.getByTestId("coding-backup-primary")).toHaveTextContent("€5");
+    expect(startFunding).not.toHaveBeenCalled();
+  });
+
+  it("closes a failed subscription checkout and keeps the original session", async () => {
+    getContinuationOffer.mockResolvedValue(offer({ routes: [creditsRoute("low")], credits: terms({ state: "low" }) }));
+    const close = vi.fn();
+    vi.spyOn(window, "open").mockReturnValue({ close } as unknown as Window);
+    startFunding.mockRejectedValue(new Error("unavailable"));
+    await openSheet();
+    fireEvent.click(await screen.findByText("Subscribe instead"));
+    fireEvent.click(screen.getByText("One-time top-up"));
+    expect(screen.getByLabelText("Amount in USD")).toBeTruthy();
+    fireEvent.click(screen.getByText("Subscribe instead"));
+    fireEvent.click(screen.getByTestId("coding-backup-primary"));
+    expect(startFunding).toHaveBeenCalledWith({ session_id: "s1", route_id: "credits:codex", price_id: "plus" });
+    expect(await screen.findByText(/nothing was charged/)).toBeTruthy();
+    expect(close).toHaveBeenCalledOnce();
+    expect(continueSession).not.toHaveBeenCalled();
+  });
+
+  it("lets an existing account sign in without requesting a purchase", async () => {
+    getContinuationOffer.mockResolvedValue(offer({ routes: [creditsRoute("signed_out")], credits: terms({ state: "signed_out" }) }));
+    await openSheet();
+    fireEvent.click(await screen.findByText("I have an account · Sign in"));
+    await waitFor(() => { expect(signIn).toHaveBeenCalledOnce(); });
+    expect(JSON.parse(sessionStorage.getItem("web-console.continuation.intent") ?? "{}")).toMatchObject({ purpose: "sign_in", session_id: "s1" });
+    expect(startFunding).not.toHaveBeenCalled();
+  });
+
 
   it("stays out of the way while the user's own plan has usage", async () => {
     getCodingBackup.mockResolvedValue({ ...limited, decision: "subscription" });
@@ -206,6 +338,9 @@ describe("plan-limit continuation sheet", () => {
     expect(await screen.findByText("We couldn't load your options")).toBeTruthy();
     await act(async () => { await Promise.resolve(); });
     expect(screen.queryByText(/A required service is unavailable/)).toBeNull();
+    getContinuationOffer.mockResolvedValue(offer());
+    fireEvent.click(screen.getByText("Try again"));
+    expect(await screen.findByText("Continue on credits")).toBeTruthy();
   });
 });
 

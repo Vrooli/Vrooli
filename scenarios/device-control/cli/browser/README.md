@@ -9,6 +9,7 @@ The [Device Control CLI](../../docs/reference/cli-commands.md) owns installation
 | See managed and shared capabilities | `device-control browser capabilities --help` |
 | Open an isolated workspace | `device-control browser open --help` |
 | Target the current page | `device-control browser observe --help` and `device-control browser act --help` |
+| Follow console and network events | `device-control browser events --session <id> --modality console --modality network` |
 | Run several related steps | `device-control browser sequence --help` |
 | Look up an exact saved workflow | `device-control browser workflows --help` |
 | Review a run and its evidence | `device-control browser executions --help` |

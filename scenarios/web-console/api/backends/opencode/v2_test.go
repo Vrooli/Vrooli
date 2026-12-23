@@ -30,7 +30,7 @@ func TestV2ClientProjectsSessionsAndMessages(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"data":[
 				{"id":"msg_u","type":"user","text":"hi","time":{"created":11}},
-				{"id":"msg_a","type":"assistant","time":{"created":12,"completed":13},"content":[{"type":"reasoning","text":"thinking"},{"type":"text","text":"hello"},{"type":"text","text":"there"}]}
+				{"id":"msg_a","type":"assistant","finish":"tool-calls","time":{"created":12,"completed":13},"content":[{"type":"reasoning","text":"thinking"},{"type":"text","text":"hello"},{"type":"text","text":"there"}]}
 			],"cursor":{"previous":null,"next":null}}`))
 		default:
 			http.NotFound(w, r)
@@ -53,7 +53,7 @@ func TestV2ClientProjectsSessionsAndMessages(t *testing.T) {
 	if len(messages) != 2 || messages[0].Info.Role != "user" || messages[0].Parts[0].Text != "hi" {
 		t.Fatalf("messages = %+v", messages)
 	}
-	if messages[1].Info.Role != "assistant" || messages[1].Info.Time.Completed != 13 || len(messages[1].Parts) != 2 {
+	if messages[1].Info.Role != "assistant" || messages[1].Info.Finish != "tool-calls" || messages[1].Info.Time.Completed != 13 || len(messages[1].Parts) != 2 {
 		t.Fatalf("assistant = %+v", messages[1])
 	}
 	if !sawAuth {
@@ -164,5 +164,66 @@ func TestV2ClientReportsSubagentParentFromRealSessionList(t *testing.T) {
 	}
 	if root.Directory != "/work/project" || root.Time.Created != 1795703298680 || root.Time.Updated != 1795703298843 {
 		t.Fatalf("root = %+v", root)
+	}
+}
+
+func TestV2CompactionStateRequiresMatchingSummary(t *testing.T) {
+	for _, tc := range []struct {
+		body, want string
+		invalid    bool
+	}{
+		{`{"id":"ref","type":"compaction","status":"completed","summary":"handoff"}`, "completed", false},
+		{`{"id":"ref","type":"compaction","status":"completed","summary":" "}`, "failed", false},
+		{`{"id":"ref","type":"compaction","status":"running"}`, "running", false},
+		{`{"id":"other","type":"compaction","status":"completed","summary":"handoff"}`, "", true},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != "GET" || r.URL.Path != "/api/session/ses_a/message/ref" {
+				t.Errorf("wrong readback: %s %s", r.Method, r.URL.Path)
+			}
+			io.WriteString(w, `{"data":`+tc.body+"}")
+		}))
+		got, err := NewV2HTTPClient(server.URL, "").CompactionState(t.Context(), "ses_a", "ref")
+		server.Close()
+		if got != tc.want || (err != nil) != tc.invalid {
+			t.Fatalf("%s: %q %v", tc.body, got, err)
+		}
+	}
+}
+
+func TestCompactionForReplyReconcilesRetry(t *testing.T) {
+	const completed = `{"type":"compaction","id":"verified","status":"completed","summary":"handoff"}`
+	const reply = `{"type":"assistant","id":"latest"}`
+	for _, tc := range []struct {
+		name, rows, want string
+		posts            int
+	}{
+		{"first", reply, "new", 1},
+		{"retry", `{"type":"idle"},` + completed + "," + reply, "verified", 0},
+		{"nothing left", `{"type":"idle"},{"type":"compaction","id":"second","status":"failed"},{"type":"idle"},` + completed + "," + reply, "verified", 0},
+		{"prior turn", reply + "," + completed, "new", 1},
+		{"changed input", `{"type":"user"},` + completed + "," + reply, "", 0},
+		{"changed reply", `{"type":"assistant","id":"other"},` + completed + "," + reply, "", 0},
+		{"in progress", `{"type":"compaction","status":"running"},` + reply, "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			posts := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == "POST" {
+					posts++
+					io.WriteString(w, `{"data":{"id":"new","sessionID":"thread","type":"compaction"}}`)
+					return
+				}
+				if r.URL.Query().Get("order") != "desc" || r.URL.Path != "/api/session/thread/message" {
+					t.Error(r.URL)
+				}
+				io.WriteString(w, `{"data":[`+tc.rows+`]}`)
+			}))
+			defer srv.Close()
+			got, err := NewV2HTTPClient(srv.URL, "").CompactionForReply(t.Context(), "thread", "latest")
+			if got != tc.want || posts != tc.posts || (err != nil) != (tc.want == "") {
+				t.Fatal(got, posts, err)
+			}
+		})
 	}
 }

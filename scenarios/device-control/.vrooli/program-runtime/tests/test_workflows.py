@@ -296,6 +296,79 @@ class Programs(unittest.TestCase):
         self.assertEqual('invalid_input', result['errors'][0]['class'])
         self.assertEqual([], called)
 
+    # run-goal: plan the cheap route first, run it, or report the observation it
+    # needs. It never guesses and never spends inference.
+    def test_run_goal_executes_the_cheap_route_and_verifies_it(self):
+        calls=[]
+        def plan(**kw):
+            calls.append(('plan', kw)); return Handle([], {'deterministic':True,'route':{'stepKind':'key','source':'typed-direct'},'cost':{'class':'free','inferenceCalls':0}})
+        def run(**kw):
+            calls.append(('run', kw)); return Handle([], {'executed':True,'run':{'disposition':'passed','evidence':['ev-1']}})
+        result=self.run_program('run-goal', {'device':'tv','actor':'o','goal':'press down'}, NS(device=NS(plan=plan, run=run)))
+        self.assertEqual('ok', result['status'])
+        self.assertEqual('verified_success', result['signals']['outcome'])
+        self.assertTrue(result['signals']['executed'])
+        self.assertEqual(['ev-1'], result['evidence'])
+        self.assertEqual('key', result['signals']['plan']['route']['step_kind'])
+        self.assertEqual('run', calls[-1][0], 'the cheap route is executed after planning')
+
+    def test_run_goal_reports_the_observation_when_no_route_exists_without_actuating(self):
+        calls=[]
+        def plan(**kw): return Handle([], {'deterministic':False,'needsObservation':['semantics'],'cost':{'class':'free'}})
+        def run(**kw): calls.append(kw); return Handle([], {'executed':True})
+        result=self.run_program('run-goal', {'device':'tv','actor':'o','goal':'open Settings'}, NS(device=NS(plan=plan, run=run)))
+        self.assertEqual('unavailable', result['status'])
+        self.assertEqual(['semantics'], result['signals']['needs_observation'])
+        self.assertFalse(result['signals']['executed'])
+        self.assertEqual([], calls, 'a non-deterministic goal must not actuate')
+
+    def test_run_goal_dry_run_never_claims_verified_success(self):
+        plan=lambda **kw: Handle([], {'deterministic':True})
+        run=lambda **kw: Handle([], {'executed':True,'run':{'disposition':'passed'}})
+        api=NS(device=NS(plan=plan, run=run))
+        result=self.run_program('run-goal', {'device':'tv','actor':'o','goal':'press down','dry_run':True}, api)
+        self.assertEqual('ok', result['status'])
+        self.assertEqual('unknown', result['signals']['outcome'])
+        self.assertEqual([], result['evidence'])
+
+    def test_run_goal_rejects_missing_goal_without_calling_bindings(self):
+        called=[]
+        api=NS(device=NS(plan=lambda **kw: called.append(kw), run=lambda **kw: called.append(kw)))
+        result=self.run_program('run-goal', {'device':'tv','actor':'o'}, api)
+        self.assertEqual('invalid_input', result['errors'][0]['class'])
+        self.assertEqual([], called)
+
+    # capabilities: one read of a device's whole operational surface.
+    def test_capabilities_reports_transports_steps_and_live_surface(self):
+        def surface(**kw):
+            return Handle([], {
+                'device': {'id':'tv','name':'Living Room'},
+                'transports': [
+                    {'transport':'cast','status':'available','executableSteps':['media-volume','sensor-read'],
+                     'observations':[{'modality':'property','available':True},{'modality':'console','available':False}],
+                     'stepGaps':{'launch':'no app lifecycle'}},
+                ],
+                'liveCdpEndpoint':'http://127.0.0.1:9222',
+                'nextActions':['Attach a WebView'],
+            })
+        result=self.run_program('capabilities', {'device':'tv'}, NS(device=NS(surface=surface)))
+        self.assertEqual('ok', result['status'])
+        self.assertEqual('tv', result['signals']['device_id'])
+        self.assertEqual('Living Room', result['signals']['device_name'])
+        self.assertEqual('http://127.0.0.1:9222', result['signals']['live_cdp_endpoint'])
+        self.assertEqual(['Attach a WebView'], result['signals']['next_actions'])
+        row=result['signals']['transports'][0]
+        self.assertEqual('media-volume', row['executable_steps'][0])
+        self.assertEqual(['property'], row['observations_available'])
+        self.assertEqual(1, row['gap_count'])
+
+    def test_capabilities_rejects_missing_device_without_calling_binding(self):
+        called=[]
+        api=NS(device=NS(surface=lambda **kw: called.append(kw)))
+        result=self.run_program('capabilities', {}, api)
+        self.assertEqual('invalid_input', result['errors'][0]['class'])
+        self.assertEqual([], called)
+
     # screenshot-only check-app: one capture call that wakes the screen and returns evidence ids or the gap's next actions.
     def test_given_a_named_tv_when_screenshotting_then_one_capture_wakes_and_returns_evidence_ids(self):
         calls=[]

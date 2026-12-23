@@ -38,4 +38,13 @@ describe("deviceIdentity", () => {
     expect(deviceIdentity().deviceClass).toBe("tablet");
     vi.unstubAllGlobals();
   });
+
+  it("does not classify a landscape touch laptop as a tablet", () => {
+    // A 1080p touch laptop has a short edge under the tablet threshold, but its
+    // landscape screen must still frame as a laptop, not a portrait tablet.
+    vi.stubGlobal("screen", { width: 1920, height: 1080 });
+    vi.stubGlobal("navigator", { userAgent: "Chrome", maxTouchPoints: 10 });
+    expect(deviceIdentity().deviceClass).toBe("laptop");
+    vi.unstubAllGlobals();
+  });
 });

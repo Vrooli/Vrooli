@@ -112,6 +112,27 @@
       "description": "Inspect runtime capabilities (use --liveness for a cheap probe)",
       "commands": [
         {
+          "name": "harnesses",
+          "description": "List supported agent harnesses on a target",
+          "positionals": [{"name": "target-id", "required": true, "description": "Target ID"}],
+          "binding": {"kind": "connect-rpc", "service": "CapabilitiesService", "method": "ListHarnesses"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
+          "name": "agent-update",
+          "description": "Inspect one agent's update and install state on a target",
+          "positionals": [{"name": "target-id", "required": true, "description": "Target ID"}, {"name": "agent-id", "required": true, "description": "Agent ID"}],
+          "binding": {"kind": "connect-rpc", "service": "CapabilitiesService", "method": "AgentUpdate"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
+          "name": "agent-usage",
+          "description": "Read provider usage for one agent on a target",
+          "positionals": [{"name": "target-id", "required": true, "description": "Target ID"}, {"name": "agent-id", "required": true, "description": "Agent ID"}],
+          "binding": {"kind": "connect-rpc", "service": "CapabilitiesService", "method": "AgentUsage"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
           "name": "capabilities",
           "description": "Inspect runtime capabilities (use --liveness for a cheap probe)",
           "flags": [
@@ -1208,6 +1229,23 @@
           }
         },
         {
+          "name": "wait",
+          "description": "Block until an active session with this label appears",
+          "positionals": [
+            { "name": "label", "required": true }
+          ],
+          "flags": [
+            { "name": "timeout", "default": "60s", "description": "Maximum time to wait" },
+            { "name": "interval", "default": "1s", "description": "Delay between server checks" }
+          ],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [ "network:internal" ]
+          }
+        },
+        {
           "name": "native-thread-state",
           "description": "Read bounded native thread and goal state without changing it",
           "positionals": [
@@ -2284,23 +2322,8 @@
     },
     {
       "service": "CapabilitiesService",
-      "method": "ListHarnesses",
-      "reason": "Target-specific harness choices are launcher UI data; no standalone CLI command exposes these presentation options."
-    },
-    {
-      "service": "CapabilitiesService",
       "method": "RunAgentUpdateAction",
       "reason": "Target-scoped install and update actions use the Web Console's guarded launcher workflow; the CLI has no command for this surface."
-    },
-    {
-      "service": "CapabilitiesService",
-      "method": "AgentUpdate",
-      "reason": "Target-scoped update status is presented in the launcher management view."
-    },
-    {
-      "service": "CapabilitiesService",
-      "method": "AgentUsage",
-      "reason": "Account-match confidence and provider readings are presented in the launcher and its management view."
     },
     {
       "service": "ShortcutsService",

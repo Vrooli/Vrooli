@@ -16,6 +16,12 @@ func (a *Adapter) WirelessEndpoint() string { return a.endpoint }
 
 // VerifyWorkspaceWirelessIdentity rechecks a restored endpoint before waking
 // a device. Network addresses can be reassigned between inventory refreshes.
+// VerifyWorkspaceIdentity implements strategy.WorkspaceIdentityVerifier without
+// making control plane callers depend on the concrete ADB adapter type.
+func (a *Adapter) VerifyWorkspaceIdentity(ctx context.Context) error {
+	return a.VerifyWorkspaceWirelessIdentity(ctx)
+}
+
 func (a *Adapter) VerifyWorkspaceWirelessIdentity(ctx context.Context) error {
 	if a.endpoint == "" {
 		return nil

@@ -263,6 +263,25 @@ func chooseAgentStep(goal string, allowed map[string]bool) (kind, action string,
 	return "", "", nil
 }
 
+// declaredAgentStepPlan resolves the media or key route the bounded agent and the
+// plan endpoint both use when no typed direct route applies. It is the single
+// source of that decision, so the plan can never promise a route the agent would
+// not take (or vice versa). The observe catch-all is not a route for a goal, and
+// a media step is checked against the exact command the transport advertises, so
+// neither side claims a route the transport cannot dispatch.
+func declaredAgentStepPlan(goal string, allowed map[string]bool, declaration strategy.Declaration) (internalflows.AgentPlan, bool) {
+	kind, action, value := chooseAgentStep(goal, allowed)
+	if kind == "" || kind == "observe" {
+		return internalflows.AgentPlan{}, false
+	}
+	if strategy.Operation(kind).Route == strategy.RouteMedia {
+		if _, err := declaration.MediaCommandFor(kind, value); err != nil {
+			return internalflows.AgentPlan{}, false
+		}
+	}
+	return internalflows.AgentPlan{StepKind: kind, Action: action, Value: value}, true
+}
+
 func valueFromGoal(goal string) any {
 	for _, token := range strings.Fields(goal) {
 		value, err := strconv.ParseFloat(strings.Trim(token, ",;:."), 64)

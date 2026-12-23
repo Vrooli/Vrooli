@@ -75,6 +75,16 @@ describe("messages toolbar", () => {
     }
   });
 
+  it("[REQ:P0-017c] shares the app chrome row surface and height with the sidebar and file preview", () => {
+    render(<MessagesPane {...props} />);
+    const strip = screen.getByTestId("messages-control-strip");
+    // The second-row chrome of every surface: the raised chrome band at 44px,
+    // not the pane's own base surface.
+    expect(strip).toHaveClass("wc-chrome-surface");
+    expect(strip).toHaveClass("min-h-11");
+    expect(strip).not.toHaveClass("bg-wc-surface-base");
+  });
+
   it("[REQ:P0-017c] filters the messages list from the always-available filter popover", () => {
     useConversationStore.setState({
       sessions: {

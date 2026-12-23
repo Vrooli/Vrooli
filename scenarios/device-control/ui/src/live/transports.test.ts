@@ -30,11 +30,26 @@ const tv: Surface = {
         name: "remote",
         strategy_id: "android-tv-remote",
         operations: ["play", "pause"],
+        capabilities: {
+          input: {
+            name: "input",
+            status: "available",
+            input_steps: ["key", "text"],
+            key_support: { mode: "exact", keys: ["DPAD_CENTER", "HOME", "BACK", "ENTER"], allows_numeric: true },
+          },
+        },
         properties: [
           { name: "volume", value_type: "number", writable: false, state_domain: "physical_output" },
         ],
       },
-      { name: "wireless", strategy_id: "android-adb", operations: ["stop"] },
+      {
+        name: "wireless",
+        strategy_id: "android-adb",
+        operations: ["stop"],
+        capabilities: {
+          input: { name: "input", status: "available", input_steps: ["key", "text", "tap"], key_support: { mode: "any" } },
+        },
+      },
     ],
   },
 };

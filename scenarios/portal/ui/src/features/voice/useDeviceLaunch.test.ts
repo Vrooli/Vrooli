@@ -86,7 +86,7 @@ it("reuses only a verified device and still asks before the next action", async 
   await say("Open Player on SmartTV 4K");
   await say("Confirm app launch", true);
   await say("Select Library on it.");
-  expect(result.current.request).toMatchObject({ selecting: true, app: "Library", id: targets[0].id, label: targets[0].name });
+  expect(result.current.request).toMatchObject({ selecting: true, app: "Library", id: targets[0]?.id, label: targets[0]?.name });
   expect(launch).toHaveBeenCalledTimes(1);
 });
 

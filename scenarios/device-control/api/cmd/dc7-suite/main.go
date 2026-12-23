@@ -344,9 +344,6 @@ func main() {
 	if targetFilter != "" && !manifestHasTarget(manifest, targetFilter) {
 		fatalf("unknown target filter %q", targetFilter)
 	}
-	if err := resolveManifestExpectationsByTarget(&manifest, targetHomePackages, homePackage); err != nil {
-		fatalf("resolve target expectations: %v", err)
-	}
 	if err := validateSuite(manifest); err != nil {
 		fatalf("validate suite: %v", err)
 	}
@@ -372,9 +369,9 @@ func main() {
 		fmt.Printf("wrote offline coverage matrix: tasks=%d route_rows=%d evidence_rows=%d; no device calls made\n", len(manifest.Tasks), len(manifest.Tasks)*len(manifest.Routes), len(evidenceRows))
 		return
 	}
-	selected := filterTasks(manifest.Tasks, targetFilter, taskFilter)
-	if len(selected) == 0 {
-		fatalf("no suite tasks match target %q", targetFilter)
+	selected, err := resolveSelectedTasks(manifest, targetFilter, taskFilter, targetHomePackages, homePackage)
+	if err != nil {
+		fatalf("select tasks: %v", err)
 	}
 	if captureSemanticCalibration {
 		if !execute || taskFilter == "" || targetFilter == "" || len(selected) != 1 {
@@ -2020,7 +2017,8 @@ func validateSuite(s suite) error {
 		return errors.New("suite must include direct, direct_agent_baseline and decide_accurate_controller routes")
 	}
 	for _, t := range s.Tasks {
-		if t.ID == "" || t.Target == "" || t.Start == "" || t.Goal == "" || t.Expected == "" {
+		dynamicHomeExpected := t.ExpectedFrom == "target_home_package"
+		if t.ID == "" || t.Target == "" || t.Start == "" || t.Goal == "" || (t.Expected == "" && !dynamicHomeExpected) {
 			return fmt.Errorf("task has missing required field: %+v", t)
 		}
 		if seen[t.ID] {
@@ -2030,14 +2028,17 @@ func validateSuite(s suite) error {
 		if t.Assertion != "foreground_package" && t.Assertion != "selected_control" && t.Assertion != "screen_state" {
 			return fmt.Errorf("task %s has unsupported assertion %q", t.ID, t.Assertion)
 		}
-		if strings.EqualFold(strings.TrimSpace(t.Goal), "return_home") && t.Assertion == "foreground_package" {
+		if strings.EqualFold(strings.TrimSpace(t.Goal), "return_home") && t.Assertion == "foreground_package" && !dynamicHomeExpected {
 			if prior, exists := targetHomePackages[t.Target]; exists && prior.packageName != t.Expected {
 				return fmt.Errorf("target %q has conflicting return_home packages in tasks %q (%q) and %q (%q); confirm one target Home package before scoring", t.Target, prior.taskID, prior.packageName, t.ID, t.Expected)
 			}
 			targetHomePackages[t.Target] = struct{ taskID, packageName string }{taskID: t.ID, packageName: t.Expected}
 		}
-		if t.ExpectedFrom != "" {
+		if t.ExpectedFrom != "" && !dynamicHomeExpected {
 			return fmt.Errorf("task %s has unresolved expected_from %q", t.ID, t.ExpectedFrom)
+		}
+		if dynamicHomeExpected && (!strings.EqualFold(strings.TrimSpace(t.Goal), "return_home") || t.Assertion != "foreground_package") {
+			return fmt.Errorf("task %s may resolve target_home_package only for a return_home foreground_package assertion", t.ID)
 		}
 		switch t.Start {
 		case "launcher", "settings", "youtube":
@@ -2234,6 +2235,26 @@ func filterTasks(tasks []task, target, id string) []task {
 		}
 	}
 	return out
+}
+
+// resolveSelectedTasks binds inventory-dependent expectations only for tasks
+// that this invocation can execute. The full manifest is structurally
+// validated separately, so a single-target diagnostic does not require fresh
+// inventory for unrelated targets.
+func resolveSelectedTasks(manifest suite, target, id string, homePackages targetMapFlag, fallback string) ([]task, error) {
+	selected := filterTasks(manifest.Tasks, target, id)
+	if len(selected) == 0 {
+		return nil, fmt.Errorf("no suite tasks match target %q", target)
+	}
+	selectedManifest := manifest
+	selectedManifest.Tasks = selected
+	if err := resolveManifestExpectationsByTarget(&selectedManifest, homePackages, fallback); err != nil {
+		return nil, err
+	}
+	if err := validateSuite(selectedManifest); err != nil {
+		return nil, err
+	}
+	return selectedManifest.Tasks, nil
 }
 
 func needsStart(tasks []task, start string) bool {

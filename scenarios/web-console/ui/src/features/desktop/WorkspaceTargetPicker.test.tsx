@@ -52,6 +52,24 @@ describe("WorkspaceTargetPicker", () => {
     expect(props.onNewBrowser).not.toHaveBeenCalled();
   });
 
+  it("shows a dependency recovery notice with a heal action and its async state", () => {
+    const props = pickerProps();
+    const onRun = vi.fn();
+    const { rerender } = render(<WorkspaceTargetPicker {...props} recovery={{
+      message: "Device Control is down", actionLabel: "Restart", pendingLabel: "Restarting…", pending: false, onRun,
+    }} />);
+    expect(screen.getByText("Device Control is down")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Restart" }));
+    expect(onRun).toHaveBeenCalledOnce();
+
+    rerender(<WorkspaceTargetPicker {...props} recovery={{
+      message: "Device Control is down", actionLabel: "Restart", pendingLabel: "Restarting…", pending: true,
+      outcome: { success: false, text: "Restart failed" }, onRun,
+    }} />);
+    expect(screen.getByRole("button", { name: "Restarting…" })).toBeDisabled();
+    expect(screen.getByText("Restart failed")).toBeVisible();
+  });
+
   it("opens a fresh browser directly without selecting a saved profile or an existing tab", () => {
     const props = pickerProps();
     const onFresh = vi.fn();

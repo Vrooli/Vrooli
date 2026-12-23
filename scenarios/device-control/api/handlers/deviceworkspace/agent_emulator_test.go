@@ -73,7 +73,7 @@ func TestFreshAndroidEmulatorBelongsOnlyToItsActiveRun(t *testing.T) {
 	defer am.Close()
 	f := &bootFixture{grantedAgentTarget: &grantedAgentTarget{}}
 	a := AgentManagerAuthority(func(context.Context) (string, error) { return am.URL, nil })
-	a.emulators.open = func(ctx context.Context, owner string) (*control.IsolatedAndroid, emulatorProvider, error) {
+	a.emulators.open = func(ctx context.Context, owner, _ string, _ bool) (*control.IsolatedAndroid, emulatorProvider, error) {
 		session, err := f.StartIsolatedAndroid(ctx, owner)
 		return session, f, err
 	}

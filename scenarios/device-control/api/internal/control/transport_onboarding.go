@@ -117,9 +117,11 @@ func (s *Service) OnboardNetworkADB(ctx context.Context, endpoint string) (Devic
 	if identityKey == "" {
 		identityKey = discovered.Serial
 	}
+	topology, _ := s.registry.Profile(discovered.StrategyID)
 	record := devicedomain.Record{
 		ID: discovered.ID, IdentityKey: identityKey, IdentityKind: discovered.IdentityKind,
 		Claims: claimsForDevice(discovered), Name: discovered.Model, Kind: deviceKind(discovered),
+		DeviceClass: discovered.DeviceClass, TransportKind: topology.TransportKind,
 		Serial: discovered.Serial, Endpoint: discovered.Endpoint, Model: discovered.Model,
 		OSVersion: discovered.OSVersion, StrategyID: discovered.StrategyID,
 		Status: strategy.StatusAvailable, Health: strategy.StatusAvailable,
@@ -296,8 +298,9 @@ func (s *Service) withdrawTransportLocked(ctx context.Context, deviceID, strateg
 				capabilities[capability.Name] = capability
 			}
 		}
+		topology, _ := s.registry.Profile(strategyID)
 		record.Transports = append(record.Transports, strategy.DeviceTransport{
-			Name: transport, StrategyID: strategyID, Endpoint: record.Endpoint,
+			Name: transport, StrategyID: strategyID, TransportKind: topology.TransportKind, DeviceClass: record.DeviceClass, Endpoint: record.Endpoint,
 			Health: strategy.StatusUnavailable, HealthReason: reason,
 			ObservedAt: strategy.TimePtr(now), Capabilities: unavailableCapabilityMap(capabilities, reason),
 		})

@@ -196,6 +196,9 @@ export function ThreadView({ sessionId, thread, fontSize, onClose, onLinkClick, 
                 nextAt={timeOf(events[index + 1])}
                 expanded={expanded.has(event.id)}
                 onToggle={toggleWork}
+                onMermaidOpen={onMermaidOpen}
+                onFileReferenceClick={onFileReferenceClick}
+                onLinkClick={onLinkClick}
               />
             );
           }

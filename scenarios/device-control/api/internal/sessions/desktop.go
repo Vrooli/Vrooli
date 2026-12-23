@@ -14,9 +14,23 @@ import (
 )
 
 var (
-	ErrDesktopAdmission       = errors.New("desktop admission refused")
-	ErrDesktopSharingDeclined = errors.New("the desktop did not grant the requested sharing permissions")
+	ErrDesktopAdmission            = errors.New("desktop admission refused")
+	ErrDesktopSharingDeclined      = errors.New("the desktop did not grant the requested sharing permissions")
+	ErrDesktopConfirmationRequired = errors.New("desktop operation requires explicit confirmation")
+	ErrDesktopInvalidRequest       = errors.New("desktop app-data write request is invalid")
+	ErrDesktopAppDataWriteFailed   = errors.New("desktop app-data write failed")
+	ErrDesktopSnapshotTooLarge     = errors.New("app-data SQLite snapshot exceeds the allowed limit; supply max_snapshot_bytes or reduce the database")
 )
+
+// DesktopPublicError carries one fixed, caller-safe failure message across the
+// private owner/helper hops without exposing native errors or arbitrary paths.
+type DesktopPublicError struct {
+	Message string
+	Cause   error
+}
+
+func (e *DesktopPublicError) Error() string { return e.Message }
+func (e *DesktopPublicError) Unwrap() error { return e.Cause }
 
 // DesktopRepository serializes callbacks across all users of the destination.
 // A successful return means the new state is durable. A callback error leaves

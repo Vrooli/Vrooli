@@ -41,6 +41,7 @@ tasks.register('compilePortalPolicyVerification', JavaCompile) {
  source file('src/main/java/com/vrooli/portal/tv/LivingSceneMotion.java'), rootProject.file('verification/LivingSceneMotionTest.java')
  source file('src/main/java/com/vrooli/portal/tv/ProcessDiagnosticsPolicy.java'), rootProject.file('verification/ProcessDiagnosticsPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/RemoteVoiceKeyPolicy.java'), rootProject.file('verification/RemoteVoiceKeyTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/WebViewAudioPermissionPolicy.java'), rootProject.file('verification/WebViewAudioPermissionPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/VoiceAssistantPolicy.java'), rootProject.file('verification/VoiceAssistantPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/TvAppsMetadataPolicy.java'), rootProject.file('verification/TvAppsMetadataPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/StatusValuePolicy.java'), rootProject.file('verification/StatusValuePolicyTest.java')
@@ -122,6 +123,12 @@ tasks.register('verifyRemoteVoiceKeyPolicy', JavaExec) {
  mainClass = 'com.vrooli.portal.tv.RemoteVoiceKeyTest'
 }
 tasks.named('preBuild').configure { dependsOn 'verifyRemoteVoiceKeyPolicy' }
+tasks.register('verifyWebViewAudioPermissionPolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.WebViewAudioPermissionPolicyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyWebViewAudioPermissionPolicy' }
 tasks.register('verifyVoiceAssistantPolicy', JavaExec) {
  dependsOn 'compilePortalPolicyVerification'
  classpath = files(policyClasses)

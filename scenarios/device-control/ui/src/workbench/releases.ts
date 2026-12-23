@@ -3,6 +3,7 @@ import { temporaryAndroid, type Surface } from "@/api/surfaces";
 import { get, getProgram, keys, send, type BrowserEnvironment, type ProgramSummary, type Review } from "./api";
 import { environmentOf } from "./conditions";
 import { presets, type CheckPlan, type Quality } from "./journeyChecks";
+import { hasTransportKind } from "../api/topology";
 
 export interface Revision { id: string; version: number }
 export interface Release extends Revision {
@@ -107,7 +108,7 @@ export function repairDraft(current:Release,prior:Release|undefined,params:URLSe
 }
 
 export const androidTarget = (s: Surface) =>
-  s.device?.id === s.id && s.device.strategy_id === "android-adb" && s.device_class !== "tv" &&
+  s.device?.id === s.id && hasTransportKind(s.device, "adb") && s.device_class !== "tv" &&
   (temporaryAndroid(s) || (s.kind === "device" && s.device.kind === "physical" && !s.isolated));
 
 export const useRevision = (ref: Revision) => useQuery({

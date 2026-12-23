@@ -66,6 +66,28 @@
     "variantUnavailable": "{{variant}} app instance is unavailable.",
     "viewerControls": "{{app}} controls"
   },
+  "applications": {
+    "title": "Applications",
+    "description": "Open a running scenario, or start one that is stopped.",
+    "search": "Search applications",
+    "loading": "Loading applications…",
+    "loadFailed": "Could not load applications.",
+    "empty": "No applications are available.",
+    "noMatches": "No applications match your search.",
+    "running": "Running",
+    "stopped": "Stopped",
+    "unknown": "Unknown",
+    "open": "Open",
+    "opening": "Opening…",
+    "start": "Start",
+    "starting": "Starting…",
+    "startFailed": "Could not start the application.",
+    "startRequiresAccount": "Sign in to start an application.",
+    "openDirect": "Open in a new tab",
+    "openFullAppFor": "Open the full app for {{app}}",
+    "backToApplications": "Back to applications",
+    "viewerUnavailable": "The application is unavailable."
+  },
   "app": {
     "title": "Vrooli Portal"
   },

@@ -230,9 +230,13 @@ func (s *Server) dispatchInputMessage(
 		_ = writeTerminalJSON(conn, writeMu, sizeInfoMessage(sess.SizeLeaseState(client)))
 	case wireproto.MsgTypeDeviceState:
 		// Presentational only: the leader tells followers that its virtual
-		// keyboard covers part of its viewport, so they can draw that state
-		// rather than infer it from a grid that shrinks for many reasons.
+		// keyboard covers part of its viewport, and how its window composes the
+		// terminal, so they can draw that state rather than infer it from a
+		// grid that shrinks for many reasons besides a keyboard.
 		sess.SetClientKeyboard(client, msg.KbOpen)
+		if msg.Surface != nil {
+			sess.SetClientSurface(client, sessionSurface(msg.Surface))
+		}
 	case wireproto.MsgTypePing:
 		_ = writeTerminalJSON(conn, writeMu, TerminalMessage{Type: wireproto.MsgTypePong})
 	case wireproto.MsgTypeConversationAck:

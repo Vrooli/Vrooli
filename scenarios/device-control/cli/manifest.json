@@ -104,6 +104,26 @@
           }
         },
         {
+          "name": "observations",
+          "description": "Show what you can observe on a device, per transport, and how to acquire it",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "capture",
           "description": "Low-level evidence capture by explicit kind (screenshot, recording, logs); prefer the screenshot and record verbs",
           "positionals": [
@@ -375,6 +395,10 @@
               "name": "value"
             },
             {
+              "name": "value-json",
+              "description": "property or media value as JSON (preserves booleans and numbers)"
+            },
+            {
               "name": "transport"
             },
             {
@@ -472,6 +496,448 @@
                 "device-control device state"
               ]
             }
+          }
+        },
+        {
+          "name": "follow",
+          "description": "Stream selected observation modalities live until interrupted (default state; add semantics for the accessibility tree, logs with --package for an application log, property for a TV/receiver's app, or console/network for a debug-enabled WebView or browser's console and requests)",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "modality",
+              "repeatable": true,
+              "description": "observation modality to follow; repeat for several (default state)"
+            },
+            {
+              "name": "interval-ms",
+              "default": "1000"
+            },
+            {
+              "name": "package",
+              "description": "exact Android package the logs modality follows"
+            },
+            {
+              "name": "cdp",
+              "description": "loopback CDP endpoint (ws://... or http://...) the console/network modalities follow; defaults to the device's attached WebView or a discovered local desktop browser session"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "surface",
+          "description": "Show everything a device can do and observe in one read, with every gap and its fix",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "state",
+              "type": "bool",
+              "description": "also read the live state (probes the device)"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "DeviceService",
+            "method": "SurfaceDevice"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "routes",
+          "description": "Show server-owned route plans for a device's operations, with reasons for each candidate transport",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "operation",
+              "description": "resolve one operation: frame, record, key, text, tap, swipe, navigate, media, property, volume, screen, app-lifecycle, semantics, logs, controller or pairing"
+            },
+            {
+              "name": "transport",
+              "description": "pin one transport name or strategy id; an unavailable pin is never substituted"
+            },
+            {
+              "name": "key",
+              "description": "exact key name for operation=key"
+            },
+            {
+              "name": "property",
+              "description": "property name for operation=property or volume"
+            },
+            {
+              "name": "state-domain",
+              "description": "required property state domain, for example physical_output or receiver_volume"
+            },
+            {
+              "name": "media-action",
+              "description": "declared media or volume action for operation=media or volume"
+            },
+            {
+              "name": "writable",
+              "type": "bool",
+              "description": "require a writable property for operation=property"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "applications",
+          "description": "List installed applications with their declared storage locations and the current foreground app",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "app-data",
+          "description": "List bounded metadata below an installed application's declared data directory through the platform authority",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "flags": [
+            {
+              "name": "package",
+              "required": true,
+              "description": "exact application package identity"
+            },
+            {
+              "name": "path",
+              "description": "clean path relative to the application's declared data directory"
+            },
+            {
+              "name": "limit",
+              "description": "maximum entries to return (default 50, maximum 200)"
+            }
+          ]
+        },
+        {
+          "name": "app-data-file",
+          "description": "Read bounded bytes of one regular file below an installed application's declared data directory",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "flags": [
+            {
+              "name": "package",
+              "required": true,
+              "description": "exact application package identity"
+            },
+            {
+              "name": "path",
+              "required": true,
+              "description": "clean file path relative to the application's declared data directory"
+            },
+            {
+              "name": "max-bytes",
+              "description": "maximum bytes to read (default 65536, maximum 262144)"
+            }
+          ]
+        },
+        {
+          "name": "app-data-export",
+          "description": "Read one resumable bounded chunk of a regular file below an installed application's declared data directory",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "package",
+              "required": true,
+              "description": "exact application package identity"
+            },
+            {
+              "name": "path",
+              "required": true,
+              "description": "clean file path relative to the application's declared data directory"
+            },
+            {
+              "name": "offset",
+              "description": "byte offset to start the chunk at (default 0; supports offsets above 32 MiB)"
+            },
+            {
+              "name": "max-bytes",
+              "description": "maximum chunk bytes (default 1048576, maximum 4194304)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "app-data-query",
+          "description": "Run one bounded read-only SQL query against a SQLite database below an installed application's declared data directory",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "package",
+              "required": true,
+              "description": "exact application package identity"
+            },
+            {
+              "name": "path",
+              "required": true,
+              "description": "clean SQLite file path relative to the application's declared data directory"
+            },
+            {
+              "name": "query",
+              "required": true,
+              "description": "one read-only SELECT or WITH SQL statement"
+            },
+            {
+              "name": "max-rows",
+              "description": "maximum rows to return (default 50, maximum 200)"
+            },
+            {
+              "name": "max-bytes",
+              "description": "maximum result bytes (default 65536, maximum 262144)"
+            },
+            {
+              "name": "max-snapshot-bytes",
+              "description": "legacy snapshot limit validated for compatibility (maximum 536870912); Android queries run on-device without a host snapshot"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "app-data-write",
+          "description": "Apply one confirmed, lease-owned SQLite write or bounded atomic migration to an installed application's declared data directory",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "package",
+              "required": true,
+              "description": "exact application package identity"
+            },
+            {
+              "name": "path",
+              "required": true,
+              "description": "clean SQLite file path relative to the application's declared data directory"
+            },
+            {
+              "name": "statement",
+              "required": true,
+              "description": "one INSERT, UPDATE, DELETE or REPLACE SQL statement; repeat for a bounded atomic DDL/DML migration",
+              "repeatable": true
+            },
+            {
+              "name": "lease",
+              "required": true,
+              "description": "held control lease token"
+            },
+            {
+              "name": "actor",
+              "description": "audit actor"
+            },
+            {
+              "name": "confirmed",
+              "type": "bool",
+              "description": "explicitly confirm this database write"
+            },
+            {
+              "name": "expect-changes",
+              "description": "optional affected-row count assertion; a mismatch rolls back"
+            },
+            {
+              "name": "max-snapshot-bytes",
+              "description": "explicit SQLite snapshot/backup limit in bytes (default 33554432, maximum 536870912)"
+            },
+            {
+              "name": "stream",
+              "type": "bool",
+              "description": "stream stage and per-chunk progress events and the final result over SSE"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "plan",
+          "description": "Resolve a goal to a deterministic route (or the observation it needs) before spending inference",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "goal",
+              "required": true
+            },
+            {
+              "name": "expect-foreground"
+            },
+            {
+              "name": "probe",
+              "type": "bool"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "DeviceService",
+            "method": "PlanDevice"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "run",
+          "description": "Execute a goal by its cheapest deterministic route in one call, or report the observation it needs; never spends inference",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "goal",
+              "required": true
+            },
+            {
+              "name": "expect-foreground"
+            },
+            {
+              "name": "probe",
+              "type": "bool"
+            },
+            {
+              "name": "dry-run",
+              "type": "bool"
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "DeviceService",
+            "method": "RunDevice"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
           }
         },
         {
@@ -732,6 +1198,286 @@
           }
         },
         {
+          "name": "frames",
+          "description": "Capture a bounded batch of workspace frames under a lease held by this node or confirmed with Bridge",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "lease",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            },
+            {
+              "name": "count",
+              "default": "1"
+            },
+            {
+              "name": "max-ms",
+              "default": "1500"
+            },
+            {
+              "name": "bundle-out",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "media-open",
+          "description": "Open a persistent node-side live-media session under a held lease",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "lease",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            },
+            {
+              "name": "mode",
+              "default": "frames"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "media-pull",
+          "description": "Pull the next bounded media batch from a persistent live-media session",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "lease",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            },
+            {
+              "name": "session",
+              "required": true
+            },
+            {
+              "name": "after",
+              "default": "0"
+            },
+            {
+              "name": "max-ms",
+              "default": "1000"
+            },
+            {
+              "name": "bundle-out",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "media-close",
+          "description": "Close a persistent node-side live-media session",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "lease",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            },
+            {
+              "name": "session",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "media-stream",
+          "description": "Stream persistent live-media bundles as length-prefixed records until stdin closes or interrupted",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "lease",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            },
+            {
+              "name": "mode",
+              "default": "frames"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "guest-open",
+          "description": "Open a persistent node-side isolated Android guest under a Bridge-confirmed reach",
+          "positionals": [
+            {
+              "name": "reach",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "lease",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "guest-close",
+          "description": "Close a persistent node-side isolated Android guest",
+          "positionals": [
+            {
+              "name": "reach",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "lease",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "guest-status",
+          "description": "Report whether a routed Android guest is still alive without refreshing its idle deadline",
+          "positionals": [
+            {
+              "name": "reach",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "lease",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "observe",
           "description": "Capture a still frame through the existing flow owner",
           "positionals": [
@@ -758,6 +1504,50 @@
           },
           "governance": {
             "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tap",
+          "description": "Tap a control by its accessibility label or id without coordinates",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "text"
+            },
+            {
+              "name": "resource-id"
+            },
+            {
+              "name": "description"
+            },
+            {
+              "name": "auth-profile"
+            },
+            {
+              "name": "transport"
+            },
+            {
+              "name": "lease"
+            },
+            {
+              "name": "actor",
+              "default": "cli"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
             "run_eligible": true,
             "permissions": [
               "network:internal"
@@ -1234,6 +2024,103 @@
               "network:internal"
             ]
           }
+        },
+        {
+          "name": "observations",
+          "description": "List the observation modalities, what each requires, and how to acquire it",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StrategyService",
+            "method": "ListObservations"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "components",
+          "description": "Show declared host components resolved for this machine, with artifacts, readiness and guided actions",
+          "flags": [
+            {
+              "name": "verify",
+              "type": "bool",
+              "description": "run each resolved component's health probe"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StrategyService",
+            "method": "ListComponents"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "component-action",
+          "description": "Run a declared host-component action: verify, install, update or repair",
+          "positionals": [
+            {
+              "name": "component",
+              "required": true,
+              "description": "declared component name (adb, ffmpeg or ffprobe)"
+            },
+            {
+              "name": "action",
+              "required": true,
+              "description": "declared action id for that component, for example verify.adb or install.android-sdk"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StrategyService",
+            "method": "RunComponentAction"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "actions",
+          "description": "List shared onboarding and component action specs with instructions and verification",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StrategyService",
+            "method": "ListActions"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "storage-catalog",
+          "description": "Query the declared known-application storage catalog and its live-reloaded operator overlay",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
         }
       ]
     },
@@ -1273,7 +2160,9 @@
           "name": "steps",
           "description": "List the native step kinds a flow may use and what each requires",
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "StrategyService",
+            "method": "ListOperations"
           },
           "governance": {
             "effect": "read",
@@ -1591,11 +2480,19 @@
           "flags": [
             {
               "name": "file",
-              "required": true,
+              "description": "Flow JSON file",
               "bind": {
                 "field": "flow",
                 "kind": "json_file"
               }
+            },
+            {
+              "name": "encoded-flow",
+              "description": "Base64url flow JSON for a dispatched node operation"
+            },
+            {
+              "name": "bundle-out",
+              "description": "Write a self-contained result and evidence bundle for a remote dispatcher"
             },
             {
               "name": "device",
@@ -1608,6 +2505,14 @@
               "name": "actor",
               "description": "Audit actor",
               "default": "cli"
+            },
+            {
+              "name": "lease",
+              "description": "Held lease token"
+            },
+            {
+              "name": "transport",
+              "description": "Override the flow or device's selected transport"
             },
             {
               "name": "confirmed",
@@ -2406,6 +3311,151 @@
         {
           "name": "applications",
           "description": "Desktop owner applications",
+          "flags": [
+            {
+              "name": "socket",
+              "required": true
+            },
+            {
+              "name": "request",
+              "required": true
+            },
+            {
+              "name": "access-token-file",
+              "description": "Private account access token file; no fallback to local authority"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "app-data",
+          "description": "List bounded metadata below a matched desktop application's declared storage roots",
+          "flags": [
+            {
+              "name": "socket",
+              "required": true
+            },
+            {
+              "name": "request",
+              "required": true
+            },
+            {
+              "name": "access-token-file",
+              "description": "Private account access token file; no fallback to local authority"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "app-data-read",
+          "description": "Read bounded bytes of one regular file below a matched desktop application's declared storage roots",
+          "flags": [
+            {
+              "name": "socket",
+              "required": true
+            },
+            {
+              "name": "request",
+              "required": true
+            },
+            {
+              "name": "access-token-file",
+              "description": "Private account access token file; no fallback to local authority"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "app-data-query",
+          "description": "Run one bounded read-only SQL query against a SQLite database below a matched desktop application's declared storage roots",
+          "flags": [
+            {
+              "name": "socket",
+              "required": true
+            },
+            {
+              "name": "request",
+              "required": true
+            },
+            {
+              "name": "access-token-file",
+              "description": "Private account access token file; no fallback to local authority"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "app-data-write",
+          "description": "Apply one confirmed, control-lease-owned SQLite write or bounded migration below a matched desktop application's declared storage roots",
+          "flags": [
+            {
+              "name": "socket",
+              "required": true
+            },
+            {
+              "name": "request",
+              "required": true
+            },
+            {
+              "name": "access-token-file",
+              "description": "Private account access token file; no fallback to local authority"
+            },
+            {
+              "name": "stream",
+              "type": "bool",
+              "description": "stream stage and per-chunk progress events and the final result as JSON lines"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "app-data-export",
+          "description": "Read one resumable bounded chunk (with offset progress, EOF and SHA-256) of a regular file below a matched desktop application's declared storage roots",
           "flags": [
             {
               "name": "socket",
@@ -5611,6 +6661,33 @@
           "architecture": {
             "primary_field": "session_id"
           }
+        },
+        {
+          "name": "events",
+          "description": "Follow console and network events for one managed browser session",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Existing managed browser session ID",
+              "required": true
+            },
+            {
+              "name": "modality",
+              "repeatable": true,
+              "description": "observation modality to follow; repeat for console and/or network (default both)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
         },
         {
           "name": "observe",

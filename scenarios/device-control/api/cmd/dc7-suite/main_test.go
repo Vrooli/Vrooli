@@ -130,6 +130,23 @@ func TestScorecardFlagsControllerCohortThatNeverActivatedInference(t *testing.T)
 	require.NotContains(t, summary.String(), "do not measure controller behavior")
 }
 
+func TestSelectedTargetResolutionDoesNotRequireUnselectedHomeInventory(t *testing.T) {
+	manifest := suite{
+		Version: "0.7.0",
+		Routes:  []string{"direct", "direct_agent_baseline", "decide_accurate_controller"},
+		Tasks: []task{
+			{ID: "api36-home", Target: "api36-emulator", Start: "settings", Goal: "return_home", Assertion: "foreground_package", ExpectedFrom: "target_home_package"},
+			{ID: "moto-home", Target: "moto-g7", Start: "settings", Goal: "return_home", Assertion: "foreground_package", ExpectedFrom: "target_home_package"},
+		},
+	}
+	require.NoError(t, validateSuite(manifest), "the complete manifest can be structurally validated without inventory for every target")
+	selected, err := resolveSelectedTasks(manifest, "api36-emulator", "api36-home", targetMapFlag{"api36-emulator": "com.google.android.apps.nexuslauncher"}, "")
+	require.NoError(t, err)
+	require.Len(t, selected, 1)
+	require.Equal(t, "com.google.android.apps.nexuslauncher", selected[0].Expected)
+	require.Empty(t, selected[0].ExpectedFrom)
+}
+
 func TestTargetHomeExpectationResolvesFromFreshInventoryPackage(t *testing.T) {
 	manifest := suite{Version: "0.5.0", Routes: []string{"direct", "direct_agent_baseline", "decide_accurate_controller"}, Tasks: []task{
 		{ID: "phone-03", Target: "moto-g7", Start: "settings", Goal: "return_home", Assertion: "foreground_package", ExpectedFrom: "target_home_package"},

@@ -829,7 +829,7 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 		StudioPrograms: &StudioPrograms{agentBroker: accessBroker, screenshots: screenshots, frameIndex: repo, Clock: clock, WorkflowResolver: deps.CatalogService, Validator: workflowValidator, ExecutionService: deps.ExecutionService},
 		Targets:        managedTargets,
 		WebViews:       deps.WebViews,
-		Workspace:      browsertargets.PrivateHandler(managedTargets),
+		Workspace:      browsertargets.PrivateHandler(managedTargets, chromeSharing{tabs: chrome}),
 		Close: func(ctx context.Context) error {
 			chrome.Close()
 			if stopPaneReceipts != nil {

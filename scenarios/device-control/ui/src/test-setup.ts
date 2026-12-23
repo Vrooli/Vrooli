@@ -23,6 +23,7 @@
  * easier to follow.
  */
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
 import { installConsoleGuard, installJsdomTestEnvironment } from "@vrooli/api-base/testing";
 import { afterEach, beforeEach, vi } from "vitest";
 import { i18n } from "./i18n";
@@ -32,6 +33,10 @@ import { i18n } from "./i18n";
 // ThemeProvider in production.
 
 installJsdomTestEnvironment();
+
+// Lazy scenario routes compile on first import; under the full parallel suite
+// that can exceed the default one-second async query timeout.
+configure({ asyncUtilTimeout: 5000 });
 
 if (!Reflect.has(HTMLDialogElement.prototype, "showModal")) {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };

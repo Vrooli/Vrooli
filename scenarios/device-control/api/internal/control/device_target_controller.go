@@ -2,8 +2,10 @@ package control
 
 import (
 	"slices"
+	"strings"
 
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // DeviceTargetController describes the default virtual controller for a target.
@@ -45,10 +47,22 @@ var televisionVolumeActions = []DeviceTargetControllerAction{
 	{ID: "mute", Label: "Mute"},
 }
 
+func hasTVRemoteRoute(record devicedomain.Record) bool {
+	if strings.TrimSpace(record.TransportKind) == strategy.TransportKindTVRemote || strategy.LegacyTransportKind(record.StrategyID) == strategy.TransportKindTVRemote {
+		return true
+	}
+	for _, profile := range record.Transports {
+		if profile.TransportKind == strategy.TransportKindTVRemote || strategy.LegacyTransportKind(profile.StrategyID) == strategy.TransportKindTVRemote {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) defaultDeviceTargetController(record devicedomain.Record, target DeviceTarget) *DeviceTargetController {
 	// Only a verified remote transport may select a remote layout. Model names
 	// guide inventory labels, never the set of allowed inputs.
-	if deviceTargetIsTelevision(record) {
+	if hasTVRemoteRoute(record) {
 		actions := slices.Clone(televisionNavigationActions)
 		for _, action := range televisionVolumeActions {
 			if route, _ := s.deviceTargetVolumeRoute(record, action.ID); route != nil {

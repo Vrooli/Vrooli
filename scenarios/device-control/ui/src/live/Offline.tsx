@@ -10,6 +10,7 @@ import {
   temporaryAndroid,
   type Surface,
 } from "../api/surfaces";
+import { hasTransportKind } from "../api/topology";
 import { Failure } from "../components/Feedback";
 import { strings } from "../consts/strings";
 import { Connect } from "../devices/Connect";
@@ -114,7 +115,7 @@ export function Offline({ surface, history }: { surface: Surface; history: () =>
       ? live.resumeBrowser
       : authorize
         ? live.authorizeHint
-        : device?.strategy_id === "google-cast"
+        : hasTransportKind(device, "cast")
           ? connect.castHint
           : undefined;
   return (

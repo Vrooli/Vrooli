@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appstorage"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
 	nativehost "github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/host"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
@@ -40,6 +41,10 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 		if err := checkOwnerConfiguration(ownerPath, path, config); err != nil {
 			return err
 		}
+	}
+	storageResolver, err := appstorage.LoadResolver(os.Getenv("DEVICE_CONTROL_APP_STORAGE_CATALOG"))
+	if err != nil {
+		return err
 	}
 	if err = privateDirectory(config.StateDirectory); err != nil {
 		return err
@@ -93,7 +98,7 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 			if err != nil {
 				return ErrBootstrap
 			}
-			semantic := &semanticBackend{pixels: pixels, access: client, busID: config.AccessibilityBusID}
+			semantic := &semanticBackend{pixels: pixels, access: client, storage: storageResolver, busID: config.AccessibilityBusID}
 			if focus != nil {
 				semantic.insertion = &focusedInsertion{display: focus, access: client, busID: config.AccessibilityBusID}
 			}
@@ -116,6 +121,7 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 			return ErrBootstrap
 		}
 		defer backend.Close()
+		backend.SetStorageResolver(storageResolver)
 		native = backend
 		// The lifecycle monitor checks the same logged-in user session used by
 		// the platform backend before retaining a lease.

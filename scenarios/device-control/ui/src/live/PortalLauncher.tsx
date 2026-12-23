@@ -12,20 +12,11 @@ import { Sheet } from "../components/Feedback";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { errorMessage } from "../lib/errorMessage";
+import { hasDeclaredCapability } from "../api/topology";
 
 export function isGoogleTV(surface: Surface) {
   if (surface.kind !== "tv" || !surface.device) return false;
-  const direct = surface.device.capabilities?.some(
-    (capability) => capability.name === "app-lifecycle" && capability.status === "available",
-  );
-  if (direct) return true;
-  return Boolean(
-    surface.device.transports?.some(
-      (transport) =>
-        transport.strategy_id === "android-adb" &&
-        transport.capabilities?.["app-lifecycle"]?.status === "available",
-    ),
-  );
+  return hasDeclaredCapability(surface.device, "app-lifecycle");
 }
 
 function healthTone(status: PortalLauncherStatus) {

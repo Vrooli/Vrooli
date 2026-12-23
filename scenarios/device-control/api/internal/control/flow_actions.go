@@ -96,6 +96,15 @@ func (e *flowStep) navigate(ctx context.Context) error {
 }
 
 func (e *flowStep) controller(ctx context.Context) error {
+	if e.step.Kind == "controller-clear" {
+		if e.step.Target != "" || len(e.step.Arguments) != 0 || e.step.RetryBudget != 0 || e.flow.RetryBudget != 0 {
+			return fmt.Errorf("a controller-clear step cannot specify a target, arguments or retries")
+		}
+		return e.dispatch(ctx, func() error {
+			_, err := e.service.applyControllerClear(ctx, e.session, e.flow.Transport)
+			return err
+		})
+	}
 	state, hold, err := parseControllerStep(e.step)
 	if err != nil {
 		return err

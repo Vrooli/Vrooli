@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppWindow, Loader2, ShieldCheck } from "lucide-react";
+import { AppWindow, Globe, Loader2, MoreHorizontal, RefreshCw, RotateCw, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { Menu as RclMenu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
 import { useTranslation } from "react-i18next";
 import { APIError } from "../../lib/errors";
 import { browserAccess, browserAccessChanged } from "../../api/browserAccess";
@@ -11,7 +13,7 @@ import { sessionPath, withSidePane } from "../../lib/workspaceRoutes";
 import { ChromeArt } from "../../../../../device-control/extension-client/ChromeArt";
 import { ChromeAgentPrompt, ChromeAgentTabs, ChromeChooser, ChromeInstall, ChromeShare, ChromeTimer } from "../../../../../device-control/extension-client/ChromeGuide";
 import { bundledVersion, needsUpdate, checkChromeRequest, detectBridge } from "../../../../../device-control/extension-client/bridge";
-import { chromeHosts, chromePending, reloadChromeHost, type ChromeHost, offerChromeRegistration, prepareBridge } from "./chromeBridge";
+import { chromeHosts, chromePending, reloadChromeHost, chromeTabs, type ChromeHost, type ChromeTabEntry, offerChromeRegistration, prepareBridge } from "./chromeBridge";
 import { useHandoffRequestStore } from "../../stores/useHandoffRequestStore";
 import { discoverRunBrowser } from "./RunBrowserTarget";
 import type { BrowserPaneSession } from "./BrowserPane";
@@ -37,15 +39,55 @@ function uniqueHosts(hosts: ChromeHost[]) {
   return [...byLabel.values()];
 }
 
+// A compact row for the registered-browser actions menu.
+const compactItem = "!min-h-9 !grid-cols-[minmax(0,1fr)_auto] !gap-2 !px-2 !py-1.5";
+
+// A favicon the web page can load for an arbitrary site. Chrome's own
+// chrome://favicon is unavailable here, so resolve through the public service
+// and fall back to a neutral glyph if it fails.
+function tabFavicon(url: string) {
+  try { return `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(new URL(url).hostname)}`; }
+  catch { return ""; }
+}
+
+const tabRowClass = "flex w-full items-center gap-3 rounded-xl border border-wc-default bg-wc-surface-raised px-3 py-2.5 text-left transition-colors hover:border-wc-accent/60 hover:bg-wc-surface-base disabled:opacity-60 disabled:hover:border-wc-default disabled:hover:bg-wc-surface-raised";
+
+// One open tab the owner can connect. Shows the site icon, the page title and
+// the address, so the choice is a real tab and not a bare button.
+function ChromeTabRow({ tab, disabled = false, onPick }: { tab: ChromeTabEntry; disabled?: boolean; onPick?: () => void }) {
+  const [broken, setBroken] = useState(false);
+  const icon = tab.fav_icon || tabFavicon(tab.url);
+  const content = <>
+    <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-md border border-wc-default bg-wc-surface-base" aria-hidden="true">
+      {broken || !icon ? <Globe className="size-3.5 text-wc-text-muted" />
+        : <img src={icon} alt="" className="size-4" loading="lazy" onError={() => setBroken(true)} />}
+    </span>
+    <span className="grid min-w-0 flex-1 gap-0.5">
+      <span className="truncate text-sm font-medium text-wc-text-primary">{tab.title || tab.url}</span>
+      <span className="truncate text-xs text-wc-text-muted">{tab.url}</span>
+    </span>
+  </>;
+  return <li>
+    {onPick ? (
+      <button type="button" disabled={disabled} aria-label={tab.title || tab.url} onClick={onPick} className={tabRowClass}>
+        {content}
+      </button>
+    ) : (
+      <span className={tabRowClass.replace("hover:border-wc-accent/60 ", "").replace("hover:bg-wc-surface-base ", "")}>{content}</span>
+    )}
+  </li>;
+}
+
 type Stage = "idle" | "checking" | "review" | "install" | "waiting" | "expired" | "failed" | "inactive" | "register" | "busy" | "denied" | "remote" | "enable-agent-tabs" | "existing-waiting" | "existing-problem" | "pending";
 type ChromeIntent = "agent-tab" | "existing" | "google-cloud";
 type PendingAction = "agent-tab" | "existing" | "google-cloud" | "new-tab";
 
 
-export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, inventoryRestricted, mode = "compact" }: {
+export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTarget, disabled, inventoryRestricted, mode = "compact" }: {
   autoStart?: boolean;
   sessionId: string;
   onConnected: (session: BrowserPaneSession) => void;
+  onStudioTarget?: (id: string) => void;
   disabled: boolean;
   inventoryRestricted?: boolean;
   mode?: "compact" | "connect";
@@ -66,9 +108,17 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
   const [confirmForget, setConfirmForget] = useState(false);
   const [pending, setPending] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [remoteTabs, setRemoteTabs] = useState<ChromeTabEntry[]>([]);
+  const [selectedTab, setSelectedTab] = useState<ChromeTabEntry>();
   const [stage, setStage] = useState<Stage>("idle");
   const [existingIssue, setExistingIssue] = useState<"inactive" | "failed" | "unavailable">("failed");
   const [remoteAction, setRemoteAction] = useState<"existing" | "new-tab" | "google-cloud" | "agent-tab">();
+  // True while the owner picks a tab the registered host enumerated remotely;
+  // the local extension popup path leaves it false and keeps its own steps.
+  const [remoteExisting, setRemoteExisting] = useState(false);
+  // The owner's own live view of the tab they shared: Device Control minted a
+  // one-time studio share, so Web Console shows it inline with no agent run.
+  const [studioTarget, setStudioTarget] = useState<string>();
   const [pendingAction, setPendingAction] = useState<PendingAction>();
   const [pendingReady, setPendingReady] = useState(false);
   const intent = useRef<ChromeIntent>();
@@ -97,7 +147,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
     void check();
   }, [sessionId]);
 
-  const hostAction = async (action: "forget" | "existing" | "new-tab" | "google-cloud" | "agent-tab", targetHost = host) => {
+  const hostAction = async (action: "forget" | "existing" | "new-tab" | "google-cloud" | "agent-tab" | "share-tab", targetHost = host, tabId?: number) => {
     if (!targetHost || pending) return;
     controller.current?.abort();
     const attempt = new AbortController();
@@ -105,14 +155,14 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
     const { signal } = attempt;
     setConfirmForget(false);
     setPending(true);
-    if (action !== "forget") setRemoteAction(action);
+    if (action !== "forget") setRemoteAction(action === "share-tab" ? "existing" : action);
     const finish = (status: string) => {
       setRemoteStatus(status);
       setPending(false);
     };
     try {
       const response = await chromeHosts(signal, action === "forget" ? { host_id: targetHost.id } :
-        { host_id: targetHost.id, web_console_session_id: sessionId, destination: action });
+        { host_id: targetHost.id, web_console_session_id: sessionId, destination: action, ...(tabId ? { tab_id: tabId } : {}) });
       signal.throwIfAborted();
       if ([401, 403].includes(response.status)) { finish("owner"); return; }
       if (response.status === 409 || response.status === 410) {
@@ -135,13 +185,37 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
         }
         finish("forgotten"); return;
       }
-      const { expires_at, pending: isPending } = await response.json() as { expires_at?: unknown; pending?: unknown };
+      const { expires_at, pending: isPending, studio_target_id } = await response.json() as { expires_at?: unknown; pending?: unknown; studio_target_id?: unknown };
       const expires = typeof expires_at === "string" ? Date.parse(expires_at) : NaN;
       signal.throwIfAborted();
       if (!Number.isFinite(expires)) { finish("failed"); return; }
       rememberHost(targetHost.id);
       setSelected(targetHost.id);
       setUntil(expires);
+      if (action === "existing") {
+        // A registered host answers an existing-tab request with its open tabs;
+        // show the remote picker instead of the local Chrome popup steps. Clear
+        // pending so the owner can pick; each pick re-arms it for share-tab.
+        setPendingAction(undefined);
+        setPendingReady(false);
+        setRemoteExisting(true);
+        setStage("existing-waiting");
+        finish("remote");
+        return;
+      }
+      if (action === "share-tab") {
+        // The owner picked one tab. Device Control minted a one-time studio
+        // share, so the owner opens a live view of their own tab at once; an
+        // agent is never required to connect first.
+        if (typeof studio_target_id === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(studio_target_id)) {
+          setStudioTarget(studio_target_id);
+        }
+        setPendingAction("existing");
+        setPendingReady(false);
+        setStage("pending");
+        finish("pending");
+        return;
+      }
       if (isPending === true) {
         setPendingAction(action);
         setPendingReady(false);
@@ -173,14 +247,41 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
       if (until > 0 && Date.now() >= until) {
         setPendingAction(undefined);
         setPendingReady(false);
-        setStage("idle");
+        // A remote picker share that times out goes back to a clear retry, not
+        // an empty panel the owner cannot act on.
+        if (remoteExisting) { setExistingIssue("failed"); setStage("existing-problem"); }
+        else setStage("idle");
         return;
       }
       timer = window.setTimeout(() => { void check(); }, document.hidden ? 12000 : 4000);
     };
     void check();
     return () => { stopped = true; window.clearTimeout(timer); };
-  }, [stage, sessionId, pendingAction, disabled, until]);
+  }, [stage, sessionId, pendingAction, disabled, until, remoteExisting]);
+  // While the owner chooses an existing tab, poll the tab list Chrome reported
+  // so they can connect one directly from Web Console without the popup. If the
+  // host never answers within the request window, fall back to a clear problem.
+  useEffect(() => {
+    if (stage !== "existing-waiting" || disabled || !remoteExisting) { setRemoteTabs([]); return; }
+    let stopped = false;
+    let sawTabs = false;
+    let timer: number | undefined;
+    const check = async () => {
+      if (stopped) return;
+      const attempt = new AbortController();
+      const tabs = await chromeTabs(sessionId, attempt.signal).catch(() => undefined);
+      if (stopped) return;
+      if (tabs) { setRemoteTabs(tabs); if (tabs.length > 0) sawTabs = true; }
+      if (!sawTabs && until > 0 && Date.now() >= until) {
+        setExistingIssue("failed");
+        setStage("existing-problem");
+        return;
+      }
+      timer = window.setTimeout(() => { void check(); }, document.hidden ? 6000 : 3000);
+    };
+    void check();
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [stage, sessionId, disabled, until, remoteExisting]);
   const reloadHost = async () => {
     if (!host || pending || reloading) return;
     const attempt = new AbortController();
@@ -239,6 +340,8 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
     setConfirmForget(false);
     setHosts([]);
     setLocalUrl(undefined);
+    setRemoteExisting(false);
+    setStudioTarget(undefined);
     try {
       // Only the extension handshake needs a local browser.
       let status = "remote";
@@ -399,7 +502,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
   // Continue a chooser action once the selected registered browser is known.
   // The person already chose the action; never invent one from page state.
   useEffect(() => {
-    if (disabled || pending || stage !== "remote" || remoteStatus !== "remote" || !autoIntent.current || !host) return;
+    if (disabled || pending || stage !== "remote" || (remoteStatus !== "remote" && remoteStatus !== "lookupFailed") || !autoIntent.current || !host) return;
     if (!host.online) return;
     const next = autoIntent.current;
     if (next === "agent-tab" && !host.agent_tabs) {
@@ -497,10 +600,37 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
       window.removeEventListener("focus", resume);
     };
   }, [sessionId, stage, disabled, start]);
+  // Remote path for "connect an existing tab": ask the registered host for its
+  // open tabs and let the owner pick one here, without the extension popup.
+  const connectExistingViaHost = async () => {
+    if (!host?.online || pending) return;
+    controller.current?.abort();
+    const attempt = new AbortController();
+    controller.current = attempt;
+    const { signal } = attempt;
+    setRemoteAction("existing");
+    setRemoteExisting(true);
+    setPending(true);
+    try {
+      const response = await chromeHosts(signal, { host_id: host.id, web_console_session_id: sessionId, destination: "existing" });
+      signal.throwIfAborted();
+      if (!response.ok) { setExistingIssue("failed"); setStage("existing-problem"); return; }
+      const { expires_at } = await response.json() as { expires_at?: unknown };
+      const expires = typeof expires_at === "string" ? Date.parse(expires_at) : NaN;
+      if (!Number.isFinite(expires)) { setExistingIssue("failed"); setStage("existing-problem"); return; }
+      setUntil(expires);
+      setStage("existing-waiting");
+    } catch {
+      if (!signal.aborted) { setExistingIssue("failed"); setStage("existing-problem"); }
+    } finally {
+      if (!signal.aborted) setPending(false);
+    }
+  };
   const chooseAction = (next: ChromeIntent) => {
     if (disabled) return;
     intent.current = next;
     autoIntent.current = undefined;
+    if (next === "existing" && host?.online) { void connectExistingViaHost(); return; }
     void start();
   };
   const copyLine = (label: string, value: string) => (
@@ -528,6 +658,29 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
       timerLabel={t("expires")}
     />;
     if (existing) {
+      if (remoteExisting) {
+        // The tab was chosen in Web Console, so the popup steps do not apply.
+        // The owner opens a live view of their own tab at once; an agent is a
+        // separate, optional path and is never required to see the tab.
+        return <div className="grid gap-3 text-sm text-wc-text-secondary">
+          <h3 className="m-0 text-base font-semibold text-wc-text-primary">{t("connectExistingTab")}</h3>
+          {selectedTab && <ul className="m-0 grid list-none gap-1 p-0"><ChromeTabRow tab={selectedTab} /></ul>}
+          {studioTarget && onStudioTarget && <div className="grid gap-1">
+            <Button type="button" variant="primary" size="md" disabled={disabled}
+              className="justify-self-start" onClick={() => { onStudioTarget(studioTarget); }}>
+              <span className="inline-flex items-center gap-1.5">
+                <AppWindow className="size-4 shrink-0" aria-hidden="true" />
+                {t("openLiveView")}
+              </span>
+            </Button>
+            <p className="m-0 leading-6">{t("openLiveViewHint")}</p>
+          </div>}
+          {pendingReady ? promptCard : !studioTarget && <p role="status" className="m-0 flex items-center gap-2 leading-6">
+            <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            {t("sharingTab")}
+          </p>}
+        </div>;
+      }
       return <div className="grid gap-3 text-sm text-wc-text-secondary">
         <ChromeShare t={t} until={until} variant="existing" />
         {pendingReady ? promptCard : <p role="status" className="m-0 leading-6">{t("pendingShare")}</p>}
@@ -594,7 +747,27 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
       }
       if (stage === "existing-waiting") {
         return <div className="grid gap-3 text-sm text-wc-text-secondary">
-          <ChromeShare t={t} until={until} variant="existing" />
+          {!remoteExisting ? <ChromeShare t={t} until={until} variant="existing" /> : remoteTabs.length > 0 ? (
+            <div className="grid gap-2">
+              <h3 className="m-0 text-base font-semibold text-wc-text-primary">{t("connectExistingTab")}</h3>
+              <p className="m-0 max-w-xl leading-6">{t("connectExistingHint")}</p>
+              <ul className="m-0 grid list-none gap-1 p-0">
+                {remoteTabs.map((tab) => (
+                  <ChromeTabRow key={tab.id} tab={tab} disabled={disabled || pending}
+                    onPick={() => { setSelectedTab(tab); void hostAction("share-tab", host, tab.id); }} />
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              <h3 className="m-0 text-base font-semibold text-wc-text-primary">{t("connectExistingTab")}</h3>
+              <p className="m-0 flex items-center gap-2 leading-6" role="status">
+                <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                {t("existingLooking")}
+              </p>
+              <ChromeTimer until={until} label={t("expires")} />
+            </div>
+          )}
           {updateGuide}
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" size="md" disabled={disabled} onClick={() => { chooseAction("existing"); }}>
@@ -744,20 +917,37 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
           {t("updateRequired")}
         </p>}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" size="sm" disabled={disabled || pending}
-            onClick={() => void start(true)}>
-            {t("refresh")}
-          </Button>
-          <Button type="button" variant="secondary" size="sm" disabled={disabled || pending || offline || reloading}
-            onClick={() => void reloadHost()}>
-            {t(reloading ? "reloadingExtension" : "reloadExtension")}
-          </Button>
-          {confirmForget ? <>
+          <RclMenu>
+            <MenuTrigger {...{ asChild: true }}>
+              <IconButton size="sm" shape="rounded" surface="ghost" aria-label={t("moreActions")} title={t("moreActions")}
+                disabled={disabled} data-testid="chrome-host-actions">
+                <MoreHorizontal aria-hidden="true" />
+              </IconButton>
+            </MenuTrigger>
+            <MenuContent data-testid="chrome-host-menu" aria-label={t("moreActions")} className="min-w-48">
+              <MenuItem className={compactItem} disabled={disabled || pending} onSelect={() => { void start(true); }}>
+                <span className="flex items-center gap-2 text-sm">
+                  <RefreshCw className="size-4 shrink-0 text-wc-text-secondary" aria-hidden="true" />{t("refresh")}
+                </span>
+              </MenuItem>
+              <MenuItem className={compactItem} disabled={disabled || pending || offline || reloading} onSelect={() => { void reloadHost(); }}>
+                <span className="flex items-center gap-2 text-sm">
+                  <RotateCw className="size-4 shrink-0 text-wc-text-secondary" aria-hidden="true" />{t(reloading ? "reloadingExtension" : "reloadExtension")}
+                </span>
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem className={compactItem} disabled={disabled || pending} onSelect={() => { setConfirmForget(true); }}>
+                <span className="flex items-center gap-2 text-sm">
+                  <Trash2 className="size-4 shrink-0 text-wc-text-secondary" aria-hidden="true" />{t("forget")}
+                </span>
+              </MenuItem>
+            </MenuContent>
+          </RclMenu>
+          {confirmForget && <>
             <Button type="button" size="sm" variant="secondary" disabled={disabled}
               onClick={() => { void hostAction("forget"); }}>{t("confirmForget")}</Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => { setConfirmForget(false); }}>{t("cancel")}</Button>
-          </> : <Button type="button" size="sm" variant="ghost" disabled={disabled || pending}
-            onClick={() => { setConfirmForget(true); }}>{t("forget")}</Button>}
+          </>}
         </div>
         {confirmForget && <p className="m-0 text-sm leading-6 text-wc-text-secondary">{t("forgetHint")}</p>}
       </div>}
@@ -785,7 +975,19 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
   }
   if (stage === "existing-waiting") {
     return <div className="grid gap-3 text-sm text-wc-text-secondary">
-      <ChromeShare t={t} until={until} variant="existing" />
+      {!remoteExisting ? <ChromeShare t={t} until={until} variant="existing" /> : remoteTabs.length > 0 ? (
+        <ul className="m-0 grid list-none gap-1 p-0">
+          {remoteTabs.map((tab) => (
+            <ChromeTabRow key={tab.id} tab={tab} disabled={disabled || pending}
+              onPick={() => { setSelectedTab(tab); void hostAction("share-tab", host, tab.id); }} />
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 flex items-center gap-2 leading-6" role="status">
+          <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          {t("existingLooking")}
+        </p>
+      )}
       {updateGuide}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="secondary" size="md" disabled={disabled} onClick={() => { chooseAction("existing"); }}>

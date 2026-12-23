@@ -13,7 +13,7 @@ vi.mock("./useHarnesses", () => ({ useHarnesses: () => ({ harnesses: {}, known: 
 const policy = vi.hoisted(() => ({ literal: false }));
 vi.mock("./useModelPolicy", async () => {
   const actual = await vi.importActual<typeof import("./useModelPolicy")>("./useModelPolicy");
-  return { ...actual, useModelPolicy: () => ({ tuning: actual.validTuning, setTuning: vi.fn(), policy: null, loading: false, failed: false, choices: [], sources: [], sourceChoices: [], stale: false, selectable: false, choose: vi.fn(), usesVrooliCredits: false, literal: policy.literal, reload: vi.fn() }) };
+  return { ...actual, useModelPolicy: () => ({ tuning: actual.validTuning, setTuning: vi.fn(), policy: null, loading: false, failed: false, choices: [], sources: [], sourceChoices: [], stale: false, selectable: false, choose: vi.fn(), rememberRoute: vi.fn(), needsReview: () => false, usesVrooliCredits: false, literal: policy.literal, reload: vi.fn() }) };
 });
 const usage = vi.hoisted(() => ({ windows: [] as { pool: string; windowMinutes: number; usedPercent: number; resetsAt: string; observedAt: string }[] }));
 vi.mock("./useAgentUsage", () => ({ useAgentUsage: () => ({ usages: { codex: { agentId: "codex", targetId: "local", match: "likely", reason: "", source: "p", observedAt: new Date().toISOString(), windows: usage.windows } }, loading: false, refresh: vi.fn() }) }));

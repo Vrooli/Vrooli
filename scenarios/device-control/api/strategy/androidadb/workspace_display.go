@@ -2,27 +2,111 @@ package androidadb
 
 import (
 	"context"
-	"errors"
 	"regexp"
 	"strconv"
-	"sync"
+	"strings"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
-var ErrWorkspaceDisplayUnavailable = errors.New("Android workspace display is unavailable")
-var ErrWorkspaceDisplayUnready = errors.New("Android workspace display is off or locked")
+var ErrWorkspaceDisplayUnavailable = strategy.ErrWorkspaceDisplayUnavailable
+var ErrWorkspaceDisplayUnready = strategy.ErrWorkspaceDisplayUnready
 
-type WorkspaceDisplay struct {
-	Width, Height int
-	Rotation      string
-}
+// WorkspaceDisplay aliases the strategy contract type, so an Adapter satisfies
+// strategy.DisplayReader/TVDisplayReader without exposing a second type.
+type WorkspaceDisplay = strategy.WorkspaceDisplay
 
 const (
 	workspacePowerProbe  = "dumpsys power | grep -E 'Display Power|mWakefulness|mHalInteractiveModeEnabled|mDisplayReady'"
 	workspacePolicyProbe = "dumpsys window policy | grep -iE 'keyguard|showing'"
 	workspaceWindowProbe = "dumpsys window displays | grep -E 'Display: mDisplayId=| cur=|^[[:blank:]]*(mRotation|mCurrentRotation)='"
+
+	// Markers delimit sections in the single bounded shell transaction. They
+	// are echoed before each filtered dump so the parser can tell an empty
+	// probe from a missing one without trusting exit codes from individual
+	// greps (a grep with no matches exits nonzero on some firmware).
+	workspaceDisplayMarkerPolicy = "__VROOLI_WORKSPACE_POLICY__"
+	workspaceDisplayMarkerWindow = "__VROOLI_WORKSPACE_WINDOW__"
+	workspaceDisplayMarkerPower  = "__VROOLI_WORKSPACE_POWER__"
+	workspaceDisplayMarkerEngine = "__VROOLI_WORKSPACE_ENGINE__"
+
+	workspaceDisplayProbeLimit = 128 << 10
 )
 
 var workspaceDisplaySize = regexp.MustCompile(`\bcur=([0-9]+)x([0-9]+)\b`)
+
+type workspaceDisplayProbe struct {
+	name    string
+	marker  string
+	command string
+}
+
+// workspaceDisplayProbes declares the read-only display probes one call needs.
+// A TV reads the display engine's power state instead of the generic text
+// power dump because its protobuf fast path plus engine rejection is enough
+// to classify ready/unready; the text power dump stays a fallback.
+func workspaceDisplayProbes(tv bool) []workspaceDisplayProbe {
+	probes := []workspaceDisplayProbe{
+		{name: "policy", marker: workspaceDisplayMarkerPolicy, command: workspacePolicyProbe},
+		{name: "window", marker: workspaceDisplayMarkerWindow, command: workspaceWindowProbe},
+	}
+	if tv {
+		return append(probes, workspaceDisplayProbe{name: "engine", marker: workspaceDisplayMarkerEngine, command: workspaceTVDisplayPowerProbe})
+	}
+	return append(probes, workspaceDisplayProbe{name: "power", marker: workspaceDisplayMarkerPower, command: workspacePowerProbe})
+}
+
+// workspaceDisplayScript compiles the declared probes into one shell command
+// with explicit section markers and an always-zero final status. It replaces
+// up to four separate wireless ADB shell transactions per display check.
+func workspaceDisplayScript(tv bool) string {
+	var script strings.Builder
+	for _, probe := range workspaceDisplayProbes(tv) {
+		script.WriteString("echo ")
+		script.WriteString(probe.marker)
+		script.WriteString("\n")
+		script.WriteString(probe.command)
+		script.WriteString("\n")
+	}
+	script.WriteString("true")
+	return script.String()
+}
+
+// parseWorkspaceDisplayProbes splits a marker-delimited transaction output into
+// named sections. Anything before the first marker is ignored, trailing CR
+// from PTY devices is stripped, and a missing marker leaves its section empty
+// so callers fail closed rather than reading an earlier probe's bytes.
+func parseWorkspaceDisplayProbes(output string, tv bool) map[string]string {
+	markers := make(map[string]string, 3)
+	for _, probe := range workspaceDisplayProbes(tv) {
+		markers[probe.marker] = probe.name
+	}
+	sections := make(map[string]string, len(markers))
+	active := ""
+	var lines []string
+	flush := func() {
+		if active == "" || len(lines) == 0 {
+			lines = nil
+			return
+		}
+		sections[active] = strings.Join(lines, "\n") + "\n"
+		lines = nil
+	}
+	for _, raw := range strings.Split(strings.TrimSuffix(output, "\n"), "\n") {
+		line := strings.TrimSuffix(raw, "\r")
+		if name, ok := markers[line]; ok {
+			flush()
+			active = name
+			continue
+		}
+		if active == "" {
+			continue
+		}
+		lines = append(lines, line)
+	}
+	flush()
+	return sections
+}
 
 func (a *Adapter) ReadWorkspaceDisplay(ctx context.Context) (WorkspaceDisplay, error) {
 	return a.readWorkspaceDisplay(ctx, false)
@@ -46,28 +130,42 @@ func (a *Adapter) readWorkspaceDisplay(ctx context.Context, tv bool) (WorkspaceD
 		}
 	}
 
-	// Read fresh evidence for each operation. Run the independent filtered
-	// probes together so neither input nor capture pays three serial dumps.
-	probes := [...]string{workspacePolicyProbe, workspaceWindowProbe}
-	var results [len(probes)]string
-	var pending sync.WaitGroup
-	for i, probe := range probes {
-		pending.Go(func() {
-			results[i] = string(scoped.readWorkspaceDisplayProbe(ctx, "shell", probe))
-		})
+	// Read fresh evidence for each operation. The text probes share one
+	// bounded shell transaction. A TV additionally runs the protobuf power
+	// probe concurrently so the fast path needs two shell calls rather than
+	// four; the text power fallback runs only when both fast sources are
+	// inconclusive.
+	script := workspaceDisplayScript(tv)
+	var combined []byte
+	var powerDump []byte
+	if tv {
+		transaction := make(chan []byte, 1)
+		go func() {
+			transaction <- scoped.readWorkspaceDisplayProbeLimited(ctx, workspaceDisplayProbeLimit, "shell", script)
+		}()
+		powerDump = scoped.readWorkspaceDisplayProbe(ctx, "shell", "-T", "dumpsys", "power", "--proto")
+		combined = <-transaction
+	} else {
+		combined = scoped.readWorkspaceDisplayProbeLimited(ctx, workspaceDisplayProbeLimit, "shell", script)
 	}
-	powerErr := scoped.readWorkspacePower(ctx, tv)
-	pending.Wait()
+	sections := parseWorkspaceDisplayProbes(string(combined), tv)
+	powerErr := workspacePowerReady(sections["power"])
+	if tv {
+		powerErr = scoped.readWorkspaceTVPower(ctx, powerDump, sections["engine"])
+	}
 	// Classify positive evidence of a locked or sleeping display even if
 	// the vendor's display dump is incomplete.
-	if err := workspaceScreenReady(powerErr, results[0]); err != nil {
+	if err := workspaceScreenReady(powerErr, sections["policy"]); err != nil {
 		return WorkspaceDisplay{}, err
 	}
-	return parseWorkspaceDisplayGeometry(results[1])
+	return parseWorkspaceDisplayGeometry(sections["window"])
 }
 
 func (a *Adapter) readWorkspaceDisplayProbe(ctx context.Context, args ...string) []byte {
-	const probeLimit = 32 << 10
+	return a.readWorkspaceDisplayProbeLimited(ctx, 32<<10, args...)
+}
+
+func (a *Adapter) readWorkspaceDisplayProbeLimited(ctx context.Context, probeLimit int, args ...string) []byte {
 	args = a.args(args...)
 	var output []byte
 	var err error
@@ -162,6 +260,13 @@ func parseWorkspaceDisplayGeometry(output string) (WorkspaceDisplay, error) {
 
 // ForWorkspaceOperation resolves the durable AVD identity once, then confines
 // every probe and command in this operation to that ADB connection.
+// ScopeWorkspace implements strategy.WorkspaceScoper with the interface return
+// type, keeping the concrete ForWorkspaceOperation available to the adapter's
+// own implementation and tests.
+func (a *Adapter) ScopeWorkspace(ctx context.Context) (strategy.Strategy, error) {
+	return a.ForWorkspaceOperation(ctx)
+}
+
 func (a *Adapter) ForWorkspaceOperation(ctx context.Context) (*Adapter, error) {
 	runner, ok := a.runner.(avdRunner)
 	if !ok || runner.pinnedTransport != "" {

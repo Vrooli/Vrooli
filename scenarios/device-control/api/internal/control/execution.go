@@ -21,6 +21,7 @@ type flowOptions struct {
 	ephemeral           bool // the caller owns the receipt, resolved inputs must not enter the replay cache
 	agentLaunchReadback bool
 	binding             RunBinding
+	routedLease         string
 	afterPublish        func(RunResult)
 }
 
@@ -33,6 +34,7 @@ type flowRun struct {
 	declaration         strategy.Declaration
 	result              RunResult
 	agentLaunchReadback bool
+	routedLease         string
 	webView             engine.EngineSession
 
 	previousFrame, lastFrame []byte
@@ -52,7 +54,14 @@ func (s *Service) RunWithLease(ctx context.Context, flow Flow, deviceID, actor, 
 }
 
 func (s *Service) RunWithLeaseConfirmed(ctx context.Context, flow Flow, deviceID, actor, leaseToken string, confirmed bool) (RunResult, error) {
-	return s.runWithOptions(ctx, flow, deviceID, actor, leaseToken, flowOptions{confirmed: confirmed})
+	resolved, err := s.resolveDeviceID(deviceID)
+	if err != nil {
+		return RunResult{}, err
+	}
+	if s.remoteOperationTarget(resolved) {
+		return s.runRemoteFlow(ctx, flow, resolved, actor, leaseToken, confirmed)
+	}
+	return s.runWithOptions(ctx, flow, resolved, actor, leaseToken, flowOptions{confirmed: confirmed})
 }
 
 // AcquireReviewLease atomically compares the idle turn seen at review. A
@@ -84,10 +93,14 @@ func (s *Service) RunReviewedWithLease(ctx context.Context, flow Flow, deviceID,
 func (s *Service) runWithOptions(ctx context.Context, flow Flow, deviceID, actor, leaseToken string, opts flowOptions) (RunResult, error) {
 	var session Session
 	if leaseToken != "" {
-		var err error
-		session, err = s.sessionToken(ctx, deviceID, leaseToken, false)
+		routedSession, release, routed, err := s.sessionForRoutedOperation(ctx, deviceID, actor, leaseToken, routedFlowTTL)
 		if err != nil {
 			return RunResult{}, err
+		}
+		defer release()
+		session = routedSession
+		if routed {
+			opts.routedLease = leaseToken
 		}
 	}
 	return s.executeWithBinding(ctx, flow, deviceID, actor, session, false, opts)
@@ -98,10 +111,8 @@ func (s *Service) execute(ctx context.Context, flow Flow, deviceID, actor string
 }
 
 func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, actor string, sess Session, releaseLease bool, opts flowOptions) (RunResult, error) {
-	for _, step := range flow.Steps {
-		if strategy.Operation(step.Kind).Confirm && !opts.confirmed {
-			return RunResult{}, fmt.Errorf("flow contains %s and requires explicit confirmation", step.Kind)
-		}
+	if err := validateFlowConfirmation(flow, opts.confirmed); err != nil {
+		return RunResult{}, err
 	}
 	transport, err := s.requireCurrentEffectRoute(deviceID, flow.Transport)
 	if err != nil {
@@ -164,7 +175,7 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 	binding := opts.binding
 	binding.DeviceID, binding.Transport, binding.LeaseID = deviceID, flow.Transport, sess.ID
 	binding.ApplicationID, binding.ApplicationRevision = flow.ApplicationID, flow.ApplicationRevision
-	r := &flowRun{service: s, flow: flow, deviceID: deviceID, actor: actor, session: sess, adapter: adapter, declaration: gaps.declaration, agentLaunchReadback: opts.agentLaunchReadback,
+	r := &flowRun{service: s, flow: flow, deviceID: deviceID, actor: actor, session: sess, adapter: adapter, declaration: gaps.declaration, agentLaunchReadback: opts.agentLaunchReadback, routedLease: opts.routedLease,
 		result:   RunResult{RunID: uuid.NewString(), Disposition: "passed", Binding: binding, Chapters: []Chapter{}, Resolutions: []Resolution{}, Evidence: []evidence.Reference{}},
 		receipts: map[string]Step{}, recordings: map[string]activeFlowRecording{}}
 	if err := r.unlock(runctx); err != nil {
@@ -205,7 +216,20 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 	return r.result, nil
 }
 
+func (r *flowRun) checkRoutedLease(ctx context.Context) error {
+	if r.routedLease == "" {
+		return nil
+	}
+	if !r.service.routedLeaseHeld(ctx, r.deviceID, r.routedLease) {
+		return fmt.Errorf("routed lease is no longer held")
+	}
+	return nil
+}
+
 func (r *flowRun) unlock(ctx context.Context) error {
+	if err := r.checkRoutedLease(ctx); err != nil {
+		return err
+	}
 	if !r.flow.RequireUnlocked && r.flow.AuthProfileID == "" {
 		return nil
 	}
@@ -283,4 +307,13 @@ func mergeRestorationSnapshot(restorationState, snapshot strategy.DeviceState) s
 		restorationState.RotationSettings = snapshot.RotationSettings
 	}
 	return restorationState
+}
+
+func validateFlowConfirmation(flow Flow, confirmed bool) error {
+	for _, step := range flow.Steps {
+		if strategy.Operation(step.Kind).Confirm && !confirmed {
+			return fmt.Errorf("flow contains %s and requires explicit confirmation", step.Kind)
+		}
+	}
+	return nil
 }

@@ -331,6 +331,344 @@
       }
     },
     {
+      "id": "devices_observations",
+      "path": "/api/v1/devices/{id}/observations",
+      "method": "GET",
+      "summary": "Project the observation catalog against a device's per-transport declarations",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_surface",
+      "path": "/api/v1/devices/{id}/surface",
+      "method": "GET",
+      "summary": "One device's executable steps, observation modalities, route plans and gaps, plus optional live state",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_routes",
+      "path": "/api/v1/devices/{id}/routes",
+      "method": "GET",
+      "summary": "Server-owned ordered transport route plans for one device, with reasons for every unavailable candidate",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_applications",
+      "path": "/api/v1/devices/{id}/applications",
+      "method": "GET",
+      "summary": "Installed applications with declared storage locations and the current foreground package",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_app_data",
+      "path": "/api/v1/devices/{id}/applications/{package}/data",
+      "method": "GET",
+      "summary": "List bounded metadata below one installed application's declared data directory through the platform authority",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_app_data_file",
+      "path": "/api/v1/devices/{id}/applications/{package}/data/file",
+      "method": "GET",
+      "summary": "Read bounded bytes of one regular file below an installed application's declared data directory",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_app_data_export",
+      "path": "/api/v1/devices/{id}/applications/{package}/data/export",
+      "method": "GET",
+      "summary": "Read one resumable bounded chunk (with offset progress, EOF and SHA-256) of a regular file below an installed application's declared data directory",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_app_data_query",
+      "path": "/api/v1/devices/{id}/applications/{package}/data/query",
+      "method": "POST",
+      "summary": "Run one bounded read-only SQL query against a SQLite database below an installed application's declared data directory",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_app_data_write",
+      "path": "/api/v1/devices/{id}/applications/{package}/data/write",
+      "method": "POST",
+      "summary": "Apply one confirmed, lease-owned SQLite write or bounded atomic migration transactionally on an Android device with a pre-write backup below the declared data directory",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_app_data_write_stream",
+      "path": "/api/v1/devices/{id}/applications/{package}/data/write/stream",
+      "method": "POST",
+      "summary": "Run one confirmed, lease-owned SQLite write while streaming bounded stage and per-chunk progress events and the final result or error over SSE",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_plan",
+      "path": "/api/v1/devices/{id}/plan",
+      "method": "GET",
+      "summary": "Resolve a goal to a deterministic route, or the observation it needs, before any inference",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_run",
+      "path": "/api/v1/devices/{id}/run",
+      "method": "POST",
+      "summary": "Execute a goal's cheapest deterministic route in one call, or report the observation it needs; never spends inference",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_observation_stream",
+      "path": "/api/v1/devices/{id}/stream",
+      "method": "GET",
+      "summary": "Follow selected observation modalities live over SSE, with honest gap events",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "devices_pair_start",
       "path": "/api/v1/devices/{id}/pair/start",
       "method": "POST",
@@ -517,6 +855,160 @@
       "path": "/api/v1/devices/{id}/capture",
       "method": "POST",
       "summary": "Capture a still or bounded recording through the flow owner",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_frames",
+      "path": "/api/v1/devices/{id}/frames",
+      "method": "POST",
+      "summary": "Capture a bounded batch of workspace frames under a locally held or Bridge-confirmed lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The viewer decodes the bounded frame bundle bytes directly."
+      }
+    },
+    {
+      "id": "devices_media_open",
+      "path": "/api/v1/devices/{id}/media-sessions",
+      "method": "POST",
+      "summary": "Open a persistent node-side live-media session under a locally held or Bridge-confirmed observation lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_media_pull",
+      "path": "/api/v1/devices/{id}/media-sessions/{session}/pull",
+      "method": "POST",
+      "summary": "Pull the next bounded frame or H.264 picture batch from a persistent live-media session",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The viewer decodes the bounded media bundle bytes directly."
+      }
+    },
+    {
+      "id": "devices_media_close",
+      "path": "/api/v1/devices/{id}/media-sessions/{session}/close",
+      "method": "POST",
+      "summary": "Close a persistent live-media session and release its node-local observation session",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "routed_guests_open",
+      "path": "/api/v1/routed-guests",
+      "method": "POST",
+      "summary": "Open a persistent node-side isolated Android guest under a Bridge-confirmed reach",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "routed_guests_close",
+      "path": "/api/v1/routed-guests/{id}/close",
+      "method": "POST",
+      "summary": "Close a persistent node-side isolated Android guest and remove its local target",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "routed_guests_status",
+      "path": "/api/v1/routed-guests/{id}/status",
+      "method": "POST",
+      "summary": "Report whether a routed Android guest is still alive without refreshing its idle deadline",
       "description": "",
       "category": "devices",
       "rest_exception": {
@@ -1215,6 +1707,32 @@
       }
     },
     {
+      "id": "devices_pair_wireless",
+      "path": "/api/v1/devices/pair-wireless",
+      "method": "POST",
+      "summary": "Pair an Android phone's Wireless debugging with the six-digit code",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "android_conformance_plan",
       "path": "/api/v1/conformance/android",
       "method": "GET",
@@ -1271,6 +1789,136 @@
       "path": "/api/v1/operations",
       "method": "GET",
       "summary": "List the native step kinds with their requirement and execution rules",
+      "description": "",
+      "category": "strategies",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "observations_list",
+      "path": "/api/v1/observations",
+      "method": "GET",
+      "summary": "List the observation modalities with their gating capability, acquisition shape and requirement",
+      "description": "",
+      "category": "strategies",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "components_list",
+      "path": "/api/v1/components",
+      "method": "GET",
+      "summary": "Resolve declared host components for this machine with artifacts, readiness and guided actions",
+      "description": "",
+      "category": "strategies",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "components_action",
+      "path": "/api/v1/components/{name}/actions/{action}",
+      "method": "POST",
+      "summary": "Run one declared host-component action: verify, install, update or repair",
+      "description": "",
+      "category": "strategies",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "actions_list",
+      "path": "/api/v1/actions",
+      "method": "GET",
+      "summary": "List shared onboarding and component action specs with owner, inputs, instructions and verification",
+      "description": "",
+      "category": "strategies",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "app_storage_catalog",
+      "path": "/api/v1/app-storage/catalog",
+      "method": "GET",
+      "summary": "Query the declared known-application storage catalog merged with its live-reloaded operator overlay",
       "description": "",
       "category": "strategies",
       "rest_exception": {
@@ -5705,6 +6353,30 @@
       "category": "devices"
     },
     {
+      "id": "device_rpc_plan",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/PlanDevice",
+      "method": "POST",
+      "summary": "Resolve a goal to the cheapest deterministic route before inference",
+      "description": "Read-only route selection: returns the route the bounded agent would take first, its cost, and the observation a non-deterministic goal needs. Takes no lease.",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_run",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/RunDevice",
+      "method": "POST",
+      "summary": "Execute a goal by its cheapest deterministic route in one call",
+      "description": "Runs the plan's deterministic route as one step through the flow owner, or reports the observation the goal needs. Never spends inference.",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_surface",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/SurfaceDevice",
+      "method": "POST",
+      "summary": "Read one device's full capability and observation surface",
+      "description": "One read of a device's executable steps, observation modalities, every gap with its fix and the live channels it can follow now, plus optional live state. Read-only; no lease.",
+      "category": "devices"
+    },
+    {
       "id": "strategy_rpc_list",
       "path": "/vrooli.device_control.v1.strategies.StrategyService/ListStrategies",
       "method": "POST",
@@ -5717,6 +6389,46 @@
       "path": "/vrooli.device_control.v1.strategies.StrategyService/VerifyStrategy",
       "method": "POST",
       "summary": "Verify strategy",
+      "description": "",
+      "category": "strategies"
+    },
+    {
+      "id": "strategy_rpc_operations",
+      "path": "/vrooli.device_control.v1.strategies.StrategyService/ListOperations",
+      "method": "POST",
+      "summary": "List the native step-kind catalog",
+      "description": "",
+      "category": "strategies"
+    },
+    {
+      "id": "strategy_rpc_observations",
+      "path": "/vrooli.device_control.v1.strategies.StrategyService/ListObservations",
+      "method": "POST",
+      "summary": "List the observation catalog",
+      "description": "",
+      "category": "strategies"
+    },
+    {
+      "id": "strategy_rpc_components",
+      "path": "/vrooli.device_control.v1.strategies.StrategyService/ListComponents",
+      "method": "POST",
+      "summary": "List host component readiness and guided actions",
+      "description": "",
+      "category": "strategies"
+    },
+    {
+      "id": "strategy_rpc_actions",
+      "path": "/vrooli.device_control.v1.strategies.StrategyService/ListActions",
+      "method": "POST",
+      "summary": "List the shared onboarding and component action catalog",
+      "description": "",
+      "category": "strategies"
+    },
+    {
+      "id": "strategy_rpc_component_action",
+      "path": "/vrooli.device_control.v1.strategies.StrategyService/RunComponentAction",
+      "method": "POST",
+      "summary": "Run one declared host-component lifecycle action",
       "description": "",
       "category": "strategies"
     },

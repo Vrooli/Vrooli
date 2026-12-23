@@ -48,6 +48,36 @@ func TestOpenInterfaceRefusesOtherWebsites(t *testing.T) { // [REQ:DVC-P0-032]
 	require.False(t, ok)
 }
 
+func TestOpenInterfaceAdmitsTheTunnelAssertionItCannotVerify(t *testing.T) { // [REQ:DVC-P0-032]
+	// The shared layer records FailureUnavailable when a credential is presented
+	// but no verifier is configured. Behind the access-protected tunnel that is
+	// the Cf-Access assertion, which this scenario does not consume, so the
+	// tunnel's loopback operator still reaches the machine owner.
+	status := func(r *http.Request, class identity.FailureClass) *http.Request {
+		return r.WithContext(identity.WithStatus(r.Context(), identity.Status{FailureClass: class}))
+	}
+	r := status(httptest.NewRequest(http.MethodPost, "/api/v1/surfaces", nil), identity.FailureUnavailable)
+	r.Header.Set("Cf-Access-Jwt-Assertion", "tunnel-issued")
+	owner, ok := admitted(t, r)
+	require.True(t, ok)
+	require.True(t, IsLocalOwner(owner))
+
+	// A resolved rejection (a real verifier refused the credential) is not the
+	// same: it never becomes the local operator.
+	rejected := status(httptest.NewRequest(http.MethodPost, "/api/v1/surfaces", nil), identity.FailureInvalid)
+	rejected.Header.Set("Cf-Access-Jwt-Assertion", "tunnel-issued")
+	_, ok = admitted(t, rejected)
+	require.False(t, ok)
+
+	// The same header on another website's request is still refused, so the
+	// tunnel's header is not a bypass for a cross-site caller.
+	cross := status(httptest.NewRequest(http.MethodPost, "/api/v1/surfaces", nil), identity.FailureUnavailable)
+	cross.Header.Set("Cf-Access-Jwt-Assertion", "tunnel-issued")
+	cross.Header.Set("Sec-Fetch-Site", "cross-site")
+	_, ok = admitted(t, cross)
+	require.False(t, ok)
+}
+
 func TestOpenInterfaceKeepsVerifiedCallersBounded(t *testing.T) { // [REQ:DVC-P0-032]
 	agent := identity.Principal{Kind: identity.ActorAgent, Source: identity.SourceScenarioAuthenticator, Verified: true, Subject: "run-1", Scopes: []string{"device-control:read"}}
 	r := httptest.NewRequest(http.MethodPost, "/api/v1/surfaces", nil)
@@ -83,7 +113,7 @@ func TestOpenIsOnlyForUnclaimedSameOriginRequests(t *testing.T) { // [REQ:DVC-P0
 			require.False(t, ok, origin)
 		}
 	}
-	for _, h := range []string{"X-Forwarded-Host", "Origin", "Authorization", "X-Vrooli-Local-Session", "X-Agent-Identity-Token", "X-Agent-Operation-Token", "X-Vrooli-Workspace-Target-Credential", "X-Vrooli-Browser-Grant-Receipt", "X-Vrooli-Local-HTTP-Role", "Cf-Access-Jwt-Assertion", "X-Surface-Owner", "X-Device-Target-Owner", "X-Browser-Target-Owner"} {
+	for _, h := range []string{"X-Forwarded-Host", "Origin", "Authorization", "X-Vrooli-Local-Session", "X-Agent-Identity-Token", "X-Agent-Operation-Token", "X-Vrooli-Workspace-Target-Credential", "X-Vrooli-Browser-Grant-Receipt", "X-Vrooli-Local-HTTP-Role", "X-Surface-Owner", "X-Device-Target-Owner", "X-Browser-Target-Owner"} {
 		t.Run(h, func(t *testing.T) {
 			r := request()
 			r.Header.Add(h, "invalid")

@@ -20,21 +20,21 @@ func TestAppleOnboardingProbesOnlyTheSelectedTarget(t *testing.T) {
 	p := &appleProbe{strategy.Declaration{StrategyID: "ios-simctl", Status: strategy.StatusAvailable, Capabilities: map[string]strategy.Capability{strategy.CapInput: {Status: strategy.StatusAvailable}}}}
 	service := &Service{registry: registry.New(p)}
 	ctx := context.Background()
-	probe := func(kind string) map[string]string {
+	probe := func(kind string) Rung {
 		result := service.OnboardingLive(ctx, kind)
 		require.Len(t, result, 1)
 		return result[0]
 	}
-	require.Equal(t, strategy.StatusUnavailable, probe("ios-simulator")["status"])
+	require.Equal(t, strategy.StatusUnavailable, probe("ios-simulator").Status)
 	p.Capabilities[strategy.CapScreenshot] = strategy.Capability{Status: strategy.StatusAvailable}
-	require.Equal(t, strategy.StatusAvailable, probe(" IOS-SIMULATOR ")["status"])
+	require.Equal(t, strategy.StatusAvailable, probe(" IOS-SIMULATOR ").Status)
 	phone := probe("ios")
-	require.Equal(t, "ios-xcuitest", phone["id"])
-	require.Equal(t, strategy.StatusUnavailable, phone["status"])
-	require.NotContains(t, phone["next_action"], "simulator")
+	require.Equal(t, "ios-xcuitest", phone.ID)
+	require.Equal(t, strategy.StatusUnavailable, phone.Status)
+	require.NotContains(t, phone.NextAction, "simulator")
 	p.Status = strategy.StatusUnsupported
-	require.Equal(t, strategy.StatusUnsupported, probe("ios-simulator")["status"])
+	require.Equal(t, strategy.StatusUnsupported, probe("ios-simulator").Status)
 	p.Status = strategy.StatusUnavailable
 	p.NextActions = []string{"Boot the selected simulator."}
-	require.Equal(t, p.NextActions[0], probe("ios-simulator")["next_action"])
+	require.Equal(t, p.NextActions[0], probe("ios-simulator").NextAction)
 }

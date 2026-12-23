@@ -1,10 +1,12 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -1242,10 +1244,25 @@ func TestTerminalOperationRejectsMissingAcknowledgment(t *testing.T) {
 func TestRunTransportsAdmittedExecutionLease(t *testing.T) {
 	var bodies []map[string]any
 	server := testutil.StartHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		var body map[string]any
-		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		if err := json.Unmarshal(raw, &body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		replay := r.Clone(r.Context())
+		replay.Body = io.NopCloser(bytes.NewReader(raw))
+		run, err := drivertest.ReadRun(replay)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		bodies = append(bodies, body)
-		_, _ = w.Write([]byte(`{"success":true}`))
+		run.Reply(w, &contracts.ProtoStepOutcome{Success: true})
 	}))
 	client, err := driver.NewClientWithURL(server.URL, driver.WithoutCircuitBreaker())
 	require.NoError(t, err)
@@ -1266,10 +1283,25 @@ func TestRunTransportsAdmittedExecutionLease(t *testing.T) {
 func TestRunAllocatesDistinctTransportOperations(t *testing.T) {
 	var bodies []map[string]any
 	server := testutil.StartHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		var body map[string]any
-		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		if err := json.Unmarshal(raw, &body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		replay := r.Clone(r.Context())
+		replay.Body = io.NopCloser(bytes.NewReader(raw))
+		run, err := drivertest.ReadRun(replay)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		bodies = append(bodies, body)
-		_, _ = w.Write([]byte(`{"success":true}`))
+		run.Reply(w, &contracts.ProtoStepOutcome{Success: true})
 	}))
 	client, err := driver.NewClientWithURL(server.URL, driver.WithoutCircuitBreaker())
 	require.NoError(t, err)

@@ -51,11 +51,11 @@ export function keyCommand(
     }
     return;
   }
-  if (surface.capabilities.includes("key") && keys[key] && acceptsAndroidKey(surface, key, route)) {
-    return {
-      type: "key",
-      key: "KEYCODE_" + (surface.kind === "tv" && key === "Enter" ? "DPAD_CENTER" : keys[key]),
-    };
+  if (surface.capabilities.includes("key") && keys[key]) {
+    const androidKey = surface.kind === "tv" && key === "Enter" ? "DPAD_CENTER" : keys[key];
+    if (acceptsAndroidKey(surface, "KEYCODE_" + androidKey, route)) {
+      return { type: "key", key: "KEYCODE_" + androidKey };
+    }
   }
   if (surface.capabilities.includes("text") && key.length === 1) return { type: "text", text: key };
 }

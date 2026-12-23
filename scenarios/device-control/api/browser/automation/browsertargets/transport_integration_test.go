@@ -49,7 +49,7 @@ func TestBrowserTargetsAgainstIsolatedDriver(t *testing.T) {
 	}))
 	t.Cleanup(fixture.Close)
 
-	handler := PrivateHandler(runtime)
+	handler := PrivateHandler(runtime, nil)
 	const targets = "/api/v1/browser/targets"
 	openDefault := func() Target {
 		request := httptest.NewRequest(http.MethodPost, targets+"/default/open", nil)

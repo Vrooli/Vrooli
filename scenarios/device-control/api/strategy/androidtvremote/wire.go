@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/pem"
 	"fmt"
@@ -19,9 +20,10 @@ import (
 	"sync"
 	"time"
 
+	wirev1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/wire"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
-	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -67,7 +69,7 @@ func (wirePairingClient) Begin(ctx context.Context, device Device) (PairingSessi
 		_ = conn.Close()
 		return nil, fmt.Errorf("send Android TV Remote pairing request: %w", err)
 	}
-	if _, err := expectFrame(ctx, conn, 11); err != nil {
+	if _, err := expectPairingFrame(ctx, conn, 11); err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("receive Android TV Remote pairing acknowledgement: %w", err)
 	}
@@ -75,7 +77,7 @@ func (wirePairingClient) Begin(ctx context.Context, device Device) (PairingSessi
 		_ = conn.Close()
 		return nil, fmt.Errorf("send Android TV Remote pairing option: %w", err)
 	}
-	if _, err := expectFrame(ctx, conn, 20); err != nil {
+	if _, err := expectPairingFrame(ctx, conn, 20); err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("receive Android TV Remote pairing option: %w", err)
 	}
@@ -83,7 +85,7 @@ func (wirePairingClient) Begin(ctx context.Context, device Device) (PairingSessi
 		_ = conn.Close()
 		return nil, fmt.Errorf("send Android TV Remote pairing configuration: %w", err)
 	}
-	if _, err := expectFrame(ctx, conn, 31); err != nil {
+	if _, err := expectPairingFrame(ctx, conn, 31); err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("receive Android TV Remote pairing configuration acknowledgement: %w", err)
 	}
@@ -114,7 +116,7 @@ func (s *wirePairingSession) Complete(ctx context.Context, pin string) ([]byte, 
 	if err := writeFrame(ctx, conn, pairingSecretMessage(secret)); err != nil {
 		return nil, fmt.Errorf("send Android TV Remote pairing secret: %w", err)
 	}
-	if _, err := expectFrame(ctx, conn, 41); err != nil {
+	if _, err := expectPairingFrame(ctx, conn, 41); err != nil {
 		return nil, fmt.Errorf("receive Android TV Remote pairing secret acknowledgement: %w", err)
 	}
 	bundle := s.bundle
@@ -377,7 +379,7 @@ func (c *wireClient) ensureConnected(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("connect Android TV Remote endpoint: %w", err)
 	}
-	configure, err := expectFrame(ctx, conn, 1)
+	configure, err := expectRemoteConfigureFrame(ctx, conn)
 	if err != nil {
 		_ = conn.Close()
 		return fmt.Errorf("receive Android TV Remote configuration: %w", err)
@@ -396,24 +398,29 @@ func (c *wireClient) ensureConnected(ctx context.Context) error {
 			_ = conn.Close()
 			return fmt.Errorf("receive Android TV Remote session state: %w", err)
 		}
+		var message wirev1.RemoteMessage
+		if err := proto.Unmarshal(frame, &message); err != nil {
+			_ = conn.Close()
+			return fmt.Errorf("decode Android TV Remote session state: %w", err)
+		}
 		if volume, ok := parseRemoteVolumeStatus(frame); ok {
 			c.volumeMu.Lock()
 			c.volume = &volume
 			c.volumeMu.Unlock()
 		}
 		switch {
-		case hasBytesField(frame, 2):
+		case message.RemoteSetActive != nil:
 			if err := writeFrame(ctx, conn, remoteSetActiveMessage(activeFeatures)); err != nil {
 				_ = conn.Close()
 				return fmt.Errorf("activate Android TV Remote session: %w", err)
 			}
-		case hasBytesField(frame, 40):
+		case message.RemoteStart != nil:
 			c.conn = conn
 			c.inputReady = time.Now().Add(androidTVInputRegistrationDelay)
 			c.disconnect = nil
 			c.startReaderLocked(conn)
 			return nil
-		case hasBytesField(frame, 8):
+		case message.RemotePingRequest != nil:
 			if response, ok := remotePingResponse(frame); ok {
 				if err := writeFrame(ctx, conn, response); err != nil {
 					_ = conn.Close()
@@ -621,8 +628,9 @@ func writeFrame(ctx context.Context, conn net.Conn, payload []byte) error {
 			return err
 		}
 	}
-	frame := protowire.AppendVarint(nil, uint64(len(payload)))
-	frame = append(frame, payload...)
+	var prefix [binary.MaxVarintLen64]byte
+	n := binary.PutUvarint(prefix[:], uint64(len(payload)))
+	frame := append(prefix[:n], payload...)
 	_, err := conn.Write(frame)
 	_ = conn.SetWriteDeadline(time.Time{})
 	return err
@@ -634,13 +642,13 @@ func readFrame(ctx context.Context, conn net.Conn) ([]byte, error) {
 			return nil, err
 		}
 	}
-	var prefix [10]byte
+	var prefix [binary.MaxVarintLen64]byte
 	for i := range prefix {
 		if _, err := io.ReadFull(conn, prefix[i:i+1]); err != nil {
 			return nil, err
 		}
 		if prefix[i] < 0x80 {
-			length, n := protowire.ConsumeVarint(prefix[:i+1])
+			length, n := binary.Uvarint(prefix[:i+1])
 			if n < 0 || length > androidTVFrameLimit {
 				return nil, fmt.Errorf("invalid Android TV Remote frame length")
 			}
@@ -655,16 +663,53 @@ func readFrame(ctx context.Context, conn net.Conn) ([]byte, error) {
 	return nil, fmt.Errorf("Android TV Remote frame length varint is too long")
 }
 
-func expectFrame(ctx context.Context, conn net.Conn, field protowire.Number) ([]byte, error) {
+func expectPairingFrame(ctx context.Context, conn net.Conn, field int) ([]byte, error) {
 	payload, err := readFrame(ctx, conn)
 	if err != nil {
 		return nil, err
 	}
-	if !hasBytesField(payload, field) {
-		if status, ok := varintField(payload, 2); ok && status != 200 {
-			return nil, fmt.Errorf("Android TV Remote protocol status %d", status)
+	var message wirev1.PairingMessage
+	if err := proto.Unmarshal(payload, &message); err != nil {
+		return nil, err
+	}
+	present := false
+	switch field {
+	case 11:
+		present = message.PairingRequestAck != nil
+	case 20:
+		present = message.PairingOption != nil
+	case 30:
+		present = message.PairingConfiguration != nil
+	case 31:
+		present = message.PairingConfigurationAck != nil
+	case 40:
+		present = message.PairingSecret != nil
+	case 41:
+		present = message.PairingSecretAck != nil
+	}
+	if !present {
+		if message.Status != nil && message.GetStatus() != 200 {
+			return nil, fmt.Errorf("Android TV Remote protocol status %d", message.GetStatus())
 		}
 		return nil, fmt.Errorf("Android TV Remote response did not contain field %d", field)
+	}
+	return payload, nil
+}
+
+func expectRemoteConfigureFrame(ctx context.Context, conn net.Conn) ([]byte, error) {
+	payload, err := readFrame(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	var message wirev1.RemoteMessage
+	if err := proto.Unmarshal(payload, &message); err != nil {
+		return nil, err
+	}
+	if message.RemoteConfigure == nil {
+		if message.RemoteError != nil && message.RemoteError.Rejected != nil && *message.RemoteError.Rejected != 0 {
+			return nil, fmt.Errorf("Android TV Remote protocol error")
+		}
+		return nil, fmt.Errorf("Android TV Remote response did not contain field 1")
 	}
 	return payload, nil
 }
@@ -710,36 +755,57 @@ func pairingSecret(client tls.Certificate, state tls.ConnectionState, pin string
 	return result, nil
 }
 
+func marshalWireMessage(message *wirev1.RemoteMessage) []byte {
+	encoded, err := proto.Marshal(message)
+	if err != nil {
+		return nil
+	}
+	return encoded
+}
+
+func marshalPairingMessage(message *wirev1.PairingMessage) []byte {
+	encoded, err := proto.Marshal(message)
+	if err != nil {
+		return nil
+	}
+	return encoded
+}
+
+func pairingMessage() *wirev1.PairingMessage {
+	return &wirev1.PairingMessage{ProtocolVersion: proto.Int32(2), Status: proto.Int32(200)}
+}
+
 func pairingRequest() []byte {
-	request := appendString(nil, 1, "androidtv-remote")
-	request = appendString(request, 2, "vrooli-device-control")
-	return pairingEnvelope(10, request)
+	message := pairingMessage()
+	message.PairingRequest = &wirev1.PairingRequest{
+		PackageName: proto.String("androidtv-remote"),
+		ServiceName: proto.String("vrooli-device-control"),
+	}
+	return marshalPairingMessage(message)
 }
 
 func pairingOption() []byte {
-	encoding := appendVarint(nil, 1, 3)
-	encoding = appendVarint(encoding, 2, 6)
-	option := appendBytes(nil, 1, encoding)
-	option = appendVarint(option, 3, 1)
-	return pairingEnvelope(20, option)
+	message := pairingMessage()
+	message.PairingOption = &wirev1.PairingOption{
+		Encoding:      &wirev1.Encoding{Type: proto.Int32(3), SymbolLength: proto.Int32(6)},
+		PreferredRole: proto.Int32(1),
+	}
+	return marshalPairingMessage(message)
 }
 
 func pairingConfiguration() []byte {
-	encoding := appendVarint(nil, 1, 3)
-	encoding = appendVarint(encoding, 2, 6)
-	configuration := appendBytes(nil, 1, encoding)
-	configuration = appendVarint(configuration, 2, 1)
-	return pairingEnvelope(30, configuration)
+	message := pairingMessage()
+	message.PairingConfiguration = &wirev1.PairingConfiguration{
+		Encoding:   &wirev1.Encoding{Type: proto.Int32(3), SymbolLength: proto.Int32(6)},
+		DeviceRole: proto.Int32(1),
+	}
+	return marshalPairingMessage(message)
 }
 
 func pairingSecretMessage(secret []byte) []byte {
-	return pairingEnvelope(40, appendBytes(nil, 1, secret))
-}
-
-func pairingEnvelope(field protowire.Number, nested []byte) []byte {
-	envelope := appendVarint(nil, 1, 2)
-	envelope = appendVarint(envelope, 2, 200)
-	return appendBytes(envelope, field, nested)
+	message := pairingMessage()
+	message.PairingSecret = &wirev1.PairingSecret{Secret: append([]byte(nil), secret...)}
+	return marshalPairingMessage(message)
 }
 
 func remoteConfigureMessage() []byte {
@@ -747,27 +813,29 @@ func remoteConfigureMessage() []byte {
 }
 
 func remoteConfigureMessageFor(activeFeatures uint64) []byte {
-	info := appendString(nil, 1, "vrooli-device-control")
-	info = appendString(info, 2, "Vrooli")
-	info = appendVarint(info, 3, 1)
-	info = appendString(info, 4, "1")
-	info = appendString(info, 5, "device-control")
-	info = appendString(info, 6, "1.0.0")
-	configure := appendVarint(nil, 1, activeFeatures)
-	configure = appendBytes(configure, 2, info)
-	return appendBytes(nil, 1, configure)
+	info := &wirev1.DeviceInfo{
+		PackageName:   proto.String("vrooli-device-control"),
+		AppName:       proto.String("Vrooli"),
+		AppVersion:    proto.Uint64(1),
+		SystemVersion: proto.String("1"),
+		DeviceModel:   proto.String("device-control"),
+		DeviceVersion: proto.String("1.0.0"),
+	}
+	return marshalWireMessage(&wirev1.RemoteMessage{
+		RemoteConfigure: &wirev1.RemoteConfigure{ActiveFeatures: proto.Uint64(activeFeatures), DeviceInfo: info},
+	})
 }
 
 func remoteSupportedFeatures(payload []byte) (uint64, bool) {
-	configure, ok := bytesField(payload, 1)
-	if !ok {
+	var message wirev1.RemoteMessage
+	if err := proto.Unmarshal(payload, &message); err != nil || message.RemoteConfigure == nil || message.RemoteConfigure.ActiveFeatures == nil {
 		return 0, false
 	}
-	return varintField(configure, 1)
+	return message.RemoteConfigure.GetActiveFeatures(), true
 }
 
 func remoteSetActiveMessage(active uint64) []byte {
-	return appendBytes(nil, 2, appendVarint(nil, 1, active))
+	return marshalWireMessage(&wirev1.RemoteMessage{RemoteSetActive: &wirev1.RemoteSetActive{Active: proto.Uint64(active)}})
 }
 
 func remoteStartMessage(started bool) []byte {
@@ -775,44 +843,45 @@ func remoteStartMessage(started bool) []byte {
 	if started {
 		value = 1
 	}
-	return appendBytes(nil, 40, appendVarint(nil, 1, value))
+	return marshalWireMessage(&wirev1.RemoteMessage{RemoteStart: &wirev1.RemoteStart{Started: proto.Uint64(value)}})
 }
 
 func remotePingResponse(payload []byte) ([]byte, bool) {
-	request, ok := bytesField(payload, 8)
-	if !ok {
+	var message wirev1.RemoteMessage
+	if err := proto.Unmarshal(payload, &message); err != nil || message.RemotePingRequest == nil || message.RemotePingRequest.Val1 == nil {
 		return nil, false
 	}
-	value, ok := varintField(request, 1)
-	if !ok {
-		return nil, false
-	}
-	return appendBytes(nil, 9, appendVarint(nil, 1, value)), true
+	value := message.RemotePingRequest.GetVal1()
+	return marshalWireMessage(&wirev1.RemoteMessage{RemotePingResponse: &wirev1.RemotePingResponse{Val1: proto.Uint64(value)}}), true
 }
 
 func parseRemoteError(payload []byte) (string, bool) {
-	nested, ok := bytesField(payload, 3) // RemoteMessage.remote_error
-	if !ok {
-		return "", false
-	}
-	rejected, present := varintField(nested, 1)
-	if !present || rejected == 0 {
+	var message wirev1.RemoteMessage
+	if err := proto.Unmarshal(payload, &message); err != nil || message.RemoteError == nil || message.RemoteError.Rejected == nil || *message.RemoteError.Rejected == 0 {
 		return "", false
 	}
 	return "the television reported a protocol error", true
 }
 
+func optionalUint64(value *uint64) (uint64, bool) {
+	if value == nil {
+		return 0, false
+	}
+	return *value, true
+}
+
 func parseRemoteVolumeStatus(payload []byte) (remoteVolumeStatus, bool) {
-	nested, ok := bytesField(payload, 50) // RemoteMessage.remote_set_volume_level
-	if !ok {
+	var message wirev1.RemoteMessage
+	if err := proto.Unmarshal(payload, &message); err != nil || message.RemoteSetVolumeLevel == nil {
 		return remoteVolumeStatus{}, false
 	}
+	nested := message.RemoteSetVolumeLevel
 	status := remoteVolumeStatus{}
-	nativeMax, nativeMaxOK := varintField(nested, 1)
-	nativeLevel, nativeLevelOK := varintField(nested, 2)
-	extFlag, extFlagOK := varintField(nested, 4)
-	ampMax, ampMaxOK := varintField(nested, 6)
-	ampLevel, ampLevelOK := varintField(nested, 7)
+	nativeMax, nativeMaxOK := optionalUint64(nested.NativeMax)
+	nativeLevel, nativeLevelOK := optionalUint64(nested.NativeLevel)
+	extFlag, extFlagOK := optionalUint64(nested.ExtFlag)
+	ampMax, ampMaxOK := optionalUint64(nested.AmpMax)
+	ampLevel, ampLevelOK := optionalUint64(nested.AmpLevel)
 	max, level := nativeMax, nativeLevel
 	maxOK, levelOK := nativeMaxOK, nativeLevelOK
 	// Android TV Remote exposes native TV volume in fields 1/2 and, when an
@@ -824,8 +893,6 @@ func parseRemoteVolumeStatus(payload []byte) (remoteVolumeStatus, bool) {
 		max, level, maxOK, levelOK = ampMax, ampLevel, ampMaxOK, ampLevelOK
 	}
 	if !extFlagOK && (!nativeMaxOK || !nativeLevelOK) {
-		// Older protocol implementations and recorded fixtures omit the
-		// external-output flag but still expose only the amplifier pair.
 		max, level, maxOK, levelOK = ampMax, ampLevel, ampMaxOK, ampLevelOK
 	}
 	if maxOK && max > 0 && levelOK {
@@ -836,7 +903,7 @@ func parseRemoteVolumeStatus(payload []byte) (remoteVolumeStatus, bool) {
 			status.source = "arc-earc-amplifier"
 		}
 	}
-	if muted, mutedOK := varintField(nested, 8); mutedOK {
+	if muted, mutedOK := optionalUint64(nested.Muted); mutedOK {
 		status.muted = muted != 0
 		status.mutedPresent = true
 	}
@@ -848,21 +915,25 @@ func remoteKeyMessage(code uint64) []byte {
 }
 
 func remoteKeyMessageWithDirection(code, direction uint64) []byte {
-	key := appendVarint(nil, 1, code)
-	key = appendVarint(key, 2, direction)
-	return appendBytes(nil, 10, key)
+	return marshalWireMessage(&wirev1.RemoteMessage{
+		RemoteKeyInject: &wirev1.RemoteKeyInject{KeyCode: proto.Uint64(code), Direction: proto.Uint64(direction)},
+	})
 }
 
 func remoteTextMessage(value string) []byte {
-	text := appendVarint(nil, 1, 0)
-	text = appendVarint(text, 2, 0)
-	field := appendVarint(nil, 1, 1)
-	fieldStatus := appendVarint(nil, 1, 0)
-	fieldStatus = appendVarint(fieldStatus, 2, 0)
-	fieldStatus = appendString(fieldStatus, 3, value)
-	field = appendBytes(field, 2, fieldStatus)
-	text = appendBytes(text, 3, field)
-	return appendBytes(nil, 21, text)
+	text := &wirev1.RemoteText{
+		Unknown_1: proto.Uint64(0),
+		Unknown_2: proto.Uint64(0),
+		Field: &wirev1.RemoteTextField{
+			Unknown_1: proto.Uint64(1),
+			Value: &wirev1.RemoteTextFieldValue{
+				Unknown_1: proto.Uint64(0),
+				Unknown_2: proto.Uint64(0),
+				Text:      proto.String(value),
+			},
+		},
+	}
+	return marshalWireMessage(&wirev1.RemoteMessage{RemoteText: text})
 }
 
 func remoteKeyCode(key string) (uint64, bool) {
@@ -921,113 +992,4 @@ func mediaKeyCode(command strategy.MediaCommand) (uint64, bool) {
 	default:
 		return remoteKeyCode(action)
 	}
-}
-
-func appendVarint(dst []byte, field protowire.Number, value uint64) []byte {
-	dst = protowire.AppendTag(dst, field, protowire.VarintType)
-	return protowire.AppendVarint(dst, value)
-}
-
-func appendBytes(dst []byte, field protowire.Number, value []byte) []byte {
-	dst = protowire.AppendTag(dst, field, protowire.BytesType)
-	return protowire.AppendBytes(dst, value)
-}
-
-func appendString(dst []byte, field protowire.Number, value string) []byte {
-	return appendBytes(dst, field, []byte(value))
-}
-
-func hasBytesField(payload []byte, wanted protowire.Number) bool {
-	for len(payload) > 0 {
-		number, typ, tagLen := protowire.ConsumeTag(payload)
-		if tagLen < 0 {
-			return false
-		}
-		payload = payload[tagLen:]
-		switch typ {
-		case protowire.BytesType:
-			_, valueLen := protowire.ConsumeBytes(payload)
-			if valueLen < 0 {
-				return false
-			}
-			if number == wanted {
-				return true
-			}
-			payload = payload[valueLen:]
-		case protowire.VarintType:
-			_, valueLen := protowire.ConsumeVarint(payload)
-			if valueLen < 0 {
-				return false
-			}
-			payload = payload[valueLen:]
-		default:
-			valueLen := protowire.ConsumeFieldValue(number, typ, payload)
-			if valueLen < 0 {
-				return false
-			}
-			payload = payload[valueLen:]
-		}
-	}
-	return false
-}
-
-func bytesField(payload []byte, wanted protowire.Number) ([]byte, bool) {
-	for len(payload) > 0 {
-		number, typ, tagLen := protowire.ConsumeTag(payload)
-		if tagLen < 0 {
-			return nil, false
-		}
-		payload = payload[tagLen:]
-		switch typ {
-		case protowire.BytesType:
-			value, valueLen := protowire.ConsumeBytes(payload)
-			if valueLen < 0 {
-				return nil, false
-			}
-			if number == wanted {
-				return value, true
-			}
-			payload = payload[valueLen:]
-		case protowire.VarintType:
-			_, valueLen := protowire.ConsumeVarint(payload)
-			if valueLen < 0 {
-				return nil, false
-			}
-			payload = payload[valueLen:]
-		default:
-			valueLen := protowire.ConsumeFieldValue(number, typ, payload)
-			if valueLen < 0 {
-				return nil, false
-			}
-			payload = payload[valueLen:]
-		}
-	}
-	return nil, false
-}
-
-func varintField(payload []byte, wanted protowire.Number) (uint64, bool) {
-	for len(payload) > 0 {
-		number, typ, tagLen := protowire.ConsumeTag(payload)
-		if tagLen < 0 {
-			return 0, false
-		}
-		payload = payload[tagLen:]
-		if typ == protowire.VarintType {
-			value, valueLen := protowire.ConsumeVarint(payload)
-			if valueLen < 0 {
-				return 0, false
-			}
-			if number == wanted {
-				return value, true
-			}
-			payload = payload[valueLen:]
-			continue
-		}
-		valueLen := protowire.ConsumeFieldValue(number, typ, payload)
-		if valueLen < 0 {
-			return 0, false
-		}
-		payload = payload[valueLen:]
-	}
-	return 0, false
 }

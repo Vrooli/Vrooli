@@ -62,7 +62,7 @@ vi.mock("../components/MessagesPane", () => ({
   ),
 }));
 
-vi.mock("../components/MessageExportDrawer", () => ({ default: () => null }));
+vi.mock("../components/MessageExportDrawer", () => ({ default: ({ open, onClose }: { open: boolean; onClose: () => void }) => open ? <button onClick={onClose}>Close export</button> : null }));
 
 describe("ArchiveDrawer", () => {
   beforeEach(() => {
@@ -477,6 +477,19 @@ describe("ArchiveDrawer", () => {
     expect(await screen.findByTestId("archive-reader-props")).toHaveAttribute("data-focus-event", "event-42");
   });
 
+  it("keeps the selected transcript when regrouping by date and inspecting details", async () => {
+    render(<ArchiveDrawer open onClose={vi.fn()} activeSessionId="live-1" onSendToComposer={vi.fn()} onReopened={vi.fn()} />);
+    fireEvent.click(await screen.findByTestId("archive-session-archive-1"));
+    fireEvent.click(screen.getByTestId("archive-filters"));
+    fireEvent.change(screen.getByTestId("archive-grouping"), { target: { value: "date" } });
+    expect(screen.getByTestId("archive-grouping")).toHaveValue("date");
+    chooseMoreAction("archiveDrawer.details");
+    expect(screen.getByText(/archiveDrawer.archivedAt.*workspace\/project/)).toBeVisible();
+    chooseMoreAction("archiveDrawer.hideDetails");
+    expect(screen.queryByText(/archiveDrawer.archivedAt.*workspace\/project/)).toBeNull();
+    expect(screen.getByTestId("archive-reader-props")).toHaveAttribute("data-session", "archive-1");
+  });
+
   it("exports and permanently deletes the selected archive behind confirmation", async () => {
     mocks.getConversationRange.mockResolvedValue({ events: [{ id: "event-1" }] });
     mocks.deleteSession.mockResolvedValue(undefined);
@@ -487,6 +500,9 @@ describe("ArchiveDrawer", () => {
     await screen.findByTestId("archive-reader-props");
     chooseMoreAction("archiveDrawer.export");
     await waitFor(() => expect(mocks.getConversationRange).toHaveBeenCalledWith("archive-1", 1, 12));
+    fireEvent.click(await screen.findByText("Close export"));
+    expect(screen.queryByText("Close export")).toBeNull();
+    expect(screen.getByTestId("archive-reader-props")).toHaveAttribute("data-session", "archive-1");
 
     chooseMoreAction("archiveDrawer.delete");
     expect(screen.getByTestId("archive-delete-dialog")).toBeInTheDocument();
@@ -948,6 +964,21 @@ describe("ArchiveDrawer swipe actions", () => {
     render(
       <ArchiveDrawer open onClose={vi.fn()} activeSessionId="live-1" onSendToComposer={vi.fn()} onReopened={vi.fn()} />,
     );
+  it("returns from the phone inventory to dismiss only the interrupted session being read", async () => {
+    mocks.listArchivedSessions.mockResolvedValue({ total: 2, sessions: [
+      REOPENABLE, { ...REOPENABLE, id: "interrupted", awaiting_recovery: true },
+    ] });
+    mocks.dismissRecoverableSession.mockResolvedValue(undefined);
+    renderDrawer();
+    await screen.findByTestId("recoverable-row-interrupted");
+    fireEvent.change(screen.getByTestId("archive-search-mode"), { target: { value: "sessions" } });
+    fireEvent.click(screen.getByRole("button", { name: /archiveDrawer.interruptedCount/ }));
+    fireEvent.click(screen.getByTestId("recoverable-row-interrupted"));
+    chooseMoreAction("recoverableSessions.dismiss");
+    await waitFor(() => expect(mocks.dismissRecoverableSession).toHaveBeenCalledWith("interrupted"));
+    expect(mocks.recoverSession).not.toHaveBeenCalled();
+  });
+
 
   it("gives mobile readers the full drawer and returns to the same list", async () => {
     mocks.listArchivedSessions.mockResolvedValue({ total: 1, sessions: [REOPENABLE] });

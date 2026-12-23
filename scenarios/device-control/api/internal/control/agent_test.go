@@ -882,7 +882,7 @@ func TestAgentUsesBoundedGoalLoopAndRecordsEachWorldModel(t *testing.T) {
 	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "media-pause", Action: "pause"}, {GoalMet: true}}}
 	svc.SetAgentPlanner(planner)
 
-	run, err := svc.StartAgentWithOptions(context.Background(), "pause and verify", "frameless-loop", "operator", true, false)
+	run, err := svc.StartAgentWithOptions(context.Background(), "inspect the current screen", "frameless-loop", "operator", true, false)
 	require.NoError(t, err)
 	require.Equal(t, "unverified", run.State)
 	require.Equal(t, "unverified", run.Result.Disposition)
@@ -892,6 +892,24 @@ func TestAgentUsesBoundedGoalLoopAndRecordsEachWorldModel(t *testing.T) {
 	require.Contains(t, run.Result.Chapters[2].ID, "world-model-2")
 	require.Contains(t, run.Result.Chapters[3].ID, "goal-2")
 	require.Len(t, strategyUnderTest.commands, 1)
+}
+
+// A declared media or key goal is free: the bounded agent takes it on the first
+// iteration without observing or consulting the planner, and the plan endpoint
+// reports the same route.
+func TestAgentTakesDeclaredMediaStepBeforeObservingOrPlanning(t *testing.T) {
+	strategyUnderTest := &framelessAgentStrategy{Strategy: fakes.New("frameless-declared", strategy.StatusAvailable, strategy.CapMedia)}
+	svc := New(strategyregistry.New(strategyUnderTest))
+	svc.devices.Upsert(devicedomain.Record{ID: "frameless-declared", StrategyID: "frameless-declared", Transport: "frameless-declared", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapMedia, Status: strategy.StatusAvailable}}})
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithOptions(context.Background(), "pause whatever is playing", "frameless-declared", "operator", true, true)
+	require.NoError(t, err)
+	require.Equal(t, "media-pause", run.ProposedStep.Kind)
+	require.Equal(t, 0, planner.calls, "a declared media route must not consult the planner")
+	require.Equal(t, 1, run.StageMetrics.DirectDeclaredStepAttempts)
+	require.Empty(t, strategyUnderTest.commands, "dry run must not actuate")
 }
 
 func TestAgentTerminatesAtBoundedStepBudget(t *testing.T) { // [REQ:DEVICECONTROL-EVERYWHERE-FLOW-07]

@@ -30,7 +30,10 @@ export function aspectForGrid(cols: number, rows: number, cellAspect: number): n
 export function archetypeForGrid(cols: number, rows: number, cellAspect: number): DeviceArchetype {
   const aspect = aspectForGrid(cols, rows, cellAspect);
   if (aspect < 1.1) return "phone";
-  if (aspect < 1.6 && cols <= 110) return "tablet";
+  // A tablet is only a near-square touch frame. A wider grid (a desktop with a
+  // sidebar and panel open, for instance) is a laptop even when it is moderately
+  // tall, or a leader that declares no class would frame a desktop as a tablet.
+  if (aspect < 1.35 && cols <= 110) return "tablet";
   if (aspect < 2.1) return "laptop";
   if (aspect < 3) return "monitor";
   return "ultrawide";

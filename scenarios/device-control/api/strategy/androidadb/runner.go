@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 
@@ -73,6 +75,23 @@ type ProcessRunner interface {
 type commandRunner struct {
 	requireDefaultADBServer bool
 	guest                   *guestConnection
+	privatePort             string
+	adbUserHome             string
+}
+
+// freeADBServerPort chooses a loopback port for an app-owned ADB daemon. The
+// port is selected once per adapter process; explicit env configuration can
+// pin it when a stable port is needed.
+func freeADBServerPort() string {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return ""
+	}
+	defer listener.Close()
+	if address, ok := listener.Addr().(*net.TCPAddr); ok {
+		return strconv.Itoa(address.Port)
+	}
+	return ""
 }
 
 // The SDK owns both the server process and its sole emulator. Unlike an
@@ -95,7 +114,8 @@ func (g *guestConnection) bind(profile, path, identity, transport string) bool {
 }
 
 // NewIsolatedGuest pins all commands to the private SDK-owned loopback
-// server. -H prevents adb from starting or falling back to an owner server.
+// server. -H addresses the already-running isolated daemon and prevents adb
+// from starting or falling back to an owner server.
 func NewIsolatedGuest(serverPort, home, serial string) *Adapter {
 	return newAdapter(commandRunner{requireDefaultADBServer: true, guest: &guestConnection{port: serverPort, home: home, serial: serial}}, "")
 }
@@ -108,13 +128,27 @@ func (r commandRunner) command(ctx context.Context, name string, args ...string)
 	if resolved := hosttools.Resolve(name); resolved.Available {
 		binary = resolved.Path
 	}
+	if name == "adb" && r.guest == nil && r.privatePort != "" {
+		// All ADB commands address the app-owned daemon on its pinned loopback
+		// port. -P alone keeps the server local (adb refuses to start a daemon
+		// when -H names a host, even 127.0.0.1) and never falls back to the
+		// operator's ambient server on port 5037.
+		args = append([]string{"-P", r.privatePort}, args...)
+	}
 	if r.guest == nil {
-		return exec.CommandContext(ctx, binary, args...)
+		cmd := exec.CommandContext(ctx, binary, args...)
+		hosttools.HideWindow(cmd)
+		if name == "adb" && r.adbUserHome != "" {
+			_ = os.MkdirAll(r.adbUserHome, 0o700)
+			cmd.Env = append(os.Environ(), "ANDROID_USER_HOME="+r.adbUserHome)
+		}
+		return cmd
 	}
 	if name == "adb" {
 		args = append([]string{"-H", "127.0.0.1", "-P", r.guest.port}, args...)
 	}
 	cmd := exec.CommandContext(ctx, binary, args...)
+	hosttools.HideWindow(cmd)
 	// A late command must fail before exec once the SDK retires this guest.
 	cmd.Dir = r.guest.home
 	cmd.Env = []string{"HOME=" + r.guest.home, "TMPDIR=" + r.guest.home, "PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8"}

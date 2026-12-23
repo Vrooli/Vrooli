@@ -11,8 +11,6 @@ import (
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/discovery"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/googlecast"
 
 	"github.com/google/uuid"
 )
@@ -20,6 +18,7 @@ import (
 type DiscoveredService struct {
 	StrategyID       string            `json:"strategy_id"`
 	Transport        string            `json:"transport"`
+	TransportKind    string            `json:"transport_kind,omitempty"`
 	Service          string            `json:"service"`
 	ID               string            `json:"id"`
 	Name             string            `json:"name"`
@@ -38,15 +37,9 @@ type DiscoveredService struct {
 // transports that are actually contacted.
 func (s *Service) DiscoverLAN(ctx context.Context, requested ...string) ([]DiscoveredService, error) {
 	filter := map[string]bool{}
-	probe := map[string]bool{}
 	for _, service := range requested {
 		name := strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(service)), "."), ".local")
-		switch {
-		case slices.Contains(discovery.GoogleCastServices, name):
-			probe["google-cast"] = true
-		case slices.Contains(discovery.AndroidTVRemoteServices, name):
-			probe["android-tv-remote"] = true
-		default:
+		if name == "" {
 			return nil, ErrDiscoveryScope
 		}
 		filter[name] = true
@@ -58,54 +51,65 @@ func (s *Service) DiscoverLAN(ctx context.Context, requested ...string) ([]Disco
 	defer finish()
 	services := []DiscoveredService{}
 	var failures []string
-	for _, id := range []string{"android-tv-remote", "google-cast"} {
-		if len(filter) != 0 && !probe[id] {
-			continue
-		}
-		item, ok := s.registry.Get(id)
+	discoverers := make([]strategy.ServiceDiscoverer, 0)
+	knownServices := map[string]bool{}
+	for _, adapter := range s.registry.Strategies() {
+		discoverer, ok := adapter.(strategy.ServiceDiscoverer)
 		if !ok {
 			continue
 		}
-		declaration, _ := strategy.DescribeInventory(ctx, item)
-		pairingAvailable := declaration.Capabilities[strategy.CapPairing].Status == strategy.StatusAvailable
-		switch id {
-		case "android-tv-remote":
-			if remote, ok := item.(*androidtvremote.Strategy); ok {
-				pairingAvailable = pairingAvailable && remote.PairingAvailable()
+		discoverers = append(discoverers, discoverer)
+		for _, name := range discoverer.DiscoveredServiceTypes() {
+			knownServices[strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(name)), "."), ".local")] = true
+		}
+	}
+	for name := range filter {
+		if !knownServices[name] {
+			return nil, ErrDiscoveryScope
+		}
+	}
+	for _, discoverer := range discoverers {
+		serviceTypes := discoverer.DiscoveredServiceTypes()
+		if len(filter) != 0 {
+			matched := false
+			for _, serviceType := range serviceTypes {
+				name := strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(serviceType)), "."), ".local")
+				if filter[name] {
+					matched = true
+					break
+				}
 			}
-			discoverer, ok := item.(interface {
-				DiscoverMDNS(context.Context) ([]androidtvremote.Device, error)
+			if !matched {
+				continue
+			}
+		}
+		adapter, ok := discoverer.(strategy.Strategy)
+		if !ok {
+			continue
+		}
+		id := adapter.ID()
+		transportKind := ""
+		if profiler, ok := adapter.(strategy.Profiler); ok {
+			transportKind = profiler.Profile().TransportKind
+		}
+		targets, discoverErr := discoverer.DiscoverTargets(ctx)
+		if discoverErr != nil {
+			detail := discoverErr.Error()
+			if diagnostic := discovery.Diagnose(discoverErr); diagnostic.NextAction != "" {
+				detail += " — " + diagnostic.NextAction
+			}
+			failures = append(failures, id+": "+detail)
+			continue
+		}
+		for _, target := range targets {
+			transport := firstNonEmpty(target.Transport, id)
+			name := targetName(devicedomain.Record{ID: target.InventoryID(), IdentityKey: target.IdentityKey, Name: target.Name, Model: target.Model, Endpoint: target.Endpoint}, "")
+			services = append(services, DiscoveredService{
+				StrategyID: id, Transport: transport, TransportKind: transportKind, Service: target.Service, ID: target.InventoryID(),
+				Name: name, Model: target.Model, Endpoint: target.Endpoint, Address: target.Address, Port: target.Port,
+				TXT: target.TXT, IdentityKey: target.IdentityKey, IdentityKind: target.IdentityKind,
+				Paired: target.Paired, PairingAvailable: target.PairingAvailable,
 			})
-			if ok {
-				devices, err := discoverer.DiscoverMDNS(ctx)
-				if err != nil {
-					failures = append(failures, id+": "+err.Error())
-					continue
-				}
-				for _, device := range devices {
-					paired := false
-					if checker, checkerOK := item.(interface {
-						IsPaired(context.Context, string) bool
-					}); checkerOK {
-						paired = checker.IsPaired(ctx, device.Serial)
-					}
-					services = append(services, DiscoveredService{StrategyID: id, Transport: "android-tv-remote", Service: device.Service, ID: device.InventoryID(), Name: targetName(devicedomain.Record{ID: device.InventoryID(), IdentityKey: device.IdentityKey, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint}, ""), Model: device.Model, Endpoint: device.Endpoint, Address: device.Address, Port: device.Port, TXT: device.TXT, IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind, Paired: paired, PairingAvailable: pairingAvailable})
-				}
-			}
-		case "google-cast":
-			discoverer, ok := item.(interface {
-				DiscoverCast(context.Context) ([]googlecast.Device, error)
-			})
-			if ok {
-				devices, err := discoverer.DiscoverCast(ctx)
-				if err != nil {
-					failures = append(failures, id+": "+err.Error())
-					continue
-				}
-				for _, device := range devices {
-					services = append(services, DiscoveredService{StrategyID: id, Transport: "google-cast", Service: device.Service, ID: device.InventoryID(), Name: targetName(devicedomain.Record{ID: device.InventoryID(), IdentityKey: device.IdentityKey, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint}, ""), Model: device.Model, Endpoint: device.Endpoint, Address: device.Address, Port: device.Port, TXT: device.TXT, IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind, PairingAvailable: pairingAvailable})
-				}
-			}
 		}
 	}
 	if len(filter) > 0 {
@@ -126,27 +130,43 @@ const pairingSessionTTL = 2 * time.Minute
 // preparePairingAdapter resolves the selected service exactly once, without
 // probing unrelated transports or following an address to a different TV.
 func (s *Service) preparePairingAdapter(ctx context.Context, deviceID string) (strategy.Pairer, error) {
-	adapter, _ := s.registry.Get("android-tv-remote")
-	remote, ok := adapter.(*androidtvremote.Strategy)
-	if !ok || !remote.PairingAvailable() {
-		return nil, fmt.Errorf("Android TV Remote pairing requires a configured certificate store")
-	}
-	observed, err := remote.DiscoverMDNS(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("Android TV Remote discovery unavailable")
-	}
-	var selected *androidtvremote.Device
-	for i := range observed {
-		d := &observed[i]
-		if d.InventoryID() != deviceID || strings.TrimSpace(d.Serial) == "" || strings.TrimSpace(d.Endpoint) == "" {
+	var selectedAdapter strategy.Strategy
+	var selected strategy.DiscoveredTarget
+	found := false
+	for _, adapter := range s.registry.Strategies() {
+		discoverer, ok := adapter.(strategy.ServiceDiscoverer)
+		if !ok {
 			continue
 		}
-		if selected != nil && (selected.Serial != d.Serial || selected.Endpoint != d.Endpoint) {
-			return nil, fmt.Errorf("ambiguous Android TV Remote identity")
+		scoper, ok := adapter.(strategy.PairingTargetScoper)
+		if !ok {
+			continue
 		}
-		selected = d
+		if availability, ok := adapter.(strategy.PairingAvailability); ok && !availability.PairingAvailable() {
+			continue
+		}
+		targets, err := discoverer.DiscoverTargets(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("Android TV Remote discovery unavailable")
+		}
+		for i := range targets {
+			target := &targets[i]
+			if target.InventoryID() != deviceID || strings.TrimSpace(target.Serial) == "" || strings.TrimSpace(target.Endpoint) == "" {
+				continue
+			}
+			if found && (selected.Serial != target.Serial || selected.Endpoint != target.Endpoint) {
+				return nil, fmt.Errorf("ambiguous Android TV Remote identity")
+			}
+			selectedAdapter, selected, found = adapter, *target, true
+			if _, ok := scoper.ScopePairingTarget(*target); !ok {
+				return nil, fmt.Errorf("the selected Android TV Remote was not discovered")
+			}
+		}
 	}
-	if selected == nil {
+	if !found || selectedAdapter == nil {
+		if !anyPairingCapable(s.registry.Strategies()) {
+			return nil, fmt.Errorf("Android TV Remote pairing requires a configured certificate store")
+		}
 		return nil, fmt.Errorf("the selected Android TV Remote was not discovered")
 	}
 	unlock, err := s.lockInventory(ctx)
@@ -158,13 +178,35 @@ func (s *Service) preparePairingAdapter(ctx context.Context, deviceID string) (s
 		s.devices.UpsertIdentity(devicedomain.Record{
 			ID: deviceID, IdentityKey: selected.IdentityKey, IdentityKind: selected.IdentityKind,
 			Serial: selected.Serial, Name: selected.Name, Model: selected.Model, Endpoint: selected.Endpoint,
-			Kind: "physical", StrategyID: remote.ID(), Transport: remote.ID(), ObservedAt: time.Now().UTC(),
+			Kind: "physical", StrategyID: selectedAdapter.ID(), Transport: selectedAdapter.ID(), ObservedAt: time.Now().UTC(),
 			Status: strategy.StatusUnavailable, Health: strategy.StatusUnavailable, HealthReason: "pairing_required",
 		})
-	} else if known.StrategyID == remote.ID() && known.Serial != "" && known.Serial != selected.Serial {
+	} else if known.StrategyID == selectedAdapter.ID() && known.Serial != "" && known.Serial != selected.Serial {
 		return nil, fmt.Errorf("the selected Android TV Remote identity changed")
 	}
-	return remote.ForPairing(*selected), nil
+	for _, adapter := range s.registry.Strategies() {
+		if adapter.ID() != selectedAdapter.ID() {
+			continue
+		}
+		if scoper, ok := adapter.(strategy.PairingTargetScoper); ok {
+			if pairer, ok := scoper.ScopePairingTarget(selected); ok {
+				return pairer, nil
+			}
+		}
+	}
+	return nil, fmt.Errorf("the selected Android TV Remote was not discovered")
+}
+
+func anyPairingCapable(adapters []strategy.Strategy) bool {
+	for _, adapter := range adapters {
+		if _, ok := adapter.(strategy.PairingTargetScoper); !ok {
+			continue
+		}
+		if availability, ok := adapter.(strategy.PairingAvailability); !ok || availability.PairingAvailable() {
+			return true
+		}
+	}
+	return false
 }
 
 // BeginPairDevice reserves a single prompt for this television before the

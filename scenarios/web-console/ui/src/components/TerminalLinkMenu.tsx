@@ -1,6 +1,11 @@
 import { Copy, ExternalLink, FileText } from "lucide-react";
-import { ContextMenu, type ContextMenuItem } from "@vrooli/react-component-library/ContextMenu/1";
-import { rewriteLocalhostUrlForProxy, type TerminalLinkActivation } from "../lib/terminalFileLinks";
+import {
+  ContextMenu,
+  type ContextMenuItem,
+} from "@vrooli/react-component-library/ContextMenu/1";
+import { useContext } from "react";
+import { ConsoleLinks, resolveConsoleLink } from "../lib/consoleLinks";
+import type { TerminalLinkActivation } from "../lib/terminalFileLinks";
 import { copyText } from "../lib/clipboard";
 
 interface TerminalLinkMenuProps {
@@ -28,34 +33,73 @@ function ellipsizeMiddle(value: string, max = 44): string {
   return `${value.slice(0, head)}…${value.slice(value.length - tail)}`;
 }
 
-export default function TerminalLinkMenu({ activation, onOpenFile, onClose }: TerminalLinkMenuProps) {
+export default function TerminalLinkMenu({
+  activation,
+  onOpenFile,
+  onClose,
+}: TerminalLinkMenuProps) {
   const { kind, value, text, position } = activation;
 
+  const { destinations, navigate } = useContext(ConsoleLinks);
+  const link =
+    kind === "url"
+      ? resolveConsoleLink(value, window.location.origin, destinations)
+      : undefined;
+  const path = kind === "file" ? value : link?.file;
+  const alternative = link?.alternative;
+  const viaTunnel = link?.via === "tunnel";
   const items: ContextMenuItem[] = [
-    kind === "file"
+    path
       ? {
           id: "open-file",
           label: "Open file",
           icon: <FileText className="h-4 w-4 shrink-0" />,
           testId: "link-open-file",
-          onSelect: () => { onOpenFile(value); },
+          onSelect: () => {
+            onOpenFile(path);
+          },
         }
       : {
           id: "open-url",
-          label: "Open link",
+          label: alternative
+            ? viaTunnel
+              ? "Open via secure tunnel"
+              : "Open locally"
+            : "Open link",
           icon: <ExternalLink className="h-4 w-4 shrink-0" />,
           testId: "link-open-url",
           onSelect: () => {
-            const target = rewriteLocalhostUrlForProxy(value, window.location.origin) ?? value;
+            if (link?.workspace && navigate) {
+              navigate(link.workspace);
+              return;
+            }
+            const target = link?.href ?? value;
             window.open(target, "_blank", "noopener,noreferrer");
           },
         },
+    ...(alternative
+      ? [
+          {
+            id: "open-alternative",
+            label: viaTunnel
+              ? "Open through Web Console"
+              : "Open via secure tunnel",
+            icon: <ExternalLink className="h-4 w-4 shrink-0" />,
+            testId: "link-open-alternative",
+            onSelect: () => {
+              window.open(alternative, "_blank", "noopener,noreferrer");
+            },
+          },
+        ]
+      : []),
     {
       id: "copy",
       label: kind === "file" ? "Copy path" : "Copy link",
       icon: <Copy className="h-4 w-4 shrink-0" />,
       testId: "link-copy",
-      onSelect: () => { void copyText(value); },
+      onSelect: () => {
+        void copyText(value);
+      },
     },
   ];
 
@@ -66,7 +110,9 @@ export default function TerminalLinkMenu({ activation, onOpenFile, onClose }: Te
       title={ellipsizeMiddle(text)}
       closeLabel="Close"
       testId="terminal-link-menu"
-      onOpenChange={(next) => { if (!next) onClose(); }}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
       items={items}
     />
   );

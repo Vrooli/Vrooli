@@ -20,7 +20,7 @@ const phone = (over: Partial<Surface> = {}): Surface => ({
   capabilities: ["history"],
   screen_state: "off",
   lock_state: "locked",
-  device: { kind: "physical", strategy_id: "android-adb" } as Surface["device"],
+  device: { kind: "physical", strategy_id: "android-adb", transport_kind: "adb" } as Surface["device"],
   ...over,
 });
 const open = phone({ screen_state: "on", lock_state: "unlocked", capabilities: ["frame", "input"] });

@@ -23,7 +23,7 @@ let lastFailure;
 // MV3 classic workers import synchronously. Listeners register before Chrome
 // delivers the first event and share exactly one in-memory lease.
 importScripts(
-  'policy.js', 'contract.js', 'targets.js', 'native-input.js', 'capture.js', 'recorder.js',
+  'policy.js', 'contract.js', 'targets.js', 'native-input.js', 'capture.js', 'observations.js', 'recorder.js',
   'lease.js', 'commands.js', 'registered-host.js', 'return.js', 'workspace.js',
 );
 
@@ -181,9 +181,16 @@ chrome.storage.onChanged?.addListener((changes, area) => {
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.url || changeInfo.status === 'loading') stopOnTabChange(tabId);
   if (!active || tabId !== active.tabId) return;
+  if (changeInfo.url) active.currentURL = changeInfo.url;
+  if (active.observations?.size && changeInfo.url && credentialAddress(changeInfo.url)) {
+    stopObservationStreams(active, { type: 'denied', reason: 'private_content' });
+  }
   if (changeInfo.pinned) active.closeAfterRun = false;
   if (active.agentTab && changeInfo.groupId !== undefined && changeInfo.groupId !== active.groupId) return revoke();
-  if (!changeInfo.url && changeInfo.status !== 'loading') return;
+  if (!changeInfo.url && changeInfo.status !== 'loading') {
+    if (changeInfo.status === 'complete' && active.observations?.size) void recheckObservationPrivacy(active);
+    return;
+  }
   active.previewFrame = null;
   active.epoch++;
   active.controls = null;
@@ -200,9 +207,30 @@ chrome.tabs.onActivated.addListener(info => {
 });
 
 chrome.debugger?.onEvent?.addListener((target, method, params) => {
-  if (method !== 'Page.screencastFrame' || !active?.agentTab || target.tabId !== active.tabId ||
-      !active.debuggerReady || !leaseIsLive(active)) return;
-  chrome.debugger.sendCommand(target, 'Page.screencastFrameAck', { sessionId: params.sessionId }).catch(() => {});
+  if (method === 'Page.screencastFrame') {
+    // The discarded screencast keeps the compositor producing frames for a
+    // backgrounded shared tab. Chrome stops it unless every frame is acked, and
+    // that applies to the owner's own (non-agent) tab just as much as an agent
+    // tab; without the ack a static page stalls and every screenshot waits for
+    // the compositor to time out.
+    if (!active || target.tabId !== active.tabId || !active.debuggerReady || !leaseIsLive(active)) return;
+    active.screencastFrames = (active.screencastFrames || 0) + 1;
+    // The screencast is the live-preview source: keep the newest frame so the
+    // owner's view does not depend on a background-tab Page.captureScreenshot.
+    if (typeof params?.data === 'string' && params.data.length <= maxJPEGLength * 2) {
+      active.screencastImage = {
+        data: params.data,
+        width: params.metadata?.deviceWidth,
+        height: params.metadata?.deviceHeight,
+        at: Date.now(),
+      };
+      const waiters = active.screencastWaiters;
+      if (waiters && waiters.length) { active.screencastWaiters = []; for (const wake of waiters) wake(); }
+    }
+    chrome.debugger.sendCommand(target, 'Page.screencastFrameAck', { sessionId: params.sessionId }).catch(() => {});
+    return;
+  }
+  handleObservationEvent(target, method, params);
 });
 
 chrome.debugger?.onDetach?.addListener((target, reason) => {

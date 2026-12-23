@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"strconv"
 	"time"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 )
 
 // Video describes measured media, independent of requested viewport or DPR.
@@ -21,7 +23,7 @@ type Video struct {
 func ProbeVideo(ctx context.Context, path string) (Video, error) {
 	probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(probeCtx, "ffprobe", "-v", "error", "-threads", "1", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration,format_name", "-of", "json", path)
+	cmd := exec.CommandContext(probeCtx, hosttools.Binary("ffprobe"), "-v", "error", "-threads", "1", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration,format_name", "-of", "json", path)
 	cmd.WaitDelay = 2 * time.Second
 	data, err := cmd.Output()
 	if err != nil {

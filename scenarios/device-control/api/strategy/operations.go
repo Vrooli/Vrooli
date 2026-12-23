@@ -97,6 +97,7 @@ var operations = [...]NativeOperation{
 	{Kind: "webview-visible", Capability: CapWebViewAttach, Route: RouteWebView, Confirm: true, Visible: true, Assertion: true},
 	{Kind: "webview-click", Capability: CapWebViewAttach, Route: RouteWebView, Confirm: true, Visible: true, Risk: RiskExternal},
 	{Kind: "controller", Capability: CapControllerState, Route: RouteController},
+	{Kind: "controller-clear", Capability: CapControllerState, Route: RouteController},
 
 	{Kind: "home-set", Capability: CapAppLifecycle, Route: RouteLifecycle, Readback: "home-state", Risk: RiskIrreversible},
 	{Kind: "install", Capability: CapAppLifecycle, Route: RouteInstall, Readback: "package-state", Risk: RiskIrreversible},

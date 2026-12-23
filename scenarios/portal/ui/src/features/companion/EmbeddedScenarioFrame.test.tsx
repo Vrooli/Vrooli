@@ -18,7 +18,7 @@ it("renders a sandbox with no native privilege surface", () => {
   const frame = screen.getByTitle(scenarioTitle);
   expect(frame).toHaveAttribute("sandbox", "allow-forms allow-scripts allow-same-origin");
   expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
-  expect(frame).not.toHaveAttribute("allow");
+  expect(frame).toHaveAttribute("allow", "microphone");
 });
 
 

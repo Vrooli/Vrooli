@@ -26,6 +26,7 @@ function tv(id: string, identity?: string): Surface {
       name: "Room TV",
       kind: "physical",
       strategy_id: "android-tv-remote",
+      transport_kind: "tv-remote",
       status: "unavailable",
       health_reason: "pairing_required",
       identity_key: identity,
@@ -52,7 +53,12 @@ describe("TV connection identity", () => {
 
   it("uses a receiver claim on a composed TV and rejects ambiguous Cast claims", () => {
     const target = tv("android-tv:one", "tv-one");
-    const service = { id: "google-cast:sound", strategy_id: "google-cast", identity_key: "sound" };
+    const service = {
+      id: "google-cast:sound",
+      transport_kind: "cast",
+      identity_kind: "cast-id",
+      identity_key: "sound",
+    };
     const claim = { kind: "cast-id", value: "sound", strategy_id: "google-cast", evidence: "observed" };
     target.device!.claims = [claim];
     expect(discoveryTarget([target], service)).toBe(target);
@@ -67,10 +73,10 @@ describe("TV connection identity", () => {
     expect(requiresPairing({ ...target, availability: "ready" })).toBe(false);
     expect(requiresPairing({ ...target, kind: "desktop" })).toBe(false);
     if (!target.device) throw new Error("Missing fixture");
-    target.device.strategy_id = "google-cast";
+    target.device.transport_kind = "cast";
     expect(availability(target)).toBe(strings.inventory.offline);
     expect(requiresPairing(target)).toBe(false);
-    target.device.strategy_id = "android-tv-remote";
+    target.device.transport_kind = "tv-remote";
     target.device.health_reason = "connection_failed";
     expect(requiresPairing(target)).toBe(false);
   });
@@ -78,14 +84,14 @@ describe("TV connection identity", () => {
 
 describe("connection names", () => {
   it.each([
-    ["android-tv-remote", "mdns", "Android TV Remote"],
-    ["ios-simctl", "simctl", "iOS Simulator"],
-    ["google-cast", "cast", "Google Cast"],
-    ["another-route", "mdns", "mDNS"],
-    ["android-adb", "usb", "USB"],
-    ["host-desktop", "local", undefined],
-  ])("identifies %s over %s", (strategy_id, transport, label) => {
-    expect(connectionName({ strategy_id, transport })).toBe(label);
+    ["tv-remote", "mdns", "Android TV Remote"],
+    ["ios-simulator", "simctl", "iOS Simulator"],
+    ["cast", "cast", "Google Cast"],
+    ["other", "mdns", "mDNS"],
+    ["adb", "usb", "USB"],
+    ["desktop", "local", undefined],
+  ])("identifies %s over %s", (transport_kind, transport, label) => {
+    expect(connectionName({ transport_kind, transport })).toBe(label);
   });
 
   it.each([
@@ -124,6 +130,7 @@ describe("connection names", () => {
     const device = {
       ...target.device,
       strategy_id: "android-adb",
+      transport_kind: "adb",
       transport: "usb",
       os_version: "Android 15",
     };

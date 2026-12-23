@@ -18,6 +18,16 @@ const defaultInventoryTimeout = 10 * time.Second
 
 func (s *Service) Strategies(ctx context.Context) []strategy.Declaration { return s.registry.List(ctx) }
 
+// StrategyProfile returns one adapter's declared static topology, when present.
+// The strategy list exposes it so callers read platform, device classes,
+// discovery scopes and component requirements from one query.
+func (s *Service) StrategyProfile(id string) (strategy.Profile, bool) {
+	if s == nil || s.registry == nil {
+		return strategy.Profile{}, false
+	}
+	return s.registry.Profile(id)
+}
+
 // ExecutableSteps binds a declaration to its provider without another probe.
 func (s *Service) ExecutableSteps(d strategy.Declaration) []string {
 	provider, _ := s.registry.Get(d.StrategyID)
@@ -132,6 +142,19 @@ func unavailableCapabilities(capabilities []strategy.Capability, reason string) 
 		result[index] = capability
 	}
 	return result
+}
+
+// liveCaptureModes reads the adapter's optional live-workspace interfaces so a
+// transport profile declares only the live channels its bound adapter serves.
+func liveCaptureModes(adapter strategy.Strategy) []string {
+	modes := make([]string, 0, 2)
+	if _, ok := adapter.(strategy.WorkspaceLiveCapturer); ok {
+		modes = append(modes, "frame-stream")
+	}
+	if _, ok := adapter.(strategy.WorkspaceH264Capturer); ok {
+		modes = append(modes, "h264-stream")
+	}
+	return modes
 }
 
 func routeGapTransports(transports []strategy.DeviceTransport, reason string) []strategy.DeviceTransport {
@@ -317,7 +340,7 @@ func (s *Service) refreshInventory(ctx context.Context, scan inventoryScan) ([]D
 	// A phone that just rebooted can be invisible to a stale local adb server.
 	// Restart it (rate-limited) so the phone reappears over USB and can be
 	// unlocked, before this refresh enumerates.
-	if scan.scope == "all" || scan.includes("android-adb") {
+	if scan.scope == strategy.ScopeAll || scan.includes(s.registry, "android-adb") {
 		s.recoverStaleADBServer(inventoryCtx)
 	}
 	if err := s.selectCast(inventoryCtx, &scan); err != nil {
@@ -333,7 +356,7 @@ func (s *Service) refreshInventory(ctx context.Context, scan inventoryScan) ([]D
 	limit := make(chan struct{}, 8)
 	adapters := make(map[string]strategy.Strategy, len(s.transportStrategies))
 	for id, adapter := range s.transportStrategies {
-		if adapter != nil && scan.includes(adapter.ID()) && (scan.id == "" || scan.id == id) && scan.adbEndpoint == "" {
+		if adapter != nil && scan.includes(s.registry, adapter.ID()) && (scan.id == "" || scan.id == id) && scan.adbEndpoint == "" {
 			if _, exists := s.devices.Get(id); !exists {
 				continue
 			}
@@ -466,7 +489,12 @@ func (s *Service) refreshInventory(ctx context.Context, scan inventoryScan) ([]D
 							// process. HostNodeID is reserved for Bridge-attached
 							// peripherals; populating it here makes the lease fence ask
 							// Bridge to authorize a local TV that Bridge never registered.
-							record := devicedomain.Record{ID: discoveredDevice.ID, IdentityKey: identityKey, IdentityKind: discoveredDevice.IdentityKind, Claims: claimsForDevice(discoveredDevice), Name: firstNonEmpty(discoveredDevice.Name, discoveredDevice.Model, discoveredDevice.Serial), Kind: deviceKind(discoveredDevice), Serial: discoveredDevice.Serial, Endpoint: discoveredDevice.Endpoint, Model: discoveredDevice.Model, OSVersion: discoveredDevice.OSVersion, StrategyID: discoveredDevice.StrategyID, Status: discoveredDevice.Health, Health: discoveredDevice.Health, HealthReason: discoveredDevice.HealthReason, Transport: discoveredDevice.Transport, ObservedAt: discoveredDevice.ObservedAt, Capabilities: mapCaps(deviceDeclaration), Operations: append([]string(nil), deviceDeclaration.Operations...), Properties: append([]strategy.PropertyDescriptor(nil), deviceDeclaration.Properties...)}
+							topology, _ := candidates.Profile(discoveredDevice.StrategyID)
+							deviceClass := discoveredDevice.DeviceClass
+							if deviceClass == "" && len(topology.DeviceClasses) == 1 {
+								deviceClass = topology.DeviceClasses[0]
+							}
+							record := devicedomain.Record{ID: discoveredDevice.ID, IdentityKey: identityKey, IdentityKind: discoveredDevice.IdentityKind, Claims: claimsForDevice(discoveredDevice), Name: firstNonEmpty(discoveredDevice.Name, discoveredDevice.Model, discoveredDevice.Serial), Kind: deviceKind(discoveredDevice), DeviceClass: deviceClass, Serial: discoveredDevice.Serial, Endpoint: discoveredDevice.Endpoint, Model: discoveredDevice.Model, OSVersion: discoveredDevice.OSVersion, StrategyID: discoveredDevice.StrategyID, Status: discoveredDevice.Health, Health: discoveredDevice.Health, HealthReason: discoveredDevice.HealthReason, Transport: discoveredDevice.Transport, TransportKind: topology.TransportKind, ObservedAt: discoveredDevice.ObservedAt, Capabilities: mapCaps(deviceDeclaration), Operations: append([]string(nil), deviceDeclaration.Operations...), LiveCapture: liveCaptureModes(item), Properties: append([]strategy.PropertyDescriptor(nil), deviceDeclaration.Properties...)}
 							if scan.cast != nil {
 								record.Transports = discoveredDevice.Transports
 								return s.saveCast(inventoryCtx, scan.id, record)
@@ -493,11 +521,11 @@ func (s *Service) refreshInventory(ctx context.Context, scan inventoryScan) ([]D
 		// Missing from a scoped scan says nothing about other transports.
 		keep := make(map[string]bool, len(seen))
 		for _, item := range s.devices.List() {
-			keep[item.ID] = seen[item.ID] || !scan.includes(item.StrategyID) ||
+			keep[item.ID] = seen[item.ID] || !scan.includes(s.registry, item.StrategyID) ||
 				(scan.id != "" && item.ID != scan.id) || (scan.adbEndpoint != "" && firstNonEmpty(item.Endpoint, item.Serial) != scan.adbEndpoint) ||
-				(scan.scope != "all" && item.HostNodeID != "" && item.BridgeID == "")
+				(scan.scope != strategy.ScopeAll && item.HostNodeID != "" && item.BridgeID == "") || s.isRoutedGuestDevice(item.ID)
 			for _, profile := range item.Transports {
-				if !scan.includes(profile.StrategyID) {
+				if !scan.includes(s.registry, profile.StrategyID) {
 					keep[item.ID] = true
 				}
 			}
@@ -569,6 +597,8 @@ func (s *Service) refreshInventory(ctx context.Context, scan inventoryScan) ([]D
 				record.Capabilities = mapCaps(strategy.Declaration{Capabilities: profile.Capabilities})
 				record.Operations, record.Properties = profile.Operations, profile.Properties
 				record.OSVersion = firstNonEmpty(device.OSVersion, record.OSVersion)
+				record.DeviceClass = firstNonEmpty(record.DeviceClass, device.DeviceClass)
+				record.TransportKind = firstNonEmpty(record.TransportKind, profile.TransportKind)
 				if enrolled, ok := s.transportStates[id]; ok && enrolled.Endpoint != device.Endpoint {
 					enrolled.Endpoint, enrolled.Serial, enrolled.UpdatedAt = device.Endpoint, device.Serial, device.ObservedAt
 					if err := s.persistInventory(inventoryCtx, &enrolled); err == nil {
@@ -614,7 +644,13 @@ func claimsForDevice(device strategy.Device) []identity.IdentityClaim {
 // manufacture a new reachability or capability timestamp.
 func (s *Service) DescribeDevice(ctx context.Context, id string) (Device, error) {
 	id = strings.TrimSpace(id)
+	resolved, err := s.resolveDeviceID(id)
+	if err != nil {
+		return Device{}, err
+	}
+	id = resolved
 	if record, found := s.devices.Get(id); found {
+		s.touchRoutedGuest(id)
 		return deviceFromRecord(record), nil
 	}
 	return Device{}, fmt.Errorf("unknown device %q", id)

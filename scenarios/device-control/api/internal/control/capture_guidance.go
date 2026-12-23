@@ -15,7 +15,10 @@ import (
 // Order: confirm an already-observed ADB relation, onboard an ADB endpoint on
 // the device's own host, then fall back to diagnosis.
 func (s *Service) captureGapNextActions(ctx context.Context, device Device, kind string) []string {
-	if kind != "screenshot" && kind != "recording" && kind != "logs" {
+	// Guidance only applies to a modality a transport can actually capture; a
+	// declared gap (console, network) has its own honest acquisition instead.
+	observation, ok := strategy.Observation(kind)
+	if !ok || !observation.Direct {
 		return nil
 	}
 	var actions []string
@@ -30,28 +33,31 @@ func (s *Service) captureGapNextActions(ctx context.Context, device Device, kind
 		default:
 			continue
 		}
-		if record, ok := s.devices.Get(other); ok && record.StrategyID == "android-adb" && candidate.Disposition == "unconfirmed" {
+		if record, ok := s.devices.Get(other); ok && recordHasTransportKind(record, strategy.TransportKindADB) && candidate.Disposition == "unconfirmed" {
 			actions = append(actions, fmt.Sprintf("device-control device relation-confirm %s  (same physical device as %s over ADB; then retry)", candidate.ID, other))
 			actions = appendUnique(actions, adbOwnerAction(record.Transport, record.Health, record.HealthReason, device.Name, other))
 		}
 	}
 	for _, profile := range device.Transports {
-		if profile.StrategyID == "android-adb" {
+		if recordProfileTransportKind(profile) == strategy.TransportKindADB {
 			actions = appendUnique(actions, adbOwnerAction(profile.Name, profile.Health, profile.HealthReason, device.Name, device.ID))
 		}
 	}
 	if len(actions) > 0 {
 		return actions
 	}
-	if host := deviceHost(device); host != "" && device.StrategyID != "android-adb" && !hasADBTransport(device) {
+	if host := deviceHost(device); host != "" && device.TransportKind != strategy.TransportKindADB && !hasADBTransport(device) {
 		actions = append(actions, fmt.Sprintf("device-control device onboard-network --endpoint %s:5555 --attach-to %s  (needs Developer options > Network debugging on the device)", host, device.ID))
 	}
 	return append(actions, fmt.Sprintf("device-control device describe %s  (lists each transport and why it cannot capture)", device.ID))
 }
 
 func hasADBTransport(device Device) bool {
+	if device.TransportKind == strategy.TransportKindADB {
+		return true
+	}
 	for _, profile := range device.Transports {
-		if profile.StrategyID == "android-adb" {
+		if recordProfileTransportKind(profile) == strategy.TransportKindADB {
 			return true
 		}
 	}
@@ -116,17 +122,16 @@ func appendUnique(items []string, item string) []string {
 	return append(items, item)
 }
 
-// captureFailureNextActions turns the typed reason of a failed capture into the
-// command that fixes it. unlockHint is the owner's setup command for a locked
-// screen (see Service.unlockSetupAction). A sleeping screen needs the wake the
-// one-call verbs already do.
+// captureFailureNextActions turns the typed failure code of a failed capture
+// into the command that fixes it. unlockHint is the owner's setup command for a
+// locked screen (see Service.unlockSetupAction). A sleeping screen needs the
+// wake the one-call verbs already do. No message text is parsed.
 func captureFailureNextActions(device Device, chapters []Chapter, unlockHint string) []string {
 	for _, chapter := range chapters {
-		message := strings.ToLower(chapter.Message)
-		switch {
-		case strings.Contains(message, "lock state is \"locked\""), strings.Contains(message, "lock=\"locked\""):
+		switch chapter.FailureCode {
+		case strategy.FailureDeviceLocked:
 			return []string{unlockHint}
-		case strings.Contains(message, "screen state is \"off\""), chapter.FailureClass == "app-state":
+		case strategy.FailureScreenOff:
 			return []string{fmt.Sprintf("device-control device screenshot %s  (wakes the screen first)", device.ID)}
 		}
 	}

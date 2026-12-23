@@ -43,6 +43,7 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make verification-worker-qualify Exercise a temporary isolated checkout worker\n"
 	@printf "  make verification-review        Review exact trusted artifacts against official feeds\n"
 	@printf "  make retain-runtime             Stage and verify serving runtime bytes (VARIANT=...)\n"
+	@printf "  make host-tools-assets         Stage declared host tools (PLATFORM=..., DEVICE_CONTROL_HOST_TOOLS_SRC=...)\n"
 	@printf "  make companion-build            Build the native Device Control companion artifact\n"
 	@printf "  make companion-portability      Cross-compile Linux, Windows and macOS entry points\n"
 	@printf "  make run                        Alias for make start\n"
@@ -141,8 +142,16 @@ verification-worker-qualify: ## Exercise a dedicated worker with disposable cred
 retain-runtime: ## Capture and verify one explicit serving variant without selecting a release
 	@node bundle/retain-runtime.mjs "$(VARIANT)" "$(RUNTIME_SOURCE)"
 
-.PHONY: desktop-assets desktop-verify
+.PHONY: desktop-assets desktop-verify host-tools-assets host-tools-verify host-tools-freeze host-tools-release
 desktop-assets: ## Build the private desktop driver using provisioned browser files
 	@node bundle/stage-desktop-driver.mjs
+host-tools-assets: ## Stage the declared host tools for PLATFORM (default host) from DEVICE_CONTROL_HOST_TOOLS_SRC
+	@node bundle/stage-host-tools.mjs stage $(if $(PLATFORM),--platform=$(PLATFORM),)
+host-tools-release: ## Stage host tools for a release, refusing any byte the reviewed pin has not seen
+	@node bundle/stage-host-tools.mjs stage --require-pin $(if $(PLATFORM),--platform=$(PLATFORM),)
+host-tools-freeze: ## Pin a reviewed staging (DEVICE_CONTROL_HOST_TOOLS_SRC, PLATFORM) into bundle/host-tools.lock.json
+	@node bundle/stage-host-tools.mjs freeze $(if $(PLATFORM),--platform=$(PLATFORM),)
+host-tools-verify: ## Recheck a staged host-tools tree (OUT=..., PLATFORM=...) against its release manifest
+	@node bundle/stage-host-tools.mjs verify $(if $(PLATFORM),--platform=$(PLATFORM),) $(OUT)
 desktop-verify: ## Recheck both packaged trees without consulting the local browser cache
 	@cd ../.. && go run ./scenarios/device-control/verification/assets/stage --desktop --verify-only --out scenarios/device-control/resources/managed-browser

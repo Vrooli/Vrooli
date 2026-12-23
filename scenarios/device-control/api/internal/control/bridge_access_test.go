@@ -73,13 +73,28 @@ func TestActuateDeviceAcceptsBridgeConfirmedLease(t *testing.T) {
 	ctx := t.Context()
 	require.NotEmpty(t, svc.Devices(ctx), "the node discovers its own device")
 	leases := &stubLeases{}
-	require.NoError(t, leases.Hold(ctx, localUSB, "bridge-token", "control-plane", time.Minute))
+	require.NoError(t, leases.Hold(ctx, svc.deviceReachID(localUSB), "bridge-token", "control-plane", time.Minute))
 	svc.SetBridgeDeviceLeases(leases)
 
 	// The token is not a local lease; only Bridge confirms it is held.
 	_, err := svc.ActuateDevice(ctx, localUSB, "control-plane", "bridge-token", DirectActuation{Key: "HOME"})
 	require.NoError(t, err)
 	require.Len(t, phone.Calls(), 1, "the input reached the device under the node's own session")
+}
+
+// A dispatched node resolves the cross-node serial its control plane sent
+// before checking the Bridge reach record and acting locally.
+func TestActuateDeviceAcceptsBridgeConfirmedLeaseByCrossNodeSerial(t *testing.T) {
+	svc, _, phone := pairedPhone(t)
+	ctx := t.Context()
+	require.NotEmpty(t, svc.Devices(ctx))
+	leases := &stubLeases{}
+	require.NoError(t, leases.Hold(ctx, svc.deviceReachID(localUSB), "bridge-token", "control-plane", time.Minute))
+	svc.SetBridgeDeviceLeases(leases)
+
+	_, err := svc.ActuateDevice(ctx, "SERIAL1234", "control-plane", "bridge-token", DirectActuation{Key: "HOME"})
+	require.NoError(t, err)
+	require.Len(t, phone.Calls(), 1)
 }
 
 // A token Bridge does not confirm is still refused, so the node never acts on an

@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { getCodingBackup, removeCodingBackup, type CodingBackupStatus } from "../../api/monetization";
+import { getCodingBackup, removeCodingBackup, type CodingBackupStatus, type CodingLimit } from "../../api/monetization";
 import {
   continueSession, formatCredits, formatMoney, getContinuationOffer, resetTime, startFunding,
   type ContinuationOffer, type ContinuationRoute,
@@ -62,6 +62,11 @@ function routeIcon(route: ContinuationRoute) {
 // Component
 // ---------------------------------------------------------------------------
 
+function shortfallProvider(limit?: CodingLimit) {
+  if (limit?.kind !== "provider_credit_shortfall") return null;
+  return limit.provider === "openrouter" ? "OpenRouter" : limit.provider || "API provider";
+}
+
 export function PlanLimitContinuation({ sessionId, onRestarted }: { sessionId: string; onRestarted?: (id: string) => void }) {
   const [status, setStatus] = useState<CodingBackupStatus | null>(null);
   // Coming back from sign-in reopens the sheet the user left from.
@@ -90,18 +95,23 @@ export function PlanLimitContinuation({ sessionId, onRestarted }: { sessionId: s
   }, [loadStatus]);
 
   if (!status) return null;
-  const limited = status.decision !== "subscription";
+  const provider = !status.revocation_pending && shortfallProvider(status.limit);
+  const limited = provider || status.decision !== "subscription";
   if (!status.revocation_pending && !status.on_credits && !limited && !open) return null;
   const label = status.revocation_pending ? "Key revocation pending" : status.on_credits ? "On Vrooli credits" : "Plan limit · continue";
   return <>
-    <button type="button" data-testid="coding-backup-status" className="inline-flex min-h-7 items-center gap-1.5 rounded px-2 text-xs font-medium text-wc-warning hover:bg-wc-surface-input/50" onClick={() => { setOpen(true); }}>
+    {provider ? <button type="button" data-testid="coding-backup-status" aria-haspopup="dialog" className="pl-shortfall" onClick={() => { setOpen(true); }}>
+      <Icon name="alert" />
+      <span role="status">{provider} · Insufficient credits for this request</span>
+      <strong>View options <Icon name="chevronRight" /></strong>
+    </button> : <button type="button" data-testid="coding-backup-status" className="inline-flex min-h-7 items-center gap-1.5 rounded px-2 text-xs font-medium text-wc-warning hover:bg-wc-surface-input/50" onClick={() => { setOpen(true); }}>
       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />{label}
-    </button>
-    {open && <ContinuationSheet sessionId={sessionId} onClose={() => { setOpen(false); void loadStatus().then(setStatus).catch(() => {}); }} onRestarted={(id) => { setOpen(false); onRestarted?.(id); }} />}
+    </button>}
+    {open && <ContinuationSheet provider={provider || null} sessionId={sessionId} onClose={() => { setOpen(false); void loadStatus().then(setStatus).catch(() => {}); }} onRestarted={(id) => { setOpen(false); onRestarted?.(id); }} />}
   </>;
 }
 
-function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: string; onClose: () => void; onRestarted: (id: string) => void }) {
+function ContinuationSheet({ sessionId, onClose, onRestarted, provider }: { provider: string | null; sessionId: string; onClose: () => void; onRestarted: (id: string) => void }) {
   const intent = useRef(readIntent(sessionId));
   const [offer, setOffer] = useState<ContinuationOffer | null>(null);
   const [loadError, setLoadError] = useState<Failure | null>(null);
@@ -212,8 +222,9 @@ function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: str
       .finally(() => { setBusy(false); });
   }, [load, offer]);
 
-  const title = !offer ? "Plan limit" : offer.state === "on_credits" ? "Continuing on Vrooli credits"
-    : offer.state === "revocation_pending" ? "Turning off credit backup" : offer.state === "clear" ? `${offer.harness_name} is available` : `${offer.harness_name} plan limit reached`;
+  const shortfall = offer ? shortfallProvider(offer.limit) : provider;
+  const title = !offer ? (shortfall ? "Insufficient credits" : "Plan limit") : offer.state === "on_credits" ? "Continuing on Vrooli credits"
+    : offer.state === "revocation_pending" ? "Turning off credit backup" : offer.state === "clear" ? `${offer.harness_name} is available` : shortfall ? `${shortfall} credit shortfall` : `${offer.harness_name} plan limit reached`;
 
   let body: ReactNode;
   let footer: ReactNode;
@@ -250,11 +261,12 @@ function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: str
     const route = offer.routes.find((r) => r.id === selected) ?? offer.routes.find((r) => r.id === offer.primary) ?? { id: "wait", kind: "wait", harness: offer.harness, harness_name: offer.harness_name, verified: true, charges: "none" } satisfies ContinuationRoute;
     const extras = otherRoutes(offer, route.id);
     const view = describeRoute({ offer, route, mode, cap, setCap, automatic, setAutomatic, currency, setCurrency, model, amount, setAmount, amountDraft, setAmountDraft });
-    const reset = resetTime(offer.limit.resets_at);
+    const reset = !shortfall && resetTime(offer.limit.resets_at);
+    const directBilling = offer.limit.provider === "openrouter" && offer.limit.billing_url === "https://openrouter.ai/settings/credits";
     const creditsDown = credits?.state === "unavailable";
     const links: LinkSpec[] = [];
     const signedOut = isCreditRoute(route) && route.funding === "signed_out";
-    if (route.kind !== "wait") links.push({ label: "Wait for reset", onClick: onClose });
+    if (route.kind !== "wait") links.push({ label: shortfall ? "Retry later" : "Wait for reset", onClick: onClose });
     if (signedOut && approving) links.splice(0, links.length, { label: "Open the approval again", onClick: () => { window.open(approving.url, "_blank", "noopener"); } }, { label: "Cancel", onClick: connect.cancel });
     else if (signedOut) links.push({ label: "I have an account · Sign in", onClick: () => { connect.start({ purpose: "sign_in" }); } });
     if (isCreditRoute(route) && route.funding === "low" && credits && !awaitingFunding) {
@@ -288,7 +300,11 @@ function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: str
     }
 
     body = <div className="pl">
-      <p className="pl-lede">{route.kind === "wait" ? "Your work is safe. Nothing changes until you choose." : "Your work is safe. Continue in a fresh session with a summary of this conversation — the original stays available."}</p>
+      {shortfall ? <div>
+        <p className="pl-lede">{shortfall} declined this request because it would exceed the available credits. If other requests are running, retry in this session once they finish.</p>
+        {directBilling && <a className="pl-link pl-billing" href={offer.limit.billing_url} target="_blank" rel="noopener noreferrer">Manage OpenRouter credits ↗</a>}
+        {directBilling && <p className="pl-desc">OpenRouter bills your API key separately from Vrooli.</p>}
+      </div> : <p className="pl-lede">{route.kind === "wait" ? "Your work is safe. Nothing changes until you choose." : "Your work is safe. Continue in a fresh session with a summary of this conversation — the original stays available."}</p>}
       {reset && <p className="pl-meta"><Icon name="clock" /><span>Resets {reset.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span><span className="pl-sep">·</span><span>{relativeTime(reset)}</span></p>}
       <Visual kind={view.illustration} harness={offer.harness} destination={route.harness} fill={view.fill} caption={view.caption} tone={view.tone} />
       {offer.funding?.state === "held" && <p className="pl-status" role="status"><Icon name="shield" /><span>Your payment went through. Vrooli holds new credits on young accounts for a short safety period, so they can't be spent yet. This session is safe — continue another way or come back once the hold ends.</span></p>}
@@ -387,7 +403,7 @@ function describeRoute(input: RouteViewInput): RouteView {
         card: <section className="pl-card" aria-label="Add credits">
           <h3>Add credits &amp; continue{where}</h3>
           <p className="pl-desc">{credits.balance.known ? `Your balance is ${formatCredits(balance)} ${credits.credit_label}, which is low for a coding session.` : "Add credits to keep going."} Pay once and {destination} continues automatically.</p>
-          {m && <AmountComposer input={input} model={m} estimate={estimate} after={balance + estimate} label={credits.credit_label} currencies={currencies} />}
+          {m && <AmountComposer input={input} model={m} estimate={estimate} after={credits.balance.known ? balance + estimate : undefined} label={credits.credit_label} currencies={currencies} />}
         </section>,
         fine: "Secure checkout opens in a new tab · credits apply automatically and the new session starts on its own.", action: "Pay & continue",
       };
@@ -433,6 +449,12 @@ function describeRoute(input: RouteViewInput): RouteView {
       card: <section className="pl-card" aria-label={routeTitle(route)}><h3>{routeTitle(route)}</h3><p className="pl-desc">{route.kind === "own_key" ? `${harness} will use the ${owner} key configured on this machine. ${owner} bills that key directly.` : `${harness} will use your ${owner} plan and its limits.`} We couldn't confirm it's set up, so if it isn't, the new session will say so.</p>
         <div className="pl-facts"><Fact label="Route" value={owner} /><Fact label="Model" value={route.model_label ?? route.model ?? ""} /></div></section>,
       fine: "New session with a summary · original conversation stays available.", action: `Use ${owner}`,
+    };
+  }
+  if (shortfallProvider(offer.limit)) {
+    return {
+      illustration: "wait", caption: "Your conversation stays available",
+      card: null, fine: "Retry manually when credits are available.", action: "Keep this session open",
     };
   }
   return {

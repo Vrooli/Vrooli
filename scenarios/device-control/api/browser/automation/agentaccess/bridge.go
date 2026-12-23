@@ -109,7 +109,7 @@ func (WebSocketSelectedTabBridge) Attach(_ context.Context, req PairRequest, con
 		}
 	}
 	_ = conn.SetReadDeadline(time.Time{})
-	tab := &webSocketTab{semanticControls: lease.Semantics == 1, conn: conn, pending: make(map[string]chan bridgeMessage), done: make(chan struct{})}
+	tab := &webSocketTab{semanticControls: lease.Semantics == 1, conn: conn, pending: make(map[string]chan bridgeMessage), streams: make(map[string]*tabObservationStream), done: make(chan struct{})}
 	go tab.readLoop()
 	return tab, nil
 }
@@ -128,6 +128,9 @@ type bridgeMessage struct {
 	SelectedTab TabObservation  `json:"selected_tab,omitempty"`
 	URL         string          `json:"url,omitempty"`
 	ObservedAt  time.Time       `json:"observed_at,omitempty"`
+	Modality    string          `json:"modality,omitempty"`
+	Kind        string          `json:"kind,omitempty"`
+	Data        json.RawMessage `json:"data,omitempty"`
 	Extensions  []struct {
 		ID                 string                                        `json:"id"`
 		Name               string                                        `json:"name"`
@@ -147,6 +150,7 @@ type webSocketTab struct {
 	writeMu          sync.Mutex
 	mu               sync.Mutex
 	pending          map[string]chan bridgeMessage
+	streams          map[string]*tabObservationStream
 	done             chan struct{}
 	once             sync.Once
 	revoked          atomic.Bool
@@ -179,12 +183,15 @@ func (t *webSocketTab) readLoop() {
 		if msg.RequestID != "" {
 			t.mu.Lock()
 			ch := t.pending[msg.RequestID]
+			stream := t.streams[msg.RequestID]
 			t.mu.Unlock()
 			if ch != nil {
 				select {
 				case ch <- msg:
 				default:
 				}
+			} else if stream != nil {
+				stream.deliver(msg)
 			}
 		}
 	}

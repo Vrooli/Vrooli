@@ -3,6 +3,7 @@ package control
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/png"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 func shortSocketDir(t *testing.T) string {
@@ -124,12 +127,171 @@ func (desktopCLIObserver) Applications(_ context.Context, r *connectrpc.Request[
 	return connectrpc.NewResponse(&desktopv1.ApplicationsResponse{Revision: "catalog", Applications: []*desktopv1.Application{{ApplicationId: "app", Name: "Editor", ProcessId: 42}}}), nil
 }
 
+func (desktopCLIObserver) AppData(_ context.Context, r *connectrpc.Request[desktopv1.OwnerAppDataRequest]) (*connectrpc.Response[desktopv1.AppDataResponse], error) {
+	if r.Msg.Session.GetSessionId() != "lease" || r.Msg.ApplicationId != "app" || r.Msg.ApplicationRevision != "catalog" || r.Msg.Path != "databases" || r.Msg.Limit != 10 {
+		return nil, fmt.Errorf("wrong app-data request")
+	}
+	return connectrpc.NewResponse(&desktopv1.AppDataResponse{Entries: []*desktopv1.AppDataEntry{{Name: "app.db", Path: "/home/owner/.config/app/databases/app.db", SizeBytes: 64, Sqlite: true}}}), nil
+}
+
+func (desktopCLIObserver) AppDataRead(_ context.Context, r *connectrpc.Request[desktopv1.OwnerAppDataReadRequest]) (*connectrpc.Response[desktopv1.AppDataReadResponse], error) {
+	if r.Msg.Session.GetSessionId() != "lease" || r.Msg.ApplicationId != "app" || r.Msg.ApplicationRevision != "catalog" || r.Msg.Path != "databases/app.db" || r.Msg.MaxBytes != 32 {
+		return nil, fmt.Errorf("wrong app-data-read request")
+	}
+	return connectrpc.NewResponse(&desktopv1.AppDataReadResponse{Data: []byte("hello"), Path: "/home/owner/.config/app/databases/app.db", SizeBytes: 5}), nil
+}
+
+func (desktopCLIObserver) AppDataQuery(_ context.Context, r *connectrpc.Request[desktopv1.OwnerAppDataQueryRequest]) (*connectrpc.Response[desktopv1.AppDataQueryResponse], error) {
+	if r.Msg.Session.GetSessionId() != "lease" || r.Msg.ApplicationId != "app" || r.Msg.ApplicationRevision != "catalog" || r.Msg.Path != "databases/app.db" || r.Msg.Query != "SELECT name FROM items" || r.Msg.MaxRows != 5 || r.Msg.MaxBytes != 1024 {
+		return nil, fmt.Errorf("wrong app-data-query request")
+	}
+	return connectrpc.NewResponse(&desktopv1.AppDataQueryResponse{Path: "/home/owner/.config/app/databases/app.db", Columns: []string{"name"}, Rows: []*desktopv1.AppDataQueryRow{{Values: []*structpb.Value{structpb.NewStringValue("alpha")}}}}), nil
+}
+
+func desktopCLIWriteResponse() *desktopv1.AppDataWriteResponse {
+	return &desktopv1.AppDataWriteResponse{
+		Path: "/home/owner/.config/app/databases/app.db", BackupPath: "/home/owner/.config/app/databases/app.db.dc-backup-test",
+		RowsAffected: 1, BytesWritten: 4096, SnapshotBytes: 4096, Verified: true,
+		Receipt: &desktopv1.Receipt{CommandId: "cmd", Digest: "digest", Outcome: "applied"},
+	}
+}
+
+func validDesktopCLIWrite(r *desktopv1.OwnerAppDataWriteRequest) bool {
+	return r.Session.GetSessionId() == "lease" && r.ApplicationId == "app" && r.ApplicationRevision == "catalog" && r.Path == "databases/app.db" && r.Confirmed && r.Statement == "UPDATE items SET name = 'written' WHERE id = 1" && r.ExpectedChanges != nil && *r.ExpectedChanges == 1
+}
+
+func sendDesktopCLIWriteStream(stream *connectrpc.ServerStream[desktopv1.AppDataWriteEvent]) error {
+	if err := stream.Send(&desktopv1.AppDataWriteEvent{Payload: &desktopv1.AppDataWriteEvent_Progress{Progress: &desktopv1.AppDataWriteProgress{Stage: "starting"}}}); err != nil {
+		return err
+	}
+	if err := stream.Send(&desktopv1.AppDataWriteEvent{Payload: &desktopv1.AppDataWriteEvent_Progress{Progress: &desktopv1.AppDataWriteProgress{Stage: "snapshot", BytesDone: 4, BytesTotal: 8, ChunksDone: 1}}}); err != nil {
+		return err
+	}
+	return stream.Send(&desktopv1.AppDataWriteEvent{Payload: &desktopv1.AppDataWriteEvent_Result{Result: desktopCLIWriteResponse()}})
+}
+
+func (desktopCLIObserver) AppDataWrite(_ context.Context, r *connectrpc.Request[desktopv1.OwnerAppDataWriteRequest]) (*connectrpc.Response[desktopv1.AppDataWriteResponse], error) {
+	if !validDesktopCLIWrite(r.Msg) {
+		return nil, fmt.Errorf("wrong app-data-write request")
+	}
+	return connectrpc.NewResponse(desktopCLIWriteResponse()), nil
+}
+
+func (desktopCLIObserver) AppDataWriteStream(_ context.Context, r *connectrpc.Request[desktopv1.OwnerAppDataWriteRequest], stream *connectrpc.ServerStream[desktopv1.AppDataWriteEvent]) error {
+	if !validDesktopCLIWrite(r.Msg) {
+		return connectrpc.NewError(connectrpc.CodeInvalidArgument, fmt.Errorf("wrong app-data-write request"))
+	}
+	return sendDesktopCLIWriteStream(stream)
+}
+
+func (desktopCLIObserver) AppDataExport(_ context.Context, r *connectrpc.Request[desktopv1.OwnerAppDataExportRequest]) (*connectrpc.Response[desktopv1.AppDataExportResponse], error) {
+	if r.Msg.Session.GetSessionId() != "lease" || r.Msg.ApplicationId != "app" || r.Msg.ApplicationRevision != "catalog" || r.Msg.Path != "files/large.bin" || r.Msg.Offset != 34359738368 || r.Msg.MaxBytes != 2048 {
+		return nil, fmt.Errorf("wrong app-data-export request")
+	}
+	return connectrpc.NewResponse(&desktopv1.AppDataExportResponse{
+		Path: "/home/owner/.config/app/files/large.bin", Offset: 34359738368, NextOffset: 34359740416, SizeBytes: 34359740416,
+		Data: []byte("tail"), Eof: true, Sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+	}), nil
+}
+
 func (desktopCLIObserver) Resolve(_ context.Context, r *connectrpc.Request[desktopv1.OwnerResolveRequest]) (*connectrpc.Response[desktopv1.ResolveResponse], error) {
 	selector := r.Msg.Selector
 	if r.Msg.Session.GetSessionId() != "lease" || selector.GetObservationRevision() != "observed" || selector.GetWindowId() != "window" || selector.GetName() != "Entry" || !selector.GetEditableOnly() {
 		return nil, fmt.Errorf("changed selector")
 	}
 	return connectrpc.NewResponse(&desktopv1.ResolveResponse{Disposition: desktopv1.ResolveResponse_DISPOSITION_AMBIGUOUS, ObservationRevision: "observed", ElementIds: []string{"first", "second"}}), nil
+}
+
+func TestDesktopCLIStreamsAppDataWriteProgressAndPreservesAuthority(t *testing.T) {
+	for _, account := range []bool{false, true} {
+		t.Run(fmt.Sprint(account), func(t *testing.T) {
+			dir := shortSocketDir(t)
+			socket := filepath.Join(dir, "owner.sock")
+			listener, err := net.Listen("unix", socket)
+			require.NoError(t, err)
+			path, handler := desktopv1connect.NewDesktopOwnerServiceHandler(desktopCLIObserver{})
+			if account {
+				path, handler = desktopv1connect.NewDesktopAccountServiceHandler(desktopCLIAccount{})
+			}
+			server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				require.Equal(t, path+"AppDataWriteStream", r.URL.Path)
+				if account {
+					require.Equal(t, "Bearer fixture-token", r.Header.Get("Authorization"))
+				} else {
+					require.Empty(t, r.Header.Get("Authorization"))
+				}
+				handler.ServeHTTP(w, r)
+			})}
+			done := make(chan error, 1)
+			go func() { done <- server.Serve(listener) }()
+			t.Cleanup(func() { server.Close(); <-done })
+			request := filepath.Join(dir, "request.json")
+			require.NoError(t, os.WriteFile(request, []byte(`{"session":{"session_id":"lease"},"application_id":"app","application_revision":"catalog","path":"databases/app.db","statement":"UPDATE items SET name = 'written' WHERE id = 1","expected_changes":1,"confirmed":true}`), 0o600))
+			token := ""
+			if account {
+				token = filepath.Join(dir, "token")
+				require.NoError(t, os.WriteFile(token, []byte("fixture-token"), 0o600))
+			}
+			var out bytes.Buffer
+			require.NoError(t, desktopStreamAppDataWrite(context.Background(), socket, request, token, &out))
+			lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+			require.Len(t, lines, 3)
+			var events []map[string]any
+			for _, line := range lines {
+				var event map[string]any
+				require.NoError(t, json.Unmarshal([]byte(line), &event))
+				events = append(events, event)
+			}
+			require.Equal(t, "progress", events[0]["event"])
+			require.Equal(t, "starting", events[0]["stage"])
+			require.Equal(t, "progress", events[1]["event"])
+			require.Equal(t, "snapshot", events[1]["stage"])
+			require.Equal(t, float64(4), events[1]["bytes_done"])
+			require.Equal(t, float64(1), events[1]["chunks_done"])
+			require.Equal(t, "result", events[2]["event"])
+			response := events[2]["response"].(map[string]any)
+			require.Equal(t, "1", response["rows_affected"])
+			require.Equal(t, true, response["verified"])
+			require.Equal(t, "applied", response["receipt"].(map[string]any)["outcome"])
+		})
+	}
+}
+
+type desktopCLIStreamErrorObserver struct {
+	desktopv1connect.UnimplementedDesktopOwnerServiceHandler
+}
+
+func (desktopCLIStreamErrorObserver) AppDataWriteStream(_ context.Context, _ *connectrpc.Request[desktopv1.OwnerAppDataWriteRequest], stream *connectrpc.ServerStream[desktopv1.AppDataWriteEvent]) error {
+	if err := stream.Send(&desktopv1.AppDataWriteEvent{Payload: &desktopv1.AppDataWriteEvent_Progress{Progress: &desktopv1.AppDataWriteProgress{Stage: "snapshot", BytesDone: 1, BytesTotal: 2, ChunksDone: 1}}}); err != nil {
+		return err
+	}
+	return connectrpc.NewError(connectrpc.CodeFailedPrecondition, fmt.Errorf("desktop app-data write was not verified; backup path /tmp/backup; inspect before retrying"))
+}
+
+func TestDesktopCLIStreamsTerminalWriteErrorAfterProgress(t *testing.T) {
+	dir := shortSocketDir(t)
+	socket := filepath.Join(dir, "owner.sock")
+	listener, err := net.Listen("unix", socket)
+	require.NoError(t, err)
+	_, handler := desktopv1connect.NewDesktopOwnerServiceHandler(desktopCLIStreamErrorObserver{})
+	server := &http.Server{Handler: handler}
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(listener) }()
+	t.Cleanup(func() { server.Close(); <-done })
+	request := filepath.Join(dir, "request.json")
+	require.NoError(t, os.WriteFile(request, []byte(`{"session":{"session_id":"lease"},"application_id":"app","application_revision":"catalog","path":"databases/app.db","statement":"DELETE FROM items","confirmed":true}`), 0o600))
+	var out bytes.Buffer
+	err = desktopStreamAppDataWrite(context.Background(), socket, request, "", &out)
+	require.Equal(t, connectrpc.CodeFailedPrecondition, connectrpc.CodeOf(err))
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	require.Len(t, lines, 2)
+	var progress, failure map[string]any
+	require.NoError(t, json.Unmarshal([]byte(lines[0]), &progress))
+	require.NoError(t, json.Unmarshal([]byte(lines[1]), &failure))
+	require.Equal(t, "progress", progress["event"])
+	require.Equal(t, "error", failure["event"])
+	require.Equal(t, "failed_precondition", failure["code"])
+	require.Contains(t, failure["message"], "not verified")
 }
 
 func TestDesktopCLIDiscoveryAndResolutionPreserveReferencesAndAmbiguity(t *testing.T) {
@@ -147,6 +309,34 @@ func TestDesktopCLIDiscoveryAndResolutionPreserveReferencesAndAmbiguity(t *testi
 	catalog, err := desktopCall(context.Background(), socket, "applications", request, "")
 	require.NoError(t, err)
 	require.Equal(t, "app", catalog.(*desktopv1.ApplicationsResponse).Applications[0].ApplicationId)
+	require.NoError(t, os.WriteFile(request, []byte(`{"session":{"session_id":"lease"},"application_id":"app","application_revision":"catalog","path":"databases","limit":10}`), 0o600))
+	appData, err := desktopCall(context.Background(), socket, "app-data", request, "")
+	require.NoError(t, err)
+	require.True(t, appData.(*desktopv1.AppDataResponse).Entries[0].Sqlite)
+	require.NoError(t, os.WriteFile(request, []byte(`{"session":{"session_id":"lease"},"application_id":"app","application_revision":"catalog","path":"databases/app.db","max_bytes":32}`), 0o600))
+	read, err := desktopCall(context.Background(), socket, "app-data-read", request, "")
+	require.NoError(t, err)
+	require.Equal(t, []byte("hello"), read.(*desktopv1.AppDataReadResponse).Data)
+	require.NoError(t, os.WriteFile(request, []byte(`{"session":{"session_id":"lease"},"application_id":"app","application_revision":"catalog","path":"databases/app.db","query":"SELECT name FROM items","max_rows":5,"max_bytes":1024}`), 0o600))
+	query, err := desktopCall(context.Background(), socket, "app-data-query", request, "")
+	require.NoError(t, err)
+	require.Equal(t, "alpha", query.(*desktopv1.AppDataQueryResponse).Rows[0].Values[0].GetStringValue())
+	require.NoError(t, os.WriteFile(request, []byte(`{"session":{"session_id":"lease"},"application_id":"app","application_revision":"catalog","path":"databases/app.db","statement":"UPDATE items SET name = 'written' WHERE id = 1","expected_changes":1,"confirmed":true}`), 0o600))
+	write, err := desktopCall(context.Background(), socket, "app-data-write", request, "")
+	require.NoError(t, err)
+	writeReply := write.(*desktopv1.AppDataWriteResponse)
+	require.True(t, writeReply.Verified)
+	require.Equal(t, int64(1), writeReply.RowsAffected)
+	require.Contains(t, writeReply.BackupPath, ".dc-backup-")
+	require.Equal(t, "applied", writeReply.Receipt.Outcome)
+	require.NoError(t, os.WriteFile(request, []byte(`{"session":{"session_id":"lease"},"application_id":"app","application_revision":"catalog","path":"files/large.bin","offset":34359738368,"max_bytes":2048}`), 0o600))
+	exported, err := desktopCall(context.Background(), socket, "app-data-export", request, "")
+	require.NoError(t, err)
+	exportReply := exported.(*desktopv1.AppDataExportResponse)
+	require.Equal(t, uint64(34359738368), exportReply.Offset)
+	require.Equal(t, []byte("tail"), exportReply.Data)
+	require.True(t, exportReply.Eof)
+	require.Len(t, exportReply.Sha256, 64)
 	require.NoError(t, os.WriteFile(request, []byte(`{"session":{"session_id":"lease"},"selector":{"observation_revision":"observed","window_id":"window","name":"Entry","editable_only":true}}`), 0o600))
 	result, err := desktopCall(context.Background(), socket, "resolve", request, "")
 	require.NoError(t, err)
@@ -220,6 +410,16 @@ func (desktopCLIAccount) GetSavedFlow(_ context.Context, r *connectrpc.Request[d
 		return nil, connectrpc.NewError(connectrpc.CodePermissionDenied, fmt.Errorf("private-fixture-token"))
 	}
 	return connectrpc.NewResponse(&desktopv1.SavedDesktopFlow{Id: r.Msg.Id, Version: r.Msg.Version}), nil
+}
+
+func (desktopCLIAccount) AppDataWriteStream(_ context.Context, r *connectrpc.Request[desktopv1.OwnerAppDataWriteRequest], stream *connectrpc.ServerStream[desktopv1.AppDataWriteEvent]) error {
+	if r.Header().Get("Authorization") != "Bearer fixture-token" {
+		return connectrpc.NewError(connectrpc.CodePermissionDenied, fmt.Errorf("private-fixture-token"))
+	}
+	if !validDesktopCLIWrite(r.Msg) {
+		return connectrpc.NewError(connectrpc.CodeInvalidArgument, fmt.Errorf("wrong app-data-write request"))
+	}
+	return sendDesktopCLIWriteStream(stream)
 }
 
 type cleanupCLIHandler struct {

@@ -263,6 +263,7 @@ func (s *Session) publishPresenceLocked(info *ClientInfo) {
 	if leader := s.clients[s.leaseOwner]; leader != nil {
 		state.Leader, state.LeaderDevice = leader.DeviceID, leader.DeviceLabel
 		state.LeaderClass, state.LeaderKbOpen = leader.DeviceClass, leader.KbOpen
+		state.LeaderSurface = leader.Surface
 	}
 	select {
 	case info.PresenceCh <- state:
@@ -291,14 +292,15 @@ func (s *Session) publishAllPresenceLocked() {
 // previous six-value return had to be widened, and every call site rewritten,
 // each time a presentational field was added.
 type SizeLeaseSnapshot struct {
-	Cols         uint16
-	Rows         uint16
-	Leader       string
-	LeaderDevice string
-	LeaderClass  string
-	LeaderKbOpen bool
-	HoldsLease   bool
-	ViewerCount  int
+	Cols          uint16
+	Rows          uint16
+	Leader        string
+	LeaderDevice  string
+	LeaderClass   string
+	LeaderKbOpen  bool
+	LeaderSurface *SurfaceState
+	HoldsLease    bool
+	ViewerCount   int
 }
 
 // SizeLeaseState returns the current authoritative grid and display-only
@@ -315,6 +317,7 @@ func (s *Session) SizeLeaseState(client chan []byte) SizeLeaseSnapshot {
 	if info := s.clients[s.leaseOwner]; info != nil {
 		snapshot.Leader, snapshot.LeaderDevice = info.DeviceID, info.DeviceLabel
 		snapshot.LeaderClass, snapshot.LeaderKbOpen = info.DeviceClass, info.KbOpen
+		snapshot.LeaderSurface = info.Surface
 	}
 	s.emuMu.Unlock()
 	s.clientsMu.Unlock()

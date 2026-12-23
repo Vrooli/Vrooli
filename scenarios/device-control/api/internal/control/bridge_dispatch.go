@@ -51,6 +51,13 @@ type FleetJob struct {
 	// observation lease rather than an input lease. An input job (the default)
 	// requires an input lease.
 	Observation bool
+	// WorkspaceOwner marks a job authorized by a private workspace target lease
+	// owned by WorkspaceOwner instead of a public device lease.
+	WorkspaceOwner string
+	// WorkspaceActor is the exact workspace session actor that holds the lease
+	// (for example a human owner or an agent run) when it differs from the
+	// human owner prefix. Empty derives the human actor from WorkspaceOwner.
+	WorkspaceActor string
 	// TimeoutSeconds bounds both the dispatch budget and the block-once wait.
 	// Zero uses the Bridge defaults.
 	TimeoutSeconds int64
@@ -238,11 +245,14 @@ func (s *Service) DispatchDeviceVerb(ctx context.Context, job FleetJob) (FleetRu
 	if s == nil || s.dispatch == nil {
 		return FleetRun{}, ErrFleetDispatchUnavailable
 	}
-	release, err := s.registerDeviceReach(ctx, job)
+	release, reachID, err := s.registerDeviceReach(ctx, job)
 	if err != nil {
 		return FleetRun{}, err
 	}
 	defer release()
+	if reachID != "" {
+		job.DeviceID = reachID
+	}
 	return s.dispatch.Dispatch(ctx, job)
 }
 
@@ -256,41 +266,54 @@ const deviceReachTTL = 2 * time.Minute
 // device id to the device's cross-node reach key (the Bridge device id when the
 // device is Bridge-attached), so the record and the dispatch agree. A
 // node-scoped job (no device scope) registers nothing.
-func (s *Service) registerDeviceReach(ctx context.Context, job FleetJob) (func(), error) {
+func (s *Service) registerDeviceReach(ctx context.Context, job FleetJob) (func(), string, error) {
 	noop := func() {}
 	localID := strings.TrimSpace(job.DeviceID)
 	token := strings.TrimSpace(job.LeaseToken)
 	if localID == "" || token == "" {
-		return noop, nil
+		return noop, "", nil
 	}
 	if s.leases == nil {
-		return noop, fmt.Errorf("bridge device leases are unavailable; a device-scoped remote verb cannot be authorized")
+		return noop, "", fmt.Errorf("bridge device leases are unavailable; a device-scoped remote verb cannot be authorized")
 	}
 	// Device Control is the authority for lease semantics: only a lease it
 	// currently holds may be registered with Bridge. A read-only job accepts an
 	// observation lease; an input job requires an input lease.
-	if job.Observation {
+	if job.WorkspaceOwner != "" || job.WorkspaceActor != "" {
+		actor := strings.TrimSpace(job.WorkspaceActor)
+		if actor == "" {
+			actor = deviceTargetActorPrefix + strings.TrimSpace(job.WorkspaceOwner)
+		}
+		if err := s.ValidateWorkspaceActorLease(ctx, localID, actor, token); err != nil {
+			return noop, "", err
+		}
+	} else if job.Observation {
 		if err := s.ValidateObservationLease(ctx, localID, token); err != nil {
-			return noop, err
+			return noop, "", err
 		}
 	} else if err := s.ValidateLease(ctx, localID, token); err != nil {
-		return noop, err
+		return noop, "", err
 	}
 	reachID := s.deviceReachID(localID)
 	if err := s.leases.Hold(ctx, reachID, token, job.Actor, deviceReachTTL); err != nil {
-		return noop, err
+		return noop, "", err
 	}
 	return func() {
 		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		_ = s.leases.Release(releaseCtx, reachID, token)
-	}, nil
+	}, reachID, nil
 }
 
 // deviceReachID is the cross-node identity a device-scoped dispatch is keyed by:
 // the Bridge device id when the device is Bridge-attached, else the local id (a
 // purely local device has no Bridge record).
 func (s *Service) deviceReachID(deviceID string) string {
+	if s != nil {
+		if reachID := s.routedGuestReachID(deviceID); reachID != "" {
+			return reachID
+		}
+	}
 	if s != nil && s.devices != nil {
 		if record, ok := s.devices.Get(deviceID); ok {
 			if bridgeID := strings.TrimSpace(record.BridgeID); bridgeID != "" {

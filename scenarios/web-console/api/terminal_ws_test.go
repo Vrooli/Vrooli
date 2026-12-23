@@ -350,6 +350,38 @@ func TestTerminalWS_FollowerReceivesLeaderDevicePresentation(t *testing.T) {
 	}
 }
 
+// [REQ:P0-002e] A follower receives the leader's declared window surface, so it
+// can draw the leader's chrome rather than guess it from the grid.
+func TestTerminalWS_FollowerReceivesLeaderSurface(t *testing.T) {
+	rig := newTerminalWSRig(t)
+	leader := rig.dialReady("?deviceId=desk-1&deviceLabel=Desktop&deviceClass=monitor")
+	follower := rig.dialReady("?deviceId=phone-1&deviceLabel=iPhone&deviceClass=phone")
+
+	awaitSurface := func(conn *websocket.Conn, want func(TerminalMessage) bool) TerminalMessage {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			_ = conn.SetReadDeadline(deadline)
+			var msg TerminalMessage
+			if err := conn.ReadJSON(&msg); err != nil {
+				t.Fatalf("read surface: %v", err)
+			}
+			if (msg.Type == MsgTypeSizeInfo || msg.Type == MsgTypePresence) && msg.Surface != nil && want(msg) {
+				return msg
+			}
+		}
+	}
+
+	rig.send(leader, TerminalMessage{Type: MsgTypeTakeLease})
+	rig.send(leader, TerminalMessage{Type: MsgTypeDeviceState, Surface: &wireproto.SurfaceState{
+		View: "terminal", TX: 0.18, TY: 0.05, TW: 0.62, TH: 0.9, Chrome: []string{"sidebar", "composer"},
+	}})
+	got := awaitSurface(follower, func(m TerminalMessage) bool { return len(m.Surface.Chrome) == 2 })
+	if got.Surface.TX != 0.18 || got.Surface.TW != 0.62 || got.Surface.Chrome[0] != "sidebar" {
+		t.Fatalf("relayed surface = %+v", got.Surface)
+	}
+}
+
 // [REQ:P0-002c] A reconnecting follower declares its size but cannot steal it.
 func TestTerminalWS_ReconnectDoesNotStealSize(t *testing.T) {
 	rig := newTerminalWSRig(t)
@@ -1003,6 +1035,14 @@ func TestHandleTerminalWS_OutputDuringHandshake(t *testing.T) {
 				time.Sleep(time.Millisecond)
 			}
 			conn := rig.dial("")
+			// Dial only confirms the HTTP upgrade. Wait for the server to
+			// capture history and subscribe before injecting a live frame.
+			for sess.SizeLeaseState(nil).ViewerCount == 0 && time.Now().Before(deadline) {
+				time.Sleep(time.Millisecond)
+			}
+			if sess.SizeLeaseState(nil).ViewerCount != 1 {
+				t.Fatal("terminal subscription was not established")
+			}
 			_, _ = fake.OutW.Write([]byte("after"))
 			for sess.OutputCursor() < 11 && time.Now().Before(deadline) {
 				time.Sleep(time.Millisecond)

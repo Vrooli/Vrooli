@@ -50,3 +50,12 @@ describe("TerminalLinkMenu", () => {
     open.mockRestore();
   });
 });
+
+it("opens Web Console file links inside the viewer",()=>{
+  const path="/tmp/folder/file.md";
+  const onOpenFile=vi.fn();
+  const value=window.location.origin+"/?file="+encodeURIComponent(path);
+  render(<TerminalLinkMenu activation={activation({kind:"url",value,text:value})} onOpenFile={onOpenFile} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByTestId("link-open-file"));
+  expect(onOpenFile).toHaveBeenCalledWith(path);
+});

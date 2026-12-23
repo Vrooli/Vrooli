@@ -289,6 +289,7 @@ export function mockFetchSuccess(body: unknown) {
 export function mockFetchError(status: number, body?: unknown) {
   globalThis.fetch = vi.fn().mockResolvedValue({
     ok: false,
+    headers: new Headers(),
     status,
     json: body !== undefined
       ? () => Promise.resolve(body)
@@ -389,9 +390,11 @@ export function createTerminalSessionStub(overrides: Record<string, unknown> = {
     leaderDevice: "",
     leaderClass: "",
     leaderKbOpen: false,
+    leaderSurface: null,
     viewerCount: 1,
     takeLease: vi.fn(),
     setKeyboardOpen: vi.fn(),
+    setSurface: vi.fn(),
     subscribeInputSettled: vi.fn(() => () => {}),
     awaitOffset: vi.fn(() => () => {}),
     subscribePendingInput: vi.fn(() => () => {}),

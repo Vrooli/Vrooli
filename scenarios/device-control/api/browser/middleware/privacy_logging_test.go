@@ -58,3 +58,15 @@ func TestPrivacySafeRequestLoggerRedactsAgentBrowserOwnerSessionPath(t *testing.
 	require.Contains(t, buf.String(), "/api/v1/browser/sessions/:session/stream-cookie")
 	require.NotContains(t, buf.String(), "owner-session-secret")
 }
+
+func TestPrivacySafeRequestLoggerRedactsLegacyRecordingLivePath(t *testing.T) {
+	buf := &bytes.Buffer{}
+	logger := logrus.New()
+	logger.SetOutput(buf)
+	logger.SetFormatter(&logrus.TextFormatter{DisableTimestamp: true, DisableColors: true})
+	handler := middleware.NewPrivacySafeRequestLogger(logger)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/recordings/live/session/owner-secret/close?receipt=secret", nil))
+	require.Contains(t, buf.String(), "/api/v1/recordings/live/session/:session/close")
+	require.NotContains(t, buf.String(), "owner-secret")
+	require.NotContains(t, buf.String(), "secret")
+}

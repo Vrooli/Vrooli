@@ -65,6 +65,62 @@ func TestApplicationsPreserveDistinctOwnersAndExcludeForeignUsers(t *testing.T) 
 	require.Equal(t, 4, b.reads, "foreign UID is refused before reading its name")
 }
 
+type windowSummaryBus struct {
+	owner string
+	root  dbus.ObjectPath
+	win   dbus.ObjectPath
+}
+
+func (b *windowSummaryBus) call(_ context.Context, owner string, path dbus.ObjectPath, method string, args ...any) ([]any, error) {
+	switch method {
+	case "org.freedesktop.DBus.GetId":
+		return []any{strings.Repeat("a", 32)}, nil
+	case "org.freedesktop.DBus.GetConnectionUnixProcessID":
+		return []any{uint32(42)}, nil
+	case "org.freedesktop.DBus.GetConnectionUnixUser":
+		return []any{uint32(1000)}, nil
+	case "org.a11y.atspi.Accessible.GetInterfaces":
+		return []any{[]string{"org.a11y.atspi.Component"}}, nil
+	case "org.a11y.atspi.Accessible.GetChildren":
+		if path == b.root {
+			return []any{[][]any{{b.owner, b.win}}}, nil
+		}
+		return []any{[][]any{}}, nil
+	case "org.a11y.atspi.Accessible.GetRole":
+		return []any{uint32(23)}, nil
+	case "org.a11y.atspi.Accessible.GetState":
+		return []any{[]uint32{1<<1 | 1<<12, 0}}, nil
+	case "org.a11y.atspi.Component.GetExtents":
+		// The AT-SPI signature is GetExtents(u coordType); godbus is strict
+		// about the integer width, so an int32 argument is refused live.
+		if len(args) != 1 {
+			return nil, fmt.Errorf("GetExtents expects one coordinate type argument")
+		}
+		if _, ok := args[0].(uint32); !ok {
+			return nil, fmt.Errorf("GetExtents coordinate type must be uint32, got %T", args[0])
+		}
+		return []any{[]any{int32(10), int32(20), int32(800), int32(600)}}, nil
+	}
+	return nil, fmt.Errorf("unexpected window summary call %s", method)
+}
+
+func TestApplicationWindowReportsBoundsFocusAndMinimized(t *testing.T) {
+	bus := &windowSummaryBus{owner: ":1.2", root: "/org/a11y/atspi/accessible/root", win: "/org/a11y/atspi/accessible/window"}
+	c := &Client{wire: bus, uid: 1000, guard: func(context.Context, Ref) error { return nil }}
+	app := Application{Ref: Ref{BusID: strings.Repeat("a", 32), Owner: ":1.2", Path: bus.root, PID: 42}, Name: "Editor"}
+	window, ok := c.ApplicationWindow(context.Background(), app)
+	require.True(t, ok)
+	require.True(t, window.BoundsKnown)
+	require.Equal(t, int32(10), window.X)
+	require.Equal(t, int32(20), window.Y)
+	require.Equal(t, uint32(800), window.Width)
+	require.Equal(t, uint32(600), window.Height)
+	require.True(t, window.FocusedKnown)
+	require.True(t, window.Focused)
+	require.True(t, window.MinimizedKnown)
+	require.False(t, window.Minimized)
+}
+
 func TestApplicationsRefuseIncompleteOrUntrustedScan(t *testing.T) {
 	for _, scenario := range []string{"wrong bus", "cancelled", "too many names", "too many applications", "too many bytes", "guard refusal"} {
 		t.Run(scenario, func(t *testing.T) {

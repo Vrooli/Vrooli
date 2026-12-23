@@ -4,9 +4,13 @@ import (
 	"context"
 	"image"
 	"math"
+	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appdata"
 )
 
 // DesktopObservation is ephemeral native evidence, never part of the receipt
@@ -46,9 +50,15 @@ type DesktopProcessObserver interface {
 
 // Application identities are ephemeral helper-owned references, not PIDs or
 // names to resolve again. Catalogs and selections never enter durable state.
+// The optional window facts report what the backend can establish; nil means
+// unknown, never false or empty. DataDirs are reported paths, never read.
 type DesktopApplication struct {
 	ID, Name  string
 	ProcessID uint32
+	Focused   *bool
+	Minimized *bool
+	Bounds    *DesktopBounds
+	DataDirs  []string
 }
 type DesktopApplications struct {
 	Revision     string
@@ -58,6 +68,125 @@ type DesktopApplications struct {
 type DesktopApplicationObserver interface {
 	Applications(context.Context, string) (DesktopApplications, error)
 	ObserveApplication(context.Context, string, string, string) (DesktopObservation, error)
+}
+
+// DesktopAppDataEntry is one bounded metadata row below an application's
+// declared storage roots. Path is absolute and already resolved inside the
+// root; file contents are never returned.
+type DesktopAppDataEntry struct {
+	Name       string
+	Path       string
+	Directory  bool
+	SizeBytes  uint64
+	SQLite     bool
+	ModifiedAt time.Time
+}
+
+// DesktopAppData is a bounded listing across an application's declared roots.
+type DesktopAppData struct {
+	Entries   []DesktopAppDataEntry
+	Truncated bool
+}
+
+// DesktopAppDataObserver lists an application's declared storage roots under
+// the same retained application identity and observation-leased session as
+// ObserveApplication. It never reads file contents.
+type DesktopAppDataObserver interface {
+	AppData(context.Context, string, string, string, string, int) (DesktopAppData, error)
+}
+
+// DesktopAppDataFile is one bounded regular-file read below an application's
+// declared roots. Data is capped by the request; Truncated reports that the
+// file is larger than the returned bytes.
+type DesktopAppDataFile struct {
+	Path      string
+	Data      []byte
+	SizeBytes uint64
+	Truncated bool
+}
+
+// DesktopAppDataReader is the content half of the app-data observer: it reads
+// at most the bounded bytes of one regular file inside a declared root.
+type DesktopAppDataReader interface {
+	AppDataRead(context.Context, string, string, string, string, int) (DesktopAppDataFile, error)
+}
+
+// DesktopAppDataQuery is one bounded, read-only SQL result against an
+// application's SQLite database. Values are scalar JSON-compatible cells.
+type DesktopAppDataQuery struct {
+	Path           string
+	Columns        []string
+	Rows           [][]any
+	Truncated      bool
+	QueryAuthority string
+}
+
+// DesktopAppDataQuerier is the structured-query half of the app-data observer:
+// it runs one bounded read-only SQL statement against a SQLite file inside a
+// declared root, sharing the observation lease and retained revision.
+type DesktopAppDataQuerier interface {
+	AppDataQuery(context.Context, string, string, string, string, string, int, int) (DesktopAppDataQuery, error)
+}
+
+// DesktopAppDataWriteResult reports one completed governed SQLite write below
+// an application's declared storage roots. BackupPath names the retained
+// complete pre-write image beside the database.
+type DesktopAppDataWriteResult struct {
+	Path               string
+	BackupPath         string
+	RowsAffected       int64
+	BytesWritten       uint64
+	SnapshotBytes      uint64
+	BackupBytes        uint64
+	SnapshotSHA256     string
+	BackupSHA256       string
+	WrittenSHA256      string
+	SnapshotChunks     int
+	SnapshotLimitBytes uint64
+	WriteAuthority     string
+	Verified           bool
+}
+
+// DesktopAppDataWriteCommand is the controller input for one confirmed write or
+// atomic migration below an application's declared storage roots.
+type DesktopAppDataWriteCommand struct {
+	ApplicationID    string
+	Revision         string
+	RelativePath     string
+	Statement        string
+	Statements       []string
+	ExpectedChanges  *int64
+	Confirmed        bool
+	MaxSnapshotBytes int64
+}
+
+// DesktopAppDataWriter applies one bounded SQLite write spec to a database
+// below an application's declared roots through the target helper's own SQLite
+// engine, retaining a consistent pre-write backup and executing the change in
+// one transaction with pre-commit integrity verification. It shares the
+// retained application revision and lease identity with the read operations.
+type DesktopAppDataWriter interface {
+	AppDataWrite(context.Context, string, string, string, appdata.WriteSpec, string) (DesktopAppDataWriteResult, error)
+}
+
+// DesktopAppDataExportChunk is one resumable bounded chunk of a regular file
+// below an application's declared storage roots. NextOffset/SizeBytes report
+// progress, EOF marks the end and SHA256 is the hex digest of Data only.
+type DesktopAppDataExportChunk struct {
+	Path       string
+	Offset     uint64
+	NextOffset uint64
+	SizeBytes  uint64
+	Data       []byte
+	EOF        bool
+	SHA256     string
+}
+
+// DesktopAppDataExporter reads resumable bounded chunks of a regular file
+// below an application's declared roots, supporting offsets above the inline
+// read/snapshot limits.
+type DesktopAppDataExporter interface {
+	AppDataExport(context.Context, string, string, string, uint64, int, string) (DesktopAppDataExportChunk, error)
 }
 
 // DesktopSharing is implemented only by displays with a separate compositor
@@ -230,14 +359,250 @@ func (c *DesktopController) Applications(ctx context.Context, lease DesktopLease
 			if app.ID == "" || len(app.ID) > 128 || app.ProcessID == 0 || len(app.Name) > 4096 || bytes > 64*1024 || seen[app.ID] {
 				return ErrDesktopAdmission
 			}
+			if !validDesktopApplication(app) {
+				return ErrDesktopAdmission
+			}
 			seen[app.ID] = true
 		}
+		// Focused applications sort first, then by name, so the natural
+		// "what is open now, then what is running" question is the row order.
+		slices.SortStableFunc(catalog.Applications, func(a, b DesktopApplication) int {
+			af, bf := a.Focused != nil && *a.Focused, b.Focused != nil && *b.Focused
+			if af != bf {
+				if af {
+					return -1
+				}
+				return 1
+			}
+			if left := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); left != 0 {
+				return left
+			}
+			return strings.Compare(a.Name, b.Name)
+		})
 		return nil
 	})
 	if err != nil {
 		return DesktopApplications{}, err
 	}
 	return catalog, nil
+}
+
+// AppData lists metadata below an application's declared storage roots under
+// an active observation lease. The caller must already hold the application
+// catalog revision returned by the same lease. Malformed paths, unknown
+// applications and stale references fail closed.
+func (c *DesktopController) AppData(ctx context.Context, lease DesktopLease, applicationID, revision, relativePath string, limit int) (DesktopAppData, error) {
+	if !c.valid(lease) || c.authority.Authorize(ctx, lease, "observe") != nil {
+		return DesktopAppData{}, ErrDesktopAdmission
+	}
+	if applicationID == "" || len(applicationID) > 128 || revision == "" || len(revision) > 128 {
+		return DesktopAppData{}, ErrDesktopAdmission
+	}
+	normalized, err := appdata.ValidateRelative(relativePath)
+	if err != nil {
+		return DesktopAppData{}, ErrDesktopAdmission
+	}
+	if limit == 0 {
+		limit = appdata.DefaultLimit
+	}
+	if limit < 0 || limit > appdata.MaxLimit {
+		return DesktopAppData{}, ErrDesktopAdmission
+	}
+	observer, ok := c.native.(DesktopAppDataObserver)
+	if !ok {
+		return DesktopAppData{}, ErrDesktopAdmission
+	}
+	ctx, cancel := c.nativeContext(ctx, lease)
+	defer cancel()
+	var listing DesktopAppData
+	err = c.repo.Update(ctx, func(s *DesktopState) error {
+		if !c.admitted(s, lease) {
+			return ErrDesktopAdmission
+		}
+		var listedErr error
+		listing, listedErr = observer.AppData(ctx, applicationID, revision, normalized, lease.Ref.SessionID, limit)
+		if listedErr != nil {
+			return listedErr
+		}
+		if !c.admitted(s, lease) || c.authority.Authorize(ctx, lease, "observe") != nil {
+			return ErrDesktopAdmission
+		}
+		if len(listing.Entries) > limit {
+			return ErrDesktopAdmission
+		}
+		for _, entry := range listing.Entries {
+			if entry.Name == "" || len(entry.Name) > 4096 || len(entry.Path) > 4096 || strings.ContainsRune(entry.Path, 0) || !filepath.IsAbs(entry.Path) || filepath.Clean(entry.Path) != entry.Path {
+				return ErrDesktopAdmission
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return DesktopAppData{}, err
+	}
+	return listing, nil
+}
+
+// AppDataRead reads at most maxBytes of one regular file below an
+// application's declared storage roots under the same observation lease and
+// retained application revision as AppData. A missing path, a directory, a
+// traversal path or a symlink escaping its root fails closed.
+func (c *DesktopController) AppDataRead(ctx context.Context, lease DesktopLease, applicationID, revision, relativePath string, maxBytes int) (DesktopAppDataFile, error) {
+	if !c.valid(lease) || c.authority.Authorize(ctx, lease, "observe") != nil {
+		return DesktopAppDataFile{}, ErrDesktopAdmission
+	}
+	if applicationID == "" || len(applicationID) > 128 || revision == "" || len(revision) > 128 {
+		return DesktopAppDataFile{}, ErrDesktopAdmission
+	}
+	normalized, err := appdata.ValidateRelative(relativePath)
+	if err != nil || normalized == "" {
+		return DesktopAppDataFile{}, ErrDesktopAdmission
+	}
+	if maxBytes == 0 {
+		maxBytes = appdata.DefaultReadBytes
+	}
+	if maxBytes < 0 || maxBytes > appdata.MaxReadBytes {
+		return DesktopAppDataFile{}, ErrDesktopAdmission
+	}
+	reader, ok := c.native.(DesktopAppDataReader)
+	if !ok {
+		return DesktopAppDataFile{}, ErrDesktopAdmission
+	}
+	ctx, cancel := c.nativeContext(ctx, lease)
+	defer cancel()
+	var read DesktopAppDataFile
+	err = c.repo.Update(ctx, func(s *DesktopState) error {
+		if !c.admitted(s, lease) {
+			return ErrDesktopAdmission
+		}
+		var readErr error
+		read, readErr = reader.AppDataRead(ctx, applicationID, revision, normalized, lease.Ref.SessionID, maxBytes)
+		if readErr != nil {
+			return readErr
+		}
+		if !c.admitted(s, lease) || c.authority.Authorize(ctx, lease, "observe") != nil {
+			return ErrDesktopAdmission
+		}
+		if len(read.Data) > maxBytes || read.Path == "" || len(read.Path) > 4096 || strings.ContainsRune(read.Path, 0) || !filepath.IsAbs(read.Path) || filepath.Clean(read.Path) != read.Path {
+			return ErrDesktopAdmission
+		}
+		return nil
+	})
+	if err != nil {
+		return DesktopAppDataFile{}, err
+	}
+	return read, nil
+}
+
+// AppDataQuery runs one bounded, read-only SQL query against a SQLite file
+// below an application's declared storage roots under the same observation
+// lease and retained application revision as AppData/AppDataRead. The backend
+// enforces SELECT/WITH-only and engine read-only mode; the controller bounds
+// row, byte and shape bounds around the call.
+func (c *DesktopController) AppDataQuery(ctx context.Context, lease DesktopLease, applicationID, revision, relativePath, query string, maxRows, maxBytes int) (DesktopAppDataQuery, error) {
+	if !c.valid(lease) || c.authority.Authorize(ctx, lease, "observe") != nil {
+		return DesktopAppDataQuery{}, ErrDesktopAdmission
+	}
+	if applicationID == "" || len(applicationID) > 128 || revision == "" || len(revision) > 128 {
+		return DesktopAppDataQuery{}, ErrDesktopAdmission
+	}
+	normalized, err := appdata.ValidateRelative(relativePath)
+	if err != nil || normalized == "" {
+		return DesktopAppDataQuery{}, ErrDesktopAdmission
+	}
+	if strings.TrimSpace(query) == "" || len(query) > 4096 || strings.ContainsRune(query, 0) {
+		return DesktopAppDataQuery{}, ErrDesktopAdmission
+	}
+	if maxRows == 0 {
+		maxRows = appdata.DefaultQueryRows
+	}
+	if maxRows < 0 || maxRows > appdata.MaxQueryRows {
+		return DesktopAppDataQuery{}, ErrDesktopAdmission
+	}
+	if maxBytes == 0 {
+		maxBytes = appdata.DefaultQueryBytes
+	}
+	if maxBytes < 0 || maxBytes > appdata.MaxQueryBytes {
+		return DesktopAppDataQuery{}, ErrDesktopAdmission
+	}
+	querier, ok := c.native.(DesktopAppDataQuerier)
+	if !ok {
+		return DesktopAppDataQuery{}, ErrDesktopAdmission
+	}
+	ctx, cancel := c.nativeContext(ctx, lease)
+	defer cancel()
+	var result DesktopAppDataQuery
+	err = c.repo.Update(ctx, func(s *DesktopState) error {
+		if !c.admitted(s, lease) {
+			return ErrDesktopAdmission
+		}
+		var queryErr error
+		result, queryErr = querier.AppDataQuery(ctx, applicationID, revision, normalized, query, lease.Ref.SessionID, maxRows, maxBytes)
+		if queryErr != nil {
+			return queryErr
+		}
+		if !c.admitted(s, lease) || c.authority.Authorize(ctx, lease, "observe") != nil {
+			return ErrDesktopAdmission
+		}
+		if result.QueryAuthority != appdata.QueryAuthorityOnDevice {
+			return ErrDesktopAdmission
+		}
+		if result.Path == "" || len(result.Path) > 4096 || strings.ContainsRune(result.Path, 0) || !filepath.IsAbs(result.Path) || filepath.Clean(result.Path) != result.Path {
+			return ErrDesktopAdmission
+		}
+		if len(result.Columns) == 0 || len(result.Columns) > 256 || len(result.Rows) > maxRows {
+			return ErrDesktopAdmission
+		}
+		for _, column := range result.Columns {
+			if column == "" || len(column) > 256 || strings.ContainsRune(column, 0) {
+				return ErrDesktopAdmission
+			}
+		}
+		for _, row := range result.Rows {
+			if len(row) != len(result.Columns) {
+				return ErrDesktopAdmission
+			}
+			for _, value := range row {
+				switch typed := value.(type) {
+				case nil, bool, int64, float64:
+				case string:
+					if len(typed) > maxBytes {
+						return ErrDesktopAdmission
+					}
+				default:
+					return ErrDesktopAdmission
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return DesktopAppDataQuery{}, err
+	}
+	return result, nil
+}
+
+// validDesktopApplication bounds the optional window facts a backend reports.
+// A malformed bound or storage path is refused rather than presented as
+// trustworthy metadata; unknown stays nil.
+func validDesktopApplication(app DesktopApplication) bool {
+	if app.Bounds != nil && !app.Bounds.Valid() {
+		return false
+	}
+	if len(app.DataDirs) > 16 {
+		return false
+	}
+	bytes := 0
+	for _, dir := range app.DataDirs {
+		if dir == "" || len(dir) > 512 || strings.ContainsRune(dir, 0) || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+			return false
+		}
+		bytes += len(dir)
+		if bytes > 8*1024 {
+			return false
+		}
+	}
+	return true
 }
 
 // SemanticMatchMode is intentionally explicit: broadening a selector is an

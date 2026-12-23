@@ -87,6 +87,8 @@ vi.mock("../hooks/useTerminalTouch", () => ({
 }));
 vi.mock("../stores/useWorkspaceStore", () => {
   const store = {
+    paneStatuses: {},
+    setPaneStatus: vi.fn(),
     panes: [],
     voiceShortcut: "",
     renamePaneById: vi.fn(),

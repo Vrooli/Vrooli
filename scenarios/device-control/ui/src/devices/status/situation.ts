@@ -1,4 +1,5 @@
 import type { Device, DeviceTransport, OnboardingReport, OnboardingRung } from "../../api/deviceControl";
+import { hasTransportKind } from "../../api/topology";
 
 // A device "situation" is the plain-language read of why a device is (or is
 // not) reachable, and what the person should do next. It is derived from the
@@ -67,7 +68,7 @@ export function situationFromReport(report: OnboardingReport | undefined): Situa
   if (available("wireless-adb")) return make("ready", rungs);
   // A phone advertising wireless debugging over mDNS is reachable in principle
   // but not yet paired with this host, so guide to pairing before the cable.
-  if (rung("wireless-adb")?.advertised === "true") return make("pair", rungs);
+  if (rung("wireless-adb")?.advertised) return make("pair", rungs);
   if (available("usb-debugging")) return make("wirelessOff", rungs);
   if (available("usb-bus")) return make("phoneSetup", rungs);
   return make("cable", rungs);
@@ -95,7 +96,7 @@ export function situationFromDevice(surface: { availability: string; device?: De
     if (legacyWireless) return make("replug");
     // A phone we cannot reach gets actionable steps; other device kinds keep
     // the short offline note.
-    if (device.strategy_id === "android-adb") return make("reconnect");
+    if (hasTransportKind(device, "adb")) return make("reconnect");
     return make("offline");
   }
   const wirelessDropped =

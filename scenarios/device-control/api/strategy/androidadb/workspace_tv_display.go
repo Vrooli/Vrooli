@@ -4,24 +4,24 @@ import (
 	"context"
 	"regexp"
 
-	"google.golang.org/protobuf/encoding/protowire"
+	wirev1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/wire"
+	"google.golang.org/protobuf/proto"
 )
 
 const workspaceTVDisplayPowerProbe = "dumpsys display | grep -E '^[[:blank:]]+m(ScreenState|ScreenReady|ScreenUpdatePending|ActualState|StateChangeInProgress)='"
 
-func (a *Adapter) readWorkspacePower(ctx context.Context, tv bool) error {
-	if tv {
-		displayPower := make(chan []byte, 1)
-		go func() { displayPower <- a.readWorkspaceDisplayProbe(ctx, "shell", workspaceTVDisplayPowerProbe) }()
-		power := a.readWorkspaceDisplayProbe(ctx, "shell", "-T", "dumpsys", "power", "--proto")
-		service := workspaceTVPowerService(power)
-		display := workspaceTVDisplayPower(<-displayPower)
-		switch {
-		case service == ErrWorkspaceDisplayUnready || display == ErrWorkspaceDisplayUnready:
-			return ErrWorkspaceDisplayUnready
-		case service == nil && display == nil:
-			return nil
-		}
+// readWorkspaceTVPower classifies the TV fast power path from the protobuf
+// dump and the display-engine section already collected by the combined probe
+// transaction. Only firmware where both fast sources are inconclusive pays the
+// generic text power dump as a third shell call.
+func (a *Adapter) readWorkspaceTVPower(ctx context.Context, power []byte, engineDump string) error {
+	service := workspaceTVPowerService(power)
+	display := workspaceTVDisplayPower([]byte(engineDump))
+	switch {
+	case service == ErrWorkspaceDisplayUnready || display == ErrWorkspaceDisplayUnready:
+		return ErrWorkspaceDisplayUnready
+	case service == nil && display == nil:
+		return nil
 	}
 	return workspacePowerReady(string(a.readWorkspaceDisplayProbe(ctx, "shell", workspacePowerProbe)))
 }
@@ -29,41 +29,36 @@ func (a *Adapter) readWorkspacePower(ctx context.Context, tv bool) error {
 // The four scalar fields come from Android's PowerManagerServiceDumpProto.
 // Android's ProtoOutputStream omits false booleans, so an absent
 // is_wakefulness_changing is settled only when all positive fields are present.
+// The generated bounded schema ignores the rest of the platform dump and keeps
+// presence explicit, so an absent field is never mistaken for a zero value.
 func workspaceTVPowerService(data []byte) error {
-	const (
-		wakefulness = 3
-		changing    = 4
-		interactive = 15
-		ready       = 36
-	)
-	values := make(map[protowire.Number]uint64, 4)
-	for len(data) > 0 {
-		field, kind, tagSize := protowire.ConsumeTag(data)
-		if tagSize < 0 {
-			return ErrWorkspaceDisplayUnavailable
-		}
-		data = data[tagSize:]
-		valueSize := protowire.ConsumeFieldValue(field, kind, data)
-		if valueSize < 0 {
-			return ErrWorkspaceDisplayUnavailable
-		}
-		switch field {
-		case wakefulness, changing, interactive, ready:
-			if kind != protowire.VarintType {
-				return ErrWorkspaceDisplayUnavailable
-			}
-			if _, duplicate := values[field]; duplicate {
-				return ErrWorkspaceDisplayUnavailable
-			}
-			values[field], _ = protowire.ConsumeVarint(data)
-		}
-		data = data[valueSize:]
+	var dump wirev1.AndroidPowerDump
+	if err := proto.Unmarshal(data, &dump); err != nil {
+		return ErrWorkspaceDisplayUnavailable
 	}
-	state, hasState := values[wakefulness]
-	if hasState && (state == 0 || state == 3) || values[changing] == 1 {
+	changing := uint64(0)
+	if dump.IsWakefulnessChanging != nil {
+		changing = *dump.IsWakefulnessChanging
+	}
+	state := uint64(0)
+	if dump.Wakefulness != nil {
+		state = *dump.Wakefulness
+		if state == 0 || state == 3 {
+			return ErrWorkspaceDisplayUnready
+		}
+	}
+	if changing == 1 {
 		return ErrWorkspaceDisplayUnready
 	}
-	if state != 1 && state != 2 || values[changing] > 1 || values[interactive] != 1 || values[ready] != 1 {
+	interactive := uint64(0)
+	if dump.IsInteractive != nil {
+		interactive = *dump.IsInteractive
+	}
+	ready := uint64(0)
+	if dump.IsDisplayReady != nil {
+		ready = *dump.IsDisplayReady
+	}
+	if dump.Wakefulness == nil || (state != 1 && state != 2) || changing > 1 || interactive != 1 || ready != 1 {
 		return ErrWorkspaceDisplayUnavailable
 	}
 	return nil

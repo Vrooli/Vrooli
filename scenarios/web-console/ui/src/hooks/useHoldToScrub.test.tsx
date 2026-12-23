@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { renderWithProviders as render } from "../test-utils";
 import { useState } from "react";
 import { SCRUB_TIERS, useHoldToScrub } from "./useHoldToScrub";
 

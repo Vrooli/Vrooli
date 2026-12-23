@@ -68,6 +68,7 @@ func (h *HTTPHandler) RegisterRoutes(r chi.Router) {
 		browser.Get("/capabilities/profile", h.profileCapabilities)
 		browser.Post("/sessions/{sessionID}/attach", h.attach)
 		browser.Post("/sessions/{sessionID}/observe", h.observe)
+		browser.Get("/sessions/{sessionID}/observations/stream", h.observeStream)
 		browser.Post("/sessions/{sessionID}/lighthouse", h.lighthouse)
 		// /task is a deliberately small, Broker-owned harness vocabulary for
 		// external clients. It never accepts a driver/CDP handle or page script.
@@ -415,6 +416,82 @@ func (h *HTTPHandler) observe(w http.ResponseWriter, r *http.Request) {
 	writeResponse(w, response, err)
 }
 
+// observeStream follows console and network events for one browser session
+// over SSE. Authorization and every pre-stream failure are resolved before the
+// response commits; after that, a gap event reports an authorization or
+// takeover interruption rather than closing the channel silently.
+func (h *HTTPHandler) observeStream(w http.ResponseWriter, r *http.Request) {
+	sessionID := chi.URLParam(r, "sessionID")
+	modalities, err := driver.NormalizeObservationModalities(r.URL.Query()["modality"])
+	if err != nil {
+		writeErrorStatus(w, http.StatusBadRequest, err)
+		return
+	}
+	controller := http.NewResponseController(w)
+	opened := false
+	onOpen := func() {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Accel-Buffering", "no")
+		w.Header().Set("Connection", "keep-alive")
+		w.WriteHeader(http.StatusOK)
+		_ = controller.Flush()
+		opened = true
+	}
+	publish := func(event ObservationEvent) error {
+		payload, err := json.Marshal(event)
+		if err != nil {
+			return nil
+		}
+		_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := w.Write(append(append([]byte("data: "), payload...), '\n', '\n')); err != nil {
+			return err
+		}
+		if controller.Flush() != nil {
+			return io.EOF
+		}
+		return nil
+	}
+	err = h.Broker.StreamObservations(r.Context(), sessionID, modalities, onOpen, publish)
+	if err == nil || errors.Is(err, io.EOF) || r.Context().Err() != nil {
+		return
+	}
+	if !opened {
+		writeError(w, err)
+		return
+	}
+	reason, nextAction := observationStreamInterruption(err)
+	payload, marshalErr := json.Marshal(ObservationEvent{
+		SessionID: sessionID, Modality: modalities[0], Kind: "gap",
+		ObservedAt: time.Now().UTC(), Reason: reason, NextAction: nextAction,
+	})
+	if marshalErr != nil {
+		return
+	}
+	_ = controller.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	_, _ = w.Write(append(append([]byte("data: "), payload...), '\n', '\n'))
+	_ = controller.Flush()
+}
+
+func observationStreamInterruption(err error) (string, string) {
+	switch {
+	case errors.Is(err, errSessionBusy):
+		return "human control has taken over the browser session", "Release human control and observe the current page again."
+	case errors.Is(err, errPrivateInputRequired):
+		return "private content is visible in the selected tab", "Complete private entry in Chrome and observe the page again."
+	case errors.Is(err, errObservationInterrupted):
+		return "selected-tab observation was interrupted", "Reconnect the tab and observe the page again."
+	case errors.Is(err, errObservationUnavailable):
+		return "selected-tab observation is unavailable", "Update the Vrooli Chrome extension or reconnect the tab, then observe again."
+	case errors.Is(err, ErrSessionNotOwned):
+		return "browser session ownership ended", "Reopen or reattach the browser session before observing again."
+	case errors.Is(err, sessionpermission.ErrDenied) || strings.Contains(strings.ToLower(err.Error()), "authorize") || strings.Contains(strings.ToLower(err.Error()), "permission"):
+		return "browser observation authorization was revoked", "Reauthorize the session and observe the current page again."
+	default:
+		return "browser observation stream ended", "Check the session status and reconnect if the page is still open."
+	}
+}
+
 func (h *HTTPHandler) act(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Instruction struct {
@@ -668,6 +745,9 @@ func writeError(w http.ResponseWriter, err error) {
 		return
 	case errors.Is(err, errPrivateInputRequired):
 		writeBrowserRejection(w, http.StatusForbidden, errPrivateInputRequired.Error())
+		return
+	case errors.Is(err, errObservationUnavailable):
+		writeErrorStatus(w, http.StatusServiceUnavailable, err)
 		return
 	case errors.As(err, &failure):
 		if failure.Status < 400 || failure.Status >= 500 {

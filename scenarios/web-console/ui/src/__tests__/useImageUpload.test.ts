@@ -50,7 +50,7 @@ describe("useImageUpload", () => {
     });
 
     expect(sendInput).not.toHaveBeenCalled();
-    expect(result.current.error).toBe("Only image files are accepted");
+    expect(result.current.error).toBe("Only image files are accepted · Upload an image file");
     expect(result.current.uploading).toBe(false);
   });
 

@@ -526,7 +526,7 @@
     "relock": "離れると再びロックされます。"
   },
   "access": {
-    "owner": "このページから Device Control は使用できません。このコンピューターで Device Control を直接開くか、Web Console から開いてください。",
+    "owner": "Device Control はこのセッションを確認できませんでした。ワークスペースから開いて、もう一度お試しください。",
     "title": "ワークスペースを開けません",
     "heading": "ようこそ",
     "copied": "コピーしました",
@@ -534,7 +534,7 @@
     "subtitle": "ブラウザやスマートフォンを操作し、手順を記録していつでも再生できます。",
     "try": "操作例を試す",
     "tryHint": "ログインや端末の接続は不要です。",
-    "ready": "このコンピューターで Device Control を直接開くか、Web Console から開いてください。ほかのウェブサイトのページからは使用できません。",
+    "ready": "Device Control はこのセッションを確認できませんでした。実行中か確認して、もう一度お試しください。",
     "private": "個人用タブや端末の共有には、あなたの許可が必要です。",
     "check": "再試行",
     "checking": "確認中…",
@@ -1057,7 +1057,22 @@
     "pairHint": "Android TV リモコンを使うには、テレビのペア設定を選び、画面のコードを入力してください。",
     "pairedHint": "ペア設定後は、新しいコードなしでリモコンを再接続できます。",
     "diagnostics": "技術情報",
-    "optional": "任意"
+    "optional": "任意",
+    "components": "ホスト ツール",
+    "componentsHint": "このアプリがこのコンピューター上で Android、テレビ、デスクトップ、メディアの処理に使うツールです。パッケージ版は同梱ツールを優先して解決します。",
+    "checkTools": "ツールを確認",
+    "ready": "準備完了",
+    "missing": "見つかりません",
+    "source": "取得元: {{source}}",
+    "requiredBy": "利用元: {{strategies}}",
+    "toolsChecked": "ホスト ツールを確認しました",
+    "storageCatalog": "アプリのストレージカタログ",
+    "storageCatalogHint": "既知のアプリケーションに宣言された永続ストレージの場所。オペレーターオーバーレイはファイルが変わると再読み込みされます。",
+    "storageRefresh": "カタログを更新",
+    "storageSource": "ソース: {{source}} · 世代 {{generation}}",
+    "storageOverlay": "オーバーレイ: {{path}}",
+    "storageEmpty": "ストレージ宣言がありません",
+    "storageMatch": "一致: {{names}}"
   },
   "status": {
     "label": "デバイスの状態: {{state}}",

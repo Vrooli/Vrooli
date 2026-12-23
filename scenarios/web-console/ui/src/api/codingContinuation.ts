@@ -7,6 +7,8 @@
  */
 import { authenticatedRestRequest } from "./client";
 
+import type { CodingLimit } from "./monetization";
+
 export type ContinuationRouteKind = "local" | "credits" | "handoff" | "own_key" | "hosted" | "wait" | "subscription";
 export type CreditFunding = "ready" | "low" | "signed_out" | "no_account" | "unavailable";
 
@@ -67,7 +69,7 @@ export interface ContinuationOffer {
   state: "clear" | "limited" | "on_credits" | "revocation_pending";
   harness: string;
   harness_name: string;
-  limit: { harness: string; kind: string; observed_at?: string; resets_at?: string };
+  limit: CodingLimit;
   primary?: string;
   routes: ContinuationRoute[];
   credits?: CreditTerms;

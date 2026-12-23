@@ -15,14 +15,36 @@ This follows the earlier trusted-HTTPS gateway direction without adding a
 reverse proxy, global certificate bypass, public exposure, or host firewall
 changes.
 
-The TV remote microphone audio is not exposed to third-party apps by this
-platform: the Google TV Remote service exposes its decoded microphone stream to
-the system assistant through a `BIND_TV_REMOTE_SERVICE` protected bridge that
-the preinstalled assistant holds, while the TV's own microphone feature is
-false. Portal keeps using standard WebView audio capture and Audio Tools streaming
-STT/TTS for any real Android input device and reports silence honestly instead
-of faking capture. No privileged Google remote service binding or signature
-permission bypass is added.
+The TV remote microphone audio is not exposed to a third-party app at all: the
+Google TV Remote service delivers its decoded stream only to the preinstalled
+assistant through the signature|privileged
+`android.permission.BIND_TV_REMOTE_SERVICE` bridge, and the TV's own
+`android.hardware.microphone` feature is false. Verified on the physical TV: the
+system `RecognitionService` captured `BUILTIN_AUDIO_ROUTE` (silent), and the
+system voice input does not listen while Portal holds the assistant component
+because the remote mic button keeps routing back to Portal. Portal therefore
+cannot receive the remote microphone, reports silence honestly instead of faking
+capture, and leaves the remote-mic assistant button with Google Assistant. It
+still uses standard WebView capture and Audio Tools streaming STT/TTS for any
+real input device (USB/host microphone). No privileged Google remote service
+binding or signature permission bypass is added.
+
+The remote's raw microphone stream is reachable in principle — it is the Google
+ATVV (Android TV Voice-over-BLE) protocol, service
+`ab5e0001-5a21-4f05-bc7d-af01f617b664` with an IMA/DVI ADPCM 16 kHz audio notify
+characteristic — and several non-Android projects capture it (b0o/ATVVoice,
+mi-remote-mapper, mi-ao, remote-buddy-windows). Android deliberately closes that
+route to third-party apps: AOSP `GattService` hard-codes the ATVV service UUID as
+a restricted service and requires `android.permission.BLUETOOTH_PRIVILEGED`
+(signature|privileged) for notification registration, descriptor writes and
+characteristic read/write on its handles. Verified on the physical TV: an
+independent Portal GATT client connected to the paired remote and discovered the
+ATVV service, but the Bluetooth stack rejected every
+`registerForNotification`/`writeDescriptor` with "permission check failed!". A
+privileged/rooted install would be the only way to consume it, which this locked
+production build (`ro.debuggable=0`, `release-keys`, verified-boot green, no
+su/Magisk) does not allow. No privileged install or GATT restriction bypass is
+added.
 
 ## Typed control-plane inventory and same-origin voice — 2026-12-15
 
@@ -76,6 +98,23 @@ context-image resolver returns no images for legacy messages that have no
 context attachments; messages with attachments still require an authenticated
 account. No physical speech qualification is claimed from successful microphone
 track acquisition alone.
+
+The app WebView that opens a scenario grants audio capture through
+`WebViewAudioPermissionPolicy` — only `RESOURCE_AUDIO_CAPTURE`, only to the exact
+HTTPS origin of the document the shell loaded, with a runtime `RECORD_AUDIO`
+request and every other resource and origin denied. Android's default
+`WebChromeClient` denies `getUserMedia`, so without this an owner's own voice
+control could not capture a microphone. Embedded owner documents are also served
+with `allow="microphone"` so the same capability survives an iframe host. This
+adds no camera, geolocation, Bluetooth, role or device-policy permission.
+
+Portal's TV voice overlay is the WebView capture path: the assistant button
+routes to it only while Portal holds the assistant component, and it reports the
+TV's silent built-in input honestly. Because the platform delivers the remote
+microphone only to Google's assistant, the operator leaves the assistant button
+with Google Assistant when the remote microphone is required. Portal never binds
+`BIND_TV_REMOTE_SERVICE`, never fakes audio, and still uses standard WebView
+capture and Audio Tools streaming STT/TTS for a real input device.
 
 The operator's physical remote assistant button sends Hisense/MediaTek IR key
 `4355` (`KEYCODE_IR_VOICE`) before Bluetooth pairing and triggers the system

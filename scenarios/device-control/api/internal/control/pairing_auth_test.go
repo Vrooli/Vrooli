@@ -397,14 +397,14 @@ func TestGoogleTVOnboardingReflectsStoredRemotePairing(t *testing.T) {
 		{StrategyID: "android-tv-remote", Name: "Living Room", Paired: true},
 		{StrategyID: "google-cast", Name: "SmartTV 4K"},
 	}, nil)
-	byID := map[string]map[string]string{}
-	for _, rung := range rungs {
-		byID[rung["id"]] = rung
+	byID := map[string]*Rung{}
+	for i := range rungs {
+		byID[rungs[i].ID] = &rungs[i]
 	}
-	require.Equal(t, "available", byID["google-tv-discovery"]["status"])
-	require.Equal(t, "available", byID["remote-pairing"]["status"])
-	require.Equal(t, "available", byID["paired-transport"]["status"])
-	require.Contains(t, byID["paired-transport"]["next_action"], "without another code")
+	require.Equal(t, "available", byID["google-tv-discovery"].Status)
+	require.Equal(t, "available", byID["remote-pairing"].Status)
+	require.Equal(t, "available", byID["paired-transport"].Status)
+	require.Contains(t, byID["paired-transport"].NextAction, "without another code")
 }
 
 func TestGoogleTVOnboardingPreservesPartialDiscovery(t *testing.T) {
@@ -412,14 +412,14 @@ func TestGoogleTVOnboardingPreservesPartialDiscovery(t *testing.T) {
 	rungs = applyGoogleTVOnboardingProbe(rungs, []DiscoveredService{
 		{StrategyID: "google-cast", Name: "Living Room"},
 	}, errors.New("android-tv-remote: browse deadline exceeded"))
-	byID := map[string]map[string]string{}
-	for _, rung := range rungs {
-		byID[rung["id"]] = rung
+	byID := map[string]*Rung{}
+	for i := range rungs {
+		byID[rungs[i].ID] = &rungs[i]
 	}
-	require.Equal(t, "degraded", byID["lan-multicast"]["status"])
-	require.Equal(t, "available", byID["google-tv-discovery"]["status"])
-	require.Contains(t, byID["google-tv-discovery"]["next_action"], "Living Room")
-	require.Contains(t, byID["google-tv-discovery"]["next_action"], "degraded")
+	require.Equal(t, "degraded", byID["lan-multicast"].Status)
+	require.Equal(t, "available", byID["google-tv-discovery"].Status)
+	require.Contains(t, byID["google-tv-discovery"].NextAction, "Living Room")
+	require.Contains(t, byID["google-tv-discovery"].NextAction, "degraded")
 }
 
 func TestPairingAttemptBelongsToOneOperatorAndOneTV(t *testing.T) {

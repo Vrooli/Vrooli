@@ -125,3 +125,14 @@ func TestCastDiscoveryTreatsDualStackAsOneReceiver(t *testing.T) {
 	_, err = New(WithDevices(found[0], duplicate), WithClient(client)).ForDevice("speaker").(strategy.Enumerator).Enumerate(t.Context())
 	require.ErrorContains(t, err, "multiple Cast services")
 }
+
+func TestObservedDevicesDeclareCastClass(t *testing.T) {
+	speaker := Device{IdentityKey: "speaker", Name: "Bedroom", Model: "Nest Mini", Endpoint: "192.0.2.2:8009"}
+	if got := speaker.observed(strategy.StatusAvailable).DeviceClass; got != strategy.ClassSpeaker {
+		t.Fatalf("speaker class = %q, want %q", got, strategy.ClassSpeaker)
+	}
+	tv := Device{IdentityKey: "tv", Name: "Living room", Model: "Chromecast", Endpoint: "192.0.2.3:8009"}
+	if got := tv.observed(strategy.StatusAvailable).DeviceClass; got != strategy.ClassTV {
+		t.Fatalf("tv class = %q, want %q", got, strategy.ClassTV)
+	}
+}

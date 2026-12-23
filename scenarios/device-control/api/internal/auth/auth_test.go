@@ -84,6 +84,21 @@ func testProfile() Profile {
 	return Profile{ID: "profile-1", DeviceID: "android-test", Method: MethodPIN, CredentialIdentity: CredentialNamespace + "android-test/profile-1", CredentialField: "unlock", Verification: "fresh_lock_state_unlocked"}
 }
 
+func TestRoutedGuestReachTokenUsesCredentialAuthority(t *testing.T) {
+	resolver := &fakeResolver{status: ProviderStatus{Provider: "fake", ProviderState: "available"}}
+	store, err := NewStore(nil, resolver)
+	require.NoError(t, err)
+	require.NoError(t, store.SaveRoutedGuestReachToken(context.Background(), "guest-reach-123", "reach-token-fixture"))
+	require.Equal(t, "reach-token-fixture", resolver.value)
+	require.NotContains(t, resolver.identity, "guest-reach-123")
+	require.Equal(t, routedGuestReachField, resolver.field)
+	loaded, err := store.LoadRoutedGuestReachToken(context.Background(), "guest-reach-123")
+	require.NoError(t, err)
+	require.Equal(t, "reach-token-fixture", loaded)
+	require.NoError(t, store.DeleteRoutedGuestReachToken(context.Background(), "guest-reach-123"))
+	require.Empty(t, resolver.value)
+}
+
 func TestProfilePersistenceNeverStoresCredentialMaterial(t *testing.T) {
 	db, err := sql.Open("sqlite", "file:auth-profile-test?mode=memory&cache=shared")
 	require.NoError(t, err)

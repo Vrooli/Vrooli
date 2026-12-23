@@ -213,10 +213,12 @@ describe("TerminalLauncher", () => {
       <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />,
     );
     fireEvent.click(screen.getByTestId("launcher-agent-codex"));
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
     fireEvent.click(screen.getByTestId("launcher-agent-claude-code"));
     expect(onLaunch).not.toHaveBeenCalled();
-    expect(screen.getByTestId("launcher-agent-claude-code")).toHaveAttribute("aria-checked", "true");
     await waitFor(() => { expect(modelSelectionClient.getRoleModelChoices).toHaveBeenCalledWith({ agentId: "claude", targetId: "local", launchCommand: testShortcuts[0]?.command, businessAccountId: "" }, { signal: expect.any(AbortSignal) as unknown }); });
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
+    expect(screen.getByTestId("launcher-agent-claude-code")).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByTestId("launcher-submit-selection"));
     expect(onLaunch).toHaveBeenCalledWith(
       expect.objectContaining({ command: "vrooli agent launch --runner claude --arg=--dangerously-skip-permissions" }),
@@ -274,8 +276,6 @@ describe("TerminalLauncher", () => {
     await waitFor(() => { expect(getBusinessAccountUsage).toHaveBeenLastCalledWith("acct-two"); });
     await screen.findByTestId("launcher-business-account-usage");
     fireEvent.click(screen.getByTestId("launcher-submit-selection"));
-    expect(onLaunch).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "launcher.startPaidSession" }));
     expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({
       command: "opencode",
       agentLaunch: expect.objectContaining({ model: "coding", provider: "vrooli-credits" }) as unknown,

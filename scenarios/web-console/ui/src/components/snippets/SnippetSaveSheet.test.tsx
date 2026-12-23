@@ -39,23 +39,25 @@ describe("SnippetSaveSheet", () => {
   });
 
   it("wraps a selected phrase with a valid variable and updates the real count", () => {
-    vi.spyOn(window, "prompt").mockReturnValue("scenario");
     render(<SnippetSaveSheet open onClose={vi.fn()} mode="create" initialBody="Check web-console first" />);
     const body = screen.getByTestId<HTMLTextAreaElement>("snippet-save-body");
     body.setSelectionRange(6, 17);
     fireEvent.select(body);
     fireEvent.click(screen.getByTestId("snippet-make-variable"));
+    fireEvent.change(screen.getByLabelText("snippets.variables.namePrompt"), { target: { value: "scenario" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add variable" }));
     expect(body.value).toBe("Check {{scenario}} first");
     expect(screen.getByTestId("snippet-variable-count")).toHaveTextContent("snippets.variableCount");
   });
 
   it("rejects an invalid name without changing the body", () => {
-    vi.spyOn(window, "prompt").mockReturnValue("Scenario");
     render(<SnippetSaveSheet open onClose={vi.fn()} mode="create" initialBody="Check web-console" />);
     const body = screen.getByTestId<HTMLTextAreaElement>("snippet-save-body");
     body.setSelectionRange(6, 17);
     fireEvent.select(body);
     fireEvent.click(screen.getByTestId("snippet-make-variable"));
+    fireEvent.change(screen.getByLabelText("snippets.variables.namePrompt"), { target: { value: "Scenario" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add variable" }));
     expect(body.value).toBe("Check web-console");
     expect(screen.getByTestId("snippet-variable-error")).toHaveTextContent("snippets.variables.invalidName");
   });

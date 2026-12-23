@@ -1,4 +1,5 @@
 import type { TerminalMessage } from "../types/terminal";
+import { normalizeSurface, type LeaderSurface } from "./leaderSurface";
 
 /**
  * State owned by the terminal wire protocol. This is deliberately separate
@@ -26,6 +27,11 @@ export interface TerminalProtocolState {
   leaderClass: string;
   /** The leader's virtual keyboard covers part of its viewport. */
   leaderKbOpen: boolean;
+  /**
+   * The leader's declared surface: where its terminal sits in its window and
+   * what chrome surrounds it. `null` until a leader declares one.
+   */
+  leaderSurface: LeaderSurface | null;
   viewerCount: number;
 }
 
@@ -49,6 +55,7 @@ export const initialTerminalProtocolState: TerminalProtocolState = {
   leaderDevice: "",
   leaderClass: "",
   leaderKbOpen: false,
+  leaderSurface: null,
   viewerCount: 1,
 };
 
@@ -66,6 +73,11 @@ function applyLeaderPresentation(next: TerminalProtocolState, msg: TerminalMessa
   if (typeof msg.leaderDevice === "string") next.leaderDevice = msg.leaderDevice;
   if (typeof msg.deviceClass === "string") next.leaderClass = msg.deviceClass;
   if (typeof msg.kbOpen === "boolean") next.leaderKbOpen = msg.kbOpen;
+  if (msg.surface !== undefined) {
+    // An explicit surface frame replaces the declaration; a malformed one
+    // clears it so a follower never frames a stale layout.
+    next.leaderSurface = normalizeSurface(msg.surface);
+  }
   if (typeof msg.viewerCount === "number") next.viewerCount = msg.viewerCount;
 }
 

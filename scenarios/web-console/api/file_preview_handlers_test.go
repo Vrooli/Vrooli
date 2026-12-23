@@ -685,3 +685,29 @@ func TestFilePreviewArchiveVirtualTransportIsolation(t *testing.T) {
 		t.Fatal(got.Code)
 	}
 }
+
+func TestFilePreview_ReopenSessionLink(t *testing.T) {
+	root := t.TempDir()
+	srv := newFilePreviewTestServer(t, root)
+	id := newPreviewSession(t, srv)
+	file := filepath.Join(root, "example.html")
+	if err := os.WriteFile(file, []byte("ok"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	first := resolvePreview(t, srv, id, file)
+	for _, route := range []string{first.BlobURL, strings.TrimSuffix(first.BlobURL, "blob") + "runtime/"} {
+		if got := resolvePreview(t, srv, id, route); got.ResolvedPath != file {
+			t.Fatal(got.ResolvedPath)
+		}
+	}
+	reject := func(sessionID string) {
+		if _, err := newFilePreviewAdapter(srv).Resolve(t.Context(), filePreviewH.ResolveInput{SessionID: sessionID, Path: first.BlobURL}); !errors.Is(err, filePreviewH.ErrNotFound) {
+			t.Fatalf("wanted unavailable preview, got %v", err)
+		}
+	}
+	reject(newPreviewSession(t, srv))
+	if err := os.WriteFile(file, []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	reject(id)
+}

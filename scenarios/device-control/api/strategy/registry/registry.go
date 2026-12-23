@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
 
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
 	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
@@ -21,7 +24,13 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iosxcuitest"
 )
 
-type Registry struct{ items map[string]strategy.Strategy }
+type Registry struct {
+	items map[string]strategy.Strategy
+	// profiles is the declared topology index, built once at construction from
+	// each adapter's Profiler. It lets discovery scope and device class be read
+	// without describing a device.
+	profiles map[string]strategy.Profile
+}
 
 type DeviceDeclaration struct {
 	Device      strategy.Device      `json:"device"`
@@ -29,13 +38,65 @@ type DeviceDeclaration struct {
 }
 
 func New(items ...strategy.Strategy) *Registry {
-	r := &Registry{items: map[string]strategy.Strategy{}}
+	r := &Registry{items: map[string]strategy.Strategy{}, profiles: map[string]strategy.Profile{}}
 	for _, item := range items {
-		if item != nil {
-			r.items[item.ID()] = item
+		if item == nil {
+			continue
+		}
+		id := item.ID()
+		r.items[id] = item
+		if profiler, ok := item.(strategy.Profiler); ok {
+			r.profiles[id] = profiler.Profile()
 		}
 	}
 	return r
+}
+
+// Profile returns the declared topology for an adapter id.
+func (r *Registry) Profile(id string) (strategy.Profile, bool) {
+	if r == nil {
+		return strategy.Profile{}, false
+	}
+	p, ok := r.profiles[id]
+	return p, ok
+}
+
+// DeclaresScope reports whether the adapter with this id declares a discovery
+// scope. A scan for a scope probes exactly the adapters that declare it.
+func (r *Registry) DeclaresScope(id, scope string) bool {
+	p, ok := r.Profile(id)
+	return ok && p.DeclaresScope(scope)
+}
+
+// ScopeOf returns an adapter's primary declared discovery scope, or "" when the
+// adapter declares none. It is the declared replacement for mapping a strategy
+// id to a scan scope by hand.
+func (r *Registry) ScopeOf(id string) string {
+	if p, ok := r.Profile(id); ok && len(p.DiscoveryScopes) > 0 {
+		return p.DiscoveryScopes[0]
+	}
+	return ""
+}
+
+// Profiles returns every declared profile keyed by strategy id, in stable id
+// order for a deterministic audit.
+func (r *Registry) Profiles() []DeviceProfile {
+	ids := make([]string, 0, len(r.profiles))
+	for id := range r.profiles {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	out := make([]DeviceProfile, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, DeviceProfile{StrategyID: id, Profile: r.profiles[id]})
+	}
+	return out
+}
+
+// DeviceProfile pairs a strategy id with its declared topology.
+type DeviceProfile struct {
+	StrategyID string           `json:"strategy_id"`
+	Profile    strategy.Profile `json:"profile"`
 }
 
 func Default() *Registry { return DefaultWithEnvironment(environment.OSReader{}) }
@@ -47,12 +108,14 @@ func DefaultWithEnvironment(env environment.Reader) *Registry {
 	if env == nil {
 		env = environment.MapReader{}
 	}
+	// The host operating system is one machine fact, resolved once here from
+	// the shared substrate model and injected into the adapters that branch on
+	// it. Adapters never read a package global, so a non-macOS control plane can
+	// still construct a macOS adapter without lying about the current host.
+	hostOS := substrate.HostOSFromGOOS(runtime.GOOS)
+	adbConfig := androidADBConfig(env)
 	return New(
-		androidadb.NewWithConfig(androidadb.Config{
-			Serial:                 strings.TrimSpace(environment.Value(env, "ANDROID_SERIAL")),
-			RequireDefaultServer:   hasADBServerOverride(env),
-			CompressedSemanticDump: strings.EqualFold(strings.TrimSpace(environment.Value(env, "DEVICE_CONTROL_ANDROID_UIAUTOMATOR_COMPRESSED")), "true"),
-		}),
+		androidadb.NewWithConfig(adbConfig),
 		configuredAndroidTVRemote(env), configuredGoogleCast(env),
 		homeassistant.NewWithEnvironment(env),
 		hostdesktop.NewWithConfig(hostdesktop.Config{
@@ -62,8 +125,9 @@ func DefaultWithEnvironment(env environment.Reader) *Registry {
 			SessionID:        strings.TrimSpace(environment.Value(env, "XDG_SESSION_ID")),
 			SessionType:      strings.TrimSpace(environment.Value(env, "XDG_SESSION_TYPE")),
 			WaylandDisplay:   strings.TrimSpace(environment.Value(env, "WAYLAND_DISPLAY")),
+			HostOS:           hostOS,
 		}),
-		iossimctl.NewWithUDID(strings.TrimSpace(environment.Value(env, "IOS_SIMULATOR_UDID"))),
+		iossimctl.NewWithConfig(iossimctl.Config{UDID: strings.TrimSpace(environment.Value(env, "IOS_SIMULATOR_UDID")), HostOS: hostOS}),
 		iosxcuitest.New(), iosmirror.New(),
 	)
 }
@@ -76,6 +140,37 @@ func hostNodeID(env environment.Reader) string {
 		return strings.TrimSpace(id)
 	}
 	return "local"
+}
+
+// androidADBConfig resolves the ADB server ownership policy once. An explicit
+// ADB server environment override or DEVICE_CONTROL_ADB_SERVER_MODE=shared
+// keeps the operator's daemon; otherwise the app owns a private loopback daemon
+// and its own ANDROID_USER_HOME so ports/keys do not collide with Android Studio.
+func androidADBConfig(env environment.Reader) androidadb.Config {
+	config := androidadb.Config{
+		Serial:                 strings.TrimSpace(environment.Value(env, "ANDROID_SERIAL")),
+		RequireDefaultServer:   hasADBServerOverride(env),
+		CompressedSemanticDump: strings.EqualFold(strings.TrimSpace(environment.Value(env, "DEVICE_CONTROL_ANDROID_UIAUTOMATOR_COMPRESSED")), "true"),
+	}
+	mode := strings.ToLower(strings.TrimSpace(environment.Value(env, "DEVICE_CONTROL_ADB_SERVER_MODE")))
+	if mode == "shared" {
+		config.PrivateADBServer = false
+		return config
+	}
+	if config.RequireDefaultServer {
+		return config
+	}
+	// private is the default for the product; an operator override of the
+	// ambient daemon keeps shared mode until explicitly cleared.
+	config.PrivateADBServer = true
+	config.ADBServerPort = strings.TrimSpace(environment.Value(env, "DEVICE_CONTROL_ADB_SERVER_PORT"))
+	config.ADBUserHome = strings.TrimSpace(environment.Value(env, "DEVICE_CONTROL_ADB_HOME"))
+	if config.ADBUserHome == "" {
+		if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+			config.ADBUserHome = filepath.Join(home, ".vrooli", "device-control", "adb")
+		}
+	}
+	return config
 }
 
 func hasADBServerOverride(env environment.Reader) bool {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -93,6 +94,27 @@ func observe(ctx *appctx.Context, id string, rc cliapp.RunContext) error {
 		return err
 	}
 	return doTargetJSON(ctx, id, "observe", input, input, browserclient.Output{JSON: rc.Stdout(), Screenshot: rc.Flag("out")})
+}
+
+// events follows the managed session's console and network events over SSE.
+// The broker authorizes one observe admission before committing the stream;
+// each data line is one bounded ObservationEvent printed as JSON.
+func events(ctx *appctx.Context, id string, rc cliapp.RunContext) error {
+	modalities := rc.FlagValues("modality")
+	if len(modalities) == 0 {
+		modalities = []string{"console", "network"}
+	}
+	query := url.Values{}
+	for _, modality := range modalities {
+		if trimmed := strings.TrimSpace(modality); trimmed != "" {
+			query.Add("modality", trimmed)
+		}
+	}
+	headers, err := brokerHeaders()
+	if err != nil {
+		return err
+	}
+	return streamBrowserEvents(ctx, id, query, headers, rc.Stdout())
 }
 
 func readSession(operation string) sessionCommand {

@@ -76,6 +76,44 @@ func TestActuateUsesOneAuthorizedRequestWhenAlreadyRunning(t *testing.T) {
 	}
 }
 
+func TestActuateValueJSONPreservesTypedValue(t *testing.T) {
+	var bodies []map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/devices/fixture-tv/actuate" {
+			t.Fatalf("request = %s %s", r.Method, r.URL.Path)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		bodies = append(bodies, body)
+		_, _ = w.Write([]byte(`{"audit":{"id":"fixture-actuation","outcome":"success"}}`))
+	}))
+	defer server.Close()
+	t.Setenv("VROOLI_CLI_CONFIG_DIR", t.TempDir())
+	app, err := NewApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Run([]string{"--api-base", server.URL, "device", "actuate", "fixture-tv", "--property", "volume", "--value-json", "0.25", "--lease", "held-lease", "--json"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(bodies) != 1 || bodies[0]["value"] != 0.25 || bodies[0]["property"] != "volume" {
+		t.Fatalf("typed actuation body = %#v", bodies)
+	}
+	for _, args := range [][]string{
+		{"--api-base", server.URL, "device", "actuate", "fixture-tv", "--property", "volume", "--value", "1", "--value-json", "1", "--lease", "held-lease", "--json"},
+		{"--api-base", server.URL, "device", "actuate", "fixture-tv", "--property", "volume", "--value-json", "{bad", "--lease", "held-lease", "--json"},
+	} {
+		if err := app.Run(args); err == nil {
+			t.Fatalf("args %v should have been rejected", args)
+		}
+	}
+	if len(bodies) != 1 {
+		t.Fatalf("rejected actuation requests reached the API: %#v", bodies)
+	}
+}
+
 func TestDesktopCommandsParseWithoutAPIOrUndeclaredFlags(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "invalid.json")
 	if err := os.WriteFile(path, []byte(`{"unknown_field":true}`), 0600); err != nil {

@@ -84,6 +84,7 @@ type Chapter struct {
 	Message         string                `json:"message"`
 	EvidenceIDs     []string              `json:"evidence_ids,omitempty"`
 	FailureClass    string                `json:"failure_class,omitempty"`
+	FailureCode     string                `json:"failure_code,omitempty"`
 	Attempts        int                   `json:"attempts,omitempty"`
 	ArtifactInstall *ArtifactInstallProof `json:"artifact_install,omitempty"`
 	Outcome         *OperationOutcome     `json:"outcome,omitempty"`

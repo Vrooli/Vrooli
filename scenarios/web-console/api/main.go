@@ -181,6 +181,8 @@ type Server struct {
 	summarizeAutoPolicy   SummarizeAutoPolicy
 
 	conversations *ConversationStore
+	goals         *conversationGoals
+	stopGoals     func()
 
 	// File-preview subsystem: a transport-neutral resolver + an opaque,
 	// session-bound, expiring preview-id store the REST blob route serves
@@ -574,6 +576,7 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 	if srv.managedCodex != nil {
 		srv.managedCodex.startRecovery()
 	}
+	srv.goals = newConversationGoals(srv)
 	sessionAdapter := srv.setupRoutes()
 
 	// Start Codex rollout tailer for auto-TTS.
@@ -604,6 +607,7 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 	sessions.MarkRecoveryStarted()
 	recoveryCtx, cancelRecovery := context.WithCancel(context.Background())
 	recoveryDone := make(chan struct{})
+	srv.stopGoals = srv.goals.startWorker(recoveryDone)
 	srv.stopStartupRecovery = func() { cancelRecovery(); <-recoveryDone }
 	go func() {
 		defer close(recoveryDone)
@@ -712,16 +716,16 @@ func newCapabilityCheckers(ollamaURL, openrouterKey, bridgeURL, bridgeOwnerToken
 			ResolveURL: resolveBridgeScenarioURL,
 			Client:     &http.Client{Timeout: 3 * time.Second}, Probe: true,
 		},
-		"agent-manager":   &capabilities.ScenarioChecker{Slug: "agent-manager"},
-		"ai-gateway":      &capabilities.ScenarioChecker{Slug: "ai-gateway"},
-		"tunnel-manager":  &capabilities.ScenarioChecker{Slug: "tunnel-manager"},
-		"integration-hub": &capabilities.ScenarioChecker{Slug: "integration-hub", ActionKind: capabilities.ActionKindScenarioStart, ActionLabel: "Start Integration Hub", OperatorCommand: "vrooli scenario start integration-hub --json"},
-		// notification-hub owns the operator's notification preferences and the
-		// approvals inbox the shared operator-decision rail surfaces. The approvals
-		// inbox makes it a hard runtime dependency, so it needs a live reachability
-		// checker like any other declared scenario — discovery-probed, same as
-		// integration-hub.
-		"notification-hub": &capabilities.ScenarioChecker{Slug: "notification-hub"},
+	}
+	// Use the manifest's discovery and recovery metadata for every scenario
+	// without a specialized probe. A new integration needs no second registry.
+	for _, def := range capabilities.Known {
+		if def.DependencyKind == capabilities.DependencyScenario && checkers[def.ID] == nil {
+			checkers[def.ID] = &capabilities.ScenarioChecker{
+				Slug: def.DependencySlug, ActionKind: def.ActionKind,
+				ActionLabel: def.ActionLabel, OperatorCommand: def.OperatorCommand,
+			}
+		}
 	}
 	for _, definition := range capabilityprobe.AITools {
 		checkers[definition.ID] = capabilities.HostCapabilityChecker{Definition: definition}
@@ -1520,6 +1524,9 @@ func main() {
 		LifecycleConfiguredExternally: host != nil,
 		Cleanup: func(ctx context.Context) error {
 			hostErr := stopHost(ctx)
+			if srv.stopGoals != nil {
+				srv.stopGoals()
+			}
 			srv.webSockets.CloseAll()
 			srv.privateBrowsers.setQuiesced(true)
 			codexErr := srv.managedCodex.Shutdown(ctx)

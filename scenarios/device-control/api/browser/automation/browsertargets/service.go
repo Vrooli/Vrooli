@@ -41,6 +41,7 @@ var (
 	ErrClaimed         = errors.New("browser target already has a driver")
 	ErrLease           = errors.New("browser target control lease is missing, expired or no longer current")
 	ErrViewportChanged = errors.New("browser target viewport changed before input could be applied")
+	ErrInputRejected   = errors.New("browser target refused this input")
 	ErrInvalid         = errors.New("invalid browser target request")
 	ErrCreateConflict  = errors.New("browser target request already used with a different session profile")
 	ErrUnavailable     = errors.New("browser target provider is unavailable")

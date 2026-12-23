@@ -204,10 +204,22 @@ viewer receives the lease; it moves on explicit Take over, on follower input,
 or to the oldest remaining viewer when the leader disconnects. `size_info`
 broadcasts the authoritative grid and leader state to every viewer.
 
-Followers render that one grid faithfully rather than pretending to reflow it:
-`fitGrid` computes its fitted viewport, `archetypeForGrid` derives a geometric
-frame from grid aspect ratio, and `DeviceFrame` provides the labelled Take over
-affordance. A follower never has an independent terminal grid.
+Followers render that one grid faithfully rather than pretending to reflow it.
+A leader also declares a **surface** — where its terminal sits inside its own
+window and which chrome (sidebar, side panel, header, composer) surrounds it,
+as fractions of that window, plus its physical screen aspect. The follower
+composes that declaration into the device screen: `fitFollowerPresentation`
+fits the grid inside the declared terminal region, `DeviceSilhouette` draws the
+declared chrome and shapes its enclosure from the declared aspect (so a
+landscape screen never renders as a portrait tablet), and `DeviceFrame`
+provides the labelled Take over affordance. A follower never has an independent
+terminal grid. When no surface is declared, the follower frames the bare grid
+exactly as before.
+
+Because a follower screen is usually much smaller than the leader's, each
+declared band is capped (`clampSurfaceBands`) so the terminal keeps the majority
+of the screen: the follower still shows *which* chrome the leader has, without
+letting a tall composer or a wide side panel crowd the terminal into a column.
 
 ### Terminal Snapshot Replay
 

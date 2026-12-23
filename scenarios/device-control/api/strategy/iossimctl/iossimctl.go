@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -20,12 +21,50 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
-type Adapter struct{ udid string }
+// Config supplies the operator-selected simulator and the local host operating
+// system. HostOS is the shared substrate.HostOS machine fact, injected rather
+// than read from a package global so a test can prove the non-macOS branch
+// without pretending to be on another host. An empty HostOS defaults to this
+// machine's OS.
+type Config struct {
+	UDID   string
+	HostOS substrate.HostOS
+}
 
-func New() *Adapter { return NewWithUDID("") }
+type Adapter struct {
+	udid   string
+	hostOS substrate.HostOS
+}
 
-func NewWithUDID(udid string) *Adapter { return &Adapter{udid: strings.TrimSpace(udid)} }
-func (a *Adapter) ID() string          { return "ios-simctl" }
+func New() *Adapter { return NewWithConfig(Config{}) }
+
+func NewWithUDID(udid string) *Adapter { return NewWithConfig(Config{UDID: udid}) }
+
+func NewWithConfig(config Config) *Adapter {
+	hostOS := config.HostOS
+	if hostOS == "" {
+		hostOS = substrate.HostOSFromGOOS(runtime.GOOS)
+	}
+	return &Adapter{udid: strings.TrimSpace(config.UDID), hostOS: hostOS}
+}
+
+func (a *Adapter) ID() string { return "ios-simctl" }
+
+// Profile declares the iOS Simulator topology: the ios platform, the
+// ios-simulator discovery scope, and the simulator class.
+func (a *Adapter) Profile() strategy.Profile {
+	return strategy.Profile{
+		Platform:        strategy.PlatformIOS,
+		DeviceClasses:   []string{strategy.ClassSimulator},
+		DiscoveryScopes: []string{strategy.ScopeIOSSimulator},
+		TransportKind:   strategy.TransportKindIOSSimulator,
+		TransportRoles:  []string{strategy.TransportRoleDisplay, strategy.TransportRoleInput},
+		Guidance: []strategy.GuidanceRef{
+			{Title: "Connect and authorize an Apple target", Path: "docs/guides/connecting-a-device.md", Kind: strategy.GuidanceGuide},
+			{Title: "Device Control capabilities", Path: "docs/reference/capabilities.md", Kind: strategy.GuidanceReference},
+		},
+	}
+}
 
 type simctlDeviceList struct {
 	Devices map[string][]simctlDeviceInfo `json:"devices"`
@@ -82,7 +121,7 @@ func (a *Adapter) selectedBootedDevice(ctx context.Context) (simctlDeviceInfo, e
 // Enumerate exposes only the operator-selected, already booted iOS runtime.
 // A never-selected simulator cannot acquire a target simply by booting.
 func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
-	if strategy.HostOS != "darwin" || a.udid == "" {
+	if a.hostOS != substrate.MacOS || a.udid == "" {
 		return nil, nil
 	}
 	device, err := a.selectedBootedDevice(ctx)
@@ -96,14 +135,14 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 	digest := sha256.Sum256([]byte(device.UDID))
 	return []strategy.Device{{
 		ID: fmt.Sprintf("ios-simulator-%x", digest[:12]), Name: strings.TrimSpace(device.Name), Model: "iOS Simulator",
-		Serial: device.UDID, Kind: "emulator", StrategyID: a.ID(), Transport: "simctl", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC(),
+		Serial: device.UDID, Kind: "emulator", DeviceClass: strategy.ClassSimulator, StrategyID: a.ID(), Transport: "simctl", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC(),
 	}}, nil
 }
 
 // ForDevice fences retained identities when the selected UDID changes.
 func (a *Adapter) ForDevice(serial string) strategy.Strategy {
 	if serial != a.udid {
-		return New()
+		return NewWithConfig(Config{HostOS: a.hostOS})
 	}
 	return a
 }

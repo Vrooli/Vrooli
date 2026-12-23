@@ -24,6 +24,12 @@ func desktopPrompt(env environment.Reader, cfg Config) (func(context.Context) er
 }
 
 func desktopQuestion(env environment.Reader, cfg Config, accept, message string) (func(context.Context) error, error) {
+	if !InteractiveDesktopConsent(env) {
+		// Interactive desktop consent is disabled by the deployment's single
+		// policy. The caller still opens and verifies the login session; it just
+		// shows no dialog. This is the one gate every desktop confirmation reads.
+		return func(context.Context) error { return nil }, nil
+	}
 	vars := []string{"PATH=/usr/bin:/bin", "HOME=" + environment.Value(env, "HOME"), "LANG=" + environment.Value(env, "LANG")}
 	title := "Device Control"
 	names := []string{"/usr/bin/zenity"}

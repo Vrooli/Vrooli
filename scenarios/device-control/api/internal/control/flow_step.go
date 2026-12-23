@@ -124,6 +124,9 @@ func (e *flowStep) attempt(ctx context.Context) error {
 	if err := authorizeAgentRunOperation(ctx); err != nil {
 		return err
 	}
+	if err := e.checkRoutedLease(ctx); err != nil {
+		return err
+	}
 	if err := e.service.checkLeaseAttachment(ctx, e.session); err != nil {
 		return err
 	}
@@ -141,8 +144,14 @@ func (e *flowStep) attempt(ctx context.Context) error {
 			if e.op.Route == strategy.RouteWebView && state.ForegroundPackage != e.step.Target {
 				return errWebViewStale
 			}
-			if err != nil || state.LockState != "unlocked" || state.ScreenState != "on" {
-				return fmt.Errorf("visible surface unavailable: lock state is %q and screen state is %q", state.LockState, state.ScreenState)
+			if err != nil {
+				return strategy.NewFailureError(strategy.FailureSurfaceUnavailable, fmt.Sprintf("visible surface unavailable: state could not be read: %v", err))
+			}
+			if state.ScreenState != "on" {
+				return strategy.NewFailureError(strategy.FailureScreenOff, fmt.Sprintf("visible surface unavailable: screen state is %q and lock state is %q", state.ScreenState, state.LockState))
+			}
+			if state.LockState != "unlocked" {
+				return strategy.NewFailureError(strategy.FailureDeviceLocked, fmt.Sprintf("visible surface unavailable: lock state is %q and screen state is %q", state.LockState, state.ScreenState))
 			}
 		}
 	}
@@ -227,6 +236,9 @@ func (e *flowStep) finish(ctx, runctx context.Context, err error) string {
 		return "no_evidence"
 	}
 	e.chapter.FailureClass = classifyFlowFailure(err)
+	if failure, ok := strategy.FailureOf(err); ok {
+		e.chapter.FailureCode = failure.Code
+	}
 	switch {
 	case errors.As(err, &disconnected):
 		e.result.Disposition, e.chapter.Disposition = "device_disconnected", "device_disconnected"

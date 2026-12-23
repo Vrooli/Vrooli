@@ -46,6 +46,9 @@ export function EmbeddedScenarioFrame({ src, title, className }: Props) {
       title={title}
       className={className}
       sandbox="allow-forms allow-scripts allow-same-origin"
+      // The embedded owner may use the microphone for its own voice control;
+      // microphone is user-gated and is not a native or top-level privilege.
+      allow="microphone"
       referrerPolicy="no-referrer"
       // Resource errors do not bubble consistently across browser engines.
       // Keep an element-level listener alongside React's delegated handler.

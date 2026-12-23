@@ -27,7 +27,8 @@ export function hasOwnerEnforcedLimit(choice: RoleModelChoice): boolean {
 /**
  * Only a route whose owner is unknown is unsafe to offer. A stale catalog is a
  * warning, not a lockout: the operator can still choose any declared model, and
- * metered choices use the same explicit cost review as a fresh list.
+ * metered choices state their price beside the model name exactly as a fresh
+ * list does.
  */
 export function choiceBlocked(choice: RoleModelChoice): boolean {
   // An unclassified source is not safe to launch even when the catalog failed

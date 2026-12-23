@@ -15,6 +15,7 @@ import (
 	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/contracts"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/drivertest"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/testutil"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/testutil/fakedriver"
@@ -721,14 +722,17 @@ func TestRepeatedStartPreservesTransportSequenceAcrossLiveHandles(t *testing.T) 
 			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"session_id": "same-session", "lease_id": "same-lease", "last_instruction_sequence": highWater}))
 			return
 		}
-		var body map[string]any
-		require.NoError(t, json.NewDecoder(request.Body).Decode(&body))
-		sequence, _ := body["operation_sequence"].(float64)
+		run, err := drivertest.ReadRun(request)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		sequence := float64(run.OperationSequence)
 		sequences = append(sequences, sequence)
 		if sequence > highWater {
 			highWater = sequence
 		}
-		_, _ = w.Write([]byte(`{"success":true}`))
+		run.Reply(w, &contracts.ProtoStepOutcome{Success: true})
 	}))
 	client, err := driver.NewClientWithURL(server.URL, driver.WithoutCircuitBreaker())
 	require.NoError(t, err)

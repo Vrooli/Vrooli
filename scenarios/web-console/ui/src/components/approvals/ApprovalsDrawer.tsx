@@ -52,6 +52,7 @@ import {
   sourceLabel,
 } from "./approvalsFormat";
 import { buildSessionAttentionQueue, type SessionAttentionEntry } from "./attentionQueue";
+import type { PreviewSourceContext } from "@vrooli/file-viewer";
 
 export type FilterMode = "needs-you" | "pending" | "all" | "resolved" | "expired";
 type AttentionSelection = { kind: "approval" | "session"; id: string; explicit: boolean; direct?: ApprovalDecision | "loading" | "missing" | "failed" };
@@ -88,6 +89,7 @@ interface ApprovalsDrawerProps {
   /** Routed item selected from the attention sidebar. */
   selectedItemId?: string;
   onSelectItem?: (itemId: string | null) => void;
+  onOpenFilePreview?: (path: string, source: PreviewSourceContext) => void;
 }
 
 /**
@@ -95,7 +97,7 @@ interface ApprovalsDrawerProps {
  * collection rows, row actions, filters, and mobile collection/detail flow;
  * this component owns only attention data and approval/session actions.
  */
-export default function ApprovalsDrawer({ open, onClose, onActivateSession, embedded = false, filter: controlledFilter, onFilterChange, selectedItemId, onSelectItem }: ApprovalsDrawerProps) {
+export default function ApprovalsDrawer({ open, onClose, onActivateSession, embedded = false, filter: controlledFilter, onFilterChange, selectedItemId, onSelectItem, onOpenFilePreview }: ApprovalsDrawerProps) {
   const { t } = useTranslation();
   const rclStrings = useStrings();
   const queryClient = useQueryClient();
@@ -546,6 +548,7 @@ export default function ApprovalsDrawer({ open, onClose, onActivateSession, embe
       answering={answering}
       answerError={!confirming && answerError?.id === selectedApproval.id ? answerError.message : null}
       onChoose={(key) => { chooseOption(selectedApproval, key); }}
+      onOpenFilePreview={onOpenFilePreview}
       t={t}
     />
   ) : selection?.direct === "loading" ? (
@@ -824,6 +827,7 @@ function TextDecision({
   answering,
   answerError,
   onChoose,
+  onOpenFilePreview,
   t,
 }: {
   decision: ApprovalDecision;
@@ -832,6 +836,7 @@ function TextDecision({
   answering: boolean;
   answerError: string | null;
   onChoose: (optionKey: string) => void;
+  onOpenFilePreview?: (path: string, source: PreviewSourceContext) => void;
   t: TFunction;
 }) {
   const { title, summary, source } = decisionCopy(decision);
@@ -873,7 +878,7 @@ function TextDecision({
           </Text>
         )}
       </Cluster>
-      <ApprovalContextPanel decision={decision} contextUrl={decision.contextUrl} />
+      <ApprovalContextPanel decision={decision} contextUrl={decision.contextUrl} onOpenFilePreview={onOpenFilePreview} />
       <Separator />
 
       {resolved ? (

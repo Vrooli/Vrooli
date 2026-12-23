@@ -4,6 +4,8 @@ import { uploadFile } from "../uploads";
 import { getTTSHookStatus, recordTTSHookAck, recordTTSPlaybackEvent, updateTTSHookConfig } from "../ttsHook";
 import { extractAPIError } from "../../lib/errors";
 
+vi.mock("../../lib/auth", () => ({ getAccessToken: async () => null }));
+
 describe("REST exception wrappers", () => {
   beforeEach(() => vi.restoreAllMocks());
 

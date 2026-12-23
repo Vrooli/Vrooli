@@ -87,6 +87,8 @@ const storeState: Record<string, unknown> = {
   kokoroVoice: "af_heart", kokoroSpeed: 1.0,
   ttsBackendPreference: "auto", voiceShortcut: "",
   deviceFontSize: {},
+  paneStatuses: {},
+  setPaneStatus: vi.fn(),
   panes: [{ sessionId: SESSION_ID, name: "test", headerColor: "transparent", themeId: "default", fontSize: 14, groupId: null }],
   activePane: SESSION_ID,
   renamePaneById: vi.fn(),
@@ -175,13 +177,16 @@ describe("TerminalPane TTS stop prevents retry loop", () => {
         useConversationStore.getState().appendEvent(makeEvent(`evt-multi-${i}`, 100 + i, `Message ${i}`));
       });
     }
+    // Receipt alone does not mark replies seen. Simulate the reader reaching the last one.
+    act(() => { useConversationStore.getState().updateCursor(SESSION_ID, { lastSeenSequence: 103 }); });
 
     await act(async () => {
       ref.current?.playback.stop();
     });
 
     const session = useConversationStore.getState().sessions[SESSION_ID];
-    expect(session?.cursor.lastSeenSequence).toBeGreaterThanOrEqual(103);
+    expect(session?.events.map(event => event.sequence)).toEqual([101, 102, 103]);
+    expect(session?.cursor.lastSeenSequence).toBe(103);
     expect(session?.cursor.lastListenedSequence).toBe(0);
     expect(mockSpeakParagraphs).not.toHaveBeenCalled();
   });

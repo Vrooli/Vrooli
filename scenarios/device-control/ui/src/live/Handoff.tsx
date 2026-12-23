@@ -1,4 +1,5 @@
 import { temporaryAndroid, type Surface } from "../api/surfaces";
+import { hasTransportKind } from "../api/topology";
 import { AgentInstructions, BrowserInstructions } from "../components/AgentInstructions";
 import { Sheet } from "../components/Feedback";
 import { selectors } from "../consts/selectors";
@@ -33,9 +34,7 @@ function AccessGuide({ surface }: { surface: Surface }) {
         <AgentInstructions instructions={t(strings.live.desktopGuide, { command: "device-control agent attach host-desktop" })} />
       </>
     );
-  const android =
-    surface.device?.strategy_id === "android-adb" ||
-    surface.device?.transports?.some((transport) => transport.strategy_id === "android-adb");
+  const android = hasTransportKind(surface.device, "adb");
   if (android && surface.capabilities.includes("input") && surface.capabilities.includes("frame"))
     return (
       <>

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -26,18 +27,28 @@ type Config struct {
 	SessionID        string
 	SessionType      string
 	WaylandDisplay   string
+	// HostOS is the shared substrate.HostOS machine fact. It selects the
+	// desktop transport's platform branch and is injected rather than read from
+	// a package global. An empty value defaults to this machine's OS.
+	HostOS substrate.HostOS
 }
 
 type Adapter struct {
 	display, hostNodeID, sessionID string
+	hostOS                         substrate.HostOS
 	wayland                        bool
 }
 
 func NewWithConfig(config Config) *Adapter {
+	hostOS := config.HostOS
+	if hostOS == "" {
+		hostOS = substrate.HostOSFromGOOS(runtime.GOOS)
+	}
 	a := &Adapter{
 		display:    strings.TrimSpace(config.Display),
 		hostNodeID: strings.TrimSpace(config.HostNodeID),
 		sessionID:  strings.TrimSpace(config.SessionID),
+		hostOS:     hostOS,
 		wayland:    strings.EqualFold(strings.TrimSpace(config.SessionType), "wayland") || strings.TrimSpace(config.WaylandDisplay) != "",
 	}
 	if a.display == "" && !a.wayland {
@@ -74,6 +85,26 @@ func helperDisplay(path string) string {
 
 func (a *Adapter) ID() string { return ID }
 
+// Profile declares the host desktop topology: the desktop platform and
+// discovery scope, and the desktop class.
+func (a *Adapter) Profile() strategy.Profile {
+	return strategy.Profile{
+		Platform:        strategy.PlatformDesktop,
+		DeviceClasses:   []string{strategy.ClassDesktop},
+		DiscoveryScopes: []string{strategy.ScopeDesktop},
+		TransportKind:   strategy.TransportKindDesktop,
+		TransportRoles:  []string{strategy.TransportRoleDisplay, strategy.TransportRoleInput, strategy.TransportRoleState},
+		Components: []strategy.ComponentRequirement{
+			{Name: strategy.ComponentFFmpeg, Required: false, Reason: "needed for native desktop VP8 streaming and video fallback"},
+			{Name: strategy.ComponentFFprobe, Required: false, Reason: "needed to measure recorded desktop media evidence"},
+		},
+		Guidance: []strategy.GuidanceRef{
+			{Title: "Connect and control a desktop", Path: "docs/guides/portal-desktop-owner.md", Kind: strategy.GuidanceGuide},
+			{Title: "Device Control CLI reference", Path: "docs/reference/cli-commands.md", Kind: strategy.GuidanceReference},
+		},
+	}
+}
+
 func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 	declaration, err := a.Describe(ctx)
 	if err != nil {
@@ -99,6 +130,7 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 		Serial:       node + ":" + session,
 		Model:        "Local desktop",
 		Kind:         "desktop",
+		DeviceClass:  strategy.ClassDesktop,
 		StrategyID:   a.ID(),
 		Transport:    "local",
 		Health:       strategy.StatusAvailable,
@@ -112,12 +144,12 @@ func (a *Adapter) Describe(context.Context) (strategy.Declaration, error) {
 	reason, next := "desktop access requires a signed user session", "Connect the signed desktop helper or the Bridge companion."
 	configured := a.display != "" || a.sessionID != ""
 	switch {
-	case strategy.HostOS == "linux" && a.wayland:
+	case a.hostOS == substrate.Linux && a.wayland:
 		// Never advertise XWayland as the compositor's private desktop.
 		reason, next, configured = "Wayland requires a portal-backed desktop session", "Choose the GNOME or KDE helper and approve sharing on the desktop.", false
-	case strategy.HostOS == "windows":
+	case a.hostOS == substrate.Windows:
 		reason, next, configured = "the Windows desktop transport is unavailable", "Use a qualified desktop owner. Windows UI Automation is limited to local fixtures.", false
-	case strategy.HostOS == "darwin":
+	case a.hostOS == substrate.MacOS:
 		reason, next, configured = "macOS requires the Bridge companion", "Select the approved Mac in Web Console and check companion readiness.", false
 	}
 	d := strategy.UnavailableDeclaration(a.ID(), description, []strategy.Capability{

@@ -74,6 +74,7 @@ async function pairSelectedTab(message, onLeaseCreated = () => {}, groupId) {
   const lease = {
     tabId, agentTab, groupId, background: background === true, origin,
     startedAt: Date.now(), returnAddress: address, expectedDocument: message.expectedDocument,
+    currentURL: tabURL,
     siteStamp: address && await siteStamp(address, new URL(tabURL).origin),
     site: message.acrossSites === true ? null : new URL(tabURL).origin,
     showPointer: preferences.showPointer !== false,

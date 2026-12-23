@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // RelationConfirmation is the outcome of an owner-confirmed transport relation.
@@ -47,7 +48,9 @@ func (s *Service) ConfirmRelation(ctx context.Context, candidateID string, force
 		return RelationConfirmation{}, fmt.Errorf("both identities of candidate %q must still be retained", candidateID)
 	}
 	canonical, member := left, right
-	if left.StrategyID == "android-adb" && right.StrategyID != "android-adb" {
+	leftADB := recordHasTransportKind(left, strategy.TransportKindADB)
+	rightADB := recordHasTransportKind(right, strategy.TransportKindADB)
+	if leftADB && !rightADB {
 		canonical, member = right, left
 	}
 	if !force && !modelsAgree(canonical.Model, canonical.Name, member.Model, member.Name) {
@@ -106,7 +109,7 @@ func (s *Service) AttachNetworkTransport(ctx context.Context, adbID, targetID st
 		s.mu.Lock()
 		state, hasState := s.transportStates[adbID]
 		s.mu.Unlock()
-		if serial == "" || !hasState || state.StrategyID != "android-adb" || state.Serial != serial || strings.TrimSpace(state.Endpoint) == "" {
+		if serial == "" || !hasState || s.transportKindForID(state.StrategyID) != strategy.TransportKindADB || state.Serial != serial || strings.TrimSpace(state.Endpoint) == "" {
 			return RelationConfirmation{}, fmt.Errorf("device %q is already canonical, but no verified ADB transport matches its serial claim", targetID)
 		}
 		return RelationConfirmation{

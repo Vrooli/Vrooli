@@ -108,7 +108,7 @@ func (c *Client) Bounds(ctx context.Context, ref Ref) (x int32, y int32, width u
 	if !containsInterface(interfaces, "org.a11y.atspi.Component") {
 		return 0, 0, 0, 0, false, nil
 	}
-	body, callErr := c.wire.call(ctx, ref.Owner, ref.Path, "org.a11y.atspi.Component.GetExtents", int32(0))
+	body, callErr := c.wire.call(ctx, ref.Owner, ref.Path, "org.a11y.atspi.Component.GetExtents", uint32(0))
 	var rect struct {
 		X      int32
 		Y      int32

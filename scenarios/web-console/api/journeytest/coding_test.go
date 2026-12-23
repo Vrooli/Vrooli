@@ -30,7 +30,7 @@ func startDoor(t *testing.T, upstream string) doorFixture {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	t.Cleanup(cancel)
-	cmd := exec.CommandContext(ctx, "go", "test", "./journeytest", "-run", "^TestJourneyDoorServer$", "-v", "-count=1", "-timeout", "10m")
+	cmd := exec.CommandContext(ctx, "go", "test", "-tags=lpbs_qualification", "./journeytest", "-run", "^TestJourneyDoorServer$", "-v", "-count=1", "-timeout", "10m")
 	cmd.Dir = filepath.Join("..", "..", "..", "landing-page-business-suite", "api")
 	cmd.Env = append(os.Environ(), "GOWORK=off", "VROOLI_JOURNEY_DOOR_SERVER=1", "VROOLI_JOURNEY_ROUTER_URL="+upstream)
 	stdout, err := cmd.StdoutPipe()

@@ -12,14 +12,14 @@ import (
 
 // A composed TV may have an ADB serial or Bluetooth address as its
 // primary identity. Neither identifies its Cast receiver.
-func retainedCast(record devices.Record, profile strategy.DeviceTransport) (googlecast.Device, bool) {
+func retainedCast(record devices.Record, profile strategy.DeviceTransport) (strategy.DiscoveredTarget, bool) {
 	var key string
 	for _, claim := range record.Claims {
 		if claim.Kind != identity.CastID || claim.StrategyID != "google-cast" || !claim.Valid() {
 			continue
 		}
 		if key != "" && !strings.EqualFold(key, claim.Value) {
-			return googlecast.Device{}, false
+			return strategy.DiscoveredTarget{}, false
 		}
 		key = claim.Value
 	}
@@ -29,9 +29,12 @@ func retainedCast(record devices.Record, profile strategy.DeviceTransport) (goog
 		}
 	}
 	if key == "" || profile.StrategyID != "google-cast" {
-		return googlecast.Device{}, false
+		return strategy.DiscoveredTarget{}, false
 	}
-	return googlecast.Device{IdentityKey: key, Name: record.Name, Model: record.Model, Endpoint: profile.Endpoint, PeerSHA256: profile.CastPeerSHA256}, true
+	return strategy.DiscoveredTarget{
+		ID: "google-cast:" + key, Serial: key, IdentityKey: key, IdentityKind: string(identity.CastID),
+		Name: record.Name, Model: record.Model, Endpoint: profile.Endpoint, PeerSHA256: profile.CastPeerSHA256, Transport: "google-cast",
+	}, true
 }
 
 // Resolve the selected ID under the inventory gate. A subsequent Add from
@@ -73,7 +76,7 @@ func (s *Service) selectCast(ctx context.Context, scan *inventoryScan) error {
 		scan.id = owner
 		scan.retained = true
 	} else if isCast {
-		scan.cast = &googlecast.Device{IdentityKey: chosen}
+		scan.cast = &strategy.DiscoveredTarget{ID: "google-cast:" + chosen, Serial: chosen, IdentityKey: chosen, Transport: "google-cast"}
 	}
 	return nil
 }

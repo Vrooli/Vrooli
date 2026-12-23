@@ -163,6 +163,23 @@ describe("ApprovalContextPanel", () => {
     expect(screen.getByText("Event")).not.toBeVisible();
     expect(screen.getByText("Technical details")).toBeInTheDocument();
   });
+
+  it("hands a technical-details file link to the workspace preview", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const onOpenFilePreview = vi.fn();
+    renderWithProviders(
+      createElement(ApprovalContextPanel, {
+        decision: decision({ technicalDetails: "Read [the packet](/home/operator/work/BRIEF.md)." }),
+        contextUrl: "",
+        onOpenFilePreview,
+      }),
+    );
+
+    await user.click(screen.getByRole("link", { name: "the packet" }));
+
+    expect(onOpenFilePreview).toHaveBeenCalledWith("/home/operator/work/BRIEF.md", "message_link");
+  });
 });
 
 describe("ApprovalsDrawer context interactions", () => {
@@ -590,9 +607,9 @@ describe("ApprovalsDrawer context interactions", () => {
     });
     vi.mocked(useApprovals).mockReturnValue({
       data: [
-        decision({ id: "linked", webConsoleSessionId: "private-session" }),
-        decision({ id: "named", webConsoleSessionId: "private-session", projectName: "Mobile" }),
-        decision({ id: "related", projectName: "Desktop" }),
+        decision({ id: "linked", createdAt: "2026-01-03T00:00:00Z", webConsoleSessionId: "private-session" }),
+        decision({ id: "named", createdAt: "2026-01-01T00:00:00Z", webConsoleSessionId: "private-session", projectName: "Mobile" }),
+        decision({ id: "related", createdAt: "2026-01-02T00:00:00Z", projectName: "Desktop" }),
       ], isLoading: false, error: null,
     } as never);
     renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));

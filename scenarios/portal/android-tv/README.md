@@ -156,16 +156,21 @@ physical TV was left at `4%`; absolute 50% was refused and the TV stayed at 4%.
 All TV testing used safe levels, with the cap enforced server-side.
 
 Hardware boundary: this Hisense/Songshan Google TV reports
-`android.hardware.microphone=false`; the remote microphone is delivered to the
-system assistant through Google TV Remote service's privileged
-`BIND_TV_REMOTE_SERVICE` audio bridge, which a third-party Portal APK cannot
-bind. Standard WebView `getUserMedia` capture (for example a USB/host
-microphone) and the full streaming Audio Tools STT -> Portal chat -> TTS path
-were exercised on host Chromium with a synthetic speech input, VAD auto-stop,
-live partial transcript and real completion. Physical speech from the paired
-remote microphone remains blocked by that platform privilege boundary, not by
-Portal's UI or Audio Tools; the TV shows the honest `No audio detected` notice
-when the input yields silence.
+`android.hardware.microphone=false`; the remote microphone is decoded by the
+Google TV Remote service and delivered only to the preinstalled assistant over
+its privileged `BIND_TV_REMOTE_SERVICE` bridge. That permission is
+`signature|privileged`, so a third-party Portal APK can never bind it, and the
+platform exposes the remote stream to no other consumer. Verified on the
+physical TV: the system `RecognitionService` captured the silent
+`BUILTIN_AUDIO_ROUTE`, and the system voice input did not listen while Portal
+held the assistant component (the remote mic button keeps routing back to
+Portal). The assistant button is therefore left with Google Assistant when the
+remote microphone is needed. Standard WebView `getUserMedia` capture (for
+example a USB/host microphone) and the full streaming Audio Tools STT -> Portal
+chat -> TTS path were exercised on host Chromium with a synthetic speech input,
+VAD auto-stop, live partial transcript and real completion. Portal never binds
+the privileged bridge and never fakes audio; it reports silence honestly when
+the input yields none.
 
 Portal's manifest now supplies the default loopback HTTP health path while LAN
 clients use the trusted HTTPS listener; `createHomeListener` and
@@ -256,6 +261,20 @@ The remote assistant key now has a source implementation in Portal's existing ow
   required. Without `MODIFY_AUDIO_SETTINGS`, WebView on this TV could not select
   an input device and reported the microphone as busy; with both permissions the
   capture track starts live.
+- The app WebView (`MainActivity.openWeb`) grants WebView audio capture only to
+  the exact HTTPS origin of the owner document it loaded, and only for
+  `RESOURCE_AUDIO_CAPTURE`; it requests Android `RECORD_AUDIO` at runtime and
+  denies every other resource and origin. Without this handler Android's default
+  `WebChromeClient` denies `getUserMedia`, so a scenario opened from the library
+  could never reach a microphone even though the shell holds `RECORD_AUDIO`.
+  `WebViewAudioPermissionPolicy` owns the origin/port/scheme decision.
+- The remote microphone is **not** reachable by Portal. `BIND_TV_REMOTE_SERVICE`
+  is `signature|privileged`, and on the physical TV the system `RecognitionService`
+  captured the silent `BUILTIN_AUDIO_ROUTE` while the system voice input did not
+  listen under Portal's assistant component (the remote mic button keeps routing
+  back to Portal). The assistant button is therefore left with Google Assistant
+  for remote-mic voice; Portal's overlay uses WebView capture and reports the
+  silent built-in input honestly. See the hardware boundary below.
 - Portal UI's `TvVoiceOverlay` route uses the existing `portalVoice` /
   `useVoiceInput` Audio Tools path. Holding renders only the bottom-third fade,
   live waveform and live transcript; releasing submits the finalized transcript

@@ -38,7 +38,7 @@ describe('frame service worker cache boundary', () => {
   it('serves only the versioned static shell from cache, ignoring URL query values', async () => {
     const { listeners, cache, fetch } = loadServiceWorker();
     let responsePromise: Promise<unknown> | undefined;
-    listeners.fetch({
+    listeners.fetch?.({
       request: { method: 'GET', url: 'https://portal.test/frame/frame.mjs?token=private' },
       respondWith: (promise: Promise<unknown>) => { responsePromise = promise; },
     });
@@ -59,7 +59,7 @@ describe('frame service worker cache boundary', () => {
       { method: 'GET', url: 'https://other.test/frame/frame.mjs' },
       { method: 'POST', url: 'https://portal.test/frame/frame.mjs' },
     ]) {
-      listeners.fetch({ request, respondWith });
+      listeners.fetch?.({ request, respondWith });
     }
 
     expect(respondWith).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe('frame service worker cache boundary', () => {
   it('retires the older cache that could contain dynamic frame responses', async () => {
     const { listeners, caches } = loadServiceWorker();
     let activation: Promise<unknown> | undefined;
-    listeners.activate({ waitUntil: (promise: Promise<unknown>) => { activation = promise; } });
+    listeners.activate?.({ waitUntil: (promise: Promise<unknown>) => { activation = promise; } });
     await activation;
 
     expect(caches.delete).toHaveBeenCalledTimes(1);

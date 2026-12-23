@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,12 +13,14 @@ import (
 )
 
 type capturingDispatch struct {
-	got FleetJob
-	run FleetRun
-	err error
+	got   FleetJob
+	run   FleetRun
+	err   error
+	calls int
 }
 
 func (c *capturingDispatch) Dispatch(_ context.Context, job FleetJob) (FleetRun, error) {
+	c.calls++
 	c.got = job
 	return c.run, c.err
 }
@@ -60,6 +63,125 @@ func TestRemoteDeviceStateRefusesLocalDevice(t *testing.T) {
 	service.devices.UpsertIdentity(devicedomain.Record{ID: "phone-1", Kind: "physical", Serial: "serial-1"})
 	if _, err := service.RemoteDeviceState(context.Background(), "phone-1", "owner", "token"); err == nil {
 		t.Fatal("a device with no remote host node must not be read remotely")
+	}
+}
+
+// Remote dispatch names the device by its cross-node serial or Bridge id. The
+// node must resolve that identity to its local inventory id before leases,
+// state reads or actuations touch the adapter.
+func TestCrossNodeDeviceIdentityResolvesToLocalInventoryID(t *testing.T) {
+	service, fake := newNativeWorkspaceFixture(t)
+	service.devices.UpsertIdentity(devicedomain.Record{
+		ID: "android-local-hash", Kind: "physical", StrategyID: "android-adb", Transport: "usb",
+		Serial: "SERIAL1234", IdentityKey: "SERIAL1234",
+		Status: strategy.StatusAvailable, Health: strategy.StatusAvailable,
+		ObservedAt: time.Now().UTC(),
+	})
+	ctx := t.Context()
+	if id, err := service.resolveDeviceID("SERIAL1234"); err != nil || id != "android-local-hash" {
+		t.Fatalf("serial resolution = %q, %v; want local inventory id", id, err)
+	}
+	selected, err := service.resolveExactOrUniqueDevice(ctx, "SERIAL1234")
+	if err != nil || selected.ID != "android-local-hash" {
+		t.Fatalf("unique device selector by serial = %+v, %v", selected, err)
+	}
+	state, err := service.ReadDeviceState(ctx, "SERIAL1234")
+	if err != nil || state.ScreenState != "on" || state.LockState != "unlocked" {
+		t.Fatalf("state read by cross-node serial = %+v, %v", state, err)
+	}
+	if len(fake.Calls()) != 0 {
+		t.Fatalf("state read applied input: %#v", fake.Calls())
+	}
+
+	bridgeService := New(strategyregistry.New(fakes.New("phone-1", strategy.StatusAvailable, strategy.CapInput)))
+	bridgeService.devices.UpsertIdentity(devicedomain.Record{
+		ID: "bridge-attached", Kind: "physical", BridgeID: "bridge-7", Serial: "SERIAL5678",
+	})
+	if id, err := bridgeService.resolveDeviceID("bridge-7"); err != nil || id != "bridge-attached" {
+		t.Fatalf("bridge identity resolution = %q, %v; want local inventory id", id, err)
+	}
+}
+
+func TestCrossNodeDeviceIdentityRefusesAmbiguousSerial(t *testing.T) {
+	service := New(strategyregistry.New(fakes.New("phone-1", strategy.StatusAvailable, strategy.CapInput)))
+	service.devices.UpsertIdentity(devicedomain.Record{ID: "device-a", Kind: "desktop", Serial: "duplicate"})
+	service.devices.UpsertIdentity(devicedomain.Record{ID: "device-b", Kind: "desktop", Serial: "duplicate"})
+	if _, err := service.resolveDeviceID("duplicate"); err == nil {
+		t.Fatal("an ambiguous cross-node identity must not choose a device")
+	}
+}
+
+func TestRemoteActuateDispatchesTypedCommandAndDecodesAudit(t *testing.T) {
+	service := New(strategyregistry.New(fakes.New("phone-1", strategy.StatusAvailable, strategy.CapInput)))
+	service.devices.UpsertIdentity(devicedomain.Record{
+		ID: "remote-tv", Kind: "desktop", HostNodeID: "mac-mini", Serial: "serial-1",
+		StrategyID: "phone-1", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable,
+		ObservedAt: time.Now().UTC(),
+	})
+	dispatcher := &capturingDispatch{run: FleetRun{
+		ID: "run-1", NodeID: "mac-mini", ExitCode: 0,
+		Output: `{"audit":{"id":"remote-audit","device_id":"node-device","transport":"cast","lease_id":"node-lease","verb":"direct-actuation","outcome":"success","actor":"owner"}}`,
+	}}
+	leases := &stubLeases{}
+	service.SetFleetDispatch(dispatcher)
+	service.SetBridgeDeviceLeases(leases)
+	lease, err := service.Acquire("remote-tv", "owner", time.Minute)
+	if err != nil {
+		t.Fatalf("acquire: %v", err)
+	}
+	audit, err := service.ActuateDevice(t.Context(), "remote-tv", "owner", lease.LeaseToken,
+		DirectActuation{Transport: "cast", Property: "volume", Value: 0.25})
+	if err != nil {
+		t.Fatalf("remote actuation: %v", err)
+	}
+	if dispatcher.calls != 1 || dispatcher.got.NodeID != "mac-mini" || dispatcher.got.Verb != "device actuate" ||
+		dispatcher.got.DeviceID != "remote-tv" || dispatcher.got.LeaseToken != lease.LeaseToken || dispatcher.got.Actor != "owner" || dispatcher.got.Observation {
+		t.Fatalf("dispatch job = %+v calls=%d", dispatcher.got, dispatcher.calls)
+	}
+	wantArgs := []string{
+		"serial-1", "--property", "volume", "--value-json", "0.25", "--transport", "cast",
+		"--actor", "owner", "--lease", lease.LeaseToken, "--json",
+	}
+	if strings.Join(dispatcher.got.Args, "\x00") != strings.Join(wantArgs, "\x00") {
+		t.Fatalf("remote actuation args = %#v, want %#v", dispatcher.got.Args, wantArgs)
+	}
+	if audit.ID != "remote-audit" || audit.DeviceID != "remote-tv" || audit.Transport != "cast" || audit.Outcome != "success" {
+		t.Fatalf("remote audit = %+v", audit)
+	}
+	if len(leases.held) != 1 || leases.held[0] != "remote-tv:"+lease.LeaseToken || len(leases.released) != 1 {
+		t.Fatalf("bridge reach record = held %#v released %#v", leases.held, leases.released)
+	}
+}
+
+func TestRemoteActuateValidatesBeforeDispatchAndSurfacesNodeFailure(t *testing.T) {
+	service := New(strategyregistry.New(fakes.New("phone-1", strategy.StatusAvailable, strategy.CapInput)))
+	service.devices.UpsertIdentity(devicedomain.Record{
+		ID: "remote-tv", Kind: "desktop", HostNodeID: "mac-mini", Serial: "serial-1",
+		StrategyID: "phone-1", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable,
+		ObservedAt: time.Now().UTC(),
+	})
+	dispatcher := &capturingDispatch{run: FleetRun{ID: "run-1", NodeID: "mac-mini", ExitCode: 0, Output: `{"audit":{"id":"remote-audit"}}`}}
+	leases := &stubLeases{}
+	service.SetFleetDispatch(dispatcher)
+	service.SetBridgeDeviceLeases(leases)
+	lease, err := service.Acquire("remote-tv", "owner", time.Minute)
+	if err != nil {
+		t.Fatalf("acquire: %v", err)
+	}
+	if _, err := service.ActuateDevice(t.Context(), "remote-tv", "owner", lease.LeaseToken,
+		DirectActuation{Key: "HOME", Media: "play"}); err == nil || !strings.Contains(err.Error(), "exactly one") {
+		t.Fatalf("malformed remote actuation error = %v", err)
+	}
+	if dispatcher.calls != 0 {
+		t.Fatalf("malformed remote actuation dispatched %d times", dispatcher.calls)
+	}
+	dispatcher.run = FleetRun{ID: "run-2", NodeID: "mac-mini", Status: "failed", ExitCode: 1, Output: "device is locked"}
+	if _, err := service.ActuateDevice(t.Context(), "remote-tv", "owner", lease.LeaseToken, DirectActuation{Key: "HOME"}); err == nil || !strings.Contains(err.Error(), "device is locked") {
+		t.Fatalf("node failure error = %v", err)
+	}
+	dispatcher.run = FleetRun{ID: "run-3", NodeID: "mac-mini", ExitCode: 0, Output: `{}`}
+	if _, err := service.ActuateDevice(t.Context(), "remote-tv", "owner", lease.LeaseToken, DirectActuation{Key: "HOME"}); err == nil || !strings.Contains(err.Error(), "no audit receipt") {
+		t.Fatalf("missing audit error = %v", err)
 	}
 }
 

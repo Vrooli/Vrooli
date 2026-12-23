@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/appdata"
 )
 
 type observingNative struct {
@@ -210,6 +211,32 @@ type applicationNative struct {
 	catalog                 DesktopApplications
 	discovered              func()
 	applicationID, revision string
+	dataListing             DesktopAppData
+	dataPath                string
+	dataLimit               int
+	dataFile                DesktopAppDataFile
+	dataQuery               DesktopAppDataQuery
+	queryPath, querySQL     string
+	queryRows, queryBytes   int
+}
+
+func (n *applicationNative) AppDataQuery(_ context.Context, id, revision, relativePath, query, leaseID string, maxRows, maxBytes int) (DesktopAppDataQuery, error) {
+	n.applicationID, n.revision = id, revision
+	n.queryPath, n.querySQL = relativePath, query
+	n.queryRows, n.queryBytes = maxRows, maxBytes
+	if n.dataQuery.Path != "" {
+		return n.dataQuery, nil
+	}
+	return DesktopAppDataQuery{}, nil
+}
+
+func (n *applicationNative) AppDataRead(_ context.Context, id, revision, relativePath, leaseID string, limit int) (DesktopAppDataFile, error) {
+	n.applicationID, n.revision = id, revision
+	n.dataPath, n.dataLimit = relativePath, limit
+	if n.dataFile.Path != "" {
+		return n.dataFile, nil
+	}
+	return DesktopAppDataFile{}, nil
 }
 
 func (n *applicationNative) Applications(_ context.Context, leaseID string) (DesktopApplications, error) {
@@ -223,6 +250,134 @@ func (n *applicationNative) Applications(_ context.Context, leaseID string) (Des
 func (n *applicationNative) ObserveApplication(ctx context.Context, id, revision, leaseID string) (DesktopObservation, error) {
 	n.applicationID, n.revision = id, revision
 	return n.ObserveProcess(ctx, 42, leaseID)
+}
+
+func (n *applicationNative) AppData(_ context.Context, id, revision, relativePath, leaseID string, limit int) (DesktopAppData, error) {
+	n.applicationID, n.revision = id, revision
+	n.dataPath, n.dataLimit = relativePath, limit
+	if n.dataListing.Entries != nil && len(n.dataListing.Entries) > 0 {
+		return n.dataListing, nil
+	}
+	return DesktopAppData{}, nil
+}
+
+func TestAppDataReadRequiresLeaseBoundsAndValidPath(t *testing.T) {
+	c, _, _, auth, lease := desktopFixture(t)
+	n := &applicationNative{
+		catalog:  DesktopApplications{Revision: "catalog", ExpiresAt: time.Now().Add(20 * time.Second), Applications: []DesktopApplication{{ID: "opaque", Name: "Editor", ProcessID: 42}}},
+		dataFile: DesktopAppDataFile{Path: "/home/owner/.config/app/databases/app.db", Data: []byte("hello"), SizeBytes: 10, Truncated: true},
+	}
+	c.native = n
+	got, err := c.AppDataRead(context.Background(), lease, "opaque", "catalog", "databases/app.db", 0)
+	require.NoError(t, err)
+	require.Equal(t, []byte("hello"), got.Data)
+	require.Equal(t, 65536, n.dataLimit)
+	require.Equal(t, "databases/app.db", n.dataPath)
+
+	for name, args := range map[string][3]string{
+		"missing app":      {"", "catalog", "databases/app.db"},
+		"missing revision": {"opaque", "", "databases/app.db"},
+		"empty path":       {"opaque", "catalog", ""},
+		"escaping path":    {"opaque", "catalog", "../secret"},
+		"absolute path":    {"opaque", "catalog", "/etc/passwd"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := c.AppDataRead(context.Background(), lease, args[0], args[1], args[2], 0)
+			require.ErrorIs(t, err, ErrDesktopAdmission)
+		})
+	}
+	_, err = c.AppDataRead(context.Background(), lease, "opaque", "catalog", "databases/app.db", 256<<10+1)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	n.dataFile.Path = "relative/path"
+	_, err = c.AppDataRead(context.Background(), lease, "opaque", "catalog", "databases/app.db", 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	n.dataFile.Path = "/home/owner/.config/app/databases/app.db"
+	auth.denied = true
+	_, err = c.AppDataRead(context.Background(), lease, "opaque", "catalog", "databases/app.db", 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+}
+
+func TestAppDataQueryRequiresLeaseBoundsAndShape(t *testing.T) {
+	c, _, _, auth, lease := desktopFixture(t)
+	n := &applicationNative{
+		catalog:   DesktopApplications{Revision: "catalog", ExpiresAt: time.Now().Add(20 * time.Second), Applications: []DesktopApplication{{ID: "opaque", Name: "Editor", ProcessID: 42}}},
+		dataQuery: DesktopAppDataQuery{Path: "/home/owner/.config/app/databases/app.db", Columns: []string{"id", "name"}, Rows: [][]any{{int64(1), "alpha"}}, QueryAuthority: appdata.QueryAuthorityOnDevice},
+	}
+	c.native = n
+	got, err := c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "databases/app.db", "SELECT id, name FROM items", 0, 0)
+	require.NoError(t, err)
+	require.Equal(t, [][]any{{int64(1), "alpha"}}, got.Rows)
+	require.Equal(t, 50, n.queryRows)
+	require.Equal(t, 65536, n.queryBytes)
+	require.Equal(t, "SELECT id, name FROM items", n.querySQL)
+
+	_, err = c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "databases/app.db", "", 0, 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	_, err = c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "../secret", "SELECT 1", 0, 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	_, err = c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "databases/app.db", "SELECT 1", 201, 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	_, err = c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "databases/app.db", "SELECT 1", 0, 256<<10+1)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	n.dataQuery.Rows = [][]any{{int64(1)}} // row width must match columns
+	_, err = c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "databases/app.db", "SELECT id, name FROM items", 0, 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	n.dataQuery.Rows = [][]any{{int64(1), []byte("blob")}}
+	_, err = c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "databases/app.db", "SELECT id, name FROM items", 0, 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	n.dataQuery.Rows = [][]any{{int64(1), "alpha"}}
+	n.dataQuery.Path = "relative"
+	_, err = c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "databases/app.db", "SELECT id, name FROM items", 0, 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	n.dataQuery.Path = "/home/owner/.config/app/databases/app.db"
+	n.dataQuery.QueryAuthority = "host-snapshot"
+	_, err = c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "databases/app.db", "SELECT id, name FROM items", 0, 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission, "queries must name their on-device authority")
+	auth.denied = true
+	_, err = c.AppDataQuery(context.Background(), lease, "opaque", "catalog", "databases/app.db", "SELECT id, name FROM items", 0, 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+}
+
+func TestAppDataRequiresActiveLeaseValidPathsAndBoundedEntries(t *testing.T) {
+	c, _, _, auth, lease := desktopFixture(t)
+	n := &applicationNative{
+		catalog: DesktopApplications{Revision: "catalog", ExpiresAt: time.Now().Add(20 * time.Second), Applications: []DesktopApplication{{ID: "opaque", Name: "Editor", ProcessID: 42}}},
+		dataListing: DesktopAppData{Entries: []DesktopAppDataEntry{{
+			Name: "app.db", Path: "/home/owner/.config/app/databases/app.db", SizeBytes: 128, SQLite: true,
+		}}},
+	}
+	c.native = n
+	got, err := c.AppData(context.Background(), lease, "opaque", "catalog", "databases", 0)
+	require.NoError(t, err)
+	require.Equal(t, "opaque", n.applicationID)
+	require.Equal(t, "catalog", n.revision)
+	require.Equal(t, "databases", n.dataPath)
+	require.Equal(t, 50, n.dataLimit)
+	require.Len(t, got.Entries, 1)
+	require.True(t, got.Entries[0].SQLite)
+
+	for name, args := range map[string][3]string{
+		"missing application": {"", "catalog", ""},
+		"missing revision":    {"opaque", "", ""},
+		"escaping path":       {"opaque", "catalog", "../escape"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := c.AppData(context.Background(), lease, args[0], args[1], args[2], 0)
+			require.ErrorIs(t, err, ErrDesktopAdmission)
+		})
+	}
+	_, err = c.AppData(context.Background(), lease, "opaque", "catalog", "", 201)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+
+	n.dataListing.Entries[0].Path = "relative/db"
+	_, err = c.AppData(context.Background(), lease, "opaque", "catalog", "", 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	n.dataListing.Entries[0].Path = "/home/owner/.config/app/databases/app.db"
+
+	auth.denied = true
+	_, err = c.AppData(context.Background(), lease, "opaque", "catalog", "", 0)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	require.Empty(t, got.Truncated, "unknown trailing state stays false")
 }
 
 func TestApplicationCatalogAuthorizationAndSelection(t *testing.T) {
@@ -256,6 +411,64 @@ func TestApplicationCatalogAuthorizationAndSelection(t *testing.T) {
 	require.ErrorIs(t, err, ErrDesktopAdmission)
 	require.Nil(t, snapshot.Semantic)
 	require.Nil(t, snapshot.Image)
+}
+
+func TestApplicationCatalogReportsWindowFactsFocusedFirst(t *testing.T) {
+	c, _, _, _, lease := desktopFixture(t)
+	focused, minimized := true, false
+	bounds := DesktopBounds{X: 100, Y: 40, Width: 800, Height: 600}
+	c.native = &applicationNative{catalog: DesktopApplications{
+		Revision: "catalog", ExpiresAt: time.Now().Add(20 * time.Second),
+		Applications: []DesktopApplication{
+			{ID: "editor", Name: "Editor", ProcessID: 42},
+			{ID: "browser", Name: "Browser", ProcessID: 7, Focused: &focused, Minimized: &minimized, Bounds: &bounds, DataDirs: []string{"/home/owner/.config/browser"}},
+		},
+	}}
+	got, err := c.Applications(context.Background(), lease)
+	require.NoError(t, err)
+	require.Len(t, got.Applications, 2)
+	require.Equal(t, "browser", got.Applications[0].ID, "focused app sorts first")
+	require.Equal(t, "editor", got.Applications[1].ID)
+	require.True(t, *got.Applications[0].Focused)
+	require.False(t, *got.Applications[0].Minimized)
+	require.Equal(t, &bounds, got.Applications[0].Bounds)
+	require.Equal(t, []string{"/home/owner/.config/browser"}, got.Applications[0].DataDirs)
+	require.Nil(t, got.Applications[1].Focused, "unknown focus stays unknown")
+	require.Nil(t, got.Applications[1].Bounds)
+
+	wire := desktopApplicationsToWire(got)
+	require.Len(t, wire.Applications, 2)
+	first := wire.Applications[0]
+	require.Equal(t, "browser", first.ApplicationId)
+	require.NotNil(t, first.Focused)
+	require.True(t, *first.Focused)
+	require.NotNil(t, first.Minimized)
+	require.False(t, *first.Minimized)
+	require.Equal(t, int32(100), first.Bounds.GetX())
+	require.Equal(t, uint32(600), first.Bounds.GetHeight())
+	require.Equal(t, []string{"/home/owner/.config/browser"}, first.DataDirs)
+	require.Nil(t, wire.Applications[1].Focused, "unknown focus does not become false on the wire")
+	require.Nil(t, wire.Applications[1].Minimized)
+	require.Nil(t, wire.Applications[1].Bounds)
+}
+
+func TestApplicationCatalogRefusesMalformedWindowFacts(t *testing.T) {
+	bounds := func(width, height uint32) *DesktopBounds { return &DesktopBounds{Width: width, Height: height} }
+	for name, app := range map[string]DesktopApplication{
+		"zero-sized bounds": {ID: "a", Name: "A", ProcessID: 1, Bounds: bounds(0, 10)},
+		"relative data dir": {ID: "a", Name: "A", ProcessID: 1, DataDirs: []string{"relative/path"}},
+		"unclean data dir":  {ID: "a", Name: "A", ProcessID: 1, DataDirs: []string{"/tmp/../etc"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _, _, _, lease := desktopFixture(t)
+			c.native = &applicationNative{catalog: DesktopApplications{
+				Revision: "catalog", ExpiresAt: time.Now().Add(20 * time.Second),
+				Applications: []DesktopApplication{app},
+			}}
+			_, err := c.Applications(context.Background(), lease)
+			require.ErrorIs(t, err, ErrDesktopAdmission)
+		})
+	}
 }
 
 type resolvingNative struct {

@@ -56,6 +56,22 @@ func firstNonEmptyEnvironment(env environment.Reader, names ...string) string {
 
 func (s *Strategy) ID() string { return "home-assistant-rest" }
 
+// Profile declares the Home Assistant topology: the home-assistant platform and
+// discovery scope, and the appliance class.
+func (s *Strategy) Profile() strategy.Profile {
+	return strategy.Profile{
+		Platform:        strategy.PlatformHomeAssistant,
+		DeviceClasses:   []string{strategy.ClassAppliance},
+		DiscoveryScopes: []string{strategy.ScopeHomeAssistant},
+		TransportKind:   strategy.TransportKindHomeAssistant,
+		TransportRoles:  []string{strategy.TransportRoleProperty, strategy.TransportRoleSensor, strategy.TransportRoleMedia},
+		Guidance: []strategy.GuidanceRef{
+			{Title: "Connect a supported device", Path: "docs/guides/connecting-a-device.md", Kind: strategy.GuidanceGuide},
+			{Title: "Device Control capabilities", Path: "docs/reference/capabilities.md", Kind: strategy.GuidanceReference},
+		},
+	}
+}
+
 func (s *Strategy) Describe(ctx context.Context) (strategy.Declaration, error) {
 	if err := s.ensureConfigured(); err != nil {
 		return strategy.UnavailableDeclaration(s.ID(), err.Error(), unavailableCapabilityList(err.Error()), "Configure the Home Assistant URL and long-lived access token."), nil
@@ -79,7 +95,7 @@ func (s *Strategy) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 		if strings.TrimSpace(entity.EntityID) == "" {
 			continue
 		}
-		out = append(out, strategy.Device{ID: "home-assistant:" + entity.EntityID, Serial: entity.EntityID, IdentityKey: entity.EntityID, Name: entity.EntityID, StrategyID: s.ID(), Transport: "rest", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC()})
+		out = append(out, strategy.Device{ID: "home-assistant:" + entity.EntityID, Serial: entity.EntityID, IdentityKey: entity.EntityID, DeviceClass: strategy.ClassAppliance, Name: entity.EntityID, StrategyID: s.ID(), Transport: "rest", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC()})
 	}
 	return out, nil
 }

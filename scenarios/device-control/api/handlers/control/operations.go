@@ -13,6 +13,8 @@ import (
 func (h *handler) listOperations(w http.ResponseWriter, _ *http.Request) {
 	write(w, http.StatusOK, map[string]any{
 		"operations":           strategy.OperationCatalog(),
+		"route_operations":     strategy.RouteOperations(),
+		"capture_profiles":     strategy.CaptureProfiles(),
 		"capabilities":         strategy.Capabilities(),
 		"capability_contracts": strategy.CapabilityContracts(),
 	})

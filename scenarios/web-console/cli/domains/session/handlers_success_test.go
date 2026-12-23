@@ -1,8 +1,10 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"os"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -11,6 +13,40 @@ import (
 	sessionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/sessions"
 	sessionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/sessions/sessions_v1connect"
 )
+
+type sessionWaitClient struct {
+	sessionsconnect.SessionsServiceClient
+	calls int
+}
+
+func (c *sessionWaitClient) List(context.Context, *connect.Request[sessionsv1.ListRequest]) (*connect.Response[sessionsv1.ListResponse], error) {
+	c.calls++
+	if c.calls < 2 {
+		return connect.NewResponse(&sessionsv1.ListResponse{}), nil
+	}
+	return connect.NewResponse(&sessionsv1.ListResponse{Sessions: []*sessionsv1.Session{{Id: "created-id", DisplayLabel: "launch-42"}}}), nil
+}
+
+func TestSessionWaitBlocksUntilLabelAppears(t *testing.T) {
+	client := &sessionWaitClient{}
+	var out bytes.Buffer
+	h := &handlers{client: client}
+	ctx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
+		Stdout:      &out,
+		Schema:      cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "label"}}, Flags: []cliapp.Flag{{Name: "timeout"}, {Name: "interval"}}},
+		Positionals: map[string]string{"label": "launch-42"},
+		Flags:       map[string]string{"timeout": "1s", "interval": "1ms"},
+	})
+	if err := h.waitForLabel(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if client.calls != 2 {
+		t.Fatalf("List calls = %d, want 2", client.calls)
+	}
+	if !strings.Contains(out.String(), "created-id") {
+		t.Fatalf("wait output %q does not identify session", out.String())
+	}
+}
 
 type sessionTestClient struct {
 	sessionsconnect.SessionsServiceClient

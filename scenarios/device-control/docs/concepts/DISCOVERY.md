@@ -40,3 +40,23 @@ sequenceDiagram
     C->>M: A + AAAA host
     D-->>M: reachable addresses
 ```
+
+## Platform sockets and diagnostics
+
+Linux, macOS and Windows each have an explicit multicast socket
+implementation. Linux and macOS share UDP 5353 (`SO_REUSEADDR` plus
+`SO_REUSEPORT` on macOS) so a browse can coexist with another DNS-SD daemon;
+Windows uses address reuse and reports firewall/private-network permission
+failures. A failed browse carries a machine-readable `Diagnostic`
+(`code`, `reason`, `next_action`) from `mdns.Diagnose`; Device Control appends
+the actionable hint to discovery errors and onboarding guidance:
+
+| Platform | Common failure | Guided action |
+|---|---|---|
+| macOS | Local Network permission denied | System Settings > Privacy & Security > Local Network > enable Device Control |
+| Windows | Firewall/private-network blocked | Windows Security > Firewall & network protection > allow Device Control on Private networks |
+| Any | no running multicast interface or different subnet | join the device's Wi-Fi/LAN, or enter the device endpoint manually |
+| Any | UDP 5353 listener conflict | stop the conflicting listener or allow address reuse; manual endpoint remains available |
+
+Multicast remains best-effort and link-local; manual endpoint onboarding is
+always retained.

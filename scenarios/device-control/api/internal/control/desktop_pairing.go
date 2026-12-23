@@ -2,12 +2,14 @@ package control
 
 import (
 	"context"
-	"github.com/vrooli/api-core/owneridentity"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
 	"os/exec"
 	"regexp"
 	"time"
+
+	"github.com/vrooli/api-core/owneridentity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
 )
 
 func (a *LocalDesktopAdmission) pinned(subject string) bool {
@@ -49,9 +51,16 @@ func confirmDesktopOperator(path string, cfg desktophelper.OwnerBootstrap) func(
 			return false
 		}
 		defer login.Close()
-		message := "Link this desktop to " + id.Email + "?\n\nAccount " + id.Subject + "\n\nThis account can request screen viewing and input control during this desktop login. Allow only if you just signed in to Portal and recognize this account."
-		cmd := exec.CommandContext(ctx, "/usr/bin/zenity", "--question", "--no-markup", "--default-cancel", "--title=Vrooli desktop access", "--ok-label=Link desktop", "--cancel-label=Decline", "--text="+message)
-		if cmd.Run() != nil || login.CheckSession(ctx) != nil || ctx.Err() != nil || !desktopIdentityAllows(id, true, time.Now()) {
+		if desktophelper.InteractiveDesktopConsent(environment.OSReader{}) {
+			message := "Link this desktop to " + id.Email + "?\n\nAccount " + id.Subject + "\n\nThis account can request screen viewing and input control during this desktop login. Allow only if you just signed in to Portal and recognize this account."
+			cmd := exec.CommandContext(ctx, "/usr/bin/zenity", "--question", "--no-markup", "--default-cancel", "--title=Vrooli desktop access", "--ok-label=Link desktop", "--cancel-label=Decline", "--text="+message)
+			if cmd.Run() != nil {
+				return false
+			}
+		}
+		// Consent that is disabled still requires a live login and an identity
+		// that satisfies its own policy; only the dialog is skipped.
+		if login.CheckSession(ctx) != nil || ctx.Err() != nil || !desktopIdentityAllows(id, true, time.Now()) {
 			return false
 		}
 		return desktophelper.PinPortalOperator(path, cfg, id.Subject) == nil

@@ -1535,6 +1535,39 @@
             "implemented"
           ],
           "completion": "required"
+        },
+        {
+          "path": "reference/routing.md",
+          "docType": "routing-reference",
+          "title": "Routing, components and actions",
+          "aliases": [
+            "routing",
+            "route-plan",
+            "host-components",
+            "action-catalog"
+          ],
+          "description": "Server-owned route operations, host component requirements, health probes and shared action specs",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Route operations",
+              "Host components",
+              "Actions"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
         }
       ]
     },

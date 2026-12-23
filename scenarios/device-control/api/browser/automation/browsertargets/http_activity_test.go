@@ -29,7 +29,7 @@ func (b *positionedBrowser) Run(_ context.Context, in contracts.CompiledInstruct
 
 func activityClient(t *testing.T, svc *Service, policy AgentPolicy) func(string, int) *bufio.Reader {
 	t.Helper()
-	server := httptest.NewServer(PrivateHandler(svc))
+	server := httptest.NewServer(PrivateHandler(svc, nil))
 	t.Cleanup(server.Close)
 	client := server.Client()
 	client.Timeout = 3 * time.Second

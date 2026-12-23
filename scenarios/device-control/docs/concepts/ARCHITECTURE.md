@@ -18,6 +18,8 @@ A **surface** is the smallest environment the operator can grant for a task. An 
 | Which sessions can the actor see? | [Inventory](../../api/internal/surfaces/inventory.go), [browser targets](../../api/browser/automation/browsertargets) and [native control](../../api/internal/control) |
 | Can an agent attach or continue? | [Agent access](../../api/browser/automation/agentaccess) and the native grant and lease checks |
 | Can a device actually execute the operation? | [Strategy capabilities](../../api/strategy) and observed state. Bridge owns trust in another machine. |
+| Which transport should serve an operation, and why not the others? | [Route planner](../../api/strategy/routeplan.go) over declared profiles and health; [routing reference](../reference/routing.md). |
+| What does this host need to run a transport, and what fixes a gap? | [Component contract](../../api/strategy/components.go), [readiness](../../api/internal/components/readiness.go), [action catalog](../../api/strategy/actions.go). |
 | Who owns browser-specific execution? | [Browser automation](../../api/browser/automation), [managed driver](../../playwright-driver) and [Chrome extension](../../extension) |
 | What did the user approve? | [Workbench](../../api/internal/workbench) stores the reviewed revision, targets, check policy and run receipt. |
 | Can a customer retrieve a paid result? | [Verification](../../api/internal/verification) binds buyer evidence to an authorized request. Commerce owns orders, payment and settlement. |

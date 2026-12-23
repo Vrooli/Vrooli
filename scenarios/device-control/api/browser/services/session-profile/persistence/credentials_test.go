@@ -21,7 +21,7 @@ func TestProfileCredentialMintReuseAndRotation(t *testing.T) {
 	repo := NewFileRepositoryWithConfig(root, nil, config)
 	old := &SessionProfile{ID: "old", Name: "Before rotation", StorageState: []byte(`{"cookies":[{"value":"synthetic"}]}`)}
 	require.NoError(t, repo.Create(old))
-	require.Equal(t, 1, store.Writes, "first use must mint exactly one credential")
+	require.Equal(t, 2, store.Writes, "first use must write one versioned credential envelope")
 	authority, err := store.Authority()
 	require.NoError(t, err)
 	value, err := authority.Require(profileCredentialIdentity, profileCredentialField)
@@ -42,7 +42,7 @@ func TestProfileCredentialMintReuseAndRotation(t *testing.T) {
 	var document profileDocument
 	require.NoError(t, json.Unmarshal(data, &document))
 	require.Equal(t, 2, document.KeyVersion)
-	require.Equal(t, 2, store.Writes, "save must reuse the active key")
+	require.Equal(t, 4, store.Writes, "save must reuse the active key without another credential write")
 	delete(ring.Keys, 1)
 	missing, err := json.Marshal(ring)
 	require.NoError(t, err)
@@ -81,7 +81,7 @@ func TestProfileCredentialLossCannotRemint(t *testing.T) {
 			err = restarted.Create(&SessionProfile{ID: "replacement"})
 			var refused *credentialauthority.MintRefusedError
 			require.ErrorAs(t, err, &refused)
-			require.Equal(t, 1, store.Writes, "credential loss must never re-mint")
+			require.Equal(t, 2, store.Writes, "credential loss must never re-mint")
 			after, err := os.ReadDir(root)
 			require.NoError(t, err)
 			require.Equal(t, before, after, "refused save must not change file entries")

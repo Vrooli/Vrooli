@@ -169,6 +169,7 @@ interface MobileToolbarProps {
   /** Move focus to the active terminal (e.g. after submitting a command). */
   onFocusTerminal?: () => void;
   /** Active session ID for per-tab draft persistence. */
+  goalControl?: import("./KeyComboPicker").GoalControl;
   activeSessionId?: string | null;
   /**
    * Shared per-session draft. When provided (by Workspace), the collapsed input
@@ -209,6 +210,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
   discardAllPendingInput,
   flushPendingInputNow,
   onFocusTerminal,
+  goalControl,
   activeSessionId,
   draft: draftProp,
   onExpandComposer,
@@ -724,11 +726,12 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
         triggerClassName={className}
         triggerStyle={style}
         triggerLabel={label}
+        goalControl={goalControl}
         offToolbarControls={offToolbarControls}
         showKeyCombos={viewMode === "terminal"}
       />
     ),
-  }), [baseControlContext, onInput, onFocusTerminal, offToolbarControls, viewMode]);
+  }), [baseControlContext, onInput, onFocusTerminal, offToolbarControls, goalControl, viewMode]);
 
   const snippetAutoValues = useMemo<Record<string, string>>(
     () => ({ session: activeSessionId ?? "" }),

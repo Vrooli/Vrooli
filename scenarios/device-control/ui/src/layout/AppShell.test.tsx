@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupTestProviders } from "@vrooli/api-base/testing";
-import { screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../test-utils";
@@ -15,14 +15,43 @@ function renderShell(path = "/") {
   return renderWithProviders(<AppRouter initialEntries={[path]} />, { withoutRouter: true });
 }
 
+function pathnameOf(url: unknown) {
+  return new URL(String(url), window.location.origin).pathname;
+}
+
+// The inventory route also resolves the host-computer and compute surfaces.
+// Answer each declared path with its own shape and owner scope so the entry
+// request is the only /api/v1/surfaces call counted by these shell tests.
+function studioResponse(url: unknown) {
+  const path = pathnameOf(url);
+  const body = path.endsWith("/desktop/computers")
+    ? { computers: [] }
+    : path.endsWith("/surfaces/compute")
+      ? { online: false, offers: [] }
+      : { surfaces: [] };
+  return Response.json(body, { headers: { "X-Surface-Scope": "owner" } });
+}
+
+const surfaceEntryCalls = (fetch: ReturnType<typeof vi.fn>) =>
+  fetch.mock.calls.filter(([url]) => pathnameOf(url) === "/api/v1/surfaces");
+
+async function settleInventory(fetch: ReturnType<typeof vi.fn>) {
+  await waitFor(() => {
+    const paths = fetch.mock.calls.map(([url]) => pathnameOf(url));
+    expect(paths).toContain("/api/v1/surfaces/desktop/computers");
+    expect(paths).toContain("/api/v1/surfaces/compute");
+  });
+  await act(async () => {
+    await Promise.resolve();
+  });
+}
+
 describe("Device Control shell", () => {
   beforeEach(async () => {
     await setLocale("en");
     vi.stubGlobal(
       "fetch",
-      vi.fn(() =>
-        Promise.resolve(Response.json({ surfaces: [] }, { headers: { "X-Surface-Scope": "owner" } })),
-      ),
+      vi.fn((url: unknown) => Promise.resolve(studioResponse(url))),
     );
   });
   afterEach(() => {
@@ -70,15 +99,16 @@ describe("Device Control shell", () => {
       const fetch = vi
         .fn()
         .mockResolvedValueOnce(new Response(null, { status }))
-        .mockImplementation(() => Promise.resolve(Response.json({ surfaces: [] })));
+        .mockImplementation((url: unknown) => Promise.resolve(studioResponse(url)));
       vi.stubGlobal("fetch", fetch);
       renderShell("/");
       const retry = await screen.findByRole("button", { name: denied ? en.access.check : en.common.retry });
       expect(screen.queryByRole("navigation")).toBeNull();
-      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(surfaceEntryCalls(fetch)).toHaveLength(1);
       await userEvent.setup().click(retry);
       await screen.findByRole("navigation");
-      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(surfaceEntryCalls(fetch)).toHaveLength(2);
+      await settleInventory(fetch);
     },
   );
 

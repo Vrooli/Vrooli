@@ -2,7 +2,9 @@ package control
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,6 +21,7 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	agentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents"
 	agentsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents/agents_v1connect"
+	"github.com/vrooli/vrooli/scenarios/device-control/flowbundle"
 )
 
 func Group(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
@@ -27,6 +30,14 @@ func Group(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 
 func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "device", Description: "Inventory and onboard governed devices", NeedsAPI: true, Subcommands: append(append(inspectionCommands(core), userVerbsWithClock(core, now)...), []cliapp.Command{
+		deviceFramesCommand(core),
+		deviceMediaOpenCommand(core),
+		deviceMediaPullCommand(core),
+		deviceMediaCloseCommand(core),
+		deviceMediaStreamCommand(core),
+		deviceGuestOpenCommand(core),
+		deviceGuestCloseCommand(core),
+		deviceGuestStatusCommand(core),
 		command("list", "List known devices without scanning. Use device discover --scope android to refresh Android targets", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "all", Bool: true, Description: "include unreachable and retained-but-absent rows"}, {Name: "full", Bool: true, Description: "print the complete inventory with every capability probe"}}}, func(ctx cliapp.RunContext) error {
 			b, err := core.Request(http.MethodGet, "/devices", nil, nil)
 			if err != nil {
@@ -68,6 +79,259 @@ func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.Subco
 				return err
 			}
 			return emit(ctx, b, "Device state")
+		}),
+		command("observations", "Show what you can observe on a device, per transport, and how to acquire it", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}}, func(ctx cliapp.RunContext) error {
+			b, err := core.Request(http.MethodGet, "/devices/"+url.PathEscape(ctx.Positional("id"))+"/observations", nil, nil)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Device observation surface")
+		}),
+		command("surface", "Show everything a device can do and observe in one read, with every gap and its fix", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{{Name: "state", Bool: true, Description: "also read the live state (probes the device)"}}}, func(ctx cliapp.RunContext) error {
+			path := "/devices/" + url.PathEscape(ctx.Positional("id")) + "/surface"
+			if ctx.BoolFlag("state") {
+				path += "?state=1"
+			}
+			b, err := core.Request(http.MethodGet, path, nil, nil)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Device surface")
+		}),
+		command("routes", "Show server-owned route plans for a device's operations, with reasons for each candidate transport", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "operation", Description: "resolve one operation: frame, record, key, text, tap, swipe, navigate, media, property, volume, screen, app-lifecycle, semantics, logs, controller or pairing"},
+			{Name: "transport", Description: "pin one transport name or strategy id; an unavailable pin is never substituted"},
+			{Name: "key", Description: "exact key name for operation=key"},
+			{Name: "property", Description: "property name for operation=property or volume"},
+			{Name: "state-domain", Description: "required property state domain, for example physical_output or receiver_volume"},
+			{Name: "media-action", Description: "declared media or volume action for operation=media or volume"},
+			{Name: "writable", Bool: true, Description: "require a writable property for operation=property"},
+		}}, func(ctx cliapp.RunContext) error {
+			query := url.Values{}
+			for flag, field := range map[string]string{"operation": "operation", "transport": "transport", "key": "key", "property": "property", "state-domain": "state_domain", "media-action": "media_action"} {
+				if value := strings.TrimSpace(ctx.Flag(flag)); value != "" {
+					query.Set(field, value)
+				}
+			}
+			if ctx.BoolFlag("writable") {
+				query.Set("writable", "1")
+			}
+			path := "/devices/" + url.PathEscape(ctx.Positional("id")) + "/routes"
+			if encoded := query.Encode(); encoded != "" {
+				path += "?" + encoded
+			}
+			b, err := core.Request(http.MethodGet, path, nil, nil)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Device route plans")
+		}),
+		command("applications", "List installed applications with their declared storage locations and the current foreground app", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}}, func(ctx cliapp.RunContext) error {
+			b, err := core.Request(http.MethodGet, "/devices/"+url.PathEscape(ctx.Positional("id"))+"/applications", nil, nil)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Device applications")
+		}),
+		command("app-data", "List bounded metadata below an installed application's declared data directory through the platform authority", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "package", Required: true, Description: "exact application package identity"},
+			{Name: "path", Description: "clean path relative to the application's declared data directory"},
+			{Name: "limit", Description: "maximum entries to return (default 50, maximum 200)"},
+		}}, func(ctx cliapp.RunContext) error {
+			query := url.Values{}
+			if value := strings.TrimSpace(ctx.Flag("path")); value != "" {
+				query.Set("path", value)
+			}
+			if value := strings.TrimSpace(ctx.Flag("limit")); value != "" {
+				query.Set("limit", value)
+			}
+			path := "/devices/" + url.PathEscape(ctx.Positional("id")) + "/applications/" + url.PathEscape(ctx.Flag("package")) + "/data"
+			if encoded := query.Encode(); encoded != "" {
+				path += "?" + encoded
+			}
+			b, err := core.Request(http.MethodGet, path, nil, nil)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Application data")
+		}),
+		command("app-data-file", "Read bounded bytes of one regular file below an installed application's declared data directory", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "package", Required: true, Description: "exact application package identity"},
+			{Name: "path", Required: true, Description: "clean file path relative to the application's declared data directory"},
+			{Name: "max-bytes", Description: "maximum bytes to read (default 65536, maximum 262144)"},
+		}}, func(ctx cliapp.RunContext) error {
+			query := url.Values{}
+			query.Set("path", ctx.Flag("path"))
+			if value := strings.TrimSpace(ctx.Flag("max-bytes")); value != "" {
+				query.Set("max_bytes", value)
+			}
+			path := "/devices/" + url.PathEscape(ctx.Positional("id")) + "/applications/" + url.PathEscape(ctx.Flag("package")) + "/data/file?" + query.Encode()
+			b, err := core.Request(http.MethodGet, path, nil, nil)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Application data file")
+		}),
+		command("app-data-export", "Read one resumable bounded chunk of a regular file below an installed application's declared data directory", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "package", Required: true, Description: "exact application package identity"},
+			{Name: "path", Required: true, Description: "clean file path relative to the application's declared data directory"},
+			{Name: "offset", Description: "byte offset to start the chunk at (default 0; supports offsets above 32 MiB)"},
+			{Name: "max-bytes", Description: "maximum chunk bytes (default 1048576, maximum 4194304)"},
+		}}, func(ctx cliapp.RunContext) error {
+			query := url.Values{}
+			query.Set("path", ctx.Flag("path"))
+			if value := strings.TrimSpace(ctx.Flag("offset")); value != "" {
+				if _, err := strconv.ParseUint(value, 10, 64); err != nil {
+					return fmt.Errorf("--offset must be a non-negative integer")
+				}
+				query.Set("offset", value)
+			}
+			if value := strings.TrimSpace(ctx.Flag("max-bytes")); value != "" {
+				parsed, err := strconv.Atoi(value)
+				if err != nil || parsed < 0 {
+					return fmt.Errorf("--max-bytes must be a non-negative integer")
+				}
+				query.Set("max_bytes", value)
+			}
+			path := "/devices/" + url.PathEscape(ctx.Positional("id")) + "/applications/" + url.PathEscape(ctx.Flag("package")) + "/data/export?" + query.Encode()
+			b, err := core.Request(http.MethodGet, path, nil, nil)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Application data export")
+		}),
+		command("app-data-query", "Run one bounded read-only SQL query against a SQLite database below an installed application's declared data directory", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "package", Required: true, Description: "exact application package identity"},
+			{Name: "path", Required: true, Description: "clean SQLite file path relative to the application's declared data directory"},
+			{Name: "query", Required: true, Description: "one read-only SELECT or WITH SQL statement"},
+			{Name: "max-rows", Description: "maximum rows to return (default 50, maximum 200)"},
+			{Name: "max-bytes", Description: "maximum result bytes (default 65536, maximum 262144)"},
+			{Name: "max-snapshot-bytes", Description: "legacy snapshot limit validated for compatibility (maximum 536870912); Android queries run on-device without a host snapshot"},
+		}}, func(ctx cliapp.RunContext) error {
+			body := map[string]any{"path": ctx.Flag("path"), "query": ctx.Flag("query")}
+			for flag, field := range map[string]string{"max-rows": "max_rows", "max-bytes": "max_bytes"} {
+				if value := strings.TrimSpace(ctx.Flag(flag)); value != "" {
+					parsed, err := strconv.Atoi(value)
+					if err != nil || parsed < 0 {
+						return fmt.Errorf("--%s must be a non-negative integer", flag)
+					}
+					body[field] = parsed
+				}
+			}
+			if value := strings.TrimSpace(ctx.Flag("max-snapshot-bytes")); value != "" {
+				parsed, err := strconv.ParseInt(value, 10, 64)
+				if err != nil || parsed < 0 {
+					return fmt.Errorf("--max-snapshot-bytes must be a non-negative integer")
+				}
+				body["max_snapshot_bytes"] = parsed
+			}
+			encoded, err := json.Marshal(body)
+			if err != nil {
+				return err
+			}
+			path := "/devices/" + url.PathEscape(ctx.Positional("id")) + "/applications/" + url.PathEscape(ctx.Flag("package")) + "/data/query"
+			b, err := core.Request(http.MethodPost, path, nil, encoded)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Application data query")
+		}),
+		command("app-data-write", "Apply one confirmed, lease-owned SQLite write or bounded atomic migration to an installed application's declared data directory", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "package", Required: true, Description: "exact application package identity"},
+			{Name: "path", Required: true, Description: "clean SQLite file path relative to the application's declared data directory"},
+			{Name: "statement", Required: true, Repeated: true, Description: "one INSERT, UPDATE, DELETE or REPLACE SQL statement; repeat for a bounded atomic DDL/DML migration"},
+			{Name: "lease", Required: true, Description: "held control lease token"},
+			{Name: "actor", Default: "cli", Description: "audit actor"},
+			{Name: "confirmed", Bool: true, Description: "explicitly confirm this database write"},
+			{Name: "expect-changes", Description: "optional affected-row count assertion; a mismatch rolls back"},
+			{Name: "max-snapshot-bytes", Description: "explicit SQLite snapshot/backup limit in bytes (default 33554432, maximum 536870912)"},
+			{Name: "stream", Bool: true, Description: "stream stage and per-chunk progress events and the final result over SSE"},
+		}}, func(ctx cliapp.RunContext) error {
+			statements := ctx.FlagValues("statement")
+			if len(statements) == 0 {
+				return fmt.Errorf("--statement is required")
+			}
+			body := map[string]any{
+				"actor": ctx.Flag("actor"), "lease_token": ctx.Flag("lease"), "confirmed": ctx.BoolFlag("confirmed"),
+				"path": ctx.Flag("path"),
+			}
+			if len(statements) == 1 {
+				body["statement"] = statements[0]
+			} else {
+				body["statements"] = statements
+			}
+			if value := strings.TrimSpace(ctx.Flag("expect-changes")); value != "" {
+				if len(statements) > 1 {
+					return fmt.Errorf("--expect-changes applies only to a single --statement")
+				}
+				parsed, err := strconv.ParseInt(value, 10, 64)
+				if err != nil || parsed < 0 {
+					return fmt.Errorf("--expect-changes must be a non-negative integer")
+				}
+				body["expected_changes"] = parsed
+			}
+			if value := strings.TrimSpace(ctx.Flag("max-snapshot-bytes")); value != "" {
+				parsed, err := strconv.ParseInt(value, 10, 64)
+				if err != nil || parsed < 0 {
+					return fmt.Errorf("--max-snapshot-bytes must be a non-negative integer")
+				}
+				body["max_snapshot_bytes"] = parsed
+			}
+			encoded, err := json.Marshal(body)
+			if err != nil {
+				return err
+			}
+			path := "/devices/" + url.PathEscape(ctx.Positional("id")) + "/applications/" + url.PathEscape(ctx.Flag("package")) + "/data/write"
+			if ctx.BoolFlag("stream") {
+				return streamDeviceWrite(ctx, core, path+"/stream", encoded)
+			}
+			b, err := core.Request(http.MethodPost, path, nil, encoded)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Application data write")
+		}),
+		command("plan", "Resolve a goal to a deterministic route (or the observation it needs) before spending inference", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "goal", Required: true, Description: "the goal to route, for example: open package:com.example.app"},
+			{Name: "expect-foreground", Description: "expected foreground package for a typed launch route"},
+			{Name: "probe", Bool: true, Description: "allow one bounded semantic read to attempt the semantic-label route"},
+		}}, func(ctx cliapp.RunContext) error {
+			query := url.Values{}
+			query.Set("goal", ctx.Flag("goal"))
+			if expected := ctx.Flag("expect-foreground"); expected != "" {
+				query.Set("expect_foreground", expected)
+			}
+			if ctx.BoolFlag("probe") {
+				query.Set("probe", "1")
+			}
+			b, err := core.Request(http.MethodGet, "/devices/"+url.PathEscape(ctx.Positional("id"))+"/plan?"+query.Encode(), nil, nil)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Device plan")
+		}),
+		command("run", "Execute a goal by its cheapest deterministic route in one call, or report the observation it needs; never spends inference", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "goal", Required: true, Description: "the goal to perform, for example: open package:com.example.app"},
+			{Name: "expect-foreground", Description: "expected foreground package for a typed launch route"},
+			{Name: "probe", Bool: true, Description: "allow one bounded semantic read to attempt the semantic-label route"},
+			{Name: "dry-run", Bool: true, Description: "resolve and validate the route but suppress the actuation"},
+			{Name: "actor", Default: "cli", Description: "audit actor"},
+		}}, func(ctx cliapp.RunContext) error {
+			body := map[string]any{"goal": ctx.Flag("goal"), "actor": ctx.Flag("actor")}
+			if expected := ctx.Flag("expect-foreground"); expected != "" {
+				body["expect_foreground"] = expected
+			}
+			if ctx.BoolFlag("probe") {
+				body["probe"] = true
+			}
+			if ctx.BoolFlag("dry-run") {
+				body["dry_run"] = true
+			}
+			raw, err := core.Request(http.MethodPost, "/devices/"+url.PathEscape(ctx.Positional("id"))+"/run", nil, mustJSON(body))
+			if err != nil {
+				return err
+			}
+			return reportGoalRun(ctx, raw)
 		}),
 		command("performance", "Measure one device's performance and triage it (read-only)", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
 			{Name: "sample-seconds", Default: "2", Description: "CPU sampling window, 1 to 5 seconds"},
@@ -173,6 +437,14 @@ func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.Subco
 		command("watch", "Print state changes until interrupted", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}}, func(ctx cliapp.RunContext) error {
 			return watchDevice(ctx, core, ctx.Positional("id"))
 		}),
+		command("follow", "Stream selected observation modalities live until interrupted (default state; add semantics for the accessibility tree, logs with --package for an application log, property for a TV/receiver's app, or console/network for a debug-enabled WebView or browser's console and requests)", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "modality", Repeated: true, Description: "observation modality to follow; repeat for several (default state)"},
+			{Name: "interval-ms", Default: "1000", Description: "poll interval for polled modalities, 250 to 60000"},
+			{Name: "package", Description: "exact Android package the logs modality follows"},
+			{Name: "cdp", Description: "loopback CDP endpoint (ws://... or http://...) the console/network modalities follow; defaults to the device's attached WebView or a discovered local desktop browser session"},
+		}}, func(ctx cliapp.RunContext) error {
+			return followObservations(ctx, core, ctx.Positional("id"), ctx.FlagValues("modality"), ctx.Flag("interval-ms"), ctx.Flag("package"), ctx.Flag("cdp"))
+		}),
 		command("connect", "Show the guided onboarding ladder", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "kind", Required: true, Description: "android, ios (physical iPhone), ios-simulator, or google-tv"}, {Name: "watch", Bool: true, Description: "re-probe until all onboarding rungs are available or the watch window expires"}, {Name: "watch-seconds", Default: "30", Description: "maximum live re-probe window when --watch is set"}}}, func(ctx cliapp.RunContext) error {
 			return connect(ctx, core)
 		}),
@@ -213,6 +485,7 @@ func actuateCommand(core *cliapp.ScenarioApp) cliapp.Command {
 			{Name: "media", Description: "media action"},
 			{Name: "property", Description: "property name"},
 			{Name: "value", Description: "property or media value"},
+			{Name: "value-json", Description: "property or media value as JSON (preserves booleans and numbers)"},
 			{Name: "transport", Description: "transport profile"},
 			{Name: "lease", Required: true, Description: "held lease token"},
 			{Name: "actor", Default: "cli", Description: "audit actor"},
@@ -223,11 +496,23 @@ func actuateCommand(core *cliapp.ScenarioApp) cliapp.Command {
 		if err != nil || repeat < 1 || repeat > 10 {
 			return fmt.Errorf("repeat must be between 1 and 10")
 		}
+		if ctx.Flag("value") != "" && ctx.Flag("value-json") != "" {
+			return fmt.Errorf("use either --value or --value-json, not both")
+		}
 		body := map[string]any{"actor": ctx.Flag("actor"), "lease_token": ctx.Flag("lease"), "repeat": repeat}
-		for _, key := range []string{"key", "text", "media", "property", "value", "transport"} {
+		for _, key := range []string{"key", "text", "media", "property", "transport"} {
 			if value := ctx.Flag(key); value != "" {
 				body[key] = value
 			}
+		}
+		if raw := ctx.Flag("value-json"); raw != "" {
+			var value any
+			if err := json.Unmarshal([]byte(raw), &value); err != nil {
+				return fmt.Errorf("value-json must be valid JSON: %w", err)
+			}
+			body["value"] = value
+		} else if value := ctx.Flag("value"); value != "" {
+			body["value"] = value
 		}
 		return post(ctx, core, "/devices/"+ctx.Positional("id")+"/actuate", body, "Device actuation")
 	})
@@ -330,6 +615,49 @@ func StrategyGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 				return e
 			}
 			return emit(ctx, b, "Step kinds")
+		}),
+		command("observations", "List the observation modalities, what each requires, and how to acquire it", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/observations", nil, nil)
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Observation modalities")
+		}),
+		command("components", "Show declared host components resolved for this machine, with artifacts, readiness and guided actions", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "verify", Bool: true, Description: "run each resolved component's health probe"}}}, func(ctx cliapp.RunContext) error {
+			path := "/components"
+			if ctx.BoolFlag("verify") {
+				path += "?verify=1"
+			}
+			b, e := core.Request(http.MethodGet, path, nil, nil)
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Host components")
+		}),
+		command("component-action", "Run a declared host-component action: verify, install, update or repair", cliapp.ArgSchema{Positionals: []cliapp.Positional{
+			{Name: "component", Required: true, Description: "declared component name (adb, ffmpeg or ffprobe)"},
+			{Name: "action", Required: true, Description: "declared action id for that component, for example verify.adb or install.android-sdk"},
+		}}, func(ctx cliapp.RunContext) error {
+			path := "/components/" + url.PathEscape(ctx.Positional("component")) + "/actions/" + url.PathEscape(ctx.Positional("action"))
+			b, e := core.Request(http.MethodPost, path, nil, []byte("{}"))
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Component action")
+		}),
+		command("actions", "List shared onboarding and component action specs with instructions and verification", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/actions", nil, nil)
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Action catalog")
+		}),
+		command("storage-catalog", "Query the declared known-application storage catalog and its live-reloaded operator overlay", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/app-storage/catalog", nil, nil)
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Application storage catalog")
 		}),
 		command("matrix", "Show which transport can do each capability and step kind", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
 			b, e := core.Request(http.MethodGet, "/strategies", nil, nil)
@@ -487,7 +815,7 @@ func SessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 func FlowGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "flow", Description: "Validate and run bounded device flows", NeedsAPI: true, Subcommands: append(savedFlowCommands(core), []cliapp.Command{
 		command("validate", "Validate a flow before taking a lease", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file", Required: true, Description: "flow JSON file"}, {Name: "strategy", Required: true, Description: "strategy or device id"}, {Name: "baseline-id"}, {Name: "expected-version"}, {Name: "require-assertion", Bool: true}}}, func(ctx cliapp.RunContext) error { return validateLibraryCandidate(ctx, core) }),
-		command("run", "Run a flow with chaptered evidence", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file", Required: true, Description: "flow JSON file"}, {Name: "device", Required: true, Description: "device id"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "lease", Description: "held lease token"}, {Name: "transport", Description: "override the flow or device's selected transport"}, {Name: "confirmed", Bool: true, Description: "explicitly confirm verified artifact installation in this run"}}}, func(ctx cliapp.RunContext) error { return flowRequest(ctx, core, "/flows/run", true) }),
+		command("run", "Run a flow with chaptered evidence", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file", Description: "flow JSON file"}, {Name: "encoded-flow", Description: "base64url flow JSON for a dispatched node operation"}, {Name: "bundle-out", Description: "write a self-contained result and evidence bundle for a remote dispatcher"}, {Name: "device", Required: true, Description: "device id"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "lease", Description: "held lease token"}, {Name: "transport", Description: "override the flow or device's selected transport"}, {Name: "confirmed", Bool: true, Description: "explicitly confirm verified artifact installation in this run"}}}, func(ctx cliapp.RunContext) error { return flowRequest(ctx, core, "/flows/run", true) }),
 		command("export", "Export a completed run as a replayable flow", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "run-id", Required: true, Description: "completed run id"}}}, func(ctx cliapp.RunContext) error {
 			b, err := core.Request(http.MethodGet, "/flows/"+ctx.Positional("run-id")+"/export", nil, nil)
 			if err != nil {
@@ -808,9 +1136,25 @@ func onboardingReady(body []byte) bool {
 }
 
 func flowRequest(ctx cliapp.RunContext, core *cliapp.ScenarioApp, path string, run bool) error {
-	raw, e := os.ReadFile(ctx.Flag("file"))
-	if e != nil {
-		return fmt.Errorf("read flow: %w", e)
+	filePath, encoded := strings.TrimSpace(ctx.Flag("file")), strings.TrimSpace(ctx.Flag("encoded-flow"))
+	if (filePath == "") == (encoded == "") {
+		return fmt.Errorf("use exactly one of --file or --encoded-flow")
+	}
+	var raw []byte
+	var e error
+	if filePath != "" {
+		raw, e = os.ReadFile(filePath)
+		if e != nil {
+			return fmt.Errorf("read flow: %w", e)
+		}
+	} else {
+		raw, e = base64.RawURLEncoding.DecodeString(encoded)
+		if e != nil || len(raw) > flowbundle.MaxFlowJSONBytes {
+			if e != nil {
+				return fmt.Errorf("decode encoded flow: %w", e)
+			}
+			return fmt.Errorf("encoded flow exceeds %d bytes", flowbundle.MaxFlowJSONBytes)
+		}
 	}
 	var flow json.RawMessage
 	if e = json.Unmarshal(raw, &flow); e != nil {
@@ -849,30 +1193,110 @@ func flowRequest(ctx cliapp.RunContext, core *cliapp.ScenarioApp, path string, r
 	if e != nil {
 		return e
 	}
+	if out := strings.TrimSpace(ctx.Flag("bundle-out")); out != "" {
+		if e := writeFlowBundle(ctx, core, b, out); e != nil {
+			return e
+		}
+	}
 	return emit(ctx, b, "Flow")
 }
 
 func watchDevice(ctx cliapp.RunContext, core *cliapp.ScenarioApp, deviceID string) error {
+	return streamDeviceEvents(ctx, core, "/devices/"+url.PathEscape(deviceID)+"/events")
+}
+
+// followObservations streams the modality-selectable observation channel. The
+// modality names are declared by the scenario; the server validates them and
+// reports a selected-but-unavailable modality as an honest gap event.
+func followObservations(ctx cliapp.RunContext, core *cliapp.ScenarioApp, deviceID string, modalities []string, intervalRaw, packageName, cdpEndpoint string) error {
+	interval, err := strconv.Atoi(intervalRaw)
+	if err != nil || interval < 250 || interval > 60000 {
+		return fmt.Errorf("interval-ms must be between 250 and 60000")
+	}
+	query := url.Values{}
+	for _, modality := range modalities {
+		query.Add("modality", modality)
+	}
+	query.Set("interval_ms", strconv.Itoa(interval))
+	if strings.TrimSpace(packageName) != "" {
+		query.Set("package", packageName)
+	}
+	if strings.TrimSpace(cdpEndpoint) != "" {
+		query.Set("cdp", cdpEndpoint)
+	}
+	return streamDeviceEvents(ctx, core, "/devices/"+url.PathEscape(deviceID)+"/stream?"+query.Encode())
+}
+
+// streamDeviceWrite posts one bounded write and prints each SSE data event,
+// returning a non-zero error when the server reports an error event.
+func streamDeviceWrite(ctx cliapp.RunContext, core *cliapp.ScenarioApp, path string, body []byte) error {
+	watchCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	endpoint := strings.TrimRight(core.APIClient.BaseURL(), "/") + core.APIPath(path)
+	req, err := http.NewRequestWithContext(watchCtx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("create stream request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/event-stream")
+	core.HTTPClient.ApplyRequestHeaders(req)
+	resp, err := (&http.Client{Transport: core.HTTPClient.Transport()}).Do(req)
+	if err != nil {
+		return fmt.Errorf("open stream: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= http.StatusBadRequest {
+		payload, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("stream returned %s: %s", resp.Status, strings.TrimSpace(string(payload)))
+	}
+	scanner := bufio.NewScanner(resp.Body)
+	scanner.Buffer(make([]byte, 64*1024), 1<<20)
+	var streamErr error
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		_, _ = fmt.Fprintln(ctx.Stdout(), payload)
+		var event struct {
+			Event   string `json:"event"`
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		}
+		if json.Unmarshal([]byte(payload), &event) == nil && event.Event == "error" {
+			streamErr = fmt.Errorf("%s: %s", event.Code, event.Message)
+		}
+	}
+	if err := scanner.Err(); err != nil && watchCtx.Err() == nil {
+		return fmt.Errorf("read stream: %w", err)
+	}
+	return streamErr
+}
+
+// streamDeviceEvents opens a server-sent event stream at path and prints each
+// data line until interrupted.
+func streamDeviceEvents(ctx cliapp.RunContext, core *cliapp.ScenarioApp, path string) error {
 	watchCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	// APIClient.BaseURL is the unversioned configured root. APIPath applies
 	// the scenario prefix exactly once for both root and already-versioned
 	// --api-base values; APIBase may already contain the prefix and is not a
 	// safe base for a manually streamed request.
-	endpoint := strings.TrimRight(core.APIClient.BaseURL(), "/") + core.APIPath("/devices/"+deviceID+"/events")
+	endpoint := strings.TrimRight(core.APIClient.BaseURL(), "/") + core.APIPath(path)
 	req, err := http.NewRequestWithContext(watchCtx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return fmt.Errorf("create watch request: %w", err)
+		return fmt.Errorf("create stream request: %w", err)
 	}
 	core.HTTPClient.ApplyRequestHeaders(req)
 	resp, err := (&http.Client{Transport: core.HTTPClient.Transport()}).Do(req)
 	if err != nil {
-		return fmt.Errorf("open device event stream: %w", err)
+		return fmt.Errorf("open stream: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= http.StatusBadRequest {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf("device event stream returned %s: %s", resp.Status, strings.TrimSpace(string(body)))
+		return fmt.Errorf("stream returned %s: %s", resp.Status, strings.TrimSpace(string(body)))
 	}
 	scanner := bufio.NewScanner(resp.Body)
 	for scanner.Scan() {
@@ -882,9 +1306,59 @@ func watchDevice(ctx cliapp.RunContext, core *cliapp.ScenarioApp, deviceID strin
 		}
 	}
 	if err := scanner.Err(); err != nil && watchCtx.Err() == nil {
-		return fmt.Errorf("read device event stream: %w", err)
+		return fmt.Errorf("read stream: %w", err)
 	}
 	return nil
+}
+
+// reportGoalRun prints a goal-run result and returns a non-zero error unless the
+// command actually performed (or dry-ran) a deterministic route. A goal with no
+// deterministic route is not a success: the caller must learn it needs bounded
+// inference instead of believing the task ran.
+func reportGoalRun(ctx cliapp.RunContext, raw []byte) error {
+	if err := emit(ctx, raw, "Device goal run"); err != nil {
+		return err
+	}
+	var result struct {
+		Executed bool   `json:"executed"`
+		Reason   string `json:"reason"`
+		Plan     struct {
+			NeedsObservation []string `json:"needs_observation"`
+		} `json:"plan"`
+		Run *struct {
+			Disposition string `json:"disposition"`
+			Chapters    []struct {
+				Title   string `json:"title"`
+				Message string `json:"message"`
+			} `json:"chapters"`
+		} `json:"run"`
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil
+	}
+	if !result.Executed {
+		reason := result.Reason
+		if reason == "" {
+			reason = "no deterministic route matched"
+		}
+		if len(result.Plan.NeedsObservation) > 0 {
+			reason += " after observing " + strings.Join(result.Plan.NeedsObservation, ", ")
+		}
+		return fmt.Errorf("goal not executed: %s; use device-control.do-task to spend bounded inference", reason)
+	}
+	if result.Run == nil || result.Run.Disposition == "passed" {
+		return nil
+	}
+	detail := ""
+	for _, chapter := range result.Run.Chapters {
+		if chapter.Message != "" {
+			detail = chapter.Title + ": " + chapter.Message
+		}
+	}
+	if detail != "" {
+		return fmt.Errorf("goal route %s (%s)", result.Run.Disposition, detail)
+	}
+	return fmt.Errorf("goal route %s", result.Run.Disposition)
 }
 
 func emit(ctx cliapp.RunContext, body []byte, title string) error {

@@ -58,7 +58,7 @@ func TestLiveFrameStreamKeepsTheCurrentDocumentAndOwner(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/browser/targets/"+target.ID.String()+"/frame-stream", nil)
 	req.Header.Set(OwnerHeader, ownerA)
 	res := httptest.NewRecorder()
-	PrivateHandler(svc).ServeHTTP(res, req)
+	PrivateHandler(svc, nil).ServeHTTP(res, req)
 	require.True(t, res.Flushed)
 	require.Len(t, res.Body.Bytes(), 16, "only the authorized current JPEG should cross the gateway")
 	require.Equal(t, "https://committed.test/next", state.currentURL)
@@ -119,7 +119,7 @@ func TestLiveFrameConditionalReadRequiresTheTargetOwner(t *testing.T) {
 	svc, _ := newTestService(t, t.TempDir())
 	target, err := svc.OpenDefault(t.Context(), ownerA)
 	require.NoError(t, err)
-	handler := PrivateHandler(svc)
+	handler := PrivateHandler(svc, nil)
 	read := func(owner, tag string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/browser/targets/"+target.ID.String()+"/frame", nil)
 		req.Header.Set(OwnerHeader, owner)

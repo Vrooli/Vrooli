@@ -159,3 +159,109 @@ permission to record, remote microphone delivery to ordinary apps, usable audio,
 role replaceability or Assistant-button routing. The vocabulary is fixed and
 read-only; recording, granting permissions, key injection and role mutation are
 outside inspection. Raw audio policy dumps and device addresses are not returned.
+
+## Server-owned routing, components, actions and typed failures
+
+Routing is no longer reconstructed in the UI or in per-operation control
+branches. `strategy.PlanRoute` is a pure function of each transport's declared
+profile, capabilities, properties, operations, input steps and observed health.
+It returns an ordered `RoutePlan`: every candidate has `status`, `reason`,
+`next_action`, `basis` and `state_class`; the first available candidate is
+selected (state-bearing before event-bearing for media, property and volume).
+A transport pin filters the plan to that transport, so an unavailable pin is
+never silently substituted. `GET /api/v1/devices/{id}/routes`
+(`device-control device routes <id>`) resolves one operation with exact
+arguments; `GET /api/v1/devices/{id}/surface` includes the standard operation
+plans in `route_plans`. Input key support is declared through
+`Capability.KeySupport`, so the browser asks the same declaration instead of
+knowing a transport id. The operation table is data; adding a route operation
+or capability rule is a row, not a new branch in control.
+
+Each adapter profile declares its host components as
+`ComponentRequirement` values. The component catalog owns per-OS/arch
+artifacts, license/notice, health probe and install/repair/verify action ids;
+`GET /api/v1/components` (`device-control strategy components`) resolves
+availability, path, source, selected host artifact and consumers, and
+`?verify=1` runs the declared health probe. An artifact without a pinned
+SHA-256 is reported as unpinned and never treated as verified. Packaged builds
+ship the pinned host tools; development hosts get the guided install action.
+
+Onboarding and component setup share one `ActionSpec` catalog
+(`GET /api/v1/actions`, `device-control strategy actions`) with owner,
+inputs, instructions, verification probe and whether the scenario can run it.
+Onboarding rungs carry both `action_id` and the matching `action_spec`.
+Component readiness also reports `installable` when a reviewed pinned artifact
+can be delivered by the app itself; `POST /api/v1/components/{name}/actions/{action}`
+runs verify or install/update/repair, returning a `guided` outcome with the
+declared instructions when no pinned artifact applies.
+
+Operational failures are typed. `strategy.FailureError` carries a stable
+failure code (`device-locked`, `screen-off`, `surface-unavailable`,
+`precondition-failed`, `postcondition-failed`); `execution.Chapter` records
+`failure_code`, and recovery guidance maps the code to an action instead of
+searching error prose. The reference tables live in
+[Routing, components and actions](../reference/routing.md).
+
+## Declared transport topology
+
+Profiles also declare a closed `transport_kind` (`adb`, `tv-remote`, `cast`,
+`desktop`, `ios-simulator`, `ios-device`, `home-assistant`) and
+`transport_roles` (`display`, `input`, `state`, `media`, `property`, `sensor`,
+`lifecycle`, `recording`, `controller`, `pairing`). Adapters set `DeviceClass`
+on enumerated devices when known, and the transport kind/class are persisted
+with each device transport profile. Control-plane presentation and routing
+prefer these declarations over model regexes or strategy ids; the legacy
+fallback resolves only retained rows written before the fields existed.
+Transport kind/roles are declarative topology, never a substitute for a probed
+capability. Device projections and LAN discovery services carry
+`transport_kind`, and Studio reads transport kind plus declared capabilities
+rather than branching on concrete strategy ids. The versioned vocabulary is
+listed in
+[Routing, components and actions](../reference/routing.md#transport-topology).
+
+Typed `failure_code` is carried over the Connect proto contracts too:
+`flows.v1.Chapter.failure_code` and `devices.v1.CaptureDeviceResponse.failure_code`
+expose the same stable code as the REST JSON chapter.
+
+## Optional workspace interfaces
+
+Control-plane code does not assert concrete adapters to read display geometry
+or start live capture. `strategy.WorkspaceScoper`, `DisplayReader`,
+`TVDisplayReader`, `WorkspaceH264Capturer`, `WorkspaceLiveCapturer` and
+`WorkspaceIdentityVerifier` are small optional interfaces; `androidadb`
+implements them structurally and a future transport can do the same without a
+control-plane branch. `InventoryEndpointScoper`, `ObservedDeviceScoper` and
+`LeaseEffectPreparer` likewise replace concrete discovery/effect assertions for
+connection-backed transports.
+
+The Android workspace display guard collects its declared filtered probes
+(policy, window geometry and either the text power dump or the TV display-engine
+fields) in one bounded shell transaction with explicit section markers and a
+final zero status. A TV additionally reads the protobuf power dump concurrently,
+so the fast path needs two shell calls instead of four; the generic text power
+probe runs only as a fallback. Missing markers or truncated output fail closed.
+
+## Discovery, pairing and adaptive capture profiles
+
+LAN discovery is contract-driven: a transport implements
+`strategy.ServiceDiscoverer` (`DiscoveredServiceTypes`, `DiscoverTargets`), and
+returns `strategy.DiscoveredTarget` values. Pairing uses
+`PairingTargetScoper`/`PairingAvailability`; Cast receiver selection uses
+`ReceiverTargetScoper`; the credential owner implements
+`PairingCertificateStore`. No control branch needs a concrete adapter type.
+
+Live capture profiles are declared data (`strategy.CaptureProfiles`, exposed at
+`GET /api/v1/operations` as `capture_profiles`) and selected by the pure
+`PlanCaptureProfile` planner. The planner starts from the route class, keeps a
+healthy remembered profile, and steps down on failures, dropped pictures, low
+fps or byte-rate backpressure with an explicit `degraded` reason. An adapter
+that captures live video may implement `strategy.CaptureProfileReporter`
+(`CaptureProfileStatus`); the device surface then carries the last measured
+`capture_profile` (profile, FPS, bytes/s, dropped frames, recent failures and
+measurement time), and omits it for a device that has not captured yet.
+
+Cast and Android TV Remote wire envelopes, plus the bounded Android TV power
+guard dump, are generated from
+`packages/proto/schemas/device-control/v1/wire/`. Production adapters use the
+generated Go types with `proto.Marshal`/`proto.Unmarshal`; captured byte
+fixtures remain the regression oracle.

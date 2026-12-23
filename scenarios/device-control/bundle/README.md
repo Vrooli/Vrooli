@@ -100,11 +100,64 @@ directory. From the repository root run the following commands.
 
 ```sh
 (cd scenarios/device-control/ui && pnpm run build)
+DEVICE_CONTROL_HOST_TOOLS_SRC=/path/to/provisioned/host-tools \
+  make -C scenarios/device-control host-tools-assets
 make -C scenarios/device-control desktop-assets desktop-verify
 scenario-to-desktop pipeline run device-control --platforms linux \
   --deployment-mode bundled --location-mode staging --update-provider none \
   --stages bundle,preflight,generate,build,smoketest --json
 ```
+
+`host-tools-assets` stages `adb`, `ffmpeg` and `ffprobe` into
+`resources/host-tools`, so Deployment Manager can add that directory to the
+bundle and set `DEVICE_CONTROL_TOOL_DIR`, letting the API resolve the bundled
+tools ahead of `PATH` and reach an Android or Android TV target without an SDK
+install. Staging copies provisioned binaries and performs no acquisition or
+version selection.
+
+The tool set, the supported platform matrix and the per-platform file names are
+read from the declared component catalog the API embeds
+(`api/strategy/components.catalog.json`). One file is the single source for the
+resolver, the readiness read, the operator declaration and this stager, so they
+cannot drift. Set `PLATFORM` (for example `linux-amd64`, `darwin-arm64` or
+`windows-amd64`; the default is the build host) to stage a bundle for any
+target. Windows stages the `adb.exe` sidecar DLLs, and the platform-agnostic
+media tools gain the platform executable suffix, exactly as the resolver
+appends `.exe`. An undeclared platform fails closed instead of shipping a
+guessed binary. Stage the same target the desktop pipeline will build
+(`--platforms`); a mismatch is caught by `host-tools-verify` and by a release
+staging.
+
+```sh
+# Development: copy every declared tool and record digests (not a release).
+DEVICE_CONTROL_HOST_TOOLS_SRC=/path/to/provisioned make -C scenarios/device-control host-tools-assets PLATFORM=windows-amd64
+make -C scenarios/device-control host-tools-verify PLATFORM=windows-amd64 OUT=.../resources/host-tools
+
+# Release: pin reviewed bytes once, then stage exactly the pinned tools.
+DEVICE_CONTROL_HOST_TOOLS_SRC=/path/to/reviewed make -C scenarios/device-control host-tools-freeze PLATFORM=linux-amd64
+DEVICE_CONTROL_HOST_TOOLS_SRC=/path/to/reviewed make -C scenarios/device-control host-tools-release PLATFORM=linux-amd64
+```
+
+`release.json` records the target platform, each tool's files, SHA-256, size,
+executable name, source, archive and license notice. The reviewed lock
+(`bundle/host-tools.lock.json`) is the authority on what a **release** ships:
+`make host-tools-freeze` records the provisioned bytes the operator reviewed,
+and `make host-tools-release` stages **exactly** the tools the lock pinned,
+refuses any byte it has not seen, and leaves every other declared tool
+host-provided (named in `release.json` under `host_provided`). An unreviewed
+binary is therefore never shipped. `make host-tools-assets` (no pin) is
+development-only: it stages every declared tool and records `"release": false`.
+
+The committed lock already pins `adb` for `linux-amd64`, `macos-amd64`,
+`macos-arm64` and `windows-amd64` from the official Android Platform-Tools
+r37.0.3 archive (the publisher SHA-1 is verified at download, the archive
+SHA-256 and size are declared in the catalog, and the macOS binary was confirmed
+a Mach-O universal x86_64/arm64 build). A release staging for any of those
+platforms now ships exactly that reviewed `adb`. `ffmpeg`/`ffprobe` are bundled
+only once a reviewed redistributable build is frozen into the lock; until then
+the bundle ships `adb` and takes the media tools from the host, and readiness
+names the guided install. macOS and Windows still need on-target runtime
+qualification, but their bytes are reviewed and staged by the same path.
 
 Pass the returned ID to `scenario-to-desktop pipeline wait <id> --timeout 1200 --json`.
 Review each stage and its evidence. Preserve the previous output before

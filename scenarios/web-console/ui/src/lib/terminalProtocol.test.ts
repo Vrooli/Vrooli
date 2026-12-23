@@ -61,6 +61,26 @@ describe("terminal protocol reducer", () => {
     expect(reduceTerminalMessage(open, { type: "presence", kbOpen: false, viewerCount: 2 }).leaderKbOpen).toBe(false);
 	});
 
+  it("reduces a declared surface and clears it on a malformed one", () => {
+    const declared = reduceTerminalMessage(initialTerminalProtocolState, {
+      type: "presence",
+      surface: { view: "terminal", tx: 0.2, ty: 0, tw: 0.6, th: 1, chrome: ["sidebar", "panel"] },
+      viewerCount: 2,
+    });
+    expect(declared.leaderSurface).toMatchObject({ tx: 0.2, tw: 0.6, chrome: ["sidebar", "panel"] });
+    // A frame that carries a surface it cannot use must not leave a stale one.
+    const cleared = reduceTerminalMessage(declared, { type: "presence", surface: { view: "terminal" }, viewerCount: 2 });
+    expect(cleared.leaderSurface).toBeNull();
+  });
+
+  it("keeps the last surface when a message omits it", () => {
+    const declared = reduceTerminalMessage(initialTerminalProtocolState, {
+      type: "size_info", cols: 80, rows: 24, surface: { tx: 0, ty: 0, tw: 1, th: 1 }, viewerCount: 2,
+    });
+    const next = reduceTerminalMessage(declared, { type: "presence", viewerCount: 3 });
+    expect(next.leaderSurface).toMatchObject({ tw: 1, th: 1 });
+  });
+
 	it("reduces a self-leader presence frame to self-echo", () => {
 		const state = initialTerminalProtocolStateFor("device-1");
 		const next = reduceTerminalMessage(state, { type: "presence", leader: "device-1", holdsLease: false, viewerCount: 2 });

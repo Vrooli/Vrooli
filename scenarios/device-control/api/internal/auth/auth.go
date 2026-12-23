@@ -6,7 +6,9 @@ package auth
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -23,6 +25,8 @@ import (
 const CredentialNamespace = "device-control/"
 
 const pairingCertificateField = "pairing_certificate"
+
+const routedGuestReachField = "reach_token"
 
 const (
 	MethodPIN              = "pin"
@@ -449,6 +453,60 @@ func pairingCertificateIdentity(serial string) string {
 		}
 	}
 	return CredentialNamespace + "android-tv-remote/" + normalized.String()
+}
+
+// CredentialProviderUnavailable distinguishes a temporary host credential-store
+// fault from a genuinely missing credential. Restored routed guests keep their
+// metadata in the former case so a later restart can retry instead of dropping
+// the only reach authority.
+func CredentialProviderUnavailable(err error) bool {
+	return errors.Is(err, credentialauthority.ErrProviderUnavailable) || errors.Is(err, credentialauthority.ErrProviderAbsent)
+}
+
+// SaveRoutedGuestReachToken keeps the short-lived Bridge reach credential for a
+// routed Android guest in the credential authority, never in the control-plane
+// metadata table. The opaque digest identity keeps reach ids out of keyring
+// paths while remaining stable across control-plane restarts.
+func (s *Store) SaveRoutedGuestReachToken(ctx context.Context, reachID, token string) error {
+	reachID, token = strings.TrimSpace(reachID), strings.TrimSpace(token)
+	if reachID == "" || token == "" {
+		return fmt.Errorf("routed guest reach token requires a reach id and token")
+	}
+	if s.resolver == nil {
+		return fmt.Errorf("%w: credential authority is unavailable", credentialauthority.ErrProviderAbsent)
+	}
+	return s.resolver.Provision(ctx, routedGuestReachIdentity(reachID), routedGuestReachField, token)
+}
+
+// LoadRoutedGuestReachToken resolves the authority-held reach credential when
+// restoring synthetic routed guests after an API restart.
+func (s *Store) LoadRoutedGuestReachToken(ctx context.Context, reachID string) (string, error) {
+	reachID = strings.TrimSpace(reachID)
+	if reachID == "" {
+		return "", fmt.Errorf("routed guest reach id is required")
+	}
+	if s.resolver == nil {
+		return "", fmt.Errorf("%w: credential authority is unavailable", credentialauthority.ErrProviderAbsent)
+	}
+	return s.resolver.Resolve(ctx, routedGuestReachIdentity(reachID), routedGuestReachField)
+}
+
+// DeleteRoutedGuestReachToken drops the authority-held reach credential after a
+// routed guest closes or its liveness is lost.
+func (s *Store) DeleteRoutedGuestReachToken(ctx context.Context, reachID string) error {
+	reachID = strings.TrimSpace(reachID)
+	if reachID == "" {
+		return nil
+	}
+	if s.resolver == nil {
+		return nil
+	}
+	return s.resolver.Delete(ctx, routedGuestReachIdentity(reachID), routedGuestReachField)
+}
+
+func routedGuestReachIdentity(reachID string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(reachID)))
+	return CredentialNamespace + "routed-guest/" + hex.EncodeToString(sum[:])
 }
 
 // DeleteCredential removes the authority-held value for a profile reference.

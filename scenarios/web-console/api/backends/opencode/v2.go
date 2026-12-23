@@ -141,10 +141,17 @@ func (c *V2Client) SessionMessages(ctx context.Context, sessionID string) ([]Mes
 		for _, item := range page.Messages {
 			message := MessageWithParts{}
 			message.Info.ID = item.ID
+			message.CreditProvider = item.CreditProvider
+			message.Info.Finish = item.Finish
 			message.Info.SessionID = sessionID
 			message.Info.Time.Created = item.Created
 			message.Info.Time.Completed = item.Completed
 			message.Info.Role = item.Role
+			message.Info.ModelID = item.ModelID
+			t := &message.Info.Tokens
+			t.Input, t.Output, t.Reasoning = item.Tokens.Input, item.Tokens.Output, item.Tokens.Reasoning
+			t.Cache.Read, t.Cache.Write = item.Tokens.Cache.Read, item.Tokens.Cache.Write
+			message.SuccessfulTools = item.SuccessfulTools
 			for _, part := range item.Parts {
 				message.Parts = append(message.Parts, Part{ID: part.ID, MessageID: part.MessageID, Type: part.Type, Text: part.Text})
 			}
@@ -266,4 +273,87 @@ func NewClient(server Server) Client {
 		return NewV2HTTPClient(server.URL, server.Password)
 	}
 	return NewHTTPClient(server.URL)
+}
+
+// QueueCompaction confirms only that the next prompt can consume the request.
+func (c *V2Client) QueueCompaction(ctx context.Context, id string) (string, error) {
+	var ack struct {
+		Data struct{ ID, SessionID, Type string }
+	}
+	if err := c.request(ctx, http.MethodPost, "/api/session/"+url.PathEscape(id)+"/compact", struct{}{}, &ack); err != nil {
+		return "", err
+	}
+	if ack.Data.ID == "" || ack.Data.SessionID != id || ack.Data.Type != "compaction" {
+		return "", fmt.Errorf("unconfirmed OpenCode compaction")
+	}
+	return ack.Data.ID, nil
+}
+
+// CompactionState reads only the exact request accepted by this session.
+func (c *V2Client) CompactionState(ctx context.Context, id, request string) (string, error) {
+	var response struct {
+		Data struct{ ID, Type, Status, Summary string }
+	}
+	if err := c.request(ctx, http.MethodGet, "/api/session/"+url.PathEscape(id)+"/message/"+url.PathEscape(request), nil, &response); err != nil {
+		return "", err
+	}
+	m := response.Data
+	if m.ID != request || m.Type != "compaction" {
+		return "", fmt.Errorf("unconfirmed compaction identity")
+	}
+	if m.Status == "completed" && strings.TrimSpace(m.Summary) == "" {
+		return "failed", nil
+	}
+	return m.Status, nil
+}
+
+// CompactionForReply reconciles an interrupted attempt against the native
+// thread. Token counts describe the last assistant step and do not change
+// when a summary is created. A retry must not compact that step twice.
+func (c *V2Client) CompactionForReply(ctx context.Context, id, reply string) (string, error) {
+	var completed, cursor string
+	for {
+		var page struct {
+			Data   []struct{ ID, Type, Status, Summary string }
+			Cursor struct{ Next string }
+		}
+		query := url.Values{"limit": []string{"20"}}
+		if cursor == "" {
+			query.Set("order", "desc")
+		} else {
+			query.Set("cursor", cursor)
+		}
+		path := "/api/session/" + url.PathEscape(id) + "/message?" + query.Encode()
+		if err := c.request(ctx, http.MethodGet, path, nil, &page); err != nil {
+			return "", err
+		}
+
+		for _, m := range page.Data {
+			switch m.Type {
+			case "idle":
+				continue
+			case "compaction":
+				if completed == "" && m.ID != "" && m.Status == "completed" && strings.TrimSpace(m.Summary) != "" {
+					completed = m.ID
+				}
+				if m.Status != "completed" && m.Status != "failed" {
+					return "", fmt.Errorf("OpenCode summary is pending")
+				}
+			case "assistant":
+				if reply == "" || m.ID != reply {
+					return "", fmt.Errorf("OpenCode reply changed")
+				}
+				if completed != "" {
+					return completed, nil
+				}
+				return c.QueueCompaction(ctx, id)
+			default:
+				return "", fmt.Errorf("OpenCode thread changed")
+			}
+		}
+		if page.Cursor.Next == "" || page.Cursor.Next == cursor || len(page.Data) == 0 {
+			return "", fmt.Errorf("OpenCode reply unavailable")
+		}
+		cursor = page.Cursor.Next
+	}
 }

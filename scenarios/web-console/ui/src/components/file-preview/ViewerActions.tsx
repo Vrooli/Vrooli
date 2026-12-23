@@ -1,9 +1,9 @@
-import { ViewerIconButton, type ViewerActionContext } from "@vrooli/file-viewer";
-import { Play, Send } from "lucide-react";
+import { Play, PanelRightOpen, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { strings } from "../../consts/strings";
 import { scriptRunPlan } from "../../lib/fileExecution";
+import type { ViewerActionContext } from "@vrooli/file-viewer";
 
 interface ViewerActionsProps {
   context: ViewerActionContext;
@@ -11,50 +11,54 @@ interface ViewerActionsProps {
    * Hand this file to another session in the group.
    *
    * This is the operator's existing habit — open the plan from the Messages
-   * view, read it, then pass it on — so it is where the handoff earns the
-   * most. The resolved path is the payload; the viewer does not classify it.
+   * view, read it, then pass it on — so it lives in the viewer's one actions
+   * menu rather than as its own dedicated button.
    */
   onHandoff?: (resolvedPath: string) => void;
   onRun?: (resolvedPath: string, text: string) => void;
+  /** Return to the side pane's own options (the pane chooser). */
+  onPaneOptions?: () => void;
 }
 
+const menuItemClass = "fv-menu-link flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm";
+
 /**
- * Web Console's own actions in the shared file viewer's header: hand a file to
- * another session, or run a script. Both belong to sessions, so they live here
- * and reach the viewer through its header-actions slot.
+ * Web Console's own entries in the shared file viewer's single actions menu:
+ * hand a file to another session, run a script, or step back to the side pane's
+ * options. Both session actions belong to sessions, so they live here and reach
+ * the viewer through its menu-items slot.
  */
-export function ViewerActions({ context, onHandoff, onRun }: ViewerActionsProps) {
+export function ViewerActions({ context, onHandoff, onRun, onPaneOptions }: ViewerActionsProps) {
   const { t } = useTranslation();
   const { path, model, text } = context;
-  // The handoff sits beside Back, and only for a file with a resolved path:
-  // there is nothing to hand over while the preview is still resolving, and a
-  // directory listing is not a payload the operator meant to send.
+  // The handoff only for a file with a resolved path: there is nothing to hand
+  // over while the preview is still resolving, and a directory listing is not a
+  // payload the operator meant to send.
   const canHandoff = Boolean(onHandoff && model && !model.archiveMember && path && model?.kind !== "directory");
   const canRun = Boolean(onRun && !model?.archiveMember && !text?.truncated && model?.kind === "code" && scriptRunPlan(path, text?.content ?? ""));
-  if (!canHandoff && !canRun) return null;
+  if (!canHandoff && !canRun && !onPaneOptions) return null;
   return (
     <>
       {canHandoff && (
-        <ViewerIconButton
-          type="button"
-          onClick={() => onHandoff?.(path)}
-          data-testid="handoff-file-viewer"
-          aria-label={t(strings.fileViewerActions.handOffTitle)}
-          title={t(strings.fileViewerActions.handOffTitle)}
-        >
-          <Send className="h-4 w-4" />
-        </ViewerIconButton>
+        <button type="button" role="menuitem" data-testid="handoff-file-viewer" className={menuItemClass}
+          onClick={() => { onHandoff?.(path); }}>
+          <Send className="h-3.5 w-3.5" aria-hidden="true" />
+          {t(strings.fileViewerActions.handOffTitle)}
+        </button>
       )}
       {canRun && (
-        <ViewerIconButton
-          type="button"
-          surface="solid"
-          onClick={() => onRun?.(path, text?.content ?? "")}
-          data-testid="run-file-viewer"
-          aria-label={t(strings.fileViewerActions.run)}
-        >
-          <Play className="h-4 w-4" />
-        </ViewerIconButton>
+        <button type="button" role="menuitem" data-testid="run-file-viewer" className={menuItemClass}
+          onClick={() => { onRun?.(path, text?.content ?? ""); }}>
+          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+          {t(strings.fileViewerActions.run)}
+        </button>
+      )}
+      {onPaneOptions && (
+        <button type="button" role="menuitem" data-testid="file-preview-pane-options" className={menuItemClass}
+          onClick={onPaneOptions}>
+          <PanelRightOpen className="h-3.5 w-3.5" aria-hidden="true" />
+          Pane options
+        </button>
       )}
     </>
   );

@@ -10,6 +10,7 @@ import { installChunkReloadGuard } from "@vrooli/api-base";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import App from "./App";
+import { ConsoleLinkProvider } from "./components/ConsoleLinkProvider";
 import { FileViewerHost } from "./components/FileViewerHost";
 import { initAppNotifications } from "@vrooli/react-component-library/AppNotificationSettings/1";
 import { registerVoiceTransport } from "./audio-integration";
@@ -90,13 +91,15 @@ const renderApp = () => {
       <React.StrictMode>
         <SpatialNavProvider controller={spatialNav}>
           <QueryClientProvider client={queryClient}>
-            <FileViewerHost>
-              <BrowserRouter>
-                <React.Profiler id="App" onRender={onProfilerRender}>
-                  <App />
-                </React.Profiler>
-              </BrowserRouter>
-            </FileViewerHost>
+            <BrowserRouter>
+              <ConsoleLinkProvider>
+                <FileViewerHost>
+                  <React.Profiler id="App" onRender={onProfilerRender}>
+                    <App />
+                  </React.Profiler>
+                </FileViewerHost>
+              </ConsoleLinkProvider>
+            </BrowserRouter>
           </QueryClientProvider>
         </SpatialNavProvider>
       </React.StrictMode>

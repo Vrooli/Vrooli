@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"slices"
 	"strings"
 	"time"
@@ -88,6 +87,16 @@ func (s *Service) resolveExactOrUniqueDevice(_ context.Context, selector string)
 			}
 			if strings.EqualFold(device.Name, selector) {
 				matches = append(matches, device)
+			}
+		}
+		// A remote dispatch may name the device by its cross-node serial or
+		// Bridge attachment id. Accept that only when it identifies exactly one
+		// inventory row.
+		if len(matches) == 0 && s.devices != nil {
+			for _, record := range s.devices.List() {
+				if crossNodeIdentityMatches(record, selector) {
+					matches = append(matches, deviceFromRecord(record))
+				}
 			}
 		}
 	}
@@ -418,27 +427,20 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 	if strings.TrimSpace(leaseToken) == "" {
 		return Audit{}, fmt.Errorf("direct actuation requires a lease")
 	}
-	session, err := s.sessionToken(ctx, deviceID, leaseToken, false)
-	if err == nil {
-		return s.actuate(ctx, session, actor, request)
-	}
-	// A dispatched actuation carries a lease the control plane holds. The node
-	// accepts it only when Bridge confirms it is held (D-034): it asks Bridge
-	// rather than trusting the presented token, then performs the effect under
-	// its own bounded session (D-008 — this scenario owns operation).
-	if !s.routedLeaseHeld(ctx, deviceID, leaseToken) {
+	resolved, err := s.resolveDeviceID(deviceID)
+	if err != nil {
 		return Audit{}, err
 	}
-	bridged, acquireErr := s.acquireSession(ctx, deviceID, actor, routedActuationTTL, false)
-	if acquireErr != nil {
-		return Audit{}, acquireErr
+	deviceID = resolved
+	if s.remoteOperationTarget(deviceID) {
+		return s.RemoteActuate(ctx, deviceID, actor, leaseToken, request)
 	}
-	defer func() {
-		if _, releaseErr := s.ReleaseContext(context.Background(), bridged.ID); releaseErr != nil {
-			log.Printf("release routed actuation session %s: %v", bridged.ID, releaseErr)
-		}
-	}()
-	return s.actuate(ctx, bridged, actor, request)
+	session, release, _, err := s.sessionForRoutedOperation(ctx, deviceID, actor, leaseToken, routedActuationTTL)
+	if err != nil {
+		return Audit{}, err
+	}
+	defer release()
+	return s.actuate(ctx, session, actor, request)
 }
 
 func (s *Service) actuate(ctx context.Context, session Session, actor string, request DirectActuation) (Audit, error) {
@@ -617,17 +619,30 @@ func declaresDirectAction(profile strategy.DeviceTransport, request DirectActuat
 	return true
 }
 
+// directActuationRouteRequest maps one direct command to the shared route
+// vocabulary. The route planner owns transport ordering; this function only
+// names the operation and its arguments.
+func directActuationRouteRequest(request DirectActuation) strategy.RouteRequest {
+	if property := strings.TrimSpace(request.Property); property != "" {
+		return strategy.RouteRequest{Operation: strategy.RouteOpProperty, Property: property, Writable: true}
+	}
+	if key := strings.TrimSpace(request.Key); key != "" {
+		return strategy.RouteRequest{Operation: strategy.RouteOpKey, Key: key}
+	}
+	if request.Text != "" {
+		return strategy.RouteRequest{Operation: strategy.RouteOpText}
+	}
+	return strategy.RouteRequest{Operation: strategy.RouteOpMedia, MediaAction: strings.TrimSpace(firstNonEmpty(request.Media, request.Action))}
+}
+
 func (s *Service) transportForDirectActuation(deviceID string, request DirectActuation) string {
 	record, ok := s.devices.Get(deviceID)
 	if !ok {
 		return ""
 	}
-	mediaAction := strings.TrimSpace(request.Media)
-	if mediaAction == "" {
-		mediaAction = strings.TrimSpace(request.Action)
-	}
 	now := time.Now().UTC()
-	var eventRoute string
+	profiles := map[string]strategy.DeviceTransport{}
+	var transports []strategy.RouteTransport
 	for _, profile := range record.Transports {
 		if !profileAvailable(profile) || !declaresDirectAction(profile, request) {
 			continue
@@ -643,32 +658,43 @@ func (s *Service) transportForDirectActuation(deviceID string, request DirectAct
 		if !candidateOK {
 			continue
 		}
+		profiles[profile.Name] = profile
+		transports = append(transports, s.routeTransportFor(deviceID, profile, candidate))
+	}
+	plan, err := strategy.PlanRoute(directActuationRouteRequest(request), transports)
+	if err != nil {
+		return ""
+	}
+	mediaAction := strings.TrimSpace(firstNonEmpty(request.Media, request.Action))
+	for _, candidate := range plan.Candidates {
+		if candidate.Status != strategy.RouteAvailable {
+			continue
+		}
+		profile, found := profiles[candidate.Transport]
+		if !found {
+			continue
+		}
+		adapter, ok := s.strategyForFlow(deviceID, profile.Name)
+		if !ok {
+			continue
+		}
 		if request.Property != "" {
-			if _, ok := candidate.(strategy.PropertyActuator); ok && profile.Capabilities[strategy.CapProperty].Status == strategy.StatusAvailable {
+			if _, ok := adapter.(strategy.PropertyActuator); ok && profile.Capabilities[strategy.CapProperty].Status == strategy.StatusAvailable {
 				return profile.Name
 			}
 		}
 		if request.Key != "" || request.Text != "" {
-			if _, ok := candidate.(strategy.InputActuator); ok && profile.Capabilities[strategy.CapInput].Status == strategy.StatusAvailable {
+			if _, ok := adapter.(strategy.InputActuator); ok && profile.Capabilities[strategy.CapInput].Status == strategy.StatusAvailable {
 				return profile.Name
 			}
 		}
 		if mediaAction != "" {
-			if _, ok := candidate.(strategy.MediaController); ok && profile.Capabilities[strategy.CapMedia].Status == strategy.StatusAvailable {
-				switch profile.Capabilities[strategy.CapMedia].StateClass {
-				case strategy.StateBearing:
-					return profile.Name
-				case strategy.EventBearing:
-					// Prefer a route with state feedback. An event-only remote
-					// can still execute the exact commands it advertised.
-					if eventRoute == "" {
-						eventRoute = profile.Name
-					}
-				}
+			if _, ok := adapter.(strategy.MediaController); ok && profile.Capabilities[strategy.CapMedia].Status == strategy.StatusAvailable {
+				return profile.Name
 			}
 		}
 	}
-	return eventRoute
+	return ""
 }
 
 // freshNameWindow bounds how old an observation may be to resolve a display

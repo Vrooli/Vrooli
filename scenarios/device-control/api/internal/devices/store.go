@@ -14,20 +14,21 @@ import (
 )
 
 type Record struct {
-	ID, Name, Kind, Serial, Model, OSVersion, StrategyID string
-	BridgeID, BridgeKind                                 string
-	IdentityKey                                          string
-	IdentityKind                                         string
-	Claims                                               []identity.IdentityClaim
-	IdentityReason                                       string
-	Endpoint                                             string
-	Status, Health, HealthReason, HostNodeID, Transport  string
-	Capabilities                                         []strategy.Capability
-	Operations                                           []string
-	Properties                                           []strategy.PropertyDescriptor
-	FirstSeenAt, LastSeenAt                              time.Time
-	ObservedAt                                           time.Time
-	Transports                                           []strategy.DeviceTransport
+	ID, Name, Kind, DeviceClass, Serial, Model, OSVersion, StrategyID string
+	BridgeID, BridgeKind, TransportKind                               string
+	IdentityKey                                                       string
+	IdentityKind                                                      string
+	Claims                                                            []identity.IdentityClaim
+	IdentityReason                                                    string
+	Endpoint                                                          string
+	Status, Health, HealthReason, HostNodeID, Transport               string
+	Capabilities                                                      []strategy.Capability
+	Operations                                                        []string
+	LiveCapture                                                       []string
+	Properties                                                        []strategy.PropertyDescriptor
+	FirstSeenAt, LastSeenAt                                           time.Time
+	ObservedAt                                                        time.Time
+	Transports                                                        []strategy.DeviceTransport
 }
 
 type Store struct {
@@ -157,6 +158,12 @@ func (s *Store) UpsertIdentityWithPersistence(record Record, persist func(Record
 		if record.Serial == "" {
 			record.Serial = existing.Serial
 		}
+		if record.DeviceClass == "" {
+			record.DeviceClass = existing.DeviceClass
+		}
+		if record.TransportKind == "" {
+			record.TransportKind = existing.TransportKind
+		}
 		if record.IdentityKey == "" {
 			record.IdentityKey = existing.IdentityKey
 		}
@@ -256,7 +263,7 @@ func mergeTransports(existing []strategy.DeviceTransport, record Record) []strat
 		name = record.StrategyID
 	}
 	role := transportRole(record.StrategyID)
-	transport := strategy.DeviceTransport{StrategyID: record.StrategyID, Name: name, Role: role, Endpoint: record.Endpoint, Health: record.Health, HealthReason: record.HealthReason, Capabilities: map[string]strategy.Capability{}, Operations: append([]string(nil), record.Operations...), Endpoints: []string{record.Endpoint}, Properties: append([]strategy.PropertyDescriptor(nil), record.Properties...), ObservedAt: strategy.TimePtr(record.ObservedAt)}
+	transport := strategy.DeviceTransport{StrategyID: record.StrategyID, Name: name, Role: role, TransportKind: record.TransportKind, DeviceClass: record.DeviceClass, Endpoint: record.Endpoint, Health: record.Health, HealthReason: record.HealthReason, Capabilities: map[string]strategy.Capability{}, Operations: append([]string(nil), record.Operations...), LiveCapture: append([]string(nil), record.LiveCapture...), Endpoints: []string{record.Endpoint}, Properties: append([]strategy.PropertyDescriptor(nil), record.Properties...), ObservedAt: strategy.TimePtr(record.ObservedAt)}
 	for _, capability := range record.Capabilities {
 		transport.Capabilities[capability.Name] = capability
 	}
@@ -295,7 +302,14 @@ func mergeTransport(merged *[]strategy.DeviceTransport, transport strategy.Devic
 			if transport.CastPeerSHA256 == "" {
 				transport.CastPeerSHA256 = (*merged)[i].CastPeerSHA256
 			}
+			if transport.TransportKind == "" {
+				transport.TransportKind = (*merged)[i].TransportKind
+			}
+			if transport.DeviceClass == "" {
+				transport.DeviceClass = (*merged)[i].DeviceClass
+			}
 			transport.Operations = mergeStrings((*merged)[i].Operations, transport.Operations)
+			transport.LiveCapture = mergeStrings((*merged)[i].LiveCapture, transport.LiveCapture)
 			transport.Endpoints = mergeStrings((*merged)[i].Endpoints, transport.Endpoints, []string{(*merged)[i].Endpoint, transport.Endpoint})
 			(*merged)[i] = transport
 			return
@@ -554,10 +568,12 @@ func clone(record Record) Record {
 	copy(capabilities, record.Capabilities)
 	record.Capabilities = capabilities
 	record.Properties = append([]strategy.PropertyDescriptor(nil), record.Properties...)
+	record.LiveCapture = append([]string(nil), record.LiveCapture...)
 	record.Claims = append([]identity.IdentityClaim(nil), record.Claims...)
 	record.Transports = append([]strategy.DeviceTransport(nil), record.Transports...)
 	for i := range record.Transports {
 		record.Transports[i].Capabilities = cloneCapabilities(record.Transports[i].Capabilities)
+		record.Transports[i].LiveCapture = append([]string(nil), record.Transports[i].LiveCapture...)
 		record.Transports[i].Properties = append([]strategy.PropertyDescriptor(nil), record.Transports[i].Properties...)
 	}
 	return record

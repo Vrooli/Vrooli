@@ -18,8 +18,7 @@ import { coversSequence, isAgentReply, isConversationRow, isEmptyWork, isHumanMe
 import { cn } from "../lib/classnames";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { looksLikeFileReference } from "@vrooli/file-viewer/file-references";
-import { rewriteLocalhostUrlForProxy } from "../lib/terminalFileLinks";
+import { useMarkdownLinkClick } from "./messages/markdownLinks";
 import { useVirtualList } from "../hooks/useVirtualList";
 import { useReleaseOnElementInteraction } from "../hooks/useKeyboardListeners";
 import type { MessageExportSelection, SearchOptionsState } from "./MessageJumpList";
@@ -1234,17 +1233,10 @@ export default function MessagesPane({
     focusAndScroll(playbackFocusRequest.eventId);
   }, [focusAndScroll, playbackFocusRequest]);
 
+  const openMarkdownLink = useMarkdownLinkClick();
   const handleMarkdownLinkClick = useCallback((href: string, event: React.MouseEvent<HTMLAnchorElement>) => {
-    const proxiedUrl = rewriteLocalhostUrlForProxy(href, window.location.origin);
-    if (proxiedUrl) {
-      event.preventDefault();
-      window.open(proxiedUrl, "_blank", "noopener,noreferrer");
-      return;
-    }
-    if (!looksLikeFileReference(href)) return;
-    event.preventDefault();
-    onOpenFilePreview?.(href, "message_link");
-  }, [onOpenFilePreview]);
+    openMarkdownLink(href, event, onOpenFilePreview);
+  }, [onOpenFilePreview, openMarkdownLink]);
 
   const handleInlineCodeFileClick = useCallback((path: string) => {
     onOpenFilePreview?.(path, "inline_code");
@@ -1482,7 +1474,7 @@ export default function MessagesPane({
       <div
         ref={controlStripRef}
         data-testid="messages-control-strip"
-        className="z-wc-chrome flex min-h-12 shrink-0 items-center justify-start gap-1.5 border-b border-wc-default bg-wc-surface-base px-1 md:gap-2"
+        className="wc-chrome-surface wc-chrome-fg z-wc-chrome flex min-h-11 shrink-0 items-center justify-start gap-1.5 border-b border-wc-default px-1 md:gap-2"
       >
         <div ref={searchFieldRef} className="min-w-0 flex-1">
           <SearchField
@@ -1680,6 +1672,9 @@ export default function MessagesPane({
                       nextAt={conversationTimeAt(visibleEvents, index, 1)}
                       expanded={expandedWork.has(event.id)}
                       onToggle={toggleWork}
+                      onMermaidOpen={handleMermaidOpen}
+                      onFileReferenceClick={handleInlineCodeFileClick}
+                      onLinkClick={handleMarkdownLinkClick}
                       highlightSequences={workHitSequences}
                     />
                   ) : event.kind === "notice" || event.kind === "attachment" ? (

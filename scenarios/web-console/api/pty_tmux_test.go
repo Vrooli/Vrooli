@@ -805,6 +805,9 @@ func TestTmuxReattachPreservesLiveProcess(t *testing.T) {
 		return string(out)
 	}
 	original := first.(*tmuxPTY)
+	if err := original.SetSize(51, 29); err != nil {
+		t.Fatal(err)
+	}
 	before := identity(original)
 	// API shutdown detaches the terminal client while leaving the shell running.
 	if err := original.Close(); err != nil {
@@ -816,6 +819,9 @@ func TestTmuxReattachPreservesLiveProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = next.Close(); _ = next.cmd.Wait() }()
+	if cols, rows := next.AttachmentSize(); cols != 51 || rows != 29 {
+		t.Fatalf("reattached grid %dx%d, want last live grid 51x29", cols, rows)
+	}
 	if after := identity(next); after != before {
 		t.Fatalf("reattach replaced the live process: before %q, after %q", before, after)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/usbonboarding"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
 	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
@@ -380,62 +381,6 @@ func TestRetainedTransportIdentityReclassifiesUnambiguousKinds(t *testing.T) {
 	require.Equal(t, "desktop", desktop.Kind)
 }
 
-func TestUSBProbeDistinguishesAndroidBusPresence(t *testing.T) {
-	oldLookPath, oldUSBCommand := execLookPath, usbBusCommand
-	t.Cleanup(func() { execLookPath, usbBusCommand = oldLookPath, oldUSBCommand })
-	execLookPath = func(string) (string, error) { return "/usr/bin/tool", nil }
-	usbBusCommand = func() ([]byte, error) {
-		return []byte("Bus 001 Device 002: ID 04e8:6860 Samsung Electronics Co., Ltd\n"), nil
-	}
-	status, reason := usbBusProbe()
-	require.Equal(t, "available", status)
-	require.Contains(t, reason, "USB bus")
-
-	usbBusCommand = func() ([]byte, error) { return []byte("Bus 001 Device 001: ID 1d6b:0002 Linux Foundation\n"), nil }
-	status, reason = usbBusProbe()
-	require.Equal(t, "unavailable", status)
-	require.Contains(t, reason, "data-capable cable")
-}
-
-func TestCrossPlatformUSBInspectorsUseHostCommands(t *testing.T) { // [REQ:DVC-P0-003]
-	oldHost, oldLookPath, oldProfiler, oldWindows := strategy.HostOS, execLookPath, systemProfilerCommand, windowsUSBCommand
-	t.Cleanup(func() {
-		strategy.HostOS, execLookPath, systemProfilerCommand, windowsUSBCommand = oldHost, oldLookPath, oldProfiler, oldWindows
-	})
-	execLookPath = func(name string) (string, error) { return "/usr/bin/" + name, nil }
-	strategy.HostOS = "darwin"
-	systemProfilerCommand = func() ([]byte, error) { return []byte("Vendor ID: 0x04e8\nProduct ID: 0x6860\n"), nil }
-	status, reason := usbBusProbe()
-	require.Equal(t, "available", status)
-	require.NotContains(t, reason, "usbutils")
-	strategy.HostOS = "windows"
-	windowsUSBCommand = func() ([]byte, error) { return []byte("InstanceId : USB\\VID_04E8&PID_6860\nStatus : OK\n"), nil }
-	status, reason = usbBusProbe()
-	require.Equal(t, "available", status)
-	require.NotContains(t, reason, "usbutils")
-	strategy.HostOS = "plan9"
-	status, reason = usbBusProbe()
-	require.Equal(t, "cannot-inspect", status)
-	require.Contains(t, reason, "plan9")
-}
-
-func TestUSBLinkStabilityReportsFlaps(t *testing.T) { // [REQ:DVC-P0-003]
-	oldHost, oldLookPath, oldCommand := strategy.HostOS, execLookPath, usbBusCommand
-	t.Cleanup(func() { strategy.HostOS, execLookPath, usbBusCommand = oldHost, oldLookPath, oldCommand })
-	strategy.HostOS = "linux"
-	execLookPath = func(string) (string, error) { return "/usr/bin/lsusb", nil }
-	outputs := [][]byte{
-		[]byte("Bus 001 Device 002: ID 04e8:6860 Samsung\n"),
-		[]byte("Bus 001 Device 001: ID 1d6b:0002 Linux Foundation\n"),
-		[]byte("Bus 001 Device 002: ID 04e8:6860 Samsung\n"),
-	}
-	usbBusCommand = func() ([]byte, error) { out := outputs[0]; outputs = outputs[1:]; return out, nil }
-	result := sampleUSBLink()
-	require.Equal(t, "available", result.Status)
-	require.Equal(t, 2, result.FlapCount)
-	require.Contains(t, result.Reason, "intermittent")
-}
-
 func TestAndroidOnboardingNamesExactSDKRepairCommand(t *testing.T) {
 	// The android-sdk rung resolves adb through the host-tool layer now, so
 	// isolate every location it searches to prove the missing-tool guidance.
@@ -448,8 +393,8 @@ func TestAndroidOnboardingNamesExactSDKRepairCommand(t *testing.T) {
 	t.Cleanup(hosttools.Invalidate)
 	rungs := (&Service{}).Onboarding("android")
 	for _, rung := range rungs {
-		if rung["id"] == "android-sdk" {
-			require.Contains(t, rung["next_action"], "vrooli resource install android-sdk")
+		if rung.ID == "android-sdk" {
+			require.Contains(t, rung.NextAction, "vrooli resource install android-sdk")
 			return
 		}
 	}
@@ -721,16 +666,16 @@ func TestAndroidOnboardingRequiresAnAuthorizedPhoneOnEitherRoute(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			rungs := (&Service{}).Onboarding("android")
-			applyAndroidOnboardingProbe(rungs, test.devices, usbBusInspection{Status: usbBusCannotInspect})
-			byID := map[string]map[string]string{}
-			for _, rung := range rungs {
-				byID[rung["id"]] = rung
+			applyAndroidOnboardingProbe(rungs, test.devices, usbonboarding.Inspection{Status: usbonboarding.CannotInspect})
+			byID := map[string]*Rung{}
+			for i := range rungs {
+				byID[rungs[i].ID] = &rungs[i]
 			}
 			require.NotContains(t, byID, "host-node")
-			byID["android-sdk"]["status"] = strategy.StatusAvailable
-			require.Equal(t, test.wired, byID["usb-debugging"]["status"] == strategy.StatusAvailable)
-			require.Equal(t, test.wireless, byID["wireless-adb"]["status"] == strategy.StatusAvailable)
-			require.Equal(t, "true", byID["unattended-unlock"]["optional"])
+			byID["android-sdk"].Status = strategy.StatusAvailable
+			require.Equal(t, test.wired, byID["usb-debugging"].Status == strategy.StatusAvailable)
+			require.Equal(t, test.wireless, byID["wireless-adb"].Status == strategy.StatusAvailable)
+			require.True(t, byID["unattended-unlock"].Optional)
 			require.Equal(t, test.actionable, FirstOnboardingAction(rungs) != "")
 		})
 	}
@@ -752,15 +697,15 @@ func TestAndroidOnboardingSeesWirelessThroughADegradedComposition(t *testing.T) 
 		},
 	}
 	rungs := (&Service{}).Onboarding("android")
-	applyAndroidOnboardingProbe(rungs, []Device{device}, usbBusInspection{Status: usbBusCannotInspect})
-	byID := map[string]map[string]string{}
-	for _, rung := range rungs {
-		byID[rung["id"]] = rung
+	applyAndroidOnboardingProbe(rungs, []Device{device}, usbonboarding.Inspection{Status: usbonboarding.CannotInspect})
+	byID := map[string]*Rung{}
+	for i := range rungs {
+		byID[rungs[i].ID] = &rungs[i]
 	}
-	byID["android-sdk"]["status"] = strategy.StatusAvailable
-	require.Equal(t, strategy.StatusAvailable, byID["wireless-adb"]["status"])
+	byID["android-sdk"].Status = strategy.StatusAvailable
+	require.Equal(t, strategy.StatusAvailable, byID["wireless-adb"].Status)
 	// A stale USB profile must not resurrect a dead wired route.
-	require.NotEqual(t, strategy.StatusAvailable, byID["usb-debugging"]["status"])
+	require.NotEqual(t, strategy.StatusAvailable, byID["usb-debugging"].Status)
 	require.Empty(t, FirstOnboardingAction(rungs))
 }
 
@@ -768,13 +713,13 @@ func TestGoogleTVOnboardingRequiresRealSightingsAndAllowsCastAlone(t *testing.T)
 	rungs := (&Service{}).Onboarding("google-tv")
 	applyGoogleTVOnboardingProbe(rungs, nil, nil)
 	require.NotEmpty(t, FirstOnboardingAction(rungs))
-	require.Equal(t, strategy.StatusUnavailable, rungs[0]["status"])
+	require.Equal(t, strategy.StatusUnavailable, rungs[0].Status)
 	applyGoogleTVOnboardingProbe(rungs, []DiscoveredService{{StrategyID: "google-cast", Name: "Local Cast fixture"}}, nil)
 	require.Empty(t, FirstOnboardingAction(rungs))
 	for _, rung := range rungs {
-		if rung["id"] == "remote-pairing" || rung["id"] == "paired-transport" {
-			require.Equal(t, "true", rung["optional"])
-			require.Equal(t, strategy.StatusUnavailable, rung["status"])
+		if rung.ID == "remote-pairing" || rung.ID == "paired-transport" {
+			require.True(t, rung.Optional)
+			require.Equal(t, strategy.StatusUnavailable, rung.Status)
 		}
 	}
 	rungs = (&Service{}).Onboarding("google-tv")

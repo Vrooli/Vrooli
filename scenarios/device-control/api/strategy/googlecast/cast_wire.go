@@ -1,6 +1,7 @@
 package googlecast
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/binary"
@@ -11,9 +12,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	wirev1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/wire"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
-	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -32,6 +34,65 @@ type castMessage struct {
 	Namespace       string `json:"namespace"`
 	PayloadUTF8     string `json:"payload_utf8,omitempty"`
 	PayloadBinary   []byte `json:"-"`
+}
+
+// Cast application payloads are JSON over the binary channel envelope. These
+// typed shapes replace generic map walking while preserving absent-vs-zero
+// presence for receiver volume and mute.
+type castRequest struct {
+	Type      string         `json:"type"`
+	RequestID uint64         `json:"requestId,omitempty"`
+	Volume    *castVolumeSet `json:"volume,omitempty"`
+	AppID     string         `json:"appId,omitempty"`
+}
+
+type castVolumeSet struct {
+	Level *float64 `json:"level,omitempty"`
+	Muted *bool    `json:"muted,omitempty"`
+}
+
+type castWirePayload struct {
+	Type             string                `json:"type"`
+	RequestID        uint64                `json:"requestId,omitempty"`
+	Status           json.RawMessage       `json:"status,omitempty"`
+	PlayerState      string                `json:"playerState,omitempty"`
+	MediaInformation *castMediaInformation `json:"mediaInformation,omitempty"`
+}
+
+type castReceiverStatus struct {
+	Applications []castApplication `json:"applications,omitempty"`
+	Volume       *castVolume       `json:"volume,omitempty"`
+	PlayerState  string            `json:"playerState,omitempty"`
+}
+
+type castApplication struct {
+	AppID       string `json:"appId,omitempty"`
+	TransportID string `json:"transportId,omitempty"`
+	SessionID   string `json:"sessionId,omitempty"`
+}
+
+type castVolume struct {
+	ControlType string   `json:"controlType,omitempty"`
+	Level       *float64 `json:"level,omitempty"`
+	Muted       *bool    `json:"muted,omitempty"`
+}
+
+type castMediaStatus struct {
+	PlayerState string     `json:"playerState,omitempty"`
+	Media       *castMedia `json:"media,omitempty"`
+}
+
+type castMedia struct {
+	Metadata *castMetadata `json:"metadata,omitempty"`
+}
+
+type castMetadata struct {
+	Title  string `json:"title,omitempty"`
+	Artist string `json:"artist,omitempty"`
+}
+
+type castMediaInformation struct {
+	Metadata *castMetadata `json:"metadata,omitempty"`
 }
 type wireClient struct {
 	endpoint          string
@@ -89,43 +150,45 @@ func (c *wireClient) connect(ctx context.Context) (net.Conn, error) {
 	return conn, nil
 }
 
-func (c *wireClient) request(ctx context.Context, namespace string, payload map[string]any, destination string) (map[string]any, error) {
+func (c *wireClient) request(ctx context.Context, namespace string, payload castRequest, destination string) (castWirePayload, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	conn, err := c.connect(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("Cast %s connect: %w", namespace, err)
+		return castWirePayload{}, fmt.Errorf("Cast %s connect: %w", namespace, err)
 	}
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	if destination != "receiver-0" {
 		if err := writeCast(conn, castMessage{ProtocolVersion: 0, SourceID: "sender-0", DestinationID: destination, Namespace: connectionNS, PayloadUTF8: `{"type":"CONNECT","origin":{}}`}); err != nil {
-			return nil, err
+			return castWirePayload{}, err
 		}
 	}
 	requestID := nextRequestID()
-	payload["requestId"] = requestID
+	payload.RequestID = requestID
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, err
+		return castWirePayload{}, err
 	}
 	if err := writeCast(conn, castMessage{ProtocolVersion: 0, SourceID: "sender-0", DestinationID: destination, Namespace: namespace, PayloadUTF8: string(body)}); err != nil {
-		return nil, err
+		return castWirePayload{}, err
 	}
 	for {
 		msg, err := readCast(conn)
 		if err != nil {
-			return nil, fmt.Errorf("Cast %s response: %w", namespace, err)
+			return castWirePayload{}, fmt.Errorf("Cast %s response: %w", namespace, err)
 		}
 		if msg.PayloadUTF8 == "" {
 			continue
 		}
 		if msg.Namespace == heartbeatNS {
-			var heartbeat map[string]any
-			if json.Unmarshal([]byte(msg.PayloadUTF8), &heartbeat) == nil && heartbeat["type"] == "PING" {
+			var heartbeat struct {
+				Type string `json:"type"`
+			}
+			if json.Unmarshal([]byte(msg.PayloadUTF8), &heartbeat) == nil && heartbeat.Type == "PING" {
 				if err := writeCast(conn, castMessage{ProtocolVersion: 0, SourceID: "sender-0", DestinationID: "receiver-0", Namespace: heartbeatNS, PayloadUTF8: `{"type":"PONG"}`}); err != nil {
-					return nil, err
+					return castWirePayload{}, err
 				}
 			}
 			continue
@@ -138,36 +201,34 @@ func (c *wireClient) request(ctx context.Context, namespace string, payload map[
 				Type string `json:"type"`
 			}
 			if json.Unmarshal([]byte(msg.PayloadUTF8), &event) == nil && event.Type == "CLOSE" {
-				return nil, fmt.Errorf("Cast receiver closed the route")
+				return castWirePayload{}, fmt.Errorf("Cast receiver closed the route")
 			}
 			continue
 		}
-		var result map[string]any
+		var result castWirePayload
 		if msg.Namespace != namespace || json.Unmarshal([]byte(msg.PayloadUTF8), &result) != nil {
 			continue
 		}
-		id, ok := result["requestId"].(float64)
-		if !ok || id != float64(requestID) {
+		if result.RequestID != requestID {
 			continue
 		}
-		responseType, _ := result["type"].(string)
-		if (namespace == receiverNS && responseType != "RECEIVER_STATUS") || (namespace == mediaNS && responseType != "MEDIA_STATUS") || result["status"] == nil {
-			return nil, fmt.Errorf("Cast receiver rejected the request")
+		if (namespace == receiverNS && result.Type != "RECEIVER_STATUS") || (namespace == mediaNS && result.Type != "MEDIA_STATUS") || len(result.Status) == 0 {
+			return castWirePayload{}, fmt.Errorf("Cast receiver rejected the request")
 		}
 		return result, nil
 	}
 }
 
 func (c *wireClient) Status(ctx context.Context) (ReceiverStatus, error) {
-	result, err := c.request(ctx, receiverNS, map[string]any{"type": "GET_STATUS"}, "receiver-0")
+	result, err := c.request(ctx, receiverNS, castRequest{Type: "GET_STATUS"}, "receiver-0")
 	if err != nil {
 		return ReceiverStatus{}, err
 	}
-	status := parseStatus(result)
+	status := receiverStatusFromPayload(result)
 	if status.Application != "" && status.TransportID != "" {
-		mediaResult, mediaErr := c.request(ctx, mediaNS, map[string]any{"type": "GET_STATUS"}, status.TransportID)
+		mediaResult, mediaErr := c.request(ctx, mediaNS, castRequest{Type: "GET_STATUS"}, status.TransportID)
 		if mediaErr == nil {
-			media := parseStatus(mediaResult)
+			media := receiverStatusFromPayload(mediaResult)
 			if media.PlayerState != "" {
 				status.PlayerState = media.PlayerState
 			}
@@ -183,17 +244,17 @@ func (c *wireClient) Status(ctx context.Context) (ReceiverStatus, error) {
 }
 
 func (c *wireClient) SetVolume(ctx context.Context, value float64) error {
-	_, err := c.request(ctx, receiverNS, map[string]any{"type": "SET_VOLUME", "volume": map[string]any{"level": value}}, "receiver-0")
+	_, err := c.request(ctx, receiverNS, castRequest{Type: "SET_VOLUME", Volume: &castVolumeSet{Level: &value}}, "receiver-0")
 	return err
 }
 
 func (c *wireClient) SetMuted(ctx context.Context, muted bool) error {
-	_, err := c.request(ctx, receiverNS, map[string]any{"type": "SET_VOLUME", "volume": map[string]any{"muted": muted}}, "receiver-0")
+	_, err := c.request(ctx, receiverNS, castRequest{Type: "SET_VOLUME", Volume: &castVolumeSet{Muted: &muted}}, "receiver-0")
 	return err
 }
 
 func (c *wireClient) Launch(ctx context.Context, app string) error {
-	_, err := c.request(ctx, receiverNS, map[string]any{"type": "LAUNCH", "appId": app}, "receiver-0")
+	_, err := c.request(ctx, receiverNS, castRequest{Type: "LAUNCH", AppID: app}, "receiver-0")
 	return err
 }
 
@@ -254,9 +315,11 @@ func (c *wireClient) Observe(ctx context.Context, sink Observer) (err error) {
 			return readErr
 		}
 		if msg.Namespace == heartbeatNS {
-			var heartbeat map[string]any
+			var heartbeat struct {
+				Type string `json:"type"`
+			}
 			if json.Unmarshal([]byte(msg.PayloadUTF8), &heartbeat) == nil {
-				switch heartbeat["type"] {
+				switch heartbeat.Type {
 				case "PING":
 					lastPeerHeartbeat = time.Now()
 					if err := writeCast(conn, castMessage{ProtocolVersion: 0, SourceID: "sender-0", DestinationID: "receiver-0", Namespace: heartbeatNS, PayloadUTF8: `{"type":"PONG"}`}); err != nil {
@@ -274,11 +337,11 @@ func (c *wireClient) Observe(ctx context.Context, sink Observer) (err error) {
 		if msg.Namespace != receiverNS && msg.Namespace != mediaNS {
 			continue
 		}
-		var payload map[string]any
+		var payload castWirePayload
 		if json.Unmarshal([]byte(msg.PayloadUTF8), &payload) != nil {
 			continue
 		}
-		current := parseStatus(payload)
+		current := receiverStatusFromPayload(payload)
 		if previous != nil {
 			emitStatusDiff(*previous, current, sink)
 		}
@@ -334,137 +397,102 @@ func readCast(r io.Reader) (castMessage, error) {
 }
 
 func marshalCastMessage(message castMessage) []byte {
-	var payload []byte
-	payload = protowire.AppendTag(payload, 1, protowire.VarintType)
-	payload = protowire.AppendVarint(payload, uint64(message.ProtocolVersion))
-	payload = protowire.AppendTag(payload, 2, protowire.BytesType)
-	payload = protowire.AppendString(payload, message.SourceID)
-	payload = protowire.AppendTag(payload, 3, protowire.BytesType)
-	payload = protowire.AppendString(payload, message.DestinationID)
-	payload = protowire.AppendTag(payload, 4, protowire.BytesType)
-	payload = protowire.AppendString(payload, message.Namespace)
-	// CastMessage is proto2. payload_type is required even for UTF-8.
-	payload = protowire.AppendTag(payload, 5, protowire.VarintType)
-	if message.PayloadBinary != nil {
-		payload = protowire.AppendVarint(payload, 1)
-		return protowire.AppendBytes(protowire.AppendTag(payload, 7, protowire.BytesType), message.PayloadBinary)
+	payload := &wirev1.CastMessage{
+		ProtocolVersion: int32(message.ProtocolVersion),
+		SourceId:        message.SourceID,
+		DestinationId:   message.DestinationID,
+		Namespace:       message.Namespace,
 	}
-	payload = protowire.AppendVarint(payload, 0)
-	return protowire.AppendString(protowire.AppendTag(payload, 6, protowire.BytesType), message.PayloadUTF8)
+	if message.PayloadBinary != nil {
+		payload.PayloadType = wirev1.CastMessage_BINARY
+		payload.PayloadBinary = append([]byte(nil), message.PayloadBinary...)
+	} else {
+		payload.PayloadType = wirev1.CastMessage_STRING
+		text := message.PayloadUTF8
+		payload.PayloadUtf8 = &text
+	}
+	encoded, err := proto.Marshal(payload)
+	if err != nil {
+		return nil
+	}
+	return encoded
 }
 
 func unmarshalCastMessage(payload []byte) (castMessage, error) {
-	var message castMessage
-	for len(payload) > 0 {
-		number, typ, n := protowire.ConsumeTag(payload)
-		if n < 0 {
-			return castMessage{}, protowire.ParseError(n)
-		}
-		payload = payload[n:]
-		switch number {
-		case 1:
-			value, consumed := protowire.ConsumeVarint(payload)
-			if consumed < 0 {
-				return castMessage{}, protowire.ParseError(consumed)
-			}
-			message.ProtocolVersion = int(value)
-			payload = payload[consumed:]
-		case 2, 3, 4:
-			value, consumed := protowire.ConsumeString(payload)
-			if consumed < 0 {
-				return castMessage{}, protowire.ParseError(consumed)
-			}
-			switch number {
-			case 2:
-				message.SourceID = value
-			case 3:
-				message.DestinationID = value
-			case 4:
-				message.Namespace = value
-			}
-			payload = payload[consumed:]
-		case 6, 7:
-			if typ != protowire.BytesType {
-				return castMessage{}, fmt.Errorf("invalid Cast payload")
-			}
-			value, consumed := protowire.ConsumeBytes(payload)
-			if consumed < 0 {
-				return castMessage{}, protowire.ParseError(consumed)
-			}
-			if number == 7 {
-				message.PayloadBinary = value
-			} else {
-				message.PayloadUTF8 = string(value)
-			}
-			payload = payload[consumed:]
-		default:
-			consumed := protowire.ConsumeFieldValue(number, typ, payload)
-			if consumed < 0 {
-				return castMessage{}, protowire.ParseError(consumed)
-			}
-			payload = payload[consumed:]
-		}
+	var wire wirev1.CastMessage
+	if err := proto.Unmarshal(payload, &wire); err != nil {
+		return castMessage{}, err
 	}
-	return message, nil
+	return castMessage{
+		ProtocolVersion: int(wire.GetProtocolVersion()),
+		SourceID:        wire.GetSourceId(),
+		DestinationID:   wire.GetDestinationId(),
+		Namespace:       wire.GetNamespace(),
+		PayloadUTF8:     wire.GetPayloadUtf8(),
+		PayloadBinary:   wire.GetPayloadBinary(),
+	}, nil
 }
 
-func parseStatus(payload map[string]any) ReceiverStatus {
-	status, _ := payload["status"].(map[string]any)
-	volume, _ := status["volume"].(map[string]any)
-	receiver := ReceiverStatus{Application: stringValue(status, "applications", 0, "appId"), TransportID: stringValue(status, "applications", 0, "transportId")}
-	receiver.VolumeControlType, _ = volume["controlType"].(string)
-	if receiver.TransportID == "" {
-		// Receiver status from current Cast TV firmware exposes the application
-		// route as sessionId rather than transportId.
-		receiver.TransportID = stringValue(status, "applications", 0, "sessionId")
-	}
-	if value, ok := volume["level"].(float64); ok {
-		receiver.Volume = value
-		receiver.VolumePresent = true
-	}
-	if muted, ok := volume["muted"].(bool); ok {
-		receiver.Muted = muted
-		receiver.MutedPresent = true
-	}
-	if player, ok := payload["playerState"].(string); ok {
-		receiver.PlayerState = player
-	}
-	if player, ok := status["playerState"].(string); ok {
-		receiver.PlayerState = player
-	}
-	if statuses, ok := payload["status"].([]any); ok && len(statuses) > 0 {
-		if mediaStatus, ok := statuses[0].(map[string]any); ok {
-			if player, ok := mediaStatus["playerState"].(string); ok {
-				receiver.PlayerState = player
-			}
-			if media, ok := mediaStatus["media"].(map[string]any); ok {
-				if metadata, ok := media["metadata"].(map[string]any); ok {
-					receiver.MediaTitle, _ = metadata["title"].(string)
-					receiver.MediaArtist, _ = metadata["artist"].(string)
-				}
-			}
+func receiverStatusFromPayload(payload castWirePayload) ReceiverStatus {
+	status, mediaStatuses := decodeCastStatus(payload.Status)
+	receiver := ReceiverStatus{}
+	if len(status.Applications) > 0 {
+		receiver.Application = status.Applications[0].AppID
+		receiver.TransportID = status.Applications[0].TransportID
+		if receiver.TransportID == "" {
+			receiver.TransportID = status.Applications[0].SessionID
 		}
 	}
-	if media, ok := payload["mediaInformation"].(map[string]any); ok {
-		if metadata, ok := media["metadata"].(map[string]any); ok {
-			receiver.MediaTitle, _ = metadata["title"].(string)
-			receiver.MediaArtist, _ = metadata["artist"].(string)
+	if status.Volume != nil {
+		receiver.VolumeControlType = status.Volume.ControlType
+		if status.Volume.Level != nil {
+			receiver.Volume = *status.Volume.Level
+			receiver.VolumePresent = true
 		}
+		if status.Volume.Muted != nil {
+			receiver.Muted = *status.Volume.Muted
+			receiver.MutedPresent = true
+		}
+	}
+	if payload.PlayerState != "" {
+		receiver.PlayerState = payload.PlayerState
+	}
+	if status.PlayerState != "" {
+		receiver.PlayerState = status.PlayerState
+	}
+	if len(mediaStatuses) > 0 {
+		if mediaStatuses[0].PlayerState != "" {
+			receiver.PlayerState = mediaStatuses[0].PlayerState
+		}
+		if mediaStatuses[0].Media != nil && mediaStatuses[0].Media.Metadata != nil {
+			receiver.MediaTitle = mediaStatuses[0].Media.Metadata.Title
+			receiver.MediaArtist = mediaStatuses[0].Media.Metadata.Artist
+		}
+	}
+	if payload.MediaInformation != nil && payload.MediaInformation.Metadata != nil {
+		receiver.MediaTitle = payload.MediaInformation.Metadata.Title
+		receiver.MediaArtist = payload.MediaInformation.Metadata.Artist
 	}
 	return receiver
 }
 
-func stringValue(root map[string]any, array string, index int, key string) string {
-	items, ok := root[array].([]any)
-	if !ok || len(items) <= index {
-		return ""
+func decodeCastStatus(raw json.RawMessage) (castReceiverStatus, []castMediaStatus) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return castReceiverStatus{}, nil
 	}
-	item, ok := items[index].(map[string]any)
-	if !ok {
-		return ""
+	if trimmed[0] == '[' {
+		var statuses []castMediaStatus
+		if json.Unmarshal(trimmed, &statuses) != nil {
+			return castReceiverStatus{}, nil
+		}
+		return castReceiverStatus{}, statuses
 	}
-	value, _ := item[key].(string)
-	return value
+	var status castReceiverStatus
+	if json.Unmarshal(trimmed, &status) != nil {
+		return castReceiverStatus{}, nil
+	}
+	return status, nil
 }
 
 func emitStatusDiff(old, current ReceiverStatus, sink Observer) {

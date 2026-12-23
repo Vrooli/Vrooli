@@ -73,17 +73,38 @@ const (
 	ObservationImageOnly     = "image-only"
 )
 
+// ObservationPreferenceOption is one supported observation route ordering. It is
+// the queryable form of the policy the agent loop accepts, so an agent can learn
+// the valid observation_preference values from the same read that lists the
+// modalities instead of parsing prose.
+type ObservationPreferenceOption struct {
+	Value       string `json:"value"`
+	Description string `json:"description"`
+}
+
+// ObservationPreferences returns the supported observation_preference values in
+// precedence order. The set is declared once here and read by the agent loop's
+// normalization and by the observation catalog query.
+func ObservationPreferences() []ObservationPreferenceOption {
+	return []ObservationPreferenceOption{
+		{ObservationSemanticFirst, "Prefer the accessibility tree, fall back to a frame."},
+		{ObservationImageFirst, "Prefer a frame, fall back to the accessibility tree."},
+		{ObservationSemanticOnly, "Use only the accessibility tree; a turn without it fails rather than falling back."},
+		{ObservationImageOnly, "Use only a frame; a turn without it fails rather than falling back."},
+	}
+}
+
 func NormalizeObservationPreference(value string) (string, error) {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if value == "" {
 		return ObservationSemanticFirst, nil
 	}
-	switch value {
-	case ObservationSemanticFirst, ObservationImageFirst, ObservationSemanticOnly, ObservationImageOnly:
-		return value, nil
-	default:
-		return "", fmt.Errorf("observation_preference must be semantic-first, image-first, semantic-only, or image-only")
+	for _, option := range ObservationPreferences() {
+		if option.Value == value {
+			return value, nil
+		}
 	}
+	return "", fmt.Errorf("observation_preference must be semantic-first, image-first, semantic-only, or image-only")
 }
 
 // DefaultAgentPolicy is deliberately conservative for operations whose side

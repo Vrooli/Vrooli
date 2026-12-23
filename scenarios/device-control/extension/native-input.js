@@ -106,11 +106,12 @@ async function nativeInput(lease, tab, action, present) {
   };
   const move = type === 'hover' || type === 'pointer_move';
   if (type === 'pointer_drag' && (result.hidden || !result.path?.length)) return 'input_unavailable';
-  const hiddenHover = move && result.hidden && lease.background;
-  if (ref && !hiddenHover && !await unchanged()) return 'reference_stale';
+  if (ref && !await unchanged()) return 'reference_stale';
   const dispatch = async (method, params) => {
     if (!current()) throw new Error('Control ended.');
-    await tabDeadline(chrome.debugger.sendCommand(target, method, params), 2000);
+    // A heavy page can take seconds to acknowledge a wheel/dispatch. Keep the
+    // budget generous so an ordinary scroll is not mistaken for a lost lease.
+    await tabDeadline(chrome.debugger.sendCommand(target, method, params), 6000);
   };
   const clear = type === 'type' && action.clear_first === true && !action.value;
   if (clear && !result.editable) return 'input_unavailable';
@@ -126,36 +127,23 @@ async function nativeInput(lease, tab, action, present) {
   } else {
     if (!Number.isFinite(result.x) || !Number.isFinite(result.y)) return 'input_unavailable';
     const point = { x: result.x, y: result.y };
-    if (move) {
-      // Hidden tabs do not receive Chrome's mouseMoved acknowledgement.
-      // Enable focus inside just this page during hover, without activating
-      // the tab or changing windows. Drop the lease on failed restoration.
-      const attachment = lease.debuggerReady;
-      try {
-        if (hiddenHover) {
-          await dispatch('Emulation.setFocusEmulationEnabled', { enabled: true });
-          if (!await unchanged()) return 'reference_stale';
-        }
+    // Chrome acknowledges mouse and wheel input only for a focused page. Toggle
+    // the override around the gesture; the transition forces the dispatch to be
+    // acked. A failed toggle is best effort and never ends the share.
+    const focusable = lease.background;
+    const attachment = lease.debuggerReady;
+    if (focusable) await setFocusEmulation(target, true, 1500);
+    try {
+      if (move) {
         await dispatch('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point, button: 'none', buttons: 0 });
-      } finally {
-        if (hiddenHover && lease.debuggerReady === attachment) {
-          try {
-            await tabDeadline(chrome.debugger.sendCommand(target, 'Emulation.setFocusEmulationEnabled', { enabled: false }), 1000);
-          } catch {
-            await revokeLease(lease);
-          }
-        }
-      }
-    } else if (type === 'scroll') {
-      await dispatch('Input.dispatchMouseEvent', { type: 'mouseWheel', ...point, deltaX: action.delta_x ?? 0, deltaY: action.delta_y ?? 0 });
-    } else {
-      const context = type === 'pointer_context';
-      const button = context ? 'right' : 'left';
-      const buttons = context ? 2 : 1;
-      const clickCount = action.click_count ?? 1;
-      let at = point;
-      const attachment = lease.debuggerReady;
-      try {
+      } else if (type === 'scroll') {
+        await dispatch('Input.dispatchMouseEvent', { type: 'mouseWheel', ...point, deltaX: action.delta_x ?? 0, deltaY: action.delta_y ?? 0 });
+      } else {
+        const context = type === 'pointer_context';
+        const button = context ? 'right' : 'left';
+        const buttons = context ? 2 : 1;
+        const clickCount = action.click_count ?? 1;
+        let at = point;
         await dispatch('Input.dispatchMouseEvent', { ...point, button, clickCount, type: 'mousePressed', buttons });
         if (type === 'pointer_drag') {
           for (const next of result.path) {
@@ -163,7 +151,6 @@ async function nativeInput(lease, tab, action, present) {
             at = next;
           }
         }
-      } finally {
         // Release only our own attachment. Never send a retry to another
         // document or a replacement connection after revocation.
         if (lease.debuggerReady === attachment && current()) {
@@ -172,6 +159,8 @@ async function nativeInput(lease, tab, action, present) {
           throw new Error('Control ended.');
         }
       }
+    } finally {
+      if (focusable && lease.debuggerReady === attachment) await setFocusEmulation(target, false, 1000);
     }
   }
   if (present && current()) {

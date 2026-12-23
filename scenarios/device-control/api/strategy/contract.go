@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -471,7 +471,10 @@ type Device struct {
 	// control plane never has to branch on a strategy id. An adapter that
 	// enumerates non-serial-classifiable targets sets it; an empty value falls
 	// back to the Android serial heuristic.
-	Kind         string
+	Kind string
+	// DeviceClass is the declared target class (phone, tablet, tv, speaker,
+	// desktop, simulator, appliance) when the adapter can establish it.
+	DeviceClass  string
 	Health       string
 	HealthReason string
 	ObservedAt   time.Time
@@ -491,20 +494,28 @@ type Device struct {
 type DeviceTransport struct {
 	// CastPeerSHA256 identifies the receiver signing key across ephemeral
 	// TLS certificate rotations and network changes. Public digest only.
-	CastPeerSHA256 string                `json:"cast_peer_sha256,omitempty"`
-	StrategyID     string                `json:"strategy_id"`
-	Name           string                `json:"name"`
-	Role           string                `json:"role,omitempty"`
-	Endpoint       string                `json:"endpoint,omitempty"`
-	Health         string                `json:"health"`
-	HealthReason   string                `json:"health_reason,omitempty"`
-	Capabilities   map[string]Capability `json:"capabilities"`
+	CastPeerSHA256 string `json:"cast_peer_sha256,omitempty"`
+	StrategyID     string `json:"strategy_id"`
+	Name           string `json:"name"`
+	Role           string `json:"role,omitempty"`
+	// TransportKind and DeviceClass are declared topology persisted with the
+	// transport so routing/presentation does not have to re-derive them.
+	TransportKind string                `json:"transport_kind,omitempty"`
+	DeviceClass   string                `json:"device_class,omitempty"`
+	Endpoint      string                `json:"endpoint,omitempty"`
+	Health        string                `json:"health"`
+	HealthReason  string                `json:"health_reason,omitempty"`
+	Capabilities  map[string]Capability `json:"capabilities"`
 	// Operations are semantic operations this transport explicitly supports.
 	// They let higher-level programs select a transport by declared behavior
 	// instead of knowing a concrete strategy or device class.
-	Operations []string             `json:"operations,omitempty"`
-	Endpoints  []string             `json:"endpoints,omitempty"`
-	Properties []PropertyDescriptor `json:"properties,omitempty"`
+	Operations []string `json:"operations,omitempty"`
+	// LiveCapture declares the live workspace channels this transport's bound
+	// adapter implements (for example "frame-stream" or "h264-stream"), so a
+	// remote surface offers only channels the node can actually serve.
+	LiveCapture []string             `json:"live_capture,omitempty"`
+	Endpoints   []string             `json:"endpoints,omitempty"`
+	Properties  []PropertyDescriptor `json:"properties,omitempty"`
 	// ObservedAt is a pointer so an unobserved transport omits the field rather
 	// than publishing the zero time, which a freshness check would read as a
 	// very old but real observation.
@@ -870,6 +881,57 @@ type Capability struct {
 	// ControllerProfile provides structured button/axis support when this is
 	// the controller-state capability. Free-text reasons remain explanatory.
 	ControllerProfile *ControllerProfile `json:"controller_profile,omitempty"`
+	// KeySupport declares the key vocabulary when this is the input capability.
+	// A transport with a restricted key set (such as a TV remote) publishes it
+	// here instead of leaving callers to know its protocol. Nil preserves the
+	// legacy declaration-only surface for adapters that have not adopted it.
+	KeySupport *KeySupport `json:"key_support,omitempty"`
+}
+
+// KeySupport is the closed declaration of what keys a transport accepts. Mode
+// "exact" lists the normalized Android key names (the KEYCODE_ prefix is
+// optional); mode "any" accepts any valid key on the transport's own key path.
+type KeySupport struct {
+	Mode          string   `json:"mode"`
+	Keys          []string `json:"keys,omitempty"`
+	AllowsNumeric bool     `json:"allows_numeric,omitempty"`
+	Note          string   `json:"note,omitempty"`
+}
+
+// AcceptsKey reports whether this input capability accepts the named key. A
+// nil KeySupport keeps the legacy behavior (the adapter validates the key at
+// execution); an exact declaration refuses an unlisted key before dispatch.
+func (c Capability) AcceptsKey(key string) (bool, string) {
+	if c.KeySupport == nil {
+		return true, ""
+	}
+	normalized := strings.ToUpper(strings.TrimSpace(key))
+	normalized = strings.TrimPrefix(normalized, "KEYCODE_")
+	if normalized == "" {
+		return false, "key is required"
+	}
+	switch strings.ToLower(strings.TrimSpace(c.KeySupport.Mode)) {
+	case "any":
+		return true, ""
+	case "exact":
+		for _, accepted := range c.KeySupport.Keys {
+			if strings.EqualFold(strings.TrimPrefix(strings.ToUpper(strings.TrimSpace(accepted)), "KEYCODE_"), normalized) {
+				return true, ""
+			}
+		}
+		if c.KeySupport.AllowsNumeric {
+			if _, err := strconv.ParseUint(normalized, 10, 32); err == nil {
+				return true, ""
+			}
+		}
+		reason := "key " + normalized + " is not accepted by this transport"
+		if note := strings.TrimSpace(c.KeySupport.Note); note != "" {
+			reason += ": " + note
+		}
+		return false, reason
+	default:
+		return false, "transport declares an invalid key support mode"
+	}
 }
 
 const (
@@ -900,6 +962,12 @@ type PropertySet struct {
 type PropertyActuator interface {
 	GetProperty(context.Context, string) (any, error)
 	SetProperty(context.Context, PropertySet) error
+}
+
+// PropertyReader reads one declared property without write authority. A live
+// property follow needs only the read half of PropertyActuator.
+type PropertyReader interface {
+	GetProperty(context.Context, string) (any, error)
 }
 
 type PropertyValidationError struct {
@@ -1067,12 +1135,10 @@ type StateObservation struct {
 	Interval time.Duration `json:"interval,omitempty"`
 }
 
-// HostOS is the host operating-system seam used by adapter-local runtime
-// behaviour (for example a desktop session's Wayland branch), not by strategy
-// declarations. Host capability is declared as substrates, never as an OS list.
-// It is runtime.GOOS in production and intentionally mutable in tests so every
-// platform branch can be proven without pretending to be on another host.
-var HostOS = runtime.GOOS
+// An adapter that branches on the local host operating system takes the value
+// as configuration (its Config.HostOS, sourced once from the shared
+// substrate.HostOS machine fact) rather than reading a package global. Host
+// capability is declared as substrates, never as an OS list.
 
 type Strategy interface {
 	ID() string

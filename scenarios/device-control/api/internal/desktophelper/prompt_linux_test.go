@@ -37,11 +37,15 @@ echo '{"sessionId":"42","peerPid":"%[1]d","uid":%[2]d,"peerUid":%[2]d,"type":"x1
 `, pid, os.Getuid())
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "vrooli"), []byte(probe), 0700))
 	t.Setenv("PATH", dir)
+	// The dialog is opt-in: consent defaults to disabled, so a test that asserts
+	// the on-screen confirmation must request it explicitly.
 	env := environment.MapReader{
 		"XDG_SESSION_ID": "42", "XDG_SESSION_TYPE": "x11", "XDG_RUNTIME_DIR": dir,
 		"DISPLAY": fmt.Sprintf(":%d", display), "XAUTHORITY": os.Getenv("XAUTHORITY"),
 		"HOME": dir, "LANG": "C.UTF-8", "VROOLI_RUNTIME_INSTANCE_ID": "fixture",
+		DesktopConsentEnv: "required",
 	}
+	t.Setenv(DesktopConsentEnv, "required")
 	activated := false
 	s := NewLocalEnrollment(env, "fixture-host", func(path string) error { activated = true; return nil })
 	require.Equal(t, EnrollmentStatus{State: "eligible", Desktop: "x11"}, s.Setup(t.Context(), false))

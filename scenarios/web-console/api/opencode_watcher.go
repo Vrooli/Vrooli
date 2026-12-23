@@ -712,14 +712,52 @@ func (w *OpenCodeWatcher) reconcileSession(ctx context.Context, client opencode.
 }
 
 type openCodeContextUsage struct {
-	Tokens     int64
-	Model      string
-	Found      bool
-	ObservedAt time.Time
+	CreditProvider      string
+	ReplyID, ReplyModel string
+	StepPending         bool
+	Output, Context     int64
+	Tools               int
+	Tokens              int64
+	Model               string
+	Found               bool
+	ObservedAt          time.Time
 }
 
 func (w *OpenCodeWatcher) cacheContextUsage(nativeSessionID string, messages []opencode.MessageWithParts) {
 	usage := openCodeContextUsage{}
+	// Keep turn evidence separate from the last known context reading.
+	for i := len(messages) - 1; i >= 0; i-- {
+		m := messages[i]
+		if m.Info.Role == "user" {
+			break
+		}
+		// The status endpoint can become idle before the next transcript
+		// refresh. A completed tool step is still an intermediate reply.
+		if m.Info.Role == "assistant" && usage.ReplyID == "" && (m.Info.Time.Completed == 0 || m.Info.Finish == "tool-calls") {
+			usage.StepPending = true
+		}
+		if m.Info.Role != "assistant" || m.Info.Time.Completed == 0 {
+			continue
+		}
+		t := m.Info.Tokens
+		usage.Output += t.Output + t.Reasoning
+		if usage.ReplyID == "" {
+			usage.ReplyID, usage.ReplyModel = m.Info.ID, m.Info.ModelID
+			if !usage.StepPending {
+				usage.CreditProvider = m.CreditProvider
+			}
+			usage.Context = t.Input + t.Cache.Read + t.Cache.Write
+			if usage.Context > 0 {
+				usage.Context += t.Output + t.Reasoning
+			}
+		}
+		usage.Tools += m.SuccessfulTools
+		for _, p := range m.Parts {
+			if p.Type == "tool" && agenttranscript.OpenCodeToolSucceeded(p.Tool, p.State) {
+				usage.Tools++
+			}
+		}
+	}
 	for i := len(messages) - 1; i >= 0; i-- {
 		info, err := json.Marshal(messages[i].Info)
 		if err != nil {
@@ -727,16 +765,28 @@ func (w *OpenCodeWatcher) cacheContextUsage(nativeSessionID string, messages []o
 		}
 		tokens, model, found := agenttranscript.OpenCodeUsage(info)
 		if found {
-			usage = openCodeContextUsage{Tokens: tokens, Model: model, Found: true, ObservedAt: time.Now()}
+			usage.Tokens, usage.Model, usage.Found = tokens, model, true
 			break
 		}
+	}
+	if usage.Found || usage.ReplyID != "" {
+		usage.ObservedAt = time.Now()
 	}
 	w.mu.Lock()
 	if w.contextUsage == nil {
 		w.contextUsage = make(map[string]openCodeContextUsage)
 	}
+	old, seen := w.contextUsage[nativeSessionID]
 	w.contextUsage[nativeSessionID] = usage
+	pane := w.claimed[nativeSessionID]
 	w.mu.Unlock()
+	if w.server != nil && (usage.CreditProvider != "" || old.CreditProvider != "") {
+		failure := ""
+		if usage.CreditProvider != "" {
+			failure = usage.ReplyID
+		}
+		w.server.sessionNotifier.creditTransition(pane, failure, seen)
+	}
 }
 
 func (w *OpenCodeWatcher) ContextUsage(nativeSessionID string) (openCodeContextUsage, bool) {

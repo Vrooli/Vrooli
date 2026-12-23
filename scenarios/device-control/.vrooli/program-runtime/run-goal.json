@@ -1,0 +1,120 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "device-control.run-goal",
+  "version": "1",
+  "helpers": {
+    "program": "1"
+  },
+  "purpose": "Do one goal by its cheapest deterministic route in a single call, or report the observation the goal needs; never spends inference, so use it before a bounded agent run.",
+  "inputs": {
+    "device": {
+      "type": "string",
+      "required": true,
+      "description": "Exact device id or unique display name"
+    },
+    "actor": {
+      "type": "string",
+      "required": true,
+      "description": "Audited operator or program actor"
+    },
+    "goal": {
+      "type": "string",
+      "required": true,
+      "description": "The goal to perform, for example: press down, open package:com.example.app"
+    },
+    "expect_foreground": {
+      "type": "string",
+      "description": "Expected foreground package when the goal is a typed launch route"
+    },
+    "probe": {
+      "type": "boolean",
+      "default": false,
+      "description": "Allow one bounded semantic read to attempt the semantic-label route"
+    },
+    "dry_run": {
+      "type": "boolean",
+      "default": false,
+      "description": "Resolve and dispatch the route but suppress the actuation"
+    }
+  },
+  "assumptions": [
+    "Device Control owns identity resolution, route selection, the transport, the lease, readback and honest verification",
+    "The plan and the bounded agent read one route selector, so this program and a delegated agent never disagree about the cheap path"
+  ],
+  "invariants": [
+    "Plan is read before any actuation",
+    "A goal with no deterministic route is reported as unavailable, never guessed or escalated to inference here",
+    "Verified success requires a flow-owner run that passed, not a dry run or a dispatch acknowledgement"
+  ],
+  "bindings": [
+    {
+      "id": "device-control/device/plan",
+      "effect": "read",
+      "via": "binding"
+    },
+    {
+      "id": "device-control/device/run",
+      "effect": "write",
+      "via": "binding"
+    }
+  ],
+  "outputs": {
+    "status": {
+      "enum": [
+        "ok",
+        "failed",
+        "unavailable"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "validate",
+        "act",
+        "report"
+      ]
+    },
+    "signals": {
+      "plan": "Bounded route selection: deterministic, route, needs_observation and cost",
+      "executed": "Whether a deterministic route was dispatched through the flow owner",
+      "reason": "Why nothing executed, usually the observation a non-deterministic goal needs",
+      "needs_observation": "Observation modalities a non-deterministic goal requires",
+      "learning": "Durable feedback_ref identifies this task."
+    },
+    "errors": {
+      "classes": [
+        "invalid_input",
+        "binding_error",
+        "kernel_runtime",
+        "remote_error",
+        "no_governed_binding"
+      ]
+    },
+    "evidence": "The flow-owner run evidence references when the route passed"
+  },
+  "budget": {
+    "wall_ms": 120000,
+    "inference_calls": 0,
+    "delegated_runs": 0,
+    "materialize_limit": 1
+  },
+  "fixtures": [
+    {
+      "id": "missing-input",
+      "inputs": {},
+      "expect": {
+        "admission_error": "invalid_argument"
+      },
+      "requires": [
+        "device-control"
+      ]
+    }
+  ],
+  "rung": "S3",
+  "owner_skill": "device-control",
+  "verbs": [
+    "learn.note",
+    "learn.outcome",
+    "learn.result",
+    "learn.task"
+  ]
+}

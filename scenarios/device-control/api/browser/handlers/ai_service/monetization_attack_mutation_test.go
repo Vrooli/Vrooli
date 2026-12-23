@@ -33,7 +33,7 @@ func apiModuleRoot(t *testing.T) string {
 // overlay changes a single decision in a temporary copy of the router.
 func TestBrowserExecutableJourneyRejectsGateRemovalMutation(t *testing.T) {
 	apiDir := apiModuleRoot(t)
-	productionSource := filepath.Join(apiDir, "handlers", "ai", "route.go")
+	productionSource := filepath.Join(apiDir, "browser", "handlers", "ai", "route.go")
 	source, err := os.ReadFile(productionSource)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestBrowserExecutableJourneyRejectsGateRemovalMutation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, "go", "test", "-overlay", overlayPath, "-run", "^TestBrowserExecutableLeaseAttackJourney$", "-count=1")
-	command.Dir = filepath.Join(apiDir, "handlers", "ai_service")
+	command.Dir = filepath.Join(apiDir, "browser", "handlers", "ai_service")
 	output, err := command.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatalf("mutated integration test did not finish: %v\n%s", ctx.Err(), output)
