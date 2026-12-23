@@ -115,6 +115,7 @@ func (o *Orchestrator) attachRunActions(ctx context.Context, run *domain.Run) *d
 	if run == nil {
 		return nil
 	}
+	o.awaitRegistry.observeWait(run)
 	actions := o.runActionsFor(ctx, run)
 	run.Actions = &actions
 	run.WebConsoleSessionURL = o.webConsoleSessionURL(ctx, run)
@@ -132,6 +133,7 @@ func (o *Orchestrator) attachRunActionsList(ctx context.Context, runs []*domain.
 		if run == nil {
 			continue
 		}
+		o.awaitRegistry.observeWait(run)
 		actions := o.runActionsForContext(ctx, run, actx)
 		run.Actions = &actions
 		run.WebConsoleSessionURL = sessionURLForBase(base, run)

@@ -10,10 +10,12 @@ import (
 
 	"github.com/google/uuid"
 
+	"agent-manager/internal/adapters/event"
 	"agent-manager/internal/adapters/runner"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/orchestration/interactive"
 	"agent-manager/internal/orchestration/obs"
+	"agent-manager/internal/orchestration/phases"
 )
 
 // DefaultParkTurnEndGrace is how long agent-manager waits after parking a run
@@ -153,8 +155,18 @@ func (o *Orchestrator) parkRun(ctx context.Context, in ParkRunInput, registerWai
 		d := now.Add(o.parkTTL())
 		deadline = &d
 	}
+	// A prompt-only commission can run to completion, but it has no
+	// continuation to receive a parked result. Check before yielding control.
+	if managedEngineGoal(run) {
+		if err := o.requireManagedGoalResume(run); err != nil {
+			return nil, domain.RefuseBeforeEffects(err)
+		}
+		if end := researchDeadline(run); end != nil && !now.Before(*end) {
+			return nil, domain.RefuseBeforeEffects(errAllowanceExpired)
+		}
+	}
 	if producer == ProducerReviewTimer {
-		if err := validateReviewTimer(key, now, *deadline); err != nil {
+		if err := validateReviewTimer(key, now, *deadline, researchDeadline(run)); err != nil {
 			return nil, err
 		}
 	}
@@ -247,6 +259,16 @@ func (o *Orchestrator) managedCodexReviewObjective(run *domain.Run) (string, err
 	return nativeObjectiveFor(run, selected.Capabilities()), nil
 }
 
+func (o *Orchestrator) requireManagedGoalResume(run *domain.Run) error {
+	if !hasEngineGoalContract(run) {
+		return errors.New("managed research wake requires its original completion contract")
+	}
+	if !GoalLoopEnabled(o.runLevers()) {
+		return fmt.Errorf("managed research wake requires the active engine goal loop: %w", errGoalLoopDisabled)
+	}
+	return nil
+}
+
 func checkParkEligibility(run *domain.Run) error {
 	if run.ExecutionMode.Normalized() == domain.ExecutionModeImported {
 		return importedRunLifecycleError("park")
@@ -259,6 +281,9 @@ func checkParkEligibility(run *domain.Run) error {
 
 // WakeRunInput parameterizes a wake (parked→running) transition.
 type WakeRunInput struct {
+	// Only registry deliveries carry a generation. An old watcher must not
+	// consume a later park, even on the same run and producer key.
+	expected *domain.AwaitHandle
 	// RunID is the parked run to wake.
 	RunID uuid.UUID
 	// Result is the resolved awaited result, injected as the next user turn.
@@ -270,6 +295,31 @@ type WakeRunInput struct {
 	// EffortSignalReceipt is an internal check-in watermark committed atomically
 	// with this exact parked→running transition. Public wake handlers never set it.
 	EffortSignalReceipt *domain.EffortSignalReceipt
+}
+
+type researchWakeHold struct {
+	cause error
+	until time.Time
+}
+
+func (e *researchWakeHold) Error() string { return e.cause.Error() }
+func (e *researchWakeHold) Unwrap() error { return e.cause }
+
+// Called under the wake lock, before the watcher is cancelled or any runner
+// can receive input. Only the registry owns automatic redelivery.
+func (o *Orchestrator) holdResearchWake(ctx context.Context, run *domain.Run, in WakeRunInput, cause error) error {
+	end := researchDeadline(run)
+	if in.expected == nil || end == nil || run.AwaitHandle == nil {
+		return cause
+	}
+	if run.AwaitHandle.PendingDelivery == nil {
+		run.AwaitHandle.PendingDelivery = &domain.AwaitDelivery{Result: in.Result, TimedOut: in.TimedOut}
+		if err := o.runs.Update(ctx, run); err != nil {
+			return fmt.Errorf("retain resolved research wake: %w", err)
+		}
+		phases.EmitSystemEvent(ctx, phases.Deps{Events: o.events, Broadcaster: o.broadcaster}, run.ID, "warn", "Research wake held until prerequisites clear or allowance ends: "+cause.Error())
+	}
+	return &researchWakeHold{cause: cause, until: *end}
 }
 
 // WakeRun resumes a parked run with the awaited result injected as the next
@@ -311,6 +361,45 @@ func (o *Orchestrator) WakeRun(ctx context.Context, in WakeRunInput) (_ *domain.
 	// resolve) — return the current run so callers treat it as already-woken.
 	if run.Status != domain.RunStatusParked {
 		return o.attachRunActions(ctx, run), nil
+	}
+	if expected := in.expected; expected != nil {
+		current := run.AwaitHandle
+		if !samePark(current, expected) {
+			return o.attachRunActions(ctx, run), nil
+		}
+		if pending := current.PendingDelivery; pending != nil {
+			in.Result, in.TimedOut = pending.Result, pending.TimedOut
+		}
+	}
+	if deadline := researchDeadline(run); deadline != nil && !o.now().Before(*deadline) {
+		return nil, errAllowanceExpired
+	}
+	if err := o.recheckWorkerHandoff(ctx, run); err != nil {
+		var hold *researchEvidenceHold
+		if errors.As(err, &hold) {
+			return nil, o.holdResearchWake(ctx, run, in, err)
+		}
+		return nil, err
+	}
+	var wakeObservation goalObservation
+	if managedEngineGoal(run) {
+		if err := o.requireManagedGoalResume(run); err != nil {
+			// An operator can re-enable the loop. The original contract is immutable.
+			if errors.Is(err, errGoalLoopDisabled) {
+				return nil, o.holdResearchWake(ctx, run, in, err)
+			}
+			return nil, err
+		}
+		// Parking bypasses the settled-turn driver. Apply its pressure policy
+		// before consuming the wait, without charging another verdict or turn.
+		if o.events != nil {
+			events, readErr := o.events.Get(ctx, run.ID, event.GetOptions{AfterSequence: -1})
+			if readErr != nil {
+				return nil, domain.RefuseBeforeEffects(fmt.Errorf("read parked goal context: %w", readErr))
+			}
+			wakeObservation = observeGoalEvents(run, events, o.runLevers().GoalLoop)
+		}
+		ctx = phases.WithEngineGoalTurn(ctx)
 	}
 	if o.deliveryEfforts != nil {
 		pressure, err := o.deliveryEfforts.DeliveryRunContext(ctx, run)
@@ -391,6 +480,13 @@ func (o *Orchestrator) WakeRun(ctx context.Context, in WakeRunInput) (_ *domain.
 	}
 
 	message := withCharterReread(formatWakeMessage(run.ID, run.AwaitHandle, in.Result, in.TimedOut), run.CharterPath)
+	if managedEngineGoal(run) {
+		if wakeObservation.pressure {
+			wakeObservation.original = managedGoalBrief(run)
+			message = wakeObservation.reanchor(message)
+		}
+		message += "\n\n" + GoalRestatement(run.ResolvedConfig.Until)
+	}
 	if interactiveWake {
 		// A provider may accept input before its acknowledgement or the RUNNING
 		// commit reaches us. Reserve this exact parked lifecycle durably first;
@@ -462,7 +558,7 @@ func (o *Orchestrator) WakeRun(ctx context.Context, in WakeRunInput) (_ *domain.
 		}
 		return continued, nil
 	}
-	return o.resumeConversation(ctx, run, message, nil, reason, continuationOverrides{})
+	return o.resumeConversation(ctx, run, message, nil, reason, continuationOverrides{wake: true, compactOnResume: wakeObservation.pressure && wakeObservation.compactOnResume})
 }
 
 // WakeEffortCheckin wakes the retained exact run after an authorized effort

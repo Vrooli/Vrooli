@@ -61,7 +61,13 @@ type AwaitRegistry struct {
 	closed         bool
 }
 
+// samePark distinguishes a new registration even if a producer key is reused.
+func samePark(a, b *domain.AwaitHandle) bool {
+	return a != nil && b != nil && a.Producer == b.Producer && a.Key == b.Key && a.RegisteredAt.Equal(b.RegisteredAt)
+}
+
 type awaitRegistration struct {
+	handle domain.AwaitHandle
 	cancel context.CancelFunc
 }
 
@@ -132,7 +138,8 @@ func (r *AwaitRegistry) Register(runID uuid.UUID, handle *domain.AwaitHandle) {
 		return
 	}
 	ctx, cancel := context.WithCancel(r.shutdownCtx)
-	registration := &awaitRegistration{cancel: cancel}
+	snapshot := *handle
+	registration := &awaitRegistration{cancel: cancel, handle: snapshot}
 	r.active[runID] = registration
 	r.wg.Add(1)
 	r.mu.Unlock()
@@ -140,7 +147,7 @@ func (r *AwaitRegistry) Register(runID uuid.UUID, handle *domain.AwaitHandle) {
 	go func() {
 		defer cancel()
 		defer obs.RecoverToFailure("await watcher", nil)
-		r.watch(ctx, runID, registration, *handle)
+		r.watch(ctx, runID, registration, snapshot)
 	}()
 }
 
@@ -213,12 +220,18 @@ func (r *AwaitRegistry) watch(ctx context.Context, runID uuid.UUID, registration
 	defer r.wg.Done()
 	defer r.deregister(runID, registration)
 
+	if pending := handle.PendingDelivery; pending != nil {
+		r.wake(ctx, runID, handle, pending.Result, pending.TimedOut)
+		return
+	}
+	r.mu.Lock()
 	waiter := r.waiters[handle.Producer]
+	r.mu.Unlock()
 	if waiter == nil {
 		// No Waiter for this producer: we can never resolve the handle, so wake
 		// immediately with a typed error rather than letting the run hang until
 		// its deadline. The agent decides how to proceed.
-		r.wake(runID, handle,
+		r.wake(ctx, runID, handle,
 			fmt.Sprintf("[wait error] no waiter registered for producer %q (key %q); cannot await this work",
 				handle.Producer, handle.Key),
 			false)
@@ -248,27 +261,48 @@ func (r *AwaitRegistry) watch(ctx context.Context, runID uuid.UUID, registration
 	}
 	// Deadline elapsed → typed timeout-wake (result carries any partial output).
 	if waitCtx.Err() != nil && errors.Is(waitCtx.Err(), context.DeadlineExceeded) {
-		r.wake(runID, handle, result, true)
+		r.wake(ctx, runID, handle, result, true)
 		return
 	}
 	if waitErr != nil {
-		r.wake(runID, handle, fmt.Sprintf("[wait error] %v", waitErr), false)
+		r.wake(ctx, runID, handle, fmt.Sprintf("[wait error] %v", waitErr), false)
 		return
 	}
-	r.wake(runID, handle, result, false)
+	r.wake(ctx, runID, handle, result, false)
 }
 
 // wake resumes the run with the resolved result. WakeRun is idempotent, so a
 // race against an external wake/stop is safe.
-func (r *AwaitRegistry) wake(runID uuid.UUID, handle domain.AwaitHandle, result string, timedOut bool) {
-	ctx, cancel := context.WithTimeout(r.shutdownCtx, wakeTimeout)
-	defer cancel()
-	if _, err := r.waker.WakeRun(ctx, WakeRunInput{RunID: runID, Result: result, TimedOut: timedOut}); err != nil {
-		r.log().Error("wake failed",
-			obs.KeyRunID, runID.String(),
-			"producer", handle.Producer,
-			"timed_out", timedOut,
-			obs.KeyError, err.Error())
+func (r *AwaitRegistry) wake(watch context.Context, runID uuid.UUID, handle domain.AwaitHandle, result string, timedOut bool) {
+	in := WakeRunInput{RunID: runID, Result: result, TimedOut: timedOut, expected: &handle}
+	for delay := time.Second; watch.Err() == nil; delay = min(2*delay, time.Minute) {
+		// The successful wake cancels its own watcher before committing the
+		// continuation. Its in-flight delivery must survive that cancellation.
+		ctx, cancel := context.WithTimeout(r.shutdownCtx, wakeTimeout)
+		_, err := r.waker.WakeRun(ctx, in)
+		cancel()
+		if err == nil {
+			return
+		}
+		var hold *researchWakeHold
+		if !domain.IsPreEffectRefusal(err) || !errors.As(err, &hold) {
+			r.log().Error("wake failed", obs.KeyRunID, runID.String(), "producer", handle.Producer, "timed_out", timedOut, obs.KeyError, err.Error())
+			return
+		}
+		remaining := time.Until(hold.until)
+		if remaining <= 0 {
+			return
+		}
+		timer := time.NewTimer(min(delay, remaining))
+		select {
+		case <-watch.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+			if !time.Now().Before(hold.until) {
+				return
+			}
+		}
 	}
 }
 
@@ -292,6 +326,23 @@ func (r *AwaitRegistry) Watching(runID uuid.UUID) bool {
 	defer r.mu.Unlock()
 	_, ok := r.active[runID]
 	return ok
+}
+
+// observeWait joins the current durable handle to its process-local watcher.
+func (r *AwaitRegistry) observeWait(run *domain.Run) {
+	if run.Status != domain.RunStatusParked || run.AwaitHandle == nil {
+		return
+	}
+	h := *run.AwaitHandle
+	h.WatcherActive = nil
+	if r != nil {
+		r.mu.Lock()
+		entry := r.active[run.ID]
+		active := entry != nil && samePark(&h, &entry.handle)
+		r.mu.Unlock()
+		h.WatcherActive = &active
+	}
+	run.AwaitHandle = &h
 }
 
 // ActiveCount returns the number of live waiters. Exposed for observability and

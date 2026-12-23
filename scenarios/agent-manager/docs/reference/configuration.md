@@ -89,15 +89,106 @@ which is the value the executor enforces and the run read APIs report.
 | `goalLoop.maxTurns` | turns | 40 | Cap on continuations after the initial turn. Zero selects the default. Range 0–200. |
 | `goalLoop.maxConsecutiveUnknown` | turns | 2 | Stop after consecutive missing or invalid status lines. Zero disables this check. Range 0–10. |
 | `goalLoop.modelWindows` | map | empty | Fallback capacities in tokens by exact model ID. OpenCode first consults a fresh provider-qualified limit in its models cache when available. A smaller configured context limit takes precedence. Missing capacity disables percentage triggers. |
-| `goalLoop.lowUsagePercent` | percent | 20 | Below this share of the window in total invocation usage, request a more ambitious continuation if no tool succeeded. Zero selects the default. |
-| `goalLoop.compactPercent` | percent | 60 | At this share of capacity in the latest provider request, await supported compaction and re-anchor from the original prompt, explicit operator steering, and latest handoff. If compaction is unavailable request a checkpoint in the same session. Zero selects the default. |
+| `goalLoop.lowUsagePercent` | percent | 20 | If no tool succeeded, request a more ambitious continuation when generated output falls below this share of the smaller of the context window and the known model output limit. Without an output limit use the window. Without output counts compare total invocation usage to the window. Zero selects the default. |
+| `goalLoop.compactPercent` | percent | 35 | At or above this share of the context window, compact before a managed follow-up. Both attached and engine goals use the last parent request including cache reads. Cumulative spend and child calls are excluded. Always restore the original prompt, explicit operator steering and latest handoff on the next turn. Zero selects the default. |
 
 `heartbeatIntervalSeconds < staleThresholdSeconds < maxRecoveryAgeSeconds` is
 required. Settings updates that violate this ordering are rejected.
 
-The engine goal loop is documented in
-[the goal-loop design](.vrooli/work/engine-goal-loop/README.md); it is off by
-default until the program has a live proof.
+The [engine goal loop](../../../../.vrooli/work/engine-goal-loop/README.md)
+defaults to off. For a managed OpenCode commission, each invocation owns its
+next decision. The engine records that decision before starting another turn.
+The verdict's `guidance` records the effective percentages and whether the
+turn showed low usage or context pressure. If dispatch is interrupted, recovery
+uses those observations even if settings or model limits have changed. Current
+stop controls and turn limits still apply. Recovery reuses the recorded pressure decision.
+Older verdicts without guidance use current observations.
+
+Change the threshold in Agent Manager under Settings → Orchestration →
+Managed goal compaction. The default is 35%. The engine gives a repeated
+step one prompt to change approach. If the same report and unchanged reads
+persist through that retry, it stops with `no_progress`.
+
+Use `agent-manager run report <id> --json` and inspect `goal_progress.loop`.
+`decisions` counts recorded verdicts. `measured` counts those with both a
+known window and a context reading. `pressure` counts measured decisions
+meeting the threshold, including terminal ones. The context and threshold
+fields describe the last measured decision. Confirm a completed compaction
+in the run events before attributing a context reduction to the loop.
+
+The passive evidence classifier v3 counts a first-met event only when the
+harness records completion. A successful process exit, a prompt quoting
+success, or a pending engine claim cannot supply that event. The report
+omits the first-met indices when unobserved. Turn indices use distinct
+provider turn IDs. Cohort averages exclude missing time or usage readings.
+Research settlement still depends on the commission's evidence.
+
+Managed OpenCode v2 host runs request a summary inside the admitted continuation.
+The summary may itself consume provider tokens. The engine waits for a completed,
+nonempty summary in the matching native session before sending more work.
+A failed summary interrupts continuation. Inspect the compaction event before
+retrying. Attached goals persist the pending request while Web Console waits
+for transcript evidence. A queued request alone never proves completion.
+Older versions and sandbox launches use the handoff alone.
+
+When OpenCode reports an unavailable model before a tool action, a managed
+research run can continue its recorded session with the next model in its
+approved list. An expired provider key requires a different approved provider.
+The launch receipt stays bound to the original session. If no eligible model
+remains, inspect the provider error before commissioning another run.
+
+A blocked report should identify the external decision after independent work
+is exhausted. An empty reason or a verbatim copy of the decision placeholder
+counts against the missing-verdict budget. A concrete reason stops the loop
+for review. The engine does not judge whether the reported dependency is real
+or authorize the action.
+
+A park leaves the goal open while the wait owns the session. A managed
+OpenCode wake checks the last measured parent request before consuming the
+wait. The park tool may end the process before its own usage arrives.
+Above or at the threshold, the same summary barrier applies to the wake.
+The wake delivers the producer result and restates the completion contract.
+The engine labels its own wake and continuation messages so they cannot
+become operator steering on a later turn. Historical messages retain their
+original attribution. The engine
+reads prior verdicts to recover the turn count, consecutive unknowns and
+whether it already challenged an unsupported completion claim. A missing
+intermediate verdict or a failed verdict write stops further automatic turns.
+
+Managed OpenCode dispatch permits a single turn when `goalLoop.enabled` is off.
+The Desk can verify the original session. A successful single turn emits
+`stopped` with reason `goal_loop_disabled` and zero continuations. The stop
+only records the end of that invocation. Check the independent results before
+settlement. The host can require the loop for admission with
+`AGENT_MANAGER_REQUIRE_MANAGED_OPENCODE_GOAL_LOOP=true` (default off).
+
+Switching off `goalLoop.enabled` leaves an admitted invocation to finish.
+If its report would require another turn, the driver records
+`goal_loop_disabled` and preserves the report. It checks the setting again
+before compaction and at continuation admission. An in-flight dispatch can
+still confirm its original activation from the matching session event.
+Re-enabling the loop alone does not restart a stopped run.
+
+The profile timeout limits one invocation. The original commission deadline
+still applies across turns and waits. Expired allowances, a disabled manager
+loop or an invalidated child handoff refuse a wake before consuming the wait
+handle. When the registry has a producer result and the engine is disabled
+or the handoff verifier is holding a worker, it saves the result with the
+original wait and retries delivery with exponential backoff up to one minute.
+A restart reloads the saved result without calling the producer again. The
+original commission deadline ends retries. A newer wait on the same key
+cannot receive the old result.
+
+Manual wakes, changed contracts and failures with uncertain dispatch do
+not trigger this retry. Check the retained run and its events before further
+action. A retained handle alone does not establish that a watcher is running.
+
+Run reads report registration for the exact producer, key and registration
+time in `watcher_active`. An absent value means unknown. Registration is a
+snapshot and cannot establish progress. The public handle reports a saved
+delivery and whether the wait timed out via `delivery_pending` and
+`wait_timed_out`. The saved result stays private.
+
 
 
 The existing `safetyIsolation.requireApproval` field is retained in the saved

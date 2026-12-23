@@ -24,9 +24,14 @@ type researchDispatchFixture struct {
 	calls    int
 }
 
-func (f *researchDispatchFixture) Ready(context.Context) error {
+func (f *researchDispatchFixture) ReadyFor(_ context.Context, runner, handoff string) error {
+	if handoff != "" && (runner != "opencode" || handoff != "research-handoffs:v1") {
+		return errors.New("unexpected route")
+	}
 	if f.down {
-		return errors.New("native launch unavailable")
+		return errors.Join(&orchestration.DispatchReadinessError{Reason: "goal_loop_disabled", Err: errors.New("private detail")},
+			&orchestration.DispatchReadinessError{Reason: "callback_unavailable", Err: errors.New("private detail")},
+			&orchestration.DispatchReadinessError{Reason: "private detail", Err: errors.New("private detail")}, errors.New("private detail"))
 	}
 	return nil
 }
@@ -45,7 +50,7 @@ func TestManagedResearchDispatchRequiresExactLiveServiceAndNativeReceipt(t *test
 	approved := identity.Principal{Subject: "research-desk-agent-manager", Kind: identity.ActorService,
 		Source: identity.SourceScenarioAuthenticator, Audience: "scenario-authenticator:agent-manager",
 		Scopes: []string{"agent-manager:write"}, Verified: true, ExpiresAt: now.Add(time.Minute)}
-	for _, name := range []string{"unavailable readiness", "ready", "anonymous", "generic run grant", "expired service", "caller-authored approval", "foreign receipt", "missing original acceptance", "verified"} {
+	for _, name := range []string{"unavailable readiness", "ready", "handoff ready", "anonymous", "generic run grant", "expired service", "caller-authored approval", "foreign receipt", "missing original acceptance", "verified"} {
 		t.Run(name, func(t *testing.T) {
 			method, body, principal := http.MethodPost, valid, approved
 			wantStatus, wantCalls := http.StatusOK, 1
@@ -54,7 +59,7 @@ func TestManagedResearchDispatchRequiresExactLiveServiceAndNativeReceipt(t *test
 			switch name {
 			case "unavailable readiness":
 				method, f.down, wantStatus, wantCalls = http.MethodGet, true, http.StatusServiceUnavailable, 0
-			case "ready":
+			case "ready", "handoff ready":
 				method, wantCalls = http.MethodGet, 0
 			case "anonymous":
 				principal, wantStatus, wantCalls = identity.Principal{}, http.StatusUnauthorized, 0
@@ -75,8 +80,17 @@ func TestManagedResearchDispatchRequiresExactLiveServiceAndNativeReceipt(t *test
 			router.Use(AgentOperationMiddleware)
 			RegisterManagedResearchDispatch(router, f)
 			r := httptest.NewRequest(method, managedResearchDispatchPath, strings.NewReader(body))
+			if name == "handoff ready" {
+				r.URL.RawQuery = "manager_runner=opencode&handoff_contract=research-handoffs:v1"
+			}
 			w := httptest.NewRecorder()
 			router.ServeHTTP(w, r.WithContext(identity.WithPrincipal(r.Context(), principal)))
+			if name == "handoff ready" && !strings.Contains(w.Body.String(), `"handoff_contract":"research-handoffs:v1"`) {
+				t.Fatalf("missing worker handoff confirmation: %s", w.Body)
+			}
+			if f.down && (!strings.Contains(w.Body.String(), `"reason":"goal_loop_disabled"`) || !strings.Contains(w.Body.String(), `"reasons":["goal_loop_disabled","callback_unavailable","runtime_unavailable"]`) || strings.Contains(w.Body.String(), "private detail")) {
+				t.Fatalf("unsafe or missing readiness reason: %s", w.Body)
+			}
 			if w.Code != wantStatus || f.calls != wantCalls {
 				t.Fatalf("status=%d calls=%d body=%s", w.Code, f.calls, w.Body)
 			}

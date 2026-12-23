@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -14,6 +16,8 @@ import (
 
 	"github.com/google/uuid"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -35,6 +39,7 @@ const (
 	SignalOperatorAnswer            = "operator_answer"
 	SignalOperatorDecisionDismissed = "operator_decision_dismissed"
 	SignalCapStop                   = "cap_stop"
+	SignalMeasurement               = "measurement"
 )
 
 const (
@@ -52,7 +57,7 @@ const (
 
 // ErrSignalKindNotAccepted refuses a caller-recorded kind that Agent Manager
 // derives itself.
-var ErrSignalKindNotAccepted = errors.New("only step_back and feedback signals are recorded by callers; Agent Manager derives the other kinds")
+var ErrSignalKindNotAccepted = errors.New("only measurement, step_back and feedback signals are recorded by callers; Agent Manager derives the other kinds")
 
 // AppendEffortSignal records one signal. A repeated dedupe key returns the
 // stored signal and false. seq is allocated in the same statement, under
@@ -90,6 +95,14 @@ func scanEffortSignal(ref string, scan func(...any) error) (*pb.EffortSignal, er
 	}
 	if at, err := time.Parse(time.RFC3339Nano, created); err == nil {
 		signal.CreatedAt = timestamppb.New(at)
+	}
+	if signal.Kind == SignalMeasurement {
+		var measurement pb.ResearchMeasurement
+		if err := protojson.Unmarshal([]byte(signal.Detail), &measurement); err != nil {
+			return nil, fmt.Errorf("decode stored research measurement: %w", err)
+		}
+		signal.Measurement = &measurement
+		signal.Detail = "research measurement " + measurement.TopicId + "/" + measurement.DimensionId
 	}
 	return signal, nil
 }
@@ -318,15 +331,54 @@ func runCarriesEffortOrchestrator(run *domain.Run, effortRef string) bool {
 	return false
 }
 
-// RecordCallerSignal records a step_back from a worker's epoch-check or a
-// feedback signal from whoever wrote a FEEDBACK.md entry. A named run must
-// exist and carry the effort reference, so a signal can only name a run of
-// that effort.
+// RecordCallerSignal records a source-backed measurement, a step_back from a
+// worker's epoch-check, or a feedback signal from whoever wrote a FEEDBACK.md
+// entry. A named run must exist and carry the effort reference, so a signal
+// can only name a run of that effort.
 func (s *EffortService) RecordCallerSignal(ctx context.Context, req *pb.RecordEffortSignalRequest) (*pb.EffortSignal, error) {
 	if req == nil || strings.TrimSpace(req.EffortRef) == "" {
 		return nil, errors.New("effort reference required")
 	}
-	if req.Kind != SignalStepBack && req.Kind != SignalFeedback {
+	if req.Kind == SignalMeasurement {
+		if err := validateResearchMeasurement(req.Measurement); err != nil {
+			return nil, err
+		}
+		if req.RunId == "" {
+			return nil, errors.New("measurement requires an attributed effort run")
+		}
+		previous, latest, err := s.repo.ListEffortSignals(ctx, req.EffortRef, 0, maxSignalPage)
+		if err != nil {
+			return nil, err
+		}
+		if latest > int64(len(previous)) {
+			return nil, errors.New("measurement history exceeds the bounded validation window")
+		}
+		for _, signal := range previous {
+			old := signal.GetMeasurement()
+			if old != nil && old.GetIdempotencyKey() == req.Measurement.GetIdempotencyKey() && !proto.Equal(old, req.Measurement) {
+				return nil, errors.New("measurement idempotency key was reused with different content")
+			}
+		}
+		for i := len(previous) - 1; i >= 0; i-- {
+			old := previous[i].GetMeasurement()
+			if old == nil {
+				continue
+			}
+			if old.GetIdempotencyKey() == req.Measurement.GetIdempotencyKey() {
+				break
+			}
+			if old.GetTopicId() != req.Measurement.GetTopicId() || old.GetDimensionId() != req.Measurement.GetDimensionId() {
+				continue
+			}
+			if req.Measurement.GetObservedAt().AsTime().Before(old.GetObservedAt().AsTime()) {
+				return nil, errors.New("late measurement cannot move current observation time backwards")
+			}
+			if old.GetUnit() != req.Measurement.GetUnit() || old.GetTargetOp() != req.Measurement.GetTargetOp() || old.GetTargetValue() != req.Measurement.GetTargetValue() {
+				return nil, errors.New("measurement unit/target changed; use a new dimension identity until revisions are supported")
+			}
+			break
+		}
+	} else if req.Kind != SignalStepBack && req.Kind != SignalFeedback {
 		return nil, ErrSignalKindNotAccepted
 	}
 	if req.RunId != "" {
@@ -345,12 +397,61 @@ func (s *EffortService) RecordCallerSignal(ctx context.Context, req *pb.RecordEf
 			return nil, fmt.Errorf("run %s does not carry effort reference %s", req.RunId, req.EffortRef)
 		}
 	}
-	signal, inserted, err := s.repo.AppendEffortSignal(ctx, req.EffortRef, req.Kind, req.RunId, req.Detail, req.DedupeKey)
+	detail := req.Detail
+	dedupeKey := req.DedupeKey
+	if req.Kind == SignalMeasurement {
+		encoded, err := protojson.Marshal(req.Measurement)
+		if err != nil {
+			return nil, fmt.Errorf("encode research measurement: %w", err)
+		}
+		if len(encoded) > maxSignalDetail {
+			return nil, errors.New("measurement payload exceeds the signal store bound")
+		}
+		detail = string(encoded)
+		if dedupeKey == "" {
+			dedupeKey = req.Measurement.IdempotencyKey
+		}
+	}
+	signal, inserted, err := s.repo.AppendEffortSignal(ctx, req.EffortRef, req.Kind, req.RunId, detail, dedupeKey)
 	if err != nil {
 		return nil, err
 	}
 	signal.NewlyRecorded = &inserted
 	return signal, nil
+}
+
+var researchMeasurementSHA = regexp.MustCompile(`^[0-9a-f]{64}$`)
+var researchMeasurementID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
+var researchMeasurementUnit = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+func validateResearchMeasurement(m *pb.ResearchMeasurement) error {
+	if m == nil || !researchMeasurementID.MatchString(m.GetTopicId()) || !researchMeasurementID.MatchString(m.GetDimensionId()) || !researchMeasurementUnit.MatchString(m.GetUnit()) || m.GetProducerId() == "" || m.GetProducerRevision() == "" {
+		return errors.New("measurement requires topic, dimension, unit and producer identity")
+	}
+	if len(m.GetTopicId()) > 128 || len(m.GetDimensionId()) > 128 || len(m.GetUnit()) > 64 || len(m.GetSourceLocator()) > 1024 {
+		return errors.New("measurement identity or source locator exceeds its bound")
+	}
+	if len(m.GetWorkstreamIds()) == 0 || len(m.GetWorkstreamIds()) > 16 {
+		return errors.New("measurement requires one to sixteen workstream IDs")
+	}
+	for _, id := range m.GetWorkstreamIds() {
+		if !researchMeasurementID.MatchString(id) {
+			return errors.New("measurement workstream IDs must be stable tokens")
+		}
+	}
+	if m.GetProducerId() != "research-desk.measurement-producer" || m.GetProducerRevision() != "v1" {
+		return errors.New("measurement producer is not registered")
+	}
+	if math.IsNaN(m.GetValue()) || math.IsInf(m.GetValue(), 0) || math.IsNaN(m.GetTargetValue()) || math.IsInf(m.GetTargetValue(), 0) {
+		return errors.New("measurement values must be finite")
+	}
+	if m.GetTargetOp() != ">=" && m.GetTargetOp() != "<=" && m.GetTargetOp() != "==" {
+		return errors.New("measurement target operator must be >=, <=, or ==")
+	}
+	if m.GetObservedAt() == nil || m.GetObservedAt().CheckValid() != nil || m.GetSourceLocator() == "" || !researchMeasurementSHA.MatchString(m.GetSourceSha256()) || m.GetIdempotencyKey() == "" {
+		return errors.New("measurement requires valid observation time, source locator/digest and idempotency key")
+	}
+	return nil
 }
 
 // effortRelationship returns the run's relationship to the effort when it

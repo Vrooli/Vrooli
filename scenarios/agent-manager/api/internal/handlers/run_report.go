@@ -115,7 +115,8 @@ func runReportToProto(report *runreport.RunReport) *apipb.RunReport {
 		return &apipb.RunReport{}
 	}
 	out := &apipb.RunReport{
-		RunId: report.RunID.String(), Status: string(report.Status), Error: report.Error,
+		GoalProgress: goalProgressToProto(report.Goal),
+		RunId:        report.RunID.String(), Status: string(report.Status), Error: report.Error,
 		DurationMs: report.Duration.Milliseconds(), HeartbeatGapMs: report.HeartbeatGap.Milliseconds(),
 		Turns: int32(report.Turns), Tokens: report.Tokens, CostUsd: report.CostUSD,
 		Result:      &apipb.RunReportResult{SelectionStatus: string(report.Result.SelectionStatus), SelectionRule: report.Result.SelectionRule, CandidateCount: int32(report.Result.CandidateCount), StructuredStatus: string(report.Result.StructuredStatus), StructuredMethod: report.Result.StructuredMethod, DiagnosticCodes: report.Result.DiagnosticCodes},
@@ -143,4 +144,29 @@ func runReportToProto(report *runreport.RunReport) *apipb.RunReport {
 
 func availabilityToProto(value runreport.Availability) *apipb.RunReportAvailability {
 	return &apipb.RunReportAvailability{State: string(value.State), Reason: value.Reason}
+}
+
+func goalProgressToProto(g runreport.GoalProgress) *apipb.RunGoalProgress {
+	if g.Availability.State == "" || g.Availability.State == runreport.AvailabilityUnavailable {
+		return nil
+	}
+	p := &apipb.RunGoalProgress{GoalId: g.GoalID, Availability: availabilityToProto(g.Availability), InterventionsBeforeMet: int32(g.InterventionsBeforeMet), Regression: g.Regression, Restatement: g.Restatement}
+	if g.FirstMetEventIndex >= 0 && g.Availability.State == runreport.AvailabilityAvailable {
+		event, turn := int32(g.FirstMetEventIndex), int32(g.FirstMetTurnIndex)
+		p.FirstMetEventIndex = &event
+		if turn >= 0 {
+			p.FirstMetTurnIndex = &turn
+		}
+		if g.TimeKnown {
+			ms := g.TimeToFirstMet.Milliseconds()
+			p.TimeToFirstMetMs = &ms
+		}
+		if g.TokensKnown {
+			p.TokensToFirstMet = &g.TokenCostBeforeFirstMet
+		}
+	}
+	if l := g.Loop; l != nil {
+		p.Loop = &apipb.RunGoalLoopEvidence{Decisions: int32(l.Decisions), Measured: int32(l.Measured), Pressure: int32(l.Pressure), ContextTokens: l.ContextTokens, WindowTokens: l.WindowTokens, CompactPercent: int32(l.CompactPercent), StopReason: l.StopReason}
+	}
+	return p
 }

@@ -390,21 +390,30 @@ export function RunDetailsContent({ run, diff, taskTitle, profileName, durationM
             <div className="flex items-start gap-2">
               <PauseCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
               <div className="space-y-1">
-                <p className="font-medium">Parked — awaiting a result</p>
+                <p className="font-medium">Parked — {run.awaitHandle.deliveryPending
+                  ? run.awaitHandle.waitTimedOut ? "timeout awaiting delivery" : "result awaiting delivery"
+                  : "awaiting a result"}</p>
                 <p className="break-words text-xs">
-                  The current await condition is{" "}
+                  Wait condition{" "}
                   <code className="font-mono">
                     {run.awaitHandle.producer}
                     {run.awaitHandle.key ? `:${run.awaitHandle.key}` : ""}
                   </code>
-                  {run.awaitHandle.producer === "children"
-                    ? ". It watches for a newly ended direct child; already reported children do not wake it again. New feedback alone does not satisfy this condition."
+                  {!run.awaitHandle.deliveryPending && run.awaitHandle.producer === "children"
+                    ? ". This condition requires a newly ended direct child; already reported children do not wake it again. New feedback alone does not satisfy this condition."
                     : "."}
-                  {" "}A result or the deadline schedules a resume.
-                  {run.awaitHandle.deadline
+                  {!run.awaitHandle.deliveryPending && run.awaitHandle.deadline
                     ? ` Timer deadline: ${new Date(timestampMs(run.awaitHandle.deadline)).toLocaleString()}.`
                     : ""}
                 </p>
+                {run.awaitHandle.deliveryPending && run.awaitHandle.waitTimedOut && (
+                  <p>The wait expired. Completion is still unconfirmed.</p>
+                )}
+                <p>{run.awaitHandle.watcherActive === undefined
+                  ? "Watcher status unavailable."
+                  : run.awaitHandle.watcherActive
+                    ? "A watcher is registered for this wait."
+                    : "No watcher is registered for this wait. Check the run history before intervening."}</p>
               </div>
             </div>
           </div>

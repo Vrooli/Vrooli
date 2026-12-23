@@ -201,6 +201,7 @@ func (a *App) runCommands() []cliapp.Command {
 	}
 	entries := []entry{
 		{"activity", "Observe physical executing work and coverage", "agent-manager run activity [--json]", a.runActivity},
+		{"queue", "Summarize run status and execution modes", "agent-manager run queue [--json]", a.runQueue},
 		{"list", "List runs", "agent-manager run list [options]", a.runList},
 		{"get", "Get a run", "agent-manager run get <id> [--json]", a.runGet},
 		{"identity", "Show the current Agent Manager run identity", "agent-manager run identity [--json]", a.runIdentity},
@@ -266,11 +267,26 @@ func (a *App) runCommands() []cliapp.Command {
 			command.NeedsAPIOverride = &offline
 			command.HelpText += "\n\nSettled means terminal, or needs_review with the worker exited. --children reports children that settled at or after --since (default: now) and the ones still live; pass the printed observed_at as --since next time. Exit codes: 0 condition held; 5 --timeout elapsed with work still live; 6 Agent Manager unreachable (continue with native sub-agents); 1 any other error."
 		}
-		if item.name == "list" {
+		if item.name == "list" || item.name == "get" {
 			command.HelpText += "\n\nSnapshot only: this command does not wait for progress, so do not repeat it as a heartbeat. To wait, block once: `agent-manager run wait <run-id>` until a run settles, or `agent-manager run wait --children <parent-run-id>` until one of its children does. To watch an effort's runs, read `agent-manager run tree <root-run-id>` or `agent-manager effort compact`."
 		}
 		if item.name == "tools" {
 			command.HelpText = "Shows the bounded tool-call summary and tool events for one known run. Use --failed to show failed tool results only.\n\nOptions:\n  --failed                       Show failed tool events only\n  --json                         Print the summary and events as JSON: project_owned_tool_calls, external_tool_calls, tools[] (name, calls, successes, failures, unresolved, returned, unknown_outcome), events[] (sequence, kind call|result, tool, outcome, error)\n\nThis is a diagnostic read; use run report first for a compact overview."
+		}
+		if item.name == "events" {
+			command.HelpText = strings.Join([]string{
+				"Shows or follows the event stream for one run. Use --failed to filter failed tool results.",
+				"",
+				"Options:",
+				"  --follow                       Stream events in real time",
+				"  --stats                        Show retained event counts without payloads",
+				"  --failed                       Show failed tool-result events only",
+				"  --after-sequence <n>           Return events after this sequence",
+				"  --limit <n>                    Maximum number of events",
+				"  --json                         Print complete event payloads, including tool output",
+				"",
+				"To inspect shell or other tool output without reading Agent Manager state files, run `agent-manager run events <id> --json` and read `.events[].tool_result.output`.",
+			}, "\n")
 		}
 		commands = append(commands, command)
 	}

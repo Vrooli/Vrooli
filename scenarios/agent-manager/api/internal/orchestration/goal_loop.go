@@ -1,3 +1,4 @@
+// Interprets goal verdicts and applies turn and uncertainty limits.
 package orchestration
 
 import (
@@ -31,10 +32,15 @@ const (
 // model call. One line, at the end of the final message.
 const GoalStatusMarker = "GOAL-STATUS:"
 
+const blockerPlaceholder = "<the one decision you need>"
+
 // GoalMarkerInstruction is appended to a completion contract (initial prompt and
 // every restatement) so the loop always has a signal to read.
-const GoalMarkerInstruction = "End your final message with exactly one line: \"" +
-	GoalStatusMarker + " achieved\", \"" + GoalStatusMarker + " blocked - <the one decision you need>\", or \"" +
+const GoalMarkerInstruction = "A failed route or a large change is not a reason to stop. Use the relevant planning or design method, record the revised approach and test it. " +
+	"Hold actions that require approval and their dependents. Advance independent work first. Report blocked only when no authorized route remains. " +
+	"Explain the failed attempts, evidence and who can clear the obstacle. Replace the placeholders below.\n" +
+	"End your final message with exactly one line: \"" +
+	GoalStatusMarker + " achieved\", \"" + GoalStatusMarker + " blocked - " + blockerPlaceholder + "\", or \"" +
 	GoalStatusMarker + " continue - <what is next>\"."
 
 // CompletionVerdict classifies the run's own final assistant text against its
@@ -72,6 +78,10 @@ func lastGoalStatus(text string) (value, reason string, ok bool) {
 // splitVerdict splits "achieved - because ..." into ("achieved", "because ...").
 func splitVerdict(rest string) (value, reason string) {
 	rest = strings.TrimLeft(rest, " \t-:\u2014\u2013")
+	// Preserve the hyphen inside the supported in-progress alias.
+	if len(rest) >= len("in-progress") && strings.EqualFold(rest[:len("in-progress")], "in-progress") {
+		rest = "in_progress" + rest[len("in-progress"):]
+	}
 	if cut := strings.IndexAny(rest, " \t-:\u2014\u2013"); cut >= 0 {
 		return strings.TrimSpace(rest[:cut]), strings.TrimSpace(strings.TrimLeft(rest[cut:], " \t-:\u2014\u2013"))
 	}
@@ -145,6 +155,7 @@ const (
 	// GoalConditionMissingMarker is a turn that reported no GOAL-STATUS line:
 	// ask again for the one-line completion status the loop reads.
 	GoalConditionMissingMarker
+	GoalConditionVerify
 )
 
 // goalContinuationTurn is how many continuations run before the restatement
@@ -168,10 +179,12 @@ func ClassifyGoalTurn(turn int) GoalTurnCondition {
 func GoalContinuation(kernel string, condition GoalTurnCondition) string {
 	var base string
 	switch condition {
+	case GoalConditionVerify:
+		base = "No successful tool result was observed this turn. Check the claimed outcome against each completion criterion. Provide reproducible evidence from the relevant checks or existing artifacts. Change only what the checks show is missing."
 	case GoalConditionRepeated:
 		base = "You are still not done and this work is the most important thing in the area right now. " +
 			"Do not shrink the goal and do not stop at a small, safe slice. Re-read your charter, take on the largest real piece you can complete and verify this turn, and make a real, verified change. " +
-			"A turn that changes nothing is under-delivery: either make the change, or name the one blocker that stops you and what you need to clear it."
+			"A turn that changes nothing is under-delivery unless you obtained decisive evidence or verified a live wait. Preserve running jobs and advance independent work. Name any remaining blocker and what clears it."
 	case GoalConditionMissingMarker:
 		base = "Continue the same task, then report your completion status in one line (see below). A turn with no status line leaves the loop blind to whether the goal is met, blocked or still open."
 	default:
@@ -188,4 +201,41 @@ func GoalContinuation(kernel string, condition GoalTurnCondition) string {
 // stable entry point for callers that do not classify the turn.
 func GoalRestatement(kernel string) string {
 	return GoalContinuation(kernel, GoalConditionNormal)
+}
+
+// settledGoalVerdict classifies a settled report without trusting a self-reported success.
+func settledGoalVerdict(text string, activity, repaired bool) (GoalVerdict, string, bool) {
+	verdict, why := CompletionVerdict(text)
+	repair := verdict == GoalAchieved && !activity && !repaired
+	if repair {
+		verdict, why = GoalContinue, "no observed tool success; verify the claim"
+	} else if verdict == GoalAchieved {
+		verdict, why = GoalPending, "independent checks required"
+	}
+	if verdict == GoalBlocked && (why == "" || strings.EqualFold(oneLine(why), blockerPlaceholder)) {
+		verdict, why = GoalUnknown, "missing blocker"
+	}
+
+	return verdict, why, repair
+}
+
+func settledGoalPrompt(kernel string, turns int, verdict GoalVerdict, lowUsage, activity, repair, repeated bool) string {
+	condition := ClassifyGoalTurn(turns)
+	if lowUsage && !activity {
+		condition = GoalConditionRepeated
+	}
+	if verdict == GoalUnknown {
+		condition = GoalConditionMissingMarker
+	}
+	if repair {
+		return GoalContinuation(kernel, GoalConditionVerify)
+	}
+	message := GoalContinuation(kernel, condition)
+	if lowUsage && activity && verdict == GoalContinue && !repeated {
+		message = "This was a short turn with successful tool activity. Identify which acceptance check advanced, then carry the largest remaining task through verification.\n" + message
+	}
+	if !repair && verdict == GoalContinue && repeated {
+		message = "You repeated the same report or next step. Compare the last two attempts against the acceptance checks. If the target moved, show the difference and continue. If a job is still running, verify its handle and advance independent work. Otherwise change approach, address the underlying obstacle and replay the failing case. If that route also failed, leave the manager the failed approaches, evidence and a concrete alternative for reassignment.\n" + message
+	}
+	return message
 }

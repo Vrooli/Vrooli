@@ -157,6 +157,8 @@ func familyRunner(harness string) (domain.RunnerType, bool) {
 		return domain.RunnerTypeCodex, true
 	case transcriptindex.HarnessClaude:
 		return domain.RunnerTypeClaudeCode, true
+	case transcriptindex.HarnessOpenCode:
+		return domain.RunnerTypeOpenCode, true
 	case transcriptindex.HarnessGrok:
 		return domain.RunnerTypeGrok, true
 	}

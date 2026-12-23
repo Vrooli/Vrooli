@@ -26,7 +26,7 @@ type Store struct {
 }
 
 func (s Store) initialize(ctx context.Context) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO mail_settings(singleton,revision,allow_owner_agents_read,allow_owner_agents_draft) VALUES(1,1,?,?) ON CONFLICT(singleton) DO NOTHING`, s.Defaults.AllowOwnerAgentsRead, s.Defaults.AllowOwnerAgentsDraft)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO mail_settings(singleton,revision,allow_owner_agents_read,allow_owner_agents_draft,read_expires_at_unix,draft_expires_at_unix,allow_owner_agents_read_codes,read_codes_expires_at_unix) VALUES(1,1,?,?,?,?,?,?) ON CONFLICT(singleton) DO NOTHING`, s.Defaults.AllowOwnerAgentsRead, s.Defaults.AllowOwnerAgentsDraft, s.Defaults.ReadExpiresAtUnix, s.Defaults.DraftExpiresAtUnix, s.Defaults.AllowOwnerAgentsReadCodes, s.Defaults.ReadCodesExpiresAtUnix)
 	return err
 }
 func (s Store) Read(ctx context.Context) (Policy, error) {
@@ -34,12 +34,12 @@ func (s Store) Read(ctx context.Context) (Policy, error) {
 		return Policy{}, errors.New("Mail settings unavailable")
 	}
 	var p Policy
-	err := s.DB.QueryRowContext(ctx, `SELECT revision,allow_owner_agents_read,allow_owner_agents_draft FROM mail_settings WHERE singleton=1`).Scan(&p.Revision, &p.AllowOwnerAgentsRead, &p.AllowOwnerAgentsDraft)
+	err := s.DB.QueryRowContext(ctx, `SELECT revision,allow_owner_agents_read,allow_owner_agents_draft,read_expires_at_unix,draft_expires_at_unix,allow_owner_agents_read_codes,read_codes_expires_at_unix FROM mail_settings WHERE singleton=1`).Scan(&p.Revision, &p.AllowOwnerAgentsRead, &p.AllowOwnerAgentsDraft, &p.ReadExpiresAtUnix, &p.DraftExpiresAtUnix, &p.AllowOwnerAgentsReadCodes, &p.ReadCodesExpiresAtUnix)
 	if errors.Is(err, sql.ErrNoRows) {
 		if err = s.initialize(ctx); err != nil {
 			return Policy{}, err
 		}
-		err = s.DB.QueryRowContext(ctx, `SELECT revision,allow_owner_agents_read,allow_owner_agents_draft FROM mail_settings WHERE singleton=1`).Scan(&p.Revision, &p.AllowOwnerAgentsRead, &p.AllowOwnerAgentsDraft)
+		err = s.DB.QueryRowContext(ctx, `SELECT revision,allow_owner_agents_read,allow_owner_agents_draft,read_expires_at_unix,draft_expires_at_unix,allow_owner_agents_read_codes,read_codes_expires_at_unix FROM mail_settings WHERE singleton=1`).Scan(&p.Revision, &p.AllowOwnerAgentsRead, &p.AllowOwnerAgentsDraft, &p.ReadExpiresAtUnix, &p.DraftExpiresAtUnix, &p.AllowOwnerAgentsReadCodes, &p.ReadCodesExpiresAtUnix)
 	}
 	return p, err
 }
@@ -47,7 +47,7 @@ func (s Store) Update(ctx context.Context, p Policy, expected int64) (Policy, er
 	if s.DB == nil || expected < 1 {
 		return Policy{}, ErrConflict
 	}
-	result, err := s.DB.ExecContext(ctx, `UPDATE mail_settings SET revision=revision+1,allow_owner_agents_read=?,allow_owner_agents_draft=? WHERE singleton=1 AND revision=?`, p.AllowOwnerAgentsRead, p.AllowOwnerAgentsDraft, expected)
+	result, err := s.DB.ExecContext(ctx, `UPDATE mail_settings SET revision=revision+1,allow_owner_agents_read=?,allow_owner_agents_draft=?,read_expires_at_unix=?,draft_expires_at_unix=?,allow_owner_agents_read_codes=?,read_codes_expires_at_unix=? WHERE singleton=1 AND revision=?`, p.AllowOwnerAgentsRead, p.AllowOwnerAgentsDraft, p.ReadExpiresAtUnix, p.DraftExpiresAtUnix, p.AllowOwnerAgentsReadCodes, p.ReadCodesExpiresAtUnix, expected)
 	if err != nil {
 		return Policy{}, err
 	}

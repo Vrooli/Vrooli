@@ -860,6 +860,7 @@ func (o *Orchestrator) GetOrchestrationSettings(_ context.Context) (*agentconfig
 		return &defaults, nil
 	}
 	settings := o.orchestrationSettings.Get()
+	settings.GoalLoop = settings.GoalLoop.WithUsageDefaults()
 	return &settings, nil
 }
 

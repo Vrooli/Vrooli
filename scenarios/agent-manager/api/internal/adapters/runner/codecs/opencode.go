@@ -23,12 +23,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/url"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -38,6 +36,7 @@ import (
 	"agent-manager/internal/adapters/runner/opencodearchive"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/fallback"
+
 	"github.com/vrooli/cli-core/agenttranscript"
 
 	"github.com/google/uuid"
@@ -209,6 +208,8 @@ func (c *OpenCode) ValidateContinuation(ctx context.Context, req runner.Continue
 // resolution owns concrete coding-agent model selection.
 func (c *OpenCode) Capabilities() runner.Capabilities {
 	return codingAgentCapabilities(runner.Capabilities{
+		// Managed OpenCode runs use the codec pipe in the project working tree.
+		SpawnCapabilities:        []runner.SpawnCapability{{ExecutionMode: "codec_pipe", SandboxModes: []string{"off"}}},
 		SupportsToolEvents:       true,
 		SupportsCostTracking:     true,  // step_finish tokens + cost parsed in handleStepFinish
 		SupportsImageAttachments: true,  // `opencode run -f/--file <FILE>`
@@ -505,6 +506,7 @@ func (c *OpenCode) BuildContinueArgs(state State, req runner.ContinueRequest) []
 
 // opencodeState carries per-run mutable state.
 type opencodeState struct {
+	pendingTools   map[string]pendingOpenCodeTool
 	lastText       *domain.RunEvent
 	engineGoalLoop bool
 	sessionID      string
@@ -788,6 +790,11 @@ func (c *OpenCode) PostClassify(state State, result *runner.ExecuteResult) {
 // with a capital S. OpenCode does not currently surface a state-lost shape
 // distinct from expiry, so all matches are ReasonSessionExpired.
 func openCodeSessionLoss(stderr string) fallback.Reason {
+	// The v2 server reports provider failures as "Failed to drain Session".
+	// An expired API key says nothing about the conversation's lifetime.
+	if fallback.ExpiredProviderKey(stderr) {
+		return ""
+	}
 	lower := strings.ToLower(stderr)
 	if strings.Contains(lower, "session") && (strings.Contains(lower, "not found") ||
 		strings.Contains(lower, "expired") ||
@@ -811,9 +818,6 @@ func (c *OpenCode) UpdateMetrics(event *domain.RunEvent, metrics *runner.Executi
 	case *domain.ToolCallEventData:
 		metrics.ToolCallCount++
 	case *domain.ToolResultEventData:
-		// OpenCode bundles tool call + result in one event with
-		// status="completed"; count the result as a tool call.
-		metrics.ToolCallCount++
 		// A result that reported success is proof the agent's action
 		// actually landed (file read/written/edited). PostClassify reads
 		// this to tell real work from a silent no-op.
@@ -847,6 +851,10 @@ func (c *OpenCode) NewTranscriptParser() runner.TranscriptParser {
 	return &opencodeTranscriptParser{codec: c, state: &opencodeState{}}
 }
 
+// Version 2 verifies the full captured prefix. Native messages can finish
+// in place after a snapshot exposed their partial contents.
+func (p *opencodeTranscriptParser) TranscriptVersion() int { return 2 }
+
 func (p *opencodeTranscriptParser) SetTranscriptModel(model string) {
 	p.state.model = strings.TrimSpace(model)
 	if p.state.model == "" {
@@ -869,8 +877,24 @@ func (p *opencodeTranscriptParser) ParseTranscriptLine(runID uuid.UUID, line str
 	// OpenCode's durable archive is a different record shape from its live
 	// streaming events. Route {info, parts} records through the common dialect
 	// parser so Agent Manager indexing and other consumers share extraction.
-	if messages := agenttranscript.ParseMessages("opencode", []byte(line)); len(messages) > 0 {
-		result := runner.TranscriptParseResult{Timestamp: agenttranscript.ParseTimestamp([]byte(line))}
+	var archive struct {
+		Info *struct {
+			ID        string
+			Role      string
+			SessionID string
+			ModelID   string
+			Model     struct{ ID string }
+			Tokens    *OpenCodeTokens
+			Time      struct{ Created json.RawMessage }
+		}
+	}
+	if json.Unmarshal([]byte(line), &archive) == nil && archive.Info != nil && archive.Info.Role != "" {
+		info := archive.Info
+		if info.SessionID != "" {
+			p.state.sessionID = info.SessionID
+		}
+		result := runner.TranscriptParseResult{Timestamp: agenttranscript.ParseTimestampValue(info.Time.Created), SessionID: info.SessionID}
+		messages := agenttranscript.ParseMessages("opencode", []byte(line))
 		for _, message := range messages {
 			if result.Timestamp.IsZero() && !message.OccurredAt.IsZero() {
 				result.Timestamp = message.OccurredAt
@@ -887,6 +911,19 @@ func (p *opencodeTranscriptParser) ParseTranscriptLine(runID uuid.UUID, line str
 				event.Timestamp = message.OccurredAt
 			}
 			result.Events = append(result.Events, event)
+		}
+		// Count the message total once, including tool-only assistant turns.
+		// Archive amounts do not establish which billing route served the request.
+		if info.Role == "assistant" && info.Tokens != nil {
+			model := info.ModelID
+			if model == "" {
+				model = info.Model.ID
+			}
+			usage := openCodeTokenEvent(runID, info.Tokens, model)
+			counters := usage.Data.(*domain.UsageEventData)
+			counters.SessionID, counters.MessageID = info.SessionID, info.ID
+			usage.Timestamp = result.Timestamp
+			result.Events = append(result.Events, usage)
 		}
 		return result
 	}
@@ -955,12 +992,12 @@ func (c *OpenCode) parseOpenCodeStreamEvent(state *opencodeState, runID uuid.UUI
 
 	case "tool_call", "tool_use", "tool-call":
 		if streamEvent.Part != nil {
-			return parseOpenCodeToolUse(runID, streamEvent.Part, state.workingDir), nil
+			return state.toolEvents(runID, streamEvent.Part, parseOpenCodeToolUse(runID, streamEvent.Part, state.workingDir)), nil
 		}
 
 	case "tool_result", "tool-result":
 		if streamEvent.Part != nil {
-			return parseOpenCodeToolResult(runID, streamEvent.Part, state.workingDir), nil
+			return state.toolEvents(runID, streamEvent.Part, parseOpenCodeToolResult(runID, streamEvent.Part, state.workingDir)), nil
 		}
 
 	case "step_finish":
@@ -1014,15 +1051,63 @@ func (c *OpenCode) parseOpenCodeStreamEvent(state *opencodeState, runID uuid.UUI
 				return []*domain.RunEvent{state.lastText}, nil
 			}
 		case "tool", "tool-call", "tool_call", "tool_use":
-			return parseOpenCodeToolUse(runID, streamEvent.Part, state.workingDir), nil
+			return state.toolEvents(runID, streamEvent.Part, parseOpenCodeToolUse(runID, streamEvent.Part, state.workingDir)), nil
 		case "tool-result", "tool_result":
-			return parseOpenCodeToolResult(runID, streamEvent.Part, state.workingDir), nil
+			return state.toolEvents(runID, streamEvent.Part, parseOpenCodeToolResult(runID, streamEvent.Part, state.workingDir)), nil
 		}
 	}
 
 	return []*domain.RunEvent{domain.NewLogEvent(
 		runID, "debug", fmt.Sprintf("OpenCode event [%s]", streamEvent.Type),
 	)}, nil
+}
+
+type pendingOpenCodeTool struct {
+	name     string
+	scopeErr error
+}
+
+// toolEvents emits one call per invocation. A split result may repeat the
+// input or omit it entirely. A result without a preceding call still consumes
+// a slot, even when the provider omits its input.
+func (s *opencodeState) toolEvents(runID uuid.UUID, part *OpenCodePart, events []*domain.RunEvent) []*domain.RunEvent {
+	id := part.toolCallID()
+	result, done := events[len(events)-1].Data.(*domain.ToolResultEventData)
+	pending, found := s.pendingTools[id]
+	if !done {
+		if id == "" {
+			return events
+		}
+		call := events[0].Data.(*domain.ToolCallEventData)
+		if found && pending.name == call.ToolName {
+			return nil
+		}
+		if s.pendingTools == nil {
+			s.pendingTools = make(map[string]pendingOpenCodeTool)
+		}
+		s.pendingTools[id] = pendingOpenCodeTool{call.ToolName, toolTargetOutsideDir(call.ToolName, call.Input, s.workingDir)}
+		return events
+	}
+	if found && (result.ToolName == "" || pending.name == result.ToolName) {
+		delete(s.pendingTools, id)
+		result.ToolName = pending.name
+		if result.Success && pending.scopeErr != nil {
+			result.Success = false
+			result.Error = pending.scopeErr.Error()
+		}
+		return events[len(events)-1:]
+	}
+	if len(events) == 1 {
+		return []*domain.RunEvent{domain.NewToolCallEvent(runID, result.ToolName, id, nil), events[0]}
+	}
+	return events
+}
+
+func (part *OpenCodePart) toolCallID() string {
+	if part.CallID != "" {
+		return part.CallID
+	}
+	return part.ID
 }
 
 // parseOpenCodeToolUse extracts a tool_call (and possibly a bundled
@@ -1051,22 +1136,47 @@ func parseOpenCodeToolUse(runID uuid.UUID, part *OpenCodePart, workingDir string
 
 	// OpenCode sometimes bundles call + result in one event with
 	// status=="completed".
-	if part.State != nil && part.State.Status == "completed" {
-		events := []*domain.RunEvent{domain.NewToolCallEvent(runID, toolName, "", input)}
+	call := domain.NewToolCallEvent(runID, toolName, part.toolCallID(), input)
+	if part.State != nil && (part.State.Status == "completed" || part.State.Status == "error") {
 		output := runner.StripANSI(part.State.Output)
 		if output == "" {
 			output = runner.StripANSI(part.Output)
 		}
-		var errMsg error
-		if part.IsError {
-			errMsg = fmt.Errorf("%s", output)
-		} else if guardErr := toolTargetOutsideDir(toolName, input, workingDir); guardErr != nil {
-			errMsg = guardErr
-		}
-		events = append(events, domain.NewToolResultEvent(runID, toolName, part.CallID, output, errMsg))
-		return events
+		return []*domain.RunEvent{call, openCodeResult(runID, part, toolName, input, output, workingDir)}
 	}
-	return []*domain.RunEvent{domain.NewToolCallEvent(runID, toolName, "", input)}
+	return []*domain.RunEvent{call}
+}
+
+// A completed tool invocation can still report an unsuccessful process.
+func openCodeResult(runID uuid.UUID, part *OpenCodePart, name string, input map[string]interface{}, output, workingDir string) *domain.RunEvent {
+	var exit *int
+	if part.State != nil && (name == "bash" || name == "shell") {
+		metadata := part.State.Metadata
+		// OpenCode 2 streams an envelope around the native tool metadata.
+		if inner, ok := metadata["metadata"].(map[string]interface{}); ok {
+			metadata = inner
+		}
+		if raw, ok := metadata["exit"].(float64); ok && float64(int(raw)) == raw {
+			code := int(raw)
+			exit = &code
+		}
+	}
+	var failure error
+	switch {
+	case part.IsError || (part.State != nil && part.State.Status == "error"):
+		if output == "" {
+			output = "OpenCode tool failed"
+		}
+		failure = fmt.Errorf("%s", output)
+		output = ""
+	case exit != nil && *exit != 0:
+		failure = fmt.Errorf("%s exited with code %d", name, *exit)
+	default:
+		failure = toolTargetOutsideDir(name, input, workingDir)
+	}
+	event := domain.NewToolResultEvent(runID, name, part.toolCallID(), output, failure)
+	event.Data.(*domain.ToolResultEventData).ExitCode = exit
+	return event
 }
 
 // toolTargetOutsideDir reports an error when a mutating tool's target path
@@ -1139,22 +1249,13 @@ func parseOpenCodeToolResult(runID uuid.UUID, part *OpenCodePart, workingDir str
 		output = runner.StripANSI(part.State.Output)
 	}
 
-	events := []*domain.RunEvent{}
+	var events []*domain.RunEvent
+	var input map[string]interface{}
 	if part.State != nil && part.State.Input != nil {
-		events = append(events, domain.NewToolCallEvent(runID, toolName, "", part.State.Input))
+		input = part.State.Input
+		events = append(events, domain.NewToolCallEvent(runID, toolName, part.toolCallID(), input))
 	}
-	if part.IsError {
-		events = append(events, domain.NewToolResultEvent(runID, toolName, part.CallID, "", fmt.Errorf("%s", output)))
-		return events
-	}
-	if part.State != nil {
-		if guardErr := toolTargetOutsideDir(toolName, part.State.Input, workingDir); guardErr != nil {
-			events = append(events, domain.NewToolResultEvent(runID, toolName, part.CallID, "", guardErr))
-			return events
-		}
-	}
-	events = append(events, domain.NewToolResultEvent(runID, toolName, part.CallID, output, nil))
-	return events
+	return append(events, openCodeResult(runID, part, toolName, input, output, workingDir))
 }
 
 // handleStepFinish builds the cost + assistant-message events from a
@@ -1187,16 +1288,22 @@ func (c *OpenCode) handleStepFinish(state *opencodeState, runID uuid.UUID, part 
 }
 
 func buildOpenCodeCostEvent(runID uuid.UUID, part *OpenCodePart, model string, billing domain.BillingSnapshot) []*domain.RunEvent {
+	usage := openCodeTokenEvent(runID, part.Tokens, model)
+	charge := nativeChargeEvent(runID, domain.RunnerTypeOpenCode, model, billing, part.Cost)
+	return []*domain.RunEvent{usage, charge}
+}
+
+func openCodeTokenEvent(runID uuid.UUID, tokens *OpenCodeTokens, model string) *domain.RunEvent {
 	var inputTokens, outputTokens, cacheRead, cacheWrite int
-	if part.Tokens != nil {
-		inputTokens = part.Tokens.Input
-		outputTokens = part.Tokens.Output
-		if part.Tokens.Cache != nil {
-			cacheRead = part.Tokens.Cache.Read
-			cacheWrite = part.Tokens.Cache.Write
+	if tokens != nil {
+		inputTokens = tokens.Input
+		outputTokens = tokens.Output
+		if tokens.Cache != nil {
+			cacheRead = tokens.Cache.Read
+			cacheWrite = tokens.Cache.Write
 		}
 	}
-	usage := &domain.RunEvent{
+	return &domain.RunEvent{
 		ID:        uuid.New(),
 		RunID:     runID,
 		EventType: domain.EventTypeMetric,
@@ -1211,8 +1318,6 @@ func buildOpenCodeCostEvent(runID uuid.UUID, part *OpenCodePart, model string, b
 			Model:               model,
 		},
 	}
-	charge := nativeChargeEvent(runID, domain.RunnerTypeOpenCode, model, billing, part.Cost)
-	return []*domain.RunEvent{usage, charge}
 }
 
 // extractOpenCodeAssistantMessage tries Text → Output → Snapshot (when
@@ -1288,118 +1393,3 @@ func isLikelyHash(value string) bool {
 	}
 	return true
 }
-
-// =============================================================================
-// Log-file fallback for missing error messages
-// =============================================================================
-
-// resolveOpenCodeLogError tails the most recent OpenCode log file and
-// extracts the most recent "message":"..." line. Used by PostClassify
-// when the wrapper exits with just an exit-status string.
-func resolveOpenCodeLogError() string {
-	return resolveOpenCodeLogErrorInDir(openCodeLogDir())
-}
-
-func resolveOpenCodeLogErrorInDir(logDir string) string {
-	if logDir == "" {
-		return ""
-	}
-	latest, err := newestFile(logDir, "*.log")
-	if err != nil || latest == "" {
-		return ""
-	}
-	tail, err := tailFile(latest, 64*1024)
-	if err != nil || tail == "" {
-		return ""
-	}
-	return extractErrorMessage(tail)
-}
-
-// openCodeLogDir resolves the directory raw opencode writes its log files
-// to. opencode honours XDG_DATA_HOME and otherwise defaults to
-// ~/.local/share/opencode/log. Managed launches resolve the request overrides
-// through openCodeLogDirForEnv and retain the result on their private state.
-func openCodeLogDir() string {
-	return openCodeLogDirForEnv(nil)
-}
-
-func openCodeLogDirForEnv(env map[string]string) string {
-	root := opencodearchive.DataDirectoryForEnv(env)
-	if root == "" {
-		return ""
-	}
-	return filepath.Join(root, "log")
-}
-
-func newestFile(dir, pattern string) (string, error) {
-	matches, err := filepath.Glob(filepath.Join(dir, pattern))
-	if err != nil || len(matches) == 0 {
-		return "", err
-	}
-	sort.Slice(matches, func(i, j int) bool {
-		infoI, errI := os.Stat(matches[i])
-		infoJ, errJ := os.Stat(matches[j])
-		if errI != nil || errJ != nil {
-			return matches[i] > matches[j]
-		}
-		return infoI.ModTime().After(infoJ.ModTime())
-	})
-	return matches[0], nil
-}
-
-func tailFile(path string, maxBytes int64) (string, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-
-	stat, err := file.Stat()
-	if err != nil {
-		return "", err
-	}
-	size := stat.Size()
-	if size <= 0 {
-		return "", nil
-	}
-	offset := size - maxBytes
-	if offset < 0 {
-		offset = 0
-	}
-	buf := make([]byte, size-offset)
-	if _, err := file.ReadAt(buf, offset); err != nil && !errors.Is(err, io.EOF) {
-		return "", err
-	}
-	return string(buf), nil
-}
-
-func extractErrorMessage(logs string) string {
-	const messageKey = `"message":"`
-	idx := strings.LastIndex(logs, messageKey)
-	if idx == -1 {
-		return ""
-	}
-	start := idx + len(messageKey)
-	end := start
-	for end < len(logs) {
-		if logs[end] == '"' && logs[end-1] != '\\' {
-			break
-		}
-		end++
-	}
-	if end <= start || end >= len(logs) {
-		return ""
-	}
-	raw := `"` + logs[start:end] + `"`
-	var decoded string
-	if err := json.Unmarshal([]byte(raw), &decoded); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(decoded)
-}
-
-// Compile-time interface checks.
-var (
-	_ Codec = (*OpenCode)(nil)
-	_ State = (*opencodeState)(nil)
-)

@@ -38,7 +38,7 @@ type Handler struct {
 func (h *Handler) WithSettings(service settings.Service) *Handler { h.settings = service; return h }
 
 func settingsResponse(p settings.Policy) *accountsv1.AccessSettings {
-	return &accountsv1.AccessSettings{Revision: p.Revision, AllowOwnerAgentsRead: p.AllowOwnerAgentsRead, AllowOwnerAgentsDraft: p.AllowOwnerAgentsDraft}
+	return &accountsv1.AccessSettings{Revision: p.Revision, AllowOwnerAgentsRead: p.AllowOwnerAgentsRead, AllowOwnerAgentsDraft: p.AllowOwnerAgentsDraft, AllowOwnerAgentsReadCodes: p.AllowOwnerAgentsReadCodes, ReadExpiresAtUnix: p.ReadExpiresAtUnix, DraftExpiresAtUnix: p.DraftExpiresAtUnix, ReadCodesExpiresAtUnix: p.ReadCodesExpiresAtUnix}
 }
 func (h *Handler) GetAccessSettings(ctx context.Context, _ *connect.Request[accountsv1.GetAccessSettingsRequest]) (*connect.Response[accountsv1.AccessSettings], error) {
 	p, err := h.settings.Get(ctx)
@@ -54,7 +54,20 @@ func (h *Handler) UpdateAccessSettings(ctx context.Context, req *connect.Request
 	if req == nil || req.Msg == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("settings required"))
 	}
-	p, err := h.settings.Update(ctx, settings.Policy{AllowOwnerAgentsRead: req.Msg.GetAllowOwnerAgentsRead(), AllowOwnerAgentsDraft: req.Msg.GetAllowOwnerAgentsDraft()}, req.Msg.GetExpectedRevision())
+	desired := settings.Policy{AllowOwnerAgentsRead: req.Msg.GetAllowOwnerAgentsRead(), AllowOwnerAgentsDraft: req.Msg.GetAllowOwnerAgentsDraft(), AllowOwnerAgentsReadCodes: req.Msg.GetAllowOwnerAgentsReadCodes()}
+	setReadDeadline := req.Msg.ReadExpiresAtUnix != nil
+	setDraftDeadline := req.Msg.DraftExpiresAtUnix != nil
+	setReadCodesDeadline := req.Msg.ReadCodesExpiresAtUnix != nil
+	if setReadDeadline {
+		desired.ReadExpiresAtUnix = *req.Msg.ReadExpiresAtUnix
+	}
+	if setDraftDeadline {
+		desired.DraftExpiresAtUnix = *req.Msg.DraftExpiresAtUnix
+	}
+	if setReadCodesDeadline {
+		desired.ReadCodesExpiresAtUnix = *req.Msg.ReadCodesExpiresAtUnix
+	}
+	p, err := h.settings.Patch(ctx, desired, req.Msg.GetExpectedRevision(), setReadDeadline, setDraftDeadline, setReadCodesDeadline)
 	if err != nil {
 		if errors.Is(err, settings.ErrDenied) {
 			return nil, connect.NewError(connect.CodePermissionDenied, err)

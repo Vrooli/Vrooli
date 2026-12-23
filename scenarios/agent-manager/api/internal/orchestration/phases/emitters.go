@@ -15,9 +15,11 @@ package phases
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
+	"agent-manager/internal/adapters/event"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/eventlog"
 
@@ -98,21 +100,29 @@ func EmitStatusTransition(ctx context.Context, deps Deps, runID uuid.UUID, oldSt
 // publishEvent routes a constructed event through the Gate (if wired) or
 // falls back to the event store. It never panics on a nil-shaped Deps so
 // phase functions can be invoked from tests with partial wiring.
-func publishEvent(ctx context.Context, deps Deps, runID uuid.UUID, evt *domain.RunEvent) {
+func publishEvent(ctx context.Context, deps Deps, runID uuid.UUID, events ...*domain.RunEvent) error {
 	if deps.Gate != nil {
-		_ = deps.Gate.Emit(evt)
-		return
-	}
-	if deps.Events != nil {
-		if err := deps.Events.Append(ctx, runID, evt); err != nil {
-			return
+		for _, evt := range events {
+			if err := deps.Gate.Emit(evt); err != nil {
+				return err
+			}
 		}
-	} else {
-		return
+		return nil
+	}
+	if deps.Events == nil {
+		return errors.New("event store unavailable")
+	}
+	if err := deps.Events.Append(ctx, runID, events...); err != nil {
+		return err
 	}
 	if deps.Broadcaster != nil {
-		deps.Broadcaster.BroadcastEvent(ctx, evt)
+		for _, evt := range events {
+			if !evt.PersistenceReplay {
+				deps.Broadcaster.BroadcastEvent(ctx, evt)
+			}
+		}
 	}
+	return nil
 }
 
 // =============================================================================
@@ -122,20 +132,19 @@ func publishEvent(ctx context.Context, deps Deps, runID uuid.UUID, evt *domain.R
 // One helper per event category. Each builds the typed *domain.RunEvent
 // via the eventlog package and routes it through publishEvent so it
 // shares the persist-before-broadcast path with every other event the
-// run emits. Helpers are fire-and-forget: build/marshal failures (which
-// indicate programmer errors — an unregistered payload type) are logged
-// via slog and dropped, mirroring publishEvent's contract.
+// run emits. Most callers use best-effort reporting. Goal continuations
+// require the decision to persist before starting another turn.
 
 // emitTyped is the internal funnel for every typed helper below. Phases
 // never call BuildEvent directly so the construction → publishEvent flow
 // stays in one place.
-func emitTyped(ctx context.Context, deps Deps, runID uuid.UUID, payload eventlog.Payload) {
+func emitTyped(ctx context.Context, deps Deps, runID uuid.UUID, payload eventlog.Payload) error {
 	evt, err := eventlog.BuildEvent(runID, payload)
 	if err != nil {
 		slog.Error("phases: build typed event", "run_id", runID, "error", err)
-		return
+		return err
 	}
-	publishEvent(ctx, deps, runID, evt)
+	return publishEvent(ctx, deps, runID, evt)
 }
 
 // EmitRunnerFallbackAttempted records a single step of the runner
@@ -185,8 +194,26 @@ func EmitCheckpointFailure(ctx context.Context, deps Deps, runID uuid.UUID, p ev
 }
 
 // EmitGoalLoopVerdict records one engine goal-loop decision at a turn boundary.
-func EmitGoalLoopVerdict(ctx context.Context, deps Deps, runID uuid.UUID, p eventlog.GoalLoopVerdictPayload) {
-	emitTyped(ctx, deps, runID, p)
+func EmitGoalLoopVerdict(ctx context.Context, deps Deps, runID uuid.UUID, p eventlog.GoalLoopVerdictPayload) error {
+	verdict, err := eventlog.BuildEvent(runID, p)
+	if err != nil {
+		return err
+	}
+	// The goal driver writes both observations in one SQLite transaction.
+	// Desk must not retain an earlier repetition flag after a terminal verdict.
+	var repeated float64
+	if p.RepeatedStep && !p.Terminal {
+		repeated = 1
+	}
+	metric := domain.NewMetricEvent(runID, "goal.loop.repeated_step", repeated, "boolean")
+	if p.SettledLifecycle > 0 {
+		// A continuation can be followed by a terminal dispatch refusal for
+		// the same invocation. Replaying either fact preserves its identity.
+		key := fmt.Sprintf("goal-loop/%d/%t", p.SettledLifecycle, p.Terminal)
+		verdict.ID = uuid.NewSHA1(runID, []byte(key+"/verdict"))
+		metric.ID = uuid.NewSHA1(runID, []byte(key+"/repeated"))
+	}
+	return publishEvent(ctx, deps, runID, verdict, metric)
 }
 
 // errorCode extracts a stable string error code from err if any error in
@@ -205,6 +232,32 @@ func errorCode(err error) string {
 		}
 	}
 	return ""
+}
+
+// ActiveResearchSession checks the latest activation before recovery or
+// single-turn closeout. An old activation cannot supersede a later stop.
+func ActiveResearchSession(ctx context.Context, store event.Store, run *domain.Run) bool {
+	if store == nil || run.SessionID == "" || !managedResearchSession(run.ResolvedConfig) {
+		return false
+	}
+	events, err := store.Get(ctx, run.ID, event.GetOptions{AfterSequence: -1, EventTypes: []domain.RunEventType{domain.EventTypeGoalStatusChanged}})
+	if err != nil || len(events) == 0 {
+		return false
+	}
+	active, ok := events[len(events)-1].Data.(*domain.GoalStatusChangedEventData)
+	if !ok || active == nil || active.Status != "active" || active.Objective != run.ResolvedConfig.Until ||
+		active.LastReason != "engine session "+run.SessionID {
+		return false
+	}
+	if active.SingleTurnLifecycle != nil {
+		return run.EngineGoalLifecycle == nil && *active.SingleTurnLifecycle+1 == run.LifecycleVersion
+	}
+	return run.EngineGoalLifecycle != nil
+}
+
+func managedResearchSession(config *domain.RunConfig) bool {
+	return config != nil && config.RunnerType == domain.RunnerTypeOpenCode && config.Until != "" &&
+		config.Admission != nil && config.Admission.CreateCaller != nil && config.Admission.CreateCaller.Kind == "research-desk-commission"
 }
 
 // EmitEngineGoalStop ends engine ownership without claiming acceptance of the research.

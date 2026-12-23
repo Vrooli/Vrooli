@@ -16,6 +16,8 @@ import (
 	"agent-manager/internal/orchestration"
 	"agent-manager/internal/rolepolicy"
 	"agent-manager/internal/workflowcatalog"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 var scenarioNamePattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
@@ -418,7 +420,7 @@ func directSpawnBypasses(root string) []string {
 	var matches []string
 	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
-			if entry != nil && entry.IsDir() && (entry.Name() == ".git" || entry.Name() == "node_modules" || entry.Name() == "vendor") {
+			if entry != nil && entry.IsDir() && (entry.Name() == ".git" || entry.Name() == "node_modules" || entry.Name() == "vendor" || repocontract.IsScenarioBuildDir(root, path)) {
 				return filepath.SkipDir
 			}
 			return nil

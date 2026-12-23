@@ -44,7 +44,11 @@ func (s Service) broadRead(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return p.AllowOwnerAgentsRead, nil
+	now := time.Now()
+	if s.Now != nil {
+		now = s.Now()
+	}
+	return p.ReadAllowed(now), nil
 }
 
 type Wait struct {

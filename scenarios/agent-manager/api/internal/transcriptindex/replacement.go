@@ -130,16 +130,16 @@ func (ix *Indexer) stageReplacement(ctx context.Context, t *tick, previous *File
 	}
 	file.Offset, file.Turns, file.UsageReports = result.cursor, result.turns, int64(len(result.usage))
 	file.PendingFacts, file.HeadHash = state.facts.encode(), agenttranscript.SHA256BytesPrefix(data, headHashBytes)
-	if file.RootKind == RootGeminiCLI || file.RootKind == RootCursor {
+	if file.RootKind == RootGeminiCLI || file.RootKind == RootCursor || file.RootKind == RootOpenCodeArchive {
 		file.HeadHash = agenttranscript.SHA256Bytes(data)
 	}
 	file.ParserVersion = ix.parserVersion(t, file.Harness)
 	file.Status, file.Error = StatusPending, ReplacementEffectsPending
-	file.Active = t.now.Sub(file.Mtime()) < ix.cfg.ActiveWindow
 	if !result.ended.IsZero() {
 		observed := result.ended
 		file.LastObservedEventAt = &observed
 	}
+	file.Active = file.Offset < file.Size || t.now.Sub(file.activityTime()) < ix.cfg.ActiveWindow
 	now := ix.cfg.Now()
 	file.IndexedAt = &now
 	update := RunUpdate{SessionID: result.sessionID, Label: result.label, StartedAt: result.started, EndedAt: result.ended, Active: file.Active, Recorded: len(staged.events)}
@@ -338,7 +338,7 @@ func snapshotTranscript(candidate Candidate) (*transcriptSnapshot, error) {
 	if err != nil {
 		return nil, fmt.Errorf("stat replacement: %w", err)
 	}
-	if !before.Mode().IsRegular() || fileKey(path, before) != candidate.Key {
+	if !before.Mode().IsRegular() || sourceKey(candidate.Root, path, before) != candidate.Key {
 		return nil, errors.New("replacement source changed before snapshot: the path names another file")
 	}
 	snapshot := &transcriptSnapshot{mtime: before.ModTime().UnixNano()}
@@ -539,6 +539,18 @@ func sourceRewritten(path string, row *FileRow, size int64) (bool, error) {
 			return false, fmt.Errorf("read Cursor composer snapshot: %w", err)
 		}
 		return agenttranscript.SHA256Bytes(data) != row.HeadHash, nil
+	}
+	// A v1 checkpoint proves only the head. Growth can be an edit to the
+	// last message followed by new records, so never seek a v1 cursor into it.
+	if row.RootKind == RootOpenCodeArchive && row.ParserVersion < 2 && size > row.Offset {
+		return true, nil
+	}
+	if row.RootKind == RootOpenCodeArchive && row.ParserVersion >= 2 {
+		prefix, err := agenttranscript.SHA256FilePrefixExact(path, row.Offset)
+		if err != nil {
+			return false, fmt.Errorf("verify OpenCode checkpoint: %w", err)
+		}
+		return prefix != row.HeadHash, nil
 	}
 	head, err := HeadHash(path, row.Offset)
 	if err != nil {

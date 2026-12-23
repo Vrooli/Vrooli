@@ -180,3 +180,15 @@ func TestResolverBoundsSource(t *testing.T) {
 		t.Fatalf("oversize = %+v", got)
 	}
 }
+
+func TestArrayCardinalityDiagnostic(t *testing.T) {
+	spec := &domain.ResultSpec{Kind: domain.ResultSpecKindJSONSchema, Schema: []byte(`{"type":"object","properties":{"artifacts":{"type":"array","maxItems":1}}}`)}
+	got := (Resolver{}).Resolve(t.Context(), spec, selected(`{"artifacts":["private","private"]}`))
+	if got.Status != domain.StructuredResultInvalid || len(got.Diagnostics) != 1 {
+		t.Fatalf("result: %+v", got)
+	}
+	d := got.Diagnostics[0]
+	if d.Path != "/artifacts" || d.Code != "schema_mismatch" || !strings.Contains(d.Message, "1") || !strings.Contains(d.Message, "2") || strings.Contains(d.Message, "private") {
+		t.Fatalf("cardinality: %+v", d)
+	}
+}

@@ -185,9 +185,12 @@ func AwaitHandleToProto(h *domain.AwaitHandle) *pb.AwaitHandle {
 		return nil
 	}
 	out := &pb.AwaitHandle{
-		Producer:     validUTF8(h.Producer),
-		Key:          validUTF8(h.Key),
-		RegisteredAt: TimestampToProto(h.RegisteredAt),
+		WatcherActive:   h.WatcherActive,
+		DeliveryPending: h.PendingDelivery != nil,
+		WaitTimedOut:    h.PendingDelivery != nil && h.PendingDelivery.TimedOut,
+		Producer:        validUTF8(h.Producer),
+		Key:             validUTF8(h.Key),
+		RegisteredAt:    TimestampToProto(h.RegisteredAt),
 	}
 	if h.Deadline != nil {
 		out.Deadline = TimestampToProto(*h.Deadline)

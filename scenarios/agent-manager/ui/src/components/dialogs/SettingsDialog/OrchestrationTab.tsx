@@ -85,6 +85,10 @@ export const OrchestrationTab = React.forwardRef<OrchestrationTabHandle, Orchest
     const validate = useCallback((d: OrchestrationSettings): string[] => {
       const errors: string[] = [];
       const { healthDetection, processTermination } = d;
+      const percent = d.goalLoop?.compactPercent;
+      if (percent !== undefined && (!Number.isInteger(percent) || percent < 1 || percent > 100)) {
+        errors.push("Enter a whole percentage from 1 to 100 for managed goal compaction.");
+      }
 
       if (healthDetection.heartbeatIntervalSeconds >= healthDetection.staleThresholdSeconds) {
         errors.push(
@@ -149,8 +153,8 @@ export const OrchestrationTab = React.forwardRef<OrchestrationTabHandle, Orchest
     const updateDraft = useCallback(
       <G extends keyof OrchestrationSettings>(
         group: G,
-        field: keyof OrchestrationSettings[G],
-        value: OrchestrationSettings[G][keyof OrchestrationSettings[G]],
+        field: keyof NonNullable<OrchestrationSettings[G]>,
+        value: NonNullable<OrchestrationSettings[G]>[keyof NonNullable<OrchestrationSettings[G]>],
       ) => {
         setDraft((prev) => {
           if (!prev) return prev;
@@ -313,6 +317,30 @@ export const OrchestrationTab = React.forwardRef<OrchestrationTabHandle, Orchest
                   agents fall back to native sub-agents. 0 disables Agent Manager child runs.
                 </p>
               </div>
+              {draft.goalLoop?.compactPercent !== undefined && (
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="compactPercent">Managed goal compaction</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="compactPercent"
+                      type="number"
+                      min={1}
+                      max={100}
+                      step={1}
+                      value={draft.goalLoop.compactPercent || ""}
+                      onChange={(e) => updateDraft("goalLoop", "compactPercent", Number(e.target.value))}
+                      aria-describedby="compactPercentHint"
+                      className="h-8 max-w-24"
+                    />
+                    <span className="text-xs text-muted-foreground">% of the context window</span>
+                  </div>
+                  <p id="compactPercentHint" className="text-xs text-muted-foreground">
+                    Before a follow-up, supported sessions summarize at or above this threshold.
+                    The latest request includes cached tokens. A lower threshold shortens history
+                    sooner and may spend more tokens on summaries.
+                  </p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

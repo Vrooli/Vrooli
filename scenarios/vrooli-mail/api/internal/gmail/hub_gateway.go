@@ -17,7 +17,7 @@ import (
 const hubReadSubject = "vrooli-mail-gmail-reader"
 const hubReadAudience = "scenario-authenticator:integration-hub"
 const hubReadScope = "integration-hub:mail.read"
-const hubReadPath = "/internal/mail/read"
+const hubReadPath = "/api/v1/internal/mail/read"
 
 type BindingDB interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)

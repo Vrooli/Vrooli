@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"github.com/creack/pty/v2"
+	"github.com/vrooli/api-core/bridgemedia"
 	presencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence"
 	sessionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/session"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/shared"
@@ -31,20 +33,24 @@ import (
 )
 
 type nodeSession struct {
-	id         string
-	leaseID    string
-	leaseEpoch uint64
-	desktop    bool
-	adapter    DesktopAdapter
-	binding    *sessionv1.Binding
-	outputSeq  uint64
-	maxFrame   uint32
-	cmd        *exec.Cmd
-	stdin      io.WriteCloser
-	reader     io.Reader
-	terminal   *os.File
-	cancel     context.CancelFunc
-	mu         sync.Mutex
+	id           string
+	leaseID      string
+	leaseEpoch   uint64
+	desktop      bool
+	media        bool
+	mediaStarted bool
+	adapter      DesktopAdapter
+	binding      *sessionv1.Binding
+	outputSeq    uint64
+	maxFrame     uint32
+	cmd          *exec.Cmd
+	stdin        io.WriteCloser
+	reader       io.Reader
+	mediaStream  io.ReadCloser
+	terminal     *os.File
+	ctx          context.Context
+	cancel       context.CancelFunc
+	mu           sync.Mutex
 }
 
 const sessionReportRetryWindow = 2 * time.Minute
@@ -97,6 +103,35 @@ func (c *Client) openNodeSession(id string, open *sessionv1.Open) {
 			return
 		}
 		s := &nodeSession{id: id, leaseID: binding.GetLeaseId(), leaseEpoch: binding.GetLeaseEpoch(), desktop: true, adapter: adapter, binding: binding, maxFrame: boundedSessionFrame(open.GetMaxFrameBytes())}
+		c.mu.Lock()
+		if c.sessions == nil {
+			c.sessions = make(map[string]*nodeSession)
+		}
+		c.sessions[id] = s
+		c.mu.Unlock()
+		return
+	}
+	if binding := open.GetBinding(); binding != nil && binding.GetTransport() == "device-media" {
+		// Device media is a typed byte stream. It starts only after the
+		// authenticated control plane sends its open command, never from a
+		// shell or caller-supplied command line at Bridge open time.
+		c.mu.Lock()
+		_, alreadyOpen := c.sessions[id]
+		adapter := c.deviceMediaAdapter
+		c.mu.Unlock()
+		if alreadyOpen {
+			return
+		}
+		if adapter == nil {
+			_ = c.reportSessionFrame(id, &sessionv1.Frame{Payload: &sessionv1.Frame_Close{Close: &sessionv1.Close{Code: "device_media_unavailable", Reason: "node agent has no device media adapter"}}})
+			return
+		}
+		ctx, cancel := context.WithCancel(c.baseCtxOrBackground())
+		s := &nodeSession{
+			id: id, leaseID: binding.GetLeaseId(), leaseEpoch: binding.GetLeaseEpoch(),
+			media: true, binding: binding, maxFrame: boundedSessionFrame(open.GetMaxFrameBytes()),
+			ctx: ctx, cancel: cancel,
+		}
 		c.mu.Lock()
 		if c.sessions == nil {
 			c.sessions = make(map[string]*nodeSession)
@@ -282,9 +317,94 @@ func (c *Client) writeNodeSession(id string, data *sessionv1.Data) {
 		c.executeDesktopCommand(s, data)
 		return
 	}
+	if s.media {
+		c.startNodeDeviceMedia(id, s, data)
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, _ = s.stdin.Write(data.GetData())
+}
+
+func (c *Client) startNodeDeviceMedia(id string, s *nodeSession, data *sessionv1.Data) {
+	s.mu.Lock()
+	if s.mediaStarted {
+		s.mu.Unlock()
+		return
+	}
+	s.mediaStarted = true
+	ctx := s.ctx
+	s.mu.Unlock()
+
+	var open bridgemedia.Open
+	invalid := json.Unmarshal(data.GetData(), &open) != nil ||
+		strings.TrimSpace(open.DeviceID) == "" || strings.TrimSpace(open.Actor) == "" ||
+		strings.TrimSpace(open.LeaseToken) == "" || (strings.TrimSpace(open.Mode) != "frames" && strings.TrimSpace(open.Mode) != "h264")
+	if invalid {
+		c.failNodeDeviceMedia(id, "device_media_invalid", "device media open command is invalid")
+		return
+	}
+	adapter := c.deviceMediaAdapter
+	if adapter == nil {
+		c.failNodeDeviceMedia(id, "device_media_unavailable", "node agent has no device media adapter")
+		return
+	}
+	stream, err := adapter.Open(ctx, &open)
+	if err != nil {
+		c.failNodeDeviceMedia(id, "device_media_unavailable", boundedDesktopError(err))
+		return
+	}
+	s.mu.Lock()
+	if s.ctx != nil && s.ctx.Err() != nil {
+		s.mu.Unlock()
+		_ = stream.Close()
+		return
+	}
+	s.mediaStream = stream
+	s.reader = stream
+	s.mu.Unlock()
+	go c.streamNodeMediaOutput(id, s, stream)
+}
+
+func (c *Client) failNodeDeviceMedia(id, code, reason string) {
+	reason = boundedDesktopError(errors.New(reason))
+	_ = c.reportSessionFrame(id, &sessionv1.Frame{Payload: &sessionv1.Frame_Close{Close: &sessionv1.Close{Code: code, Reason: reason}}})
+	c.closeNodeSession(id, reason)
+}
+
+func (c *Client) streamNodeMediaOutput(id string, s *nodeSession, stream io.Reader) {
+	defer c.closeNodeSession(id, "device media stream ended")
+	chunk := int(s.maxFrame)
+	if chunk <= 0 || chunk > 32*1024 {
+		chunk = 32 * 1024
+	}
+	buf := make([]byte, chunk)
+	digest := sha256.New()
+	var sequence uint64
+	for {
+		n, readErr := stream.Read(buf)
+		if n > 0 {
+			data := append([]byte(nil), buf[:n]...)
+			_, _ = digest.Write(data)
+			frame := &sessionv1.Frame{Payload: &sessionv1.Frame_Data{Data: &sessionv1.Data{Sequence: sequence, Data: data}}}
+			if err := c.reportSessionFrame(id, frame); err != nil {
+				return
+			}
+			sequence++
+		}
+		if readErr != nil {
+			break
+		}
+	}
+	evidenceID := "device-media:" + id
+	if len(evidenceID) > 255 {
+		evidenceID = evidenceID[:255]
+	}
+	_ = c.reportSessionFrame(id, &sessionv1.Frame{Payload: &sessionv1.Frame_Evidence{Evidence: &sessionv1.Evidence{
+		EvidenceId: evidenceID, Kind: "device-media-stream",
+		Digest: hex.EncodeToString(digest.Sum(nil)), RemoteCommandId: remoteCommandID(s.binding, "stream"),
+	}}})
+	_ = c.reportSessionFrame(id, &sessionv1.Frame{Payload: &sessionv1.Frame_Close{Close: &sessionv1.Close{Code: "process_exit", Reason: "device media stream ended"}}})
 }
 
 func boundedSessionFrame(value uint32) uint32 {
@@ -377,6 +497,18 @@ func (c *Client) closeNodeSession(id, _ string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		_ = s.adapter.Stop(ctx, s.binding)
 		cancel()
+		return
+	}
+	if s.media {
+		s.mu.Lock()
+		stream := s.mediaStream
+		s.mu.Unlock()
+		if stream != nil {
+			_ = stream.Close()
+		}
+		if s.cancel != nil {
+			s.cancel()
+		}
 		return
 	}
 	s.cancel()

@@ -148,6 +148,7 @@ func TestTextClassifier_DispatchTable(t *testing.T) {
 		{"quota exhausted", "quota exceeded for org", fallback.ReasonQuotaExhausted},
 		{"deprecated model", "model gpt-5-codex is deprecated", fallback.ReasonModelDeprecated},
 		{"no longer available", "model x is no longer available", fallback.ReasonModelDeprecated},
+		{"OpenCode unavailable", "SessionRunnerModel.ModelUnavailableError: Model unavailable: fixture/missing", fallback.ReasonModelUnavailable},
 		{"unknown model", "error: unknown model 'gpt-5-codex'", fallback.ReasonModelUnknown},
 		{"model not found", "the model gpt-5-codex was not found", fallback.ReasonModelUnknown},
 		{"invalid model", "invalid model identifier", fallback.ReasonModelUnknown},

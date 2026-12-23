@@ -30,7 +30,7 @@ function StripLine({ forecast, recommendations, siblings }: { forecast: UsageWin
         <span className="min-w-0 truncate font-semibold">{windowTitle(forecast, siblings)}</span>
         {showBar ? (
           <>
-            <Progress className="min-w-0 flex-1"  size="sm" showValue={false} value={forecast.usedPercent} tone={progressTone(forecast.status)} label={`${used} percent used`} />
+            <Progress className="flex-1" style={{ minInlineSize: 0 }} size="sm" showValue={false} value={forecast.usedPercent} tone={progressTone(forecast.status)} label={`${used} percent used`} />
             <span className="shrink-0 font-semibold tabular-nums">{used}%</span>
           </>
         ) : null}

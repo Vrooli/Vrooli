@@ -165,13 +165,13 @@
     "code.research": {
       "managedBrowser": true,
       "selectedTabBrowser": true,
-      "description": "Research and investigation that writes no code. Ordered OpenCode Go subscription first, then Codex, then Claude Code, so a research commission runs on the cheapest available subscription and falls through when one is out.",
+      "description": "Research and investigation. OpenCode tries its subscription and configured fallback models before another harness.",
       "intent": "research",
-      "orderingReason": "Operator-chosen fallback chain (2026-12-18): OpenCode Go, then Codex, then Claude Code. A harness without a native goal (OpenCode) is driven by the engine goal loop (the non-interactive substitute for a provider /goal; see .vrooli/work/engine-goal-loop/README.md) and may additionally use the review-timer park/wake loop for async waits.",
+      "orderingReason": "The OpenCode research role owns provider order. Prefer Go, then configured OpenRouter and local models. Codex and Claude Code remain alternate harnesses.",
       "candidates": [
         {
           "runner": "opencode",
-          "resourceRole": "code.flatrate"
+          "resourceRole": "code.research"
         },
         {
           "runner": "codex",

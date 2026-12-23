@@ -1,3 +1,4 @@
+import { setDesktopViewport } from "../test-utils/viewport";
 import assert from "node:assert/strict";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -44,9 +45,13 @@ test("WorkflowsPage selects the executionId requested by a deep link", async () 
   renderWithProviders(createElement(WorkflowsPage));
 
   await waitFor(() => assert.equal(workflows.getTrace.mock.calls[0]?.[0], "workflow-12345678"));
+  fireEvent.click(screen.getByRole("button", { name: "All executions" }));
+  assert.equal(screen.queryByText("Attempts and identity"), null);
+  assert.equal(screen.getAllByRole("button", { name: /agent-manager\/investigate/ }).length, 2);
 });
 
 test("WorkflowsPage presents metadata-only trace evidence and controls the selected execution", async () => {
+  setDesktopViewport();
   const user = userEvent.setup();
   const workflows = hook();
   state.useWorkflowExecutions.mockReturnValue(workflows);
@@ -81,6 +86,7 @@ test("WorkflowsPage keeps empty, loading, and trace failures legible", async () 
 });
 
 test("WorkflowsPage selects independent executions, refreshes, and reports trace failures", async () => {
+  setDesktopViewport();
   const second = { ...execution, id: "workflow-87654321", workflowKey: "agent-manager/repair", status: WorkflowExecutionStatus.SUCCEEDED, currentNodeId: "" };
   const workflows = hook({
     data: [execution, second],
@@ -99,9 +105,13 @@ test("WorkflowsPage selects independent executions, refreshes, and reports trace
   fireEvent.click(screen.getByRole("button", { name: /agent-manager\/repair/ }));
   await waitFor(() => getErrorNotice("Workflow", "trace service unavailable"));
   assert.ok(screen.getByText("succeeded"));
+  assert.equal(screen.queryByText("No node attempts recorded."), null, "previous execution evidence is cleared");
+  assert.ok(screen.getByText("Trace unavailable."));
+  assert.equal(screen.queryByText("No journal events recorded."), null);
 });
 
 test("WorkflowsPage makes malformed signals and failed controls actionable", async () => {
+  setDesktopViewport();
   const workflows = hook({ control: vi.fn(async () => { throw "control unavailable"; }) });
   state.useWorkflowExecutions.mockReturnValue(workflows);
   renderWithProviders(createElement(WorkflowsPage));
@@ -124,6 +134,7 @@ test("WorkflowsPage makes malformed signals and failed controls actionable", asy
 });
 
 test("WorkflowsPage preserves safe defaults for incomplete workflow metadata and reports non-Error failures", async () => {
+  setDesktopViewport();
   const incomplete = {
     ...execution,
     id: "",

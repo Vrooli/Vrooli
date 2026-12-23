@@ -210,6 +210,21 @@ An explicit wake or stop also ends the wait. The timer is a prompt to inspect
 evidence, not a claim about research progress, a worker-health monitor, or an
 enforced research cutoff.
 
+A managed OpenCode research manager uses the Desk charter’s
+`supervision.py arm-review` command from the commission directory when
+the only remaining action is a scheduled review. Desk binds the signed-in
+manager to its launch, reads its ledger and caps the review at the next
+sweep, midpoint and wind-down as applicable. Only an exact parked run,
+session and timer key confirm the wait. Check the current run before
+retrying a lost response. A wake resumes the original session under its
+existing continuation budget and requires fresh checks.
+
+A prompt-only OpenCode commission may start without the engine loop.
+Parking requires a resumable goal contract and an enabled loop. If the
+loop is disabled after parking, Agent Manager retains the resolved result
+for redelivery within the allowance. A review at or beyond a research
+deadline is refused before parking.
+
 For a managed Codex interactive run, park pauses the provider goal and the
 timer delivers a review turn to the same thread. The review turn can park
 again with a fresh deadline while the provider goal stays paused. A timed

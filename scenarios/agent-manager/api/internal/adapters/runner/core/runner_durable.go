@@ -520,11 +520,12 @@ func (d *durableRun) finish(ctx context.Context, result *runner.ExecuteResult) {
 		terminalReason = "failed"
 	}
 	result.Result = domain.ResolveRunResult(d.observedEvents, result.Success, result.ExitCode, terminalReason)
+	contextTokens, _ := domain.LatestContext(d.observedEvents, "")
 	result.Summary = domain.SummaryFromRunResult(
 		result.Result,
 		d.metrics.TurnsUsed,
 		int64(runner.TotalTokens(d.metrics)),
-		d.metrics.TokensInput,
+		int(contextTokens),
 		d.metrics.CostEstimateUSD,
 	)
 

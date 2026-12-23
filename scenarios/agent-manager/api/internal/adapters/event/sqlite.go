@@ -351,16 +351,19 @@ func (s *SQLiteStore) append(ctx context.Context, runID uuid.UUID, requireEmpty 
 	}
 	defer conn.Close()
 
-	if err := beginImmediate(ctx, conn); err != nil {
-		return dbError("begin_immediate_transaction", err)
-	}
-
+	// A canceled BEGIN may have reached SQLite even when the driver
+	// returns an error. Clean up this exclusively borrowed connection
+	// before returning it to the pool, including failed acquisition.
 	committed := false
 	defer func() {
 		if !committed {
 			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
 		}
 	}()
+
+	if err := beginImmediate(ctx, conn); err != nil {
+		return dbError("begin_immediate_transaction", err)
+	}
 
 	// Get the next sequence number
 	var maxSeq int64

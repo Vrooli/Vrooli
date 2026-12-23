@@ -75,8 +75,12 @@ type Run struct {
 	// that may advance this run. OwnerEpoch is claimed transactionally during
 	// recovery so a replaced owner cannot continue writing with an old
 	// snapshot, even when the run status itself remains running.
-	OwnerIdentity  string     `json:"-" db:"owner_identity"`
-	OwnerEpoch     int64      `json:"-" db:"owner_epoch"`
+	OwnerIdentity string `json:"-" db:"owner_identity"`
+	OwnerEpoch    int64  `json:"-" db:"owner_epoch"`
+	// EngineGoalLifecycle records the running generation admitted by the
+	// goal driver. A later manual continuation cannot inherit its authority.
+	EngineGoalLifecycle *int64 `json:"-" db:"engine_goal_lifecycle"`
+
 	ID             uuid.UUID  `json:"id" db:"id"`
 	TaskID         uuid.UUID  `json:"taskId,omitempty" db:"task_id"`
 	AgentProfileID *uuid.UUID `json:"agentProfileId,omitempty" db:"agent_profile_id"` // Optional if inline config provided
@@ -544,6 +548,11 @@ func TerminalClassForStopReason(reason RunStopReason) RunTerminalClass {
 // restart recovery and the key the waiter de-duplicates on so wake is
 // idempotent (a double-resolve must not double-wake).
 type AwaitHandle struct {
+	// WatcherActive is a point-in-time observation, never a durable lease.
+	WatcherActive *bool `json:"-"`
+	// PendingDelivery is an already resolved producer result held before
+	// dispatch. Recovery must not consume the producer a second time.
+	PendingDelivery *AwaitDelivery `json:"pendingDelivery,omitempty"`
 	// Producer identifies which Waiter resolves this handle (e.g. "test-genie",
 	// "git-control-tower"). The await-handle registry (Phase 3) maps it to a
 	// concrete Waiter implementation.
@@ -559,6 +568,11 @@ type AwaitHandle struct {
 	Deadline *time.Time `json:"deadline,omitempty"`
 	// RegisteredAt records when the park happened (for observability / ETA).
 	RegisteredAt time.Time `json:"registeredAt"`
+}
+
+type AwaitDelivery struct {
+	Result   string `json:"result"`
+	TimedOut bool   `json:"timedOut"`
 }
 
 // RunFinalizationStatus represents post-run sandbox apply/checkpoint state.
@@ -866,6 +880,9 @@ type RunConfig struct {
 	// QueuedLaunch is owner-written with a fresh task attempt. It captures
 	// the exact input for re-enqueuing an attempt that never entered startup.
 	QueuedLaunch *QueuedRunLaunch `json:"queuedLaunch,omitempty"`
+	// WorkerBrief preserves the original managed assignment or engine manager stance.
+	// It excludes generated lineage, attachments and prior recovery diagnostics.
+	WorkerBrief string `json:"workerBrief,omitempty"`
 	// CodexAccountScope is an owner-written opaque identity bound through the
 	// app-server account/rateLimits/read API while using this run's CODEX_HOME.
 	// Empty means unknown; it is never inferred from the host profile.

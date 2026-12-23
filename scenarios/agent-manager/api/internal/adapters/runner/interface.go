@@ -31,7 +31,11 @@ var (
 
 	// ErrCompactionNotSupported indicates the runner cannot compact a native
 	// session out of band.
+	ErrGoalCompaction         = errors.New("goal continuation held for compaction")
 	ErrCompactionNotSupported = errors.New("runner does not support session compaction")
+
+	// ErrNativeLoopbackUnsupported identifies an unenforceable host network restriction.
+	ErrNativeLoopbackUnsupported = errors.New("native Codex launch cannot enforce localhost-only networking without an outer sandbox")
 )
 
 // SessionCompactor compacts an idle run's native conversation out of band, so
@@ -366,6 +370,8 @@ func (r *ExecuteRequest) GetConfig() *domain.RunConfig {
 
 // ContinueRequest contains parameters for continuing an existing session.
 type ContinueRequest struct {
+	// OnCompaction requests a native summary on this admitted goal resume and receives its status.
+	OnCompaction func(string)
 	// EngineGoalLoop delegates clean, tool-free turns to the bounded goal driver.
 	EngineGoalLoop bool
 	PrepareLaunch  func(context.Context, *LaunchRequest) (func(), error)

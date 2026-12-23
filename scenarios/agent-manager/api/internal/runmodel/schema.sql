@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS runs (
     lifecycle_version INTEGER NOT NULL DEFAULT 0,
     owner_identity TEXT NOT NULL DEFAULT '',
     owner_epoch INTEGER NOT NULL DEFAULT 0,
+    engine_goal_lifecycle INTEGER,
     fresh_recovery_request_hash TEXT NOT NULL DEFAULT '',
     -- Attached operator sessions may intentionally have no task.
     task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE,

@@ -286,7 +286,72 @@ func (s *EffortService) projectGoalHomeWithSnapshot(ctx context.Context, e *pb.E
 			}
 		}
 	}
+	if err := s.projectResearchMeasurements(ctx, e.GetEffortRef(), out); err != nil {
+		out.State = "partial"
+		out.Limitations = append(out.Limitations, "research measurements unavailable: "+err.Error())
+	}
 	return out
+}
+
+// projectResearchMeasurements reads source-backed dimension events from the
+// same durable per-effort signal log used by the board. The latest event is
+// current; trend is derived only when a prior observation exists.
+func (s *EffortService) projectResearchMeasurements(ctx context.Context, effortRef string, out *pb.EffortGoalHome) error {
+	signals, latest, err := s.repo.ListEffortSignals(ctx, effortRef, 0, maxSignalPage)
+	if err != nil {
+		return err
+	}
+	if latest > int64(len(signals)) {
+		out.State = "partial"
+		out.Limitations = append(out.Limitations, "measurement signal history exceeds the 500-event board projection; use effort signals to page the complete history")
+	}
+	type key struct{ topic, dimension string }
+	series := map[key][]*pb.ResearchMeasurement{}
+	for _, signal := range signals {
+		measurement := signal.GetMeasurement()
+		if signal.GetKind() != SignalMeasurement || measurement == nil {
+			continue
+		}
+		k := key{measurement.GetTopicId(), measurement.GetDimensionId()}
+		series[k] = append(series[k], measurement)
+	}
+	for k, events := range series {
+		latestEvent := events[len(events)-1]
+		row := &pb.ResearchDimensionProjection{
+			TopicId: k.topic, WorkstreamIds: append([]string(nil), latestEvent.GetWorkstreamIds()...),
+			DimensionId: k.dimension, Current: latestEvent.GetValue(), Unit: latestEvent.GetUnit(),
+			TargetOp: latestEvent.GetTargetOp(), Target: latestEvent.GetTargetValue(),
+			ObservedAt: latestEvent.GetObservedAt(), ProducerId: latestEvent.GetProducerId(),
+			ProducerRevision: latestEvent.GetProducerRevision(), SourceLocator: latestEvent.GetSourceLocator(),
+			SourceSha256: latestEvent.GetSourceSha256(), Trend: "insufficient_data",
+		}
+		if len(events) > 1 {
+			row.TrendDelta = latestEvent.GetValue() - events[len(events)-2].GetValue()
+			switch {
+			case row.TrendDelta > 0:
+				row.Trend = "up"
+			case row.TrendDelta < 0:
+				row.Trend = "down"
+			default:
+				row.Trend = "flat"
+			}
+		}
+		if len(events) >= 3 {
+			tail := events[len(events)-3:]
+			if tail[0].GetValue() == tail[1].GetValue() && tail[1].GetValue() == tail[2].GetValue() {
+				row.TriggerState = "flatline"
+				row.TriggerDetail = fmt.Sprintf("research dimension unchanged at %g %s across 3 accepted observations", latestEvent.GetValue(), latestEvent.GetUnit())
+			}
+		}
+		out.ResearchDimensions = append(out.ResearchDimensions, row)
+	}
+	sort.Slice(out.ResearchDimensions, func(i, j int) bool {
+		if out.ResearchDimensions[i].GetTopicId() != out.ResearchDimensions[j].GetTopicId() {
+			return out.ResearchDimensions[i].GetTopicId() < out.ResearchDimensions[j].GetTopicId()
+		}
+		return out.ResearchDimensions[i].GetDimensionId() < out.ResearchDimensions[j].GetDimensionId()
+	})
+	return nil
 }
 
 func (s *EffortService) goalHomeFileFacts(out *pb.EffortGoalHome, home *goalhome.Home) {

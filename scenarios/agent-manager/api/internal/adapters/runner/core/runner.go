@@ -592,6 +592,9 @@ func (r *Runner) Continue(ctx context.Context, req runner.ContinueRequest) (*run
 		return nil, fmt.Errorf("resolve model source: %w", err)
 	}
 	launcher := r.selector.PickFor(ctx, req.RunID, req.GetConfig(), req.SandboxID, req.EventSink)
+	if err := r.prepareResume(ctx, req, launcher, env); err != nil {
+		return nil, err
+	}
 
 	launchReq := runner.BuildEnvWrappedLaunchRequest(
 		r.codec.TagEnvKey(), r.codec.BinaryPath(), args,
@@ -706,6 +709,16 @@ type scanInputs struct {
 	codingLimit    **cliutil.CodingLimit
 }
 
+func (r *Runner) observeStreamEvent(in scanInputs, event *domain.RunEvent) {
+	r.codec.UpdateMetrics(event, in.metrics, in.lastAssistant)
+	if in.observedEvents != nil {
+		*in.observedEvents = append(*in.observedEvents, event)
+	}
+	if in.sink != nil {
+		_ = in.sink.Emit(event)
+	}
+}
+
 // scanStream consumes proc.Stdout() line by line, dispatching to the
 // codec for decoding and emitting parsed events through sink. Honours
 // codec.OnEarlyTerminate for runners that signal completion via an
@@ -734,23 +747,25 @@ func (r *Runner) scanStream(ctx context.Context, in scanInputs) error {
 			}
 			continue
 		}
-		for _, event := range events {
+		for i, event := range events {
 			if event == nil {
 				continue
 			}
-			r.codec.UpdateMetrics(event, in.metrics, in.lastAssistant)
-			if in.observedEvents != nil {
-				*in.observedEvents = append(*in.observedEvents, event)
-			}
-			if in.sink != nil {
-				_ = in.sink.Emit(event)
-			}
+			r.observeStreamEvent(in, event)
 			if in.maxToolCalls > 0 && in.metrics.ToolCallCount >= in.maxToolCalls {
 				err := toolCallLimitError(in.runnerType, in.maxToolCalls)
 				if in.sink != nil {
 					_ = in.sink.Emit(domain.NewLogEvent(in.runID, "warn", err.Error()))
 				}
 				in.proc.Kill()
+				// Keep the result already delivered with the final allowed call.
+				// Never admit another call from a batched line.
+				if call, ok := event.Data.(*domain.ToolCallEventData); ok && i+1 < len(events) && events[i+1] != nil {
+					next := events[i+1]
+					if result, ok := next.Data.(*domain.ToolResultEventData); ok && result.ToolCallID == call.ToolCallID && result.ToolName == call.ToolName {
+						r.observeStreamEvent(in, next)
+					}
+				}
 				return err
 			}
 		}
@@ -848,11 +863,12 @@ func (r *Runner) classifyResult(
 		terminalReason = "failed"
 	}
 	result.Result = domain.ResolveRunResult(observedEvents, result.Success, result.ExitCode, terminalReason)
+	contextTokens, _ := domain.LatestContext(observedEvents, "")
 	result.Summary = domain.SummaryFromRunResult(
 		result.Result,
 		metrics.TurnsUsed,
 		int64(runner.TotalTokens(*metrics)),
-		metrics.TokensInput,
+		int(contextTokens),
 		metrics.CostEstimateUSD,
 	)
 
@@ -1054,6 +1070,9 @@ func (r *Runner) continueWithDurableTranscript(
 		return nil, fmt.Errorf("resolve model source: %w", err)
 	}
 	launcher := r.selector.PickFor(ctx, req.RunID, req.GetConfig(), req.SandboxID, req.EventSink)
+	if err := r.prepareResume(ctx, req, launcher, env); err != nil {
+		return nil, err
+	}
 
 	launchReq := runner.BuildEnvWrappedLaunchRequest(
 		r.codec.TagEnvKey(), r.codec.BinaryPath(), args,
@@ -1160,3 +1179,20 @@ var (
 	_ runner.Runner           = (*Runner)(nil)
 	_ runner.TranscriptParser = (*Runner)(nil)
 )
+
+type resumeCompactor interface {
+	CompactBeforeResume(context.Context, runner.ContinueRequest, []string) error
+}
+
+func (r *Runner) prepareResume(ctx context.Context, req runner.ContinueRequest, launcher runner.Launcher, env []string) error {
+	if !req.EngineGoalLoop || req.OnCompaction == nil {
+		return nil
+	}
+	codec, ok := r.codec.(resumeCompactor)
+	_, host := launcher.(*runner.HostLauncher)
+	if !ok || !host || req.SandboxID != nil {
+		req.OnCompaction("unsupported")
+		return fmt.Errorf("%w: %w", runner.ErrGoalCompaction, runner.ErrCompactionNotSupported)
+	}
+	return codec.CompactBeforeResume(ctx, req, env)
+}

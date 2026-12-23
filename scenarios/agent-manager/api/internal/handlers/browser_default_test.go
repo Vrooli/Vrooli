@@ -113,7 +113,7 @@ func checkOrdinaryBrowserGrant(t *testing.T, owner string) {
 	p := grant.Capability.Permissions
 	if grant.Receipt == "" || grant.Capability.Mode != browsercapability.ModeManaged ||
 		p.ProfileMode != browsercapability.SessionProfileFresh || p.ProfileID != "managed-default" ||
-		p.Level != browsercapability.ProfileAct || !p.View || !p.Control || p.AllowHistory || len(p.CredentialRefs) > 0 || len(p.ExtensionIDs) > 0 {
+		p.Level != browsercapability.ProfileAct || !p.View || !p.Control || p.AllowHistory || len(p.CredentialRefs) > 0 || len(p.ExtensionIDs) != 2 {
 		t.Fatal("ordinary run did not receive isolated, interactive access")
 	}
 	post("resolve-profile", `{"profile_ref":"managed-default"}`, grant.Receipt, 200)

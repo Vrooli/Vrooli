@@ -86,8 +86,9 @@ type Indexer struct {
 	store Store
 	host  Host
 
-	mu    sync.Mutex // one tick at a time
-	tails map[string]*tailState
+	mu           sync.Mutex // one tick at a time
+	tails        map[string]*tailState
+	archiveBound bool
 
 	lifecycle sync.Mutex
 	cancel    context.CancelFunc
@@ -156,10 +157,12 @@ func (ix *Indexer) Start(ctx context.Context) {
 	ix.cancel, ix.done = cancel, done
 	go func() {
 		defer close(done)
+		var archive opencodearchive.Watch
+		defer archive.Close()
 		ticker := time.NewTicker(ix.cfg.Interval)
 		defer ticker.Stop()
 		for {
-			summary, err := ix.RunOnce(workerCtx)
+			summary, err := ix.runOnce(workerCtx, archive.Refresh)
 			if ix.cfg.OnTick != nil {
 				ix.cfg.OnTick(summary, err)
 			}
@@ -214,10 +217,19 @@ func transcriptPathKey(rootKind, path, sessionID string) string {
 // RunOnce discovers every root, reads changed files newest change first
 // within the tick budget, completes idle runs and enforces the recall budget.
 func (ix *Indexer) RunOnce(ctx context.Context) (Summary, error) {
+	return ix.runOnce(ctx, opencodearchive.Refresh)
+}
+
+func (ix *Indexer) runOnce(ctx context.Context, refresh func(context.Context, string, string) (int, error)) (Summary, error) {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
 	var summary Summary
-	if _, err := opencodearchive.Refresh(ctx, ix.cfg.Roots.OpenCodeArchiveDB, ix.cfg.Roots.OpenCodeArchiveRoot); err != nil {
+	rootPath := ix.cfg.Roots.OpenCodeArchiveRoot
+	_, archiveErr := refresh(ctx, ix.cfg.Roots.OpenCodeArchiveDB, rootPath)
+	if archiveErr == nil {
+		archiveErr = ix.bindArchive(ctx)
+	}
+	if err := archiveErr; err != nil {
 		summary.Failures = append(summary.Failures, ix.cfg.Roots.OpenCodeArchiveDB+": "+err.Error())
 	}
 	rows, err := ix.store.ListTranscriptFiles(ctx)
@@ -231,6 +243,9 @@ func (ix *Indexer) RunOnce(ctx context.Context) (Summary, error) {
 	t := &tick{now: ix.cfg.Now(), byKey: map[string]*FileRow{}, byPath: map[string]*FileRow{}, candidates: map[string]Candidate{}, paths: map[string]bool{}, codexByID: map[string]string{}, owned: owned, budget: ix.cfg.TickBytes, reimport: ix.cfg.ReimportBytes, versions: map[string]int{}, summary: &summary, inFlight: map[string]bool{}, done: map[string]bool{}}
 	for index := range rows {
 		row := &rows[index]
+		if obsoleteArchiveFailure(row) {
+			continue
+		}
 		t.byKey[row.Key], t.byPath[transcriptPathKey(row.RootKind, row.Path, row.SessionID)] = row, row
 		if row.Error == ReplacementEffectsPending {
 			owner, ok := ix.host.(interface {
@@ -246,6 +261,9 @@ func (ix *Indexer) RunOnce(ctx context.Context) (Summary, error) {
 		}
 	}
 	for _, root := range Roots(ix.cfg.Roots) {
+		if root.Kind == RootOpenCodeArchive && archiveErr != nil {
+			continue
+		}
 		found, walkErr := Walk(root)
 		if walkErr != nil {
 			summary.Failures = append(summary.Failures, root.Path+": "+walkErr.Error())
@@ -518,6 +536,10 @@ func (ix *Indexer) process(ctx context.Context, t *tick, candidate Candidate) (e
 		*row = checkpoint
 		return err
 	}
+	if checkpoint.RootKind == RootOpenCodeArchive && checkpoint.ParserVersion < 2 && checkpoint.Offset > 0 && checkpoint.MtimeUnixNano != candidate.MtimeUnixNano {
+		// An in-place completion may preserve the byte length, too.
+		rewritten = true
+	}
 	if rewritten || (row.Owner == OwnerRun && row.IndexedAt == nil) {
 		if checkpoint.Owner == OwnerIndexer && checkpoint.Offset > 0 {
 			*row = checkpoint
@@ -625,6 +647,13 @@ func (ix *Indexer) process(ctx context.Context, t *tick, candidate Candidate) (e
 // on disk (an atomic rewrite): it inherits the run and re-indexes from zero.
 func (ix *Indexer) newRow(ctx context.Context, t *tick, candidate Candidate) (*FileRow, error) {
 	identity := ReadIdentity(candidate.Path, candidate.Root.Harness)
+	if candidate.Root.Kind == RootOpenCodeArchive {
+		sid, err := OpenCodeArchiveSession(candidate.Path)
+		if err != nil {
+			return nil, err
+		}
+		identity = Identity{Harness: HarnessOpenCode, SessionID: sid, HeaderSessionID: sid}
+	}
 	if candidate.Root.Kind == RootCursor {
 		identity = Identity{Harness: "cursor", SessionID: candidate.SessionID, HeaderSessionID: candidate.SessionID}
 	}
@@ -820,6 +849,8 @@ func (ix *Indexer) tail(ctx context.Context, t *tick, row *FileRow, expected *Fi
 	var head string
 	if row.RootKind == RootGeminiCLI || row.RootKind == RootCursor {
 		head = read.documentHash
+	} else if row.RootKind == RootOpenCodeArchive {
+		head, err = agenttranscript.SHA256FilePrefixExact(row.Path, read.cursor)
 	} else {
 		head, err = HeadHash(row.Path, read.cursor)
 	}
@@ -859,7 +890,7 @@ func (ix *Indexer) tail(ctx context.Context, t *tick, row *FileRow, expected *Fi
 		// A stale mtime does not make an incompletely captured file idle.
 		// Keep the import nonterminal until its entire observed source has
 		// been consumed, even when the tick's byte budget ended mid-file.
-		row.Active = row.Offset < row.Size || t.now.Sub(row.Mtime()) < ix.cfg.ActiveWindow
+		row.Active = row.Offset < row.Size || t.now.Sub(row.activityTime()) < ix.cfg.ActiveWindow
 		// A run recorded by several files (a moved, compressed or copied
 		// transcript) is active while any of them is.
 		update = RunUpdate{SessionID: read.sessionID, Label: read.label, StartedAt: read.started, EndedAt: read.ended, Active: row.Active || t.runActiveElsewhere(row), Recorded: read.events}
@@ -1112,12 +1143,21 @@ func (ix *Indexer) IndexPath(ctx context.Context, path, harness string) (string,
 	if harness == "" {
 		harness = HarnessConfigured
 	}
-	candidate, ok := Identify(Root{Path: filepath.Dir(path), Kind: RootManual, Harness: harness}, path)
+	root := Root{Path: filepath.Dir(path), Kind: RootManual, Harness: harness}
+	if root.Path == ix.cfg.Roots.OpenCodeArchiveRoot {
+		root.Kind, root.Harness = RootOpenCodeArchive, HarnessOpenCode
+	}
+	candidate, ok := Identify(root, path)
 	if !ok {
 		return "", fmt.Errorf("transcript %s is not a readable file", path)
 	}
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
+	if root.Kind == RootOpenCodeArchive {
+		if err := ix.bindArchive(ctx); err != nil {
+			return "", err
+		}
+	}
 	rows, err := ix.store.ListTranscriptFiles(ctx)
 	if err != nil {
 		return "", err
@@ -1129,6 +1169,9 @@ func (ix *Indexer) IndexPath(ctx context.Context, path, harness string) (string,
 	t := &tick{now: ix.cfg.Now(), byKey: map[string]*FileRow{}, byPath: map[string]*FileRow{}, candidates: map[string]Candidate{candidate.Key: candidate}, codexByID: map[string]string{}, owned: owned, reimport: 1 << 62, versions: map[string]int{}, summary: &Summary{}, inFlight: map[string]bool{}, done: map[string]bool{}}
 	for index := range rows {
 		row := &rows[index]
+		if obsoleteArchiveFailure(row) {
+			continue
+		}
 		t.byKey[row.Key], t.byPath[transcriptPathKey(row.RootKind, row.Path, row.SessionID)] = row, row
 	}
 	if existing := t.byKey[candidate.Key]; existing != nil {
@@ -1242,7 +1285,11 @@ func (ix *Indexer) RebuildRecall(ctx context.Context, runID string) error {
 		if decodeErr != nil || len(fingerprint) != 32 {
 			return errors.New("recall checkpoint head fingerprint unavailable or invalid; reconciliation required")
 		}
-		if agenttranscript.SHA256BytesPrefix(data, headHashBytes) != row.HeadHash {
+		digest := agenttranscript.SHA256BytesPrefix(data, headHashBytes)
+		if row.RootKind == RootOpenCodeArchive && row.ParserVersion >= 2 {
+			digest = agenttranscript.SHA256Bytes(data)
+		}
+		if digest != row.HeadHash {
 			return errors.New("recall snapshot differs from checkpoint head fingerprint; reconciliation required")
 		}
 		state := &tailState{parser: parser}
@@ -1256,6 +1303,9 @@ func (ix *Indexer) RebuildRecall(ctx context.Context, runID string) error {
 		}
 		if err := snapshot.verify(); err != nil {
 			return fmt.Errorf("recall source changed during staging: %w", err)
+		}
+		if row.RootKind == RootOpenCodeArchive {
+			row.HeadHash = agenttranscript.SHA256Bytes(data)
 		}
 		row.RecallEvicted, row.ParserVersion = false, ix.host.ParserVersion(row.Harness)
 		row.Status, row.Error = StatusPending, ReplacementEffectsPending

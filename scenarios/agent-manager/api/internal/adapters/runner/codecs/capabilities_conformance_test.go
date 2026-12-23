@@ -52,7 +52,8 @@ func TestCapabilitiesConformance(t *testing.T) {
 			name:  "opencode",
 			codec: NewOpenCodeForTest(),
 			want: runner.Capabilities{
-				SupportsMessages: true, SupportsToolEvents: true, SupportsCostTracking: true,
+				SpawnCapabilities: []runner.SpawnCapability{{ExecutionMode: "codec_pipe", SandboxModes: []string{"off"}}},
+				SupportsMessages:  true, SupportsToolEvents: true, SupportsCostTracking: true,
 				SupportsStreaming: true, SupportsCancellation: true, SupportsContinuation: true,
 				SupportsWarmIteration: true, SupportsImageAttachments: true,
 				ToolRestrictionMappings: map[string]string{}, SupportsEffort: true,

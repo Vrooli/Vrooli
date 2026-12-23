@@ -1,3 +1,4 @@
+// Reads the host policy for requiring the OpenCode goal loop at dispatch.
 package orchestration
 
 import (

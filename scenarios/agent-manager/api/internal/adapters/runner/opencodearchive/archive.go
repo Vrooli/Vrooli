@@ -24,9 +24,8 @@ import (
 // snapshots are source adapters, not operator evidence; records retain the
 // native {info, parts} message dialect consumed by agenttranscript.
 //
-// OpenCode changed its storage tables in v2. Both generations store message
-// info and parts as JSON data columns, so the adapter probes table names and
-// does not depend on version-specific message field layouts.
+// OpenCode changed its storage tables in v2. Probe both table names and the
+// separate message type column used with inline content.
 func Refresh(ctx context.Context, databasePath, cacheRoot string) (int, error) {
 	databasePath = strings.TrimSpace(databasePath)
 	cacheRoot = strings.TrimSpace(cacheRoot)
@@ -77,9 +76,14 @@ func Refresh(ctx context.Context, databasePath, cacheRoot string) (int, error) {
 		return 0, err
 	}
 	rows.Close()
+	// V2 stores the message kind outside data. Older databases embed role in data.
+	var typed bool
+	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?) WHERE name='type')", messageTable).Scan(&typed); err != nil {
+		return 0, fmt.Errorf("inspect OpenCode message columns: %w", err)
+	}
 	keep := make(map[string]bool, len(sessions))
 	for _, sessionID := range sessions {
-		keep[archiveSessionName(sessionID)] = true
+		keep[SessionFilename(sessionID)] = true
 	}
 	// Reclaim deleted-session snapshots before calculating the bounded cache
 	// budget. This directory is isolated to this native database.
@@ -104,7 +108,7 @@ func Refresh(ctx context.Context, databasePath, cacheRoot string) (int, error) {
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		name := archiveSessionName(sessionID)
+		name := SessionFilename(sessionID)
 		path := filepath.Join(cacheRoot, name)
 		oldSize, _ := fileSize(path)
 		remaining := maxOpenCodeCacheBytes - cacheBytes + oldSize
@@ -112,7 +116,7 @@ func Refresh(ctx context.Context, databasePath, cacheRoot string) (int, error) {
 			return 0, fmt.Errorf("OpenCode archive cache limit reached (%d bytes)", maxOpenCodeCacheBytes)
 		}
 		limit := min(maxOpenCodeSnapshotBytes, remaining)
-		newSize, err := materializeOpenCodeSession(ctx, db, messageTable, partTable, sessionID, path, limit)
+		newSize, err := materializeOpenCodeSession(ctx, db, messageTable, partTable, sessionID, path, limit, typed)
 		if err != nil {
 			return 0, fmt.Errorf("materialize OpenCode session %s: %w", sessionID, err)
 		}
@@ -210,7 +214,8 @@ func openCodeReadOnlyDSN(path string) string {
 	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "mode=ro"}).String()
 }
 
-func archiveSessionName(sessionID string) string {
+// SessionFilename binds an archive path to one native OpenCode session.
+func SessionFilename(sessionID string) string {
 	sum := sha256.Sum256([]byte(sessionID))
 	return hex.EncodeToString(sum[:]) + ".jsonl"
 }
@@ -220,8 +225,12 @@ const (
 	maxOpenCodeCacheBytes    = int64(8 << 30)
 )
 
-func materializeOpenCodeSession(ctx context.Context, db *sql.DB, messageTable, partTable, sessionID, path string, limit int64) (int64, error) {
-	query := "SELECT m.id, m.data, p.data FROM " + messageTable + " AS m LEFT JOIN " + partTable + " AS p ON p.message_id = m.id AND p.session_id = m.session_id WHERE m.session_id = ? ORDER BY m.seq, m.id, p.ordinal"
+func materializeOpenCodeSession(ctx context.Context, db *sql.DB, messageTable, partTable, sessionID, path string, limit int64, typed bool) (int64, error) {
+	kind := "''"
+	if typed {
+		kind = "COALESCE(m.type,'')"
+	}
+	query := "SELECT m.id, m.data, p.data, " + kind + " FROM " + messageTable + " AS m LEFT JOIN " + partTable + " AS p ON p.message_id = m.id AND p.session_id = m.session_id WHERE m.session_id = ? ORDER BY m.seq, m.id, p.ordinal"
 	messageRows, err := db.QueryContext(ctx, query, sessionID)
 	if err != nil {
 		return 0, fmt.Errorf("read messages: %w", err)
@@ -234,12 +243,19 @@ func materializeOpenCodeSession(ctx context.Context, db *sql.DB, messageTable, p
 	tmpPath := tmp.Name()
 	defer os.Remove(tmpPath)
 	writer := &boundedArchiveWriter{w: bufio.NewWriterSize(tmp, 64*1024), remaining: limit}
-	var currentID string
+	var currentID, currentKind string
 	var currentInfo []byte
 	var parts []json.RawMessage
 	flush := func() error {
 		if currentID == "" {
 			return nil
+		}
+		if currentKind != "" {
+			var err error
+			currentInfo, parts, err = projectTypedMessage(currentID, currentKind, currentInfo, parts)
+			if err != nil {
+				return fmt.Errorf("project OpenCode message %s: %w", currentID, err)
+			}
 		}
 		line, err := archiveMessageLine(sessionID, currentID, currentInfo, parts)
 		if err != nil {
@@ -253,9 +269,9 @@ func materializeOpenCodeSession(ctx context.Context, db *sql.DB, messageTable, p
 			tmp.Close()
 			return 0, err
 		}
-		var messageID string
+		var messageID, messageKind string
 		var data, partData []byte
-		if err := messageRows.Scan(&messageID, &data, &partData); err != nil {
+		if err := messageRows.Scan(&messageID, &data, &partData, &messageKind); err != nil {
 			tmp.Close()
 			return 0, err
 		}
@@ -264,6 +280,7 @@ func materializeOpenCodeSession(ctx context.Context, db *sql.DB, messageTable, p
 				tmp.Close()
 				return 0, err
 			}
+			currentKind = messageKind
 			currentID, currentInfo, parts = messageID, append(currentInfo[:0], data...), nil
 		}
 		if len(partData) > 0 {
@@ -391,4 +408,75 @@ func equalFiles(first, second string) bool {
 		return false
 	}
 	return string(firstHash.Sum(nil)) == string(secondHash.Sum(nil))
+}
+
+// projectTypedMessage converts V2 inline content into the archive dialect.
+// Keep the original part rows when present so we never emit content twice.
+func projectTypedMessage(id, kind string, data []byte, parts []json.RawMessage) ([]byte, []json.RawMessage, error) {
+	var info map[string]json.RawMessage
+	if err := json.Unmarshal(data, &info); err != nil || info == nil {
+		return nil, nil, errors.New("expected message object")
+	}
+	info["id"], _ = json.Marshal(id)
+	info["role"], _ = json.Marshal(kind)
+	if len(parts) == 0 {
+		switch kind {
+		case "user":
+			if text := info["text"]; len(text) > 0 {
+				part, err := json.Marshal(map[string]json.RawMessage{"type": json.RawMessage(`"text"`), "text": text})
+				if err != nil {
+					return nil, nil, err
+				}
+				parts = append(parts, part)
+				delete(info, "text")
+			}
+		case "assistant":
+			if content := info["content"]; len(content) > 0 {
+				if err := json.Unmarshal(content, &parts); err != nil {
+					return nil, nil, err
+				}
+				delete(info, "content")
+				for i, raw := range parts {
+					var part map[string]json.RawMessage
+					if err := json.Unmarshal(raw, &part); err != nil {
+						return nil, nil, err
+					}
+					if string(part["type"]) == `"tool"` {
+						for src, dst := range map[string]string{"name": "tool", "id": "callID"} {
+							if part[dst] == nil && part[src] != nil {
+								part[dst] = part[src]
+							}
+						}
+						encoded, err := json.Marshal(part)
+						if err != nil {
+							return nil, nil, err
+						}
+						parts[i] = encoded
+					}
+				}
+			}
+		}
+	}
+	raw, err := json.Marshal(info)
+	return raw, parts, err
+}
+
+// CompactionStatus checks only the queued request for this exact session.
+// A successful resume can still follow a failed compaction.
+func CompactionStatus(ctx context.Context, path, session, message string) string {
+	db, err := sql.Open("sqlite", openCodeReadOnlyDSN(path))
+	if err != nil {
+		return "unknown"
+	}
+	defer db.Close()
+	var raw []byte
+	err = db.QueryRowContext(ctx, `SELECT data FROM session_message WHERE session_id=? AND id=? AND type='compaction'`, session, message).Scan(&raw)
+	var record struct{ Status, Summary string }
+	if err != nil || json.Unmarshal(raw, &record) != nil {
+		return "unknown"
+	}
+	if record.Status == "failed" || (record.Status == "completed" && strings.TrimSpace(record.Summary) != "") {
+		return record.Status
+	}
+	return "unknown"
 }

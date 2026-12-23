@@ -2,6 +2,7 @@ package researchdesk
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -54,5 +55,31 @@ func TestGetRetainedReviewRequiresExactLiveCommission(t *testing.T) {
 			t.Fatalf("accepted non-exact or non-live result: %s", result)
 		}
 		server.Close()
+	}
+}
+
+func TestVerifyHandoffRequiresPositiveDeskResponse(t *testing.T) {
+	for _, tc := range []struct {
+		body   string
+		status int
+		want   bool
+	}{
+		{`{"ready":true}`, 200, true}, {`{"ready":false}`, 200, false}, {`{"ready":true}`, 403, false}, {`{"ready":true}{}`, 200, false},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var q map[string]string
+			if r.URL.Path != "/api/v1/research/managed-dispatch/handoff" || r.Method != "POST" || r.Header.Get("Authorization") != "Bearer fixture" ||
+				json.NewDecoder(r.Body).Decode(&q) != nil || q["commission_id"] != "window" || q["packet_sha256"] != "digest" || q["contract_id"] != "research:topic:AU3" {
+				t.Error("wrong peer request")
+			}
+			w.WriteHeader(tc.status)
+			fmt.Fprint(w, tc.body)
+		}))
+		reader := &ReviewReader{ResolveURL: func(context.Context) (string, error) { return server.URL, nil }, Authorization: func(context.Context) (string, error) { return "Bearer fixture", nil }, HTTPClient: server.Client()}
+		err := reader.VerifyHandoff(t.Context(), "window", "digest", "research:topic:AU3")
+		server.Close()
+		if (err == nil) != tc.want {
+			t.Fatalf("%+v: %v", tc, err)
+		}
 	}
 }

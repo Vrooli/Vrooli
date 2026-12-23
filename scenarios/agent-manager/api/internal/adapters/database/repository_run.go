@@ -41,6 +41,7 @@ var _ repository.RunRepository = (*runRepository)(nil)
 
 // runRow is the database row representation for runs.
 type runRow struct {
+	EngineGoalLifecycle             *int64             `db:"engine_goal_lifecycle"`
 	ExpectedInteractiveStatus       string             `db:"expected_interactive_status"`
 	ExpectedInteractiveInvocationAt NullableTime       `db:"expected_interactive_invocation_at"`
 	LifecycleVersion                int64              `db:"lifecycle_version"`
@@ -149,6 +150,7 @@ func (row *runRow) toDomain() *domain.Run {
 	sourceRunIDs := parseUUIDSliceJSON(row.SourceRunIDs)
 	run := &domain.Run{
 		LifecycleVersion:               row.LifecycleVersion,
+		EngineGoalLifecycle:            row.EngineGoalLifecycle,
 		OwnerIdentity:                  row.OwnerIdentity,
 		OwnerEpoch:                     row.OwnerEpoch,
 		ID:                             row.ID,
@@ -506,7 +508,7 @@ func marshalUUIDSliceJSON(ids []uuid.UUID) string {
 	return string(data)
 }
 
-const runColumns = `id, lifecycle_version, owner_identity, owner_epoch, task_id, agent_profile_id, tag, label, label_source, subject, owner_subject, owner_expires_at, owner_scopes, requested_scopes, work_references, workload_kind, workload_key, workload_instance, billing_snapshot, sandbox_id, run_mode,
+const runColumns = `id, lifecycle_version, engine_goal_lifecycle, owner_identity, owner_epoch, task_id, agent_profile_id, tag, label, label_source, subject, owner_subject, owner_expires_at, owner_scopes, requested_scopes, work_references, workload_kind, workload_key, workload_instance, billing_snapshot, sandbox_id, run_mode,
 	execution_mode, harness_kind, harness_session_id, goal_delivery, terminal_class, stop_reason, last_handoff, web_console_session_id, status,
 	started_at, interactive_invocation_started_at, ended_at, cancel_requested_at, goal_id, phase, last_checkpoint_id, last_heartbeat, progress_percent,
 	idempotency_key, summary, run_result, error_msg, exit_code, approval_state, approved_by, approved_at,
@@ -997,6 +999,7 @@ func (r *runRepository) UpdateRunnerStreamState(ctx context.Context, run *domain
 	run.UpdatedAt = time.Now()
 	row := runFromDomain(run)
 	const query = `UPDATE runs SET
+		engine_goal_lifecycle = CASE WHEN ? = lifecycle_version THEN lifecycle_version ELSE engine_goal_lifecycle END,
 		session_id = ?, runner_pid = ?, runner_pgid = ?,
 		transcript_path = ?, transcript_cursor = MAX(transcript_cursor, ?), transcript_last_seq = MAX(transcript_last_seq, ?), updated_at = ?
 		WHERE id = ? AND status IN (?, ?) AND lifecycle_version = ?
@@ -1004,7 +1007,7 @@ func (r *runRepository) UpdateRunnerStreamState(ctx context.Context, run *domain
 		  AND (execution_mode IS NULL OR execution_mode <> 'attached' OR identity_renewal_anchor_hash = '')
 		  AND owner_epoch = ?`
 	res, err := r.db.ExecContext(ctx, query,
-		row.SessionID, row.RunnerPID, row.RunnerPGID,
+		run.EngineGoalLifecycle, row.SessionID, row.RunnerPID, row.RunnerPGID,
 		row.TranscriptPath, row.TranscriptCursor, row.TranscriptLastSeq, row.UpdatedAt,
 		run.ID, string(domain.RunStatusRunning), string(domain.RunStatusStarting), run.LifecycleVersion,
 		NewNullableTime(run.InteractiveInvocationStartedAt), run.OwnerEpoch)

@@ -15,7 +15,7 @@ import (
 
 const hubModifySubject = "vrooli-mail-gmail-modifier"
 const hubModifyScope = "integration-hub:mail.modify"
-const hubModifyPath = "/internal/mail/modify"
+const hubModifyPath = "/api/v1/internal/mail/modify"
 
 // ErrModifyUnavailable also covers an uncertain provider outcome. Callers
 // must reconcile from the mailbox before offering another operation.

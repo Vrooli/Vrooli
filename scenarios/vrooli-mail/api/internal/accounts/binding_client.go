@@ -20,7 +20,7 @@ import (
 const bindingResolverSubject = "vrooli-mail-binding-resolver"
 const bindingResolverAudience = "scenario-authenticator:integration-hub"
 const bindingResolverScope = "integration-hub:mail.binding.resolve"
-const bindingResolverPath = "/internal/mail-binding/resolve"
+const bindingResolverPath = "/api/v1/internal/mail-binding/resolve"
 
 var ErrBindingUnavailable = errors.New("mail binding unavailable")
 

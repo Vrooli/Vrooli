@@ -155,12 +155,13 @@ func (r Registrar) RenewReadGrant(ctx context.Context, accountID string, expires
 // BindingAwareGrants rechecks the exact Hub binding for each granted operation.
 // It never discloses binding metadata for a caller lacking the local grant.
 type BindingAwareGrants struct {
-	Local      *SQLGrantReader
-	DB         SQLExecutor
-	Bindings   BindingResolver
-	AgentRead  bool
-	AgentDraft bool
-	Settings   settings.Repository
+	Local          *SQLGrantReader
+	DB             SQLExecutor
+	Bindings       BindingResolver
+	AgentRead      bool
+	AgentDraft     bool
+	AgentReadCodes bool
+	Settings       settings.Repository
 }
 
 func (g BindingAwareGrants) CanRead(ctx context.Context, p identity.Principal, accountID string) (bool, error) {
@@ -195,6 +196,41 @@ func (g BindingAwareGrants) CanDraft(ctx context.Context, p identity.Principal, 
 	})
 }
 
+// CanReadCodes requires ordinary read access plus the separate verification-code
+// permission for owner-agent callers. Human owners retain their explicit read
+// access; the code permission is for delegated agents.
+func (g BindingAwareGrants) CanReadCodes(ctx context.Context, p identity.Principal, accountID string) (bool, error) {
+	read, err := g.CanRead(ctx, p, accountID)
+	if err != nil || !read {
+		return false, err
+	}
+	if !eligibleOwnerAgent(p) {
+		return true, nil
+	}
+	if g.Settings == nil {
+		return g.AgentReadCodes, nil
+	}
+	policy, err := g.Settings.Read(ctx)
+	if err != nil {
+		return false, err
+	}
+	return policy.ReadCodesAllowed(time.Now()), nil
+}
+
+// CodesAllowed reports the installation-wide read + verification-code policy
+// for the trusted listener service identity.
+func (g BindingAwareGrants) CodesAllowed(ctx context.Context) (bool, error) {
+	if g.Settings == nil {
+		return g.AgentRead && g.AgentReadCodes, nil
+	}
+	policy, err := g.Settings.Read(ctx)
+	if err != nil {
+		return false, err
+	}
+	now := time.Now()
+	return policy.ReadAllowed(now) && policy.ReadCodesAllowed(now), nil
+}
+
 func (g BindingAwareGrants) agentAccess(ctx context.Context, read bool) (bool, error) {
 	if g.Settings == nil {
 		if read {
@@ -207,9 +243,9 @@ func (g BindingAwareGrants) agentAccess(ctx context.Context, read bool) (bool, e
 		return false, err
 	}
 	if read {
-		return p.AllowOwnerAgentsRead, nil
+		return p.ReadAllowed(time.Now()), nil
 	}
-	return p.AllowOwnerAgentsDraft, nil
+	return p.DraftAllowed(time.Now()), nil
 }
 
 // ownerAgentOperation delegates scoped agent consent to the shared operation

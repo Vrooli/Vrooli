@@ -3,6 +3,14 @@ import { apiRequest } from "./useApiTransport";
 import { useApiMutation, useApiQuery } from "./useApiQuery";
 
 export interface OrchestrationSettings {
+  goalLoop?: {
+    enabled: boolean;
+    maxTurns: number;
+    maxConsecutiveUnknown: number;
+    compactPercent?: number;
+    lowUsagePercent?: number;
+    modelWindows?: Record<string, number>;
+  };
   runExecution: {
     runTimeoutMinutes: number;
     maxConcurrentRuns: number;

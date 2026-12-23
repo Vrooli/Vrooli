@@ -150,15 +150,18 @@ type ResultSummary struct {
 }
 
 type GoalProgress struct {
-	Availability            Availability  `json:"availability"`
-	GoalID                  string        `json:"goalId,omitempty"`
-	FirstMetEventIndex      int           `json:"firstMetEventIndex,omitempty"`
-	FirstMetTurnIndex       int           `json:"firstMetTurnIndex,omitempty"`
-	TimeToFirstMet          time.Duration `json:"timeToFirstMet,omitempty"`
-	TokenCostBeforeFirstMet int64         `json:"tokenCostBeforeFirstMet,omitempty"`
-	InterventionsBeforeMet  int           `json:"interventionsBeforeMet,omitempty"`
-	Regression              bool          `json:"regression"`
-	Restatement             bool          `json:"restatement"`
+	TimeKnown               bool              `json:"timeKnown"`
+	TokensKnown             bool              `json:"tokensKnown"`
+	Loop                    *GoalLoopEvidence `json:"loop,omitempty"`
+	Availability            Availability      `json:"availability"`
+	GoalID                  string            `json:"goalId,omitempty"`
+	FirstMetEventIndex      int               `json:"firstMetEventIndex"`
+	FirstMetTurnIndex       int               `json:"firstMetTurnIndex"`
+	TimeToFirstMet          time.Duration     `json:"timeToFirstMet,omitempty"`
+	TokenCostBeforeFirstMet int64             `json:"tokenCostBeforeFirstMet,omitempty"`
+	InterventionsBeforeMet  int               `json:"interventionsBeforeMet,omitempty"`
+	Regression              bool              `json:"regression"`
+	Restatement             bool              `json:"restatement"`
 }
 
 type EvidenceValidity struct {
@@ -480,80 +483,6 @@ func invocationValidity(facts []runsignal.InvocationFact) EvidenceValidity {
 		validity.Availability = Availability{State: AvailabilityUnreliable, Reason: "classified invocation share is below the minimum 90%"}
 	}
 	return validity
-}
-
-func deriveGoalProgress(run *domain.Run, events []*domain.RunEvent) GoalProgress {
-	if run == nil || strings.TrimSpace(run.GoalID) == "" {
-		return GoalProgress{Availability: Availability{State: AvailabilityUnavailable, Reason: "run carries no declared goal"}}
-	}
-	progress := GoalProgress{Availability: Availability{State: AvailabilityAvailable}, GoalID: run.GoalID, FirstMetEventIndex: -1, FirstMetTurnIndex: -1}
-	var firstMetAt time.Time
-	var markerTexts []string
-	metSeen := false
-	for index, event := range events {
-		if event == nil {
-			continue
-		}
-		message, ok := event.Data.(*domain.MessageEventData)
-		if !ok {
-			continue
-		}
-		text := strings.TrimSpace(message.Content)
-		lower := strings.ToLower(text)
-		isMet := strings.Contains(lower, "goal met") || strings.Contains(lower, "goal achieved") || strings.Contains(lower, "goal: met")
-		isUnmet := strings.Contains(lower, "goal unmet") || strings.Contains(lower, "goal: unmet")
-		if strings.Contains(lower, "goal") {
-			markerTexts = append(markerTexts, lower)
-		}
-		if isMet && firstMetAt.IsZero() {
-			firstMetAt = event.Timestamp
-			progress.FirstMetEventIndex = index
-			metSeen = true
-			if run.StartedAt != nil && !event.Timestamp.Before(*run.StartedAt) {
-				progress.TimeToFirstMet = event.Timestamp.Sub(*run.StartedAt)
-			}
-		}
-		if isUnmet && metSeen {
-			progress.Regression = true
-		}
-		if strings.EqualFold(message.Role, "assistant") && !firstMetAt.IsZero() && !event.Timestamp.After(firstMetAt) {
-			progress.FirstMetTurnIndex++
-		}
-	}
-	if !firstMetAt.IsZero() {
-		progress.TokenCostBeforeFirstMet = runsignal.AccountUsage(events).Between(events, time.Time{}, firstMetAt)
-	}
-	if !metSeen {
-		progress.Availability = Availability{State: AvailabilityDegraded, Reason: "goal is declared but no first-met marker is available"}
-	}
-	for i, event := range events {
-		if event == nil || (!firstMetAt.IsZero() && event.Timestamp.After(firstMetAt)) {
-			continue
-		}
-		if _, ok := event.Data.(*domain.MessageEventData); !ok || domain.MessageSource(event) != domain.MessageSourceOperator {
-			continue
-		}
-		for _, later := range events[i+1:] {
-			if later == nil || (!firstMetAt.IsZero() && later.Timestamp.After(firstMetAt)) {
-				continue
-			}
-			if _, assistant := later.Data.(*domain.MessageEventData); assistant {
-				progress.InterventionsBeforeMet++
-				break
-			}
-			if _, tool := later.Data.(*domain.ToolCallEventData); tool {
-				progress.InterventionsBeforeMet++
-				break
-			}
-		}
-	}
-	for i := 1; i < len(markerTexts); i++ {
-		if markerTexts[i] != markerTexts[i-1] {
-			progress.Restatement = true
-			break
-		}
-	}
-	return progress
 }
 
 func ledgerTargetRollups(calls []CrossScenarioCall) []LedgerTargetRollup {

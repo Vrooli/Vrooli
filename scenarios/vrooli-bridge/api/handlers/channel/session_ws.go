@@ -196,6 +196,17 @@ func (h *sessionWSHandler) handle(w http.ResponseWriter, r *http.Request) {
 				if err := write(&sessionv1.Frame{Payload: &sessionv1.Frame_Data{Data: &sessionv1.Data{Sequence: result.Sequence, Data: result.Data}}}); err != nil {
 					return
 				}
+				// Node output is session activity too. Without extending the
+				// read deadline an output-only stream (for example device
+				// media) would be torn down after one idle interval even
+				// though its node is continuously reporting bytes.
+				if current, getErr := h.manager.Get(id); getErr == nil {
+					extended := time.Now().Add(current.Idle)
+					if limit := current.OpenedAt.Add(current.MaxLifetime); limit.Before(extended) {
+						extended = limit
+					}
+					_ = conn.SetReadDeadline(extended)
+				}
 			case <-done:
 				return
 			}

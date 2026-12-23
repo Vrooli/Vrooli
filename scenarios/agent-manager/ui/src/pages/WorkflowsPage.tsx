@@ -46,8 +46,7 @@ export function WorkflowsPage() {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   // Desktop shows list and detail side by side and opens the newest execution;
   // a phone shows one at a time, so detail opens only on an explicit tap.
-  const [phoneDetailOpen, setPhoneDetailOpen] = useState(false);
-  const showList = isDesktop || !phoneDetailOpen;
+  const [phoneDetailOpen, setPhoneDetailOpen] = useState(Boolean(selectedId));
   const showDetail = isDesktop || phoneDetailOpen;
 
   const selected = useMemo(
@@ -55,16 +54,21 @@ export function WorkflowsPage() {
     [selectedId, workflows.data],
   );
 
+  const showList = isDesktop || !phoneDetailOpen || !selected;
+
   useEffect(() => {
-    if (!selected) {
-      setTrace(null);
-      return;
-    }
+    setTrace(null);
+    if (!selected) return;
+    let active = true;
     setSelectedId(selected.id);
     setDetailError(null);
-    void getTrace(selected.id).then(setTrace).catch((error: unknown) => {
+    void getTrace(selected.id).then((result) => {
+      if (active) setTrace(result);
+    }).catch((error: unknown) => {
+      if (!active) return;
       setDetailError(error instanceof Error ? error.message : "Failed to load workflow trace");
     });
+    return () => { active = false; };
   }, [selected, getTrace]);
 
   const runControl = async (operation: "cancel" | "retry" | "resume") => {
@@ -131,6 +135,7 @@ export function WorkflowsPage() {
               {workflows.data?.map((execution) => (
                 <button
                   key={execution.id}
+                  disabled={busy}
                   type="button"
                   onClick={() => {
                     setSelectedId(execution.id);
@@ -189,14 +194,14 @@ export function WorkflowsPage() {
 
                 <section aria-labelledby="attempts-title">
                   <h3 id="attempts-title" className="mb-2 text-sm font-semibold">Attempts and identity</h3>
-                  {!trace ? <p className="text-sm text-muted-foreground">Loading trace…</p> : trace.attempts.length === 0 ? <p className="text-sm text-muted-foreground">No node attempts recorded.</p> : (
+                  {!trace ? <p className="text-sm text-muted-foreground">{detailError ? "Trace unavailable." : "Loading trace…"}</p> : trace.attempts.length === 0 ? <p className="text-sm text-muted-foreground">No node attempts recorded.</p> : (
                     <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-muted-foreground"><tr><th className="p-2">Node / identity</th><th className="p-2">Strategy</th><th className="p-2">Status</th><th className="p-2">Run / conversation</th><th className="p-2">Continuation / child</th><th className="p-2">Bound input</th></tr></thead><tbody>{trace.attempts.map((attempt) => <tr key={attempt.id} className="border-t border-border"><td className="p-2">{attempt.nodeId} #{attempt.ordinal}<span className="block text-muted-foreground">{attempt.profileIdentity || "—"}</span></td><td className="p-2">{attempt.strategy}</td><td className="p-2">{attempt.status}</td><td className="p-2 font-mono">{shortId(attempt.runId)} / {shortId(attempt.conversationId)}</td><td className="p-2 font-mono">{shortId(attempt.sourceAttemptId)} / {shortId(attempt.childExecutionId)}</td><td className="p-2 font-mono">{attempt.inputSnapshotSizeBytes.toString()} B · {shortId(attempt.inputSnapshotDigest.replace("sha256:", ""))}</td></tr>)}</tbody></table></div>
                   )}
                 </section>
 
                 <section aria-labelledby="journal-title">
                   <h3 id="journal-title" className="mb-2 text-sm font-semibold">Lifecycle journal</h3>
-                  {trace?.journal.length ? <ol className="max-h-64 space-y-1 overflow-auto text-xs">{trace.journal.map((entry) => <li key={entry.id} className="grid grid-cols-[3rem_1fr_auto] gap-2 rounded bg-muted/30 p-2"><span>#{entry.sequence.toString()}</span><span>{entry.kind} · node {entry.nodeId || "—"} · attempt {shortId(entry.attemptId)}</span><span className="text-muted-foreground">{entry.payloadSizeBytes.toString()} B</span></li>)}</ol> : <p className="text-sm text-muted-foreground">No journal events recorded.</p>}
+                  {!trace ? null : trace.journal.length ? <ol className="max-h-64 space-y-1 overflow-auto text-xs">{trace.journal.map((entry) => <li key={entry.id} className="grid grid-cols-[3rem_1fr_auto] gap-2 rounded bg-muted/30 p-2"><span>#{entry.sequence.toString()}</span><span>{entry.kind} · node {entry.nodeId || "—"} · attempt {shortId(entry.attemptId)}</span><span className="text-muted-foreground">{entry.payloadSizeBytes.toString()} B</span></li>)}</ol> : <p className="text-sm text-muted-foreground">No journal events recorded.</p>}
                 </section>
               </article>
             ) : null}

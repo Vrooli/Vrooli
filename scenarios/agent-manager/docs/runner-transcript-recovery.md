@@ -82,9 +82,15 @@ For each `running` run it:
 
 1. Reopens the transcript from `transcript_cursor`
 2. Replays any missing events into the database through the same runner parser used during live execution
-3. Checks whether `runner_pid` is still alive
+3. Checks for the tagged executor, including the recorded PID for legacy continuation tags
 4. If alive, starts a polling tailer so new transcript bytes continue flowing into the event stream
-5. If dead, finalizes from the terminal transcript signal when one exists; otherwise preserves the run as `needs_review` with typed `interruption/crash` state and the actionable handoff `runner exited before terminal event`
+5. After confirmed exit, checks the remaining bytes again if the first read ended without a terminal signal. This catches a final line written during process discovery. Recovery finalizes from a terminal signal when available. Without a terminal signal it preserves the run as `needs_review` with typed `interruption/crash` state and the handoff `runner exited before terminal event`.
+
+If process discovery fails, recovery can still persist nonterminal progress.
+It leaves the terminal line available for retry, preserves the lifecycle
+and keeps recorded process identities even on previously finalized runs.
+A reattached tailer retries on its next poll. Startup failures remain
+available to the stale sweep or explicit recovery.
 
 A managed run can crash before persisting its transcript path. When process
 discovery confirms the tagged executor is absent, recovery preserves the run as
@@ -93,6 +99,33 @@ evidence, and a handoff that identifies the missing transcript. A live executor,
 failed process discovery, or a recorded path that cannot be read leaves
 recovery unresolved for owner diagnosis. The stale sweep also requires a
 successful full-row reload before making a recovery decision.
+
+For managed OpenCode research, the guarded process-start update records the
+running lifecycle version in `runs.engine_goal_lifecycle`. A successful
+terminal transcript can return control to the engine only when the recovery
+writer wins finalization for that generation and the latest goal event still
+binds the active objective to the same codec session. Recovery reads prior
+verdicts to preserve the turn budget. Continuation admission checks the
+settled generation again, along with the live switch and original deadline.
+
+Legacy rows have no engine generation. A manual continuation, a different
+session, a stopped goal or missing activation evidence leaves the recovered
+process result available without automatic dispatch.
+
+Startup also checks completed engine invocations with an active goal and
+a matching lifecycle. The driver records the completed lifecycle in each
+managed verdict and writes its repetition metric in the same SQLite
+transaction. Recovery uses that evidence at three interruption points.
+
+- Before a decision is saved, evaluate the report using the previous budget.
+- After a continue decision, reuse it and the existing turn idempotency key.
+  Recheck current limits and avoid repeating a possible compaction. A pending
+  continuation receipt requires reconciliation before another dispatch.
+- After a terminal decision, publish the missing goal stop without dispatching.
+
+A later startup excludes a published stop. The integration test
+`TestEngineDecisionProcessRestart` suspends a child process at each boundary
+and checks the next owner's decisions against its file-backed database.
 
 During API shutdown, the reconciler closes admission for recovery observers,
 cancels the reconciliation loop and both kinds of reattached transcript

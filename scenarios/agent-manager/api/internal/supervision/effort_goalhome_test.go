@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 	eventpb "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-events/v1/domain"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const goalHomeRef = "scenarios/device-control/docs/internal/goal"
@@ -163,7 +164,8 @@ func TestEffortGoalHomeProjectsRegisteredHome(t *testing.T) {
 	}
 	s.SetSpendReader(fakeSpend{weighted: map[uuid.UUID]float64{measured: 640000, active: 120000}, limit: 1000000})
 
-	home := goalHomeBoardRow(t, s, c).GetGoalHome()
+	boardRow := goalHomeBoardRow(t, s, c)
+	home := boardRow.GetGoalHome()
 	if home == nil || home.State != "available" || home.Path != goalHomeRef {
 		t.Fatalf("goal home not projected: %+v", home)
 	}
@@ -175,6 +177,36 @@ func TestEffortGoalHomeProjectsRegisteredHome(t *testing.T) {
 	}
 	if home.LastAcceptedUnit != "E25" || home.LastAcceptedAt == nil {
 		t.Fatalf("last acceptance: %+v", home)
+	}
+	// Local test-only enrollment: three deliberately stable, source-shaped
+	// values are persisted through RecordCallerSignal and read back through the
+	// same EffortService board projection. This proves the board path; it is not
+	// a live Agent Manager enrollment or alarm claim.
+	effortRef := boardRow.GetEnrollment().GetEffortRef()
+	orchestratorID := boardRow.GetEnrollment().GetSubjects()[0].GetRunId()
+	orchestratorUUID := uuid.MustParse(orchestratorID)
+	c.runs[orchestratorUUID].WorkReferences = []*eventpb.WorkReference{effortReference(effortRef, "orchestrator")}
+	for i := 0; i < 3; i++ {
+		measurement := &pb.ResearchMeasurement{
+			TopicId: "experiment-operations", WorkstreamIds: []string{"EO1"}, DimensionId: "computed-measures",
+			Value: 1, Unit: "dimensions", TargetOp: ">=", TargetValue: 436,
+			ObservedAt: timestamppb.New(time.Date(2026, 12, 22, 0, 40+i, 0, 0, time.UTC)),
+			ProducerId: "research-desk.measurement-producer", ProducerRevision: "v1",
+			SourceLocator:  "/home/matthalloran8/.vrooli/research/topics",
+			SourceSha256:   "a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127",
+			IdempotencyKey: "computed-measures:test-stable-" + string(rune('0'+i)),
+		}
+		if _, err := s.RecordCallerSignal(context.Background(), &pb.RecordEffortSignalRequest{EffortRef: effortRef, Kind: SignalMeasurement, RunId: orchestratorID, Measurement: measurement}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	board, err := s.Board(context.Background(), &pb.GetEffortBoardRequest{EffortRef: effortRef})
+	if err != nil || len(board.GetRows()) != 1 {
+		t.Fatalf("measurement board: %v %+v", err, board)
+	}
+	dimensions := board.GetRows()[0].GetGoalHome().GetResearchDimensions()
+	if len(dimensions) != 1 || dimensions[0].GetTopicId() != "experiment-operations" || dimensions[0].GetCurrent() != 1 || dimensions[0].GetTarget() != 436 || dimensions[0].GetUnit() != "dimensions" || dimensions[0].GetTrend() != "flat" || dimensions[0].GetTriggerState() != "flatline" || dimensions[0].GetSourceSha256() != "a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127" {
+		t.Fatalf("typed dimension or stable-value alarm missing from board: %+v", dimensions)
 	}
 	if len(home.NeedsOperator) != 1 || !strings.Contains(home.NeedsOperator[0], "BAS-D-070") {
 		t.Fatalf("needs operator: %q", home.NeedsOperator)

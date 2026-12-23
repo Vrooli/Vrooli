@@ -49,6 +49,12 @@ func runListWhere(filter repository.RunListFilter) (string, []interface{}, error
 		conditions = append(conditions, "runs.agent_profile_id = ?")
 		args = append(args, *filter.AgentProfileID)
 	}
+	if filter.PendingEngineDecision {
+		conditions = append(conditions, `runs.status = ? AND runs.engine_goal_lifecycle = runs.lifecycle_version - 1
+			AND (SELECT CASE WHEN json_valid(e.data) THEN json_extract(e.data, '$.status') END FROM run_events e
+			     WHERE e.run_id = runs.id AND e.event_type = ? ORDER BY e.sequence DESC LIMIT 1) = 'active'`)
+		args = append(args, string(domain.RunStatusComplete), string(domain.EventTypeGoalStatusChanged))
+	}
 	if filter.Status != nil {
 		conditions = append(conditions, "runs.status = ?")
 		args = append(args, string(*filter.Status))

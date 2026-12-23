@@ -421,3 +421,20 @@ func TestValidateConfinesScenarioSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestGeneratedBuildSnapshotDoesNotChangeSourceFindings(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"vrooli-build-1122", filepath.Join("api", "vrooli-build-code")} {
+		path := filepath.Join(root, dir)
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "fixture.go"), []byte(`exec.Command("opencode")`), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := directSpawnBypasses(root)
+	if len(got) != 1 || !strings.Contains(filepath.ToSlash(got[0]), "api/vrooli-build-code/fixture.go") {
+		t.Fatalf("source matches %v", got)
+	}
+}

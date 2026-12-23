@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "agent-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "62de02d20a1713bce9ddb4965fc865c79a94a6c30154df0aca1692c976824059",
+  "manifest_hash": "5f55335e595b931677c14782ca6e8a6dd8f5568cb884e0b3c12d7e7e559fe721",
   "commands": [
     {
       "path": "annotations benchmark",
@@ -608,6 +608,11 @@
       "binding": "."
     },
     {
+      "path": "run queue",
+      "group": "run",
+      "command": "queue"
+    },
+    {
       "path": "run quiesce",
       "group": "run",
       "command": "quiesce",
@@ -647,6 +652,18 @@
       "path": "run result",
       "group": "run",
       "command": "result",
+      "binding": "."
+    },
+    {
+      "path": "run resume-from-failed",
+      "group": "run",
+      "command": "resume-from-failed",
+      "binding": "."
+    },
+    {
+      "path": "run review-access",
+      "group": "run",
+      "command": "review-access",
       "binding": "."
     },
     {

@@ -43,3 +43,29 @@ func (s Service) Update(ctx context.Context, p Policy, revision int64) (Policy, 
 	}
 	return s.Repository.Update(ctx, p, revision)
 }
+
+// Patch applies an owner's access change while preserving any stored deadline
+// the caller did not explicitly set. Authorization is rechecked around the read
+// and the write so a revocation between them denies the change.
+func (s Service) Patch(ctx context.Context, p Policy, revision int64, setReadDeadline, setDraftDeadline, setReadCodesDeadline bool) (Policy, error) {
+	if s.Repository == nil || authorize(ctx, "vrooli-mail:destructive") != nil {
+		return Policy{}, ErrDenied
+	}
+	current, err := s.Repository.Read(ctx)
+	if err != nil {
+		return Policy{}, err
+	}
+	if !setReadDeadline {
+		p.ReadExpiresAtUnix = current.ReadExpiresAtUnix
+	}
+	if !setDraftDeadline {
+		p.DraftExpiresAtUnix = current.DraftExpiresAtUnix
+	}
+	if !setReadCodesDeadline {
+		p.ReadCodesExpiresAtUnix = current.ReadCodesExpiresAtUnix
+	}
+	if authorize(ctx, "vrooli-mail:destructive") != nil {
+		return Policy{}, ErrDenied
+	}
+	return s.Repository.Update(ctx, p, revision)
+}

@@ -41,6 +41,15 @@ func (r *Reconciler) RecoverInFlightRuns(ctx context.Context) error {
 		return err
 	}
 
+	// Snapshot both populations before starting any new continuations. A
+	// recovered turn can complete while the rest of startup is still running.
+	var decisions []*domain.Run
+	if r.hooks != nil && r.events != nil {
+		decisions, err = r.runs.List(ctx, repository.RunListFilter{PendingEngineDecision: true})
+		if err != nil {
+			return fmt.Errorf("list pending engine decisions: %w", err)
+		}
+	}
 	recoveryLog := obs.Component("recovery")
 	for _, run := range runs {
 		if run.ExecutionMode.Normalized() == domain.ExecutionModeImported {
@@ -67,6 +76,17 @@ func (r *Reconciler) RecoverInFlightRuns(ctx context.Context) error {
 		if _, err := r.recoverRun(ctx, full, true); err != nil {
 			recoveryLog.Warn("run recovery failed", obs.KeyRunID, run.ID.String(), obs.KeyError, err.Error())
 		}
+	}
+
+	for _, candidate := range decisions {
+		current, err := r.runs.Get(ctx, candidate.ID)
+		if err != nil {
+			return fmt.Errorf("read pending engine decision: %w", err)
+		}
+		if current == nil || current.LifecycleVersion != candidate.LifecycleVersion || current.ExecutionMode.Normalized() != domain.ExecutionModeCodecPipe {
+			continue
+		}
+		r.resumeRecoveredGoal(ctx, current, candidate.LifecycleVersion-1)
 	}
 
 	pending := domain.RunStatusPending
@@ -110,6 +130,19 @@ func (r *Reconciler) RecoverRun(ctx context.Context, runID uuid.UUID) (*RecoverR
 	return r.recoverRun(ctx, run, false)
 }
 
+// A failed discovery cannot authorize consuming a terminal marker, declaring
+// interruption or retiring the identity needed to find a surviving executor.
+func (r *Reconciler) requireExecutorExit(ctx context.Context, run *domain.Run, liveReason string) error {
+	alive, err := r.probeRunProcess(ctx, run)
+	if err != nil {
+		return fmt.Errorf("executor exit unconfirmed: %w", err)
+	}
+	if alive {
+		return errors.New(liveReason)
+	}
+	return nil
+}
+
 func (r *Reconciler) recoverRun(ctx context.Context, run *domain.Run, allowTail bool) (_ *RecoverResult, recoveryErr error) {
 	if run.ExecutionMode.Normalized() == domain.ExecutionModeImported {
 		return &RecoverResult{Run: run, Idempotent: true, Message: "imported history has no Agent Manager executor to recover"}, nil
@@ -133,8 +166,8 @@ func (r *Reconciler) recoverRun(ctx context.Context, run *domain.Run, allowTail 
 			// that happened after finalization. Do not let that stale identity
 			// keep lifecycle admission unknown, but never clear it while the
 			// exact tagged executor is still alive.
-			if r.isProcessAlive(ctx, run) {
-				return nil, fmt.Errorf("terminal run retains a live executor")
+			if err := r.requireExecutorExit(ctx, run, "terminal run retains a live executor"); err != nil {
+				return nil, err
 			}
 			if clearer, ok := r.runs.(repository.RunRecoveryProcessIdentityClearer); ok {
 				cleared, err := clearer.ClearTerminalRunnerProcessIdentity(ctx, run.ID, run.LifecycleVersion, run.OwnerEpoch, int64(run.RunnerPID), int64(run.RunnerPGID))
@@ -165,8 +198,8 @@ func (r *Reconciler) recoverRun(ctx context.Context, run *domain.Run, allowTail 
 		return nil, err
 	}
 	if parser == nil {
-		if r.isProcessAlive(ctx, run) {
-			return nil, fmt.Errorf("no transcript parser available for live executor")
+		if err := r.requireExecutorExit(ctx, run, "no transcript parser available for live executor"); err != nil {
+			return nil, err
 		}
 		return r.recordRecoveredInterruption(ctx, run, missingRecoveryParser)
 	}
@@ -180,7 +213,11 @@ func (r *Reconciler) recoverRun(ctx context.Context, run *domain.Run, allowTail 
 		return r.finalizeRecoveredRun(ctx, run, terminal)
 	}
 
-	if r.isProcessAlive(ctx, run) {
+	alive, probeErr := r.probeRunProcess(ctx, run)
+	if probeErr != nil {
+		return nil, fmt.Errorf("executor exit unconfirmed: %w", probeErr)
+	}
+	if alive {
 		if allowTail {
 			if err := r.startTailer(ctx, run, transcriptPath, state, parser); err != nil {
 				return nil, err
@@ -189,7 +226,13 @@ func (r *Reconciler) recoverRun(ctx context.Context, run *domain.Run, allowTail 
 		return &RecoverResult{Run: run, Recovered: true, Message: fmt.Sprintf("resumed run %s from transcript at offset %d", run.ID, run.TranscriptCursor)}, nil
 	}
 
-	return r.recordRecoveredInterruption(ctx, run, "runner exited before terminal event")
+	// The executor may have written its final line between EOF and the
+	// absence probe. Drain from the advanced cursor after confirmed exit.
+	terminal, err = r.drainTranscript(ctx, run, transcriptPath, state, parser)
+	if err != nil {
+		return nil, err
+	}
+	return r.finalizeRecoveredRun(ctx, run, terminal)
 }
 
 func (r *Reconciler) finalizeRecoveredRun(ctx context.Context, run *domain.Run, terminal *runner.TranscriptTerminal) (*RecoverResult, error) {
@@ -223,6 +266,7 @@ func (r *Reconciler) finalizeRecoveredRun(ctx context.Context, run *domain.Run, 
 }
 
 func (r *Reconciler) commitRecoveredTerminalResult(ctx context.Context, run *domain.Run, terminal *runner.TranscriptTerminal, result *domain.RunResult, summary *domain.RunSummary) (*RecoverResult, error) {
+	runningVersion := run.LifecycleVersion
 	run.ExitCode = intPtr(terminal.ExitCode)
 	execution := &runner.ExecuteResult{
 		Success:      terminal.Success,
@@ -284,7 +328,38 @@ func (r *Reconciler) commitRecoveredTerminalResult(ctx context.Context, run *dom
 		Sandbox:   r.sandbox,
 	})
 	r.markProjectionPending(ctx, current)
+	if terminal.Success && r.resumeRecoveredGoal(ctx, current, runningVersion) {
+		// A continuation can already own the run. Do not hand callers the
+		// completed snapshot of the invocation it superseded.
+		latest, readErr := r.runs.Get(ctx, current.ID)
+		if readErr != nil {
+			return nil, fmt.Errorf("read recovered goal decision: %w", readErr)
+		}
+		return &RecoverResult{Run: latest, Recovered: true, Message: "recovered invocation and evaluated its managed goal"}, nil
+	}
 	return &RecoverResult{Run: current, Recovered: true, Message: "recovered terminal result through normal run lifecycle"}, nil
+}
+
+// Only the winner of the terminal lifecycle write may transfer an admitted
+// engine turn back to the driver. A manual turn can share its session and
+// kernel, so the session activation alone is insufficient.
+func (r *Reconciler) resumeRecoveredGoal(ctx context.Context, run *domain.Run, runningVersion int64) bool {
+	if r.hooks == nil || r.events == nil || run.Status != domain.RunStatusComplete ||
+		run.EngineGoalLifecycle == nil || *run.EngineGoalLifecycle != runningVersion ||
+		run.LifecycleVersion != runningVersion+1 || run.SessionID == "" ||
+		!managedEngineGoal(run) || !hasEngineGoalContract(run) || researchDeadline(run) == nil {
+		return false
+	}
+	if !phases.ActiveResearchSession(ctx, r.events, run) {
+		return false
+	}
+	brief := run.ResolvedConfig.WorkerBrief
+	if brief == "" {
+		brief = run.CharterPath
+	}
+	version := run.LifecycleVersion
+	r.hooks.driveGoalLoopAt(phases.WithEngineGoalTurn(ctx), run, brief, &version)
+	return true
 }
 
 func (r *Reconciler) recoverWithoutTranscript(ctx context.Context, run *domain.Run, transcriptErr error) (*RecoverResult, error) {
@@ -355,7 +430,9 @@ func (r *Reconciler) drainTranscript(ctx context.Context, run *domain.Run, trans
 		setter.SetTranscriptSession(run.SessionID, run.TranscriptCursor == 0)
 	}
 	persistedSessionID := run.SessionID
+	restorer, _ := transcriptParser.(runner.TranscriptCursorRestorer)
 	_, terminal, err := runner.Consume(ctx, runner.ConsumeArgs{
+		Restorer:   restorer,
 		RunID:      run.ID,
 		Transcript: transcriptPath,
 		StartAt:    run.TranscriptCursor,
@@ -368,8 +445,8 @@ func (r *Reconciler) drainTranscript(ctx context.Context, run *domain.Run, trans
 			// Until the positively identified process exits, do not consume
 			// that boundary or use it to settle the current lifecycle. Consume
 			// calls this before OnAdvance, preserving it for later diagnosis.
-			if r.isProcessAlive(ctx, run) {
-				return fmt.Errorf("terminal transcript evidence conflicts with a live executor")
+			if err := r.requireExecutorExit(ctx, run, "terminal transcript evidence conflicts with a live executor"); err != nil {
+				return err
 			}
 			return nil
 		},
@@ -584,7 +661,10 @@ func (r *Reconciler) startTailer(ownerCtx context.Context, run *domain.Run, tran
 			if current.LifecycleVersion != run.LifecycleVersion || !current.Status.LivenessPolicy().ExpectsProcess {
 				return
 			}
-			if _, err := r.recoverRun(ctx, current, false); err == nil && !r.isProcessAlive(ctx, current) {
+			// The recovery decision owns the exit observation. A second probe
+			// can race process exit and strand the last transcript lines.
+			result, err := r.recoverRun(ctx, current, false)
+			if err == nil && result != nil && result.Run != nil && (result.Run.LifecycleVersion != run.LifecycleVersion || !result.Run.Status.LivenessPolicy().ExpectsProcess) {
 				return
 			}
 			select {

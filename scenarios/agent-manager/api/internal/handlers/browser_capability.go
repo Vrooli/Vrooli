@@ -750,7 +750,7 @@ func (h *Handler) ResolveBrowserProfile(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status": "active", "run_id": runID.String(), "grant_receipt": receipt, "mode": capability.Mode,
 		"permission_profile": capability.Permissions, "budget": capability.Budget,
-		"session_permission_mapping":           map[string]any{"view": capability.Permissions.View, "control": capability.Permissions.Control, "profile_mode": profileMode, "extension_access": len(capability.Permissions.ExtensionIDs) > 0, "extension_permissions": emptyExtensionPermissions(capability.Permissions.ExtensionIDs)},
+		"session_permission_mapping":           map[string]any{"view": capability.Permissions.View, "control": capability.Permissions.Control, "profile_mode": profileMode, "extension_access": len(capability.Permissions.ExtensionIDs) > 0, "extension_permissions": extensionPermissions(capability.Permissions.ExtensionIDs, capability.Permissions.ExtensionPermissions)},
 		"unsupported_sessionpermission_fields": unsupportedFields,
 	})
 }
@@ -765,10 +765,12 @@ func sessionPermissionProfileMode(mode browsercapability.SessionProfileMode) (st
 	}
 }
 
-func emptyExtensionPermissions(ids []string) map[string][]string {
+func extensionPermissions(ids []string, configured map[string][]string) map[string][]string {
 	permissions := make(map[string][]string, len(ids))
 	for _, id := range ids {
-		permissions[id] = []string{}
+		values := make([]string, 0, len(configured[id]))
+		values = append(values, configured[id]...)
+		permissions[id] = values
 	}
 	return permissions
 }

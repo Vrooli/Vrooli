@@ -19,6 +19,7 @@ import (
 	"agent-manager/internal/repository"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 type sessionPersistenceRuns struct {
@@ -624,4 +625,103 @@ func TestGroundWorkingDir(t *testing.T) {
 			t.Fatalf("directive must contain the dir: %q", got)
 		}
 	})
+}
+
+func TestOpenCodeExpiredKeyRespectsAdmittedProviders(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		tools     int
+		fallbacks []string
+		want      string
+	}{
+		{"alternate", 0, []string{"go/b", "router/a"}, "go/a,router/a,router/a"},
+		{"subscription only", 0, nil, "go/a"},
+		{"same provider", 0, []string{"go/b"}, "go/a"},
+		{"already acted", 1, []string{"router/a"}, "go/a"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := domain.ExecutionCandidate{RunnerType: domain.RunnerTypeOpenCode, SelectionType: domain.ModelSelectionTypeModel, Model: "go/a", Fallbacks: tc.fallbacks}
+			run := &domain.Run{ID: uuid.New(), ResolvedConfig: &domain.RunConfig{RunnerType: c.RunnerType, Model: c.Model, PolicySnapshot: &domain.ExecutionPolicySnapshot{CatalogDigest: "fixture", Candidates: []domain.ExecutionCandidate{c}}}}
+			mock := runner.NewMockRunner(c.RunnerType)
+			var seen []string
+			mock.ExecuteFunc = func(_ context.Context, r runner.ExecuteRequest) (*runner.ExecuteResult, error) {
+				m := r.ResolvedConfig.Model
+				seen = append(seen, m)
+				if m == "router/a" {
+					return successResult(), nil
+				}
+				result := &runner.ExecuteResult{ExitCode: 1, ErrorMessage: "AI.Error: This API key has expired. Create a new API key."}
+				result.Metrics.ToolCallCount = tc.tools
+				return result, nil
+			}
+			input := ExecuteWithModelFallbackInput{ExecuteAgentInput: ExecuteAgentInput{Deps: Deps{Events: &filterableEventStore{}, Levers: config.DefaultLevers()}, Run: run, RunStateRoot: t.TempDir(), Runner: mock}}
+			out := ExecuteWithModelFallback(t.Context(), input)
+			if out.Result != nil && out.Result.Success {
+				ExecuteWithModelFallback(t.Context(), input)
+			}
+			if got := strings.Join(seen, ","); got != tc.want {
+				t.Fatalf("attempts %s, want %s, error %v", got, tc.want, out.ExecErr)
+			}
+		})
+	}
+}
+
+func TestOpenCodeContinuationProviderLimit(t *testing.T) {
+	c := domain.ExecutionCandidate{RunnerType: domain.RunnerTypeOpenCode, SelectionType: domain.ModelSelectionTypeModel, Model: "go/a", Fallbacks: []string{"go/b", "router/a"}}
+	run := &domain.Run{ID: uuid.New(), SessionID: "same", ResolvedConfig: &domain.RunConfig{RunnerType: c.RunnerType, Model: c.Model, PolicySnapshot: &domain.ExecutionPolicySnapshot{CatalogDigest: "fixture", Candidates: []domain.ExecutionCandidate{c}}}}
+	mock := runner.NewMockRunner(c.RunnerType)
+	var seen []string
+	mock.ContinueFunc = func(_ context.Context, r runner.ContinueRequest) (*runner.ExecuteResult, error) {
+		if r.SessionID != "same" {
+			t.Fatal("changed session")
+		}
+		m := r.ResolvedConfig.Model
+		seen = append(seen, m)
+		if m == "router/a" {
+			return successResult(), nil
+		}
+		return &runner.ExecuteResult{ExitCode: 1, CodingLimit: &cliutil.CodingLimit{Harness: "opencode", Kind: "provider_limit"}}, nil
+	}
+	input := ExecuteWithModelFallbackInput{ExecuteAgentInput: ExecuteAgentInput{Deps: Deps{Events: &filterableEventStore{}, Levers: config.DefaultLevers()}, Run: run, Runner: mock}}
+	for i := 0; i < 2; i++ {
+		result, err := ContinueWithModelFallback(t.Context(), input, runner.ContinueRequest{SessionID: run.SessionID, ResolvedConfig: run.ResolvedConfig})
+		if err != nil || result == nil || !result.Success {
+			t.Fatalf("result %+v error %v", result, err)
+		}
+	}
+	if got := strings.Join(seen, ","); got != "go/a,router/a,router/a" {
+		t.Fatal(got)
+	}
+}
+
+func TestManagedMissingModelContinuesOnlyBeforeAction(t *testing.T) {
+	for _, tools := range []int{0, 1} {
+		c := domain.ExecutionCandidate{RunnerType: domain.RunnerTypeOpenCode, SelectionType: domain.ModelSelectionTypeModel, Model: "go/a", Fallbacks: []string{"go/b"}}
+		cfg := &domain.RunConfig{RunnerType: c.RunnerType, Model: c.Model, Until: "verify the release",
+			Admission:      &domain.RunAdmission{CreateCaller: &domain.CreateRunCaller{Kind: "research-desk-commission"}},
+			PolicySnapshot: &domain.ExecutionPolicySnapshot{CatalogDigest: "fixture", Candidates: []domain.ExecutionCandidate{c}}}
+		run := &domain.Run{ID: uuid.New(), SessionID: "original", ResolvedConfig: cfg}
+		mock := runner.NewMockRunner(c.RunnerType)
+		attempts := 0
+		mock.ContinueFunc = func(_ context.Context, req runner.ContinueRequest) (*runner.ExecuteResult, error) {
+			attempts++
+			if req.SessionID != "original" {
+				t.Fatal("lost receipt session")
+			}
+			if req.ResolvedConfig.Model == "go/b" {
+				if tools != 0 {
+					t.Fatal("replayed a turn that had acted")
+				}
+				return successResult(), nil
+			}
+			result := &runner.ExecuteResult{ExitCode: 1, ErrorMessage: "SessionRunnerModel.ModelUnavailableError: Model unavailable: go/a"}
+			result.Metrics.ToolCallCount = tools
+			return result, nil
+		}
+		input := ExecuteWithModelFallbackInput{ExecuteAgentInput: ExecuteAgentInput{Deps: Deps{Events: &filterableEventStore{}, Levers: config.DefaultLevers()}, Run: run, Runner: mock}}
+		result, err := ContinueWithModelFallback(t.Context(), input, runner.ContinueRequest{SessionID: run.SessionID, ResolvedConfig: cfg})
+		if attempts != 2-tools || result == nil || result.Success != (tools == 0) {
+			t.Fatalf("tools=%d attempts=%d result=%+v err=%v", tools, attempts, result, err)
+		}
+	}
 }

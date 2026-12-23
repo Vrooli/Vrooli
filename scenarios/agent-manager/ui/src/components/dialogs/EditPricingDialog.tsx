@@ -219,6 +219,7 @@ export function EditPricingDialog({ model, onClose, onPricingUpdated }: EditPric
                             <Input
                               type="number"
                               step="0.01"
+                              aria-label={`${label} price per million`}
                               placeholder="0.00"
                               value={pendingPrice}
                               onChange={(e) => setPendingPrice(e.target.value)}

@@ -113,3 +113,14 @@ func TestWriteRunReportWithResearchBudgetIncludesRunBoundSpendAndBenefit(t *test
 		t.Fatalf("run-bound spend/benefit evidence lost: %#v", budget)
 	}
 }
+
+func TestRunReportPendingGoalDoesNotAcquireCompletion(t *testing.T) {
+	r := &runreport.RunReport{Goal: runreport.GoalProgress{
+		Availability: runreport.Availability{State: runreport.AvailabilityDegraded},
+		Loop:         &runreport.GoalLoopEvidence{Decisions: 3, Measured: 2, Pressure: 1, ContextTokens: 350, WindowTokens: 1000, CompactPercent: 35, StopReason: "pending_verification"},
+	}}
+	p := runReportToProto(r).GetGoalProgress()
+	if p == nil || p.FirstMetEventIndex != nil || p.TimeToFirstMetMs != nil || p.TokensToFirstMet != nil || p.GetLoop().GetCompactPercent() != 35 || p.GetLoop().GetPressure() != 1 || p.GetLoop().GetStopReason() != "pending_verification" {
+		t.Fatalf("goal projection: %v", p)
+	}
+}

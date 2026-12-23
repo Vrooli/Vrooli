@@ -31,7 +31,8 @@ func resolvePersistedRunResult(ctx context.Context, store event.Store, runID uui
 	// supersede interim samples and provider turns outrank message counts.
 	fact := invocationreadmodel.ProjectRun(&domain.Run{ID: runID, Summary: &domain.RunSummary{TurnsUsed: fallbackTurns}}, events, time.Now())
 	result := domain.ResolveRunResult(latestTurnResultEvents(events), success, exitCode, terminalReason)
-	return result, domain.SummaryFromRunResult(result, int(fact.Turns), fact.TotalTokens, int(fact.InputTokens), fact.TotalCostUSD), nil
+	contextTokens, _ := domain.LatestContext(events, "")
+	return result, domain.SummaryFromRunResult(result, int(fact.Turns), fact.TotalTokens, int(contextTokens), fact.TotalCostUSD), nil
 }
 
 // latestTurnResultEvents prevents terminal outputs from earlier continuation

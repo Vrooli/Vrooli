@@ -266,6 +266,12 @@ func TestContinueRun_DeletedWorkspaceUsesPinnedMappingAcrossTaskChangeAndCreateL
 	if err != nil {
 		t.Fatalf("create new run after task mapping change: %v", err)
 	}
+	// The executor still uses the provider and writes checkpoints after
+	// CreateRun returns. Settle it before changing the fixture or cleaning up.
+	settled, err := svc.WaitRun(ctx, newRun.ID, 10*time.Second)
+	if err != nil || settled == nil || settled.Run == nil || !settled.Run.Status.IsSettled() {
+		t.Fatalf("new workspace run did not settle: %+v, %v", settled, err)
+	}
 	if newRun.ResolvedConfig == nil || newRun.ResolvedConfig.WorkspaceBinding == nil ||
 		newRun.ResolvedConfig.WorkspaceBinding.ProjectRoot != newRoot || newRun.ResolvedConfig.WorkspaceBinding.ScopePath != newScope {
 		t.Fatalf("new run did not pin the updated task mapping: %+v", newRun.ResolvedConfig)

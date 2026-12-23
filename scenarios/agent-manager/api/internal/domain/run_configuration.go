@@ -342,10 +342,13 @@ type StatusEventData struct {
 // the harness marker is evidence consumed by workflow policy, not authority to
 // bypass the workflow's structured-result and review contracts.
 type GoalStatusChangedEventData struct {
-	Objective  string `json:"objective"`
-	Status     string `json:"status"`
-	Iteration  int    `json:"iteration,omitempty"`
-	LastReason string `json:"lastReason,omitempty"`
+	// SingleTurnLifecycle binds a managed prompt-only activation to its
+	// running generation. Manual resumes may share both goal and session.
+	SingleTurnLifecycle *int64 `json:"singleTurnLifecycle,omitempty"`
+	Objective           string `json:"objective"`
+	Status              string `json:"status"`
+	Iteration           int    `json:"iteration,omitempty"`
+	LastReason          string `json:"lastReason,omitempty"`
 }
 
 func (d *GoalStatusChangedEventData) EventType() RunEventType { return EventTypeGoalStatusChanged }
@@ -569,6 +572,29 @@ func (d *UsageEventData) Counters() UsageCounters {
 
 func (d *UsageEventData) EventType() RunEventType { return EventTypeMetric }
 func (d *UsageEventData) isEventPayload()         {}
+
+// LatestContext returns the last parent request footprint, including cache hits.
+// Output-only deltas and whole-invocation reconciliation are not new samples.
+// A model change invalidates a previous model's context.
+func LatestContext(events []*RunEvent, model string) (int64, string) {
+	var tokens int64
+	for _, e := range events {
+		if e == nil {
+			continue
+		}
+		d, ok := e.Data.(*UsageEventData)
+		if !ok || d == nil || d.ParentToolUseID != "" || d.ReconciliationAuthority && d.Cumulative == nil {
+			continue
+		}
+		if d.Model != "" && d.Model != model {
+			model, tokens = d.Model, 0
+		}
+		if d.InputTokens > 0 || d.CacheCreationTokens > 0 || d.CacheReadTokens > 0 {
+			tokens = d.Counters().Total()
+		}
+	}
+	return tokens, model
+}
 
 // ChargeBasis explains why a charge is present, zero, or unavailable.
 type ChargeBasis string

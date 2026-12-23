@@ -82,51 +82,9 @@ func (r *ReviewReader) GetRetainedReview(ctx context.Context, commissionID strin
 	if commissionID == "" {
 		return empty, fmt.Errorf("commission ID is required")
 	}
-	if r == nil || r.ResolveURL == nil || r.Authorization == nil {
-		return empty, fmt.Errorf("Research Desk review reader is unavailable")
-	}
-	base, err := r.ResolveURL(ctx)
-	if err != nil {
-		return empty, err
-	}
-	auth, err := r.Authorization(ctx)
-	if err != nil {
-		return empty, err
-	}
-	if !strings.HasPrefix(auth, "Bearer ") || strings.TrimSpace(strings.TrimPrefix(auth, "Bearer ")) == "" {
-		return empty, fmt.Errorf("Research Desk review read requires the Agent Manager service credential")
-	}
-	body, err := json.Marshal(struct {
-		ID string `json:"id"`
-	}{commissionID})
-	if err != nil {
-		return empty, err
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+getCommissionPath, bytes.NewReader(body))
-	if err != nil {
-		return empty, err
-	}
-	request.Header.Set("Authorization", auth)
-	request.Header.Set("Content-Type", "application/json")
-	client := r.HTTPClient
-	if client == nil {
-		client = http.DefaultClient
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		return empty, err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return empty, fmt.Errorf("Research Desk GetCommission returned HTTP %d", response.StatusCode)
-	}
-	decoder := json.NewDecoder(http.MaxBytesReader(nil, response.Body, 1<<20))
 	var result commissionResponse
-	if err := decoder.Decode(&result); err != nil {
-		return empty, fmt.Errorf("decode Research Desk GetCommission: %w", err)
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return empty, fmt.Errorf("Research Desk GetCommission returned trailing JSON")
+	if err := r.post(ctx, getCommissionPath, map[string]string{"id": commissionID}, &result); err != nil {
+		return empty, err
 	}
 	if result.Commission.ID != commissionID || result.Commission.State != "COMMISSION_STATE_LIVE" {
 		return empty, fmt.Errorf("Research Desk GetCommission did not return the exact live commission")
@@ -142,4 +100,68 @@ func (r *ReviewReader) GetRetainedReview(ctx context.Context, commissionID strin
 		review.Deadline = result.Review.Deadline.Value.UTC()
 	}
 	return review, nil
+}
+
+func (r *ReviewReader) post(ctx context.Context, path string, input, result any) error {
+	if r == nil || r.ResolveURL == nil || r.Authorization == nil {
+		return fmt.Errorf("Research Desk review reader is unavailable")
+	}
+	base, err := r.ResolveURL(ctx)
+	if err != nil {
+		return err
+	}
+	auth, err := r.Authorization(ctx)
+	if err != nil {
+		return err
+	}
+	if !strings.HasPrefix(auth, "Bearer ") || strings.TrimSpace(strings.TrimPrefix(auth, "Bearer ")) == "" {
+		return fmt.Errorf("Research Desk review read requires the Agent Manager service credential")
+	}
+	body, err := json.Marshal(input)
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+path, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Authorization", auth)
+	request.Header.Set("Content-Type", "application/json")
+	client := r.HTTPClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("Research Desk request returned HTTP %d", response.StatusCode)
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(nil, response.Body, 1<<20))
+	if err := decoder.Decode(result); err != nil {
+		return fmt.Errorf("decode Research Desk request: %w", err)
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return fmt.Errorf("Research Desk request returned trailing JSON")
+	}
+	return nil
+}
+
+// VerifyHandoff checks the immutable packet and consumer against the Desk's current readings.
+func (r *ReviewReader) VerifyHandoff(ctx context.Context, commission, packetSHA, contract string) error {
+	var result struct {
+		Ready bool `json:"ready"`
+	}
+	err := r.post(ctx, "/api/v1/research/managed-dispatch/handoff", map[string]string{
+		"commission_id": commission, "packet_sha256": packetSHA, "contract_id": contract,
+	}, &result)
+	if err != nil {
+		return err
+	}
+	if !result.Ready {
+		return fmt.Errorf("Research Desk has not released %s", contract)
+	}
+	return nil
 }

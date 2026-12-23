@@ -36,7 +36,8 @@ func TestFactsFromRealHarnessCaptures(t *testing.T) {
 		{"codex exec polling loop", "corpus/poll-loop.jsonl", "codex", toolfacts.Facts{
 			ToolCalls: 3, Commands: 3, RepeatedCommands: 2, UnchangedRepeats: 2, LongestUnchangedRun: 2, EventsRead: 6,
 		}},
-		{"opencode", "opencode_trace.jsonl", "opencode", toolfacts.Facts{ToolCalls: 2, RepeatedPaths: 1, EventsRead: 3}},
+		// Pending and completed are two observations of the same write (call-1).
+		{"opencode", "opencode_trace.jsonl", "opencode", toolfacts.Facts{ToolCalls: 1, EventsRead: 2}},
 	}
 	rules, err := toolfacts.DefaultRules()
 	if err != nil {

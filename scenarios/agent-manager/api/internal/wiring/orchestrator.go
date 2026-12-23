@@ -263,7 +263,9 @@ func NewOrchestratorWithTerminalEvents(db *database.DB, hub *handlers.WebSocketH
 	orch := orchestration.New(repos.Profiles, repos.Tasks, repos.Runs, opts...)
 	runLedgerRepo := database.NewRunLedgerRepository(db, orch.TranscriptParserVersion)
 	orch.SetRunTreeFactsReader(runLedgerRepo)
-	orch.SetManagedReviewScheduleReader(researchdesk.NewReviewReader())
+	deskReader := researchdesk.NewReviewReader()
+	orch.SetManagedReviewScheduleReader(deskReader)
+	orch.SetResearchHandoffVerifier(deskReader.VerifyHandoff)
 	actionAuthorizer.orchestrator = orch
 	orch.SetDurabilityEvidenceReader(durabilitysource.NewSwarmEvidenceClient())
 

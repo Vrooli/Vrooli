@@ -592,3 +592,107 @@ func TestExpiredParentCannotAdmitNewResearchWorker(t *testing.T) {
 		t.Fatalf("expired parent: %v", err)
 	}
 }
+
+func TestManagedHandoffHoldsBeforeReservationAndAllowsExactReplay(t *testing.T) {
+	f := newNestedRunFixture(t, 3)
+	WithSandbox(mocks.NewFakeSandboxProvider())(f.o)
+	root, launch := f.createRoot("")
+	charter := filepath.Join(t.TempDir(), "README.md")
+	if err := os.WriteFile(charter, []byte("test"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cid := filepath.Base(filepath.Dir(charter))
+	id := "research:topic:consumer"
+	metadata := admissionSnapshot(handoffContractID, fmt.Sprintf(`{"commission_id":%q,"packet_sha256":%q,"consumers":[%q]}`, cid, strings.Repeat("a", 64), id))
+	parent, err := f.o.CreateRun(f.ctx, CreateRunRequest{TaskID: f.task("manager").ID, AgentProfileID: &f.profile.ID, PreferredRunner: "claude-code", ParentRunID: &root.ID,
+		RunIdentityToken: launch.Environment["VROOLI_AGENT_IDENTITY_TOKEN"], RequestedScopes: []string{"agent-manager:read"}, IdempotencyKey: "manager", CharterPath: charter,
+		AdmissionContracts: []domain.AdmissionContractSnapshot{admissionSnapshot(id, "{}"), metadata}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager := f.launched()
+	// Use the fixture's live runner and durable contracts with the caller marker
+	// that the trusted dispatch owner persists for a managed commission.
+	parent, err = f.o.runs.Get(f.ctx, parent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent.ResolvedConfig.Admission.CreateCaller.Kind = researchDispatchCallerKind
+	if err := f.o.runs.Update(f.ctx, parent); err != nil {
+		t.Fatal(err)
+	}
+	released := false
+	calls := 0
+	f.o.SetResearchHandoffVerifier(func(_ context.Context, commission, sha, contract string) error {
+		calls++
+		if commission != cid || contract != id || !released {
+			return errors.New("held")
+		}
+		return nil
+	})
+	req := CreateRunRequest{TaskID: f.task("dependent").ID, AgentProfileID: &f.profile.ID, PreferredRunner: "claude-code", ParentRunID: &parent.ID, ParentContractID: &id,
+		RunIdentityToken: manager.Environment["VROOLI_AGENT_IDENTITY_TOKEN"], RequestedScopes: []string{"agent-manager:read"}, IdempotencyKey: "dependent"}
+	if _, err := f.o.CreateRun(f.ctx, req); err == nil || !strings.Contains(err.Error(), "prerequisites") {
+		t.Fatalf("unexpected admission: %v", err)
+	}
+	if saved, _ := f.o.runs.GetByIdempotencyKey(f.ctx, req.IdempotencyKey); saved != nil {
+		t.Fatal("held child was persisted")
+	}
+	released = true
+	child, err := f.o.CreateRun(f.ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.launched()
+	released = false
+	replay, err := f.o.CreateRun(f.ctx, req)
+	if err != nil || replay.ID != child.ID || calls != 2 {
+		t.Fatalf("lost accepted identity: %v calls=%d", err, calls)
+	}
+
+	// New work after failure must check the current release. A refused
+	// replacement must not strand the source's durable recovery claim.
+	released = true
+	req.TaskID = f.task("recoverable dependent " + failMarker).ID
+	req.IdempotencyKey = "recoverable-dependent"
+	req.Prompt = "Original manager assignment: verify every route. " + failMarker
+	req.ResultSpec = &domain.ResultSpec{Kind: domain.ResultSpecKindJSONSchema, Schema: []byte(`{"type":"object"}`)}
+	failedChild, err := f.o.CreateRun(f.ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.launched()
+	done, err := f.o.WaitRun(f.ctx, failedChild.ID, 10*time.Second)
+	if err != nil || done.Run.Status != domain.RunStatusFailed {
+		t.Fatalf("expected failed child: %v %v", done, err)
+	}
+	released = false
+	if _, err := f.o.ContinueRun(f.ctx, ContinueRunRequest{RunID: failedChild.ID, Message: "repair", ResultSpec: &domain.ResultSpec{Kind: domain.ResultSpecKindNone}}); err == nil || !strings.Contains(err.Error(), "result schema") {
+		t.Fatalf("allowed removing worker schema: %v", err)
+	}
+	if _, err := f.o.ContinueRun(f.ctx, ContinueRunRequest{RunID: failedChild.ID, Message: "repair", IdempotencyKey: "held-continuation", ResultSpec: &domain.ResultSpec{Kind: domain.ResultSpecKindJSONSchema, Schema: []byte(`{ "type": "object" }`)}}); err == nil || !strings.Contains(err.Error(), "prerequisites") {
+		t.Fatalf("continued with revoked evidence: %v", err)
+	}
+	recovery := ResumeFromFailedRunRequest{RunID: failedChild.ID}
+	if _, err := f.o.ResumeFromFailedRun(f.owner, recovery); err == nil || !strings.Contains(err.Error(), "prerequisites") {
+		t.Fatalf("replaced with revoked evidence: %v", err)
+	}
+	released = true
+	replacement, err := f.o.ResumeFromFailedRun(f.owner, recovery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacementLaunch := f.launched()
+	if replacement.ResolvedConfig.WorkerBrief != req.Prompt ||
+		!strings.Contains(replacementLaunch.SystemPrompt+replacementLaunch.Prompt, req.Prompt) {
+		t.Fatal("replacement lost manager override or stored recovery boilerplate as the original brief")
+	}
+	if validateSelectedParentContractReplay(replacement, failedChild.AdmissionContractBinding) != nil || !strings.Contains(replacementLaunch.Prompt+replacementLaunch.SystemPrompt, "contract_id="+id) {
+		t.Fatal("replacement lost the original worker contract")
+	}
+	released = false
+	again, err := f.o.ResumeFromFailedRun(f.owner, recovery)
+	if err != nil || again.ID != replacement.ID {
+		t.Fatalf("lost replacement replay: %v", err)
+	}
+}

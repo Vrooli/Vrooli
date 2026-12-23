@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	internalartifacts "vrooli-bridge/internal/artifacts"
@@ -520,6 +521,13 @@ func (h *heartbeatHandler) ReportSessionFrame(ctx context.Context, req *connect.
 
 func (h *heartbeatHandler) recordSessionOutput(ctx context.Context, state session.State, data []byte) {
 	if h.deps.Audit == nil || len(data) == 0 {
+		return
+	}
+	// Bound typed transports (desktop/media) carry pixels or large media
+	// payloads and report their own digest-only Evidence frames. Recording raw
+	// base64 chunks here would contradict that privacy boundary and turn every
+	// frame into an oversized audit row.
+	if strings.TrimSpace(state.Binding.Transport) != "" {
 		return
 	}
 	const maxAuditBytes = 64 * 1024

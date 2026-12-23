@@ -24,7 +24,14 @@ import (
 // ConsumeArgs.PollInterval when they want a different cadence.
 var transcriptPollInterval = config.DefaultLevers().Recovery.TranscriptPollInterval
 
+// TranscriptCursorRestorer reconstructs parser context at a persisted
+// boundary without publishing earlier events or advancing the cursor.
+type TranscriptCursorRestorer interface {
+	RestoreTranscriptCursor(uuid.UUID, string, io.ReaderAt, int64, string) error
+}
+
 type ConsumeArgs struct {
+	Restorer   TranscriptCursorRestorer
 	RunID      uuid.UUID
 	Transcript string
 	// Snapshot supplies an immutable source for a non-live read: the
@@ -208,6 +215,11 @@ func Consume(ctx context.Context, args ConsumeArgs) (int64, *TranscriptTerminal,
 
 		pending := state.pending
 		if pending == nil {
+			if cursor == args.StartAt && cursor > 0 && file != nil && args.Restorer != nil {
+				if err := args.Restorer.RestoreTranscriptCursor(args.RunID, sourcePath, file, cursor, line); err != nil {
+					return cursor, state.terminal, err
+				}
+			}
 			result := args.ParseFn(args.RunID, line)
 			if args.StopBeforeTranscriptResult != nil && args.StopBeforeTranscriptResult(result) {
 				return cursor, state.terminal, nil

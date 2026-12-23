@@ -208,3 +208,4 @@
   `failed_joined_calls`. Test Genie run `20260730-073048-3b83256b` confirms
   agent-conformance is clean; its remaining FAIL is the pre-existing
   structure-health profile debt.
+| 2026-12-23 | opencode | partial | Managed browser default now carries the first-party extension allowlist and exact permissions from browserextension-go (`InHouseExtensions`), with explicit extensionPermissions propagation to Device Control; third-party and user Chrome extensions remain opt-in. |

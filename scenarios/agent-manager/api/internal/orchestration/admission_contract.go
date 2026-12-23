@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -14,7 +13,10 @@ import (
 )
 
 const (
-	maxAdmissionContracts      = 8
+	maxAdmissionContracts = 8
+	// Desk freezes planned and carried work, independent of concurrent owner slots.
+	// The same per-snapshot and aggregate byte ceilings apply to both paths.
+	maxResearchContracts       = 128
 	maxAdmissionContractBytes  = 256 << 10
 	maxAdmissionContractsBytes = 512 << 10
 )
@@ -24,8 +26,12 @@ var admissionContractID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}
 // validateAdmissionContracts checks only the generic envelope. Snapshot bytes
 // remain caller-owned and are never decoded into a Research Model type.
 func validateAdmissionContracts(contracts []domain.AdmissionContractSnapshot) error {
-	if len(contracts) > maxAdmissionContracts {
-		return errors.New("at most 8 admission contracts are allowed")
+	return validateContractEnvelope(contracts, maxAdmissionContracts)
+}
+
+func validateContractEnvelope(contracts []domain.AdmissionContractSnapshot, limit int) error {
+	if len(contracts) > limit {
+		return fmt.Errorf("at most %d admission contracts are allowed", limit)
 	}
 	seen := make(map[string]struct{}, len(contracts))
 	total := 0

@@ -6,6 +6,7 @@ import (
 
 	"agent-manager/internal/supervision"
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/identity"
 
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
@@ -27,9 +28,8 @@ func (h *AgentManagerConnectHandler) ListEffortSignals(ctx context.Context, req 
 	return connect.NewResponse(out), nil
 }
 
-// RecordEffortSignal accepts only step_back and feedback. A named run must carry the
-// effort reference; the signal can only wake a check-in, so it needs no
-// further authority.
+// RecordEffortSignal accepts measurement, step_back and feedback signals. Any
+// attributed run must carry the effort reference before the signal is recorded.
 func (h *AgentManagerConnectHandler) RecordEffortSignal(ctx context.Context, req *connect.Request[pb.RecordEffortSignalRequest]) (*connect.Response[pb.EffortSignal], error) {
 	s, err := h.effortService()
 	if err != nil {
@@ -37,6 +37,12 @@ func (h *AgentManagerConnectHandler) RecordEffortSignal(ctx context.Context, req
 	}
 	if req == nil || req.Msg == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request required"))
+	}
+	if req.Msg.GetKind() == supervision.SignalMeasurement {
+		principal, ok := identity.PrincipalFromContext(ctx)
+		if !ok || principal.Kind != identity.ActorAgent || !principal.IsVerified() || principal.Subject == "" || principal.Subject != req.Msg.GetRunId() {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("typed measurement run must match the verified caller run"))
+		}
 	}
 	out, err := s.RecordCallerSignal(ctx, req.Msg)
 	if errors.Is(err, supervision.ErrSignalKindNotAccepted) {

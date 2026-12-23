@@ -91,13 +91,13 @@ func TestCodecGoldenTrace(t *testing.T) {
 			// L0 step_start                    → log
 			// L1 text                          → message
 			// L2 tool_use pending              → tool_call
-			// L3 tool_use completed            → tool_call + tool_result
+			// L3 tool_use completed            → tool_result for the pending call
 			// L4 step_finish stop              → metric + message
 			expectedTypes: [][]domain.RunEventType{
 				{domain.EventTypeLog},
 				{domain.EventTypeMessage},
 				{domain.EventTypeToolCall},
-				{domain.EventTypeToolCall, domain.EventTypeToolResult},
+				{domain.EventTypeToolResult},
 				{domain.EventTypeMetric, domain.EventTypeMetric, domain.EventTypeMessage},
 			},
 			requireMessage: true,

@@ -78,6 +78,7 @@ var (
 	}
 
 	authFailurePatterns = []*regexp.Regexp{
+		expiredProviderKey,
 		regexp.MustCompile(`(?i)invalid\s+api\s+key`),
 		regexp.MustCompile(`(?i)authentication\s+(failed|error)`),
 		regexp.MustCompile(`(?i)unauthorized`),
@@ -108,6 +109,7 @@ var (
 	}
 
 	modelUnavailablePatterns = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)\bmodel unavailable:\s*[^\s/]+/\S+`),
 		regexp.MustCompile(`(?i)model\s+.*\s+is\s+not\s+available`),
 		regexp.MustCompile(`(?i)model\s+.*\s+(is\s+)?unavailable`),
 	}
@@ -236,3 +238,7 @@ func truncateForMessage(s string) string {
 	}
 	return s
 }
+
+var expiredProviderKey = regexp.MustCompile(`(?i)\bapi\s+key\s+(?:has\s+)?expired\b`)
+
+func ExpiredProviderKey(message string) bool { return expiredProviderKey.MatchString(message) }

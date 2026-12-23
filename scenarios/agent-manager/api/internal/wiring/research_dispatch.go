@@ -2,6 +2,7 @@ package wiring
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -44,11 +45,14 @@ func newManagedResearchDispatcher(owner *orchestration.Orchestrator) handlers.Ma
 	}}
 }
 
-func (d managedResearchDispatcher) Ready(ctx context.Context) error {
-	if err := d.owner.ResearchDispatchEffectReady(ctx, d.config); err != nil {
-		return err
+func (d managedResearchDispatcher) ReadyFor(ctx context.Context, runner, handoff string) error {
+	cfg := d.route(runner)
+	cfg.HandoffContract = handoff
+	runtimeErr := d.owner.ResearchDispatchEffectReady(ctx, cfg)
+	if err := d.callback.Ready(ctx); err != nil {
+		return errors.Join(runtimeErr, &orchestration.DispatchReadinessError{Reason: "callback_unavailable", Err: err})
 	}
-	return d.callback.Ready(ctx)
+	return runtimeErr
 }
 
 func (d managedResearchDispatcher) Dispatch(ctx context.Context, request orchestration.ResearchDispatchRequest, callbackID uuid.UUID) (handlers.ManagedResearchDispatchReceipt, error) {
@@ -65,9 +69,4 @@ func (d managedResearchDispatcher) route(runner string) orchestration.ResearchDi
 		cfg.ProfileKey += "-opencode"
 	}
 	return cfg
-}
-
-func (d managedResearchDispatcher) ReadyRunner(ctx context.Context, runner string) error {
-	d.config = d.route(runner)
-	return d.Ready(ctx)
 }

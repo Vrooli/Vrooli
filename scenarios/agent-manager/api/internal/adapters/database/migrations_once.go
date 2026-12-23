@@ -27,7 +27,8 @@ const (
 	// them.
 	migrationDropEpisodes = "2026-10-30-drop-friction-episodes"
 	// Child runs created before runs.depth existed carry the default 0.
-	migrationRunDepth = "2026-11-06-run-depth"
+	migrationRunDepth             = "2026-11-06-run-depth"
+	migrationOpenCodeMessageUsage = "2026-12-21-opencode-message-usage"
 )
 
 // attachedExitReason is the error the reconciler wrote when it marked every
@@ -89,7 +90,24 @@ func (db *DB) runOnceMigrations(ctx context.Context) error {
 	if err := db.runOnce(ctx, migrationDropEpisodes, func(tx *Tx) error { return dropEpisodes(ctx, tx) }); err != nil {
 		return err
 	}
-	return db.runOnce(ctx, migrationRunDepth, func(tx *Tx) error { return backfillRunDepth(ctx, tx) })
+	if err := db.runOnce(ctx, migrationRunDepth, func(tx *Tx) error { return backfillRunDepth(ctx, tx) }); err != nil {
+		return err
+	}
+	return db.runOnce(ctx, migrationOpenCodeMessageUsage, func(tx *Tx) error {
+		// Missing message IDs made equal per-message counters look like one
+		// receipt. Let the normal projector refresh only undercounted imports.
+		// Existing marks retain their generation, retry state and backoff.
+		_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO invocation_read_model_pending
+			(run_id,generation,attempts,next_attempt_unix)
+			SELECT r.id,1,0,0 FROM runs r
+			JOIN invocation_read_model_runs i ON i.run_id=r.id
+			WHERE r.execution_mode='imported' AND r.import_source_harness='opencode' AND r.ended_at IS NOT NULL
+			AND i.total_tokens < (
+				SELECT SUM(u.input_tokens+u.output_tokens+u.cache_read_tokens+u.cache_creation_tokens)
+				FROM transcript_usage u WHERE u.run_id=r.id AND u.file_key LIKE 'opencode-archive:%'
+			)`)
+		return err
+	})
 }
 
 // backfillRunDepth derives every existing child's depth from its lineage: roots

@@ -9,7 +9,7 @@ import (
 // ClassifierVersion names the deterministic rules used for a report. It is
 // deliberately returned to callers: a projection is evidence, not an opaque
 // interpretation whose rules can silently change underneath an investigation.
-const ClassifierVersion = "passive-evidence.v2"
+const ClassifierVersion = "passive-evidence.v3"
 
 // Cohort is a bounded multi-run projection. Reports remain the source of truth
 // for drill-down; this type only contains ranked, reproducible signals.
@@ -45,17 +45,23 @@ type GoalCohort struct {
 
 func BuildGoalCohort(reports []*RunReport) GoalCohort {
 	out := GoalCohort{ClassifierVersion: ClassifierVersion, Availability: Availability{State: AvailabilityAvailable}, Population: len(reports)}
-	var timeTotal, tokenTotal float64
+	var timeTotal, tokenTotal, timed, metered float64
 	for _, report := range reports {
 		if report == nil || report.Goal.Availability.State == AvailabilityUnavailable {
 			out.Availability = Availability{State: AvailabilityDegraded, Reason: "one or more selected runs carry no goal"}
 			continue
 		}
 		out.GoalRuns++
-		if report.Goal.FirstMetEventIndex >= 0 {
+		if report.Goal.Availability.State == AvailabilityAvailable && report.Goal.FirstMetEventIndex >= 0 {
 			out.MetRuns++
-			timeTotal += float64(report.Goal.TimeToFirstMet.Milliseconds())
-			tokenTotal += float64(report.Goal.TokenCostBeforeFirstMet)
+			if report.Goal.TimeKnown {
+				timed++
+				timeTotal += float64(report.Goal.TimeToFirstMet.Milliseconds())
+			}
+			if report.Goal.TokensKnown {
+				metered++
+				tokenTotal += float64(report.Goal.TokenCostBeforeFirstMet)
+			}
 			out.InterventionsBeforeMet += report.Goal.InterventionsBeforeMet
 		}
 		if report.Goal.Regression {
@@ -66,8 +72,15 @@ func BuildGoalCohort(reports []*RunReport) GoalCohort {
 		}
 	}
 	if out.MetRuns > 0 {
-		out.AverageTimeToFirstMetMS = timeTotal / float64(out.MetRuns)
-		out.AverageTokensToFirstMet = tokenTotal / float64(out.MetRuns)
+		if timed > 0 {
+			out.AverageTimeToFirstMetMS = timeTotal / timed
+		}
+		if metered > 0 {
+			out.AverageTokensToFirstMet = tokenTotal / metered
+		}
+		if timed < float64(out.MetRuns) || metered < float64(out.MetRuns) {
+			out.Availability = Availability{State: AvailabilityDegraded, Reason: "first-met averages include only runs with observed time or usage"}
+		}
 	} else {
 		out.Availability = Availability{State: AvailabilityUnavailable, Reason: "no goal-carrying run reached a first-met marker"}
 	}

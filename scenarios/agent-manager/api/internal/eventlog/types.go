@@ -264,18 +264,35 @@ type BrowserActionPayload struct {
 	ReportedBy        string `json:"reported_by"`
 }
 
+// GoalLoopGuidance captures the thresholds and their results at decision time.
+// Recovery must not reinterpret the report using a different model catalog.
+type GoalLoopGuidance struct {
+	LowUsagePercent int  `json:"lowUsagePercent"`
+	CompactPercent  int  `json:"compactPercent"`
+	LowUsage        bool `json:"lowUsage"`
+	ContextPressure bool `json:"contextPressure"`
+}
+
 // GoalLoopVerdictPayload records one engine goal-loop decision at a turn
 // boundary: what the run's own final output reported (Verdict) and why, which
 // turn it was, and whether the loop stopped. Terminal is true on the stopping
 // verdict, so a reader can query the run's engineered goal progress without
 // parsing free text.
 type GoalLoopVerdictPayload struct {
+	Guidance *GoalLoopGuidance `json:"guidance,omitempty"`
+	// SettledLifecycle binds this decision to a completed invocation. Zero
+	// denotes legacy history or an unmanaged runner.
+	SettledLifecycle int64 `json:"settledLifecycle,omitempty"`
 	// StopReason is the engine decision. Reason is the worker's explanation.
-	StopReason    string `json:"stopReason,omitempty"`
-	Tokens        int64  `json:"tokens,omitempty"`
-	ContextTokens int64  `json:"contextTokens,omitempty"`
-	WindowTokens  int64  `json:"windowTokens,omitempty"`
-	ToolSuccess   bool   `json:"toolSuccess,omitempty"`
+	StopReason        string `json:"stopReason,omitempty"`
+	Tokens            int64  `json:"tokens,omitempty"`
+	OutputTokens      int64  `json:"outputTokens,omitempty"`
+	OutputLimitTokens int64  `json:"outputLimitTokens,omitempty"`
+	ContextTokens     int64  `json:"contextTokens,omitempty"`
+	WindowTokens      int64  `json:"windowTokens,omitempty"`
+	RepeatedStep      bool   `json:"repeatedStep,omitempty"`
+	ClaimRepair       bool   `json:"claimRepair,omitempty"`
+	ToolSuccess       bool   `json:"toolSuccess,omitempty"`
 
 	Verdict  string `json:"verdict"`
 	Reason   string `json:"reason,omitempty"`

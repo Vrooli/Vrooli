@@ -32,12 +32,16 @@ var researchCommissionID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}
 // ResearchDispatchRequest identifies an existing Desk admission. The runner
 // must match the frozen packet on every reverse owner check.
 type ResearchDispatchRequest struct {
-	Runner       string `json:"manager_runner,omitempty"`
-	CommissionID string `json:"commission_id"`
-	Revision     string `json:"packet_revision"`
+	HandoffContract string `json:"handoff_contract,omitempty"`
+	Runner          string `json:"manager_runner,omitempty"`
+	CommissionID    string `json:"commission_id"`
+	Revision        string `json:"packet_revision"`
 }
 
 func (r ResearchDispatchRequest) Validate() error {
+	if r.HandoffContract != "" && r.HandoffContract != handoffContractID {
+		return errors.New("unsupported research handoff contract")
+	}
 	if r.Runner != "" && r.Runner != "opencode" {
 		return errors.New("unsupported managed runner")
 	}
@@ -77,6 +81,7 @@ type ResearchDispatchApproval struct {
 	ActorKind          identity.ActorKind                 `json:"actor_kind"`
 	ActorID            string                             `json:"actor_id"`
 	OwnerSubject       string                             `json:"owner_subject"`
+	ApprovalPolicy     string                             `json:"approval_policy,omitempty"`
 	GrantID            string                             `json:"grant_id,omitempty"`
 	CheckedAt          time.Time                          `json:"checked_at"`
 	ExpiresAt          time.Time                          `json:"expires_at"`
@@ -94,8 +99,8 @@ type ResearchDispatchContractSnapshot struct {
 }
 
 func (approval ResearchDispatchApproval) admissionContractSnapshots() ([]domain.AdmissionContractSnapshot, error) {
-	if len(approval.AdmissionContracts) > maxAdmissionContracts {
-		return nil, errors.New("at most 8 admission contracts are allowed")
+	if len(approval.AdmissionContracts) > maxResearchContracts {
+		return nil, fmt.Errorf("at most %d admission contracts are allowed", maxResearchContracts)
 	}
 	contracts := make([]domain.AdmissionContractSnapshot, 0, len(approval.AdmissionContracts))
 	for _, contract := range approval.AdmissionContracts {
@@ -120,10 +125,11 @@ type ResearchDispatchApprover interface {
 // ResearchDispatchConfig is trusted Agent Manager configuration, not request
 // data. ProfileKey is the source-stable identity of the reviewed manager profile.
 type ResearchDispatchConfig struct {
-	ResearchHome string
-	ProjectRoot  string
-	ProfileKey   string
-	Runner       string
+	HandoffContract string
+	ResearchHome    string
+	ProjectRoot     string
+	ProfileKey      string
+	Runner          string
 }
 
 // ResearchDispatchPlan covers only task and run construction. Consuming it
@@ -171,13 +177,17 @@ func (cfg ResearchDispatchConfig) Prepare(ctx context.Context, request ResearchD
 	case identity.ActorAgent:
 		actor, actorErr := uuid.Parse(approval.ActorID)
 		grant, grantErr := uuid.Parse(approval.GrantID)
-		if approval.Source != identity.SourceAgentProvenance || actorErr != nil || grantErr != nil ||
-			actor == uuid.Nil || grant == uuid.Nil || strings.TrimSpace(approval.OwnerSubject) == "" {
-			return empty, errors.New("delegated research dispatch requires an approving owner, live actor and grant")
+		// The authenticated Desk callback attests exactly one admission basis.
+		delegated := approval.ApprovalPolicy == "owner-delegation/v1" && approval.GrantID == ""
+		deskOwned := approval.ApprovalPolicy == "desk-window/v1" && approval.GrantID == "" && approval.OwnerSubject == target
+		granted := approval.ApprovalPolicy == "" && grantErr == nil && grant != uuid.Nil
+		if approval.Source != identity.SourceAgentProvenance || actorErr != nil || (!delegated && !granted && !deskOwned) ||
+			actor == uuid.Nil || strings.TrimSpace(approval.OwnerSubject) == "" {
+			return empty, errors.New("delegated research dispatch requires an approving owner, live actor and valid approval basis")
 		}
 	case identity.ActorHuman:
 		if approval.Source == "" || approval.Source == identity.SourceUnknown || approval.Source == identity.SourceUIFailOpen ||
-			approval.Source == identity.SourceAgentProvenance || approval.ActorID == "" || approval.OwnerSubject != approval.ActorID || approval.GrantID != "" {
+			approval.Source == identity.SourceAgentProvenance || approval.ActorID == "" || approval.OwnerSubject != approval.ActorID || approval.ApprovalPolicy != "" || approval.GrantID != "" {
 			return empty, errors.New("human research dispatch requires the same verified actor and owner")
 		}
 	default:
@@ -199,8 +209,15 @@ func (cfg ResearchDispatchConfig) Prepare(ctx context.Context, request ResearchD
 	if len(contracts) == 0 {
 		return empty, errors.New("approved managed research dispatch must declare at least one child admission contract")
 	}
-	if err := validateAdmissionContracts(contracts); err != nil {
+	if err := validateContractEnvelope(contracts, maxResearchContracts); err != nil {
 		return empty, fmt.Errorf("approved admission contracts are invalid: %w", err)
+	}
+	handoff, err := researchHandoffPlan(contracts, request.CommissionID)
+	if err != nil {
+		return empty, err
+	}
+	if request.HandoffContract != "" && handoff == nil {
+		return empty, errors.New("required research handoff contract missing from approved plan")
 	}
 	mode, preferred := domain.ExecutionModeInteractive, domain.RunnerTypeCodex
 	prompt := stance + "\n\nBegin the manager unit defined by the charter and installed completion goal."

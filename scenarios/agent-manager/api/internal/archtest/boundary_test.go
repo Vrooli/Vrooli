@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/repo-contract-go/repocontracttest"
 
 	"agent-manager/internal/runsignal"
@@ -24,7 +25,11 @@ const maxScenarioSourceLines = 1500
 
 func TestScenarioSourceFilesStayBelowSizeLimit(t *testing.T) {
 	var oversized []string
-	err := filepath.WalkDir(scenarioRoot(t), func(path string, entry os.DirEntry, err error) error {
+	root := scenarioRoot(t)
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if repocontract.IsScenarioBuildDir(root, path) && entry != nil && entry.IsDir() {
+			return filepath.SkipDir
+		}
 		if err != nil {
 			return err
 		}
@@ -472,7 +477,11 @@ func TestOnlyWiringMayResolveDatabaseDataDir(t *testing.T) {
 
 func TestScenarioForbidsPartNumberedSourceFiles(t *testing.T) {
 	var violations []string
-	err := filepath.WalkDir(scenarioRoot(t), func(path string, entry os.DirEntry, err error) error {
+	root := scenarioRoot(t)
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if repocontract.IsScenarioBuildDir(root, path) && entry != nil && entry.IsDir() {
+			return filepath.SkipDir
+		}
 		if err != nil {
 			return err
 		}

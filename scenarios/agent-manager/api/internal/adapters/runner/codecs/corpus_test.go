@@ -30,7 +30,7 @@ func TestReplayCorpusParsesWithoutSecrets(t *testing.T) {
 		{"poll-loop.jsonl", func(t *testing.T) Codec { t.Helper(); return NewCodexForTest() }, "poll-loop-fixture", 0, 6, 1},
 		{"grok-stdout.jsonl", func(t *testing.T) Codec { t.Helper(); return NewGrokForTest() }, "019f10db-c647-7d93-9278-8bd0ab1e7528", 1, 0, 0},
 		{"grok-updates.jsonl", func(t *testing.T) Codec { t.Helper(); return NewGrokForTest() }, "019f1023-e563-7513-a64e-96165fba4be6", 1, 2, 0},
-		{"opencode-stdout.jsonl", func(t *testing.T) Codec { t.Helper(); return NewOpenCodeForTest() }, "sess-1", 2, 3, 1},
+		{"opencode-stdout.jsonl", func(t *testing.T) Codec { t.Helper(); return NewOpenCodeForTest() }, "sess-1", 2, 2, 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

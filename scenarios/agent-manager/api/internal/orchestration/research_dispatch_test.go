@@ -170,3 +170,102 @@ func TestResearchDispatchRequiresPacketWindowForOpenCode(t *testing.T) {
 		}
 	}
 }
+
+func researchHandoffFixture(commission string) []ResearchDispatchContractSnapshot {
+	var contracts []ResearchDispatchContractSnapshot
+	add := func(id, raw string) {
+		contracts = append(contracts, ResearchDispatchContractSnapshot{ContractID: id, JSONSnapshotBase64: base64.StdEncoding.EncodeToString([]byte(raw)), SHA256: admissionContractDigest([]byte(raw))})
+	}
+	for i := 1; i <= 10; i++ {
+		add(fmt.Sprintf("research:topic:AU%d", i), fmt.Sprintf(`{"ws":"AU%d"}`, i))
+	}
+	add(handoffContractID, fmt.Sprintf(`{"commission_id":%q,"packet_sha256":%q,"consumers":["research:topic:AU2","research:topic:AU3","research:topic:AU4"]}`, commission, strings.Repeat("af", 32)))
+	return contracts
+}
+
+func TestResearchDispatchHandoffAndCarriedContracts(t *testing.T) {
+	cfg, request, principal, approver, now := researchDispatchFixture(t)
+	ctx := identity.WithPrincipal(t.Context(), principal)
+	request.HandoffContract = handoffContractID
+	approver.response.ResearchDispatchRequest = request
+	if _, err := cfg.Prepare(ctx, request, approver, now); err == nil || !strings.Contains(err.Error(), "required research handoff") {
+		t.Fatalf("missing handoff plan: %v", err)
+	}
+	approver.response.AdmissionContracts = researchHandoffFixture(request.CommissionID)
+	plan, err := cfg.Prepare(ctx, request, approver, now)
+	if err != nil || len(plan.Run.AdmissionContracts) != 11 {
+		t.Fatalf("lost frozen plan: %v", err)
+	}
+	if validateAdmissionContracts(plan.Run.AdmissionContracts) == nil {
+		t.Fatal("ordinary admission limit changed")
+	}
+	parent := &domain.Run{CharterPath: plan.Run.CharterPath, AdmissionContracts: plan.Run.AdmissionContracts, ResolvedConfig: &domain.RunConfig{Admission: &domain.RunAdmission{CreateCaller: &domain.CreateRunCaller{Kind: researchDispatchCallerKind}}}}
+	f := createRunFlow{o: &Orchestrator{}, parent: parent}
+	if f.admitResearchHandoff(ctx) == nil {
+		t.Fatal("missing workstream contract admitted")
+	}
+	f.contractBinding = &domain.AdmissionContractBinding{ContractID: "research:topic:AU1"}
+	if err := f.admitResearchHandoff(ctx); err != nil {
+		t.Fatalf("producer refused: %v", err)
+	}
+	f.contractBinding.ContractID = "research:topic:AU3"
+	if f.admitResearchHandoff(ctx) == nil {
+		t.Fatal("unavailable verifier released consumer")
+	}
+	released := false
+	f.o.SetResearchHandoffVerifier(func(_ context.Context, cid, sha, id string) error {
+		if cid != request.CommissionID || sha != strings.Repeat("af", 32) || id != "research:topic:AU3" {
+			t.Fatal("wrong handoff request")
+		}
+		if !released {
+			return errors.New("missing evidence")
+		}
+		return nil
+	})
+	if f.admitResearchHandoff(ctx) == nil {
+		t.Fatal("unverified consumer admitted")
+	}
+	released = true
+	if err := f.admitResearchHandoff(ctx); err != nil {
+		t.Fatal(err)
+	}
+	released = false
+	if f.admitResearchHandoff(ctx) == nil {
+		t.Fatal("stale release reused")
+	}
+	approver.response.AdmissionContracts = researchHandoffFixture("other")
+	if _, err := cfg.Prepare(ctx, request, approver, now); err == nil {
+		t.Fatal("wrong commission admitted")
+	}
+}
+
+func TestResearchDispatchOwnerDelegation(t *testing.T) {
+	cfg, request, principal, approver, now := researchDispatchFixture(t)
+	ctx := identity.WithPrincipal(t.Context(), principal)
+	approver.response.ApprovalPolicy = "owner-delegation/v1"
+	if _, err := cfg.Prepare(ctx, request, approver, now); err == nil {
+		t.Fatal("mixed grant and owner delegation")
+	}
+	approver.response.GrantID = ""
+	if _, err := cfg.Prepare(ctx, request, approver, now); err != nil {
+		t.Fatal(err)
+	}
+	approver.response.ApprovalPolicy = "unknown"
+	if _, err := cfg.Prepare(ctx, request, approver, now); err == nil {
+		t.Fatal("unknown policy")
+	}
+}
+
+func TestResearchDispatchDeskWindow(t *testing.T) {
+	cfg, request, principal, approver, now := researchDispatchFixture(t)
+	ctx := identity.WithPrincipal(t.Context(), principal)
+	approver.response.ApprovalPolicy = "desk-window/v1"
+	approver.response.GrantID = ""
+	if _, err := cfg.Prepare(ctx, request, approver, now); err == nil {
+		t.Fatal("borrowed an account")
+	}
+	approver.response.OwnerSubject = approver.response.Target
+	if _, err := cfg.Prepare(ctx, request, approver, now); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"agent-manager/internal/conversationsearch"
@@ -20,11 +19,7 @@ func TestAntigravityNativeTranscriptFlowsThroughAgentManagerIndexSearchAndTail(t
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, sourceFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve shared Antigravity fixture source path")
-	}
-	fixturePath := filepath.Join(filepath.Dir(sourceFile), "../../../../../packages/cli-core/agenttranscript/testdata/antigravity-shared-consumer.jsonl")
+	fixturePath := filepath.FromSlash("../../../../../packages/cli-core/agenttranscript/testdata/antigravity-shared-consumer.jsonl")
 	fixture, err := os.ReadFile(fixturePath)
 	if err != nil {
 		t.Fatalf("read shared Antigravity codec fixture %q: %v", fixturePath, err)

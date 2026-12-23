@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -26,6 +27,36 @@ import (
 	requestidentity "github.com/vrooli/api-core/identity"
 	"github.com/vrooli/cli-core/cliutil"
 )
+
+func TestCredentialBrokerPreservesSocketWhenConnectFailureDoesNotProveStale(t *testing.T) {
+	dir, err := os.MkdirTemp("", "am-broker-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	path := filepath.Join(dir, "identity.sock")
+	listener, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener.(*net.UnixListener).SetUnlinkOnClose(false)
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := removeStaleAuthorizationSocket(path, os.ErrDeadlineExceeded); err == nil {
+		t.Fatal("an inconclusive connect failure removed the broker socket")
+	}
+	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSocket == 0 {
+		t.Fatalf("broker socket was not preserved: info=%v err=%v", info, err)
+	}
+	if err := removeStaleAuthorizationSocket(path, syscall.ECONNREFUSED); err != nil {
+		t.Fatalf("refused connection did not permit stale socket removal: %v", err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("proven stale socket remains: %v", err)
+	}
+}
 
 func TestExistingTokenlessProcessCanAdoptDurableGrantAndRevocationIsImmediate(t *testing.T) {
 	ctx := context.Background()

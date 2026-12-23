@@ -103,7 +103,7 @@ func TestOpenCode_DecodeStreamLineAcceptsProviderEventAliasesAndFallbackPartType
 		wantTypes []domain.RunEventType
 	}{
 		{"tool-call alias", `{"type":"tool-call","part":{"tool":"read","callID":"c"}}`, []domain.RunEventType{domain.EventTypeToolCall}},
-		{"tool-result alias", `{"type":"tool-result","part":{"tool":"read","callID":"c","output":"ok"}}`, []domain.RunEventType{domain.EventTypeToolResult}},
+		{"tool-result alias", `{"type":"tool-result","part":{"tool":"read","callID":"c","output":"ok"}}`, []domain.RunEventType{domain.EventTypeToolCall, domain.EventTypeToolResult}},
 		{"assistant output", `{"type":"assistant","sessionID":"s","part":{"output":"answer"}}`, []domain.RunEventType{domain.EventTypeMessage}},
 		{"content user", `{"type":"content","part":{"type":"user","text":"question"}}`, []domain.RunEventType{domain.EventTypeMessage}},
 		{"fallback text part", `{"type":"notice","part":{"type":"text","text":"answer"}}`, []domain.RunEventType{domain.EventTypeMessage}},
@@ -814,11 +814,7 @@ func TestOpenCode_UpdateMetrics(t *testing.T) {
 	})
 }
 
-// TestOpenCode_UpdateMetrics_SuccessfulToolResults asserts SuccessfulToolResults
-// increments ONLY on a tool result that reported success — a failed result (the
-// shape an out-of-dir/hallucinated write produces) bumps ToolCallCount but not
-// SuccessfulToolResults, which is what PostClassify keys the silent-success
-// reclassification on.
+// Results establish success independently of the call budget.
 func TestOpenCode_UpdateMetrics_SuccessfulToolResults(t *testing.T) {
 	c := NewOpenCodeForTest()
 	metrics := runner.ExecutionMetrics{}
@@ -835,8 +831,8 @@ func TestOpenCode_UpdateMetrics_SuccessfulToolResults(t *testing.T) {
 	if metrics.SuccessfulToolResults != 1 {
 		t.Errorf("a failed result must not increment SuccessfulToolResults, got %d", metrics.SuccessfulToolResults)
 	}
-	if metrics.ToolCallCount != 2 {
-		t.Errorf("both results count as tool calls, ToolCallCount=%d want 2", metrics.ToolCallCount)
+	if metrics.ToolCallCount != 0 {
+		t.Errorf("results charged a second time, ToolCallCount=%d want 0", metrics.ToolCallCount)
 	}
 }
 
@@ -1081,4 +1077,70 @@ func TestOpenCodeSplitFinishRequiresMatchingText(t *testing.T) {
 			t.Errorf("%+v: got %q", tc, got)
 		}
 	}
+}
+
+func TestOpenCodeBashExitOutcome(t *testing.T) {
+	for _, parse := range []func(uuid.UUID, *OpenCodePart, string) []*domain.RunEvent{parseOpenCodeToolUse, parseOpenCodeToolResult} {
+		for _, code := range []int{0, 1, 137} {
+			part := &OpenCodePart{Tool: "bash", CallID: "shell", State: &OpenCodeState{Status: "completed", Input: map[string]interface{}{}, Output: "diagnostic", Metadata: map[string]interface{}{"exit": float64(code)}}}
+			events := parse(uuid.New(), part, "/work")
+			result := requireType[*domain.ToolResultEventData](t, events, 1)
+			if result.ExitCode == nil || *result.ExitCode != code || result.Success != (code == 0) || result.Output != "diagnostic" || (result.Error == "") != (code == 0) {
+				t.Fatalf("exit %d: %+v", code, result)
+			}
+			part.State.Status = "error"
+			if requireType[*domain.ToolResultEventData](t, parse(uuid.New(), part, "/work"), 1).Success {
+				t.Fatal("provider error treated as success")
+			}
+		}
+	}
+}
+
+func TestOpenCodeV2ShellStreamNonzeroExit(t *testing.T) {
+	events, _ := opencodeDecode(t, NewOpenCodeForTest(), `{"type":"tool_use","part":{"type":"tool","id":"call_probe","tool":"shell","state":{"status":"completed","input":{"command":"exit 7"},"output":"(no output)","metadata":{"metadata":{"status":"completed","exit":7}}}}}`)
+	call := requireType[*domain.ToolCallEventData](t, events, 0)
+	result := requireType[*domain.ToolResultEventData](t, events, 1)
+	if call.ToolCallID != "call_probe" || result.ToolCallID != call.ToolCallID || result.Success || result.ExitCode == nil || *result.ExitCode != 7 {
+		t.Fatalf("call=%+v result=%+v", call, result)
+	}
+}
+
+func TestOpenCodeSplitAndStandaloneToolBudget(t *testing.T) {
+	c := NewOpenCodeForTest()
+	state := c.NewState().(*opencodeState)
+	state.workingDir = "/work"
+	id := uuid.New()
+	var metrics runner.ExecutionMetrics
+	var last string
+	for _, line := range []string{
+		`{"type":"tool_call","part":{"callID":"a","tool":"write","state":{"input":{"path":"/outside/file"}}}}`,
+		`{"type":"tool_use","part":{"callID":"b","tool":"read","state":{"status":"running"}}}`,
+		`{"type":"tool_use","part":{"callID":"b","tool":"read","state":{"status":"completed","input":{}}}}`,
+		`{"type":"tool_result","part":{"callID":"a","tool":"write","output":"ok"}}`,
+		`{"type":"tool_result","part":{"callID":"c","tool":"read","output":"ok"}}`,
+	} {
+		events, err := c.DecodeStreamLine(state, id, line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range events {
+			c.UpdateMetrics(e, &metrics, &last)
+		}
+	}
+	if metrics.ToolCallCount != 3 || metrics.SuccessfulToolResults != 2 || len(state.pendingTools) != 0 {
+		t.Fatalf("metrics=%+v pending=%d", metrics, len(state.pendingTools))
+	}
+}
+
+func TestOpenCodeDeclaresInPlaceCodecPipe(t *testing.T) {
+	for _, cap := range NewOpenCodeForTest().Capabilities().SpawnCapabilities {
+		if cap.ExecutionMode == "codec_pipe" && !cap.NativeObjective {
+			for _, sandbox := range cap.SandboxModes {
+				if sandbox == "off" {
+					return
+				}
+			}
+		}
+	}
+	t.Fatal("managed OpenCode requires in-place codec pipe with an engine objective")
 }

@@ -163,7 +163,8 @@ func TestManagedResearchDispatchNativeEffectAndExactRecovery(t *testing.T) {
 			})
 			receipt, err := svc.DispatchResearchCommission(ctx, cfg, request, approve)
 			if tc.network == domain.NetworkAccessLocalhost {
-				if err == nil || slices.Contains(sessions.callLog(), "create") || runtime.installed.Load() {
+				var blocked *DispatchReadinessError
+				if !errors.Is(err, runner.ErrNativeLoopbackUnsupported) || !errors.As(err, &blocked) || blocked.Reason != "native_loopback_unsupported" || slices.Contains(sessions.callLog(), "create") || runtime.installed.Load() {
 					t.Fatalf("localhost dispatch reached native effects: receipt=%+v calls=%v err=%v", receipt, sessions.callLog(), err)
 				}
 				return
@@ -222,9 +223,17 @@ func TestManagedResearchDispatchOpenCodeSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var declared struct{ RoleRef, ProfileKey string }
+	var declared struct {
+		RoleRef, ProfileKey string
+		SpawnPolicy         *domain.SpawnPolicy
+	}
 	if err := json.Unmarshal(data, &declared); err != nil {
 		t.Fatal(err)
+	}
+	// The scripted runner does not publish the real adapter's spawn matrix.
+	resolution, err := ResolveSpawnPolicyWithConstraints(declared.SpawnPolicy, codecs.NewOpenCodeForTest().Capabilities(), SpawnPolicyConstraints{ExecutionMode: "codec_pipe"})
+	if err != nil || resolution.SandboxMode != "off" || resolution.NativeObjective {
+		t.Fatalf("Desk profile and installed adapter disagree: %+v %v", resolution, err)
 	}
 	cfg.ProfileKey += "-opencode"
 	profile := &domain.AgentProfile{ID: uuid.New(), ProfileKey: declared.ProfileKey, Name: "engine manager", RoleRef: declared.RoleRef, OwnerScenario: "research-desk", DeclaredScopes: []string{researchDispatchScope}, NetworkAccess: domain.NetworkAccessNone, SandboxConfig: &domain.SandboxConfig{Mode: domain.SandboxModeOff}}
@@ -251,7 +260,7 @@ func TestManagedResearchDispatchOpenCodeSession(t *testing.T) {
 	registry := runner.NewRegistry()
 	mock := runner.NewMockRunner(domain.RunnerTypeOpenCode)
 	mock.SetAvailable(true, "test")
-	release := make(chan struct{})
+	release := make(chan struct{}, 1)
 	var calls atomic.Int32
 	mock.ExecuteFunc = func(ctx context.Context, req runner.ExecuteRequest) (*runner.ExecuteResult, error) {
 		calls.Add(1)
@@ -267,7 +276,7 @@ func TestManagedResearchDispatchOpenCodeSession(t *testing.T) {
 		case <-release:
 		case <-ctx.Done():
 		}
-		return &runner.ExecuteResult{Success: true, SessionID: "ses_engine"}, nil
+		return nil, errors.New("provider disconnected after session activation")
 	}
 	if err := registry.Register(mock); err != nil {
 		t.Fatal(err)
@@ -279,8 +288,18 @@ func TestManagedResearchDispatchOpenCodeSession(t *testing.T) {
 			_, _ = svc.WaitRun(ctx, run.ID, 3*time.Second)
 		}
 	}()
+	t.Setenv(managedOpenCodeGoalLoopRequiredEnv, "")
+	if err := svc.ResearchDispatchEffectReady(ctx, cfg); err != nil {
+		t.Fatalf("optional loop should allow single-turn dispatch: %v", err)
+	}
+	t.Setenv(managedOpenCodeGoalLoopRequiredEnv, "true")
 	if err := svc.ResearchDispatchEffectReady(ctx, cfg); err == nil {
-		t.Fatal("disabled loop admitted")
+		t.Fatal("disabled loop admitted despite explicit host requirement")
+	}
+	missing := cfg
+	missing.ProfileKey = "research-desk/missing"
+	if err := svc.ResearchDispatchEffectReady(ctx, missing); err == nil || !strings.Contains(err.Error(), "engine goal loop") || !strings.Contains(err.Error(), "orchestration profile") || calls.Load() != 0 {
+		t.Fatalf("preflight must identify both independent gaps without launch: %v", err)
 	}
 	settings := store.Get()
 	settings.GoalLoop.Enabled = true
@@ -299,9 +318,56 @@ func TestManagedResearchDispatchOpenCodeSession(t *testing.T) {
 	if err != nil || researchDeadline(run) == nil || !researchDeadline(run).Equal(receipt.AcceptedAt.Add(12*time.Hour)) {
 		t.Fatalf("original allowance not persisted: %v %v", researchDeadline(run), err)
 	}
+	if !strings.Contains(run.ResolvedConfig.WorkerBrief, stub.response.Stance) || run.ResolvedConfig.WorkerBrief == "" {
+		t.Fatal("managed wake cannot restore the original stance")
+	}
 	retry, err := svc.DispatchResearchCommission(ctx, cfg, request, approve)
 	if err != nil || retry != receipt || calls.Load() != 1 {
 		t.Fatalf("retry %+v initial %+v calls %d err %v", retry, receipt, calls.Load(), err)
+	}
+	// The Desk may lose the first reply and retry after the provider has failed.
+	release <- struct{}{}
+	settled, err := svc.WaitRun(ctx, receipt.RunID, 3*time.Second)
+	if err != nil || settled == nil || settled.Run == nil || settled.Run.Status != domain.RunStatusFailed {
+		t.Fatalf("expected failed provider after activation: %+v %v", settled, err)
+	}
+	recovered, err := svc.DispatchResearchCommission(ctx, cfg, request, approve)
+	if err != nil || recovered != receipt || calls.Load() != 1 {
+		t.Fatalf("lost activation after provider failure: %+v calls=%d err=%v", recovered, calls.Load(), err)
+	}
+	current, err := repos.Runs.Get(ctx, receipt.RunID)
+	if err != nil || current.Status != domain.RunStatusFailed {
+		t.Fatalf("recovery changed terminal status: %+v %v", current, err)
+	}
+	plan, err := svc.ReserveResearchDispatch(ctx, cfg, request, approve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range []domain.RunStatus{domain.RunStatusParked, domain.RunStatusNeedsReview, domain.RunStatusCancelled, domain.RunStatusUnknown} {
+		changed := *current
+		changed.Status = status
+		if !status.IsTerminal() {
+			changed.EndedAt = nil
+		}
+		proof, err := svc.researchActivationReceipt(ctx, plan, current.ID, &changed)
+		if status == domain.RunStatusUnknown {
+			if proof != nil || err == nil {
+				t.Fatalf("unknown state claimed activation: %+v %v", proof, err)
+			}
+		} else if err != nil || proof == nil || *proof != receipt {
+			t.Fatalf("%s lost original dispatch: %+v %v", status, proof, err)
+		}
+	}
+	for _, alter := range []func(*domain.Run){
+		func(r *domain.Run) { r.SessionID = "ses_another" },
+		func(r *domain.Run) { r.EndedAt = nil },
+		func(r *domain.Run) { early := receipt.GoalVerifiedAt.Add(-time.Second); r.EndedAt = &early },
+	} {
+		changed := *current
+		alter(&changed)
+		if proof, err := svc.researchActivationReceipt(ctx, plan, current.ID, &changed); proof != nil || err == nil {
+			t.Fatalf("inconsistent session evidence returned proof: %+v %v", proof, err)
+		}
 	}
 	stub.response.AllowanceHours++
 	if _, err := svc.DispatchResearchCommission(ctx, cfg, request, approve); err == nil || calls.Load() != 1 {

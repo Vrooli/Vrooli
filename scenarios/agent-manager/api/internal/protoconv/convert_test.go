@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -808,6 +809,25 @@ func TestRunRoundTrip(t *testing.T) {
 	}
 }
 
+func TestAwaitObservationDoesNotExposeResultOrGrantDelivery(t *testing.T) {
+	h := &domain.AwaitHandle{Producer: "children", Key: "key", WatcherActive: proto.Bool(false), PendingDelivery: &domain.AwaitDelivery{TimedOut: true, Result: "private output"}}
+	wire := AwaitHandleToProto(h)
+	if wire.WatcherActive == nil || wire.GetWatcherActive() || !wire.GetDeliveryPending() || !wire.GetWaitTimedOut() {
+		t.Fatalf("missing observation: %v", wire)
+	}
+	body, err := protojson.Marshal(wire)
+	if err != nil || strings.Contains(string(body), "private output") {
+		t.Fatalf("unexpected wire result: %s %v", body, err)
+	}
+	if back := AwaitHandleFromProto(wire); back.PendingDelivery != nil || back.WatcherActive != nil {
+		t.Fatal("wire observations became authoritative")
+	}
+	saved, err := json.Marshal(h)
+	if err != nil || strings.Contains(strings.ToLower(string(saved)), "watcher") {
+		t.Fatal("persisted a process-local observation")
+	}
+}
+
 func TestRunAwaitHandleRoundTrip(t *testing.T) {
 	registeredAt := time.Now().Add(-5 * time.Minute).Truncate(time.Second)
 	deadline := time.Now().Add(25 * time.Minute).Truncate(time.Second)
@@ -1364,130 +1384,5 @@ func TestMarshalUnmarshalJSON(t *testing.T) {
 	}
 	if result.RoleRef != profile.RoleRef {
 		t.Errorf("RoleRef: expected %q, got %q", profile.RoleRef, result.RoleRef)
-	}
-}
-
-// =============================================================================
-// DIFF CONVERSION TESTS
-// =============================================================================
-
-func TestDiffResultToProto_PatchSuffixMatch(t *testing.T) {
-	// Regression test: workspace-sandbox returns scope-relative file paths
-	// (e.g. "api/main.go") but the unified diff uses project-root-relative
-	// paths (e.g. "scenarios/foo/api/main.go"). DiffResultToProto must match
-	// them via suffix so that per-file patches are populated.
-	runID := uuid.New()
-	fileID := uuid.New()
-
-	unified := `diff --git a/scenarios/my-app/api/main.go b/scenarios/my-app/api/main.go
---- a/scenarios/my-app/api/main.go
-+++ b/scenarios/my-app/api/main.go
-@@ -1,3 +1,3 @@
- package main
--// old
-+// new
- func main() {}
-`
-	dr := &DiffResult{
-		SandboxID:   uuid.New(),
-		UnifiedDiff: unified,
-		Files: []FileChange{
-			{
-				ID:         fileID,
-				FilePath:   "api/main.go", // scope-relative
-				ChangeType: "modified",
-				LinesAdded: 1,
-			},
-		},
-	}
-
-	proto := DiffResultToProto(runID, dr)
-	if proto == nil {
-		t.Fatal("expected non-nil RunDiff")
-	}
-	if len(proto.Files) != 1 {
-		t.Fatalf("expected 1 file, got %d", len(proto.Files))
-	}
-	if proto.Files[0].Patch == "" {
-		t.Error("expected non-empty patch for suffix-matched file, got empty string")
-	}
-}
-
-func TestDiffResultToProto_ExactPathMatch(t *testing.T) {
-	runID := uuid.New()
-	unified := `diff --git a/api/main.go b/api/main.go
---- a/api/main.go
-+++ b/api/main.go
-@@ -1 +1 @@
--old
-+new
-`
-	dr := &DiffResult{
-		UnifiedDiff: unified,
-		Files: []FileChange{
-			{FilePath: "api/main.go", ChangeType: "modified"},
-		},
-	}
-
-	proto := DiffResultToProto(runID, dr)
-	if proto.Files[0].Patch == "" {
-		t.Error("expected non-empty patch for exact-matched file")
-	}
-}
-
-func TestDiffResultToProto_ProjectsVerifiedFileCount(t *testing.T) {
-	proto := DiffResultToProto(uuid.New(), &DiffResult{FileCountVerified: true})
-	if proto == nil || !proto.FileCountVerified {
-		t.Fatal("expected verified file-count evidence to reach RunDiff")
-	}
-	proto = DiffResultToProto(uuid.New(), &DiffResult{})
-	if proto == nil || proto.FileCountVerified {
-		t.Fatal("missing verification must remain false for older or incomplete data")
-	}
-}
-
-func TestDiffResultToProto_NilResult(t *testing.T) {
-	if DiffResultToProto(uuid.New(), nil) != nil {
-		t.Error("expected nil for nil DiffResult")
-	}
-}
-
-func TestDiffResultToProto_EmptyDiff(t *testing.T) {
-	dr := &DiffResult{
-		UnifiedDiff: "",
-		Files: []FileChange{
-			{FilePath: "api/main.go", ChangeType: "modified"},
-		},
-	}
-	proto := DiffResultToProto(uuid.New(), dr)
-	if proto.Files[0].Patch != "" {
-		t.Error("expected empty patch when unified diff is empty")
-	}
-}
-
-func TestLookupPatch(t *testing.T) {
-	m := map[string]string{
-		"scenarios/foo/api/main.go":     "patch-a",
-		"scenarios/foo/api/handlers.go": "patch-b",
-	}
-
-	tests := []struct {
-		name     string
-		filePath string
-		want     string
-	}{
-		{"suffix match", "api/main.go", "patch-a"},
-		{"exact match", "scenarios/foo/api/main.go", "patch-a"},
-		{"no match", "api/other.go", ""},
-		{"root-level file suffix match", "main.go", "patch-a"}, // /main.go suffix matches
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := lookupPatch(m, tt.filePath)
-			if got != tt.want {
-				t.Errorf("lookupPatch(%q) = %q, want %q", tt.filePath, got, tt.want)
-			}
-		})
 	}
 }

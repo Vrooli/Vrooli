@@ -149,3 +149,25 @@ test("child depth cap saves with run execution limits", async () => {
   assert.equal(onSave.mock.calls[0]?.[0].runExecution.maxChildDepth, 2);
   assert.equal(onSave.mock.calls[0]?.[0].runExecution.maxTurns, 8);
 });
+
+test("managed goal compaction uses the server threshold and preserves the rest of the policy", async () => {
+  const ref = createRef<OrchestrationTabHandle>();
+  const onSave = vi.fn(async (_value: OrchestrationSettings) => undefined);
+  const goalLoop = { enabled: true, maxTurns: 40, maxConsecutiveUnknown: 2, lowUsagePercent: 20, compactPercent: 35, modelWindows: { custom: 10000 } };
+  renderWithProviders(createElement(OrchestrationTab, { ref, settings: { ...settings, goalLoop }, loading: false, error: null, onSave, onReset: vi.fn() }));
+  const input = screen.getByRole("spinbutton", { name: "Managed goal compaction" }) as HTMLInputElement;
+  assert.equal(input.value, "35");
+  for (const value of ["", "0", "101", "35.5"]) {
+    fireEvent.change(input, { target: { value } });
+    await act(async () => { await ref.current?.save(); });
+    assert.equal(onSave.mock.calls.length, 0);
+  }
+  fireEvent.change(input, { target: { value: "48" } });
+  await act(async () => { await ref.current?.save(); });
+  assert.deepEqual(onSave.mock.calls[0]?.[0].goalLoop, { ...goalLoop, compactPercent: 48 });
+});
+
+test("older servers do not acquire an invented threshold", () => {
+  renderWithProviders(createElement(OrchestrationTab, { settings, loading: false, error: null, onSave: vi.fn(), onReset: vi.fn() }));
+  assert.equal(screen.queryByLabelText("Managed goal compaction"), null);
+});

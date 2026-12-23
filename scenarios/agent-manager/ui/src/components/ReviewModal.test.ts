@@ -63,7 +63,7 @@ test("deleted-sandbox review explains unavailable decisions without directing to
   renderWithProviders(createElement(ReviewModal, {
     open: true, onOpenChange: vi.fn(), run, diff: null, diffLoading: false,
   }));
-  assert.ok(screen.getByRole("status").textContent?.includes("sandbox was deleted"));
+  assert.ok(screen.getByRole("status", { name: "" }).textContent?.includes("sandbox was deleted"));
   assert.ok(screen.queryByText(/Web Console approvals inbox/) === null);
   assert.ok(screen.getByText("No diff available"));
 });

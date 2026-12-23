@@ -791,11 +791,7 @@ func DefaultLevers() Levers {
 			Interval:  time.Minute,
 			ScanRoots: nil,
 		},
-		GoalLoop: GoalLoopLevers{
-			Enabled:               false,
-			MaxTurns:              40,
-			MaxConsecutiveUnknown: 2,
-		},
+		GoalLoop: defaultGoalLoop(),
 	}
 }
 
@@ -1181,4 +1177,20 @@ func wrapConfigSection(section string, err error) error {
 		return cfgErr
 	}
 	return NewInvalid(section, err.Error(), err)
+}
+
+// WithUsageDefaults resolves omitted thresholds in persisted settings and observations.
+// A zero unknown-verdict cap has a distinct meaning and must survive resolution.
+func (g GoalLoopLevers) WithUsageDefaults() GoalLoopLevers {
+	if g.LowUsagePercent == 0 {
+		g.LowUsagePercent = 20
+	}
+	if g.CompactPercent == 0 {
+		g.CompactPercent = 35
+	}
+	return g
+}
+
+func defaultGoalLoop() GoalLoopLevers {
+	return GoalLoopLevers{MaxTurns: 40, MaxConsecutiveUnknown: 2}.WithUsageDefaults()
 }

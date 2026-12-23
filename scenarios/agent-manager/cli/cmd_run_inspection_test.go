@@ -622,3 +622,19 @@ func TestRunToolsPrintsItsSummaryAndEventsAsJSON(t *testing.T) {
 		t.Fatalf("run tools --failed --json = %+v, %v", report, err)
 	}
 }
+
+func TestRunReportGoalPressure(t *testing.T) {
+	server := clitest.NewRecordingServerForRequests(t, func(req clitest.Request) string {
+		if strings.HasSuffix(req.Path, "/report") {
+			return `{"run_id":"r","goal_progress":{"loop":{"decisions":3,"measured":2,"pressure":1,"context_tokens":"350","window_tokens":"1000","compact_percent":35,"stop_reason":"pending_verification"}}}`
+		}
+		return "{}"
+	})
+	app := appForServer(t, server.URL())
+	output := captureStdout(t, func() error { return app.runReport([]string{"r"}) })
+	for _, expected := range []string{"No recorded harness completion", "last context 35.0% (350/1000), threshold 35%", "stop=pending_verification"} {
+		if !strings.Contains(output, expected) {
+			t.Fatalf("missing %s in %s", expected, output)
+		}
+	}
+}

@@ -15,6 +15,8 @@ import (
 	"github.com/google/uuid"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 	eventpb "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-events/v1/domain"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type memoryEffortSignalCursorStore struct{ runs map[uuid.UUID]*domain.Run }
@@ -356,6 +358,37 @@ func TestRecordEffortSignalAcceptsOnlyCallerKindsNamingARunOfTheEffort(t *testin
 	if err != nil || feedback.Seq != worsened.Seq+1 || feedback.Kind != SignalFeedback {
 		t.Fatalf("a FEEDBACK writer could not record a feedback signal: %v %v", feedback, err)
 	}
+	measurement := &pb.ResearchMeasurement{TopicId: "experiment-operations", WorkstreamIds: []string{"EO1"}, DimensionId: "computed-measures", Value: 1, Unit: "dimensions", TargetOp: ">=", TargetValue: 436, ObservedAt: timestamppb.New(time.Date(2026, 12, 22, 0, 35, 0, 0, time.UTC)), ProducerId: "research-desk.measurement-producer", ProducerRevision: "v1", SourceLocator: "/home/matthalloran8/.vrooli/research/topics", SourceSha256: "a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127", IdempotencyKey: "computed-measures:source-a:0"}
+	if _, err := s.RecordCallerSignal(ctx, &pb.RecordEffortSignalRequest{EffortRef: "effort:goal", Kind: SignalMeasurement, RunId: member.String(), Measurement: measurement}); err != nil {
+		t.Fatalf("valid source-backed measurement was rejected: %v", err)
+	}
+	for i := 1; i < 3; i++ {
+		repeat := proto.Clone(measurement).(*pb.ResearchMeasurement)
+		repeat.ObservedAt = timestamppb.New(time.Date(2026, 12, 22, 0, 35+i, 0, 0, time.UTC))
+		repeat.IdempotencyKey = fmt.Sprintf("computed-measures:source-a:0:%d", i)
+		if _, err := s.RecordCallerSignal(ctx, &pb.RecordEffortSignalRequest{EffortRef: "effort:goal", Kind: SignalMeasurement, RunId: member.String(), Measurement: repeat}); err != nil {
+			t.Fatalf("repeat measurement %d was rejected: %v", i, err)
+		}
+	}
+	late := proto.Clone(measurement).(*pb.ResearchMeasurement)
+	late.ObservedAt = timestamppb.New(time.Date(2026, 12, 22, 0, 34, 0, 0, time.UTC))
+	late.IdempotencyKey = "computed-measures:late"
+	if _, err := s.RecordCallerSignal(ctx, &pb.RecordEffortSignalRequest{EffortRef: "effort:goal", Kind: SignalMeasurement, RunId: member.String(), Measurement: late}); err == nil || !strings.Contains(err.Error(), "backwards") {
+		t.Fatalf("late event moved current backward: %v", err)
+	}
+	conflict := proto.Clone(measurement).(*pb.ResearchMeasurement)
+	conflict.ObservedAt = timestamppb.New(time.Date(2026, 12, 22, 0, 39, 0, 0, time.UTC))
+	conflict.Value = 2
+	if _, err := s.RecordCallerSignal(ctx, &pb.RecordEffortSignalRequest{EffortRef: "effort:goal", Kind: SignalMeasurement, RunId: member.String(), Measurement: conflict}); err == nil || !strings.Contains(err.Error(), "reused with different content") {
+		t.Fatalf("conflicting retry reused an idempotency key: %v", err)
+	}
+	projected := &pb.EffortGoalHome{}
+	if err := s.projectResearchMeasurements(ctx, "effort:goal", projected); err != nil {
+		t.Fatal(err)
+	}
+	if len(projected.GetResearchDimensions()) != 1 || projected.GetResearchDimensions()[0].GetTrend() != "flat" || projected.GetResearchDimensions()[0].GetTriggerState() != "flatline" {
+		t.Fatalf("stable values did not produce the board flatline projection: %+v", projected.GetResearchDimensions())
+	}
 	listed, err := s.ListSignals(ctx, &pb.ListEffortSignalsRequest{EffortRef: "effort:goal"})
 	if err != nil {
 		t.Fatal(err)
@@ -363,6 +396,11 @@ func TestRecordEffortSignalAcceptsOnlyCallerKindsNamingARunOfTheEffort(t *testin
 	for _, stored := range listed.GetSignals() {
 		if stored.NewlyRecorded != nil {
 			t.Fatalf("response-only insertion metadata leaked into listed event %d", stored.GetSeq())
+		}
+		if stored.Kind == SignalMeasurement {
+			if stored.GetMeasurement().GetDimensionId() != "computed-measures" || stored.GetMeasurement().GetValue() != 1 || stored.GetMeasurement().GetSourceSha256() != "a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127" {
+				t.Fatalf("typed measurement did not survive persistence: %+v", stored)
+			}
 		}
 	}
 }

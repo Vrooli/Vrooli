@@ -234,7 +234,7 @@ func (c *Codex) NativeCodexSettings(cfg *domain.RunConfig) (runner.CodexLaunchSe
 		return empty, fmt.Errorf("native Codex launch does not support local providers")
 	}
 	if cfg.NetworkAccess == "" || cfg.NetworkAccess.Effective() == domain.NetworkAccessLocalhost {
-		return empty, fmt.Errorf("native Codex launch cannot enforce localhost-only networking without an outer sandbox")
+		return empty, runner.ErrNativeLoopbackUnsupported
 	}
 	if !cfg.NetworkAccess.IsValid() || cfg.ContextLimitTokens < 0 {
 		return empty, fmt.Errorf("invalid native Codex network or context control")

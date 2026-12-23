@@ -107,6 +107,44 @@ func TestEffortFeedbackWritesThenSignalsAndIdenticalRetryDoesNotDuplicate(t *tes
 	}
 }
 
+func TestEffortSignalRequestFileCarriesTypedMeasurement(t *testing.T) {
+	services, requests := feedbackFixtureServer(t, feedbackFixtureRunJSON(feedbackFixtureRun, "effort:fixture", true), "", nil)
+	request := `{"effortRef":"effort:fixture","kind":"measurement","runId":"` + feedbackFixtureRun + `","measurement":{"topicId":"experiment-operations","workstreamIds":["EO1"],"dimensionId":"computed-measures","value":1,"unit":"dimensions","targetOp":">=","targetValue":436,"observedAt":"2026-12-22T00:35:00Z","producerId":"research-desk.measurement-producer","producerRevision":"v1","sourceLocator":"/home/matthalloran8/.vrooli/research/topics","sourceSha256":"a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127","idempotencyKey":"computed-measures:fixture"}}`
+	path := filepath.Join(t.TempDir(), "measurement-request.json")
+	if err := os.WriteFile(path, []byte(request), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app := &App{services: services}
+	if err := app.effortSignal([]string{"--request-file", path, "--json"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(*requests) != 1 || (*requests)[0]["kind"] != "measurement" {
+		t.Fatalf("typed request was not sent: %+v", *requests)
+	}
+	measurement, ok := (*requests)[0]["measurement"].(map[string]any)
+	if !ok || measurement["dimension_id"] != "computed-measures" || measurement["source_sha256"] != "a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127" {
+		t.Fatalf("measurement lost identity/provenance: %+v", (*requests)[0])
+	}
+}
+
+func TestEffortSignalRequestFileRejectsMalformedAndMixedArguments(t *testing.T) {
+	services, requests := feedbackFixtureServer(t, "", "", nil)
+	app := &App{services: services}
+	path := filepath.Join(t.TempDir(), "bad-request.json")
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.effortSignal([]string{"--request-file", path}); err == nil || !strings.Contains(err.Error(), "decode typed signal request") {
+		t.Fatalf("malformed request error = %v", err)
+	}
+	if err := app.effortSignal([]string{"--request-file", path, "--kind", "feedback"}); err == nil || !strings.Contains(err.Error(), "cannot be combined") {
+		t.Fatalf("mixed request fields error = %v", err)
+	}
+	if len(*requests) != 0 {
+		t.Fatalf("invalid local requests reached RPC: %+v", *requests)
+	}
+}
+
 func TestEffortFeedbackPreflightRefusesMismatchedRunWithoutWritingOrSignaling(t *testing.T) {
 	home, homeRef := feedbackHome(t)
 	services, requests := feedbackFixtureServer(t, feedbackFixtureRunJSON(feedbackFixtureRun, "effort:other", true), homeRef, nil)

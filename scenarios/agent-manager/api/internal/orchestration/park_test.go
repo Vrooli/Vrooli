@@ -14,7 +14,9 @@ import (
 	"agent-manager/internal/adapters/database"
 	"agent-manager/internal/adapters/event"
 	"agent-manager/internal/adapters/runner"
+	"agent-manager/internal/config"
 	"agent-manager/internal/domain"
+	"agent-manager/internal/eventlog"
 	"agent-manager/internal/maintenance"
 	"agent-manager/internal/modules"
 	"agent-manager/internal/orchestration"
@@ -1020,5 +1022,211 @@ func TestParkedRunsOnHandleMatchesProducerAndKey(t *testing.T) {
 				t.Fatalf("matched %v, want %v", ids, tt.want)
 			}
 		})
+	}
+}
+
+func TestExpiredResearchWakePreservesHandle(t *testing.T) {
+	repos, svc := newParkTestService(t)
+	ctx := t.Context()
+	run := newParkableRun(t, ctx, svc, repos)
+	past := time.Now().Add(-time.Minute)
+	run.ResolvedConfig.Admission = &domain.RunAdmission{ResearchDeadline: &past}
+	if err := repos.Runs.Update(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ParkRun(ctx, orchestration.ParkRunInput{RunID: run.ID, Producer: "test-genie", Key: "expired"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.WakeRun(ctx, orchestration.WakeRunInput{RunID: run.ID, Result: "late result"}); !domain.IsPreEffectRefusal(err) || !strings.Contains(err.Error(), "allowance expired") {
+		t.Fatalf("expired wake: %v", err)
+	}
+	held, err := repos.Runs.Get(ctx, run.ID)
+	if err != nil || held.Status != domain.RunStatusParked || held.AwaitHandle == nil || held.AwaitHandle.Key != "expired" {
+		t.Fatalf("expired wake consumed the handle: %v", err)
+	}
+}
+
+func TestManagedOpenCodeParkRequiresWakePath(t *testing.T) {
+	end := time.Now().UTC().Add(time.Hour)
+	for _, tc := range []struct {
+		name, contract string
+		enabled        bool
+		at             time.Time
+		refusal        string
+	}{
+		{"prompt only", "", true, end.Add(-time.Minute), "completion contract"},
+		{"disabled", "finish", false, end.Add(-time.Minute), "active engine goal loop"},
+		{"at expiry", "finish", true, end, "allowance"},
+		{"after expiry", "finish", true, end.Add(time.Second), "allowance"},
+		{"inside window", "finish", true, end.Add(-time.Minute), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store, err := config.NewOrchestrationSettingsStore(filepath.Join(t.TempDir(), "settings.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			repos, svc := newParkTestService(t, orchestration.WithOrchestrationSettings(store))
+			ctx := t.Context()
+			settings := store.Get()
+			settings.GoalLoop.Enabled = tc.enabled
+			if err := store.Update(settings); err != nil {
+				t.Fatal(err)
+			}
+			run := newParkableRun(t, ctx, svc, repos)
+			run.ResolvedConfig = &domain.RunConfig{RunnerType: domain.RunnerTypeOpenCode, Until: tc.contract, Admission: &domain.RunAdmission{CreateCaller: &domain.CreateRunCaller{Kind: "research-desk-commission"}, ResearchDeadline: &end}}
+			if err := repos.Runs.Update(ctx, run); err != nil {
+				t.Fatal(err)
+			}
+			key := tc.at.Format(time.RFC3339Nano)
+			timeout := tc.at.Add(time.Minute)
+			_, err = svc.ParkRun(ctx, orchestration.ParkRunInput{RunID: run.ID, Producer: orchestration.ProducerReviewTimer, Key: key, Deadline: &timeout})
+			got, readErr := repos.Runs.Get(ctx, run.ID)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			if tc.refusal == "" {
+				if err != nil || got.Status != domain.RunStatusParked || got.AwaitHandle == nil || got.AwaitHandle.Key != key {
+					t.Fatalf("review missing: %v, %s", err, got.Status)
+				}
+				return
+			}
+			if !domain.IsPreEffectRefusal(err) || !strings.Contains(err.Error(), tc.refusal) || got.Status != domain.RunStatusRunning || got.AwaitHandle != nil {
+				t.Fatalf("wanted refusal %q with running owner, got %v status=%s", tc.refusal, err, got.Status)
+			}
+		})
+	}
+}
+
+func TestManagedGoalWakeRetainsBudgetAndContract(t *testing.T) {
+	t.Run("held delivery", func(t *testing.T) { testManagedGoalWake(t, false) })
+	t.Run("registry restart", func(t *testing.T) { testManagedGoalWake(t, true) })
+}
+
+func testManagedGoalWake(t *testing.T, restart bool) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	repos, events := newParkTestRepositories(t)
+	store, err := config.NewOrchestrationSettingsStore(filepath.Join(t.TempDir(), "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := store.Get()
+	settings.GoalLoop.Enabled = true
+	settings.GoalLoop.MaxTurns = 2
+	if err := store.Update(settings); err != nil {
+		t.Fatal(err)
+	}
+	const kernel = "verify all scheduled results"
+	registry := runner.NewRegistry()
+	mock := runner.NewMockRunner(domain.RunnerTypeOpenCode)
+	mock.SetAvailable(true, "test")
+	mock.SetCapabilities(runner.Capabilities{SupportsContinuation: true})
+	var calls atomic.Int32
+	mock.ContinueFunc = func(ctx context.Context, req runner.ContinueRequest) (*runner.ExecuteResult, error) {
+		n := calls.Add(1)
+		if !req.EngineGoalLoop || !strings.Contains(req.Prompt, kernel) || !strings.Contains(req.Prompt, orchestration.GoalMarkerInstruction) || n > 2 {
+			return nil, errors.New("lost managed continuation contract or exceeded budget")
+		}
+		if n == 1 && !strings.Contains(req.Prompt, "child finished") {
+			return nil, errors.New("lost wake result")
+		}
+		err := req.EventSink.Emit(domain.NewMessageEvent(req.RunID, "assistant", "GOAL-STATUS: continue - review receipts"))
+		return &runner.ExecuteResult{Success: true, SessionID: req.SessionID}, err
+	}
+	if err := registry.Register(mock); err != nil {
+		t.Fatal(err)
+	}
+	svc := orchestration.New(repos.Profiles, repos.Tasks, repos.Runs, orchestration.WithEvents(events), orchestration.WithRunners(registry),
+		orchestration.WithOrchestrationSettings(store), orchestration.WithRunStateRoot(t.TempDir()), orchestration.WithIdempotency(repos.Idempotency), newTestRolePolicyOption(t))
+	run := newParkableRun(t, ctx, svc, repos)
+	deadline := time.Now().Add(time.Hour)
+	run.ResolvedConfig = &domain.RunConfig{RunnerType: domain.RunnerTypeOpenCode, Until: kernel, Admission: &domain.RunAdmission{CreateCaller: &domain.CreateRunCaller{Kind: "research-desk-commission"}, ResearchDeadline: &deadline}}
+	if err := repos.Runs.Update(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	if err := events.Append(ctx, run.ID, eventlog.MustBuildEvent(run.ID, eventlog.GoalLoopVerdictPayload{Verdict: "continue", Turn: 0, Reason: "wait for child"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ParkRun(ctx, orchestration.ParkRunInput{RunID: run.ID, Producer: "test-genie", Key: "child"}); err != nil {
+		t.Fatal(err)
+	}
+	settings.GoalLoop.Enabled = false
+	if err := store.Update(settings); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.WakeRun(ctx, orchestration.WakeRunInput{RunID: run.ID, Result: "disabled"}); !domain.IsPreEffectRefusal(err) {
+		t.Fatalf("wake while disabled: %v", err)
+	}
+	held, err := repos.Runs.Get(ctx, run.ID)
+	if err != nil || held.Status != domain.RunStatusParked || held.AwaitHandle == nil || calls.Load() != 0 {
+		t.Fatalf("disabled wake lost its handle: %v", err)
+	}
+	// An old producer may return after a new wait has reused the same key.
+	stale := *held.AwaitHandle
+	stale.RegisteredAt = stale.RegisteredAt.Add(-time.Second)
+	oldProducer := mocks.NewFakeWaiter("test-genie")
+	oldRegistry := orchestration.NewAwaitRegistry(svc, oldProducer)
+	defer oldRegistry.Stop()
+	oldRegistry.Register(run.ID, &stale)
+	oldProducer.Resolve("superseded result")
+	eventually(t, func() bool { return !oldRegistry.Watching(run.ID) }, "stale registration tried to redeliver")
+	current, err := repos.Runs.Get(ctx, run.ID)
+	if err != nil || current.AwaitHandle == nil || current.AwaitHandle.PendingDelivery != nil {
+		t.Fatalf("old result changed a later wait: %v", err)
+	}
+	producer := mocks.NewFakeWaiter("test-genie")
+	watchers := orchestration.NewAwaitRegistry(svc, producer)
+	defer watchers.Stop()
+	watchers.Register(run.ID, held.AwaitHandle)
+	producer.Resolve("child finished")
+	eventually(t, func() bool {
+		stored, err := repos.Runs.Get(ctx, run.ID)
+		return err == nil && stored.AwaitHandle != nil && stored.AwaitHandle.PendingDelivery != nil && stored.AwaitHandle.PendingDelivery.Result == "child finished"
+	}, "resolved result was not retained while disabled")
+	if !watchers.Watching(run.ID) || calls.Load() != 0 {
+		t.Fatal("held delivery lost its watcher or launched while disabled")
+	}
+	if restart {
+		watchers.Stop()
+	}
+	settings.GoalLoop.Enabled = true
+	if err := store.Update(settings); err != nil {
+		t.Fatal(err)
+	}
+	if restart {
+		recovered := orchestration.NewAwaitRegistry(svc, producer)
+		defer recovered.Stop()
+		if count, err := recovered.RecoverParkedRuns(ctx); err != nil || count != 1 {
+			t.Fatalf("recover count=%d error=%v", count, err)
+		}
+	}
+	for {
+		rows, err := events.Get(ctx, run.ID, event.GetOptions{EventTypes: []domain.RunEventType{domain.EventTypeGoalStatusChanged}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range rows {
+			goal := row.Data.(*domain.GoalStatusChangedEventData)
+			if goal.Status != "stopped" {
+				continue
+			}
+			if entries := producer.Calls(); len(entries) != 1 || entries[0] != "child" {
+				t.Fatalf("producer consumed more than once: %v", entries)
+			}
+			if calls.Load() != 2 || goal.Iteration != 2 || goal.LastReason != "budget" || goal.Objective != kernel {
+				verdicts, _ := events.Get(ctx, run.ID, event.GetOptions{AfterSequence: -1, EventTypes: []domain.RunEventType{domain.EventTypeGoalLoopVerdict}})
+				for _, v := range verdicts {
+					t.Logf("turn %s", v.Data.(*domain.TypedEventData).Body)
+				}
+				t.Logf("goal settings %+v", store.Get().GoalLoop)
+				t.Fatalf("wrong goal stop after wake: %+v calls=%d", goal, calls.Load())
+			}
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("missing engine stop, calls=%d", calls.Load())
+		case <-time.After(10 * time.Millisecond):
+		}
 	}
 }

@@ -157,6 +157,7 @@ type Client struct {
 	runningRelays           map[string]*relayState
 	sessions                map[string]*nodeSession
 	desktopAdapter          DesktopAdapter
+	deviceMediaAdapter      DeviceMediaAdapter
 	interactiveAdapter      InteractiveSignalAdapter
 	interactiveReporter     InteractiveSignalReporter
 	companionAdapter        CompanionLifecycleAdapter
@@ -269,6 +270,13 @@ func WithDesktopAdapter(adapter DesktopAdapter) Option {
 	return func(c *Client) { c.desktopAdapter = adapter }
 }
 
+// WithDeviceMediaAdapter injects the node-local persistent media stream
+// adapter. Production resolves the installed device-control CLI; tests supply
+// a deterministic byte-stream fixture.
+func WithDeviceMediaAdapter(adapter DeviceMediaAdapter) Option {
+	return func(c *Client) { c.deviceMediaAdapter = adapter }
+}
+
 func WithInteractiveSignalAdapter(adapter InteractiveSignalAdapter) Option {
 	return func(c *Client) { c.interactiveAdapter = adapter }
 }
@@ -344,6 +352,9 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 	c.cleanupRPC = cleanup_v1connect.NewCleanupServiceClient(c.controlHTTP, base)
 	if c.desktopAdapter == nil && strings.TrimSpace(cfg.DesktopOwnerSocket) != "" {
 		c.desktopAdapter = NewUnixDesktopAdapter(cfg.DesktopOwnerSocket)
+	}
+	if c.deviceMediaAdapter == nil {
+		c.deviceMediaAdapter = newCommandDeviceMediaAdapter(cfg.VrooliBin, cfg.WorkDir, c.logger)
 	}
 	return c
 }

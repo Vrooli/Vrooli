@@ -312,6 +312,12 @@ Code Agent tool. Do not retry Agent Manager in a loop or wait for it to return.
 | `run list --parent-run-id <id>` | Direct children of one run (also a `ListRuns.parent_run_id` field). |
 | `run tree <run-id> [--json]` | The run and its descendants, oldest child first, up to 500 runs: run and parent IDs, depth, status, runner/model, goal delivery, elapsed time, weighted non-cache tokens (unknown when usage is not final or the model has no tier weight), an `orphaned` marker, and a `STEP-BACK` line per [transcript step-back trigger](#transcript-step-back-triggers) (`step_back` in JSON). Each node also carries its exact retained `goal_id`, per-run `active_ms` and `wall_ms`, `usage_mode_*` provenance, ledger coverage, opaque `admission_contracts`, and its optional `admission_contract_binding` (`parent_run_id`, `contract_id`, `sha256`). Exact GetRun exposes the same declaration and binding fields. |
 
+Managed Research Desk dispatch freezes planned and carried contracts independently of concurrent
+owner slots. The service path accepts up to 128 declarations, 256 KiB each and 512 KiB combined.
+For a [declared handoff](../../../research-desk/docs/reference/FILE-CONTRACT.md), a child names
+its exact parent contract. The Desk verifies the consumer's current prerequisites before a new run
+can reserve the request. A hold leaves the original request key available for retry.
+
 Contract binding is available only on managed Agent Manager runs. It does not add execution identity, lifecycle controls, or effect authority to native harness sub-agents; those remain separate unresolved capabilities.
 
 The hierarchy effort fields read the existing `run_ledger_facts` rows. They do

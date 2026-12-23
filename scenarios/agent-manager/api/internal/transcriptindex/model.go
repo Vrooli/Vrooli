@@ -85,6 +85,7 @@ const (
 	HarnessCodex      = "codex"
 	HarnessClaude     = "claude-code"
 	HarnessGrok       = "grok"
+	HarnessOpenCode   = "opencode"
 	HarnessConfigured = "configured"
 	// HarnessMixed labels a coverage total over roots of several harnesses.
 	HarnessMixed = "mixed"
@@ -159,6 +160,15 @@ type FileRow struct {
 
 // Mtime is the file's modification time.
 func (f FileRow) Mtime() time.Time { return time.Unix(0, f.MtimeUnixNano) }
+
+// SQLite projections are rewritten on cache rebuild. Only the native event
+// clock can distinguish an old conversation from current work in a fresh file.
+func (f FileRow) activityTime() time.Time {
+	if f.RootKind == RootOpenCodeArchive && f.LastObservedEventAt != nil && !f.LastObservedEventAt.IsZero() {
+		return *f.LastObservedEventAt
+	}
+	return f.Mtime()
+}
 
 // Child reports whether the file is a sub-agent sidechain or a fork of a
 // parent session file.

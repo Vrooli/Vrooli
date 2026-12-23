@@ -6,11 +6,13 @@ package main
 import (
 	"flag"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // effortSignals is `agent-manager effort signals <effort> [--after N] [--limit N] [--json]`.
@@ -53,9 +55,10 @@ func (a *App) effortSignals(args []string) error {
 // next check-in starts on it. The dedupe key makes a repeat a no-op; by
 // default it is kind:run:detail.
 func (a *App) effortSignal(args []string) error {
-	const usage = "usage: agent-manager effort signal <effort-ref> --kind feedback|step_back [--detail text] [--run run-id] [--dedupe-key key] [--json]"
+	const usage = "usage: agent-manager effort signal <effort-ref> --kind feedback|step_back [--detail text] [--run run-id] [--dedupe-key key] [--json] | agent-manager effort signal --request-file typed-request.json [--json]"
 	fs := flag.NewFlagSet("effort signal", flag.ContinueOnError)
 	jsonOut := cliutil.JSONFlag(fs)
+	requestFile := fs.String("request-file", "", "Typed RecordEffortSignalRequest JSON (for measurements and other typed signals)")
 	kind := fs.String("kind", "", "feedback or step_back")
 	detail := fs.String("detail", "", "What happened, e.g. \"FB-070 operator: re-aim at journeys\"")
 	runID := fs.String("run", "", "Run of the effort the signal names (optional)")
@@ -64,20 +67,38 @@ func (a *App) effortSignal(args []string) error {
 	if err := cliutil.ParseInterspersed(fs, rest); err != nil {
 		return err
 	}
+	if *requestFile != "" {
+		if ref != "" || fs.NArg() != 0 || *kind != "" || *detail != "" || *runID != "" || *dedupeKey != "" {
+			return fmt.Errorf("--request-file cannot be combined with positional or signal fields")
+		}
+		data, err := os.ReadFile(*requestFile)
+		if err != nil {
+			return err
+		}
+		request := &pb.RecordEffortSignalRequest{}
+		if err := protojson.Unmarshal(data, request); err != nil {
+			return fmt.Errorf("decode typed signal request: %w", err)
+		}
+		return a.recordEffortSignal(request, *jsonOut)
+	}
 	if ref == "" || fs.NArg() != 0 || (*kind != "feedback" && *kind != "step_back") {
 		return fmt.Errorf(usage)
 	}
 	request := &pb.RecordEffortSignalRequest{EffortRef: ref, Kind: *kind, RunId: strings.TrimSpace(*runID), Detail: strings.TrimSpace(*detail), DedupeKey: strings.TrimSpace(*dedupeKey)}
+	return a.recordEffortSignal(request, *jsonOut)
+}
+
+func (a *App) recordEffortSignal(request *pb.RecordEffortSignalRequest, jsonOut bool) error {
 	response := &pb.EffortSignal{}
 	body, err := callRPC(a.services.Watches.api, apiconnect.AgentManagerServiceRecordEffortSignalProcedure, request, response)
 	if err != nil {
 		return apiError(body, err)
 	}
-	if *jsonOut {
+	if jsonOut {
 		cliutil.PrintJSON(body)
 		return nil
 	}
-	fmt.Printf("Effort %s signal %d: %s %s\n", ref, response.GetSeq(), response.GetKind(), response.GetDetail())
+	fmt.Printf("Effort %s signal %d: %s %s\n", request.GetEffortRef(), response.GetSeq(), response.GetKind(), response.GetDetail())
 	return nil
 }
 

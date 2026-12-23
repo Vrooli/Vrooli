@@ -23,6 +23,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		msgconnect.MessagesServiceName + ".GetMessage":      cliapp.ProtoList(h.get, h.getReport),
 		msgconnect.MessagesServiceName + ".GetAttachment":   cliapp.ProtoMutation(h.downloadAttachment, h.downloadReport),
 		msgconnect.MessagesServiceName + ".OrganizeMessage": cliapp.ProtoMutation(h.organize, h.organizeReport),
+		msgconnect.MessagesServiceName + ".WaitForVerificationCode": cliapp.ProtoList(h.waitForCode, h.waitForCodeReport),
 	})
 }
 
@@ -65,6 +66,35 @@ func (*handlers) semanticReport(_ cliapp.OperationContext, msg *pb.SemanticSearc
 		hints = append(hints, fmt.Sprintf("Next cursor ID: %s; timestamp: %d. Pass them as --cursor-id and --cursor-time.", safe(msg.Next.MessageId), msg.Next.CapturedUnixMs))
 	}
 	return cliapp.ListReport{Summary: []string{"Ranking covers this captured page only; mailbox coverage is unknown."}, ResultsHeading: "Messages", Results: items, RetrievalHints: hints}
+}
+
+
+func (h *handlers) waitForCode(ctx cliapp.OperationContext) (*pb.WaitForVerificationCodeResponse, error) {
+	timeout, err := strconv.Atoi(ctx.Flag("timeout"))
+	if err != nil || timeout < 0 || timeout > 60 {
+		return nil, fmt.Errorf("timeout must be between 0 and 60 seconds")
+	}
+	since, err := strconv.ParseInt(ctx.Flag("since"), 10, 64)
+	if err != nil || since < 0 {
+		return nil, fmt.Errorf("since must be a non-negative Unix timestamp")
+	}
+	req := &pb.WaitForVerificationCodeRequest{AccountId: ctx.Flag("account"), SenderQuery: ctx.Flag("sender"), Purpose: ctx.Flag("purpose"), SinceUnix: since, TimeoutSeconds: int32(timeout), ExcludeCode: ctx.Flag("exclude")}
+	resp, err := h.client.WaitForVerificationCode(context.Background(), connect.NewRequest(req))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("wait for verification code", err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return nil, fmt.Errorf("verification code response missing")
+	}
+	return resp.Msg, nil
+}
+func (*handlers) waitForCodeReport(_ cliapp.OperationContext, msg *pb.WaitForVerificationCodeResponse) cliapp.ListReport {
+	items := []string{}
+	if msg.Found {
+		items = append(items, fmt.Sprintf("Code: %s", safe(msg.Code)))
+		items = append(items, fmt.Sprintf("Message: %s · %s · %s", safe(msg.MessageId), safe(msg.Sender), safe(msg.Subject)))
+	}
+	return cliapp.ListReport{Summary: []string{fmt.Sprintf("Found: %t; scope: %s.", msg.Found, safe(msg.SearchScope))}, ResultsHeading: "Verification code", Results: items}
 }
 
 func (h *handlers) organize(ctx cliapp.OperationContext) (*pb.OrganizeMessageResponse, error) {

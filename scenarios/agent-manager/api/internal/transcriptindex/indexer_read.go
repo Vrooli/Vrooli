@@ -240,7 +240,7 @@ func (s *recordSink) flush() error {
 // completeIdle moves runs whose files stopped growing to complete.
 func (ix *Indexer) completeIdle(ctx context.Context, t *tick) {
 	for _, row := range t.byKey {
-		if !row.Active || row.Owner != OwnerIndexer || row.RunID == "" || t.now.Sub(row.Mtime()) < ix.cfg.ActiveWindow {
+		if !row.Active || row.Owner != OwnerIndexer || row.RunID == "" || t.now.Sub(row.activityTime()) < ix.cfg.ActiveWindow {
 			continue
 		}
 		// An old checkpoint does not establish that a missing, changed, or

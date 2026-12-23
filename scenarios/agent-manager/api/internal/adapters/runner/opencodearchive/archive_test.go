@@ -67,3 +67,27 @@ func TestRefreshReadsV1ArchiveAndUpdatesStableSessionSnapshot(t *testing.T) {
 		t.Fatalf("updated snapshot = %s, %v", updated, err)
 	}
 }
+
+func TestCompactionStatusRequiresExactNativeSummary(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "opencode.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, err = db.Exec(`CREATE TABLE session_message(session_id TEXT,id TEXT,type TEXT,data TEXT);
+ INSERT INTO session_message VALUES
+ ('s','ok','compaction','{"status":"completed","summary":"handoff"}'),
+ ('s','missing','compaction','{"status":"completed","summary":"  "}'),
+ ('s','wrong','assistant','{"status":"completed","summary":"text"}'),
+ ('s','bad','compaction','{"status":"failed"}'),
+ ('other','foreign','compaction','{"status":"completed","summary":"elsewhere"}');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"ok": "completed", "bad": "failed", "missing": "unknown", "wrong": "unknown", "foreign": "unknown", "absent": "unknown"} {
+		if got := CompactionStatus(t.Context(), path, "s", id); got != want {
+			t.Errorf("%s status %s, want %s", id, got, want)
+		}
+	}
+}

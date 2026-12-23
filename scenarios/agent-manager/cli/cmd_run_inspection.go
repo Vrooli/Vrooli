@@ -11,7 +11,9 @@ import (
 
 	"agent-manager/cli/internal/support"
 	"github.com/vrooli/cli-core/cliutil"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 func (a *App) runReport(args []string) error {
@@ -77,20 +79,21 @@ func (a *App) runReport(args []string) error {
 		return nil
 	}
 	var r struct {
-		RunID     string      `json:"run_id"`
-		Status    string      `json:"status"`
-		Error     string      `json:"error"`
-		Turns     int         `json:"turns"`
-		Tokens    json.Number `json:"tokens"`
-		Cost      float64     `json:"cost_usd"`
-		Project   int         `json:"project_owned_tool_calls"`
-		External  int         `json:"external_tool_calls"`
-		Fallbacks int         `json:"fallback_count"`
-		Repeated  int         `json:"repeated_tool_calls"`
-		Rereads   int         `json:"files_read_more_than_once"`
-		Longest   int64       `json:"longest_event_gap_ms,string"`
-		Requested string      `json:"requested_model"`
-		Actual    string      `json:"actual_model"`
+		Goal      json.RawMessage `json:"goal_progress"`
+		RunID     string          `json:"run_id"`
+		Status    string          `json:"status"`
+		Error     string          `json:"error"`
+		Turns     int             `json:"turns"`
+		Tokens    json.Number     `json:"tokens"`
+		Cost      float64         `json:"cost_usd"`
+		Project   int             `json:"project_owned_tool_calls"`
+		External  int             `json:"external_tool_calls"`
+		Fallbacks int             `json:"fallback_count"`
+		Repeated  int             `json:"repeated_tool_calls"`
+		Rereads   int             `json:"files_read_more_than_once"`
+		Longest   int64           `json:"longest_event_gap_ms,string"`
+		Requested string          `json:"requested_model"`
+		Actual    string          `json:"actual_model"`
 		Result    struct {
 			Selection   string   `json:"selection_status"`
 			Rule        string   `json:"selection_rule"`
@@ -139,6 +142,13 @@ func (a *App) runReport(args []string) error {
 		fmt.Printf("Error: %s\n", r.Error)
 	}
 	fmt.Printf("Turns: %d | tokens: %d | cost: $%.4f\nFinal output: %s (%s), candidates=%d\n", r.Turns, tokens, r.Cost, r.Result.Selection, r.Result.Rule, r.Result.Candidates)
+	if len(r.Goal) > 0 && string(r.Goal) != "null" {
+		var goal apipb.RunGoalProgress
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(r.Goal, &goal); err != nil {
+			return fmt.Errorf("decode goal progress: %w", err)
+		}
+		printGoalProgress(&goal)
+	}
 	if r.Result.Structured != "" {
 		fmt.Printf("Structured result: %s (%s) diagnostics=%s\n", r.Result.Structured, r.Result.Method, strings.Join(r.Result.Diagnostics, ","))
 	}
@@ -560,4 +570,29 @@ func toolResultOutcome(result *domainpb.ToolResultEventData) string {
 		return "success"
 	}
 	return "failure"
+}
+
+func printGoalProgress(g *apipb.RunGoalProgress) {
+	if g.FirstMetEventIndex != nil {
+		fmt.Printf("Harness reported completion at event %d", g.GetFirstMetEventIndex())
+		if g.TimeToFirstMetMs != nil {
+			fmt.Printf(" after %s", time.Duration(g.GetTimeToFirstMetMs())*time.Millisecond)
+		}
+		if g.TokensToFirstMet != nil {
+			fmt.Printf(" with %d observed tokens", g.GetTokensToFirstMet())
+		}
+		fmt.Println()
+	} else {
+		fmt.Println("No recorded harness completion")
+	}
+	if l := g.GetLoop(); l != nil {
+		fmt.Printf("Managed goal decisions=%d measured=%d at-or-above-threshold=%d", l.Decisions, l.Measured, l.Pressure)
+		if l.Measured > 0 && l.WindowTokens > 0 {
+			fmt.Printf(" | last context %.1f%% (%d/%d), threshold %d%%", 100*float64(l.ContextTokens)/float64(l.WindowTokens), l.ContextTokens, l.WindowTokens, l.CompactPercent)
+		}
+		if l.StopReason != "" {
+			fmt.Printf(" | stop=%s", l.StopReason)
+		}
+		fmt.Println()
+	}
 }

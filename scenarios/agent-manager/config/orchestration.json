@@ -5,10 +5,21 @@
     "maxTurns": 1000,
     "maxChildDepth": 3
   },
+  "usagePace": {
+    "baseMaxConcurrentRuns": 10
+  },
   "safetyIsolation": {
     "requireSandbox": true,
     "requireApproval": true,
     "networkAccess": "localhost"
+  },
+  "operationApprovals": {
+    "runCreation": false,
+    "runManagement": false,
+    "runDeletion": false,
+    "investigation": false,
+    "effortDelivery": false,
+    "effortMetadata": false
   },
   "healthDetection": {
     "heartbeatIntervalSeconds": 60,
@@ -22,5 +33,10 @@
     "killOrphans": true,
     "orphanGracePeriodSeconds": 600,
     "terminationMaxRetries": 3
+  },
+  "goalLoop": {
+    "enabled": true,
+    "maxTurns": 40,
+    "maxConsecutiveUnknown": 2
   }
 }

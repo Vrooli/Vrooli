@@ -27,6 +27,9 @@ type ListFilter struct {
 
 // RunListFilter extends ListFilter with run-specific filters.
 type RunListFilter struct {
+	// PendingEngineDecision selects completed engine invocations whose
+	// latest goal event still records active supervision.
+	PendingEngineDecision bool
 	ListFilter
 	// RunIDs selects an explicit set of run identities for bounded owner reads.
 	RunIDs []uuid.UUID

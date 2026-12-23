@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, test, vi } from "vitest";
@@ -69,32 +69,47 @@ test("ModelPricingTab presents loading, failure, and empty pricing states", () =
   assert.equal(retry.mock.calls.length, 1);
 });
 
-test("ModelPricingTab orders incomplete model data and handles dialog keyboard editing", async () => {
+function pricingRow(component: string) {
+  const row = screen.getByText(component).closest("tr");
+  assert.ok(row);
+  return within(row);
+}
+
+test("ModelPricingTab orders incomplete model data", async () => {
   const user = userEvent.setup();
   const alpha = { ...model, model: "alpha", canonicalName: "alpha", inputPricePer1M: undefined, outputPricePer1M: undefined, cacheReadPricePer1M: undefined, cacheReadSource: undefined, fetchedAt: "" };
   const zulu = { ...model, model: "zulu", canonicalName: "zulu", inputPricePer1M: 1, outputPricePer1M: 3, cacheReadPricePer1M: 0, fetchedAt: "2026-07-30T00:00:00Z" };
   setup();
   hooks.model.mockReturnValue({ data: [zulu, alpha], loading: false, error: null, refetch: vi.fn() });
-  const setOverride = vi.fn(async () => undefined);
-  hooks.setOverride.mockReturnValue({ setOverride, loading: false });
   renderWithProviders(createElement(ModelPricingTab));
 
   await user.click(screen.getByRole("button", { name: "Input" }));
-  assert.equal(screen.getAllByRole("button", { name: "Edit pricing overrides" })[0]?.closest("tr")?.textContent?.includes("zulu"), true);
+  assert.equal(screen.getAllByTitle("Edit pricing overrides")[0]?.closest("tr")?.textContent?.includes("zulu"), true);
   await user.click(screen.getByRole("button", { name: "Input" }));
-  assert.equal(screen.getAllByRole("button", { name: "Edit pricing overrides" })[0]?.closest("tr")?.textContent?.includes("alpha"), true);
-  await user.click(screen.getAllByRole("button", { name: "Edit pricing overrides" })[0]!);
+  assert.equal(screen.getAllByTitle("Edit pricing overrides")[0]?.closest("tr")?.textContent?.includes("alpha"), true);
+});
+
+test("ModelPricingTab cancels on Escape and saves the selected component on Enter", async () => {
+  const user = userEvent.setup();
+  setup();
+  hooks.model.mockReturnValue({ data: [{ ...model, model: "alpha", canonicalName: "alpha" }], loading: false, refetch: vi.fn() });
+  const setOverride = vi.fn(async () => undefined);
+  hooks.setOverride.mockReturnValue({ setOverride, loading: false });
+  renderWithProviders(createElement(ModelPricingTab));
+  const editOutput = async () => {
+    await user.click(screen.getByTitle("Edit pricing overrides"));
+    const row = pricingRow("Output Tokens");
+    await user.click(row.getByTitle("Set override"));
+    const price = row.getByLabelText("Output Tokens price per million");
+    await user.type(price, "2.25");
+  };
+  await editOutput();
   assert.ok(screen.getByText("Cache Creation"));
   assert.ok(screen.getByText("Web Search"));
-  await user.click(screen.getAllByTitle("Set override")[1]!);
-  const price = screen.getByPlaceholderText("0.00");
-  await user.type(price, "2.25");
   await user.keyboard("{Escape}");
-  assert.ok(screen.queryByPlaceholderText("0.00") === null);
-  assert.ok(screen.queryByRole("heading", { name: "Edit Pricing: alpha" }) === null);
-  await user.click(screen.getAllByRole("button", { name: "Edit pricing overrides" })[0]!);
-  await user.click(screen.getAllByTitle("Set override")[1]!);
-  await user.type(screen.getByPlaceholderText("0.00"), "2.25");
+  await vi.waitFor(() => assert.equal(screen.queryByText("Edit Pricing: alpha"), null));
+  assert.equal(setOverride.mock.calls.length, 0);
+  await editOutput();
   await user.keyboard("{Enter}");
   await vi.waitFor(() => assert.deepEqual(setOverride.mock.calls, [["alpha", { component: "output_tokens", priceUsd: 0.00000225 }]]));
 });
@@ -109,12 +124,14 @@ test("ModelPricingTab edits, saves, and clears a component-level manual override
   renderWithProviders(createElement(ModelPricingTab));
   await user.click(screen.getByTitle("Edit pricing overrides"));
   assert.ok(screen.getByRole("heading", { name: "Edit Pricing: gpt-5" }));
-  await user.click(screen.getByTitle("Edit override"));
-  const inputs = screen.getAllByPlaceholderText("0.00");
-  await user.clear(inputs[0]!); await user.type(inputs[0]!, "4.5");
-  await user.click(screen.getByTitle("Save override"));
+  const row = pricingRow("Input Tokens");
+  await user.click(row.getByTitle("Edit override"));
+  const input = row.getByLabelText("Input Tokens price per million");
+  await user.clear(input);
+  await user.type(input, "4.5");
+  await user.click(row.getByTitle("Save override"));
   await vi.waitFor(() => assert.deepEqual(setOverride.mock.calls, [["gpt-5", { component: "input_tokens", priceUsd: 0.0000045 }]]));
-  await user.click(screen.getByTitle("Clear override"));
+  await user.click(row.getByTitle("Clear override"));
   await vi.waitFor(() => assert.deepEqual(deleteOverride.mock.calls, [["gpt-5", "input_tokens"]]));
   assert.ok(refetchOverrides.mock.calls.length >= 2);
 });

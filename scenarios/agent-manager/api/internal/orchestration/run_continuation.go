@@ -21,6 +21,7 @@ import (
 	"agent-manager/internal/promptmanager"
 	"agent-manager/internal/repository"
 	"agent-manager/internal/runstate"
+	"agent-manager/internal/structuredresult"
 
 	"github.com/google/uuid"
 )
@@ -83,8 +84,31 @@ func (o *Orchestrator) ContinueRun(ctx context.Context, req ContinueRunRequest) 
 	if err != nil {
 		return nil, err
 	}
+	if v := req.recoveredLifecycle; v != nil && (run.LifecycleVersion != *v || run.Status != domain.RunStatusComplete) {
+		return nil, domain.NewStateError("Run", "superseded", "resume recovered goal", "the recovered invocation no longer owns this lifecycle")
+	}
 	if deadline := researchDeadline(run); deadline != nil && !o.now().Before(*deadline) {
 		return nil, errAllowanceExpired
+	}
+	// Settings can change while the driver compacts or waits for admission.
+	if phases.IsEngineGoalTurn(ctx) && !GoalLoopEnabled(o.runLevers()) {
+		return nil, errGoalLoopDisabled
+	}
+	// Compare canonical schemas before applying any continuation overrides.
+	resultSpec := req.ResultSpec // Preserve the original request for durable retry hashes.
+	if binding := run.AdmissionContractBinding; binding != nil && strings.HasPrefix(binding.ContractID, "research:") &&
+		req.ResultSpec != nil && run.ResolvedConfig != nil && run.ResolvedConfig.ResultSpec != nil {
+		current := run.ResolvedConfig.ResultSpec
+		next, err := structuredresult.NormalizeSpec(req.ResultSpec)
+		if err != nil || next == nil || current.Kind != next.Kind || current.SchemaDigest != next.SchemaDigest {
+			return nil, domain.NewValidationError("resultSpec", "continuation must preserve the research worker result schema")
+		}
+		resultSpec = next
+	}
+	if run.Status.IsSettled() {
+		if err := o.recheckWorkerHandoff(ctx, run); err != nil {
+			return nil, err
+		}
 	}
 	if err := o.ensureCurrentTaskRun(ctx, run); err != nil {
 		return nil, err
@@ -163,7 +187,7 @@ func (o *Orchestrator) ContinueRun(ctx context.Context, req ContinueRunRequest) 
 		return continued, nil
 	}
 	effectsPossible = true
-	continued, err := o.resumeConversation(ctx, run, req.Message+req.deliveryContext, req.AttachmentIDs, "Continuation requested", continuationOverrides{MaxTurns: req.MaxTurns, MaxToolCalls: req.MaxToolCalls, Timeout: req.Timeout, ResultSpec: req.ResultSpec})
+	continued, err := o.resumeConversation(ctx, run, req.Message+req.deliveryContext, req.AttachmentIDs, "Continuation requested", continuationOverrides{compactOnResume: req.compactOnResume, MaxTurns: req.MaxTurns, MaxToolCalls: req.MaxToolCalls, Timeout: req.Timeout, ResultSpec: resultSpec})
 	if err != nil {
 		if domain.IsPreEffectRefusal(err) {
 			o.markContinuationIdempotencyFailed(ctx, req)
@@ -415,10 +439,12 @@ func (o *Orchestrator) markContinuationIdempotencyFailed(ctx context.Context, re
 // responsible for the precondition gate (CanContinueRun for continue, the parked
 // guard for wake) before calling this.
 type continuationOverrides struct {
-	MaxTurns     *int
-	MaxToolCalls *int
-	Timeout      *time.Duration
-	ResultSpec   *domain.ResultSpec
+	wake            bool
+	compactOnResume bool
+	MaxTurns        *int
+	MaxToolCalls    *int
+	Timeout         *time.Duration
+	ResultSpec      *domain.ResultSpec
 }
 
 func (o *Orchestrator) validateContinuationSession(ctx context.Context, run *domain.Run) error {
@@ -592,6 +618,17 @@ func (o *Orchestrator) resumeConversation(ctx context.Context, run *domain.Run, 
 			}
 		}
 		userEvent := newUserMessage(ctx, run.ID, message, attInfo, o.identitySecret)
+		// The producer knows the origin even when a restored charter or
+		// summary hides every recognizable prompt prefix. Never recycle an
+		// automatic turn as operator steering on the next compaction.
+		if data, ok := messageEvent(userEvent); ok {
+			switch {
+			case overrides.wake:
+				data.Source = domain.MessageSourceWake
+			case phases.IsEngineGoalTurn(ctx):
+				data.Source = domain.MessageSourceGoalContinuation
+			}
+		}
 		if err := o.appendAndBroadcastEvents(ctx, run.ID, userEvent); err != nil {
 			obs.Component("orchestrator").Warn("failed to append continuation user message", obs.KeyRunID, run.ID.String(), "eventType", "message", obs.KeyError, err.Error())
 		}
@@ -676,7 +713,7 @@ func (o *Orchestrator) resumeConversation(ctx context.Context, run *domain.Run, 
 	}
 
 	// Execute continuation asynchronously
-	go o.executeContinuation(context.WithoutCancel(ctx), &runForExec, r, eventSink, message, workDir, attachments, continueEnv, transcriptCfg, cleanupTranscript, previousResult, previousSummary)
+	go o.executeContinuation(context.WithoutCancel(ctx), &runForExec, r, eventSink, message, workDir, attachments, continueEnv, transcriptCfg, cleanupTranscript, previousResult, previousSummary, overrides.compactOnResume)
 	handoffStarted = true
 
 	return o.attachRunActions(ctx, run), statusPublicationErr
@@ -983,6 +1020,7 @@ func (o *Orchestrator) prepareRunTranscript(ctx context.Context, run *domain.Run
 		StdoutFile:     state.TranscriptWriter(),
 		StderrFile:     state.StderrWriter(),
 		OnProcessStart: func(pid, pgid int) error {
+			phases.MarkEngineGoalProcess(ctx, run)
 			run.RunnerPID = pid
 			run.RunnerPGID = pgid
 			if err := persistStream(); err != nil {
@@ -1030,11 +1068,20 @@ func (o *Orchestrator) prepareRunTranscript(ctx context.Context, run *domain.Run
 // executeContinuation handles the actual continuation execution (runs in background).
 // Each continuation turn gets its own timeout from RunTimeoutMinutes, so a timed-out
 // run can be continued indefinitely — each "continue" message resets the clock.
-func (o *Orchestrator) executeContinuation(ctx context.Context, run *domain.Run, r runner.Runner, eventSink runner.EventSink, message string, workDir string, attachments []runner.Attachment, continueEnv map[string]string, transcript *runner.TranscriptConfig, cleanupTranscript func(), previousResult *domain.RunResult, previousSummary *domain.RunSummary) {
+func (o *Orchestrator) executeContinuation(ctx context.Context, run *domain.Run, r runner.Runner, eventSink runner.EventSink, message string, workDir string, attachments []runner.Attachment, continueEnv map[string]string, transcript *runner.TranscriptConfig, cleanupTranscript func(), previousResult *domain.RunResult, previousSummary *domain.RunSummary, compactOnResume bool) {
 	// Registered before cleanupTranscript so it also contains a cleanup panic.
 	defer obs.RecoverToFailure("run continuation", func(failure obs.PanicFailure) {
 		o.recoverPanickedRun(ctx, run, failure)
 	})
+	// Run only after the prior invocation has released its transcript and
+	// heartbeat. A park leaves this invocation nonterminal and owns its wake.
+	if managedEngineGoal(run) && phases.IsEngineGoalTurn(ctx) {
+		defer func() {
+			if run.Status.IsSettled() {
+				o.driveGoalLoop(ctx, run, managedGoalBrief(run))
+			}
+		}()
+	}
 	if cleanupTranscript != nil {
 		defer cleanupTranscript()
 	}
@@ -1104,7 +1151,17 @@ func (o *Orchestrator) executeContinuation(ctx context.Context, run *domain.Run,
 		continueReq.PolicyFiles, err = prepareRunnerPolicy(root, run.ID, run.ResolvedConfig)
 	}
 	if err == nil {
-		result, err = r.Continue(execCtx, continueReq)
+		if continueReq.EngineGoalLoop && compactOnResume && GoalLoopEnabled(o.runLevers()) {
+			continueReq.OnCompaction = func(status string) {
+				phases.EmitSystemEvent(execCtx, phases.Deps{Events: o.events, Broadcaster: o.broadcaster}, run.ID, "info", "goal-loop compact="+status)
+			}
+		}
+		result, err = phases.ContinueWithModelFallback(execCtx, phases.ExecuteWithModelFallbackInput{
+			ExecuteAgentInput: phases.ExecuteAgentInput{Deps: phases.Deps{Runs: o.runs, Events: o.events, Broadcaster: o.broadcaster, Levers: levers}, Run: run, Runner: r},
+			CurrentModelAdmission: func(ctx context.Context, c domain.ExecutionCandidate, model string) (bool, error) {
+				return o.currentCandidateAllowed(ctx, run.ResolvedConfig, c, model)
+			},
+		}, continueReq)
 	}
 	if result != nil && result.Result != nil && run.ResolvedConfig != nil && o.structuredResults != nil {
 		result.Result.Structured = o.structuredResults.Resolve(execCtx, run.ResolvedConfig.ResultSpec, result.Result)

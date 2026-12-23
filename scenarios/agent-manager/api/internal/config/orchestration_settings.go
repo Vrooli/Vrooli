@@ -281,11 +281,7 @@ func DefaultOrchestrationSettings() OrchestrationSettings {
 			OrphanGracePeriodSeconds: 600,
 			TerminationMaxRetries:    3,
 		},
-		GoalLoop: GoalLoopSettings{
-			Enabled:               false,
-			MaxTurns:              40,
-			MaxConsecutiveUnknown: 2,
-		},
+		GoalLoop: defaultGoalLoop(),
 	}
 }
 

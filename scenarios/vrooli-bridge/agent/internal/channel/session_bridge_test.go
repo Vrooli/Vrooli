@@ -1,7 +1,12 @@
 package channel
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -9,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,10 +22,13 @@ import (
 
 	connectrpc "connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/bridgemedia"
 	"github.com/vrooli/repo-contract-go/repocontracttest"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
+	presencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence/presence_v1connect"
 	sessionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/session"
 	"google.golang.org/protobuf/proto"
 )
@@ -183,6 +192,128 @@ func TestDesktopBoundSessionUsesTypedAdapterAndStopsOnClose(t *testing.T) {
 	require.Equal(t, "cmd-1", adapter.commands[0].GetCommandId())
 	c.closeNodeSession("desktop-session", "revoked")
 	require.True(t, adapter.stopped)
+}
+
+type recordingDeviceMediaAdapter struct {
+	mu     sync.Mutex
+	opened *bridgemedia.Open
+	stream io.ReadCloser
+	err    error
+}
+
+func (a *recordingDeviceMediaAdapter) Open(_ context.Context, open *bridgemedia.Open) (io.ReadCloser, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	copy := *open
+	a.opened = &copy
+	if a.err != nil {
+		return nil, a.err
+	}
+	return a.stream, nil
+}
+
+type sessionFrameCollector struct {
+	presence_v1connect.PresenceServiceClient
+	mu     sync.Mutex
+	frames []*sessionv1.Frame
+	closed chan struct{}
+	once   sync.Once
+}
+
+func (c *sessionFrameCollector) ReportSessionFrame(_ context.Context, req *connectrpc.Request[presencev1.ReportSessionFrameRequest]) (*connectrpc.Response[presencev1.ReportSessionFrameResponse], error) {
+	frame := req.Msg.GetFrame().GetFrame()
+	c.mu.Lock()
+	c.frames = append(c.frames, frame)
+	c.mu.Unlock()
+	if frame.GetClose() != nil {
+		c.once.Do(func() { close(c.closed) })
+	}
+	return connectrpc.NewResponse(&presencev1.ReportSessionFrameResponse{Accepted: true}), nil
+}
+
+func (c *sessionFrameCollector) snapshot() []*sessionv1.Frame {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]*sessionv1.Frame(nil), c.frames...)
+}
+
+func TestDeviceMediaBoundSessionStreamsFramedBytesAndEvidence(t *testing.T) {
+	payload := []byte("first-chunk-second-chunk")
+	adapter := &recordingDeviceMediaAdapter{stream: io.NopCloser(bytes.NewReader(payload))}
+	c := NewClient(config.Config{}, WithDeviceMediaAdapter(adapter), WithLogger(log.Default()))
+	collector := &sessionFrameCollector{closed: make(chan struct{})}
+	c.rpc = collector
+	binding := &sessionv1.Binding{
+		Surface:   &commonv1.SurfaceRef{Target: &commonv1.TargetRef{OwnerScenario: "vrooli-bridge", ResourceId: "node-1", HostNodeId: "node-1"}, OwnerScenario: "device-control", SurfaceId: "device-1"},
+		Transport: "device-media", LeaseId: "lease-42", LeaseEpoch: 7, OwnerId: "owner-1", PolicyRevision: "policy-3",
+	}
+	c.openNodeSession("media-session", &sessionv1.Open{Binding: binding, MaxFrameBytes: 8})
+	raw, err := json.Marshal(bridgemedia.Open{DeviceID: "SERIAL1234", Actor: "viewer@node", LeaseToken: "lease-token", Mode: "frames"})
+	require.NoError(t, err)
+	c.writeNodeSession("media-session", &sessionv1.Data{CommandId: "cmd-1", Data: raw})
+	select {
+	case <-collector.closed:
+	case <-time.After(3 * time.Second):
+		t.Fatal("device media session did not close")
+	}
+	adapter.mu.Lock()
+	opened := adapter.opened
+	adapter.mu.Unlock()
+	require.NotNil(t, opened)
+	require.Equal(t, "SERIAL1234", opened.DeviceID)
+	require.Equal(t, "frames", opened.Mode)
+
+	var assembled []byte
+	var evidence *sessionv1.Evidence
+	var closeFrame *sessionv1.Close
+	lastSequence := uint64(0)
+	for _, frame := range collector.snapshot() {
+		switch p := frame.Payload.(type) {
+		case *sessionv1.Frame_Data:
+			require.Equal(t, lastSequence, p.Data.GetSequence())
+			lastSequence++
+			assembled = append(assembled, p.Data.GetData()...)
+		case *sessionv1.Frame_Evidence:
+			evidence = p.Evidence
+		case *sessionv1.Frame_Close:
+			closeFrame = p.Close
+		}
+	}
+	require.Equal(t, payload, assembled, "stream bytes must survive chunking unchanged")
+	require.NotNil(t, evidence)
+	require.Equal(t, "device-media-stream", evidence.GetKind())
+	sum := sha256.Sum256(payload)
+	require.Equal(t, hex.EncodeToString(sum[:]), evidence.GetDigest())
+	require.NotNil(t, closeFrame)
+	require.Equal(t, "process_exit", closeFrame.GetCode())
+}
+
+func TestDeviceMediaBoundSessionReportsAdapterUnavailable(t *testing.T) {
+	adapter := &recordingDeviceMediaAdapter{err: io.ErrUnexpectedEOF}
+	c := NewClient(config.Config{}, WithDeviceMediaAdapter(adapter), WithLogger(log.Default()))
+	collector := &sessionFrameCollector{closed: make(chan struct{})}
+	c.rpc = collector
+	binding := &sessionv1.Binding{
+		Surface:   &commonv1.SurfaceRef{Target: &commonv1.TargetRef{OwnerScenario: "vrooli-bridge", ResourceId: "node-1", HostNodeId: "node-1"}, OwnerScenario: "device-control", SurfaceId: "device-1"},
+		Transport: "device-media", LeaseId: "lease-42", LeaseEpoch: 7, OwnerId: "owner-1", PolicyRevision: "policy-3",
+	}
+	c.openNodeSession("media-session", &sessionv1.Open{Binding: binding, MaxFrameBytes: 8})
+	raw, err := json.Marshal(bridgemedia.Open{DeviceID: "SERIAL1234", Actor: "viewer@node", LeaseToken: "lease-token", Mode: "frames"})
+	require.NoError(t, err)
+	c.writeNodeSession("media-session", &sessionv1.Data{CommandId: "cmd-1", Data: raw})
+	select {
+	case <-collector.closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("device media failure did not close the session")
+	}
+	var closeFrame *sessionv1.Close
+	for _, frame := range collector.snapshot() {
+		if p, ok := frame.Payload.(*sessionv1.Frame_Close); ok {
+			closeFrame = p.Close
+		}
+	}
+	require.NotNil(t, closeFrame)
+	require.Equal(t, "device_media_unavailable", closeFrame.GetCode())
 }
 
 // socketDir returns a short private directory for Unix sockets. A socket

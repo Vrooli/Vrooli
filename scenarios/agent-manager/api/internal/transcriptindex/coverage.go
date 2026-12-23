@@ -202,8 +202,14 @@ func UsageEvents(rows []UsageRow) []*domain.RunEvent {
 		runID, _ := uuid.Parse(row.RunID)
 		usage := row.Usage
 		usage.PayloadKind = domain.PayloadKindUsage
+		id := uuid.NewSHA1(runID, []byte(row.FileKey+":"+strconv.FormatInt(row.LineOffset, 10)+":"+strconv.Itoa(row.Ordinal)))
+		// Older SQLite projections omitted the message ID. Each position is
+		// one assistant report, even if another message used identical amounts.
+		if usage.MessageID == "" && strings.HasPrefix(row.FileKey, RootOpenCodeArchive+":") {
+			usage.MessageID = id.String()
+		}
 		events = append(events, &domain.RunEvent{
-			ID:        uuid.NewSHA1(runID, []byte(row.FileKey+":"+strconv.FormatInt(row.LineOffset, 10)+":"+strconv.Itoa(row.Ordinal))),
+			ID:        id,
 			RunID:     runID,
 			EventType: domain.EventTypeMetric,
 			Timestamp: row.ObservedAt,

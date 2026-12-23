@@ -14,7 +14,7 @@ import (
 func TestReviewTimerValidation(t *testing.T) {
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	at := now.Add(10 * time.Minute)
-	if err := validateReviewTimer(at.Format(time.RFC3339), now, at.Add(time.Minute)); err != nil {
+	if err := validateReviewTimer(at.Format(time.RFC3339), now, at.Add(time.Minute), nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
@@ -25,7 +25,7 @@ func TestReviewTimerValidation(t *testing.T) {
 		{now.Format(time.RFC3339), at.Add(time.Minute)},
 		{at.Format(time.RFC3339), at},
 	} {
-		if err := validateReviewTimer(test.key, now, test.deadline); err == nil {
+		if err := validateReviewTimer(test.key, now, test.deadline, nil); err == nil {
 			t.Fatalf("accepted key=%q deadline=%v", test.key, test.deadline)
 		}
 	}

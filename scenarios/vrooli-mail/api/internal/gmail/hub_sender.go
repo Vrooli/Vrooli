@@ -16,7 +16,7 @@ import (
 
 const hubSendSubject = "vrooli-mail-gmail-sender"
 const hubSendScope = "integration-hub:mail.send"
-const hubSendPath = "/internal/mail/send"
+const hubSendPath = "/api/v1/internal/mail/send"
 
 type HubSender struct {
 	db        BindingDB

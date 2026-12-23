@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -24,11 +23,7 @@ func TestGrokSharedACPFixtureFlowsThroughAgentManagerTailSearchAndResume(t *test
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, sourceFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve shared Grok fixture path")
-	}
-	fixturePath := filepath.Join(filepath.Dir(sourceFile), "../../../../../packages/cli-core/agenttranscript/testdata/grok-shared-consumer.jsonl")
+	fixturePath := filepath.FromSlash("../../../../../packages/cli-core/agenttranscript/testdata/grok-shared-consumer.jsonl")
 	fixture, err := os.ReadFile(fixturePath)
 	if err != nil {
 		t.Fatalf("read shared Grok ACP fixture %q: %v", fixturePath, err)

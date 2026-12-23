@@ -104,6 +104,7 @@ func TestRunConfigFieldLivenessRegistryIsComplete(t *testing.T) {
 		"PendingModelRebase":      "applyPendingModelRebase",
 		"ModelRebases":            "applyPendingModelRebase",
 		"WorkspaceBinding":        "prepareContinuationSandbox",
+		"WorkerBrief":             "resumeRecoveredGoal",
 		"QueuedLaunch":            "recoverQueuedRun",
 		"MCPServers":              "validateMCPSelection",
 		"MCPCatalogDigest":        "validateMCPSelection",
@@ -120,6 +121,7 @@ func TestLeversFieldLivenessRegistryIsComplete(t *testing.T) {
 		"Execution": "NewOrchestrator", "Safety": "NewOrchestrator", "Concurrency": "NewOrchestrator", "Approval": "NewOrchestrator", "Runners": "NewOrchestrator",
 		"Server": "NewServer", "Storage": "NewOrchestrator", "Heartbeat": "NewOrchestrator", "Recovery": "NewOrchestrator", "Scanner": "NewOrchestrator",
 		"Diagnostics": "NewOrchestrator", "Observability": "Init", "Spawn": "NewOrchestrator", "Sandbox": "NewOrchestrator", "Workflow": "NewOrchestrator",
+		"GoalLoop":           "GoalPolicyFromLevers",
 		"ConversationPolicy": "NewOrchestrator", "TranscriptImport": "NewOrchestrator",
 	}
 	assertFieldRegistry(t, reflect.TypeOf(config.Levers{}), "Levers", registry)

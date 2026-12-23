@@ -191,6 +191,9 @@ func TestInitSchemaCreatesRunIndexesAndUpgradesLegacyColumnsIdempotently(t *test
 	ctx := context.Background()
 
 	// An install that predates a column keeps its rows and gains the column.
+	if _, err := db.ExecContext(ctx, "ALTER TABLE runs DROP COLUMN engine_goal_lifecycle"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.ExecContext(ctx, "ALTER TABLE agent_profiles DROP COLUMN max_weighted_tokens"); err != nil {
 		t.Fatal(err)
 	}

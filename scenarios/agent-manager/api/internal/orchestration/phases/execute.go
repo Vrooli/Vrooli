@@ -25,8 +25,12 @@ import (
 	"github.com/google/uuid"
 )
 
+const providerRetryPrompt = "The previous provider failed before acting. Continue the original request in this conversation."
+
 // ExecuteAgentInput is the explicit input to ExecuteAgent.
 type ExecuteAgentInput struct {
+	providerRetrySession string
+
 	PrepareLaunch func(context.Context, *runner.LaunchRequest) (func(), error)
 	Deps          Deps
 	Run           *domain.Run
@@ -135,7 +139,21 @@ func ExecuteAgent(ctx context.Context, in ExecuteAgentInput) ExecuteAgentOutput 
 		Transcript:     transcriptCfg,
 	}
 
-	result, execErr := in.Runner.Execute(ctx, req)
+	var result *runner.ExecuteResult
+	var execErr error
+	if in.providerRetrySession != "" {
+		// The launch receipt already refers to this conversation. OpenCode saved
+		// the original message before the provider declined to answer.
+		result, execErr = in.Runner.Continue(ctx, runner.ContinueRequest{
+			SessionID: in.providerRetrySession, RunID: req.RunID, Tag: req.Tag, EngineGoalLoop: req.EngineGoalLoop,
+			PrepareLaunch: req.PrepareLaunch, WorkingDir: req.WorkingDir, SandboxID: req.SandboxID,
+			ResolvedConfig: req.ResolvedConfig, EventSink: req.EventSink, Transcript: req.Transcript,
+			Environment: req.Environment, PolicyFiles: req.PolicyFiles,
+			Prompt: providerRetryPrompt,
+		})
+	} else {
+		result, execErr = in.Runner.Execute(ctx, req)
+	}
 	out.Result = result
 	out.ExecErr = execErr
 
@@ -193,6 +211,8 @@ func groundWorkingDir(systemPrompt, workingDir string) string {
 
 // ExecuteWithModelFallbackInput is the explicit input.
 type ExecuteWithModelFallbackInput struct {
+	continuation *runner.ContinueRequest
+
 	ExecuteAgentInput
 	// CurrentModelExclusions is a retained-run admission overlay. It is read
 	// from resource policy for the current operation and supplements the
@@ -216,6 +236,21 @@ func ExecuteWithModelFallback(ctx context.Context, in ExecuteWithModelFallbackIn
 	return out
 }
 
+// ContinueWithModelFallback keeps an existing conversation on its current
+// harness. Only later models on its retained resource route are eligible.
+func ContinueWithModelFallback(ctx context.Context, in ExecuteWithModelFallbackInput, req runner.ContinueRequest) (*runner.ExecuteResult, error) {
+	snap := policySnapshot(in.Run)
+	index := persistedPolicyCandidateIndex(in.Run, snap)
+	if in.Runner.Type() != domain.RunnerTypeOpenCode || snap == nil || index < 0 || index >= len(snap.Candidates) ||
+		snap.Candidates[index].RunnerType != in.Runner.Type() || len(snap.Candidates[index].Fallbacks) == 0 || req.SessionID == "" ||
+		!containsString(candidateModels(snap.Candidates[index]), in.Run.ResolvedConfig.Model) {
+		return in.Runner.Continue(ctx, req)
+	}
+	in.continuation = &req
+	out := executePolicySnapshot(ctx, in)
+	return out.Result, out.ExecErr
+}
+
 // executePolicySnapshot walks only the candidate values copied into the run at
 // creation. It never consults the active catalog or the legacy preset resolver,
 // so reloads can affect new runs without changing an in-flight run.
@@ -236,7 +271,11 @@ func executePolicySnapshot(ctx context.Context, in ExecuteWithModelFallbackInput
 	lastIndex := start
 	lastCandidate := snapshot.Candidates[start]
 	lastReason := "no persisted policy candidate was runnable"
-	for index := start; index < len(snapshot.Candidates); index++ {
+	end := len(snapshot.Candidates)
+	if in.continuation != nil {
+		end = start + 1
+	}
+	for index := start; index < end; index++ {
 		candidate := snapshot.Candidates[index]
 		lastIndex = index
 		lastCandidate = candidate
@@ -257,7 +296,31 @@ func executePolicySnapshot(ctx context.Context, in ExecuteWithModelFallbackInput
 			continue
 		}
 
-		for modelIndex, model := range candidateModels(candidate) {
+		models := candidateModels(candidate)
+		// Keep the working provider on subsequent turns of this run. A new run
+		// starts from its own policy, so the subscription gets first choice again.
+		first := 0
+		if index == start && candidate.RunnerType == domain.RunnerTypeOpenCode && in.Run.ResolvedConfig.RunnerType == candidate.RunnerType {
+			for i, m := range models {
+				if m == in.Run.ResolvedConfig.Model {
+					first = i
+					break
+				}
+			}
+		}
+		rejectedProvider := ""
+		retrySession := false
+		for modelIndex, model := range models {
+			if modelIndex < first {
+				continue
+			}
+			if rejectedProvider != "" {
+				provider, _, ok := strings.Cut(model, "/")
+				if !ok || provider == "" || provider == rejectedProvider {
+					continue
+				}
+			}
+
 			canonical := ""
 			if modelIndex == 0 {
 				canonical = candidate.CanonicalModel
@@ -295,11 +358,31 @@ func executePolicySnapshot(ctx context.Context, in ExecuteWithModelFallbackInput
 			emitPolicyCandidate(ctx, in.Deps, in.Run, snapshot, index, attemptCandidate, eventlog.PolicyCandidateOutcomeAttempted, "", "")
 			attemptInput := in.ExecuteAgentInput
 			attemptInput.Runner = candidateRunner
-			out = ExecuteAgent(ctx, attemptInput)
-			// A subscription exhaustion is owned by the bounded backup path,
-			// not by model-availability fallback to another candidate.
+			if retrySession || rejectedProvider != "" {
+				attemptInput.RunState = out.RunState
+				attemptInput.providerRetrySession = in.Run.SessionID
+			}
+			if in.continuation != nil {
+				req := *in.continuation
+				req.ResolvedConfig = in.Run.ResolvedConfig
+				if retrySession || rejectedProvider != "" {
+					req.OnCompaction = nil
+					req.Attachments = nil
+					req.Prompt = providerRetryPrompt
+				}
+				out.Result, out.ExecErr = candidateRunner.Continue(ctx, req)
+			} else {
+				out = ExecuteAgent(ctx, attemptInput)
+			}
+			// Preserve structured limits for the bounded credit backup if the
+			// resource did not authorize any other provider.
 			if out.Result != nil && out.Result.CodingLimit != nil {
-				return out
+				rejectedProvider = retryableProvider(ctx, attemptCandidate, out.Result)
+				if rejectedProvider == "" {
+					return out
+				}
+				emitPolicyCandidate(ctx, in.Deps, in.Run, snapshot, index, attemptCandidate, eventlog.PolicyCandidateOutcomeFailed, "quota_exhausted", "provider_limit")
+				continue
 			}
 
 			ce := classifyExecutionOutcome(candidateRunner, out.Result, out.ExecErr)
@@ -317,10 +400,32 @@ func executePolicySnapshot(ctx context.Context, in ExecuteWithModelFallbackInput
 				failureClass = "model_unavailable"
 			}
 			emitPolicyCandidate(ctx, in.Deps, in.Run, snapshot, index, attemptCandidate, eventlog.PolicyCandidateOutcomeFailed, reason, failureClass)
-			if !ce.IsModelUnavailable() {
+			if ce.Reason == fallback.ReasonAuthFailure && out.Result != nil && fallback.ExpiredProviderKey(out.Result.ErrorMessage) {
+				if provider := retryableProvider(ctx, attemptCandidate, out.Result); provider != "" {
+					rejectedProvider = provider
+					continue
+				}
+			}
+			// A missing model can still create a native session. The Desk has
+			// already bound its receipt to it. Only retry a pre-action failure,
+			// and keep other authorized models on this provider eligible.
+			if ce.IsModelUnavailable() && candidate.RunnerType == domain.RunnerTypeOpenCode &&
+				managedResearchSession(in.Run.ResolvedConfig) && in.Run.SessionID != "" {
+				if retryableProvider(ctx, attemptCandidate, out.Result) == "" {
+					recordActualModel(in.Run, model)
+					return out
+				}
+				retrySession = true
+				continue
+			}
+			if !ce.IsModelUnavailable() || in.continuation != nil {
 				recordActualModel(in.Run, model)
 				return out
 			}
+		}
+		if retrySession || rejectedProvider != "" {
+			recordActualModel(in.Run, in.Run.ResolvedConfig.Model)
+			return out
 		}
 		// All models owned by this runner were unavailable. Continue to the
 		// next runner candidate rather than returning the first provider error.
@@ -343,6 +448,20 @@ func executePolicySnapshot(ctx context.Context, in ExecuteWithModelFallbackInput
 		IsTransient: false,
 	}
 	return out
+}
+
+// retryableProvider scopes rejection to one OpenCode provider. A run
+// that already invoked a tool cannot safely repeat the request.
+func retryableProvider(ctx context.Context, c domain.ExecutionCandidate, result *runner.ExecuteResult) string {
+	if ctx.Err() != nil || c.RunnerType != domain.RunnerTypeOpenCode || len(c.Fallbacks) == 0 ||
+		result == nil || result.Success || result.Metrics.ToolCallCount != 0 || result.Metrics.SuccessfulToolResults != 0 {
+		return ""
+	}
+	provider, _, ok := strings.Cut(c.Model, "/")
+	if !ok {
+		return ""
+	}
+	return provider
 }
 
 // candidateModels returns the primary resource-owned model followed by its
@@ -653,6 +772,7 @@ func PrepareTranscriptConfig(ctx context.Context, in PrepareTranscriptInput) (*r
 		StderrFile:     state.StderrWriter(),
 		OnProcessStart: func(pid, pgid int) error {
 			lockedMutate(in.Mu, func() {
+				MarkEngineGoalProcess(ctx, in.Run)
 				in.Run.RunnerPID = pid
 				in.Run.RunnerPGID = pgid
 			})
@@ -707,8 +827,13 @@ func PrepareTranscriptConfig(ctx context.Context, in PrepareTranscriptInput) (*r
 				return err
 			}
 			// Persist engine activation only after the codec has observed its own session.
-			if config := in.Run.ResolvedConfig; config.RunnerType == domain.RunnerTypeOpenCode && config.Until != "" && config.Admission != nil && config.Admission.CreateCaller != nil && config.Admission.CreateCaller.Kind == "research-desk-commission" {
-				publishEvent(ctx, in.Deps, in.Run.ID, domain.NewGoalStatusChangedEvent(in.Run.ID, config.Until, "active", 0, "engine session "+sessionID))
+			if config := in.Run.ResolvedConfig; managedResearchSession(config) {
+				activation := domain.NewGoalStatusChangedEvent(in.Run.ID, config.Until, "active", 0, "engine session "+sessionID)
+				if !IsEngineGoalTurn(ctx) {
+					generation := in.Run.LifecycleVersion
+					activation.Data.(*domain.GoalStatusChangedEventData).SingleTurnLifecycle = &generation
+				}
+				publishEvent(ctx, in.Deps, in.Run.ID, activation)
 			}
 			persistedSessionID = sessionID
 			return nil
@@ -726,6 +851,16 @@ func lockedMutate(mu *sync.Mutex, fn func()) {
 }
 
 type engineGoalTurnKey struct{}
+
+// MarkEngineGoalProcess binds engine ownership to the same guarded stream
+// update as the process identity. Never point at the mutable lifecycle field.
+func MarkEngineGoalProcess(ctx context.Context, run *domain.Run) {
+	run.EngineGoalLifecycle = nil
+	if IsEngineGoalTurn(ctx) {
+		version := run.LifecycleVersion
+		run.EngineGoalLifecycle = &version
+	}
+}
 
 // WithEngineGoalTurn scopes recovery to this invocation. Manual continuations
 // on the same run retain normal runner classification.

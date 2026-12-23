@@ -29,7 +29,7 @@ func parseReviewTime(key string) (time.Time, error) {
 	return at.UTC(), nil
 }
 
-func validateReviewTimer(key string, now, deadline time.Time) error {
+func validateReviewTimer(key string, now, deadline time.Time, allowanceEnd *time.Time) error {
 	at, err := parseReviewTime(key)
 	if err != nil {
 		return err
@@ -37,6 +37,9 @@ func validateReviewTimer(key string, now, deadline time.Time) error {
 	// The agent must have time to finish its parked turn before it can resume.
 	if !at.After(now.Add(DefaultParkTurnEndGrace)) {
 		return domain.NewValidationError("key", "review time must allow the parked turn to end")
+	}
+	if allowanceEnd != nil && !at.Before(*allowanceEnd) {
+		return domain.RefuseBeforeEffects(domain.NewValidationError("key", "review time must precede the research allowance end"))
 	}
 	if !deadline.After(at) {
 		return domain.NewValidationError("deadline", "park deadline must be later than the review time")

@@ -79,6 +79,7 @@ func (o *Orchestrator) CreateRun(ctx context.Context, req CreateRunRequest) (*do
 // createRun accepts invocation-local recovery context while retaining the
 // original task and the normal admission, identity, policy and dispatch gates.
 type runRecoveryContext struct {
+	source      *domain.Run
 	attachments []domain.ContextAttachment
 	config      *domain.RunConfig
 }
@@ -185,6 +186,10 @@ func (o *Orchestrator) createRun(ctx context.Context, req CreateRunRequest, reco
 			return nil, err
 		}
 	}
+	// Replays above return the original receipt. Only new work requires a fresh release.
+	if err := f.admitResearchHandoff(ctx); err != nil {
+		return nil, domain.RefuseBeforeEffects(err)
+	}
 	if err := f.freezeRunContract(ctx); err != nil {
 		return nil, err
 	}
@@ -209,7 +214,11 @@ func (o *Orchestrator) createRun(ctx context.Context, req CreateRunRequest, reco
 // references and resolves the request's identity.
 func (f *createRunFlow) prepareRequest(ctx context.Context) error {
 	req := &f.req
-	if err := validateAdmissionContracts(req.AdmissionContracts); err != nil {
+	limit := maxAdmissionContracts
+	if req.caller != nil && req.caller.Kind == researchDispatchCallerKind {
+		limit = maxResearchContracts
+	}
+	if err := validateContractEnvelope(req.AdmissionContracts, limit); err != nil {
 		return domain.NewValidationError("admissionContracts", err.Error())
 	}
 	if len(req.AdmissionContracts) > 0 {
@@ -584,7 +593,7 @@ func (f *createRunFlow) applySpawnPolicy() error {
 // path against the policy-required minimum.
 func (f *createRunFlow) validateAdmission() error {
 	if f.req.researchDispatchStart != nil && f.req.PreferredRunner == string(domain.RunnerTypeOpenCode) {
-		if f.req.ExecutionMode != domain.ExecutionModeCodecPipe || f.resolvedConfig.RunnerType != domain.RunnerTypeOpenCode || f.resolvedConfig.Until != f.req.Until || !GoalLoopEnabled(f.o.runLevers()) {
+		if f.req.ExecutionMode != domain.ExecutionModeCodecPipe || f.resolvedConfig.RunnerType != domain.RunnerTypeOpenCode || f.resolvedConfig.Until != f.req.Until || (managedOpenCodeGoalLoopRequired() && !GoalLoopEnabled(f.o.runLevers())) {
 			return domain.NewValidationError("execution_mode", "research dispatch requires the exact OpenCode engine goal")
 		}
 	} else if f.req.researchDispatchStart != nil {
@@ -745,6 +754,12 @@ func (f *createRunFlow) freezeRunContract(ctx context.Context) error {
 	instructions := req.Prompt
 	if instructions == "" {
 		instructions = task.Description
+	}
+	if f.recovery == nil {
+		resolvedConfig.WorkerBrief = ""
+		if f.contractBinding != nil || (req.researchDispatchTask != nil && req.PreferredRunner == string(domain.RunnerTypeOpenCode)) {
+			resolvedConfig.WorkerBrief = instructions
+		}
 	}
 	f.systemPrompt, f.userMessage = domain.BuildSplitPrompt(task.Description, task.ContextAttachments, domain.WithLineageHeader(f.lineageHeader(), instructions))
 	if strings.TrimSpace(f.systemPrompt) != "" {
@@ -1166,7 +1181,7 @@ func (f *createRunFlow) dispatch(ctx context.Context, imageAttachments []runner.
 			executionCtx := admission.Context()
 			if req.researchDispatchStart != nil {
 				if req.PreferredRunner == string(domain.RunnerTypeOpenCode) {
-					if !GoalLoopEnabled(o.runLevers()) || req.researchDispatchStart(executionCtx) != nil {
+					if (managedOpenCodeGoalLoopRequired() && !GoalLoopEnabled(o.runLevers())) || req.researchDispatchStart(executionCtx) != nil {
 						started()
 						phases.FailWithError(executionCtx, phases.FailWithErrorInput{Deps: phases.Deps{Runs: o.runs, Events: o.events, Broadcaster: o.broadcaster}, Run: &executionRunCopy, Err: errors.New("Research Desk approval or goal loop unavailable before codec launch")})
 						return

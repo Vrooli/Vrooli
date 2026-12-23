@@ -70,7 +70,7 @@ func (f *createRunFlow) admitLineage(ctx context.Context) error {
 			"parent run could not be read for child admission: "+err.Error(),
 			"retry after the parent run is durable")
 	}
-	if parent == nil && f.recovery != nil {
+	if parent == nil && f.recovery != nil && req.ParentContractID == nil {
 		f.depth = 1
 		return nil
 	}
@@ -80,22 +80,21 @@ func (f *createRunFlow) admitLineage(ctx context.Context) error {
 			"pass the creating run's own ID (agent-manager run identity)")
 	}
 	if req.ParentContractID != nil {
-		if req.caller == nil || req.caller.Kind != "run" || req.caller.RunID != parent.ID {
+		if f.recovery == nil && (req.caller == nil || req.caller.Kind != "run" || req.caller.RunID != parent.ID) {
 			return domain.NewValidationError("parentContractId", "binding requires the authenticated direct parent run")
 		}
-		contract, ok := findAdmissionContract(parent.AdmissionContracts, *req.ParentContractID)
-		if !ok {
-			return domain.NewValidationError("parentContractId", "the direct parent has not declared this contract")
+		binding, err := selectedParentContract(parent, *req.ParentContractID)
+		if err != nil {
+			return err
 		}
-		if err := validateAdmissionContracts([]domain.AdmissionContractSnapshot{contract}); err != nil {
-			return domain.NewValidationError("parentContractId", "the retained parent contract is invalid: "+err.Error())
+		// The private recovery path may only restore the already admitted
+		// source binding, never select a new contract on behalf of the parent.
+		if f.recovery != nil {
+			if err := validateSelectedParentContractReplay(f.recovery.source, binding); err != nil {
+				return domain.RefuseBeforeEffects(err)
+			}
 		}
-		f.contractBinding = &domain.AdmissionContractBinding{
-			ParentRunID:  parent.ID.String(),
-			ContractID:   contract.ContractID,
-			SHA256:       contract.SHA256,
-			JSONSnapshot: append([]byte(nil), contract.JSONSnapshot...),
-		}
+		f.contractBinding = binding
 	}
 	depth := parent.Depth + 1
 	if depth > f.maxDepth && f.recovery == nil {
@@ -150,4 +149,20 @@ func (f *createRunFlow) admitDependentChild() error {
 		return nil
 	}
 	return dependentExecutionPermissionsError(f.parent.ResolvedConfig, f.resolvedConfig)
+}
+
+func selectedParentContract(parent *domain.Run, id string) (*domain.AdmissionContractBinding, error) {
+	contract, ok := findAdmissionContract(parent.AdmissionContracts, id)
+	if !ok {
+		return nil, domain.NewValidationError("parentContractId", "the direct parent has not declared this contract")
+	}
+	if err := validateAdmissionContracts([]domain.AdmissionContractSnapshot{contract}); err != nil {
+		return nil, domain.NewValidationError("parentContractId", "the retained parent contract is invalid: "+err.Error())
+	}
+	return &domain.AdmissionContractBinding{
+		ParentRunID:  parent.ID.String(),
+		ContractID:   contract.ContractID,
+		SHA256:       contract.SHA256,
+		JSONSnapshot: append([]byte(nil), contract.JSONSnapshot...),
+	}, nil
 }

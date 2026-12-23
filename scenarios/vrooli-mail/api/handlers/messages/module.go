@@ -34,6 +34,7 @@ type Handler struct {
 	Attachments *mailbox.AttachmentService
 	Organizer   MessageOrganizer
 	Semantic    *mailbox.SemanticSearch
+	Codes       mailbox.VerificationCodeService
 }
 
 var _ messagesconnect.MessagesServiceHandler = Handler{}
@@ -58,16 +59,32 @@ func ModuleWithPolicy(db *database.RoutedDB, resolver accounts.BindingResolver, 
 	attachments := &mailbox.AttachmentService{Messages: service, Accounts: accounts.NewSQLRepository(db), Provider: provider}
 	semantic := &mailbox.SemanticSearch{Messages: service, Embedder: mailbox.NewGatewaySemanticEmbedder()}
 	organizer := mailbox.Organizer{DB: db, Messages: service, Accounts: accounts.NewSQLRepository(db), Grants: service.Grants, Bindings: resolver, Provider: modifier, Now: time.Now}
-	path, handler := messagesconnect.NewMessagesServiceHandler(Handler{Service: service, Attachments: attachments, Organizer: organizer, Semantic: semantic})
+	codes := mailbox.VerificationCodeService{DB: db, Grants: grants, Allow: mailbox.CodePolicyFunc(grants.CodesAllowed), Now: time.Now}
+	path, handler := messagesconnect.NewMessagesServiceHandler(Handler{Service: service, Attachments: attachments, Organizer: organizer, Semantic: semantic, Codes: codes})
 	return module.Module{Name: "messages", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) }, Endpoints: Endpoints}
 }
 
 var Endpoints = []module.EndpointDescriptor{
+	{ID: "messages_wait_verification_code", Path: messagesconnect.MessagesServiceWaitForVerificationCodeProcedure, Method: "POST", Summary: "Wait for a recent verification code", Description: "Searches recent captured mail for a sign-in or confirmation code under the separate code permission; returns only bounded code metadata.", Category: "messages"},
 	{ID: "messages_semantic_search", Path: messagesconnect.MessagesServiceSemanticSearchProcedure, Method: "POST", Summary: "Search captured mail by meaning", Description: "Ranks one authorized capture page using local-only embeddings; ranking and coverage are page-limited.", Category: "messages"},
 	{ID: "messages_list", Path: messagesconnect.MessagesServiceListMessagesProcedure, Method: "POST", Summary: "List cached messages", Description: "Lists authorized account-scoped captured messages with unknown coverage.", Category: "messages"},
 	{ID: "messages_get", Path: messagesconnect.MessagesServiceGetMessageProcedure, Method: "POST", Summary: "Get a cached message", Description: "Retrieves an authorized untrusted MIME message.", Category: "messages"},
 	{ID: "messages_organize", Path: messagesconnect.MessagesServiceOrganizeMessageProcedure, Method: "POST", Summary: "Organize a captured message", Description: "Applies a reversible provider action for the authorized owner; synchronization refreshes the capture.", Category: "messages"},
 	{ID: "messages_get_attachment", Path: messagesconnect.MessagesServiceGetAttachmentProcedure, Method: "POST", Summary: "Get a captured message attachment", Description: "Retrieves an authorized untrusted attachment referenced by a captured message.", Category: "messages"},
+}
+
+func (h Handler) WaitForVerificationCode(ctx context.Context, req *connect.Request[messagesv1.WaitForVerificationCodeRequest]) (*connect.Response[messagesv1.WaitForVerificationCodeResponse], error) {
+	result, err := h.Codes.Wait(ctx, req.Msg.GetAccountId(), req.Msg.GetSenderQuery(), req.Msg.GetPurpose(), req.Msg.GetSinceUnix(), int(req.Msg.GetTimeoutSeconds()), req.Msg.GetExcludeCode())
+	if errors.Is(err, mailbox.ErrInvalid) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid verification code request"))
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("verification code unavailable"))
+	}
+	return connect.NewResponse(&messagesv1.WaitForVerificationCodeResponse{
+		Found: result.Found, AccountId: result.AccountID, MessageId: result.MessageID, ThreadId: result.ThreadID,
+		Code: result.Code, Sender: result.Sender, Subject: result.Subject, ReceivedUnix: result.ReceivedAt, SearchScope: result.SearchScope,
+	}), nil
 }
 
 func (h Handler) SemanticSearch(ctx context.Context, req *connect.Request[messagesv1.SemanticSearchRequest]) (*connect.Response[messagesv1.SemanticSearchResponse], error) {

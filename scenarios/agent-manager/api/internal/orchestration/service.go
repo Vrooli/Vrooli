@@ -50,7 +50,8 @@ import (
 
 // Orchestrator coordinates agent execution using injected dependencies.
 type Orchestrator struct {
-	nativeTargets nativeTargetAuthority
+	nativeTargets   nativeTargetAuthority
+	researchHandoff func(context.Context, string, string, string) error
 	// runTreeFacts reads the existing per-run outcome ledger for hierarchy
 	// projections. It is optional in tests and degraded installations.
 	runTreeFacts outcomeledger.HierarchyReader

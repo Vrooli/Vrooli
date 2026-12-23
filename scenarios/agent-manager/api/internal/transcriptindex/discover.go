@@ -117,7 +117,7 @@ func Roots(cfg RootConfig) []Root {
 		}
 	}
 	if cfg.OpenCodeArchiveRoot != "" && isDir(cfg.OpenCodeArchiveRoot) {
-		roots = append(roots, Root{Path: cfg.OpenCodeArchiveRoot, Kind: RootOpenCodeArchive, Harness: "opencode"})
+		roots = append(roots, Root{Path: cfg.OpenCodeArchiveRoot, Kind: RootOpenCodeArchive, Harness: HarnessOpenCode})
 	}
 	if cfg.CursorStateRoot != "" && isDir(cfg.CursorStateRoot) {
 		duplicate := false
@@ -256,7 +256,7 @@ func Identify(root Root, path string) (Candidate, bool) {
 	if err != nil || !info.Mode().IsRegular() {
 		return Candidate{}, false
 	}
-	key := fileKey(path, info)
+	key := sourceKey(root, path, info)
 	size, err := transcriptSize(path, key, info)
 	if err != nil {
 		return Candidate{}, false

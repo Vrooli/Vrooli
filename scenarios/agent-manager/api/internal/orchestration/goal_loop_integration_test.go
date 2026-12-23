@@ -38,6 +38,14 @@ func emitAssistantMessage(sink runner.EventSink, runID uuid.UUID, turnID, conten
 // the contract and runs a second turn, and the claim awaits independent verification with the
 // queryable verdict signal recorded.
 func TestEngineGoalLoop_RestatesThenRequestsVerification(t *testing.T) {
+	testEngineGoalBoundary(t, false)
+}
+
+func TestEngineGoalLoop_DisabledDuringInvocation(t *testing.T) {
+	testEngineGoalBoundary(t, true)
+}
+
+func testEngineGoalBoundary(t *testing.T, disable bool) {
 	ctx := context.Background()
 	repos, eventStore, cleanup := testutil.SetupTestRepos(t)
 	t.Cleanup(cleanup)
@@ -74,6 +82,13 @@ func TestEngineGoalLoop_RestatesThenRequestsVerification(t *testing.T) {
 		mu.Lock()
 		executes++
 		mu.Unlock()
+		if disable {
+			current := settingsStore.Get()
+			current.GoalLoop.Enabled = false
+			if err := settingsStore.Update(current); err != nil {
+				return nil, err
+			}
+		}
 		if err := emitAssistantMessage(req.EventSink, req.RunID, "turn-1", "starting the work\nGOAL-STATUS: continue - more to do"); err != nil {
 			return nil, err
 		}
@@ -134,36 +149,42 @@ func TestEngineGoalLoop_RestatesThenRequestsVerification(t *testing.T) {
 		t.Fatalf("run did not retain the completion contract: %+v", run.ResolvedConfig)
 	}
 
-	// The engine loop drives the continuation asynchronously; wait for it to
-	// issue the restatement turn.
+	wantStop, wantContinues := `"verdict":"pending_verification"`, 1
+	if disable {
+		wantStop, wantContinues = `"stopReason":"goal_loop_disabled"`, 0
+	}
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		mu.Lock()
-		c := continues
-		mu.Unlock()
-		if c >= 1 {
+		events, err := svc.GetRunEvents(ctx, run.ID, event.GetOptions{AfterSequence: -1, EventTypes: []domain.RunEventType{domain.EventTypeGoalLoopVerdict}, Limit: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var terminal string
+		for _, evt := range events {
+			if payload, ok := evt.Data.(*domain.TypedEventData); ok && strings.Contains(string(payload.Body), `"terminal":true`) {
+				terminal = string(payload.Body)
+			}
+		}
+		if terminal != "" {
+			if !strings.Contains(terminal, wantStop) {
+				t.Fatalf("expected %s, got %s", wantStop, terminal)
+			}
+			if !disable && len(events) < 2 {
+				t.Fatal("missing first verdict")
+			}
 			break
 		}
 		if time.Now().After(deadline) {
-			final, _ := svc.GetRun(ctx, run.ID)
-			status, msg := "", ""
-			if final != nil {
-				status, msg = string(final.Status), final.ErrorMsg
-			}
-			t.Fatalf("engine goal loop did not issue a continuation (executes=%d continues=%d status=%s err=%q)", executes, c, status, msg)
+			t.Fatalf("no terminal verdict for %s", run.ID)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	// Let the loop observe `achieved` and stop.
-	time.Sleep(500 * time.Millisecond)
-
 	mu.Lock()
 	e, c := executes, continues
 	mu.Unlock()
-	if e != 1 || c != 1 {
-		t.Fatalf("executes=%d continues=%d, want exactly one restatement", e, c)
+	if e != 1 || c != wantContinues {
+		t.Fatalf("executes=%d continues=%d, want 1 and %d", e, c, wantContinues)
 	}
-
 	final, err := svc.GetRun(ctx, run.ID)
 	if err != nil {
 		t.Fatalf("GetRun: %v", err)
@@ -172,25 +193,4 @@ func TestEngineGoalLoop_RestatesThenRequestsVerification(t *testing.T) {
 		t.Fatalf("final status = %s (err %q), want complete", final.Status, final.ErrorMsg)
 	}
 
-	events, err := svc.GetRunEvents(ctx, run.ID, event.GetOptions{EventTypes: []domain.RunEventType{domain.EventTypeGoalLoopVerdict}, Limit: 100})
-	if err != nil {
-		t.Fatalf("GetRunEvents: %v", err)
-	}
-	if len(events) < 2 {
-		t.Fatalf("goal.loop.verdict events = %d, want at least 2", len(events))
-	}
-	sawPending := false
-	for _, evt := range events {
-		payload, ok := evt.Data.(*domain.TypedEventData)
-		if !ok || payload.Body == nil {
-			continue
-		}
-		body := string(payload.Body)
-		if strings.Contains(body, `"verdict":"pending_verification"`) && strings.Contains(body, `"terminal":true`) {
-			sawPending = true
-		}
-	}
-	if !sawPending {
-		t.Fatalf("no pending verification goal.loop.verdict event: %+v", events)
-	}
 }

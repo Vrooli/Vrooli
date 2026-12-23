@@ -62,3 +62,23 @@ func TestAwaitRegistryWakeBudgetIncludesCompactionAndContinuation(t *testing.T) 
 		t.Fatalf("wake context budget = %s, want at least compaction %s plus continuation allowance", remaining, minimum)
 	}
 }
+
+func TestAwaitRegistryObservationMatchesOnlyCurrentPark(t *testing.T) {
+	h := domain.AwaitHandle{Producer: "children", Key: "same", RegisteredAt: time.Now()}
+	id := uuid.New()
+	r := &AwaitRegistry{active: map[uuid.UUID]*awaitRegistration{id: {handle: h}}}
+	run := &domain.Run{ID: id, Status: domain.RunStatusParked, AwaitHandle: &h}
+	r.observeWait(run)
+	if live := run.AwaitHandle.WatcherActive; live == nil || !*live || h.WatcherActive != nil {
+		t.Fatal("expected live observation on response copy only")
+	}
+	run.AwaitHandle.RegisteredAt = h.RegisteredAt.Add(time.Second)
+	r.observeWait(run)
+	if live := run.AwaitHandle.WatcherActive; live == nil || *live {
+		t.Fatal("earlier watcher matched a new wait with the same key")
+	}
+	(*AwaitRegistry)(nil).observeWait(run)
+	if run.AwaitHandle.WatcherActive != nil {
+		t.Fatal("missing registry must report unknown")
+	}
+}

@@ -112,7 +112,11 @@ func (o *Orchestrator) resumeFromFailedRun(ctx context.Context, req ResumeFromFa
 		})
 	}
 
-	prompt := buildResumePrompt(originalTask.Description, failedRun.ID, req.CustomContext)
+	assignment := originalTask.Description
+	if failedRun.AdmissionContractBinding != nil && strings.TrimSpace(recoveryConfig.WorkerBrief) != "" {
+		assignment = recoveryConfig.WorkerBrief
+	}
+	prompt := buildResumePrompt(assignment, failedRun.ID, req.CustomContext)
 
 	createReq := CreateRunRequest{
 		researchDeadline:  researchDeadline(failedRun),
@@ -140,6 +144,9 @@ func (o *Orchestrator) resumeFromFailedRun(ctx context.Context, req ResumeFromFa
 		OwnerExpiresAt:   failedRun.OwnerExpiresAt,
 		RequestedScopes:  failedRun.RequestedScopes,
 		IdempotencyKey:   freshRecoveryKey(failedRun.ID),
+	}
+	if binding := failedRun.AdmissionContractBinding; binding != nil {
+		createReq.ParentContractID = &binding.ContractID
 	}
 	// The replacement keeps the source's charter while it still exists; a
 	// removed charter must not block recovery of the work itself.
@@ -195,7 +202,7 @@ func (o *Orchestrator) resumeFromFailedRun(ctx context.Context, req ResumeFromFa
 	}
 	// Missing acceptance is never release authority. Only the owner's explicit
 	// pre-effect error class permits a hash/version-fenced release below.
-	newRun, err := o.createRun(ctx, createReq, &runRecoveryContext{attachments: attachments, config: recoveryConfig})
+	newRun, err := o.createRun(ctx, createReq, &runRecoveryContext{source: failedRun, attachments: attachments, config: recoveryConfig})
 	if err != nil {
 		if domain.IsPreEffectRefusal(err) {
 			released, releaseErr := claims.ReleaseFreshRecoveryClaim(context.WithoutCancel(ctx), failedRun.ID, failedRun.LifecycleVersion+1, freshRecoveryRequestHash(req))
@@ -307,16 +314,11 @@ func buildResumePrompt(originalPrompt string, failedRunID uuid.UUID, customConte
 
 	sb.WriteString("## Prior Attempt\n\n")
 	sb.WriteString(fmt.Sprintf("This task was previously attempted in run `%s`, which did not complete successfully. ", failedRunID))
-	sb.WriteString("The attached context contains:\n\n")
-	sb.WriteString("- **Previous Attempt Run Overview**: status, error, and execution metadata\n")
-	sb.WriteString("- **Run Timeline**: the full event log of what the prior agent did\n")
-	sb.WriteString("- **Previous Attempt Diff**: code changes that were made and may already be on disk\n\n")
-	sb.WriteString("**Your job**:\n\n")
-	sb.WriteString("1. Review the prior timeline and diff to understand what was already attempted.\n")
-	sb.WriteString("2. Detect work that is already present on disk — do NOT redo it. Treat completed changes as done.\n")
-	sb.WriteString("3. Identify the remaining work needed to satisfy the original task and complete it.\n")
-	sb.WriteString("4. If the prior attempt left the workspace in a broken or inconsistent state, fix that first, then continue.\n")
-	sb.WriteString("5. If the original task is no longer feasible (e.g. requirements have shifted or the prior attempt revealed a blocker), explain clearly and stop rather than guessing.\n\n")
+	sb.WriteString("Use the attached run report and any available diff to recover the failed approach. Inspect current files, live jobs, latest steering and independent checks before acting.\n\n")
+	sb.WriteString("1. Keep verified progress. Recheck claims against the original acceptance criteria and repair regressions.\n")
+	sb.WriteString("2. Identify the cause of the failure. Change approach if the same obstacle recurs. Preserve live work and advance independent outcomes.\n")
+	sb.WriteString("3. Pursue the full remaining assignment. If a decision is required, name its owner, the evidence and the affected work.\n")
+	sb.WriteString("4. Keep the current result contract. Register required artifacts from this run and report only outcomes supported by current evidence.\n\n")
 
 	sb.WriteString("## Diagnostics\n\n")
 	sb.WriteString("Use these CLI commands to fetch additional detail beyond the attached context:\n\n")

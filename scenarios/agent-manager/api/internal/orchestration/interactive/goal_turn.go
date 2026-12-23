@@ -1,3 +1,4 @@
+// Waits for native goal turn completion in an interactive session.
 package interactive
 
 import (

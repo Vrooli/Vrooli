@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -29,12 +28,8 @@ type wc3ReplayBrief struct {
 // Agent Manager capability declarations and objective-delivery code; it does
 // not launch a harness or claim its native transcript was compacted.
 func TestWC3ColdReplayAcrossHarnessObjectiveContracts(t *testing.T) {
-	_, filename, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime.Caller failed")
-	}
-	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(filename), "..", "..", "..", "..", ".."))
-	fixturePath := filepath.Join(filepath.Dir(filename), "testdata", "wc3-cold-replay-brief.json")
+	repoRoot := filepath.FromSlash("../../../../..")
+	fixturePath := filepath.Join("testdata", "wc3-cold-replay-brief.json")
 	raw, err := os.ReadFile(fixturePath)
 	if err != nil {
 		t.Fatal(err)

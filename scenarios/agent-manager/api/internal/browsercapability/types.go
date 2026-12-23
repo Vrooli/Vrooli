@@ -120,6 +120,10 @@ type PermissionProfileSpec struct {
 	AllowedOrigins []string           `json:"allowedOrigins,omitempty"`
 	CredentialRefs []string           `json:"credentialRefs,omitempty"`
 	ExtensionIDs   []string           `json:"extensionIds,omitempty"`
+	// ExtensionPermissions maps each allowlisted extension ID to the exact
+	// manifest permissions and host patterns approved for it. Absent entries
+	// remain empty (zero-permission allowlists only).
+	ExtensionPermissions map[string][]string `json:"extensionPermissions,omitempty"`
 	// ExtensionInstall is a separate run-scoped install grant. ExtensionIDs
 	// remains the exact approved ID allowlist; inventory access never implies
 	// permission to install an artifact.
@@ -212,6 +216,12 @@ func (c Capability) Clone() Capability {
 	clone.Permissions.AllowedOrigins = append([]string(nil), c.Permissions.AllowedOrigins...)
 	clone.Permissions.CredentialRefs = append([]string(nil), c.Permissions.CredentialRefs...)
 	clone.Permissions.ExtensionIDs = append([]string(nil), c.Permissions.ExtensionIDs...)
+	if c.Permissions.ExtensionPermissions != nil {
+		clone.Permissions.ExtensionPermissions = make(map[string][]string, len(c.Permissions.ExtensionPermissions))
+		for id, values := range c.Permissions.ExtensionPermissions {
+			clone.Permissions.ExtensionPermissions[id] = append([]string(nil), values...)
+		}
+	}
 	clone.Permissions.RequireApprovalFor = append([]string(nil), c.Permissions.RequireApprovalFor...)
 	if c.Permissions.IdentityProfile != nil {
 		identity := *c.Permissions.IdentityProfile

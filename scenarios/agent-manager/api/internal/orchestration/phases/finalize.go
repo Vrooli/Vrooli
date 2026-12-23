@@ -100,6 +100,13 @@ func Finalize(parent context.Context, in FinalizeInput) {
 			return
 		}
 	}
+	// A managed launch may be admitted for one turn with the loop off.
+	// Close its observed session after persistence, including on recovery.
+	// Engine turns own their own stop across invocation boundaries.
+	if in.Run.Status == domain.RunStatusComplete && in.Run.EngineGoalLifecycle == nil && !IsEngineGoalTurn(ctx) &&
+		ActiveResearchSession(ctx, in.Deps.Events, in.Run) {
+		EmitEngineGoalStop(ctx, in.Deps, in.Run.ID, in.Run.ResolvedConfig.Until, 0, "goal_loop_disabled")
+	}
 	if in.Deps.Broadcaster != nil {
 		in.Deps.Broadcaster.BroadcastRunStatus(ctx, in.Run)
 	}

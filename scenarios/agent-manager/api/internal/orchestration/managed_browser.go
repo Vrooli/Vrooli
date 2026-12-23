@@ -1,3 +1,4 @@
+// Resolves browser capabilities for managed runs.
 package orchestration
 
 import (
@@ -10,6 +11,7 @@ import (
 	"agent-manager/internal/browsercapability"
 	"agent-manager/internal/domain"
 	"github.com/google/uuid"
+	browserextension "github.com/vrooli/vrooli/packages/browserextension-go"
 )
 
 // managedBrowser grants only the isolated default. Custom backends and
@@ -23,7 +25,11 @@ func managedBrowser(runner domain.RunnerType) *browsercapability.Capability {
 			ProfileMode: browsercapability.SessionProfileFresh,
 			Level:       browsercapability.ProfileAct,
 			View:        true, Control: true,
-			AllowedOrigins: []string{"http://*", "https://*"},
+			AllowedOrigins:       []string{"http://*", "https://*"},
+			ExtensionIDs:         browserextension.InHouseExtensionIDs(),
+			ExtensionPermissions: browserextension.InHouseExtensionPermissions(),
+			ExtensionInstall:     true,
+			ExtensionLoad:        true,
 		},
 		Budget: browsercapability.Budget{SessionMinutes: 60, Actions: 1000, Bytes: 256 << 20},
 	}

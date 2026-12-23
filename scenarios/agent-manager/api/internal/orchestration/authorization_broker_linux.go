@@ -80,11 +80,8 @@ func (o *Orchestrator) startCredentialBrokerAt(path string, nativeOnly bool) (fu
 			conn.Close()
 			return nil, errors.New("agent credential broker already running")
 		}
-		info, err := os.Lstat(path)
-		if err != nil || info.Mode()&os.ModeSocket == 0 {
-			return nil, errors.New("unsafe agent credential socket path")
-		}
-		if err := os.Remove(path); err != nil {
+		dialErr := err
+		if err := removeStaleAuthorizationSocket(path, dialErr); err != nil {
 			return nil, err
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -259,6 +256,19 @@ func (o *Orchestrator) startCredentialBrokerAt(path string, nativeOnly bool) (fu
 	}, nil
 }
 
+func removeStaleAuthorizationSocket(path string, dialErr error) error {
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSocket == 0 {
+		return errors.New("unsafe agent credential socket path")
+	}
+	if !errors.Is(dialErr, syscall.ECONNREFUSED) {
+		return fmt.Errorf("agent credential broker socket is present but not connectable; preserving it: %w", dialErr)
+	}
+	if err := os.Remove(path); err != nil {
+		return err
+	}
+	return nil
+}
 func writeTreasurySessionKeyResponse(w http.ResponseWriter, value string, release func()) {
 	if release != nil {
 		defer release()

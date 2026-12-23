@@ -52,7 +52,7 @@ test("DataState shows empty only after a successful load, and keeps stale rows b
 });
 
 function ConfirmHarness({ request }: { request: ConfirmRequest }) {
-  const { confirm, dialog } = useConfirmAction("harness");
+  const { request: confirm, dialog } = useConfirmAction("harness");
   return (
     <>
       <button type="button" onClick={() => confirm(request)}>Delete thing</button>

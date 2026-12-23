@@ -28,7 +28,7 @@ test("the dashboard strip shows one line per window: at-risk with run-out and fi
   const firstLine = codex.firstElementChild as HTMLElement;
   assert.match(firstLine.textContent ?? "", /Will run out.*Codex · weekly.*33%/);
   const bar = firstLine.querySelector("[data-rcl-progress]") as HTMLElement;
-  assert.match(bar.style.minWidth, /^0(px)?$/);
+  assert.match(bar.style.minInlineSize, /^0(px)?$/);
   await waitFor(() => assert.match(codex.textContent ?? "", /2 recommendations →/), "two quota levers name the Codex provider");
   assert.match(claude.textContent ?? "", /No reading.*Readings appear after the next reply/);
 });

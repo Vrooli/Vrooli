@@ -62,6 +62,7 @@ require (
 	github.com/vrooli/ai-go v0.0.0
 	github.com/vrooli/ai-provider-go v0.0.0
 	github.com/vrooli/maturity-go v0.0.0
+	github.com/vrooli/vrooli/packages/browserextension-go v0.0.0
 	golang.org/x/exp v0.0.0-20261109185158-a52e3aef5920 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0
@@ -98,3 +99,5 @@ replace github.com/vrooli/platform-go => ../../../packages/platform-go
 replace github.com/vrooli/searchregister-go => ../../../packages/searchregister-go
 
 replace github.com/vrooli/ai-provider-go => ../../../packages/ai-provider-go
+
+replace github.com/vrooli/vrooli/packages/browserextension-go => ../../../packages/browserextension-go

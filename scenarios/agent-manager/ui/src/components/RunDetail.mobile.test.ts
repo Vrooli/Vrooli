@@ -70,11 +70,13 @@ test("RunDetail mobile menu executes each enabled lifecycle action and closes af
 
   fireEvent.click(within(screen.getByTestId("mobile-header-right")).getByTitle("Stop run"));
   await waitFor(() => assert.equal(stop.mock.calls.length, 1));
+  const header = within(screen.getByTestId("mobile-header-right"));
   const choose = (name: string) => {
-    const header = within(screen.getByTestId("mobile-header-right"));
-    fireEvent.click(header.getByRole("button", { name: "Run actions" }));
-    fireEvent.click(header.getByRole("button", { name }));
-    assert.ok(header.queryByRole("button", { name: "Apply Fixes" }) === null);
+    fireEvent.click(header.getByLabelText("Run actions"));
+    const action = header.getByText(name, { selector: "button" });
+    fireEvent.click(action);
+    assert.equal(action.isConnected, false);
+    assert.equal(header.queryByText(name, { selector: "button" }), null);
   };
   choose("Investigate"); choose("Apply Fixes"); choose("Re-run"); choose("Resume"); choose("Delete"); choose("Review");
 

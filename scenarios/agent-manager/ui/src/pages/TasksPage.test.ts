@@ -225,24 +225,35 @@ describe("TasksPage", () => {
     expect(screen.getByText("Try adjusting your filters")).toBeInTheDocument();
   });
 
-  it("keeps operator forms open after API failures and shows profile creation feedback", async () => {
+  function renderWithFailedCreation() {
     const createTask = vi.fn(async () => { throw new Error("task service unavailable"); });
     const createProfile = vi.fn(async () => { throw new Error("profile key already exists"); });
     renderWithProviders(createElement(TasksPage, {
       tasks: [makeTask({ id: "task-1", title: "Failure handling" })], profiles: [], loading: false, error: null,
       onCreateTask: createTask, onUpdateTask: vi.fn(), onCancelTask: vi.fn(), onDeleteTask: vi.fn(), onCreateRun: vi.fn(), onCreateProfile: createProfile, onRefresh: vi.fn(),
     }), { initialEntries: ["/tasks?taskId=task-1"] });
+    return { createTask, createProfile };
+  }
+
+  it("keeps the task draft open after a creation failure", async () => {
+    const { createTask } = renderWithFailedCreation();
     fireEvent.click(screen.getByRole("button", { name: "New" }));
     fireEvent.change(screen.getByLabelText("Title *"), { target: { value: "Cannot create" } });
     fireEvent.click(screen.getByRole("button", { name: "Create Task" }));
     await waitFor(() => expect(createTask).toHaveBeenCalled());
     expect(screen.getByRole("heading", { name: "Create New Task" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByLabelText("Title *")).toHaveValue("Cannot create");
+  });
+
+  it("keeps the profile draft open and explains a duplicate key", async () => {
+    const { createProfile } = renderWithFailedCreation();
     fireEvent.click(screen.getByRole("button", { name: "Start selected task" }));
     fireEvent.click(screen.getByRole("button", { name: "Create Profile" }));
     fireEvent.change(screen.getByLabelText("Name *"), { target: { value: "Duplicate" } });
     fireEvent.click(screen.getByRole("button", { name: "Create & Select" }));
     await waitFor(() => expect(screen.getByText("profile key already exists")).toBeInTheDocument());
+    expect(createProfile).toHaveBeenCalled();
+    expect(screen.getByLabelText("Name *")).toHaveValue("Duplicate");
     expect(screen.getByRole("heading", { name: "Create New Profile" })).toBeInTheDocument();
   });
 

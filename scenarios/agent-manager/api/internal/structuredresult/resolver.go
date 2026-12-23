@@ -358,10 +358,10 @@ func (r Resolver) Resolve(ctx context.Context, spec *domain.ResultSpec, result *
 			out.Value = candidate
 			return out
 		} else if normalized.ExtractionMode == domain.StructuredExtractionDeterministic {
-			return withDiagnostic(out, domain.StructuredResultInvalid, diagnostic.Code, diagnostic.Message)
+			return invalidCandidate(out, diagnostic)
 		}
 	} else if normalized.ExtractionMode == domain.StructuredExtractionDeterministic {
-		return withDiagnostic(out, domain.StructuredResultInvalid, diagnostic.Code, diagnostic.Message)
+		return invalidCandidate(out, diagnostic)
 	}
 
 	if r.Extractor == nil {
@@ -391,10 +391,18 @@ func (r Resolver) Resolve(ctx context.Context, spec *domain.ResultSpec, result *
 	}
 	extracted := json.RawMessage(compact.Bytes())
 	if valid, diagnostic := validateCandidate(normalized.Schema, extracted); !valid {
-		return withDiagnostic(out, domain.StructuredResultInvalid, diagnostic.Code, diagnostic.Message)
+		return invalidCandidate(out, diagnostic)
 	}
 	out.Status = domain.StructuredResultSuccess
 	out.Value = extracted
+	return out
+}
+
+func invalidCandidate(out *domain.StructuredResult, d domain.StructuredDiagnostic) *domain.StructuredResult {
+	withDiagnostic(out, domain.StructuredResultInvalid, d.Code, d.Message)
+	if len(d.Path)+len(d.Message) <= MaxDiagnosticBytes && !strings.ContainsAny(d.Path, "\r\n\x1b") {
+		out.Diagnostics[0].Path = d.Path
+	}
 	return out
 }
 
@@ -503,11 +511,23 @@ func validateCandidate(schemaBytes, candidate json.RawMessage) (bool, domain.Str
 		return false, domain.StructuredDiagnostic{Code: "invalid_json", Message: "candidate is not a single valid JSON value"}
 	}
 	if err := schema.Validate(value); err != nil {
-		path := ""
 		if validationErr, ok := err.(*jsonschema.ValidationError); ok {
-			path = validationErr.InstanceLocation
+			// The validator wraps field errors in a root error. Only an
+			// unambiguous cardinality failure is safe to relay verbatim:
+			// its message contains counts, never the submitted values.
+			for len(validationErr.Causes) == 1 {
+				validationErr = validationErr.Causes[0]
+			}
+			if strings.HasSuffix(validationErr.KeywordLocation, "/maxItems") || strings.HasSuffix(validationErr.KeywordLocation, "/minItems") {
+				// Do not expose untrusted keys from additionalProperties.
+				path := ""
+				if strings.HasPrefix(validationErr.KeywordLocation, "/properties"+validationErr.InstanceLocation+"/") {
+					path = validationErr.InstanceLocation
+				}
+				return false, domain.StructuredDiagnostic{Code: "schema_mismatch", Path: path, Message: validationErr.Message}
+			}
 		}
-		return false, domain.StructuredDiagnostic{Code: "schema_mismatch", Path: path, Message: "candidate does not satisfy the requested schema"}
+		return false, domain.StructuredDiagnostic{Code: "schema_mismatch", Message: "candidate does not satisfy the requested schema"}
 	}
 	return true, domain.StructuredDiagnostic{}
 }

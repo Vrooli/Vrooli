@@ -636,3 +636,15 @@ func TestOrchestrationSettingsStore_Reset(t *testing.T) {
 		t.Errorf("on-disk settings differ from defaults after reset: %+v", fromDisk)
 	}
 }
+
+func TestUsageDefaultsForLegacyGoalSettings(t *testing.T) {
+	for _, g := range []GoalLoopLevers{DefaultLevers().GoalLoop, DefaultOrchestrationSettings().GoalLoop, (GoalLoopLevers{}).WithUsageDefaults()} {
+		if g.CompactPercent != 35 || g.LowUsagePercent != 20 {
+			t.Fatal(g)
+		}
+	}
+	g := GoalLoopLevers{CompactPercent: 60, LowUsagePercent: 8}.WithUsageDefaults()
+	if g.MaxConsecutiveUnknown != 0 || g.CompactPercent != 60 || g.LowUsagePercent != 8 {
+		t.Fatal(g)
+	}
+}

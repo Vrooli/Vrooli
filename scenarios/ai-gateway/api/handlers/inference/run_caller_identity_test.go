@@ -67,7 +67,7 @@ func TestRunCarriesLPBSAssertionAcrossConnectHTTPBoundary(t *testing.T) {
 	path, route := inferenceconnect.NewInferenceServiceHandler(handler.NewConnectHandler(inference.NewService(repository), provider))
 	mux := http.NewServeMux()
 	mux.Handle(path, route)
-	server := httptest.NewServer(authn.Middleware(authn.Config{Providers: []authn.Provider{provider}})(mux))
+	server := httptest.NewServer(authn.Middleware(provider.ConsentAuthentication())(mux))
 	t.Cleanup(server.Close)
 	client := inferenceconnect.NewInferenceServiceClient(server.Client(), server.URL)
 	request := connect.NewRequest(&inferencev1.RunRequest{

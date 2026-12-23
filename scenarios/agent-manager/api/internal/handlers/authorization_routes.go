@@ -849,7 +849,8 @@ var signedEventWebhookRoute = map[string]bool{
 // continuity (see AgentOperationMiddleware for the full G2 contract). None carry
 // launch or attribution coupling.
 var localLoopbackOnlyRoute = map[string]bool{
-	"/api/v1/runs/attach":                            true,
+	GoalDecisionPath:      true, // Stateless prompt preparation for an existing Web Console session.
+	"/api/v1/runs/attach": true,
 	apiconnect.AgentManagerServiceAttachRunProcedure: true,
 	"/api/v1/runs/import-transcript":                 true,
 	"/api/v1/runs/external/tombstone":                true,
