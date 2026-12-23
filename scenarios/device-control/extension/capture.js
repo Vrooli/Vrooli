@@ -122,21 +122,32 @@ function previewSize(data) {
 async function captureFrame(lease, target) {
   const ready = lease.debuggerReady;
   const metadata = { media_type: 'image/jpeg', captured_at: new Date().toISOString() };
-  // Prefer the newest pushed screencast frame. A backgrounded tab does not mark
-  // its surface dirty, so a fresh Page.captureScreenshot can wait for the
-  // compositor to time out; the screencast is already streaming the pixels.
-  const streamed = lease.screencastImage || (await waitForScreencastFrame(lease, 2000), lease.screencastImage);
+  // Prefer a true surface capture: it composites every layer. A backgrounded tab
+  // can push a screencast frame that omits fixed or separately composited layers
+  // (a page's own navigation chrome renders black or missing). Issuing the
+  // capture also forces a full composite, which refreshes the streamed frame, so
+  // when the surface capture is slow the fresh screencast pixels are still whole.
+  try {
+    const { data } = await tabDeadline(chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
+      format: 'jpeg', quality: 85, captureBeyondViewport: false,
+    }), 700);
+    if (!leaseIsLive(lease) || ready !== lease.debuggerReady) return;
+    const size = data && previewSize(data);
+    if (size) return { data, ...size, ...metadata };
+    if (data) return await encodeCapturedFrame(data, metadata);
+  } catch {
+    // Fall back to the streamed pixels below.
+  }
+  const streamed = lease.screencastImage || (await waitForScreencastFrame(lease, 800), lease.screencastImage);
   if (streamed) {
     const streamedSize = previewSize(streamed.data) ||
       (streamed.width > 0 && streamed.height > 0 ? { width: streamed.width, height: streamed.height } : undefined);
     if (streamedSize) return { data: streamed.data, ...streamedSize, ...metadata };
   }
-  const { data } = await chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
-    format: 'jpeg', quality: 85, captureBeyondViewport: false,
-  });
-  if (!leaseIsLive(lease) || ready !== lease.debuggerReady || !data) return;
-  const size = previewSize(data);
-  if (size) return { data, ...size, ...metadata };
+  return undefined;
+}
+
+async function encodeCapturedFrame(data, metadata) {
   const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(data) : Uint8Array.from(atob(data), c => c.charCodeAt(0));
   const frame = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
   try {
@@ -215,18 +226,9 @@ async function preview(requestId, lease, retry = true) {
     const { pageWidth, pageHeight, origin, private: hidden } = proof.result || {};
     if (hidden) return { hidden };
     if (origin !== new URL(tab.url).origin || !(pageWidth > 0 && pageHeight > 0)) return;
-    // A backgrounded tab composites only while it is considered focused. Toggle
-    // the override around the capture: the transition forces a fresh frame.
-    const focusable = lease.background;
-    const attachment = lease.debuggerReady;
-    if (focusable) await setFocusEmulation(target, true, 1500);
-    let screenshot;
-    try {
-      const shotStart = Date.now();
-      screenshot = await captureFrame(lease, target);
-    } finally {
-      if (focusable && lease.debuggerReady === attachment) await setFocusEmulation(target, false, 1000);
-    }
+    // Page.captureScreenshot forces a fresh frame for a backgrounded tab on its
+    // own, so no focus override is needed around the capture.
+    const screenshot = await captureFrame(lease, target);
     if (!same() || epoch !== lease.epoch) return;
     if (!screenshot?.data) throw new Error('Capture unavailable.');
     const current = await verify(proof.documentId);
