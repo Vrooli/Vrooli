@@ -50,7 +50,7 @@ func TestComposeAndSyncEvidence(t *testing.T) {
 	if err := os.WriteFile(file, []byte(`[{"kind":"skill","resourceId":"typography","revision":"v1"}]`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := confirmInputs([]string{root, "v2", "--uses", file}); err != nil {
+	if err := confirmInputs([]string{root, "v2", "--uses", file, "--model", "provider/designer", "--execution", "run-23"}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
@@ -58,11 +58,19 @@ func TestComposeAndSyncEvidence(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if saved["model"] != "provider/designer" || saved["executionId"] != "run-23" {
+		t.Fatal(saved)
+	}
 	uses := saved["resourceUses"].([]any)
 	if len(uses) != 1 || uses[0].(map[string]any)["confirmed"] != true || saved["skills"] != nil {
 		t.Fatal(saved)
 	}
 	prompt, _ := saved["prompt"].(string)
+	for _, required := range []string{"including a new feature", "capture the current screen", "real components and styles", "Compare before and after", "ordinary path without the feature", "standalone work"} {
+		if !strings.Contains(prompt, required) {
+			t.Errorf("composed design brief dropped %q", required)
+		}
+	}
 	if writes != 1 || saved["sourceHash"] != "hash" || !strings.Contains(prompt, "retain feedback") || !strings.Contains(prompt, "Keep the navigation") || !strings.Contains(prompt, "typography, polish") {
 		t.Fatal(writes, saved)
 	}
@@ -178,6 +186,37 @@ func TestMotionSelection(t *testing.T) {
 	}
 	if _, _, err := motionInstruction("wrong", nil); err == nil {
 		t.Fatal("invalid mode accepted")
+	}
+}
+
+func TestAmbitionSelection(t *testing.T) {
+	dir := t.TempDir()
+	brief := filepath.Join(dir, "brief")
+	if err := os.WriteFile(brief, []byte("Sell the suite"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for mode, want := range map[string]string{"": "smallest change that meets the brief", "showpiece": "Compose every section differently"} {
+		args := []string{dir, "draft", "--brief", brief}
+		if mode != "" {
+			args = append(args, "--ambition", mode)
+		}
+		if err := composeInputs(args); err != nil {
+			t.Fatal(err)
+		}
+		trace, err := readInputs(dir, "draft")
+		if err != nil || !strings.Contains(trace["prompt"].(string), want) {
+			t.Fatalf("ambition %q did not reach the prompt: %v", mode, err)
+		}
+	}
+	pinned := []byte(`{"fields":[{"id":"ambition","value":{"id":"showpiece"}}]}`)
+	if mode, _, err := ambitionInstruction("", pinned); err != nil || mode != "showpiece" {
+		t.Fatal(mode, err)
+	}
+	if _, _, err := ambitionInstruction("standard", pinned); err == nil {
+		t.Fatal("conflicting ambition accepted")
+	}
+	if _, _, err := ambitionInstruction("huge", nil); err == nil {
+		t.Fatal("unknown ambition accepted")
 	}
 }
 

@@ -26,6 +26,14 @@ Workspace evidence and the Input tab of a saved version show its recorded decisi
 
 The UI build stages the shared registry, research and design policies, references, templates and licensed fonts through `ui/scripts/fieldwork.mjs`. The trail presets and renderer live in `ui/src/fieldwork/`. No work folder or personal review history is required for the build. With Python Playwright, Chromium, the CLI and a running local Studio, run `python3 ui/tests/fieldwork_browser.py http://localhost:20420` to exercise the page and the CLI handoff in a temporary directory.
 
+## See a page at another screen size
+
+The preview has a size menu: this screen, phone, tablet, laptop, desktop and large. The page is laid out at the chosen size and scaled to fit, so a phone can show the real desktop version. Pinch or use the zoom buttons to look closer, and drag to move. **Tall** shows more of the page at once.
+
+## Show real product components
+
+[Product pieces](tools/product-pieces/README.md) compiles a scenario's own components into a script a design page can load. Use it instead of redrawing an interface.
+
 ## Permanent exposure
 
 - Route: `https://web-studio.itsagitime.com`
@@ -37,7 +45,7 @@ The UI build stages the shared registry, research and design policies, reference
 - **Go API** (`api/`) — SQLite index + immutable version snapshots under the canonical data class root, REST API, snapshot preview server (path-confined, CORS), capture orchestrator, decision composer and Notification Hub CLI bridge.
 - **UI** (`ui/`) — design-system workspace served on `UI_PORT`; proxies `/api` and `/preview` to the API so sandboxed `srcdoc` previews and Rive/advanced HTML load same-origin. Light/dark, responsive to 320px.
 - **CLI** (`cli/`) — `web-studio` for querying, opening folders/assets, capturing, reviewing, exporting feedback and originating decisions.
-- **Capture adapter chain** (`api/internal/studio/capture.py`, `lighthouse.go`, `browser_evidence.go`) — embedded headless Chromium via Playwright measures LCP/FCP/CLS/long tasks, payload bytes, overflow at 1440/390/320, tap targets, placeholder copy, reduced-motion, assets, document/heading/alt/control-name checks and screenshots. The Lighthouse CLI adapter appends real desktop/mobile category scores when installed (otherwise labelled unavailable, never faked). The optional Device Control adapter records native Device Control execution/artifact evidence over its private owner socket and reports why when it is not. Adapter capability is visible under `server.capture.adapters` in `/api/v1/overview`; `performance-health` remains the scenario-level perf authority.
+- **Capture adapter chain** (`api/internal/studio/capture.py`, `lighthouse.go`, `browser_evidence.go`) — embedded headless Chromium via Playwright measures LCP/FCP/CLS/long tasks, payload bytes, overflow at 1440/390/320, tap targets, placeholder copy, reduced-motion, assets, document/heading/alt/control-name checks and screenshots. For a page set it also opens every linked page in the same folder (up to 12) and names what is wrong on each. `Section variety` warns when small lines above headlines and two-tone headlines both dominate; one repeated habit is only noted. `Reading load` counts paragraph words under each headline and warns when the opening, or half the sections, run past 15. The Lighthouse CLI adapter appends real desktop/mobile category scores when installed (otherwise labelled unavailable, never faked). The optional Device Control adapter records native Device Control execution/artifact evidence over its private owner socket and reports why when it is not. Adapter capability is visible under `server.capture.adapters` in `/api/v1/overview`; `performance-health` remains the scenario-level perf authority.
 
 ## Ownership boundaries
 
@@ -45,7 +53,7 @@ The UI build stages the shared registry, research and design policies, reference
 |---|---|
 | Projects, works, exact version snapshots/hashes, findings, feedback, markups/attachments, generation inputs, decisions record | **web-studio** |
 | Ask delivery, device pushes, expiry/defaults, receipts, phone answer transport | **notification-hub** |
-| UX decision presentation contract and fidelity labels (`present-ux-decisions`) | **experience-engineering** research topic |
+| UX decision presentation skill and fidelity labels (`present-ux-decisions`) | **prompt-manager** skill store (Web Studio owns the `ux-decision` entry template) |
 | Version capture evidence (browser checks, screenshots, optional Lighthouse) | capture adapter here; `performance-health` / Device Control remain owners for fleet/scenario audits |
 | Production pages/catalog/Stripe | target scenarios (LPBS, system-monitor, prompt-manager, web-console) |
 
@@ -66,6 +74,7 @@ web-studio works sync                                   # snapshot changed work 
 web-studio works list
 web-studio work open <folder-or-image> --title "My page" --project "Design work" --artifact html --scope page --label v1
 web-studio versions upload <work-id> <archive.zip> --label v2 --notes "what changed"
+web-studio versions source <work-id> <label> [file]  # read a published snapshot file through Web Studio
 web-studio capture <work-id> <label>
 web-studio metrics <work-id>
 web-studio findings add <work-id> <label> --title "..." --severity high --facet Truth
@@ -73,7 +82,13 @@ web-studio feedback record <work-id> <label> --verdict Promising --notes "..."
 web-studio decisions request <work-id> <label> --template ux-redesign \
   --question "..." --recommendation "..." --rationale "..." --send --dry-run
 web-studio decisions sync <decision-id>
+web-studio reviews --json
+web-studio settings reviews get --json
+web-studio settings notifications get --json
+web-studio review-payload <work-folder> [--work <deliverable-id>] --json
 ```
+
+Use the CLI for Web Studio operations. It discovers the local API through the Vrooli control plane; avoid hand-building HTTP requests to the scenario port. Review and notification settings also support `set` with explicit values; see `web-studio help` for flags.
 
 Seeded works come from real assets already in this checkout/workspace (one **Vrooli Business Suite — redesign** work — the audit's `proposed/` landing plus its app chapter pages, shared pricing component and hero studies as versions of the single redesign — and the Web Studio proposal mockup). They are registered from `api/internal/studio/seed.json`; paths that do not exist are skipped, and seeding is idempotent by title.
 

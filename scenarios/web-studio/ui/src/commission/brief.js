@@ -141,6 +141,8 @@ window.startBrief = function ({
     Explore: "Compare two materially different approaches to the same task.",
   };
   const groups = commission.map((g) => g.name);
+  // Catalog fields that also travel as a compose flag on the saved request.
+  const policies = { motionPolicy: "motion", ambition: "ambition" };
   const presets = new Map(
     commission.flatMap((group) =>
       group.fields.map((field) => [group.name + " / " + field.label, field]),
@@ -865,7 +867,7 @@ window.startBrief = function ({
       const field = presets.get(key);
       const option = field.options[i];
       s.choices[key] = option.value;
-      if (field.id === "motionPolicy") s.motion = option.id;
+      if (policies[field.id]) s[policies[field.id]] = option.id;
       save();
       return modal.close();
     }
@@ -876,7 +878,8 @@ window.startBrief = function ({
       if (!k || k.endsWith(" /") || Object.hasOwn(Object.prototype, k))
         return $("#custom").focus();
       if (["Specify", "Exclude"].includes(v) && !t) return $("#value").focus();
-      if (presets.get(k)?.id === "motionPolicy") delete s.motion;
+      const policy = policies[presets.get(k)?.id];
+      if (policy) delete s[policy];
       if (v === "Agent’s choice") delete s.choices[k];
       else
         s.choices[k] =

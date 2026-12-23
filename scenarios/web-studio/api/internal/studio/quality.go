@@ -47,7 +47,7 @@ type skillEvidence struct {
 
 // Trace associations describe shared outcomes. Finding owners have separate counts.
 func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
-	versions, err := s.qualityVersions(ctx)
+	versions, generators, err := s.qualityVersions(ctx)
 	if err != nil {
 		return QualityLedger{}, err
 	}
@@ -166,25 +166,47 @@ func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 	if len(fixQueue) > 12 {
 		fixQueue = fixQueue[:12]
 	}
-	return QualityLedger{Patterns: recurring(findings, ""), Skills: ledgerSkills, Facets: facets, FixQueue: fixQueue}, nil
+	return QualityLedger{Generators: generators, Patterns: recurring(findings, ""), Skills: ledgerSkills, Facets: facets, FixQueue: fixQueue}, nil
 }
 
-func (s *Studio) qualityVersions(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT v.id, COALESCE(f.recorded,0) FROM versions v JOIN works w ON w.id=v.work_id LEFT JOIN feedback f ON f.version_id=v.id WHERE COALESCE(w.archived,0)=0`)
+func (s *Studio) qualityVersions(ctx context.Context) (map[string]bool, []GeneratorHistory, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT v.id,v.work_id,v.label,COALESCE(f.recorded,0),COALESCE(f.verdict,''),
+ COALESCE(i.payload_json->>'$.kind',''), COALESCE(i.payload_json->>'$.agent',''),
+ COALESCE(i.payload_json->>'$.model',''), COALESCE(i.payload_json->>'$.executionId','')
+ FROM versions v JOIN works w ON w.id=v.work_id LEFT JOIN feedback f ON f.version_id=v.id
+ LEFT JOIN inputs i ON i.version_id=v.id AND i.payload_json->>'$.sourceHash'=v.source_hash
+ WHERE COALESCE(w.archived,0)=0 ORDER BY v.work_id,v.label`)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 	out := map[string]bool{}
+	groups := map[[2]string]int{}
+	histories := []GeneratorHistory{}
 	for rows.Next() {
-		var id string
+		var id, kind, agent, model string
 		var recorded int
-		if err := rows.Scan(&id, &recorded); err != nil {
-			return nil, err
+		var o GenerationOutcome
+		if err := rows.Scan(&id, &o.WorkID, &o.Label, &recorded, &o.Verdict, &kind, &agent, &model, &o.ExecutionID); err != nil {
+			return nil, nil, err
 		}
 		out[id] = recorded != 0
+		if kind != "generation" {
+			continue
+		}
+		if recorded == 0 {
+			o.Verdict = ""
+		}
+		key := [2]string{strings.TrimSpace(agent), strings.TrimSpace(model)}
+		i, ok := groups[key]
+		if !ok {
+			i = len(histories)
+			groups[key] = i
+			histories = append(histories, GeneratorHistory{Agent: key[0], Model: key[1]})
+		}
+		histories[i].Outcomes = append(histories[i].Outcomes, o)
 	}
-	return out, rows.Err()
+	return out, histories, rows.Err()
 }
 
 func (s *Studio) qualityFindings(ctx context.Context) ([]findingRow, error) {

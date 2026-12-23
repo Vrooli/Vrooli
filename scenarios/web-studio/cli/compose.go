@@ -57,8 +57,8 @@ func inputPath(dir, label string) (string, error) {
 type savedRequest struct {
 	ID, WorkID, ParentLabel, Prompt string
 	Brief                           struct {
-		Research, Motion string
-		Resources        []struct{ Kind, ID, Revision, SpecimenID, SpecimenRevision string }
+		Research, Motion, Ambition string
+		Resources                  []struct{ Kind, ID, Revision, SpecimenID, SpecimenRevision string }
 	}
 }
 
@@ -85,6 +85,7 @@ func composeInputs(args []string) error {
 	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 	request := fs.String("request", "", "saved design brief ID")
 	motion := fs.String("motion", "", "motion direction (defaults to agent choice)")
+	ambition := fs.String("ambition", "", "creative ambition (standard or showpiece)")
 	research := fs.String("research", "online", "research instructions for the designer (online, local or off)")
 	decisions := fs.String("decisions", "", "version 1 design decisions JSON file")
 	agent := fs.String("agent", "", "designer or agent")
@@ -142,6 +143,12 @@ func composeInputs(args []string) error {
 		if err != nil {
 			return err
 		}
+		if req.Brief.Ambition != "" {
+			if *ambition != "" && *ambition != req.Brief.Ambition {
+				return fmt.Errorf("--ambition conflicts with saved request")
+			}
+			*ambition = req.Brief.Ambition
+		}
 		if req.Brief.Motion != "" {
 			if *motion != "" && *motion != req.Brief.Motion {
 				return fmt.Errorf("--motion conflicts with saved request")
@@ -183,6 +190,11 @@ func composeInputs(args []string) error {
 	}
 	add("research", "Research plan", "--research", instruction)
 	add("policy", "Design posture", "--posture", *posture+"\n"+strings.TrimSpace(designStandard))
+	ambitionMode, ambitionBody, err := ambitionInstruction(*ambition, designDecisions)
+	if err != nil {
+		return err
+	}
+	add("ambition", "Ambition", ambitionMode, ambitionBody)
 	motionMode, motionBody, err := motionInstruction(*motion, designDecisions)
 	if err != nil {
 		return err
@@ -280,9 +292,15 @@ func composeInputs(args []string) error {
 			return fmt.Errorf("this label has a production record; compose a new label or explicitly clear confirmed uses with inputs confirm and []")
 		}
 		trace["resourceUses"] = uses
+		for _, key := range []string{"model", "executionId"} {
+			if value, ok := prior[key]; ok {
+				trace[key] = value
+			}
+		}
 	}
 	trace["research"] = *research
 	trace["motion"] = motionMode
+	trace["ambition"] = ambitionMode
 	if designDecisions != nil {
 		trace["designDecisions"] = designDecisions
 	}

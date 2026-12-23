@@ -30,20 +30,22 @@ type labReview struct {
 	Created string `json:"createdAt"`
 }
 type labJob struct {
-	ID         string   `json:"id"`
-	Kind       string   `json:"kind"`
-	ResourceID string   `json:"resourceId"`
-	Revision   string   `json:"revision"`
-	Specimen   string   `json:"specimenId"`
-	Title      string   `json:"title"`
-	URL        string   `json:"url"`
-	Prompt     string   `json:"prompt"`
-	Status     string   `json:"status"`
-	Agent      string   `json:"agent"`
-	Note       string   `json:"note"`
-	Created    string   `json:"createdAt"`
-	Updated    string   `json:"updatedAt"`
-	Checks     []string `json:"checks"`
+	ID          string   `json:"id"`
+	Kind        string   `json:"kind"`
+	ResourceID  string   `json:"resourceId"`
+	Revision    string   `json:"revision"`
+	Specimen    string   `json:"specimenId"`
+	Title       string   `json:"title"`
+	URL         string   `json:"url"`
+	Prompt      string   `json:"prompt"`
+	Status      string   `json:"status"`
+	Agent       string   `json:"agent"`
+	Model       string   `json:"model,omitempty"`
+	ExecutionID string   `json:"executionId,omitempty"`
+	Note        string   `json:"note"`
+	Created     string   `json:"createdAt"`
+	Updated     string   `json:"updatedAt"`
+	Checks      []string `json:"checks"`
 }
 type labSchedule struct {
 	Enabled   bool          `json:"enabled"`
@@ -176,7 +178,7 @@ func labRequest(tx *sql.Tx, r *http.Request) (any, error) {
 			}
 		}
 	case "POST /api/v1/lab/claim", "POST /api/v1/lab/jobs/{id}/complete":
-		var in struct{ Agent, Note, URL, HTML string }
+		var in struct{ Agent, Model, ExecutionID, Note, URL, HTML string }
 		if err := decodeJSON(r, &in); err != nil {
 			return nil, err
 		}
@@ -219,6 +221,8 @@ func labRequest(tx *sql.Tx, r *http.Request) (any, error) {
 			if strings.TrimSpace(in.Note) == "" || in.URL == "" || !validLabURL(in.URL) {
 				return nil, errors.New("result URL and findings required")
 			}
+			j.Model = strings.TrimSpace(in.Model)
+			j.ExecutionID = strings.TrimSpace(in.ExecutionID)
 			j.Note = in.Note
 			j.URL = in.URL
 			j.Status = "complete"

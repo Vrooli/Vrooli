@@ -9,6 +9,12 @@ const stages = [
   ['complete', 'Complete', 'success']
 ].map(([key, label, tone]) => ({ key, label, chip: 'chip-' + tone }));
 
+// The choices offered by the Work status dialog: the delivery stages plus Archived, which
+// toggles the work's archived flag rather than a lifecycle value.
+export function statusChoices() {
+  return [...stages, { key: 'archived', label: 'Archived', chip: 'chip-muted' }];
+}
+
 export function workStatus(w) {
   if (w?.archived) return { key: 'archived', label: 'Archived', chip: 'chip-muted' };
   const saved = stages.find(s => s.key === w?.lifecycle);
@@ -74,14 +80,16 @@ export function bindLifecycle({ api, refreshData, getWork }) {
     const body = dialog.querySelector('section');
     if (source.dataset.stage) {
       dialog.querySelector('h2').textContent = 'Work status';
-      dialog.querySelector('p').textContent = 'Changing status keeps all version verdicts intact.';
-      body.innerHTML = stages.map(s => `<label><input type="radio" name="stage" value="${s.key}" ${s.key === workStatus(w).key ? 'checked' : ''}>${s.label}</label>`).join('');
+      dialog.querySelector('p').textContent = 'Changing status keeps all version verdicts intact. Archiving hides the work from the active grid but keeps its record.';
+      body.innerHTML = statusChoices().map(s => `<label><input type="radio" name="stage" value="${s.key}" ${s.key === workStatus(w).key ? 'checked' : ''}>${s.label}</label>`).join('');
       submit.textContent = 'Save status';
       submit.onclick = async () => {
         submit.disabled = true;
         try {
-          const lifecycle = body.querySelector('input:checked').getAttribute('value');
-          await api.patch('/api/v1/works/' + encodeURIComponent(w.id), { lifecycle });
+          const value = body.querySelector('input:checked').getAttribute('value');
+          // Archived is not a delivery stage: it toggles the work's archived flag instead.
+          const payload = value === 'archived' ? { archived: true } : { lifecycle: value };
+          await api.patch('/api/v1/works/' + encodeURIComponent(w.id), payload);
           dialog.close();
           await refreshData();
         } catch (error) {

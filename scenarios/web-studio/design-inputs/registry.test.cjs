@@ -101,13 +101,21 @@ test("new fields and structured option values require no renderer changes", () =
   assert.deepEqual(r.document.fields.at(-1).value.setting, { distance: "km" });
 });
 
-test("the form and the installed prompt policy use identical motion choices", () => {
+test("the form and the installed prompt policies offer identical choices", () => {
+  for (const definition of [
+    require("../cli/motion.json"),
+    require("../cli/ambition.json"),
+  ]) {
+    assert.deepEqual(
+      brief.groups.flatMap((g) => g.fields).find((f) => f.id === definition.id),
+      definition,
+    );
+  }
+});
+
+test("motion policy defaults to the agent and stays out of random draws", () => {
   const definition = require("../cli/motion.json");
   const registry = make(brief);
-  assert.deepEqual(
-    brief.groups.flatMap((g) => g.fields).find((f) => f.id === definition.id),
-    definition,
-  );
   assert.equal(registry.resolve().values.motionPolicy, "auto");
   assert.throws(
     () => registry.resolve({ sample: ["motionPolicy"] }),

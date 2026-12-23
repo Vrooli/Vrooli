@@ -9,4 +9,4 @@
 7. Review: add findings, record feedback, annotate markups/attachments in the UI, or request a decision (`web-studio decisions request ...`). Sync an answered Hub ask with `web-studio decisions sync <id>`; inspect [confirmed resource use and assessments](folio.md) with `web-studio evidence list`.
 8. Run tests: `cd api && GOWORK=off go test ./...` and `cd cli && GOWORK=off go test ./...`.
 
-Ownership reminder: Web Studio owns the work/version/decision record; Notification Hub owns notification delivery; the experience-engineering `present-ux-decisions` contract owns UX decision presentation guidance; target scenarios own production pages.
+Ownership reminder: Web Studio owns the work/version/decision record and the entry templates (including `ux-decision`); Notification Hub owns notification delivery; the `present-ux-decisions` skill (now in the Prompt Manager skill store) owns UX decision presentation guidance; target scenarios own production pages.

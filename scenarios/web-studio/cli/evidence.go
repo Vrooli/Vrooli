@@ -62,6 +62,8 @@ func readResources(path string, confirm bool) ([]resourceRef, error) {
 
 func confirmInputs(args []string) error {
 	fs := newFS("inputs confirm")
+	model := fs.String("model", "", "actual generating model identifier")
+	execution := fs.String("execution", "", "actual generation run ID")
 	file := fs.String("uses", "", "complete JSON array of actual uses")
 	if err := parseArgs(fs, args); err != nil {
 		return err
@@ -83,6 +85,11 @@ func confirmInputs(args []string) error {
 	refs, err := readResources(*file, true)
 	if err != nil {
 		return err
+	}
+	for key, value := range map[string]string{"model": *model, "executionId": *execution} {
+		if value = strings.TrimSpace(value); value != "" {
+			trace[key] = value
+		}
 	}
 	trace["productionVersion"] = 1
 	trace["resourceUses"] = refs

@@ -154,6 +154,7 @@ func (s *Studio) Seed(ctx context.Context) (map[string]any, error) {
 		opened = append(opened, map[string]any{"workId": work.ID, "title": item.Title, "version": v.Label, "sourceHash": v.SourceHash})
 		existing[item.Title] = work.ID
 	}
+	s.notifySeedSummary(ctx, len(opened))
 	return map[string]any{"opened": opened, "skipped": skipped, "projects": len(m.Projects)}, nil
 }
 

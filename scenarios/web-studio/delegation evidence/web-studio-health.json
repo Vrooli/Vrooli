@@ -1,0 +1,14 @@
+{
+  "build_identity": "sha256:af8abb2031b52a8b55c966a7723b03efac1bab01d1bc53c42fe586419ead63bd",
+  "metrics": {
+    "goroutines": 22,
+    "heap_mb": 3.59637451171875,
+    "uptime_seconds": 15647.543052317
+  },
+  "readiness": true,
+  "service": "web-studio",
+  "start_operation_id": "startop-001a940a29c252bc510341d99d3ed563",
+  "status": "healthy",
+  "timestamp": "2026-12-21T22:56:28Z",
+  "uptime_seconds": 15647.543052317
+}

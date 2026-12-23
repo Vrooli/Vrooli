@@ -41,6 +41,12 @@ func run(args []string) error {
 		return cmdSimpleGet("/health", args[1:])
 	case "overview":
 		return cmdSimpleGet("/api/v1/overview", args[1:])
+	case "reviews":
+		return cmdSimpleGet("/api/v1/reviews", args[1:])
+	case "review-payload":
+		return cmdReviewPayload(args[1:])
+	case "settings":
+		return cmdSettings(args[1:])
 	case "projects":
 		return cmdProjects(args[1:])
 	case "templates":
@@ -90,6 +96,11 @@ func printHelp() {
 Usage:
   web-studio health [--json]
   web-studio overview [--json]
+  web-studio reviews [--json]
+  web-studio review-payload <folder> [--work <id>] [--json]
+  web-studio settings reviews|notifications get|set [options]
+    reviews set: --enabled --notifications --sessions N --minutes-per-item N --max-minutes N
+    notifications set: --created --updated --decisions
   web-studio projects list | create --name <name> [--description <text>]
   web-studio templates [--json]
   web-studio init <title> [--project <name>] [--id <slug>] [--target <target>] [--scope <key>] [--template presentation|review-shell|before-after|gallery]
@@ -107,6 +118,7 @@ Usage:
   web-studio versions update <work-id> <label> <path> [--entry <file>] [--notes <text>]  # amend an unreviewed version in place
   web-studio versions upload <work-id> <archive.zip|file.html|image> [--entry <file>] [--label v2] [--notes <text>]
   web-studio versions list <work-id>
+  web-studio versions source <work-id> <label> [file]  # read a published snapshot file (defaults to its entry)
   web-studio capture <work-id> <label> | <work-id>--<label> [--json]
   web-studio metrics <work-id> [--format table|json]
   web-studio compare <work-id> [--base <label>] [--compare <label>] [--json]
@@ -116,10 +128,10 @@ Usage:
   web-studio lab dispatch --dry-run | --run
   web-studio evidence list [--version-id ID] [--kind KIND] [--resource-id ID] [--revision REV] [--context work|showcase]
   web-studio evidence rate --file FILE
-  web-studio inputs confirm <folder> <label> --uses FILE
+  web-studio inputs confirm <folder> <label> --uses FILE [--model PROVIDER/MODEL] [--execution RUN_ID]
     --plan and --uses take JSON arrays of {kind,resourceId,revision,reason}. Confirm replaces the full used list before sync.
     Rate with {versionId,kind,resourceId,revision,context,source,note} plus supported 1-5 ratings (fidelity, execution, effectiveness, reliability).
-  web-studio inputs compose <folder> <label> (--brief FILE | --request ID) [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--plan FILE] [--agent NAME] [--posture adaptive] [--from work|work--label]
+  web-studio inputs compose <folder> <label> (--brief FILE | --request ID) [--ambition standard|showpiece] [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--plan FILE] [--agent NAME] [--posture adaptive] [--from work|work--label]
     Research defaults to online. Compose writes instructions for the designer without conducting research.
     Decisions JSON accepts {"version":1,"fields":[{"id":"density","label":"Density","group":"Layout","value":"compact","origin":"user"}]}.
     Values may be any JSON. Each field may include guidance and source strings.
@@ -136,7 +148,8 @@ Usage:
   web-studio feedback export <work-id> <label>
   web-studio decisions list [--json]
   web-studio decisions request <work-id> <label> --question <text> --recommendation <text>
-                     [--rationale <text>] [--template ux-redesign|compare-before-after|choose-drafts|plan-tradeoffs|approve-action|batch-group]
+                     [--rationale <text>] [--template ux-redesign|compare-before-after|choose-drafts|plan-tradeoffs|approve-action|batch-group|section-review]
+                     [--packet <path>] [--form <hub-form.yaml>]
                      [--fidelity captured|composited|rendered|sketch] [--packet <path>] [--send | --record-only] [--dry-run]
   web-studio decisions show <id> [--json]
   web-studio decisions send <id> [--dry-run]
@@ -151,6 +164,96 @@ Usage:
 Global environment:
   WEB_STUDIO_API_URL, API_BASE_URL, API_PORT, or --api-url locate the running scenario API.
 `, appName)
+}
+
+func cmdReviewPayload(args []string) error {
+	fs := newFS("review-payload")
+	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+	work := fs.String("work", "", "Narrow to one deliverable ID")
+	asJSON := fs.Bool("json", false, "Print JSON")
+	if err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return errors.New("usage: web-studio review-payload <folder> [--work <id>] [--json]")
+	}
+	q := url.Values{"folder": []string{fs.Arg(0)}}
+	if *work != "" {
+		q.Set("work", *work)
+	}
+	var out json.RawMessage
+	if err := doReq(http.MethodGet, "/api/v1/review-payload?"+q.Encode(), nil, &out); err != nil {
+		return err
+	}
+	if *asJSON {
+		var value any
+		if err := json.Unmarshal(out, &value); err != nil {
+			return err
+		}
+		printJSON(value)
+	} else {
+		fmt.Println(string(out))
+	}
+	return nil
+}
+
+func cmdSettings(args []string) error {
+	if len(args) < 2 {
+		return errors.New("usage: web-studio settings reviews|notifications get|set [options]")
+	}
+	kind, action := args[0], args[1]
+	route := map[string]string{"reviews": "/api/v1/settings/reviews", "notifications": "/api/v1/settings/notifications"}[kind]
+	if route == "" {
+		return errors.New("settings kind must be reviews or notifications")
+	}
+	if action == "get" {
+		return cmdSimpleGet(route, args[2:])
+	}
+	if action != "set" {
+		return errors.New("settings action must be get or set")
+	}
+	fs := newFS("settings " + kind + " set")
+	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+	body := map[string]any{}
+	if kind == "reviews" {
+		enabled := fs.Bool("enabled", false, "Enable scheduled reviews")
+		notifications := fs.Bool("notifications", false, "Enable reminders")
+		sessions := fs.Int("sessions", 0, "Sessions per schedule")
+		minutes := fs.Int("minutes-per-item", 0, "Minutes per item")
+		maximum := fs.Int("max-minutes", 0, "Maximum minutes")
+		if err := parseArgs(fs, args[2:]); err != nil {
+			return err
+		}
+		present := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { present[f.Name] = true })
+		for _, name := range []string{"enabled", "notifications", "sessions", "minutes-per-item", "max-minutes"} {
+			if !present[name] {
+				return fmt.Errorf("--%s is required", name)
+			}
+		}
+		body = map[string]any{"enabled": *enabled, "notifications": *notifications, "sessions": *sessions, "minutesPerItem": *minutes, "maxMinutes": *maximum}
+	} else {
+		created := fs.Bool("created", false, "Notify on new works")
+		updated := fs.Bool("updated", false, "Notify on work updates")
+		decisions := fs.Bool("decisions", false, "Notify on decisions")
+		if err := parseArgs(fs, args[2:]); err != nil {
+			return err
+		}
+		present := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { present[f.Name] = true })
+		for _, name := range []string{"created", "updated", "decisions"} {
+			if !present[name] {
+				return fmt.Errorf("--%s is required", name)
+			}
+		}
+		body = map[string]any{"created": *created, "updated": *updated, "decisions": *decisions}
+	}
+	var out any
+	if err := doReq(http.MethodPut, route, body, &out); err != nil {
+		return err
+	}
+	printJSON(out)
+	return nil
 }
 
 var apiOverride string
@@ -729,6 +832,50 @@ func cmdVersions(args []string) error {
 		}
 		printWorkSummary(out)
 		return nil
+	case "source":
+		fs := newFS("versions source")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() < 2 || fs.NArg() > 3 {
+			return errors.New("usage: web-studio versions source <work-id> <label> [file]")
+		}
+		workID, label := fs.Arg(0), fs.Arg(1)
+		file := ""
+		if fs.NArg() == 3 {
+			file = fs.Arg(2)
+			if !filepath.IsLocal(file) || filepath.Clean(file) != file {
+				return fmt.Errorf("invalid snapshot file %q", file)
+			}
+		}
+		var work struct {
+			Versions []struct {
+				Label string `json:"label"`
+				Entry string `json:"entry"`
+			} `json:"versions"`
+		}
+		if err := doReq(http.MethodGet, "/api/v1/works/"+url.PathEscape(workID), nil, &work); err != nil {
+			return err
+		}
+		entry := ""
+		for _, version := range work.Versions {
+			if version.Label == label {
+				entry = version.Entry
+				break
+			}
+		}
+		if entry == "" {
+			return fmt.Errorf("work %s has no version %s", workID, label)
+		}
+		if fs.NArg() == 3 {
+			entry = file
+		}
+		segments := strings.Split(filepath.ToSlash(entry), "/")
+		for i := range segments {
+			segments[i] = url.PathEscape(segments[i])
+		}
+		return writeRawGet("/preview/" + url.PathEscape(versionID(workID, label)) + "/" + strings.Join(segments, "/"))
 	case "add":
 		fs := newFS("versions add")
 		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
@@ -1189,6 +1336,7 @@ func cmdDecisions(args []string) error {
 		template := fs.String("template", "ux-redesign", "Decision template")
 		fidelity := fs.String("fidelity", "captured", "captured|composited|rendered|sketch")
 		packet := fs.String("packet", "", "Packet path")
+		form := fs.String("form", "", "Notification Hub form file (YAML/JSON) for typed controls")
 		recordOnly := fs.Bool("record-only", false, "Save locally without automatic delivery")
 		send := fs.Bool("send", false, "Deliver through Notification Hub now")
 		dryRun := fs.Bool("dry-run", false, "Validate with Notification Hub without sending")
@@ -1203,7 +1351,7 @@ func cmdDecisions(args []string) error {
 		if *recordOnly && (*send || *dryRun) {
 			return errors.New("--record-only cannot be combined with --send or --dry-run")
 		}
-		body := map[string]any{"recordOnly": *recordOnly, "workId": workID, "versionLabel": label, "template": *template, "question": *question, "recommendation": *rec, "rationale": *rationale, "fidelity": *fidelity, "packet": *packet, "send": *send, "dryRun": *dryRun}
+		body := map[string]any{"recordOnly": *recordOnly, "workId": workID, "versionLabel": label, "template": *template, "question": *question, "recommendation": *rec, "rationale": *rationale, "fidelity": *fidelity, "packet": *packet, "form": *form, "send": *send, "dryRun": *dryRun}
 		var out map[string]any
 		if err := doReq(http.MethodPost, "/api/v1/decisions", body, &out); err != nil {
 			return err

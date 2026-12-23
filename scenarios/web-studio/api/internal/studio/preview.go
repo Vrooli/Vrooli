@@ -12,8 +12,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
+	"time"
 )
 
 func (s *Studio) imageDimensions(path string) string {
@@ -135,17 +135,18 @@ func contentTypeFor(path string) string {
 }
 
 func writeFileResponse(w http.ResponseWriter, r *http.Request, path string) {
-	data, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
+	defer file.Close()
 	w.Header().Set("Content-Type", contentTypeFor(path))
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-	_, _ = w.Write(data)
+	// Review players seek by byte range. Stream from the snapshot without buffering the full movie.
+	http.ServeContent(w, r, filepath.Base(path), time.Time{}, file)
 }
 
 func (s *Studio) thumbnailPath(ctx context.Context, versionID string) string {

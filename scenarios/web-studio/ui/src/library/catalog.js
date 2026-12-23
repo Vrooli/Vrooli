@@ -506,7 +506,7 @@ function studyReports(r) {
           "<p>" +
           esc(job.note) +
           "</p><small>" +
-          esc(job.agent + " · " + job.revision) +
+          esc([job.agent, job.model, job.executionId, job.revision].filter(Boolean).join(" · ")) +
           "</small></div>",
       )
       .join("") +
@@ -638,6 +638,15 @@ function quality() {
  <details class=panel><summary>How much evidence is enough?</summary><p>Inspect the task and the reviewer before reusing a result. We show how many distinct works support each dimension, separately for people and AI. Each work contributes its latest rating on that dimension. Missing ratings have no weight.</p><p>The Library filter for repeated task success requires effectiveness ratings of 4 or 5 on at least two works, with no lower current result from that source on that revision. This is a discovery aid. Check other sources for disagreement.</p></details>
  <h2>Confirmed uses</h2>
  ${uses.map((u) => "<details class=panel><summary>" + esc(u.kind + " · " + u.resourceId) + "</summary>" + work(u.workId, u.versionId.slice(u.workId.length + 2)) + "<p>" + esc(u.revision) + "</p><div class=col>" + assessment(u) + "</div></details>").join("") || "<p>Confirm the exact resource revision on a work version to evaluate it here.</p>"}
+ <h2>Who generated the designs?</h2>
+ <p>Reported credits for matching work snapshots. Compare task and review context before drawing conclusions about a model.</p>
+ ${(q.generators || []).map((g) => {
+   const reviewed = g.outcomes.filter((o) => o.verdict);
+   const count = new Set(g.outcomes.map((o) => o.workId)).size;
+   return `<details class=panel><summary>${esc(g.agent || "Unreported agent")} · ${esc(g.model || "Unreported model")} · ${reviewed.length}/${g.outcomes.length} reviewed</summary>
+   <p>${count} distinct work${count === 1 ? "" : "s"} · ${["Approve", "Promising", "Needs work"].map((v) => reviewed.filter((o) => o.verdict === v).length + " " + v).join(" · ")}</p>
+   ${g.outcomes.map((o) => "<div class=row>" + work(o.workId, o.label) + "<small>" + esc([o.verdict || "Awaiting verdict", o.executionId].filter(Boolean).join(" · ")) + "</small></div>").join("")}</details>`;
+ }).join("") || "<p>No active generation records matched a snapshot.</p>"}
  <h2>Skill history</h2><small>Includes finding owners. Links can overlap across skills.</small>
  ${(q.skills || []).map((s) => "<details class=panel><summary>" + esc(s.name) + " · " + Number(s.reviews || 0) + " linked verdicts</summary><p>" + esc(s.note || "") + "</p><p>" + esc(s.signal || "") + "</p><small>" + Number(s.findingsOpen || 0) + " open · " + Number(s.findingsResolved || 0) + " resolved</small></details>").join("")}
  <h2>Repeated findings</h2>
@@ -701,7 +710,7 @@ function jobCard(x, i) {
     '"><summary>' +
     esc(x.status + " · " + x.title + " · " + x.id.slice(0, 6)) +
     "</summary><div class=col><small>" +
-    esc([x.agent, x.id, x.specimenId, x.revision].filter(Boolean).join(" · ")) +
+    esc([x.agent, x.model, x.executionId, x.id, x.specimenId, x.revision].filter(Boolean).join(" · ")) +
     "</small><p>" +
     esc((x.checks || []).join(" · ")) +
     "</p><pre>" +
@@ -742,7 +751,7 @@ function claimed(job) {
 }
 function finishJob(i) {
   modal(
-    "<h2>Complete job</h2><label>Assigned agent<input id=agent></label><label>Result URL<input id=url></label><label>Findings<textarea id=result></textarea></label>" +
+    "<h2>Complete job</h2><label>Assigned agent<input id=agent></label><label>Generating model (if known)<input id=model></label><label>Execution ID (if known)<input id=execution></label><label>Result URL<input id=url></label><label>Findings<textarea id=result></textarea></label>" +
       btn("Save result", "completeJob(" + i + ")", "primary"),
   );
 }
@@ -751,6 +760,8 @@ function completeJob(i) {
     "lab/jobs/" + encodeURIComponent(lab.jobs[i].id) + "/complete",
     {
       agent: $("#agent").value,
+      model: $("#model").value,
+      executionId: $("#execution").value,
       url: $("#url").value,
       note: $("#result").value,
     },

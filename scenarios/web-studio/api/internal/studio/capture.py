@@ -12,6 +12,7 @@ import re
 import shutil
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 PLACEHOLDER_RE = re.compile(
@@ -19,6 +20,171 @@ PLACEHOLDER_RE = re.compile(
     re.I,
 )
 VIEWPORTS = [(1440, 960, "desktop"), (390, 844, "mobile"), (320, 700, "narrow")]
+
+
+MAX_LINKED_PAGES = 12
+RHYTHM_MIN_SECTIONS = 4
+RHYTHM_MAX_SHARE = 0.6
+
+# How each section opens: small line above the headline, two-tone headline, paragraph below, size and position.
+RHYTHM_JS = """() => {
+  const seen = [];
+  for (const h of document.querySelectorAll('h2')) {
+    const r = h.getBoundingClientRect(), cs = getComputedStyle(h);
+    if (r.width <= 0 || r.height <= 0 || cs.visibility === 'hidden') continue;
+    const size = parseFloat(cs.fontSize), before = h.previousElementSibling, after = h.nextElementSibling;
+    const line = before && !/^H[1-6]$/.test(before.tagName) ? (before.innerText || '').trim() : '';
+    const kicker = Boolean(line) && line.length <= 48 && parseFloat(getComputedStyle(before).fontSize) < size / 2;
+    const twoTone = Array.from(h.querySelectorAll('*')).some(n => {
+      if (!(n.innerText || '').trim()) return false;
+      const c = getComputedStyle(n);
+      return c.color !== cs.color || c.fontStyle !== cs.fontStyle || c.fontFamily !== cs.fontFamily;
+    });
+    const intro = Boolean(after) && (after.tagName === 'P' || (after.firstElementChild || {}).tagName === 'P');
+    seen.push({ kicker, twoTone, intro, size: Math.round(size / 10), left: Math.round(r.left / 60) });
+  }
+  return seen;
+}"""
+
+# Paragraph words between each headline and the next. Lists, tables, controls and product interfaces are not counted.
+READING_MAX_WORDS = 15
+READING_JS = """() => {
+  const shown = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const heads = Array.from(document.querySelectorAll('h1,h2')).filter(shown);
+  const paragraphs = Array.from(document.querySelectorAll('p')).filter(shown);
+  return heads.map((h, i) => {
+    const next = heads[i + 1];
+    const own = paragraphs.filter(p => (h.compareDocumentPosition(p) & 4) && (!next || (next.compareDocumentPosition(p) & 2)));
+    return { heading: (h.getAttribute('aria-label') || h.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 40), words: own.reduce((n, p) => n + (p.innerText || '').split(/\\s+/).filter(Boolean).length, 0) };
+  });
+}"""
+
+# The part of the page contract that a linked page can break on its own.
+PAGE_JS = """() => {
+  const shown = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const small = Array.from(document.querySelectorAll('a,button,input,select,textarea,[role=button]')).filter(el => {
+    const r = el.getBoundingClientRect(); return shown(el) && (r.width < 44 || r.height < 44);
+  }).length;
+  return {
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    small,
+    h1: document.querySelectorAll('h1').length,
+    alt: Array.from(document.images).filter(i => !i.hasAttribute('alt')).length,
+    broken: Array.from(document.images).filter(i => i.complete && i.naturalWidth === 0).length,
+    cls: (window.__wsMetrics || {}).cls || 0,
+    text: (document.body && document.body.innerText) || '',
+  };
+}"""
+
+
+def rhythm_check(sections):
+    """Report whether most sections open the same way. None when there are too few to judge."""
+    if len(sections) < RHYTHM_MIN_SECTIONS:
+        return None
+    total = len(sections)
+    shapes = Counter(tuple(s[k] for k in ("kicker", "twoTone", "intro", "size", "left")) for s in sections)
+    shared = shapes.most_common(1)[0][1]
+    kickers = sum(s["kicker"] for s in sections)
+    tones = sum(s["twoTone"] for s in sections)
+    # Good sites repeat one habit. Repeating both on most sections is the template look, so only that warns.
+    found = []
+    if shared / total > RHYTHM_MAX_SHARE:
+        found.append(f"{shared} of {total} sections open the same way")
+    many_kickers = kickers >= 3 and kickers / total >= 0.5
+    many_tones = tones >= 3 and tones / total >= 0.5
+    if many_kickers:
+        found.append(f"{kickers} small lines above headlines")
+    if many_tones:
+        found.append(f"{tones} two-tone headlines")
+    return {"label": "Section variety", "status": "warn" if many_kickers and many_tones else "info" if found else "pass", "note": " · ".join(found) or f"{len(shapes)} openings across {total} sections"}
+
+
+def reading_check(sections):
+    """Warn when a page explains itself: a long opening, or half its headlines trailed by long copy."""
+    if not sections:
+        return None
+    long = [s for s in sections if s["words"] > READING_MAX_WORDS]
+    total = sum(s["words"] for s in sections)
+    opening = sections[0]["words"] > READING_MAX_WORDS
+    wordy = opening or (len(sections) >= RHYTHM_MIN_SECTIONS and len(long) / len(sections) >= 0.5)
+    note = f"{total} paragraph words across {len(sections)} headlines"
+    if long:
+        worst = max(long, key=lambda s: s["words"])
+        note += f" · {len(long)} over {READING_MAX_WORDS}, most under \"{worst['heading']}\" ({worst['words']})"
+    return {"label": "Reading load", "status": "warn" if wordy else "info" if long else "pass", "note": note}
+
+
+def linked_pages(page, url):
+    """Pages of the same set that the entry page links to: same folder or below, one step away."""
+    base = url.split("#")[0].split("?")[0].rsplit("/", 1)[0] + "/"
+    hrefs = page.evaluate("Array.from(document.querySelectorAll('a[href]')).map(a => a.href)")
+    entry = url.split("#")[0]
+    pages = []
+    for href in hrefs:
+        clean = href.split("#")[0]
+        if clean.startswith(base) and clean.split("?")[0].endswith(".html") and clean != entry and clean not in pages:
+            pages.append(clean)
+    return pages
+
+
+def linked_page_issues(browser, url):
+    """Check one linked page at every width and return the plain list of what is wrong."""
+    issues, sections = [], []
+    for width, height, key in VIEWPORTS:
+        ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1)
+        page = ctx.new_page()
+        errors = []
+        page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+        page.add_init_script("""window.__wsMetrics = { cls: 0 };
+          new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__wsMetrics.cls += e.value; }).observe({type:'layout-shift', buffered:true});""")
+        try:
+            response = page.goto(url, wait_until="load", timeout=20000)
+            if response is not None and response.status >= 400:
+                return [f"does not open ({response.status})"], []
+            page.wait_for_timeout(500)
+            found = page.evaluate(PAGE_JS)
+            if key == "desktop":
+                sections = page.evaluate(RHYTHM_JS)
+                load = reading_check(page.evaluate(READING_JS))
+                if load and load["status"] == "warn":
+                    issues.append("wordy: " + load["note"])
+        except Exception as e:
+            return [f"does not open ({str(e).splitlines()[0][:80]})"], []
+        finally:
+            ctx.close()
+        if errors:
+            issues.append(f"{len(errors)} console errors at {width}")
+        if found["overflow"]:
+            issues.append(f"overflows at {width}")
+        if found["cls"] > 0.1:
+            issues.append(f"layout shift {found['cls']:.2f} at {width}")
+        if key == "mobile" and found["small"]:
+            issues.append(f"{found['small']} small tap targets")
+        if key == "desktop":
+            if found["h1"] != 1:
+                issues.append(f"{found['h1']} h1")
+            if found["alt"]:
+                issues.append(f"{found['alt']} images without alt")
+            if found["broken"]:
+                issues.append(f"{found['broken']} broken images")
+            words = sorted({m.group(0).lower() for m in PLACEHOLDER_RE.finditer(found["text"])})
+            if words:
+                issues.append("placeholder copy: " + ", ".join(words[:3]))
+    rhythm = rhythm_check(sections)
+    if rhythm and rhythm["status"] == "warn":
+        issues.append(rhythm["note"])
+    return issues, sections
+
+
+def linked_checks(pages, skipped):
+    if not pages:
+        return []
+    bad = [p for p in pages if p["issues"]]
+    note = f"{len(pages)} linked pages checked" + (f", {skipped} not checked" if skipped else "")
+    if bad:
+        note += " · " + " · ".join(f"{p['page']}: {', '.join(p['issues'][:3])}" for p in bad[:4])
+    return [{"label": "Linked pages", "status": "warn" if bad or skipped else "pass", "note": note}]
 
 
 def find_chrome():
@@ -58,6 +224,8 @@ def html_capture(url, out):
     results = {}
     screenshots = {}
     html_extra = {}
+    linked = []
+    skipped = 0
 
     with sync_playwright() as p:
         launch_kwargs = {"headless": True, "args": args}
@@ -196,7 +364,11 @@ def html_capture(url, out):
                         headings: document.querySelectorAll('h1,h2,h3,h4,h5,h6').length,
                       };
                     }""")
+                    sections = page.evaluate(RHYTHM_JS)
+                    reading = page.evaluate(READING_JS)
+                    targets = linked_pages(page, url)
                     html_extra = {
+                        "sections": len(sections),
                         "words": words,
                         "placeholderHits": matches,
                         "canvases": canvases,
@@ -211,6 +383,10 @@ def html_capture(url, out):
                     page.screenshot(path=str(png_path), full_page=False)
                     screenshots[key] = png_path.name
                 ctx.close()
+            skipped = max(0, len(targets) - MAX_LINKED_PAGES)
+            for target in targets[:MAX_LINKED_PAGES]:
+                issues, _ = linked_page_issues(browser, target)
+                linked.append({"page": target.rsplit("/", 1)[-1], "issues": issues})
         finally:
             browser.close()
 
@@ -272,6 +448,13 @@ def html_capture(url, out):
         {"label": "Control names", "status": "pass" if unnamed == 0 else "warn", "note": "all visible controls named" if unnamed == 0 else f"{unnamed} unnamed"},
         {"label": "Heading structure", "status": "pass" if h1_count == 1 and heading_count > 1 else "info", "note": f"{h1_count} h1 · {heading_count} headings"},
     ]
+    rhythm = rhythm_check(sections)
+    if rhythm:
+        checks.append(rhythm)
+    load = reading_check(reading)
+    if load:
+        checks.append(load)
+    checks.extend(linked_checks(linked, skipped))
     lh = shutil.which("lighthouse")
     lighthouse = {"available": bool(lh), "reason": "" if lh else "Lighthouse CLI is not installed on this host; measured Web Vitals are recorded instead."}
     payload = {
@@ -288,6 +471,7 @@ def html_capture(url, out):
         },
         "checks": checks,
         "content": html_extra,
+        "linkedPages": linked,
         "motion": {
             "canvases": html_extra.get("canvases", 0),
             "videos": html_extra.get("videos", 0),

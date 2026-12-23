@@ -153,7 +153,7 @@ func (s *Studio) sendToHub(ctx context.Context, in DecisionInput, w Work, v Vers
 			}
 		}
 	}
-	rec := Decision{ID: decisionID, WorkID: w.ID, VersionLabel: v.Label, Template: in.Template, Fidelity: in.Fidelity, Question: in.Question, Recommendation: in.Recommendation, Rationale: in.Rationale, Packet: in.Packet, ApproveEffect: in.ApproveEffect, Options: in.Options}
+	rec := Decision{ID: decisionID, WorkID: w.ID, VersionLabel: v.Label, Template: in.Template, Fidelity: in.Fidelity, Question: in.Question, Recommendation: in.Recommendation, Rationale: in.Rationale, Packet: in.Packet, ApproveEffect: in.ApproveEffect, Form: in.Form, Options: in.Options}
 	if rec.Template == "" {
 		rec.Template = "ux-redesign"
 	}
@@ -199,6 +199,7 @@ func (s *Studio) sendToHub(ctx context.Context, in DecisionInput, w Work, v Vers
 		"--question", in.Question,
 		"--explainer", pagePath,
 		"--recommend-reason", in.Recommendation,
+		"--context-url", versionLink(w.ID, v.Label),
 		"--from", "Web Studio",
 		"--urgency", "normal",
 		"--json",
@@ -208,6 +209,14 @@ func (s *Studio) sendToHub(ctx context.Context, in DecisionInput, w Work, v Vers
 	}
 	for _, o := range in.Options {
 		args = append(args, "--option", o.Key+"="+o.Label)
+	}
+	// A decision form adds the Hub's typed controls (e.g. section_review) so the operator can
+	// answer verdicts and notes on the notification itself, as in the work-details Feedback tab.
+	if formPath := strings.TrimSpace(in.Form); formPath != "" {
+		if _, statErr := os.Stat(formPath); statErr != nil {
+			return "", fmt.Errorf("decision form not found: %s", formPath)
+		}
+		args = append(args, "--form", formPath)
 	}
 	packetPath := in.Packet
 	if packetPath != "" {
@@ -292,7 +301,7 @@ func (s *Studio) SendStoredDecision(ctx context.Context, id string, dryRun bool)
 		WorkID: d.WorkID, VersionLabel: d.VersionLabel, CompareLabel: d.CompareLabel,
 		Template: d.Template, Question: d.Question, Recommendation: d.Recommendation,
 		Rationale: d.Rationale, Packet: d.Packet, Fidelity: d.Fidelity,
-		ApproveEffect: d.ApproveEffect, Options: d.Options, Send: true, DryRun: dryRun,
+		ApproveEffect: d.ApproveEffect, Form: d.Form, Options: d.Options, Send: true, DryRun: dryRun,
 	}
 	askID, err := s.sendToHub(ctx, in, w, v, d.ID)
 	if err != nil {

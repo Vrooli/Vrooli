@@ -8,13 +8,13 @@ The UI build generates `dist/library/catalog.json` and the browser's records fro
 
 ```sh
 web-studio inputs compose "$folder" "$label" --request "$request"
-web-studio inputs confirm "$folder" "$label" --uses uses.json
+web-studio inputs confirm "$folder" "$label" --uses uses.json --model "$model" --execution "$run_id"
 web-studio works sync "$folder" --dry-run --json
 web-studio works sync "$folder" --json
 web-studio evidence list --version-id "$work--$label"
 ```
 
-Compose records the planned resources in a saved request. An additional `--plan FILE` uses the same array format as `--uses`. Each use has `kind` (catalog type), `resourceId`, `revision` and `reason`. Confirm only what contributed to the final result. For a visual reference, record the style and the specific specimen separately if both mattered. A specimen uses kind `Specimens`, its `folio:ID:INDEX` identifier and the SVG digest. Record other inputs such as tools, skill combinations and experimental methods with stable names and fixed revisions. Confirm replaces the full list. An empty list withdraws attribution. Composing a new label preserves the old trace.
+Supply the actual generating model (provider and exact model ID) and execution ID when known. Omit unavailable flags. Never infer a model from the agent name. Use `web-studio quality --json` → `generators` to compare analogous reviewed versions before the next design. Inspect the linked feedback and vary one choice at a time. Compose records the planned resources in a saved request. An additional `--plan FILE` uses the same array format as `--uses`. Each use has `kind` (catalog type), `resourceId`, `revision` and `reason`. Confirm only what contributed to the final result. For a visual reference, record the style and the specific specimen separately if both mattered. A specimen uses kind `Specimens`, its `folio:ID:INDEX` identifier and the SVG digest. Record other inputs such as tools, skill combinations and experimental methods with stable names and fixed revisions. Confirm replaces the full list. An empty list withdraws attribution. Composing a new label preserves the old trace.
 
 ## Evidence
 

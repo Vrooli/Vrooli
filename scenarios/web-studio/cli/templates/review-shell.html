@@ -7,60 +7,80 @@
 <!--
   Web Studio review-shell template.
 
-  Studio supplies the title, version picker and navigation. Omit branding, round
-  labels and duplicate page links. Keep the toolbar on one scrollable line.
-  Keep the proposal in stage. Put review-only switches in topbar and commentary in sidebar.
-  Standalone readers get all three in this file. Studio sets data-ws-docked on the live
-  document and data-ws-mirror inside its review panels. Keep the docked layout rules
-  when replacing this example. Use --ws-* variables for theme-aware review controls.
-  Keep product navigation, product settings and their event handlers in stage.
+  Studio supplies the title, version picker and navigation. Omit branding, round labels and
+  duplicate page links. Keep the toolbar on one scrollable line. Keep the proposal in stage;
+  put review-only switches in topbar and commentary in sidebar. Standalone readers get all three.
+  Studio sets data-ws-docked on the live document and data-ws-mirror inside its review panels;
+  keep the docked rules when replacing this example. Keep product navigation and its handlers in stage.
 -->
 <style>
-  :root {
-    --ws-bg: #0e1320;
-    --ws-surface: #151c2c;
-    --ws-surface-muted: #101728;
-    --ws-line: #26314a;
-    --ws-ink: #e8edf7;
-    --ws-muted: #93a1bb;
-    --ws-accent: #7c9bff;
-    --ws-accent-soft: #233056;
-    --ws-font: Inter, system-ui, -apple-system, sans-serif;
-    --ws-radius: 8px;
-  }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body { margin: 0; background: var(--ws-bg); color: var(--ws-ink); font: 14px/1.5 var(--ws-font); }
-  .shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; height: 100vh; }
-  .topbar { display: flex; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; min-width: 0; align-items: center; gap: 14px; padding: 10px 16px; background: var(--ws-surface); border-bottom: 1px solid var(--ws-line); }
-  .vswitch { display: flex; flex: none; gap: 6px; background: var(--ws-surface-muted); border: 1px solid var(--ws-line); border-radius: var(--ws-radius); padding: 3px; }
-  .vswitch button { border: 0; background: transparent; color: var(--ws-muted); font: 600 12px/1 ui-monospace, Menlo, monospace; padding: 7px 11px; border-radius: 6px; cursor: pointer; }
-  .vswitch button[aria-pressed="true"] { background: var(--ws-accent); color: var(--ws-bg); }
-  .body { display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
-  .sidebar { background: var(--ws-surface); border-right: 1px solid var(--ws-line); padding: 16px; overflow: auto; }
-  .sidebar h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ws-muted); margin: 0 0 10px; }
-  .chg { padding: 10px 0; border-top: 1px solid var(--ws-line); }
-  .chg:first-of-type { border-top: 0; }
-  .chg b { display: block; font-size: 13px; }
-  .chg small { color: var(--ws-muted); }
-  .stage { min-width: 0; min-height: 0; background: var(--ws-surface-muted); }
-  .stage iframe { width: 100%; height: 100%; border: 0; background: #fff; }
-  .stage { overflow: auto; }
-  .stage article { padding: clamp(18px, 7vw, 76px); height: 100%; }
-  .stage h1 { font-size: clamp(26px, 5vw, 56px); line-height: 1.04; letter-spacing: -.045em; margin: 12px 0 30px; }
-  .stage small { color: var(--ws-muted); }
-  .task { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--ws-line); }
-  .task time { margin-left: auto; color: var(--ws-muted); }
-  .task input { accent-color: var(--ws-accent); width: 18px; height: 18px; }
-  .task:has(:checked) { text-decoration: line-through; color: var(--ws-muted); }
-  .priority { background: var(--ws-accent-soft); padding: 18px; border: none; border-radius: var(--ws-radius); }
-  @media (max-width: 640px) {
-    .body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
-    .sidebar { grid-row: 2; max-height: 30vh; border-top: 1px solid var(--ws-line); }
-  }
-  html[data-ws-docked] .body { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-  html[data-ws-docked] .shell { grid-template-rows: minmax(0, 1fr); }
-  html[data-ws-docked] .topbar, html[data-ws-docked] .sidebar { display: none; }
+/* studio-base v1 — shared by all Web Studio entry templates. Keep byte-identical across templates (cli/init_test.go checks it). */
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --surface-2:#f1f3f7; --ink:#0f172a; --ink-2:#475569; --muted:#64748b;
+  --line:#e2e8f0; --line-2:#cbd5e1; --accent:#2563eb; --accent-ink:#ffffff; --accent-soft:#dbeafe;
+  --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --radius:8px; --radius-sm:6px;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b1020; --surface:#111827; --surface-2:#0f172a; --ink:#e5e7eb; --ink-2:#cbd5e1; --muted:#94a3b8;
+  --line:#1f2937; --line-2:#334155; --accent:#3b82f6; --accent-ink:#0b1020; --accent-soft:#1e3a8a;
+  --ok:#4ade80; --warn:#fbbf24; --danger:#f87171;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
+}}
+html{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;font-weight:700;margin:.4em 0 .2em}
+h2{font-size:20px;line-height:1.25;font-weight:650;margin:0 0 6px}
+p{margin:0;color:var(--ink-2);max-width:66ch}
+small{font-size:13px;color:var(--muted)}
+.kicker{font:600 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+a{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:600 14px var(--font);cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed=true],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-2);border-radius:999px;font:600 12px var(--mono);color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* /studio-base */
+/* The shell is a worked example of the studio's dark chrome, regardless of the OS scheme. */
+html{color-scheme:dark}
+:root,:root{--bg:#0b1020;--surface:#111827;--surface-2:#0f172a;--ink:#e5e7eb;--ink-2:#cbd5e1;--muted:#94a3b8;--line:#1f2937;--line-2:#334155;--accent:#3b82f6;--accent-ink:#0b1020;--accent-soft:#1e3a8a;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35)}
+html,body{height:100%}
+body{font-size:14px}
+.shell{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;height:100vh}
+.topbar{display:flex;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;min-width:0;align-items:center;gap:14px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.vswitch{display:flex;flex:none;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:3px}
+.vswitch button{border:0;background:transparent;color:var(--muted);font:600 12px/1 var(--mono);padding:7px 11px;border-radius:var(--radius-sm);cursor:pointer}
+.vswitch button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.body{display:grid;grid-template-columns:260px 1fr;min-height:0}
+.sidebar{background:var(--surface);border-right:1px solid var(--line);padding:16px;overflow:auto}
+.sidebar .kicker{display:block;margin-bottom:10px}
+.chg{padding:10px 0;border-top:1px solid var(--line)}
+.chg:first-of-type{border-top:0}
+.chg b{display:block;font-size:13px}
+.chg small{display:block;color:var(--muted);margin-top:2px}
+.stage{min-width:0;min-height:0;background:var(--surface-2);overflow:auto}
+.stage iframe{width:100%;height:100%;border:0;background:#fff}
+.stage article{padding:clamp(18px,7vw,72px);height:100%}
+.stage article small{color:var(--muted)}
+.stage h1{margin:10px 0 28px}
+.task{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}
+.task time{margin-left:auto;color:var(--muted)}
+.task input{accent-color:var(--accent);width:18px;height:18px}
+.task:has(:checked){text-decoration:line-through;color:var(--muted)}
+.priority{background:var(--accent-soft);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+@media (max-width:640px){
+  .body{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .sidebar{grid-row:2;max-height:30vh;border-top:1px solid var(--line);border-right:0}
+}
+html[data-ws-docked] .body{grid-template-columns:1fr;grid-template-rows:1fr}
+html[data-ws-docked] .shell{grid-template-rows:minmax(0,1fr)}
+html[data-ws-docked] .topbar,html[data-ws-docked] .sidebar{display:none}
 </style>
 </head>
 <body>
@@ -73,9 +93,9 @@
     </header>
     <div class="body">
       <aside class="sidebar" data-ws-region="sidebar">
-        <h2>Preview guide</h2>
-        <div class="chg" data-view="v1" hidden><b>One chronological list</b><p>All three tasks carry equal weight. How quickly can you find the next deadline?</p></div>
-        <div class="chg" data-view="v2"><b>Next deadline first</b><p>The first task gets its own space. The rest of the day stays visible below it.</p></div>
+        <span class="kicker">Preview guide</span>
+        <div class="chg" data-view="v1" hidden><b>One chronological list</b><small>All three tasks carry equal weight. How quickly can you find the next deadline?</small></div>
+        <div class="chg" data-view="v2"><b>Next deadline first</b><small>The first task gets its own space. The rest of the day stays visible below it.</small></div>
         <small aria-live="polite">0 of 3 complete</small>
       </aside>
       <main class="stage" data-ws-region="stage">
@@ -98,7 +118,7 @@
   <script>
     function progress() {
       const tasks = document.querySelectorAll('.stage article:not([hidden]) input');
-      document.querySelector('.sidebar small').textContent = tasks.length
+      document.querySelector('.sidebar small[aria-live]').textContent = tasks.length
         ? Array.from(tasks).filter(task => task.checked).length + ' of ' + tasks.length + ' complete' : '';
     }
     document.querySelector('.stage').addEventListener('change', progress);

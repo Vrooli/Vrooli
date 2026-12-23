@@ -5,54 +5,79 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>__WORK_TITLE__</title>
-<!-- One article per state. Replace the contents of .sample with a live component,
-     local image or iframe. Theme and spacing controls set CSS variables on the board.
-     The print-file example runs entirely in memory. No uploads or messages are sent. -->
+<!-- One article per state. Replace .sample with a live component, local image or iframe.
+     Dark and Compact set the board's own variables. Runs entirely in memory; sends nothing. -->
 <style>
-* { box-sizing: border-box }
-body { margin: 0; background: #f8f8fc; color: #242536; font: 16px/1.5 system-ui,sans-serif }
-main { width: min(1100px,92%); margin: clamp(22px,5vw,62px) auto }
-header, nav, .file, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
-header { justify-content: space-between; border-bottom: 1px solid #d5d4e4; padding-bottom: 18px }
-header b { font: 600 13px monospace; text-transform: uppercase; letter-spacing: .07em; color: #5b429f }
-header b::before { content: "◫"; font-size: 25px; margin-right: 8px; vertical-align: middle }
-button { cursor: pointer; min-height: 44px; padding: 0 14px; border: 1px solid #c5c4d8; background: white; border-radius: 9px; color: inherit; font: 600 14px system-ui }
-button[aria-pressed=true], .actions button { background: #5c3ac3; color: white; border-color: transparent }
-button:hover { box-shadow: inset 0 0 0 2px #9687d9 }
-button:focus-visible { outline: 3px solid #a77df9; outline-offset: 3px }
-h1 { font-size: clamp(32px,5vw,54px); line-height: 1.1; margin: 34px 0 10px; letter-spacing: -.05em; overflow-wrap: anywhere }
-p { max-width: 62ch; color: #575a70; margin: 0 }
-.board { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit,minmax(min(100%,410px),1fr)); margin: 32px 0;
-  --tray: #edecf6; --paper: white; --ink: #222438; --dim: #595c70; --line: #dddce7; --warn: #b83523; --ok: #14765c; --pad: clamp(14px,2vw,24px) }
-.dark { --tray: #19192c; --paper: #292943; --ink: #fff; --dim: #cbcbe2; --line: #464765; --warn: #ffa497; --ok: #7fe3c8 }
-.compact { --pad: 10px }
-article { min-width: 0 }
-h2 { font-size: 16px; margin: 0 0 10px; font-weight: 650 }
-h2 span { color: #6856ac; font: 12px monospace; margin-right: 8px }
-.sample { display: grid; place-items: center; min-height: 245px; padding: clamp(12px,2vw,30px); background: var(--tray); color: var(--ink); border-radius: 16px }
-.sample img, .sample iframe { max-width: 100%; border: 0 }
-.panel { width: 100%; background: var(--paper); border: 1px solid var(--line); padding: var(--pad); border-radius: 12px; box-shadow: 0 3px 8px #16112808 }
-.file::before { content: "PDF"; color: #5433a8; background: #ede7ff; border-radius: 6px; padding: 10px 7px; font: 700 12px monospace }
-.panel small { display: block; color: var(--dim); font-size: 13px }
-.actions { margin-top: var(--pad); justify-content: space-between; border-top: 1px solid var(--line); padding-top: var(--pad); font-size: 14px }
-.error { color: var(--warn) }
-.ready { color: var(--ok) }
-progress { display: block; accent-color: #805fea; width: 100%; height: 10px }
-@media(prefers-reduced-motion:no-preference) { .panel { transition: padding .18s,background .18s } }
+/* studio-base v1 — shared by all Web Studio entry templates. Keep byte-identical across templates (cli/init_test.go checks it). */
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --surface-2:#f1f3f7; --ink:#0f172a; --ink-2:#475569; --muted:#64748b;
+  --line:#e2e8f0; --line-2:#cbd5e1; --accent:#2563eb; --accent-ink:#ffffff; --accent-soft:#dbeafe;
+  --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --radius:8px; --radius-sm:6px;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b1020; --surface:#111827; --surface-2:#0f172a; --ink:#e5e7eb; --ink-2:#cbd5e1; --muted:#94a3b8;
+  --line:#1f2937; --line-2:#334155; --accent:#3b82f6; --accent-ink:#0b1020; --accent-soft:#1e3a8a;
+  --ok:#4ade80; --warn:#fbbf24; --danger:#f87171;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
+}}
+html{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;font-weight:700;margin:.4em 0 .2em}
+h2{font-size:20px;line-height:1.25;font-weight:650;margin:0 0 6px}
+p{margin:0;color:var(--ink-2);max-width:66ch}
+small{font-size:13px;color:var(--muted)}
+.kicker{font:600 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+a{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:600 14px var(--font);cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed=true],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-2);border-radius:999px;font:600 12px var(--mono);color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* /studio-base */
+main{width:min(1100px,92%);margin:clamp(22px,5vw,56px) auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:16px}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+.board{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));margin:32px 0;
+  --tray:var(--surface-2); --paper:var(--surface); --ink:var(--ink); --dim:var(--muted); --line:var(--line); --warn:var(--danger); --ok:var(--ok); --pad:clamp(14px,2vw,22px)}
+.board.dark{--tray:#0b1020; --paper:#111827; --ink:#e5e7eb; --dim:#94a3b8; --line:#1f2937; --warn:#f87171; --ok:#4ade80}
+.board.compact{--pad:10px}
+article{min-width:0}
+article h2{display:flex;align-items:baseline;gap:8px}
+article h2 span{font:600 12px var(--mono);color:var(--muted)}
+.sample{display:grid;place-items:center;min-height:230px;padding:clamp(12px,2vw,28px);background:var(--tray);border:1px solid var(--line);border-radius:var(--radius)}
+.sample img,.sample iframe{max-width:100%;border:0}
+.panel{width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:var(--pad);box-shadow:var(--shadow)}
+.file{display:flex;align-items:center;gap:10px}
+.file::before{content:"PDF";color:var(--accent);background:var(--accent-soft);border-radius:var(--radius-sm);padding:9px 7px;font:700 12px var(--mono)}
+.file b{display:block;font-weight:650}
+.file small{display:block;color:var(--dim)}
+.actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:var(--pad);border-top:1px solid var(--line);padding-top:var(--pad);font-size:14px}
+.actions button{min-height:40px;padding:0 14px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font:600 13px var(--font);cursor:pointer}
+.actions button:hover{border-color:var(--accent)}
+.error{color:var(--warn)}
+.ready{color:var(--ok)}
+progress{display:block;accent-color:var(--accent);width:100%;height:8px}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <b>Component states</b>
+  <span class="kicker">Component states</span>
   <nav aria-label="Display settings">
-    <button aria-pressed="false" data-toggle="dark">Dark</button>
-    <button aria-pressed="false" data-toggle="compact">Compact</button>
-    <button id="reset">Reset</button>
+    <button class="btn" aria-pressed="false" data-toggle="dark">Dark</button>
+    <button class="btn" aria-pressed="false" data-toggle="compact">Compact</button>
+    <button class="btn" id="reset">Reset</button>
   </nav>
 </header>
 <h1>__WORK_TITLE__</h1>
-<p>Try the print file check in each state. Can a designer identify the missing font and get back to a printable file?</p>
+<p>Try the print file check in each state. Can a designer find the missing font and get back to a printable file?</p>
 <div class="board">
   <article>
     <h2><span>01</span>File selected</h2>

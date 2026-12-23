@@ -17,13 +17,18 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('requestfailed', lambda request: errors.append(request.url))
     page.set_default_timeout(3000)
-    for template in ['presentation', 'before-after', 'gallery']:
+    for template in ['presentation', 'before-after', 'gallery', 'review-shell', 'ux-decision',
+                     'option-compare', 'section-review']:
         subprocess.run([binary, 'init', title, '--template', template, '--id', template,
                         '--root', tmp, '--json'], check=True, stdout=subprocess.DEVNULL)
         for width in [1440, 390, 320]:
             page.set_viewport_size(dict(width=width, height=850))
             page.goto((Path(tmp) / template / 'index.html').as_uri())
-            expect(page.locator('h1')).to_have_text(title)
+            if template == 'review-shell':
+                # A live prototype carries its own page headings; Studio supplies the title.
+                expect(page.locator('.shell')).to_be_visible()
+            else:
+                expect(page.locator('h1')).to_have_text(title)
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             assert not page.locator('a[href="#"]').count()
             if template == 'presentation':
@@ -40,7 +45,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
                     expect(page.locator('output')).to_have_text(value + '% proposal')
                 page.locator('#wipe').press('ArrowRight')
                 expect(page.locator('output')).to_have_text('51% proposal')
-            else:
+            elif template == 'gallery':
                 page.click('[data-toggle=dark]')
                 page.click('[data-toggle=compact]')
                 card = page.locator('article').first
@@ -50,5 +55,14 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
                 page.click('#reset')
                 expect(card).to_contain_text('Ready to check')
                 expect(page.locator('.board')).to_have_class('board')
+            elif template == 'section-review':
+                first = page.locator('section').first
+                first.get_by_role('button', name='Change').click()
+                expect(page.locator('#n-change')).to_have_text('1')
+                expect(page.locator('#n-approve')).to_have_text('0')
+                expect(page.locator('#n-none')).to_have_text('2')
+            else:
+                # review-shell, ux-decision and option-compare: load cleanly and keep their regions.
+                expect(page.locator('main, .shell').first).to_be_visible()
             assert not errors, errors
     browser.close()

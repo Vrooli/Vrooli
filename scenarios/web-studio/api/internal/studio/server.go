@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/api-core/health"
+	apiserver "github.com/vrooli/api-core/server"
 )
 
 func (s *Studio) routes() http.Handler {
@@ -42,7 +43,7 @@ func (s *Studio) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/works/{id}/metrics", s.handleMetricsSeries)
 	mux.HandleFunc("GET /api/v1/works/{id}/compare", s.handleCompare)
 	mux.HandleFunc("GET /api/v1/versions/{id}", s.handleGetVersion)
-	mux.HandleFunc("POST /api/v1/versions/{id}/capture", s.handleCapture)
+	mux.Handle("POST /api/v1/versions/{id}/capture", captureRoute(http.HandlerFunc(s.handleCapture)))
 	mux.HandleFunc("PUT /api/v1/versions/{id}/inputs", s.handleInputs)
 	mux.HandleFunc("POST /api/v1/versions/{id}/findings", s.handleAddFinding)
 	mux.HandleFunc("PATCH /api/v1/versions/{id}/findings/{fid}", s.handleUpdateFinding)
@@ -485,6 +486,15 @@ func (s *Studio) handleGetVersion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"version": v, "workId": workID})
+}
+
+// captureRoute lets a capture outlive the ordinary response deadline, including the wait for one already running.
+func captureRoute(next http.Handler) http.Handler {
+	handler, err := apiserver.WithOperationBudget(next, captureQueueBudget)
+	if err != nil {
+		panic(err)
+	}
+	return handler
 }
 
 func (s *Studio) handleCapture(w http.ResponseWriter, r *http.Request) {

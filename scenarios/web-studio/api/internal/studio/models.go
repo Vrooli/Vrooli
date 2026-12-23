@@ -157,6 +157,7 @@ type Decision struct {
 	Recommendation string           `json:"recommendation"`
 	Rationale      string           `json:"rationale"`
 	ApproveEffect  string           `json:"approveEffect,omitempty"`
+	Form           string           `json:"form,omitempty"`
 	Options        []DecisionOption `json:"options"`
 	Answer         string           `json:"answer,omitempty"`
 	AnswerNote     string           `json:"answerNote,omitempty"`
@@ -201,7 +202,7 @@ type DecisionTemplate struct {
 }
 
 var decisionTemplates = []DecisionTemplate{
-	{ID: "ux-redesign", Label: "UX redesign — today vs proposal", Source: "experience-engineering · present-ux-decisions", Hint: "Today captured beside the proposal, one card per option, packet attached."},
+	{ID: "ux-redesign", Label: "UX redesign — today vs proposal", Source: "prompt-manager skill store · present-ux-decisions", Hint: "Today captured beside the proposal, one card per option, packet attached. Entry template: ux-decision."},
 	{ID: "compare-before-after", Label: "Before / after compare", Source: "Notification Hub · compare-before-after", Hint: "One change as before and after, with a slider."},
 	{ID: "choose-drafts", Label: "Choose between drafts", Source: "Notification Hub · choose-between-drafts", Hint: "Two or three finished options side by side."},
 	{ID: "plan-tradeoffs", Label: "Option tradeoffs", Source: "Notification Hub · plan-tradeoffs", Hint: "Several options against a few criteria."},
@@ -209,11 +210,24 @@ var decisionTemplates = []DecisionTemplate{
 	{ID: "batch-group", Label: "Batch by group", Source: "Notification Hub · batch-by-group", Hint: "A list or batch grouped so the operator switches groups on."},
 }
 
+type GenerationOutcome struct {
+	WorkID      string `json:"workId"`
+	Label       string `json:"label"`
+	Verdict     string `json:"verdict,omitempty"`
+	ExecutionID string `json:"executionId,omitempty"`
+}
+type GeneratorHistory struct {
+	Agent    string              `json:"agent"`
+	Model    string              `json:"model"`
+	Outcomes []GenerationOutcome `json:"outcomes"`
+}
+
 type QualityLedger struct {
-	Patterns []Pattern      `json:"patterns"`
-	Skills   []SkillTrust   `json:"skills"`
-	Facets   []FacetCount   `json:"facets"`
-	FixQueue []FixQueueItem `json:"fixQueue"`
+	Generators []GeneratorHistory `json:"generators"`
+	Patterns   []Pattern          `json:"patterns"`
+	Skills     []SkillTrust       `json:"skills"`
+	Facets     []FacetCount       `json:"facets"`
+	FixQueue   []FixQueueItem     `json:"fixQueue"`
 }
 
 type SkillTrust struct {

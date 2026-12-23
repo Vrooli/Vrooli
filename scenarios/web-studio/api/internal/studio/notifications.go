@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"net/url"
+	"os"
 	"os/exec"
 	"time"
 
@@ -72,8 +75,50 @@ func (s *Studio) notifyWork(ctx context.Context, id, change string, created bool
 	}
 	run, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
 	defer cancel()
-	err := exec.CommandContext(run, "notification-hub", "notifications", "send", "--title", "Web Studio · "+change, "--body", title+" ("+id+")", "--sensitivity-label", "private", "--idempotency-key", "web-studio:"+id+":"+stamp+":"+change, "--json").Run()
+	err := exec.CommandContext(run, "notification-hub", "notifications", "send", "--title", "Web Studio · "+change, "--body", title+" ("+id+")", "--sensitivity-label", "private", "--idempotency-key", "web-studio:"+id+":"+stamp+":"+change, "--context-url", workLink(id), "--json").Run()
 	if err != nil {
 		log.Printf("notification for %s failed: %v", id, err)
 	}
+}
+
+// workLink is the deep link the operator taps in a Web Studio notification.
+// publicBase is the address a notification or decision link opens on the operator's phone.
+func publicBase() string {
+	if base := os.Getenv("WEB_STUDIO_PUBLIC_URL"); base != "" {
+		return base
+	}
+	return "https://web-studio.itsagitime.com"
+}
+
+func workLink(id string) string { return publicBase() + "/#/work/" + id }
+func worksLink() string         { return publicBase() + "/#/works" }
+
+// versionLink points at one exact version so a delivered decision opens the real UI.
+func versionLink(id, label string) string {
+	if label == "" {
+		return workLink(id)
+	}
+	return workLink(id) + "/" + url.PathEscape(label)
+}
+
+// notifySeedSummary sends one notice when a bootstrap seed registers new works, so the
+// operator hears about it once instead of per work. Seeding is otherwise silent.
+func (s *Studio) notifySeedSummary(ctx context.Context, added int) {
+	if !s.liveNotifications || database.IsTestMode(ctx) || added <= 0 {
+		return
+	}
+	p, err := s.notificationSettings(ctx)
+	if err != nil || !p.Created {
+		return
+	}
+	run, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
+	defer cancel()
+	body := fmt.Sprintf("%d design works were registered from this workspace.", added)
+	_ = exec.CommandContext(run, "notification-hub", "notifications", "send",
+		"--title", "Web Studio · works added",
+		"--body", body,
+		"--sensitivity-label", "private",
+		"--context-url", worksLink(),
+		"--idempotency-key", fmt.Sprintf("web-studio:seed:%d", added),
+		"--json").Run()
 }

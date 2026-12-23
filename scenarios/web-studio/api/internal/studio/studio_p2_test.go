@@ -161,7 +161,7 @@ func TestQualityLedgerDerivesFromExactEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := st.SaveInputs(ctx, v1.ID, map[string]any{
-		"runId": "run-q", "blocks": []any{},
+		"kind": "generation", "model": "designer", "agent": "agent", "sourceHash": v1.SourceHash, "runId": "run-q", "blocks": []any{},
 		"skills": []any{map[string]any{"name": "web-motion-design", "role": "Choreographed the hero motion"}},
 	}); err != nil {
 		t.Fatal(err)
@@ -181,6 +181,9 @@ func TestQualityLedgerDerivesFromExactEvidence(t *testing.T) {
 	ledger, err := st.qualityLedger(ctx)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(ledger.Generators) != 1 || ledger.Generators[0].Model != "designer" || len(ledger.Generators[0].Outcomes) != 1 || ledger.Generators[0].Outcomes[0].Verdict != "Promising" {
+		t.Fatal(ledger.Generators)
 	}
 	bySkill := map[string]SkillTrust{}
 	for _, s := range ledger.Skills {
@@ -209,6 +212,21 @@ func TestQualityLedgerDerivesFromExactEvidence(t *testing.T) {
 	}
 	if len(ledger.FixQueue) != 2 || ledger.FixQueue[0].Severity != "high" || ledger.FixQueue[0].WorkID != work.ID || ledger.FixQueue[0].FindingID != "F-01" {
 		t.Fatalf("fix queue wrong: %+v", ledger.FixQueue)
+	}
+	if err := st.SetWorkArchived(ctx, work.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveInputs(ctx, v2.ID, map[string]any{"kind": "generation", "model": "other", "sourceHash": "stale"}); err != nil {
+		t.Fatal(err)
+	}
+	if q, err := st.qualityLedger(ctx); err != nil || len(q.Generators) != 0 {
+		t.Fatal(err, q.Generators)
+	}
+	if err := st.SaveInputs(ctx, v2.ID, map[string]any{"kind": "generation", "sourceHash": v2.SourceHash}); err != nil {
+		t.Fatal(err)
+	}
+	if q, err := st.qualityLedger(ctx); err != nil || len(q.Generators) != 1 || q.Generators[0].Model != "" || q.Generators[0].Outcomes[0].Verdict != "" {
+		t.Fatal(err, q.Generators)
 	}
 }
 

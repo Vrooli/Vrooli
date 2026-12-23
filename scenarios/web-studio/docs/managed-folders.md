@@ -20,7 +20,8 @@ Run `web-studio compare <work-id>` to see the presentation against its parent, o
 
 ## Choose the surface to review
 
-- Use `presentation` for a guided options page, `before-after` for two states, `gallery` for several stills or components, and `review-shell` for a prototype with live navigation and commentary.
+- Use `presentation` for a guided options page, `before-after` for two states, `gallery` for several stills or components, `review-shell` for a prototype with live navigation and commentary, `ux-decision` for a today-vs-proposal choice, `option-compare` for two or three directions against fixed criteria, and `section-review` to approve/change/drop each section with a note.
+- Every entry template shares one house design language (the `studio-base` block: Inter, the blue/cyan operational palette, 8px radii, light and dark). The template is the quality floor, not a neutral scaffold — match or exceed its craft. `cli/init_test.go` keeps the block identical across templates.
 - Keep an interactive prototype in one HTML entry when all states belong to the same review. The root snapshot includes all its linked assets.
 - Add a self-contained `versions/v1/index.html` or `versions/v2/index.html` for each independently reviewable version. Each subdirectory of `versions/` becomes a label. Link those files from the presentation.
 - For independent page histories, map labels to existing paths. A file uses its containing directory as the asset root. A directory uses its own index, first HTML or first image. Files sharing a directory share its changes. Keep CSS, fonts and scripts inside that root.

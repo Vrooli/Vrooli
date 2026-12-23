@@ -39,6 +39,14 @@ Add a named group or append a field to a group. An ID is stable across presentat
 
 Run `node --test registry.test.cjs` and `(cd ../cli && go test ./...)`. The Fieldwork proposal in Web Studio includes the catalog, a working form and a browser-to-CLI test in its managed work folder.
 
+## Asking for more ambition
+
+`--ambition standard|showpiece` sets how far the agent should go. The form shows it first under
+**Brief**. Showpiece asks for wide reference research, a different composition for every section, one
+thing the visitor operates, a separate page idea per product and two finished directions. The rules
+live in `cli/ambition.json` and the catalog test checks the form against that file. For several
+linked pages, choose the **Landing page set** deliverable (`campaign`).
+
 ## Choosing motion and respecting existing products
 
 The agent chooses motion by default. Set `--motion auto|still|quiet|expressive|immersive` or pin

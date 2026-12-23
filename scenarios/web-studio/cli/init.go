@@ -36,13 +36,25 @@ var beforeAfterTemplate string
 //go:embed templates/gallery.html
 var galleryTemplate string
 
+//go:embed templates/ux-decision.html
+var uxDecisionTemplate string
+
+//go:embed templates/option-compare.html
+var optionCompareTemplate string
+
+//go:embed templates/section-review.html
+var sectionReviewTemplate string
+
 // entryTemplates maps the --template values an agent can pass to `init` onto the bundled entry page.
 // Each one covers a distinct way a design/redesign is presented; none imposes a format on the artifact.
 var entryTemplates = map[string]string{
-	"presentation": presentationTemplate,
-	"review-shell": reviewShellTemplate,
-	"before-after": beforeAfterTemplate,
-	"gallery":      galleryTemplate,
+	"presentation":   presentationTemplate,
+	"review-shell":   reviewShellTemplate,
+	"before-after":   beforeAfterTemplate,
+	"gallery":        galleryTemplate,
+	"ux-decision":    uxDecisionTemplate,
+	"option-compare": optionCompareTemplate,
+	"section-review": sectionReviewTemplate,
 }
 
 // cmdInit scaffolds a managed work folder so an agent does not have to know where work lives or how it is
@@ -117,10 +129,13 @@ func cmdTemplates(args []string) error {
 		return err
 	}
 	options := map[string]string{
-		"presentation": "Present independent directions and link to their full prototypes.",
-		"review-shell": "Switch live app states and show contextual HTML notes alongside the preview.",
-		"before-after": "Compare two aligned views of the same page or component.",
-		"gallery":      "Inspect a set of screenshots, variants or component states together.",
+		"presentation":   "Present independent directions and link to their full prototypes.",
+		"review-shell":   "Switch live app states and show contextual HTML notes alongside the preview.",
+		"before-after":   "Compare two aligned views of the same page or component.",
+		"gallery":        "Inspect a set of screenshots, variants or component states together.",
+		"ux-decision":    "Today beside the proposal, one card per option, and how to answer.",
+		"option-compare": "Compare two or three finished directions against the deciding criteria.",
+		"section-review": "Approve, change or drop each section of a redesign with a note.",
 	}
 	if *asJSON {
 		printJSON(options)

@@ -1,6 +1,6 @@
 ---
 name: web-studio
-description: Register, preview, capture and review exact web/app design versions in Web Studio, and originate operator decisions through Notification Hub.
+description: Propose new features and redesigns in the actual product UI. Capture the current experience first, then register, preview and review exact Web Studio versions. Also supports standalone work and operator decisions.
 license: CC-BY-4.0
 metadata:
   kind: skill
@@ -10,7 +10,40 @@ metadata:
 ---
 # Use Web Studio for exact-version design work
 
-Web Studio is the owner of design works, exact versions, capture evidence, findings, feedback and operator decision records. Production sites/catalogs stay with their scenarios; notification delivery stays with Notification Hub; UX decision presentation follows the experience-engineering `present-ux-decisions` contract.
+Web Studio is the owner of design works, exact versions, capture evidence, findings, feedback, operator decision records and the entry templates. Production sites/catalogs stay with their scenarios; notification delivery stays with Notification Hub; UX decision presentation follows the `present-ux-decisions` skill (Prompt Manager skill store) and the `ux-decision` template.
+
+## Start with the product people use
+
+For any change inside an existing product, **including a new feature**, read
+`design-proposal` before choosing a template. Read the brief and parent feedback,
+then capture the current route and the states the change touches. Where does the
+same kind of action already live? Start with that component and its existing
+interaction. A new row, panel or persistent control needs a reason. Keep temporary
+choices out of the normal path.
+
+Render the real screen with safe fixture data and change only the affected parts.
+Prefer the product’s own components, styles, fonts and assets. For any language
+or framework, an isolated build, native preview or editable browser capture can
+supply that context. If only screenshots are available, preserve untouched areas
+and label reconstructed interactions. If access is missing, identify what is
+missing and label the proposal approximate. Never claim a verified match without
+a baseline. A standalone design can use any stack.
+
+Compare before and after at matching viewport, theme, content and state. Check
+unchanged regions for drift in spacing, typography, wrapping and control size.
+Try the ordinary task without using the feature. Show the changed flow in its
+real surroundings. Keep review controls outside the proposed product. State what
+was rendered, simulated, intentionally redesigned or left unverified.
+
+Record the capture so the Inputs tab can prove what was captured and obeyed:
+
+```bash
+web-studio inputs compose "$folder" presentation --brief brief.md --grounding proposal.json
+```
+
+Self-assess with `tools/assessment` before a human looks; the maker never scores its own
+work. A finding about *how* the work was made routes to the owner in
+`tools/assessment/owners.json`, not back onto the page.
 
 ## Start from a saved creative brief
 
@@ -45,6 +78,9 @@ support promotion. Then create the work. A research instruction is never a resea
 Pass a record of what was consulted via `--references FILE`. Use `--research local` or
 `--research off` as directed. See [design inputs](../../design-inputs/README.md) for
 extending the decision catalog and supplying `--decisions FILE`.
+
+For a flagship page or a set of landing pages, compose with `--ambition showpiece --research online`
+and the `campaign` medium. Capture opens the linked pages too, so give every page a link from the entry.
 
 ## Decide what deserves to move
 
@@ -88,6 +124,8 @@ example. The example's local controls do not submit generation jobs.
 
 Run `web-studio works list` first. One work collects a whole proposal, including related routes, components, states and alternatives. Use `--archived` to find older work. For an existing proposal use `web-studio works resume <work-id> --json`. It returns the active folder and restores legacy presentations without adding versions. Only initialize a new folder if you need one.
 
+Read published metadata with `web-studio work show <work-id> --json` and snapshot files with `web-studio versions source <work-id> <label> [file]`. Omitting `file` streams that version's entry page.
+
 1. Choose a template with `web-studio templates`. Run `web-studio init "Planner redesign" --project Planner --target personal-planner --template review-shell --json`. Use the returned path as `$folder` and folder ID as `$id`. To join an existing work from a new folder, set `workId` and a fresh `label` in work.json.
 2. For an existing target, inspect its current design with `design-proposal`. Respect the requested degree of change. Default to continuity. For a new product record audience, constraints and references. For a revision read `web-studio brief <work> <parent>`, add `--from <work>--<parent>` below and set `revises` in work.json to that parent. Leave independent alternatives unlinked.
 3. Assemble the brief before designing. Use the actual label (init defaults to presentation). Put private source notes outside preview assets. Only include text appropriate for studio reviewers. The command prints the prompt to use and saves it under .studio/inputs. Include the actual skills used, design direction and evidence, with optional --kit and --references files.
@@ -96,18 +134,22 @@ Run `web-studio works list` first. One work collects a whole proposal, including
 web-studio inputs compose "$folder" presentation --brief brief.md --grounding proposal.json --direction direction.md --skills design-proposal,creative-pairs --agent Codex
 ```
 
-4. Read [Folio](../../docs/folio.md) for attribution. Consult `web-studio evidence list --context work` for task evidence and match exact revisions in `scenarios/web-studio/ui/dist/library/catalog.json`. Record the resources actually used with `web-studio inputs confirm "$folder" presentation --uses uses.json` after designing and before sync. Include skills, tools, specimen IDs, combinations and reasons. Plans and general verdicts cannot confirm use. Submit only observed AI assessments with a note identifying the critic and task. Leave operator ratings untouched.
+4. Read [Folio](../../docs/folio.md) for attribution. Consult `web-studio evidence list --context work` for task evidence and match exact revisions in `scenarios/web-studio/ui/dist/library/catalog.json`. Record the resources actually used with `web-studio inputs confirm "$folder" presentation --uses uses.json --model "$model" --execution "$run_id"` after designing and before sync. Supply the actual generating model (provider and exact model ID) and execution ID when known. Omit unavailable flags. Never infer a model from the agent name. Use `web-studio quality --json` → `generators` to compare analogous reviewed versions before the next design. Inspect the linked feedback and vary one choice at a time. Include skills, tools, specimen IDs, combinations and reasons. Plans and general verdicts cannot confirm use. Submit only observed AI assessments with a note identifying the critic and task. Leave operator ratings untouched.
 
 5. Edit index.html, the page the card opens. It can present options or run the design itself. Link self-contained versions/<label>/index.html folders or map `versions` from labels to paths in work.json. Compose inputs for each independently generated label. Use `web-studio works sync "$id" --dry-run --json`, then `web-studio works sync "$id"` or `--watch`. Capture the presentation and reviewable HTML options. Repeat sync amends changed named snapshots until human feedback, decisions or reviewed findings freeze them. Publish the next revision under a fresh label. Unlabeled single entries auto-number.
 6. Check `web-studio brief <work> <label>` and `web-studio quality`. Reproduce recurring issues across the linked examples. Correct the responsible page, skill or template and recheck a new build. Only an observed pass closes an inherited check automatically. Review manual findings separately. Never invent an operator verdict or backfill an unknown generation prompt.
 
 See [managed folders](../../docs/managed-folders.md) and [revision feedback](../../docs/REVISION-FEEDBACK.md).
 
-- **Templates set up the entry page for you.** `init` picks a starting entry page with `--template`; the four cover the common ways a design/redesign is presented:
+- **Templates set up the entry page for you.** `init` picks a starting entry page with `--template`; these cover the common ways a design/redesign is presented:
   - `presentation` (default) — a page of option cards; the entry point is what the work card shows.
   - `review-shell` — a full HTML shell with a **top bar** (preview state controls), a **sidebar** ("what changed") and a **stage**, for a design with contextual states such as morning and evening.
   - `before-after` — one change as "today" vs "the proposal" with a draggable wipe slider.
   - `gallery` — one component/system across many states/variants side by side.
+  - `ux-decision` — a decision ledger: a sticky summary rail beside a scrolling evidence column (today vs proposal, then one row per option).
+  - `option-compare` — two or three finished directions compared against the criteria the choice rests on.
+  - `section-review` — one card per section, each answered approve / change / drop with an optional note (the Hub `section_review` form).
+  - **The template is the quality floor.** Every entry template shares one house design language (the `studio-base` block: Inter, the blue/cyan operational palette, 8px radii, light and dark). Match or exceed its craft; a template that looks like a wireframe under-sells the work.
   Keep the top bar to one horizontally scrollable row. Omit titles, round labels, version lists and links to pages reachable in the product. Studio already shows the title and versions. When learning from the historical planner shells, use the current template for controls.
 
   Use one HTML file for a live proposal. Keep product navigation and actions inside `data-ws-region="stage"`. Mark only review controls as `data-ws-region="topbar"` and commentary as `data-ws-region="sidebar"`. Studio detects these attributes on sync. Studio mirrors the top bar above the preview and the sidebar in **Guide**. It forwards clicks and form changes to the live document. Keep custom gestures, canvas and shadow DOM in the stage.
@@ -137,23 +179,6 @@ web-studio versions add <work-id> <path> --capture
 
 Named sync pins the presentation. Without a declared entry Web Studio falls back to semantic order. Capturing is optional and heavier (it runs the browser adapter), so capture deliberately rather than on every version.
 
-## Ground every proposal first (required)
-
-The setup that produced proposals divorced from the target is retired. Before registering
-a UX/app proposal or redesign, follow `design-proposal` (`prompt-manager skill read
-design-proposal`) and its config (`templates/design/proposal/README.md`): **capture the
-target's current state, reuse its real style, and keep RCL and device-control as knobs.**
-A proposal with no capture grounding is incomplete, not merely low-scored. Record the
-grounding so the Inputs tab can prove what was captured and obeyed:
-
-```bash
-web-studio inputs compose "$folder" presentation --brief brief.md --grounding proposal.json
-```
-
-Self-assess with `tools/assessment` before a human looks; the maker never scores its own
-work. A finding about *how* the work was made routes to the owner in
-`tools/assessment/owners.json`, not back onto the page.
-
 ## Ratings
 
 Ratings live inside the review surface, not on a separate page. In a version's **Feedback** (or **Decision**) tab the
@@ -163,8 +188,8 @@ is no longer a standalone `/ratings.html`; the earlier page pointed at this same
 linked to a 404. Read the numbers programmatically instead:
 
 - The assembled per-version payload (self-assessed number, prior-version notch, AI marks, operator rating, open findings)
-  is produced by `tools/design-proposal/review_payload.py` and served by
-  `GET /api/v1/review-payload?folder=<path>` (confined to the runtime home, the repo, or `WEB_STUDIO_LEDGER_ROOTS`).
+  is produced by `tools/design-proposal/review_payload.py` and available through
+  `web-studio review-payload <work-folder> [--work <deliverable-id>] --json` (confined to the runtime home, the repo, or `WEB_STUDIO_LEDGER_ROOTS`).
 - The ledger owns the data and the engine owns the number; Web Studio only draws them.
 
 ## Workflow

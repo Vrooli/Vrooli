@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS feedback (version_id TEXT PRIMARY KEY, verdict TEXT, 
 CREATE TABLE IF NOT EXISTS feedback_entries (id TEXT PRIMARY KEY, version_id TEXT NOT NULL, author TEXT, role TEXT, initials TEXT, body TEXT, verdict TEXT, ratings_json TEXT, markups_json TEXT, attachments_json TEXT, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_feedback_entries_version ON feedback_entries(version_id, created_at);
 CREATE TABLE IF NOT EXISTS inputs (version_id TEXT PRIMARY KEY, payload_json TEXT NOT NULL, recorded_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS decisions (id TEXT PRIMARY KEY, work_id TEXT NOT NULL, version_label TEXT NOT NULL, compare_label TEXT, template TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', hub_ask TEXT, hub_state TEXT, answer_note TEXT, answer_summary TEXT, sent_at TEXT, packet TEXT, fidelity TEXT, question TEXT NOT NULL, recommendation TEXT NOT NULL, rationale TEXT, approve_effect TEXT, options_json TEXT NOT NULL, answer TEXT, answered_at TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS decisions (id TEXT PRIMARY KEY, work_id TEXT NOT NULL, version_label TEXT NOT NULL, compare_label TEXT, template TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', hub_ask TEXT, hub_state TEXT, answer_note TEXT, answer_summary TEXT, sent_at TEXT, packet TEXT, fidelity TEXT, question TEXT NOT NULL, recommendation TEXT NOT NULL, rationale TEXT, approve_effect TEXT, form TEXT, options_json TEXT NOT NULL, answer TEXT, answered_at TEXT, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS design_briefs (id TEXT PRIMARY KEY, work_id TEXT NOT NULL, payload_json TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_design_briefs_work ON design_briefs(work_id);
 CREATE TABLE IF NOT EXISTS lab_jobs (

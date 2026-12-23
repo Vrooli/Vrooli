@@ -32,19 +32,21 @@ mkdirSync(dist, { recursive: true });
 cpSync(source, dist, { recursive: true });
 stageFieldwork(join(dist, "fieldwork"));
 stageFolio(dist);
-await build({
-  configFile: false,
-  publicDir: false,
-  build: {
-    outDir: dist,
-    emptyOutDir: false,
-    lib: {
-      entry: join(source, "app.js"),
-      formats: ["es"],
-      fileName: () => "app.js",
+for (const entry of ["app", "preview-view"]) {
+  await build({
+    configFile: false,
+    publicDir: false,
+    build: {
+      outDir: dist,
+      emptyOutDir: false,
+      lib: {
+        entry: join(source, `${entry}.js`),
+        formats: ["es"],
+        fileName: () => `${entry}.js`,
+      },
     },
-  },
-});
+  });
+}
 // HTML entry points are revalidated. Give their scripts and styles
 // content-specific paths so an intermediate cache cannot serve a prior build.
 const assets = new Map();

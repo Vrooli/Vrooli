@@ -2,6 +2,7 @@ import { renderSettings } from './settings.js';
 import { workStatus, statusChip, nextAction, bindLifecycle } from './lifecycle.js';
 import { liveOverview } from './live-overview.js';
 import { studioUrl } from './interop.js';
+import { attachViewport, previewTouchScript, screenById, syncViewportControls, viewportControlsHtml } from './preview-viewport.js';
 import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, tracePromptText } from './work-model.js';
 /* Web Studio — operational design workspace UI. Reads and writes the Web Studio API. */
 (function () {
@@ -211,6 +212,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     libraryFilter: 'all', libraryQuery: '', librarySort: 'recent', libraryProject: 'all',
     previewWidth: (() => { const s = Number(store.get('web-studio.preview.width.v2')); return s > 0 ? s : null; })(),
     preset: 'fit', mobilePane: 'detail',
+    viewport: (() => { const [screen, tall] = String(store.get('web-studio.preview.screen.v1') || 'fit').split(':'); return { screen: screenById(screen).id, zoom: 'fit', tall: tall === 'tall' }; })(),
     theme: store.get('web-studio.theme.v2') || 'light',
     compareWorkId: null, compareA: null, compareB: null,
     capture: { running: false, workId: null, versionLabel: null, step: 0, timer: null },
@@ -753,7 +755,9 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
         <button class="btn btn-sm" type="button" data-action="copy-prompt">${icon('copy')} ${trace.prompt ? 'Copy prompt' : 'Copy record'}</button>
       </div>
       <div class="run-meta">
-        <div class="run-meta-item"><span class="rm-k">Run</span><span class="rm-v mono">${esc(trace.runId || '—')}</span></div>
+        <div class="run-meta-item"><span class="rm-k">Record</span><span class="rm-v mono">${esc(trace.runId || '—')}</span></div>
+        ${trace.imported ? '' : `<div class="run-meta-item"><span class="rm-k">Model</span><span class="rm-v">${esc(trace.model || 'Unreported')}</span></div>
+        <div class="run-meta-item"><span class="rm-k">Execution</span><span class="rm-v mono">${esc(trace.executionId || 'Unreported')}</span></div>`}
         <div class="run-meta-item"><span class="rm-k">Agent</span><span class="rm-v">${esc(trace.agent || '—')}</span></div>
         <div class="run-meta-item"><span class="rm-k">Posture</span><span class="rm-v">${esc(trace.imported ? '—' : trace.posture || '—')}</span></div>
         <div class="run-meta-item"><span class="rm-k">Seed</span><span class="rm-v mono">${esc(summary?.seed ?? trace.seed ?? '—')}</span></div>
@@ -1688,10 +1692,10 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     const image = isImageVersion(v);
     const path = v.preview || 'No entry path';
     const canShow = Boolean(v.preview);
-    const openHref = canShow ? (image ? v.preview : `preview-view.html?path=${encodeURIComponent(v.preview)}&title=${encodeURIComponent(`${w.title} ${v.label}`)}`) : '';
-    const toolsHtml = `<div class="seg" role="group" aria-label="Preview viewport width">
+    const openHref = canShow ? (image ? v.preview : `preview-view.html?path=${encodeURIComponent(v.preview)}&title=${encodeURIComponent(`${w.title} ${v.label}`)}&screen=${state.viewport.screen}`) : '';
+    const toolsHtml = `${!image ? viewportControlsHtml(state.viewport, !canShow) : `<div class="seg" role="group" aria-label="Preview viewport width">
         ${[['fit', 'Fit'], ['390', '390'], ['768', '768'], ['1280', '1280']].map(([val, label]) => `<button type="button" class="${preset === val ? 'active' : ''}" data-action="set-preset" data-preset="${val}" ${canShow ? '' : 'disabled'}>${label}</button>`).join('')}
-      </div>
+      </div>`}
       ${image ? '' : `<button class="icon-btn" type="button" data-action="preview-reload" aria-label="Reload preview" title="Reload preview" ${canShow ? '' : 'disabled'}>${icon('refresh')}</button>`}
       ${canShow ? `<a class="icon-btn" href="${esc(openHref)}" target="_blank" rel="noopener" aria-label="Open preview in new tab" title="Open ${image ? 'image' : 'preview'} in new tab">${icon('external')}</a>` : `<span class="icon-btn" aria-hidden="true" style="opacity:.35">${icon('external')}</span>`}`;
     const stageInner = `${canShow && !image ? '<div class="preview-loader active" id="previewLoader" aria-hidden="true"></div>' : ''}
@@ -1701,9 +1705,9 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
               ? `<div class="preview-frame preview-frame-image board"><img id="previewImage" class="preview-image" src="${esc(v.preview)}" alt="${esc(`${w.title} ${v.label} image asset`)}" /><div class="canvas-overlay" id="canvasOverlay"><svg id="canvasMarkerLayer" aria-hidden="true"></svg></div></div>`
               : `<div class="preview-frame board"><iframe id="previewFrame" data-preview="${esc(v.preview)}" title="${esc(`${w.title} ${v.label} live HTML preview`)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><div class="canvas-overlay" id="canvasOverlay"><svg id="canvasMarkerLayer" aria-hidden="true"></svg></div></div>`
             : previewEmptyHtml(v)}
-        </div>
-        ${canShow ? toolDockHtml() : ''}
-        ${canShow ? '<div class="canvas-hint" id="canvasHint">Draw directly on the preview. Switch to the pointer to interact with the page.</div>' : ''}`;
+        </div>`;
+    // The tools stay put while a zoomed preview scrolls under them.
+    const dockHtml = canShow ? `${toolDockHtml()}<div class="canvas-hint" id="canvasHint">Draw directly on the preview. Switch to the pointer to interact with the page.</div>` : '';
     const footLeft = image ? `Image asset · noninteractive${v.imageDims ? ' · ' + esc(v.imageDims) : ''}` : (canShow ? 'Sandboxed HTML · scripts + WASM' : 'No served entry');
     return `<section class="canvas-panel" aria-label="${image ? 'Image preview' : 'Live preview'} and annotation canvas">
       <div class="canvas-toolbar preview-toolbar">
@@ -1716,6 +1720,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       </div>
       ${!image && v.preview && shellRegions(v).includes('topbar') ? shellFrameHtml(w,v,'topbar') : ''}
       <div class="canvas-stage preview-stage" id="previewStage" data-preset="${esc(preset)}" data-tool="${esc(state.drawTool)}">${stageInner}</div>
+      ${dockHtml}
       <div class="preview-foot"><span>${footLeft}</span><span id="previewViewport">—</span></div>
     </section>`;
   }
@@ -1899,7 +1904,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
         finish();
         if (liveShell && frame.isConnected) WebStudioShell.reconnect(frame);
       };
-      frame.srcdoc = previewDocumentHtml(liveShell ? WebStudioShell.inject(html) : html, path);
+      frame.srcdoc = previewDocumentHtml((frame.id === 'previewFrame' ? previewTouchScript() : '') + (liveShell ? WebStudioShell.inject(html) : html), path);
       setTimeout(finish, 3200);
     } catch (error) {
       console.warn('[preview] failed to load', path, error);
@@ -1976,7 +1981,8 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     if (!frame) { el.textContent = 'No preview'; return; }
     const w = Math.round(frame.clientWidth);
     const h = Math.round(frame.clientHeight);
-    el.textContent = `viewport ${w} × ${h}px`;
+    const shown = w ? Math.round(frame.getBoundingClientRect().width / w * 100) : 100;
+    el.textContent = `viewport ${w} × ${h}px${shown === 100 ? '' : ` · shown at ${shown}%`}`;
   }
   function applyPreviewRailWidthLive() {
     applyRailWidthLive();
@@ -1989,6 +1995,28 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       applyPreviewRailWidthLive();
       renderCanvasOverlay();
     }
+  }
+  let previewViewport = null;
+  function setupPreviewViewport() {
+    previewViewport?.dispose();
+    previewViewport = null;
+    const frame = $('#previewFrame'), stage = $('#previewStage');
+    if (!frame || !stage) return;
+    previewViewport = attachViewport({
+      frame, stage, box: frame.parentElement, overlay: $('#canvasOverlay'), state: state.viewport,
+      onChange: view => {
+        const tools = $('.preview-tools');
+        if (tools) syncViewportControls(tools, view);
+        syncPreviewViewportReadout();
+        renderCanvasOverlay();
+      },
+    });
+  }
+  function setPreviewViewport(name, value) {
+    if (!previewViewport?.control(name, value)) return;
+    const open = $('.preview-tools a[href^="preview-view.html"]');
+    if (open) open.href = open.getAttribute('href').replace(/&screen=\w+/, `&screen=${state.viewport.screen}`);
+    store.set('web-studio.preview.screen.v1', `${state.viewport.screen}${state.viewport.tall ? ':tall' : ''}`);
   }
   function setupResize() {
     const handle = $('#resizeHandle');
@@ -2056,6 +2084,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       const frame = $('#previewFrame');
       if (frame && frame.dataset.previewLoaded !== '1') {
         frame.dataset.previewLoaded = '1';
+        setupPreviewViewport();
         mountPreviewFrame(frame, v.preview);
       }
     }
@@ -3693,7 +3722,12 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       }
     }
   });
+  document.addEventListener('click', (e) => {
+    const control = e.target.closest?.('.canvas-toolbar button[data-viewport]');
+    if (control) setPreviewViewport(control.dataset.viewport);
+  });
   document.addEventListener('change', (e) => {
+    if (e.target.matches?.('.canvas-toolbar select[data-viewport]')) { setPreviewViewport('screen', e.target.value); return; }
     const t = e.target;
     if (t && t.id === 'librarySort') { state.librarySort = t.value; render(); return; }
     if (t && t.id === 'feedbackAttachInput') {

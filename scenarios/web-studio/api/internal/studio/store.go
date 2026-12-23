@@ -109,11 +109,27 @@ var schemaSQL string
 
 var studioSchema = database.SchemaProviderFunc(func() string { return schemaSQL })
 
+// migrateDecisionForm adds the decisions.form column to databases created before it existed.
+func (s *Studio) migrateDecisionForm(ctx context.Context) error {
+	var n int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('decisions') WHERE name='form'`).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `ALTER TABLE decisions ADD COLUMN form TEXT`)
+	return err
+}
+
 func (s *Studio) initSchema(ctx context.Context) error {
 	if err := database.EnsureSchemas(ctx, s.db, studioSchema); err != nil {
 		return err
 	}
 	if err := s.migrateLegacyScores(ctx); err != nil {
+		return err
+	}
+	if err := s.migrateDecisionForm(ctx); err != nil {
 		return err
 	}
 	if err := s.backfillFeedbackEntries(ctx); err != nil {
@@ -1605,7 +1621,7 @@ func (s *Studio) AttachmentFile(ctx context.Context, versionID, attachmentID str
 // ---------- decisions ----------
 
 func (s *Studio) listDecisions(ctx context.Context) (map[string]Decision, []string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,work_id,version_label,COALESCE(compare_label,''),template,status,COALESCE(hub_ask,''),COALESCE(hub_state,''),COALESCE(sent_at,''),COALESCE(packet,''),COALESCE(fidelity,'captured'),question,recommendation,COALESCE(rationale,''),COALESCE(approve_effect,''),options_json,COALESCE(answer,''),COALESCE(answer_note,''),COALESCE(answer_summary,''),COALESCE(answered_at,''),created_at FROM decisions ORDER BY created_at DESC, rowid DESC`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,work_id,version_label,COALESCE(compare_label,''),template,status,COALESCE(hub_ask,''),COALESCE(hub_state,''),COALESCE(sent_at,''),COALESCE(packet,''),COALESCE(fidelity,'captured'),question,recommendation,COALESCE(rationale,''),COALESCE(approve_effect,''),COALESCE(form,''),options_json,COALESCE(answer,''),COALESCE(answer_note,''),COALESCE(answer_summary,''),COALESCE(answered_at,''),created_at FROM decisions ORDER BY created_at DESC, rowid DESC`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1615,7 +1631,7 @@ func (s *Studio) listDecisions(ctx context.Context) (map[string]Decision, []stri
 	for rows.Next() {
 		var d Decision
 		var optionsJSON, created string
-		if err := rows.Scan(&d.ID, &d.WorkID, &d.VersionLabel, &d.CompareLabel, &d.Template, &d.Status, &d.HubAsk, &d.HubState, &d.SentAt, &d.Packet, &d.Fidelity, &d.Question, &d.Recommendation, &d.Rationale, &d.ApproveEffect, &optionsJSON, &d.Answer, &d.AnswerNote, &d.AnswerSummary, &d.AnsweredAt, &created); err != nil {
+		if err := rows.Scan(&d.ID, &d.WorkID, &d.VersionLabel, &d.CompareLabel, &d.Template, &d.Status, &d.HubAsk, &d.HubState, &d.SentAt, &d.Packet, &d.Fidelity, &d.Question, &d.Recommendation, &d.Rationale, &d.ApproveEffect, &d.Form, &optionsJSON, &d.Answer, &d.AnswerNote, &d.AnswerSummary, &d.AnsweredAt, &created); err != nil {
 			return nil, nil, err
 		}
 		_ = json.Unmarshal([]byte(optionsJSON), &d.Options)
@@ -1653,6 +1669,7 @@ type DecisionInput struct {
 	Packet         string           `json:"packet"`
 	Fidelity       string           `json:"fidelity"`
 	ApproveEffect  string           `json:"approveEffect"`
+	Form           string           `json:"form"`
 	Options        []DecisionOption `json:"options"`
 	Send           bool             `json:"send"`
 	DryRun         bool             `json:"dryRun"`
@@ -1718,17 +1735,20 @@ func (s *Studio) CreateDecision(ctx context.Context, in DecisionInput) (Decision
 		}
 		hubAsk, hubState, sentAt = askID, "pending", time.Now().UTC().Format("Jan 2 · 15:04")
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO decisions (id,work_id,version_label,compare_label,template,status,hub_ask,hub_state,sent_at,packet,fidelity,question,recommendation,rationale,approve_effect,options_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		id, in.WorkID, in.VersionLabel, in.CompareLabel, in.Template, status, hubAsk, hubState, sentAt, in.Packet, in.Fidelity, in.Question, in.Recommendation, in.Rationale, in.ApproveEffect, string(options), nowISO())
+	_, err = s.db.ExecContext(ctx, `INSERT INTO decisions (id,work_id,version_label,compare_label,template,status,hub_ask,hub_state,sent_at,packet,fidelity,question,recommendation,rationale,approve_effect,form,options_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		id, in.WorkID, in.VersionLabel, in.CompareLabel, in.Template, status, hubAsk, hubState, sentAt, in.Packet, in.Fidelity, in.Question, in.Recommendation, in.Rationale, in.ApproveEffect, in.Form, string(options), nowISO())
 	if err != nil {
 		return Decision{}, err
 	}
 	if !in.Send && !in.RecordOnly && s.automatic(ctx).Decisions {
-		if _, sendErr := s.SendStoredDecision(ctx, id, false); sendErr != nil {
-			_, err = s.db.ExecContext(ctx, "UPDATE decisions SET hub_state='failed' WHERE id=?", id)
-			if err != nil {
+		// Send the original input so request-time extras (a decision form) survive; the
+		// stored-decision path rebuilds the input from the row and would drop them.
+		if askID, sendErr := s.sendToHub(ctx, in, w, *target, id); sendErr != nil {
+			if _, err = s.db.ExecContext(ctx, "UPDATE decisions SET hub_state='failed' WHERE id=?", id); err != nil {
 				return Decision{}, err
 			}
+		} else if _, err = s.db.ExecContext(ctx, "UPDATE decisions SET hub_ask=?, hub_state='pending', sent_at=? WHERE id=?", askID, time.Now().UTC().Format("Jan 2 · 15:04"), id); err != nil {
+			return Decision{}, err
 		}
 	}
 	return s.GetDecision(ctx, id)

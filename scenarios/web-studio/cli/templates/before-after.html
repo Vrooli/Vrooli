@@ -5,53 +5,75 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>__WORK_TITLE__</title>
-<!-- Replace each section's contents with matching views, such as
-     <img src="shots/today.webp" alt="Jobs sorted by arrival time">.
-     For screenshots set .stage aspect-ratio to the source width / height.
-     Both layers always occupy the same grid cell. The proposed layer is on the left. -->
+<!-- One change as today vs the proposal. Replace each section with matching views, e.g.
+     <img src="shots/today.webp" alt="…">. Set .stage aspect-ratio to the source ratio for screenshots.
+     Both layers share one grid cell; the proposal is on the left. -->
 <style>
-* { box-sizing: border-box }
-body { margin: 0; background: #10181d; color: #e8f1f0; font: 16px/1.5 system-ui,sans-serif }
-main { width: min(1020px,92%); margin: clamp(24px,5vw,64px) auto }
-.kicker, small, output { font: 600 12px/1.5 monospace; text-transform: uppercase; letter-spacing: .07em }
-.kicker { color: #abf3cb }
-h1 { font-size: clamp(32px,5vw,56px); line-height: 1.08; letter-spacing: -.05em; margin: 12px 0; overflow-wrap: anywhere }
-p { margin: 0; max-width: 64ch; color: #c1ced2 }
-nav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 26px 0 14px }
-button { font: 600 14px system-ui; padding: 0 14px; min-height: 46px; color: inherit; background: #202e36; border: 1px solid #4b5c62; border-radius: 7px; cursor: pointer }
-button:hover { border-color: #a7f6c7 }
-button[aria-pressed=true] { color: #102922; background: #a7f6c7 }
-output { margin-left: auto }
-.stage { display: grid; position: relative; isolation: isolate; overflow: hidden; border-radius: 12px; --wipe: 50% }
-section { grid-area: 1/1; background: #f2f3f6; color: #1c2931; min-width: 0 }
-section img, section iframe { display: block; width: 100%; height: 100%; object-fit: contain; border: 0 }
-.proposed { background: #ebf4ef; clip-path: inset(0 calc(100% - var(--wipe)) 0 0) }
-section:first-child small { display: block; text-align: right }
-.sheet { padding: clamp(14px,3vw,42px) }
-h2 { font-size: clamp(19px,3vw,28px); letter-spacing: -.04em; margin: 0 0 16px }
-.row { background: white; margin: 6px 0; padding: 16px; display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; border-radius: 6px; align-items: baseline }
-.row span { font-size: 14px; color: #59646a }
-.row strong { font-size: 14px; grid-row: span 2; align-self: center; font-weight: 500 }
-.urgent { box-shadow: inset 5px 0 #d0511e; background: #fff2de }
-.urgent strong { color: #963007; font-weight: 700 }
-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y }
-.stage:focus-within, button:focus-visible { outline: 3px solid #a7f6c7; outline-offset: 4px }
-.seam { position: absolute; top: 0; bottom: 0; left: var(--wipe); width: 3px; background: #0d533c; transform: translateX(-50%); pointer-events: none }
-.seam::before { content: "↔"; position: absolute; top: 50%; transform: translate(-50%,-50%); width: 44px; text-align: center; font: 24px/44px system-ui; border-radius: 50%; color: white; background: #0d533c }
-.hint { margin-top: 14px; font-size: 14px }
-@media(max-width:540px) { .row { padding: 14px 10px; font-size: 14px; gap: 4px } .row strong, .row span { font-size: 12px } button { padding: 0 10px } output { width: 100% } }
-@media(prefers-reduced-motion:no-preference) { button { transition: background .15s } }
+/* studio-base v1 — shared by all Web Studio entry templates. Keep byte-identical across templates (cli/init_test.go checks it). */
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --surface-2:#f1f3f7; --ink:#0f172a; --ink-2:#475569; --muted:#64748b;
+  --line:#e2e8f0; --line-2:#cbd5e1; --accent:#2563eb; --accent-ink:#ffffff; --accent-soft:#dbeafe;
+  --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --radius:8px; --radius-sm:6px;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b1020; --surface:#111827; --surface-2:#0f172a; --ink:#e5e7eb; --ink-2:#cbd5e1; --muted:#94a3b8;
+  --line:#1f2937; --line-2:#334155; --accent:#3b82f6; --accent-ink:#0b1020; --accent-soft:#1e3a8a;
+  --ok:#4ade80; --warn:#fbbf24; --danger:#f87171;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
+}}
+html{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;font-weight:700;margin:.4em 0 .2em}
+h2{font-size:20px;line-height:1.25;font-weight:650;margin:0 0 6px}
+p{margin:0;color:var(--ink-2);max-width:66ch}
+small{font-size:13px;color:var(--muted)}
+.kicker{font:600 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+a{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:600 14px var(--font);cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed=true],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-2);border-radius:999px;font:600 12px var(--mono);color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* /studio-base */
+main{width:min(1020px,92%);margin:clamp(24px,5vw,60px) auto}
+nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:24px 0 14px}
+output{margin-left:auto;font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.stage{display:grid;position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);--wipe:50%}
+section{grid-area:1/1;background:var(--surface);color:var(--ink);min-width:0}
+section img,section iframe{display:block;width:100%;height:100%;object-fit:contain;border:0}
+.proposed{background:var(--surface)}
+section:first-child small{display:block;text-align:right}
+.sheet{padding:clamp(16px,3vw,40px)}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:baseline;margin:8px 0;padding:14px 16px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
+.row b{font-weight:600}
+.row span{font-size:13px;color:var(--muted)}
+.row strong{grid-row:span 2;align-self:center;font-weight:650;color:var(--ink-2)}
+.urgent{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 8%,var(--surface))}
+.urgent strong{color:var(--danger)}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.stage:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+.seam{position:absolute;top:0;bottom:0;left:var(--wipe);width:2px;background:var(--accent);transform:translateX(-50%);pointer-events:none}
+.seam::before{content:"↔";position:absolute;top:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:20px/40px var(--font);text-align:center}
+.hint{margin-top:14px;font-size:14px}
+@media(max-width:540px){.row{padding:12px 10px}.row strong,.row span{font-size:12px}output{width:100%;margin-left:0}}
 </style>
 </head>
 <body>
 <main>
-<div class="kicker">Before / After</div>
+<span class="kicker">Before / after</span>
 <h1>__WORK_TITLE__</h1>
-<p>Which print job could miss pickup? Slide across the queue to see how a warning and a specific reason change the handoff.</p>
+<p>Slide across to compare today with the proposal at the same size. Both sides use the same content and state.</p>
 <nav aria-label="Comparison view">
-  <button data-value="0">Today</button>
-  <button data-value="50">Split</button>
-  <button data-value="100">Proposal</button>
+  <button class="btn" data-value="0">Today</button>
+  <button class="btn" data-value="50">Split</button>
+  <button class="btn" data-value="100">Proposal</button>
   <output for="wipe"></output>
 </nav>
 <div class="stage">
@@ -66,7 +88,7 @@ input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opac
   </section>
   <section class="proposed" aria-label="Proposal">
     <div class="sheet">
-      <small style="display:block">Proposal</small>
+      <small>Proposal</small>
       <h2>Print queue</h2>
       <div class="row"><b>Tickets</b><strong>Printing</strong><span>200 copies · 16:00</span></div>
       <div class="row"><b>Floor plan</b><strong>Ready</strong><span>30 copies · 15:00</span></div>
@@ -82,6 +104,7 @@ input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opac
 const range = document.querySelector('#wipe');
 const buttons = document.querySelectorAll('[data-value]');
 function show(value) {
+  value = String(value);
   range.value = value;
   range.parentElement.style.setProperty('--wipe', value + '%');
   document.querySelector('.seam').hidden = value === '0' || value === '100';

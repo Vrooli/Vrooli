@@ -62,7 +62,10 @@ func TestLabWorkflow(t *testing.T) {
 	if err := json.Unmarshal([]byte(call("POST", "/claim", `{"agent":"A"}`, 200)), &job); err != nil {
 		t.Fatal(err)
 	}
-	call("POST", "/jobs/"+job.ID+"/complete", `{"agent":"A","html":"<h1>Study</h1>","note":"Observed"}`, 200)
+	result := call("POST", "/jobs/"+job.ID+"/complete", `{"agent":"A","model":"artist","executionId":"run-2","html":"<h1>Study</h1>","note":"Observed"}`, 200)
+	if !strings.Contains(result, "artist") || !strings.Contains(result, "run-2") {
+		t.Fatal(result)
+	}
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/lab/jobs/"+job.ID+"/artifact", nil))
 	if rec.Code != 200 || rec.Body.String() != "<h1>Study</h1>" || !strings.Contains(rec.Header().Get("Content-Security-Policy"), "sandbox allow-scripts") {

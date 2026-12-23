@@ -19,6 +19,12 @@ import (
 	"github.com/vrooli/api-core/storage"
 )
 
+const (
+	captureBudget = 150 * time.Second
+	// The CLI waits 300 seconds, so the server must answer before that.
+	captureQueueBudget = 270 * time.Second
+)
+
 //go:embed capture.py
 var captureScript []byte
 
@@ -136,7 +142,7 @@ func (c *CaptureService) Capture(ctx context.Context, versionID string) (map[str
 		}
 		args = []string{scriptPath, "--url", preview, "--out", outDir}
 	}
-	runCtx, cancel := context.WithTimeout(ctx, 150*time.Second)
+	runCtx, cancel := context.WithTimeout(ctx, captureBudget)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, py, args...)
 	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1")

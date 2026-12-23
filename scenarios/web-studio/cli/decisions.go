@@ -81,11 +81,24 @@ var motionPolicy []byte
 var designStandard string
 
 func motionInstruction(requested string, decisions json.RawMessage) (string, string, error) {
+	return policyInstruction("motion", motionPolicy, requested, decisions)
+}
+
+//go:embed ambition.json
+var ambitionPolicy []byte
+
+func ambitionInstruction(requested string, decisions json.RawMessage) (string, string, error) {
+	return policyInstruction("ambition", ambitionPolicy, requested, decisions)
+}
+
+// policyInstruction resolves one named creative policy from its flag, the
+// decisions document or the policy's own default, in that order.
+func policyInstruction(name string, policy []byte, requested string, decisions json.RawMessage) (string, string, error) {
 	var def struct {
 		ID, Default, Guidance string
 		Options               []struct{ ID, Value string }
 	}
-	if err := json.Unmarshal(motionPolicy, &def); err != nil {
+	if err := json.Unmarshal(policy, &def); err != nil {
 		return "", "", err
 	}
 	if len(decisions) > 0 {
@@ -107,7 +120,7 @@ func motionInstruction(requested string, decisions json.RawMessage) (string, str
 				return "", "", fmt.Errorf("invalid %s choice", def.ID)
 			}
 			if requested != "" && requested != choice.ID {
-				return "", "", fmt.Errorf("conflicting motion modes in --decisions and --motion")
+				return "", "", fmt.Errorf("conflicting %s modes in --decisions and --%s", name, name)
 			}
 			requested = choice.ID
 		}
@@ -120,5 +133,5 @@ func motionInstruction(requested string, decisions json.RawMessage) (string, str
 			return requested, option.Value + "\n" + def.Guidance, nil
 		}
 	}
-	return "", "", fmt.Errorf("unknown motion mode %q", requested)
+	return "", "", fmt.Errorf("unknown %s mode %q", name, requested)
 }

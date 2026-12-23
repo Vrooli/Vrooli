@@ -5,73 +5,91 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>__WORK_TITLE__</title>
-<!-- Edit the review question and each article. Its first button opens a larger view.
-     For a full prototype, replace the button with <a href="versions/v1/index.html">…</a>.
-     Use a real relative path inside this folder. Remove the dialog and script if unused. -->
+<!-- Option cards. Click an option to enlarge its art. For a full prototype, replace
+     the button with <a class="open" href="versions/v1/index.html">…</a> and drop the dialog.
+     Every template shares the studio-base block below; keep it byte-identical. -->
 <style>
-* { box-sizing: border-box }
-body { margin: 0; background: #faf8f1; color: #242722; font: 16px/1.5 system-ui,sans-serif }
-main { width: min(1160px,91%); margin: clamp(24px,5vw,68px) auto }
-header, footer, .bar { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px }
-header { font: bold 12px monospace; text-transform: uppercase; letter-spacing: .1em; padding-bottom: 16px; border-bottom: 1px solid }
-header span:first-child::before { content: "✳"; font-size: 24px; vertical-align: middle; margin-right: 10px }
-h1 { font: normal clamp(38px,6vw,82px)/1.04 Georgia,serif; letter-spacing: -.055em; margin: .55em 0 .24em; overflow-wrap: anywhere }
-p { margin: 0; color: #505549; max-width: 64ch }
-.grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,390px),1fr)); gap: 32px; margin: 36px 0 }
-article { min-width: 0 }
-h2 { font-size: 21px; letter-spacing: -.03em; margin: 16px 0 4px }
-button, a { cursor: pointer; min-height: 46px; font: inherit; color: inherit; background: none; border: 0; padding: 0 }
-:focus-visible { outline: 3px solid #054acc; outline-offset: 4px }
-.open { display: block; width: 100%; position: relative; text-align: left }
-.open::after { content: "↗"; position: absolute; top: 12px; right: 12px; background: #faf8f1; color: #171915; border-radius: 50%; width: 40px; text-align: center; font: 24px/40px system-ui }
-.open:hover::after { color: white; background: #242722 }
-.art { display: block; container-type: inline-size; aspect-ratio: 1.6; overflow: hidden; position: relative; isolation: isolate; color: #261d20 }
-.art img { width: 100%; height: 100%; object-fit: contain }
-.art b, .art small { position: absolute; left: 7%; bottom: 8%; font: bold 3cqw/1 monospace; letter-spacing: .03em }
-.art b { top: 9%; bottom: auto; font: 900 15cqw/.82 Arial,sans-serif; letter-spacing: -.09em }
-.edition { background: #ff7044 }
-.edition::before { content: ""; position: absolute; inset: -12% -16% -16% 30%; border-radius: 50%; background: repeating-radial-gradient(ellipse,#271f24 0 1.6cqw,transparent 1.7cqw 3.2cqw); transform: rotate(40deg); z-index: -1 }
-.edition b { color: #fff6cb; text-shadow: .28cqw .28cqw #261d20 }
-.edition small { background: #ff7044; padding: 1cqw }
-.date { background: #243bc1; color: #ecf8c2 }
-.date b { font: normal 29cqw/.8 Georgia,serif; letter-spacing: -.08em }
-.date::before { content: ""; position: absolute; width: 50%; aspect-ratio: 1; background: repeating-conic-gradient(#c6ee98 0deg 7deg, transparent 7deg 14deg); right: 4%; bottom: -10%; border-radius: 50% }
-.date small { line-height: 1.45 }
-footer { border-top: 1px solid #babcb2; padding-top: 16px }
-footer b { font-size: 14px }
-dialog { width: min(94%,900px); max-height: 94dvh; background: #faf8f1; padding: 16px; border: none }
-dialog::backdrop { background: #151613d9 }
-.bar { margin-bottom: 12px }
-.bar h2 { margin: 0 }
-.bar button { padding: 0 14px; border: 1px solid }
-@media(prefers-reduced-motion:no-preference) { .open::after { transition: background .18s, color .18s } }
+/* studio-base v1 — shared by all Web Studio entry templates. Keep byte-identical across templates (cli/init_test.go checks it). */
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --surface-2:#f1f3f7; --ink:#0f172a; --ink-2:#475569; --muted:#64748b;
+  --line:#e2e8f0; --line-2:#cbd5e1; --accent:#2563eb; --accent-ink:#ffffff; --accent-soft:#dbeafe;
+  --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --radius:8px; --radius-sm:6px;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b1020; --surface:#111827; --surface-2:#0f172a; --ink:#e5e7eb; --ink-2:#cbd5e1; --muted:#94a3b8;
+  --line:#1f2937; --line-2:#334155; --accent:#3b82f6; --accent-ink:#0b1020; --accent-soft:#1e3a8a;
+  --ok:#4ade80; --warn:#fbbf24; --danger:#f87171;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
+}}
+html{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;font-weight:700;margin:.4em 0 .2em}
+h2{font-size:20px;line-height:1.25;font-weight:650;margin:0 0 6px}
+p{margin:0;color:var(--ink-2);max-width:66ch}
+small{font-size:13px;color:var(--muted)}
+.kicker{font:600 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+a{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:600 14px var(--font);cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed=true],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-2);border-radius:999px;font:600 12px var(--mono);color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* /studio-base */
+main{width:min(1160px,92%);margin:clamp(24px,5vw,64px) auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:28px;margin:34px 0}
+article{min-width:0}
+.open{display:block;width:100%;position:relative;padding:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface);cursor:pointer}
+.open:hover{border-color:var(--accent)}
+.open .badge{position:absolute;top:12px;right:12px;z-index:2;width:34px;height:34px;border-radius:50%;background:var(--surface);border:1px solid var(--line-2);color:var(--accent);font:20px/32px var(--font);text-align:center}
+.art{display:block;container-type:inline-size;aspect-ratio:16/10;overflow:hidden;position:relative;isolation:isolate;background:var(--surface-2)}
+.art img{width:100%;height:100%;object-fit:contain}
+.art .mark{position:absolute;left:6%;top:12%;font:800 15cqw/.82 var(--font);letter-spacing:0;color:var(--ink)}
+.art .tag{position:absolute;left:6%;bottom:8%;font:600 3cqw/1.3 var(--mono);color:var(--muted)}
+.art.a{background:linear-gradient(140deg,var(--accent-soft),var(--surface-2))}
+.art.b{background:linear-gradient(140deg,var(--surface-2),var(--accent-soft))}
+h2{margin:14px 0 4px}
+.foot{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:18px}
+dialog{width:min(94%,920px);max-height:94dvh;padding:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(2,6,23,.6)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.bar h2{margin:0}
 </style>
 </head>
 <body>
 <main>
-<header><span>Print direction</span><span>Two directions</span></header>
+<header class="top"><span class="kicker">Web Studio · options</span><span class="chip">2 directions</span></header>
 <h1>__WORK_TITLE__</h1>
-<p>Which poster would help a passerby remember when to visit the print fair? Open each design at a larger size before choosing.</p>
+<p>Which direction should we pursue? Open each option at full size before choosing, then answer in the review.</p>
 <div class="grid">
   <article>
-    <button class="open" aria-label="Enlarge the name-first poster">
-      <span class="art edition"><b>Print<br>Fair</b><small>18 MAY &nbsp; / &nbsp; PIER 6</small></span>
+    <button class="open" aria-label="Enlarge option A">
+      <span class="badge" aria-hidden="true">↗</span>
+      <span class="art a"><span class="mark">A</span><span class="tag">DIRECTION A</span></span>
     </button>
-    <h2>A &nbsp; Lead with the name</h2>
-    <p>The fair reads from across the street. Visitors have to get closer for the date and location.</p>
+    <h2>A&nbsp;· Lead with the name</h2>
+    <p>The name reads first and carries the page. Details group beneath it.</p>
   </article>
   <article>
-    <button class="open" aria-label="Enlarge the date-first poster">
-      <span class="art date"><b>18</b><small>MAY &nbsp; / &nbsp; PIER 6<br>PRINT FAIR</small></span>
+    <button class="open" aria-label="Enlarge option B">
+      <span class="badge" aria-hidden="true">↗</span>
+      <span class="art b"><span class="mark">B</span><span class="tag">DIRECTION B</span></span>
     </button>
-    <h2>B &nbsp; Lead with the date</h2>
-    <p>The day fills half the sheet. The smaller type groups the month, location and event name together.</p>
+    <h2>B&nbsp;· Lead with the task</h2>
+    <p>The primary action dominates. Everything else stays quiet until needed.</p>
   </article>
 </div>
-<footer><b>Recommendation</b><p>Try B at the station. Check whether someone walking past can recall both the day and the month.</p></footer>
+<footer class="foot"><span class="chip">Recommendation</span><p>Try B first and check whether the primary action is obvious without reading.</p></footer>
 </main>
 <dialog aria-labelledby="name">
-  <div class="bar"><h2 id="name"></h2><button id="close">Close ×</button></div>
+  <div class="bar"><h2 id="name"></h2><button class="btn" id="close">Close</button></div>
   <div id="stage"></div>
 </dialog>
 <script>
@@ -79,7 +97,7 @@ const dialog = document.querySelector('dialog');
 document.querySelectorAll('button.open').forEach(button => {
   button.onclick = () => {
     document.querySelector('#name').textContent = button.closest('article').querySelector('h2').textContent;
-    document.querySelector('#stage').replaceChildren(button.firstElementChild.cloneNode(true));
+    document.querySelector('#stage').replaceChildren(button.querySelector('.art').cloneNode(true));
     dialog.showModal();
   };
 });

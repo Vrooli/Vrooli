@@ -164,6 +164,7 @@ function report(s, catalog = [], record, direction) {
       " --request " +
       quote(record.id) +
       " --research " + research +
+      (s.ambition ? " --ambition " + quote(s.ambition) : "") +
       (s.motion ? " --motion " + quote(s.motion) : ""),
     'Before production repeat compose with --plan FILE containing a JSON array of planned resources. Each entry needs kind, resourceId, revision and reason. Resolve exact revisions first. Planned selections and --skills are intentions only.',
     image

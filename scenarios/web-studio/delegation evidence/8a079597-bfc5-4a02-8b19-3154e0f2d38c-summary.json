@@ -1,0 +1,98 @@
+{
+  "actual_model": "",
+  "cost_usd": 0,
+  "diff": {
+    "files": 0,
+    "bytes": "0",
+    "available": {
+      "state": "unavailable",
+      "reason": "imported run has no sandbox"
+    }
+  },
+  "duration_ms": "343677",
+  "error": "",
+  "event_counts": {},
+  "events_availability": {
+    "state": "available",
+    "reason": ""
+  },
+  "external_tool_calls": 206,
+  "fallback_count": 0,
+  "files_read_more_than_once": 0,
+  "goal_outcome": null,
+  "heartbeat_gap_ms": "0",
+  "longest_event_gap_ms": "0",
+  "project_owned_tool_calls": 6,
+  "receipt_count": 0,
+  "receipts_availability": {
+    "state": "unobserved",
+    "reason": "no verified receipts correlated to this run"
+  },
+  "repeated_tool_calls": 45,
+  "requested_model": "",
+  "research_budget": {
+    "availability": {
+      "reason": "no research budget is bound to this run",
+      "state": "unobserved"
+    },
+    "provenance": "Budget data comes from the run-bound research ledger; spend rows are recorded Treasury settlement evidence. Free-alternative rows are immutable agent-observed comparator evidence linked to one settlement, not independently verified provider claims. Missing rows do not establish zero spend or prove no free alternative was available.",
+    "spend_availability": {
+      "reason": "no run-bound Treasury settlement records are available; this does not establish zero spend",
+      "state": "unobserved"
+    },
+    "summary": null
+  },
+  "result": {
+    "selection_status": "",
+    "selection_rule": "",
+    "candidate_count": 0,
+    "structured_status": "",
+    "structured_method": "",
+    "diagnostic_codes": []
+  },
+  "run_id": "8a079597-bfc5-4a02-8b19-3154e0f2d38c",
+  "status": "complete",
+  "time_accounting": {
+    "model_generating_ms": "2345",
+    "tool_executing_ms": "94652",
+    "idle_waiting_ms": "0",
+    "awaiting_human_ms": "9376",
+    "unattributable_ms": "237304",
+    "model_tokens": "0",
+    "tool_tokens": "0",
+    "idle_tokens": "0",
+    "human_tokens": "0",
+    "unattributable_tokens": "1946482"
+  },
+  "tokens": "1946482",
+  "tools": [],
+  "turns": 0,
+  "usage_spend": {
+    "weight_policy_version": "operator-non-cache-v2-2026-10-27",
+    "runs": [
+      {
+        "run_id": "8a079597-bfc5-4a02-8b19-3154e0f2d38c",
+        "status": "complete",
+        "model": "unknown",
+        "tokens_known": true,
+        "non_cache_tokens": 42801,
+        "cache_read_tokens": 1903681,
+        "weight": null,
+        "weighted_tokens": null
+      }
+    ],
+    "weights": {
+      "luna": 1,
+      "sol": 10,
+      "terra": 5
+    },
+    "total_weighted_tokens": 0,
+    "total_non_cache_tokens": 42801,
+    "weighted_complete": false,
+    "weight_unknown_runs": [
+      "8a079597-bfc5-4a02-8b19-3154e0f2d38c"
+    ],
+    "usage_unknown_runs": []
+  },
+  "work_references": []
+}
