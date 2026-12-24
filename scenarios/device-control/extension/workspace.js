@@ -14,6 +14,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === draftAlarm) return queueDraft(currentDraft);
   if (alarm.name === returnAlarm) return forgetReturn();
   if (alarm.name === HOST_ALARM) return pollHost();
+  if (alarm.name === agentTabSweepAlarm) return sweepAgentTabs().catch(() => {});
   if (alarm.name !== 'pending') return;
   if (busy) {
     // A permission prompt can outlive the pending request.
@@ -273,7 +274,7 @@ async function openAgentTab(message, source) {
   const url = new URL('/chrome-tab.html#agent', source).href;
   let openedTabId;
   try {
-    const { created, groupId } = await createAgentTab(url);
+    const { created, groupId } = await openAgentTabForPairing(url, source, Date.parse(pending.expiresAt));
     openedTabId = created.id;
     for (let i = 0; i < 250; i++) {
       const tab = await tabDeadline(chrome.tabs.get(created.id));
@@ -292,6 +293,7 @@ async function openAgentTab(message, source) {
   } catch {
     if (openedTabId && active?.tabId !== openedTabId) {
       await chrome.tabs.remove(openedTabId).catch(() => {});
+      await forgetAgentTab(openedTabId).catch(() => {});
     }
     if (active?.agentTab) await revoke();
     await clearPending();

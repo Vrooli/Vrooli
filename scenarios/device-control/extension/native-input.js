@@ -3,6 +3,7 @@
 const allowedKeys = new Map([
   ['Backspace', 8], ['Tab', 9], ['Enter', 13], ['Escape', 27],
   ['ArrowLeft', 37], ['ArrowUp', 38], ['ArrowRight', 39], ['ArrowDown', 40],
+  ['BrowserBack', 0], ['Space', 32],
 ]);
 
 // The viewer draws over its own frame. No cursor, script, style or timer is
@@ -30,6 +31,8 @@ function validateInput(action, frame) {
   } else if (targetActions.has(type)) {
     if (typeof selector !== 'string' || !selector || selector.length > 2048 ||
         selector.trim().startsWith('@bas-')) return 'selector_invalid';
+  } else if (type === 'press_key' || type === 'insert_text') {
+    // Focused-field keyboard input does not depend on a preview frame.
   } else if (type !== 'scroll' || action.url || action.viewport_width || action.viewport_height) {
     if (!frame || action.url !== frame.url || action.viewport_width !== frame.width ||
         action.viewport_height !== frame.height || !Number.isInteger(x) || !Number.isInteger(y) ||
@@ -55,7 +58,7 @@ async function nativeInput(lease, tab, action, present) {
   const { type, x = 0, y = 0 } = action;
   const { ref } = action;
   const selector = targetActions.has(type) ? action.selector : undefined;
-  const frame = targetActions.has(type) || (type === 'scroll' && !action.url) ? undefined : lease.previewFrame;
+  const frame = targetActions.has(type) || type === 'press_key' || type === 'insert_text' || (type === 'scroll' && !action.url) ? undefined : lease.previewFrame;
   const invalid = validateInput(action, frame);
   if (invalid) return invalid;
   const socket = lease.socket;
@@ -73,13 +76,13 @@ async function nativeInput(lease, tab, action, present) {
   const document = { tabId: tab.id, ...(documentId && { documentIds: [documentId] }) };
   const inspect = confirm => tabDeadline(chrome.scripting.executeScript({
     target: document, func: inspectInput,
-    args: [{ type, selector, ref, x, y, x2: action.x2, y2: action.y2, url: tab.url, frame, policy: fieldPolicy, confirm, clearFirst: action.clear_first !== false }],
+    args: [{ type, selector, ref, x, y, x2: action.x2, y2: action.y2, url: tab.url, frame, policy: fieldPolicyFor(lease), confirm, clearFirst: action.clear_first !== false }],
   }), 2500);
   if (ref) {
     // A human may have begun entering a password or an account secret since
     // the observation. Use the same guard as protected screenshots and text.
     const [check] = await tabDeadline(chrome.scripting.executeScript({
-      target: document, func: inspectPage, args: [tab.url, fieldPolicy],
+      target: document, func: inspectPage, args: [tab.url, fieldPolicyFor(lease)],
     }), 2500);
     if (!current() || check?.frameId !== 0 || check.documentId !== documentId ||
         !check.result || check.result.private) return 'private_content';
@@ -115,12 +118,14 @@ async function nativeInput(lease, tab, action, present) {
   };
   const clear = type === 'type' && action.clear_first === true && !action.value;
   if (clear && !result.editable) return 'input_unavailable';
-  if ((type === 'type' && !clear) || type === 'insert_text') {
+  if (type === 'press_key' && action.value === 'BrowserBack') {
+    await tabDeadline(chrome.tabs.goBack(tab.id), 6000);
+  } else if ((type === 'type' && !clear) || type === 'insert_text') {
     if (!result.editable) return 'input_unavailable';
     await dispatch('Input.insertText', { text: action.value });
   } else if (type === 'press_key' || clear) {
     const key = clear ? 'Backspace' : action.value;
-    const event = { key, code: key, windowsVirtualKeyCode: allowedKeys.get(key) };
+    const event = key === 'Space' ? { key: ' ', code: 'Space', windowsVirtualKeyCode: 32 } : { key, code: key, windowsVirtualKeyCode: allowedKeys.get(key) };
     const down = key === 'Enter' ? { type: 'keyDown', text: '\r' } : { type: 'rawKeyDown' };
     await dispatch('Input.dispatchKeyEvent', { ...event, ...down });
     await dispatch('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });

@@ -113,7 +113,14 @@ func (q *managedQualification) probe(ctx context.Context) (report sessionpermiss
 	if state.URL != target || state.Title != challenge {
 		return report, errors.New("qualification page state mismatch")
 	}
-	caps := []sessionpermission.Capability{sessionpermission.CapabilityObserve, sessionpermission.CapabilityControl}
+	caps := []sessionpermission.Capability{
+		sessionpermission.CapabilityObserve,
+		sessionpermission.CapabilityControl,
+		sessionpermission.CapabilityExtensionInventory,
+		sessionpermission.CapabilityExtensionHostPermissions,
+		sessionpermission.CapabilityExtensionInstall,
+		sessionpermission.CapabilityExtensionLoad,
+	}
 	// The normalized tree is optional. Never advertise it on screenshot
 	// evidence alone, or prevent basic navigation if it is unavailable.
 	tree, treeErr := q.client.GetAccessibilityTree(ctx, session.SessionID, execution, session.LeaseID, session.ActivePageID)

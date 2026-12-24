@@ -20,10 +20,17 @@ func agentFlowStep(iteration int, plan internalflows.AgentPlan) Step {
 	case strategy.RouteSemanticTarget, strategy.RouteSettings, strategy.RouteLifecycle:
 		step.Target = plan.Action
 	case strategy.RouteInput:
-		if op.Kind == "key" {
+		switch op.Kind {
+		case "key", "text":
 			step.Target = fmt.Sprint(plan.Value)
-		} else if plan.Value != nil {
-			step.Arguments["direction"] = plan.Value
+		case "tap":
+			if plan.Point != nil {
+				step.Arguments["x"], step.Arguments["y"] = plan.Point.X, plan.Point.Y
+			}
+		default:
+			if plan.Value != nil {
+				step.Arguments["direction"] = plan.Value
+			}
 		}
 	case strategy.RouteProperty:
 		step.Arguments["name"] = plan.Action
@@ -142,9 +149,9 @@ func (t *agentIteration) executeFlow(ctx context.Context, lease Session) error {
 		// text from a private screen and need not enter the agent report.
 		t.run.Result.Resolutions = append(t.run.Result.Resolutions, Resolution{Rung: resolution.Rung, Confidence: resolution.Confidence})
 		switch resolution.Rung {
-		case "semantic-snapshot-reuse":
+		case "semantic-snapshot-reuse", "semantic-ref-reuse":
 			t.run.StageMetrics.SemanticSnapshotFlowReuses++
-		case "semantic-snapshot-observation":
+		case "semantic-snapshot-observation", "semantic-ref-observation":
 			recordSemanticObservation(&t.run.StageMetrics, strategy.SemanticSnapshot{Source: resolution.Source, FreshnessMS: resolution.FreshnessMS}, time.Duration(resolution.ObservationUS)*time.Microsecond)
 			t.run.StageMetrics.ObservationMS += resolution.ObservationMS
 		}

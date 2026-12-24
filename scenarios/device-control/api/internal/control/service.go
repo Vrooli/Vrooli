@@ -17,8 +17,10 @@ import (
 	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/routecapture"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/usbonboarding"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/browsertarget"
 	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
@@ -121,9 +123,12 @@ type Service struct {
 	actuationCauses         map[string]actuationCause
 	auditAliases            map[string]map[string]struct{}
 	agentPlanner            internalflows.AgentPlanner
+	routeSink               routecapture.Sink
 	agentObservationPolicy  internalflows.AgentObservationPolicy
 	localCDPDiscovery       func() (string, bool)
 	visualInferenceRunner   internalflows.InferenceRunner
+	browserTargets          browsertarget.TargetService
+	desktopAgentAuthorizer  func(context.Context, DeviceTargetRunBinding) error
 	semanticOptions         *internalflows.SemanticOptionController
 	apkInspector            androidartifact.APKInspector
 	androidArtifactResolver interface {
@@ -136,6 +141,11 @@ type Service struct {
 	pendingPairings    map[string]pendingPairing
 	bridgeInventoryErr string
 	maxVolumePercent   int
+
+	// Interactive agent sessions own goal/context, selected observation
+	// modalities, steering notes and an audited action history across calls.
+	agentSessionMu sync.Mutex
+	agentSessions  map[string]*agentSessionRecord
 }
 
 type leasedEffectAdapter struct {
@@ -364,6 +374,9 @@ func NewWithDB(registry *strategyregistry.Registry, db routedDB, roots ...*filer
 	}
 	s.restoreTransportStrategies()
 	if err := s.loadWebViewAttachments(); err != nil {
+		return nil, err
+	}
+	if err := s.restoreAgentSessions(); err != nil {
 		return nil, err
 	}
 	return s, nil

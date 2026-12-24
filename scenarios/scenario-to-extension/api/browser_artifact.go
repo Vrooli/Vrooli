@@ -153,7 +153,7 @@ func (bm *BuildManager) VerifyBrowserExtensionArtifact(buildID, expectedDigest s
 			}
 			manifestFile = entry
 		}
-		if entry.Name == browserPermissionProbePath || entry.Name == "__vrooli_bas/permission-report.js" {
+		if entry.Name == browserPermissionProbePath || entry.Name == "vrooli_bas/permission-report.js" {
 			probeFiles[entry.Name] = entry
 		}
 	}
@@ -188,8 +188,8 @@ func (bm *BuildManager) VerifyBrowserExtensionArtifact(buildID, expectedDigest s
 			return BrowserExtensionArtifactMetadata{}, errors.New("release artifact has an incomplete Device Control permission-report contract")
 		}
 		for path, expected := range map[string][]byte{
-			browserPermissionProbePath:          []byte(browserPermissionProbeHTML),
-			"__vrooli_bas/permission-report.js": []byte(browserPermissionProbeJS),
+			browserPermissionProbePath:        []byte(browserPermissionProbeHTML),
+			"vrooli_bas/permission-report.js": []byte(browserPermissionProbeJS),
 		} {
 			reader, openErr := probeFiles[path].Open()
 			if openErr != nil {

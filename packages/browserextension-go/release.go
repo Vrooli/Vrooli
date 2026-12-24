@@ -24,21 +24,22 @@ type ArtifactMetadata struct {
 // ReleaseManifest is the durable record that binds one built extension
 // artifact to its identity, contract, permissions and distribution metadata.
 type ReleaseManifest struct {
-	SchemaVersion           int               `json:"schema_version"`
-	ExtensionID             string            `json:"extension_id"`
-	Name                    string            `json:"name"`
-	Version                 string            `json:"version"`
-	Channel                 string            `json:"channel"`
-	ArtifactSHA256          string            `json:"artifact_sha256"`
-	ManifestSHA256          string            `json:"manifest_sha256"`
-	ArtifactBytes           int64             `json:"artifact_bytes"`
-	Permissions             []string          `json:"permissions"`
-	OptionalPermissions     []string          `json:"optional_permissions"`
-	HostPermissions         []string          `json:"host_permissions"`
-	OptionalHostPermissions []string          `json:"optional_host_permissions"`
-	ProtocolVersions        []string          `json:"protocol_versions"`
-	Capabilities            []string          `json:"capabilities"`
-	StoreURLs               map[string]string `json:"store_urls,omitempty"`
+	SchemaVersion           int                `json:"schema_version"`
+	ExtensionID             string             `json:"extension_id"`
+	Name                    string             `json:"name"`
+	Version                 string             `json:"version"`
+	Channel                 string             `json:"channel"`
+	ArtifactSHA256          string             `json:"artifact_sha256"`
+	ManifestSHA256          string             `json:"manifest_sha256"`
+	ArtifactBytes           int64              `json:"artifact_bytes"`
+	Permissions             []string           `json:"permissions"`
+	OptionalPermissions     []string           `json:"optional_permissions"`
+	HostPermissions         []string           `json:"host_permissions"`
+	OptionalHostPermissions []string           `json:"optional_host_permissions"`
+	ProtocolVersions        []string           `json:"protocol_versions"`
+	Capabilities            []string           `json:"capabilities"`
+	StoreURLs               map[string]string  `json:"store_urls,omitempty"`
+	Owner                   *OwnerPresentation `json:"owner,omitempty"`
 }
 
 // NewReleaseManifest builds a deterministic release record from verified
@@ -75,6 +76,7 @@ func NewReleaseManifest(artifact ArtifactMetadata, source SourceMetadata, storeO
 		ProtocolVersions:        source.ProtocolVersions,
 		Capabilities:            source.Capabilities,
 		StoreURLs:               stores,
+		Owner:                   source.Owner,
 	}
 	if err := ValidateReleaseManifest(release); err != nil {
 		return ReleaseManifest{}, err
@@ -127,6 +129,11 @@ func ValidateReleaseManifest(release ReleaseManifest) error {
 		}
 		if err := ValidateStoreURL(storeURL); err != nil {
 			return fmt.Errorf("%s store URL: %w", browser, err)
+		}
+	}
+	if release.Owner != nil {
+		if err := ValidateOwnerPresentation(*release.Owner); err != nil {
+			return fmt.Errorf("owner: %w", err)
 		}
 	}
 	return nil

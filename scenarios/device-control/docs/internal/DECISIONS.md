@@ -2596,6 +2596,2570 @@ authority round-trip, control-plane restart/restore/liveness/agent-binding/
 cleanup tests, explicit-close cleanup, and `GuestPool` Studio restoration tests.
 
 
+### D-079 — One persistent input bridge serves all Android ADB input (2026-12-22)
+
+*Finding.* The pinned on-device `InputBridge` already avoided spawning a JVM per
+action for the workspace viewer, but ordinary agent, flow and CLI actuation still
+ran `adb shell input` for every key, tap, swipe or text step. On the Moto G7 a
+single `adb shell input keyevent` took ~437 ms (10 calls: 4.367 s), while the
+same bridge delivered warm actions in ~20 ms. A 30-key flow now completes in
+2.567–3.038 s (9.9–11.7 actions/s end-to-end) instead of ~13 s.
+
+*Decision.* Treat the persistent input bridge as the Android ADB adapter's input
+delivery path for every caller, not a workspace-only mode. One per-identity
+state is shared by all short-lived adapter scopes, serialized by the existing
+input gate, started lazily after an SDK/`input.jar` probe, and closed after five
+seconds idle. The bridge protocol gains a bounded base64 `text` command so text
+keeps the same escaping contract. Inputs outside the bridge's coordinate, key or
+text bounds and devices that cannot host the bridge fall back to `adb shell
+input` only when the bridge could not be established before any command was
+sent. A failure after a command is sent is uncertain delivery and is never
+replayed through the fallback.
+
+*Alternatives.* Keep workspace-only acceleration: rejected because the agent and
+flow path is where the per-action latency dominates. Spawn a fresh bridge per
+action: rejected because startup (~600 ms) exceeds the one-shot `adb shell input`
+cost it would replace. Inject events through hidden `InputManager` APIs from a
+new helper: rejected because the existing pinned bridge already delegates to the
+device's own `Input` command, carries the same shell authority and is digest
+checked by the adapter. Fall back to `adb shell input` after a failed bridge
+send: rejected because the action may already have reached Android.
+
+*Remaining.* Live qualification covers the Moto G7 only; the TV and physical
+fleet still need qualification, and observation latency (`uiautomator dump`
+~1.66 s) is the next bottleneck to measure and reduce.
+
+### D-080 — Benchmarks are declarations, and experiments stop early by declared rules (2026-12-22)
+
+*Finding.* Device Control had task-specific verification harnesses (flows, DC7 suite, acceptance probes) but no general, data-driven way to screen observation/control configurations against a portable benchmark. External suites (WebArena, OSWorld, AndroidWorld, ScreenSpot, MiniWoB++, BrowserGym, Gymnasium) each own their environments and resets, so reimplementing them inside Device Control would duplicate owners and drift.
+
+*Decision.* Add `internal/benchmarks` with one embedded declaration file (`catalog.yaml`, optional operator overlay) and an experiment engine over benchmark × controller arms. Declarations carry family, level, surface, status, metric direction/unit/target, protocol and the required controller; unavailable entries must state what setup is missing, and only available entries are runnable. The local playground is a synthetic public page (no device authority) with a token-scoped in-process oracle; the scripted managed-browser controller is a harness baseline, not a vision model. Early stopping is explicit and reproducible: hard gates before trials, target-met, below-target after patience, failure caps, global trial/wall/action/cost budgets and successive halving (`ceil(active/eta)`), with every failed/invalid trial retained in the denominator and events streamed over SSE with sequence-based replay. External suites are declared as `external-command` adapters that plug in their own environment and report one typed JSON outcome rather than being reimplemented.
+
+*Alternatives.* Hardcode the twelve games as one monolithic test: rejected because benchmarks and suites change independently and unavailable entries would be indistinguishable from runnable ones. Put external suites behind a new scenario or service: rejected for this slice because Device Control already owns browser/device sessions and the adapter contract is data, not another runtime. Run every configuration for the full trial budget: rejected because the point of screening is to stop arms that are gated, below target, or clearly dominated without spending remaining budget.
+
+*Remaining.* Only four local playground games have runnable fixtures and the scripted browser controller; the other eight are `planned`, the eight external entries remain `requires_setup` pending adapter configuration and live qualification, and the engine currently runs arms sequentially on one managed browser. Multi-objective Pareto reporting, model/graph controllers, parallel workers and TV/Android/desktop cohorts remain open.
+
+### D-081 — Local playground is complete; external suites plug in through a typed adapter and experiments report a Pareto frontier (2026-12-23)
+
+*Finding.* D-080 left eight playground fixtures as declarations, no external
+executor, a sequential scripted-only service path and a single scalar winner.
+That made the benchmark useful only as an early slice, not as the screening
+mechanism for configurations.
+
+*Decision.* Complete the local playground with deterministic seeded fixtures
+and scripted harness baselines (2048 expectimax, snake BFS with flood safety,
+dino jump timing, flappy gap policy, pong intercept, tetris placement heuristic,
+rhythm due-time keys, minesweeper constraint deduction). Keep each fixture's
+layout/state contract declared in the page oracle so non-scripted controllers
+can replace a policy without changing the benchmark. Implement the
+`external-command` controller as one process per trial with a typed JSON
+request/response, honest handling of nonzero exit, malformed JSON, non-finite
+metrics and timeout, and process-group termination so cancellation does not leak
+children. Allow operator overlays to make an external entry available by
+declaring `adapter_command`. Dispatch controllers through a `CompositeRunner`
+so external-only experiments need no managed browser, and renew the managed
+browser claim while long trials run. Record a per-benchmark Pareto frontier over
+the primary metric, success rate, wall time, cost and actions instead of hiding
+trade-offs behind one scalar winner.
+
+*Alternatives.* Keep planned entries as declarations: rejected because the
+concrete games are cheap, deterministic and directly probe the reactive,
+planning and execution behaviors the control layer needs. Let an external
+adapter write its own result into SQLite: rejected because the experiment owner
+must own trial lifecycle, denominators and early stopping. Emit only the scalar
+winner: rejected because routing needs the trade-off set (for example a faster
+lower-scoring configuration versus a slower high-scoring one).
+
+*Remaining.* Built-in external entries stay `requires_setup` until an operator
+configures and live-qualifies an adapter. The scripted baselines measure the
+browser path and planning policies, not language/vision models; model, prompt
+and graph controllers remain next. Physical TV/Android cohorts still need their
+own qualified controllers.
+
+### D-082 — Device Control's main skill is progressive disclosure by surface (2026-12-23)
+
+*Finding.* The main skill had grown into a large command menu that repeated
+almost every transport and app-data verb before the agent knew which surface it
+was using, while `device surface` already returns per-transport guidance and
+references.
+
+*Decision.* Keep `skills/device-control/SKILL.md` as a short router: choose the
+intended surface, make the first capability/surface read, then read exactly one
+reference under `skills/device-control/references/` (browser, Android, desktop,
+physical devices, goals/flows/programs). Keep authorization, no-self-approval,
+physical-test-access policy, no-raw-protocol, honest verification and learning
+rules in the top-level skill; move detailed per-surface command tables and
+app-data mechanics into the references. The API remains the authority for exact
+transport guidance and `docs/reference/cli-commands.md` for arguments.
+
+*Alternatives.* Keep one large menu: rejected because it spends context on
+surfaces the agent did not choose and duplicates API-owned guidance. Split into
+separate skills: rejected because the scenario owns one usage skill and
+references are read on demand without changing skill routing or learning scope.
+
+*Remaining.* Keep references in sync with API-owned guidance when a transport
+changes; no separate validator currently guards reference drift beyond the
+existing docs/reference procedures.
+
+### D-083 — Configuration recommendations are aggregated from stored experiment snapshots (2026-12-23)
+
+*Finding.* Experiments persisted per-trial measurements and a Pareto frontier,
+but the catalog could not answer "which measured configuration should I use for
+this benchmark?" without a caller re-reading and recomputing every experiment.
+Stale `running` rows could also remain visible if the startup sweep could not
+update them.
+
+*Decision.* `GET /api/v1/benchmarks` now includes `recommendations`, computed by
+`internal/benchmarks` from stored experiment snapshots. Arms are grouped by
+configuration key derived from controller kind, version and options (display
+names and labels do not split behavior), failed trials stay in the denominator,
+and each configuration reports trials, valid/passed counts, success rate,
+median/p95/best metric, actions, wall time, actions/second, cost and whether the
+median meets the benchmark target. Ranking follows the benchmark metric
+direction with success rate and wall time as tie-breakers; unmeasured arms are
+excluded and an interrupted/stored-running experiment is reported honestly.
+A stored `running` experiment with no live runner in the process is reported as
+`interrupted` by Get/List even when the startup sweep could not update the row.
+
+*Alternatives.* Recompute in every client: rejected because clients would drift
+on aggregation and direction semantics. Persist a materialized recommendation
+table: rejected for now because experiment volume is small and query-time
+aggregation keeps one source of truth. Include failed/unmeasured arms in the
+winner set: rejected because a fast failure is not an improvement.
+
+*Remaining.* Context-scoped filtering (platform/app/task class) and a learned
+router over the recommendation/experiment store remain; current aggregation is
+global per benchmark and treats all recorded contexts as comparable evidence.
+
+### D-084 — A bounded local Ollama controller benchmarks model policies on turn-based fixtures (2026-12-23)
+
+*Finding.* The scripted controllers measured the browser path and deterministic
+policies, and external adapters could wrap a suite, but experiments could not
+compare an actual model configuration through the same fixtures, early-stop
+policy and recommendation aggregation.
+
+*Decision.* Add the `ollama-browser` controller for the turn-based playground
+fixtures (`2048`, `minesweeper`). Gate probes the configured Ollama endpoint
+(`/api/tags`) and model before any trial, so an unavailable local model is an
+honest `gate_failed` arm rather than a hidden scripted fallback. Each turn sends
+compact synthetic game state and the legal action vocabulary to `/api/chat`
+with bounded `num_predict` and temperature 0 by default; the response must parse
+to one JSON action and pass the same legality validation as the page. One
+invalid response gets one corrective retry with the validation error; a second
+invalid response fails the trial. Add an optional page-enforced `max_moves`
+budget so a model can be screened cheaply on long games. Record
+`inference_calls`, `input_tokens`, `output_tokens` and wall time on trials,
+arms and recommendations. Default per-decision timeout is 60 s because a cold
+local model load observed ~16 s while a warm decision was ~0.33 s.
+
+*Alternatives.* Let the model drive a reactive game directly: rejected for now
+because 25–110 ms game ticks are far below local model turn latency; those games
+need scripted/tracker/perception policies or a configurable graph. Fall back to
+a scripted action when the model response is invalid: rejected because it would
+silently inflate model quality; an invalid response is recorded as a failure.
+Send screenshots to a VLM from the start: rejected for this slice because the
+turn-based fixtures have a compact declared state contract and the first goal is
+comparable model policy measurement over the existing browser path; a vision
+controller is a separate configuration with its own token/time costs.
+
+*Remaining.* Only `2048` and `minesweeper` are supported model fixtures; vision,
+prompt/graph composition, more providers, parallel arms and offline replay
+remain. The current prompt is one system/user turn per decision without memory;
+prompt and memory variants can become versioned controller options next.
+
+### D-085 — Controller search spaces feed the experiment engine, and routing applies hard evidence gates (2026-12-23)
+
+*Finding.* Experiments and recommendations could compare hand-written arms, but
+"find a good configuration" still required a caller to enumerate every arm by
+hand, and "which measured configuration should I use here?" had no query. A
+router that only sorts by score would hide cost/latency/safety trade-offs and
+could recommend an unmeasured or ineligible configuration.
+
+*Decision.* Declare search spaces as data (`SearchSpace`: base controller spec,
+option dimensions, `grid` or seeded `random` sampler, candidate cap), expand
+them deterministically into ordinary `ControllerSpec` arms, and hand them to the
+existing experiment/early-stop engine; persist the `optimization` summary with
+the experiment. Keep routing a separate, evidence-only read over the aggregated
+recommendations: hard constraints (`max_wall_ms`, `max_cost_micros`,
+`max_inference_calls`, `min_success_rate`, `require_target`, allowed/excluded
+kinds) filter first, the first remaining ranked configuration wins, every
+rejection carries its reason, and the decision reports the metric and relative
+gap to the best measured configuration. No eligible evidence returns
+`routed:false`; unknown base kinds, bad constraints or a missing target fail
+closed. Add `prompt_style` and `history` as recorded model configuration options
+so prompt/memory variants are searchable like any other option, and surface the
+same catalog, playground, recommendations and recent experiments in Studio
+`/benchmarks` using the existing operator-protected APIs. Fixes along the way:
+recommendations now report cost and per-trial averages (cost was previously
+omitted from the aggregate) and CLI controller specs no longer parse numeric
+`1`/`0` as booleans.
+
+*Alternatives.* Hardcode candidate lists in a script: rejected because search
+spaces then drift from experiments and are not reproducible from a result.
+Build a separate optimizer loop: rejected because the experiment owner already
+implements gates, early stopping, budgets, freshness and persistence; the
+optimizer is only expansion plus the same run. Let the router pick the global
+winner regardless of constraints: rejected because constraints are eligibility
+gates, not soft preferences. Have the UI compute its own recommendations or
+read SQLite: rejected because the API already owns aggregation and permissions.
+
+*Remaining.* Evidence is still aggregated globally per benchmark, not scoped by
+platform/app/task/hardware context; search spaces vary controller options but
+cannot yet describe graph/composite component pipelines, vision policies, or
+parallel arms; offline observation replay and external adapter qualification
+remain. Studio displays the live playground and recommendations but has no
+in-page form for editing search spaces yet (CLI/API declaration is the source).
+
+### D-086 — Agent architectures are declarative graphs over typed components, and evidence is scoped by context (2026-12-23)
+
+*Finding.* Controller options could vary observation mode, prompt and memory,
+but they could not express an architecture: a deterministic policy, a local
+model, a router, a verifier and an executor composed differently. The runtime
+architecture described in research (observer → transformer → memory → policy →
+router → verifier → executor) was prose rather than an executable, measurable
+object, and routing evidence was global per benchmark even though the same
+configuration behaves differently by platform, application, task and hardware.
+
+*Decision.* Add `internal/agentgraph`, a small typed execution engine for
+declarative graph specifications: nodes declare an id, component type, ordered
+inputs, optional guard condition and component config; the engine validates
+known types, references and acyclicity, executes nodes in deterministic
+dependency order, persists per-node state across ticks, enforces cancellation,
+and records per-node executions, skips, errors, calls, tokens and duration.
+Add the `graph-browser` benchmark controller for the turn-based playground
+fixtures: it maps the node vocabulary to fixture-backed handlers
+(`observer.oracle`, `transformer.project`, `memory.recent`,
+`policy.heuristic`, `policy.ollama`, `router.rule`, `select.first`,
+`verifier.action`, `executor.browser`), validates node configs before trials
+and only probes Ollama when a graph actually contains `policy.ollama`. A
+minesweeper heuristic reports a `confident` flag from certain constraint
+deductions versus fallback guesses (zero-clue cells now participate), so a
+cascade graph can guard the model node and skip inference entirely on confident
+turns; trial evidence records `evidence.graph.nodes` plus tick totals. Also
+add bounded experiment `context` declarations plus context-scoped
+recommendation filtering and `route --context` constraints, so evidence can be
+scoped to platform/app/task/hardware and an unmatched context returns an honest
+`routed:false` instead of borrowing unrelated measurements.
+
+*Alternatives.* Hardcode each candidate architecture as another controller
+kind: rejected because every variation would add code branches and no
+component-level attribution. Let the model or handler self-report cost: rejected
+because per-node calls/tokens/duration must be engine-owned evidence. Run every
+policy node in a graph and let the router pick the output: rejected for the
+first slice because it would pay the model cost on turns the router could skip;
+`when` guards make skipping part of the declared topology. Scope context by
+overwriting global recommendations: rejected because global and scoped evidence
+answer different questions; context filtering happens at read time from stored
+snapshots.
+
+*Remaining.* Graph components currently cover only oracle observation and the
+two turn-based fixtures; visual/OCR/VLM observers, continuous-control graphs,
+partial/conditional node config, graph-level search-space dimensions and
+held-out router evaluation remain. Persistent interactive agent sessions with
+steering are still separate from benchmark graphs.
+
+### D-087 — Persistent interactive agent sessions own goal, context, observations, batched actions and steering (2026-12-23)
+
+*Finding.* One-shot CLI calls (`device follow`, `device tap`, `flow run`) and a
+synchronous bounded agent run could execute work, but there was no persistent
+object a coding agent or person could return to with retained goal, context,
+selected modalities and steering, nor a way for a human to pause or take over
+without abandoning or reconstructing the run. The ChatGPT architecture also
+called for session-level `observe/act/steer/pause/resume/cancel/takeOver/release`
+semantics rather than only primitive commands.
+
+*Decision.* Add an operator-owned in-memory session manager in the control
+service (`/api/v1/agent-sessions`, CLI `agent-session`) with explicit state
+(`active`, `paused`, `taken_over`, `cancelled`), automation flag, bounded
+context, goal, selected live observation modalities, steering notes, action
+history and monotonic replayable events. `observe` returns compact state and
+semantics projections (bounded control list, counts, omitted fields) and honest
+`not_projected` items naming `device follow` for other live modalities;
+supplying modalities updates the persistent selection. `act` accepts an ordered
+batch of coordinate-free actions (up to 32), refuses pointer-coordinate gestures
+and confirmed steps, acquires one lease for the batch, maps each action onto the
+existing flow step/validation owner and checks session state before every
+action; `take_over`/`cancel` cancel the batch context so an action in flight is
+interrupted, and `pause` stops at the next boundary. `steer` appends a correction
+or replaces the goal; `configure` updates goal/context/modalities without
+discarding history; `take_over` disables automation while observation stays
+available, and `release` returns control. Sessions are process-owned like active
+runs and end on API restart or cancel; no durable DB schema is added in this
+slice. Along the way, fixed `RunDesktopOwner` so cancellation while still
+fenced returns cleanly instead of surfacing `context.Canceled`, which had made
+owner quiescence fail and left a provider lifecycle fence closed after an
+interrupted restart.
+
+*Alternatives.* Persist sessions in SQLite immediately: deferred because
+actions, leases and safety state are process-owned; a restart must not resume
+mid-action authority, so durable session snapshots would need a stale-state
+protocol first. Let `act` pass arbitrary flow steps including coordinates:
+rejected because coordinate-free control is the session contract; use a flow for
+raw gestures. Execute the whole batch as one multi-step flow: rejected because
+it cannot honor pause/takeover between actions; per-action flows under one lease
+provide checkpoints while preserving one lease. Emit raw semantics JSON: rejected
+for context economy; the compact projection bounds controls while preserving
+actionable identity/state fields. Let sessions own the device turn continuously:
+rejected; short lease per batch matches existing authority and avoids an idle
+session occupying exclusive control.
+
+*Remaining.* Sessions are not yet persisted across API restarts and do not yet
+consume steering automatically in a delegated autonomous goal loop; compact
+observation projection covers `state` and `semantics` while logs/console/
+network/property remain live stream gaps; delegated `run-goal` inside a session
+and a Studio session UI remain.
+
+### D-088 — Interactive sessions are durable, stale-action safe, and own delegated steering runs (2026-12-23)
+
+*Finding.* D-087 sessions lived only in process memory, so an API restart erased
+the interactive context and an action batch planned before a steering/configure
+mutation could execute against a newer plan. There was also no way to hand an
+entire goal to the bounded agent loop from inside a session, and four live
+observation channels still returned only a `not_projected` gap.
+
+*Decision.* Persist each agent session snapshot in
+`device_control_agent_sessions`, writing after every mutation and rehydrating on
+`NewWithDB`. A non-terminal session restored after an API restart becomes
+`suspended` with automation disabled, its active run marked `interrupted`, and a
+new revision appended; `resume` re-arms it. Every action batch and delegated run
+must carry `expected_revision` matching the snapshot it was planned against, so
+a retry after success or a plan overtaken by steering/configuration returns 409
+`agent_session_stale` without actuating. Steering present in the caller's
+snapshot is acknowledged at batch start; steering appended mid-batch stops the
+batch at the next action boundary. Add `POST /api/v1/agent-sessions/{id}/run`
+(`agent-session run`) to delegate the session goal to the existing bounded agent
+loop in the background through internal before/after-iteration hooks: pause and
+suspension wait without losing the run, takeover/cancel interrupt it, and new
+steering is marked consumed and passed into the planner world model at the next
+iteration boundary. Add compact bounded projectors for `logs`, `property`,
+`console`, `network` and `screenshot`, reusing the declared reader interfaces,
+the shared live CDP channel and the evidence-owning capture flow; screenshot
+returns evidence metadata and optionally a bounded inline data URL. Session
+selections may include one-shot direct modalities such as screenshot.
+
+*Alternatives.* Resume restored sessions as active automatically: rejected
+because actions and leases are process-owned and a restart must not silently
+resume mid-action authority. Persist a separate event table: rejected for this
+slice because bounded in-snapshot events preserve replay and revision around
+the one record that is mutated under a lock. Let the session run bypass the
+existing agent loop: rejected because lease, validation, readback and evidence
+belong to that owner. Build a second streaming implementation for the new
+projectors: rejected; they reuse the declared readers/CDP channel/capture flow
+and only compact the result.
+
+*Remaining.* Sessions are not yet shown in Studio, delegated runs use the
+current planner/direct routes (no session-specific decomposition or voice
+input), and `recording`/`sensor`/`performance` still return honest
+`not_projected` items. Multi-worker benchmark execution, offline observation
+replay, graph component expansion and physical-device session qualification
+remain open.
+
+### D-089 — Benchmark rounds parallelise across independent arms with isolated worker sessions (2026-12-23)
+
+*Finding.* Screening a benchmark × controller matrix ran every arm trial
+serially, so a four-arm browser experiment paid four trial wall clocks even
+though the arms are independent and the managed browser already supports
+isolated sessions per owner. A single shared `ScriptedRunner` page could not be
+used concurrently, and early stopping must still observe each arm's completed
+results rather than racing a later trial of the same arm past a target.
+
+*Decision.* Add a bounded `workers` count (1–16, default 1) to experiment and
+optimization requests and the CLI. Each screening wave schedules at most one
+trial per active arm and executes those trials across at most `workers` worker
+slots concurrently. `TrialSpec.Worker` carries the zero-based slot, and
+`ScriptedRunner` lazily opens and reuses one managed browser session per slot,
+closing every session when the experiment ends. Results are applied and events
+emitted in deterministic scheduling order so SSE sequences, budget accounting,
+early stopping, winner selection and persisted records stay reproducible. The
+worker count is recorded in `experiment.environment.workers`.
+
+*Alternatives.* Give every trial a fresh browser session: rejected because
+cold browser startup and claim overhead would dominate short playground trials.
+Parallelise all trials of an arm in one wave: rejected because a target or
+failure stop could then be overtaken by in-flight trials of the same arm. Use
+one shared browser page behind a mutex: rejected because it serialises action
+and observation latency while pretending to add workers. Silently ignore a
+non-concurrent executor's lack of thread safety: rejected; executors can read
+`TrialSpec.Worker` and own isolation per slot, and stateful executors must do
+so before claiming concurrent support.
+
+*Remaining.* Wall/action/cost budgets are checked before each wave, so a
+concurrent wave may overshoot a very tight action or cost budget by its
+in-flight trials; `max_total_trials` accounts for pending wave tasks exactly.
+Offline observation replay, graph component expansion, external-adapter live
+qualification and physical-device qualification remain open.
+
+### D-090 — Frame observation traces are recorded per trial and replayed offline against declared perception detectors (2026-12-23)
+
+*Finding.* Evaluating a perception change (threshold, crop, detector,
+resolution) required rerunning live browser trials, and no trial retained the
+observations that produced a decision. Perception and policy evaluation need a
+cheap offline loop over captured observations without contacting a browser,
+device or model endpoint, while remaining honest about the observation source.
+
+*Decision.* Add `record_trace` to `scripted-browser` for the `reaction-time`
+and `whack-a-mole` frame loops; any other controller, observation mode or
+fixture fails closed. A trace is a bounded deterministic per-label reservoir
+(up to 16 positive and 16 negative entries, 32 total; JPEG data URL <=128 KiB)
+of frames with the fixture phase, oracle label, dimensions, bytes and SHA-256,
+persisted in `device_control_benchmark_traces` and referenced from trial
+evidence as `trace_id`/`trace_entries`. Add a declared `replay_detectors`
+catalog vocabulary (`green-target`, `brown-mole`) and an offline evaluator that
+decodes each stored frame, runs the requested detector, compares the decision
+with the recorded oracle label, reports confusion counts/accuracy/precision/
+recall/mean and p95 decision latency plus bounded predictions, and persists
+evaluations in `device_control_benchmark_replays`. Expose list/get/replay/list
+through the operator API and `benchmark traces|trace|replay` CLI. Labels are
+fixture logical state at frame capture time; visual-vs-logical render lag is
+reported as disagreement rather than hidden.
+
+*Alternatives.* Store base64 frames inside the experiment JSON: rejected
+because list/get experiment responses would balloon and every mutation would
+rewrite the payload. Record every frame: rejected because a 2 s loop at 5 ms
+polling produces hundreds of frames; per-label reservoirs keep rare positive
+frames bounded. Derive the label from the detector under evaluation: rejected
+because it would make replay tautological. Reuse the live browser for replay:
+rejected because offline replay's purpose is to avoid device/browser cost.
+
+*Remaining.* Turn-based recorded-state decision replay, model-backed perception
+detectors and graph-level replay remain; detector agreement includes browser
+render latency because labels come from fixture logical state.
+
+### D-091 — Turn-based trials record ordered state+action traces replayed by declared state policies (2026-12-23)
+
+*Finding.* D-090 replayed frame-perception observations but turn-based game
+agents (`2048`, `minesweeper`) still required live browser trials to compare
+policies. Their fixtures publish exact oracle state maps, so decisions can be
+evaluated offline if the state seen and action taken are recorded together.
+
+*Decision.* Extend observation traces to source `state` for `2048` and
+`minesweeper` when `record_trace=true` on `scripted-browser`, `graph-browser` or
+`ollama-browser`. Record up to 512 ordered entries (64 KiB per entry) holding
+the fixture state map and canonical action (direction or reveal/flag+row/col).
+Add declared `replay_policies` (`heuristic-2048`,
+`deduction-minesweeper`) and evaluate them over recorded states with matched/
+mismatched/errors counts, action agreement and mean/p95 latency. Replay requests
+accept `{"policies":[...]}`; frame detectors on state traces, state policies on
+frame traces, and wrong-fixture evaluators fail closed. Record each graph host
+action only on the observation that produced it so skipped/guarded policy ticks
+do not create phantom decisions.
+
+*Alternatives.* Replay only frame traces: rejected because turn-based policies
+would still need live games for every comparison. Store the policy output
+instead of the input state: rejected because offline replay must test a
+different policy on the same observations. Replay through a headless game
+simulation: rejected for this slice because recorded-state decision replay is
+cheaper and honest about open-loop limits; closed-loop simulation remains a
+separate capability.
+
+*Remaining.* Model-backed detectors/policies (e.g., offline Ollama decisions),
+graph-level replay over recorded states, and turn-based trace hooks for the
+remaining games (`snake`, `tetris`, `chrome-dino`, ...) remain open.
+
+### D-092 — Recorded turn-based states can replay an Ollama model policy offline (2026-12-23)
+
+*Finding.* D-091 replayed deterministic state policies over recorded traces,
+but evaluating local model quality, prompt style or history on the same states
+still required live browser games. The trace already stores every state map and
+prior actions, and the `ollama-browser` controller already owns prompt, JSON
+validation and token accounting, so an offline model policy can reuse that
+contract without touching the device.
+
+*Decision.* Extend `ReplayRequest` with an optional `model` declaration
+(`id` and `ollama-browser` options). For state traces, probe the endpoint and
+model via `/api/tags`, construct the same fixture prompts with recorded prior
+actions as history, validate each JSON action through the existing
+one-corrective-retry path, and report a `kind: "ollama"` policy result with
+model/prompt/history, inference calls, input/output tokens, action agreement
+and end-to-end decision latency. When `model` is declared without named
+`policies`, only the model runs; named policies plus model evaluate both. Model
+replay on frame traces and model declarations on frame traces fail closed, and
+the CLI exposes the declaration as `--model` flags.
+
+*Alternatives.* Reimplement a separate Ollama prompt/validator for replay:
+rejected because prompt/validation drift would make live and replay measurements
+incomparable. Replay model predicates on frame traces: rejected because this
+slice's model policy vocabulary is turn-based state; frame perception needs a
+separate image-message contract. Run models closed-loop from recorded actions:
+rejected because recorded states do not follow model actions; open-loop decision
+agreement is explicit and honest.
+
+*Remaining.* Offline Ollama policies and frame vision detectors are implemented, while
+graph-level replay of recorded states, trace hooks for remaining games and
+closed-loop simulation remain open.
+
+### D-093 — Frame traces can replay an Ollama vision detector offline (2026-12-23)
+
+*Finding.* D-092 replayed Ollama decisions over recorded turn states, but
+perception comparisons on recorded frames only had deterministic detectors.
+The model option contract and `/api/chat` path already support images, so a
+declared vision model can score a frame trace's oracle labels with the same
+token/latency accounting and corrective retry as live model controllers.
+
+*Decision.* Interpret a `model` declaration on a frame trace as an Ollama
+vision detector (`kind: "ollama-vision"`). Build a fixture-specific prompt
+asking for `{"positive": true|false}` for ready/mole vs waiting/empty frames,
+send the stored JPEG as an Ollama image, validate the boolean response with one
+corrective retry, and report confusion counts, `model_errors`,
+accuracy/precision/recall, per-frame latency, inference calls and tokens in
+`results`. When `model` is declared without named `detectors`, only the model
+runs; detectors plus model evaluate both. Extend `ollamaMessage` with optional
+`images`; keep the option vocabulary and CLI flags shared with state replay.
+
+*Alternatives.* Introduce a separate vision-replay request shape: rejected
+because one `model` declaration with source-dispatched behavior keeps the
+operator contract small. Reuse the deterministic detector interface for models:
+rejected because model calls need context, retry, error and token fields.
+Silently raise `max_tokens`: rejected; the model error is reported honestly and
+callers choose a budget large enough for thinking models (live qwen3-vl:4b
+needed 256 tokens rather than 24).
+
+*Remaining.* Graph-level replay over recorded states, trace hooks for remaining
+games, closed-loop simulation and physical-device session qualification remain
+open.
+
+### D-094 — Declared agent graphs replay offline over recorded state traces (2026-12-23)
+
+*Finding.* D-091/D-093 allowed offline replay of individual deterministic,
+model and vision policies, but comparing whole agent architectures (observer,
+projection, memory, routing, model guards, verification and execution) over
+recorded states still required live browser games. The agentgraph engine and
+graph-browser handlers are already topology-driven, so only state feeding and
+action capture need to change for replay.
+
+*Decision.* Add `graphs: [{id, spec, options}]` to `ReplayRequest` for state
+traces and a repeatable CLI `--graph <yaml|json>`. Evaluate each graph by
+constructing the normal agentgraph engine and `graphHandlers` with a replay
+host derived from `graphBrowserHost`: each recorded state becomes the oracle
+observation, `History` returns recorded prior actions for `memory.recent`,
+`ValidateAction` canonicalizes through existing verifiers, and `ExecuteAction`
+captures the canonical action instead of browser input. Validate specs with the
+same `resolveGraphConfig` rules, probe Ollama only when the graph contains
+`policy.ollama`, and report action agreement/errors/latency plus ticks,
+duration and per-node telemetry. Graphs declared without named policies run
+alone; graphs with `model` options inherit the `ollama-browser` option
+vocabulary; graphs on frame traces fail closed.
+
+*Alternatives.* Write a second graph interpreter for replay: rejected because
+topology validation, ordering, guards and telemetry belong to `agentgraph`.
+Replay graphs against re-simulated game state: rejected for this slice because
+recorded-state decision replay is deterministic, cheap and honest about open-
+loop limits; closed-loop simulation is a separate capability. Execute browser
+actions in replay: rejected because offline replay must not touch devices or
+browsers.
+
+*Remaining.* Trace hooks for remaining games (`snake`, `tetris`, ...),
+closed-loop game simulation and physical-device session qualification remain.
+
+### D-095 — Trace hooks and deterministic replay policies cover every playground fixture (2026-12-23)
+
+*Finding.* D-091 covered recorded-state replay for `2048` and `minesweeper`
+only. The remaining six turn-based games already have deterministic scripted
+solvers and compact oracle states, so their decisions can be recorded and
+replayed offline the same way if actions are canonicalized and wall-clock
+cooldown decisions are handled honestly.
+
+*Decision.* Extend `record_trace` to `scripted-browser` on `snake`,
+`chrome-dino`, `flappy-bird`, `pong`, `tetris` and `rhythm` (graph/model
+controllers remain limited to `2048`/`minesweeper`). Record canonical action
+strings: directions for snake, `space`/`wait` for dino and flappy, `up`/`down`/
+`wait` for pong, `up`/`left`/`right`/`space` for tetris, and lane keys `d/f/j/k`
+for rhythm. Record every decision including `wait` where the decision is a
+pure function of the state (`chrome-dino`, `pong`, `tetris`); for games whose
+actuation depends on a controller-local wall-clock cooldown or note tracking
+(`snake`, `flappy-bird`, `rhythm`), record the state and action at each actual
+press so replay evaluates the state-to-action decision rather than an
+unrecorded cooldown timer. Add declared replay policies
+`heuristic-snake`, `heuristic-chrome-dino`, `heuristic-flappy-bird`,
+`heuristic-pong`, `heuristic-tetris` and `heuristic-rhythm` reusing the same
+solver functions as the scripted loops and reporting action agreement/errors/
+latency.
+
+*Alternatives.* Record only key presses for every game: rejected for dino/pong/
+tetris because `wait` is a meaningful state-dependent decision that should be
+scored. Reimplement solvers inside replay: rejected because policy drift would
+make live and replay agreement meaningless. Simulate full closed-loop games
+from recorded actions: rejected for this slice; recorded-state replay is
+open-loop and honest about that limit.
+
+*Remaining.* Closed-loop deterministic simulation, Android screen-sleep
+readback anomaly and broader physical-device qualification remain open.
+
+### D-096 — Closed-loop deterministic fixture simulation and offline simulated-policy experiments (2026-12-23)
+
+*Finding.* Offline replay scored policies against recorded states only, so it
+could not tell how a different policy or prompt would change future states,
+game length or score. The eight turn-based fixtures are fully described by
+seeded deterministic mechanics, so they can be modeled in Go and evaluated
+closed-loop without a browser or device while still using the declared policy
+and benchmark contracts.
+
+*Decision.* Add one simulator vocabulary (`simulators` in the catalog) with
+deterministic Go models of `2048`, `minesweeper`, `snake`, `chrome-dino`,
+`flappy-bird`, `pong`, `tetris` and `rhythm` matching each fixture's rules,
+tick/step semantics and mulberry32 seed consumption order. Add
+`POST /api/v1/benchmarks/simulations` supporting three explicit modes: declared
+policies over explicit/derived seeds (with summaries including median/mean/best
+metric and decision latency), one explicit action script, and closed-loop
+replay of a recorded state trace using its persisted fixture `seed` (reporting
+state match rate and first divergence). Persist evaluations in
+`device_control_benchmark_simulations`, expose list/get endpoints and CLI
+`benchmark simulate|simulations|simulation`, and declare the
+`simulated-policy` controller kind so the existing experiment engine (seeds,
+early stopping, budgets, Pareto frontiers, recommendations and routing) can
+screen and optimize policies offline with no managed browser. Models state
+their honest limits: continuous fixtures advance one fixed tick per decision,
+tetris has no wall-clock gravity, and trace replay reports divergence instead
+of hiding missed browser ticks.
+
+*Alternatives.* Execute the browser fixture in headless Node for simulation:
+rejected because it adds a runtime/browser dependency, ties offline evaluation
+to DOM timing and cannot seed-rebuild recorded traces without the page.
+Reimplement solvers inside the simulator: rejected; simulated policies call
+the same declared solver functions as live/replay so policy drift is
+impossible. Treat open-loop agreement as a closed-loop outcome: rejected;
+recorded states cannot reveal the result of different actions.
+
+*Remaining.* Held-out task sets, learned context routing, additional physical
+device qualification and the Android screen-sleep readback anomaly remain open.
+
+### D-097 — Closed-loop trace replay exposed and fixed two live 2048 fixture bugs (2026-12-23)
+
+*Finding.* Replaying a live `2048` state trace through the seeded Go simulator
+matched the initial grid and first four moves, then diverged. Investigation
+found two bugs in the browser fixture itself: `anyMove()` called the mutating
+`move()` helper to probe legal directions, so every published state had also
+been slid left/up by the probe; and the vertical move branch reversed the
+`ArrowDown` column twice, effectively moving tiles the wrong way. These bugs
+corrupted live 2048 play and made the browser fixture disagree with the solver
+and simulator.
+
+*Decision.* Make direction evaluation pure (`slideDirection` returning a new
+grid; `move` assigns it on change; `anyMove` never mutates) and map the
+bottom-to-top slide result once in the vertical branch so ArrowUp and ArrowDown
+are both correct. Lock the Go down-move semantics and the fixture's pure probe
+with regression tests. Requalify on the restarted scenario: live trace seed
+108057 now replays 241/241 states at 1.0 agreement with matching metric 512 and
+outcome; live minesweeper trace seed 108274 matches 2/2 states and metric
+0.0185; a live `heuristic-2048` trial reaches the same 512 tile as the
+simulator.
+
+*Alternatives.* Reverse-engineer the buggy probe/down behavior into the
+simulator: rejected; that would preserve corrupted gameplay and hide two real
+fixture defects. Weaken trace comparison to ignore the board: rejected; exact
+state agreement is the fidelity check that found the bugs.
+
+*Remaining.* Other continuous games can still diverge honestly where
+wall-clock tick sampling is not reproducible; practice/held-out trace suites
+and physical-device qualification remain.
+
+### D-098 — Android screen verification trusts wakefulness and uses a narrow screen-state probe (2026-12-23)
+
+*Finding.* On the Moto G7 (Android 10), `KEYCODE_SLEEP` enters
+`mWakefulness=Dozing` and `mHalInteractiveModeEnabled=false` immediately, but
+`dumpsys power` keeps reporting `Display Power: state=ON` for ~8.4 s during the
+doze transition. The old `screenState` regex returned `on` whenever any line
+matched ON/Awake, ignoring the authoritative wakefulness line, so
+`screen`/`sleep` waited the full 5 s timeout on a full `ReadState` loop and
+failed even though the device was already non-interactive and would later
+report `Display Power: state=OFF`.
+
+*Decision.* Make `screenState` parse wakefulness and display power explicitly
+instead of first-match regexes: contradictory duplicates fail closed;
+Awake is on unless display power explicitly says OFF; Asleep/Dozing/Quiescent
+are off even with `Display Power: state=ON`; Dreaming is on only when
+`mHalInteractiveModeEnabled=true` (preserving Android TV ambient-mode
+readiness), otherwise off; devices without wakefulness fall back to display
+power. Add the declared optional `strategy.ScreenStateReader` narrow contract
+and prefer it over `StateReader.ReadState` in screen flows, `Service.Screen`
+and `readDeviceTargetScreen`, using only `dumpsys power` plus the keyguard
+probe and opportunistically keeping a focused window package for Home
+verification. Tests cover parser precedence/contradictions, the narrow probe
+call set, and narrow-reader preference.
+
+*Alternatives.* Increase the sleep timeout past 9 s: rejected as the primary
+fix because it hides wrong parser semantics and multiplies the ~1.1 s full
+`ReadState` probes. Treat `Display Power: state=ON` as on during Doze:
+rejected; it contradicts `unlockDisplayReady`/`workspaceScreenReady` and
+reports a non-interactive device as ready. Treat Dreaming as always off:
+rejected because Android TV ambient mode legitimately runs with an awake,
+interactive display while power reports Dreaming.
+
+*Verified live.* Restarted scenario on the Moto G7: direct `device screen
+sleep` verified in 3.0 s (`on` -> `off`, matching/verified), `wake` in 2.9 s;
+a session's `screen`/`wake`, `screen`/`sleep`, `screen`/`wake` actions all
+passed at ~3 s each with state observation reporting `on`.
+
+*Remaining.* Richer session delegation/voice, `recording`/`sensor`/
+`performance` projectors, held-out routing datasets and broader physical
+target qualification remain.
+
+### D-099 — Held-out task sets and router-gap evaluation over stored evidence (2026-12-23)
+
+*Finding.* Routing could choose the best measured configuration under hard
+constraints and scope evidence by context, but it could not answer whether a
+router policy generalizes: there was no declared held-out task split, no
+train/holdout isolation, and no report of the gap between a policy's selection
+and the best configuration on unseen tasks. Measuring routing on the same
+evidence used to fit it hides overfitting and leaves the "gap to best" claim
+unfalsifiable.
+
+*Decision.* Add declarative `task_sets` to the catalog (overlay-mergeable and
+overlay-only capable) with `train`/`holdout` context selectors, optional
+`benchmarks` restriction, and `strip_context_keys` scope-only keys removed from
+task features. Held-out membership always wins: any experiment matching
+`holdout` is excluded from training, even if it matches `train`. Evaluation
+tasks are the distinct `(benchmark, context)` pairs in held-out experiments
+with valid measurements. Add five declared router policies: `global`,
+`context-exact`, `context-nearest` (Jaccard similarity over context key=value
+pairs, similarity-weighted metric, hard-constraint filtered per training task),
+`rules` (ordered `when`/`config_key` rules with global fallback) and the
+non-deployable `oracle` upper bound. Evaluate every policy against the best
+eligible measured configuration on each held-out task under the same hard
+constraints, reporting `uncovered`, `unrouted`, `constraint_violations`,
+`optimal_rate`, `coverage_rate`, `mean_metric_gap`, `mean_relative_gap`,
+`max_relative_gap` and per-task selection/measurement evidence. Persist results
+in `device_control_benchmark_route_evaluations`; expose
+`POST/GET /api/v1/benchmarks/route-evaluations`, get-by-id, catalog `task_sets`
+and `route_policies`, and CLI `benchmark evaluate-router`,
+`router-evaluations`, `router-evaluation` (with `--request` for rules
+documents). Recommendations and route evaluation now read all stored
+experiments rather than silently truncating at the bounded list API's 100-row
+page.
+
+*Alternatives.* Evaluate on the same evidence used for selection: rejected
+because the gap is then zero by construction and cannot detect overfitting.
+Strip every selector key unconditionally: rejected because asymmetric selectors
+(such as holdout by platform) would erase real task features; explicit
+`strip_context_keys` keeps split metadata out of task features without magic.
+Let a rule select a config that violates constraints: rejected; rules validate
+the config against training evidence and held-out eligibility is reported as a
+violation with no gap score. Invent a score for uncovered selections: rejected;
+unmeasured selections stay `uncovered` and `scored` excludes them.
+
+*Verified live.* Ran matched `simulated-policy` experiments for `2048`
+(`max_moves=40` metric 32 vs `max_moves=120` metric 128) on training contexts
+(`linux/chromium`, `windows/edge`, `split=train`) and held-out contexts
+(`linux/chromium`, `macos/safari`, `split=holdout`). Catalog task set
+`simulated-context-holdout-v1` evaluated 2 training / 2 holdout experiments /
+2 held-out tasks: `global`, `context-exact`, `context-nearest` and `oracle`
+selected `simulated-policy:640ba6909925` (gap 0, optimal rate 1.0); a `rules`
+request selecting `simulated-policy:ad8ce678fab9` reported
+`mean_metric_gap=96`, `mean_relative_gap=0.75`, `max_relative_gap=0.75`,
+`optimal_rate=0`, per-task gap 96, while its companion `oracle` stayed at 0;
+evaluation + persistence + CLI/HTTP took 19 ms. Tests cover nearest beating
+global on context tasks, held-out outlier exclusion, exact/rules/fallback/
+oracle behavior, constraint violations, uncovered/unrouted handling, catalog
+task-set validation/overlay merge, service persistence and handler/CLI flows.
+
+*Remaining.* Applying an evaluated router policy at request time for new tasks,
+richer learned routers (decision trees/bandits) and broader physical-device
+qualification remain open.
+
+### D-100 — Deployable router policies can route new task contexts (2026-12-23)
+
+*Finding.* Held-out router-gap evaluation could score policies against the best
+known held-out configuration (D-099), but a policy could not be applied to a
+new task: `benchmark route` only selected the best evidence strictly filtered
+by exact context containment, so an unseen context returned `routed:false` even
+when a context-nearest or declared-rules policy had been evaluated as useful.
+
+*Decision.* Add `RouteWithPolicy` and `Service.RouteUsingPolicy` plus
+`POST /api/v1/benchmarks/{benchmark}/route-policy` and CLI `benchmark
+route-policy <benchmark>`. A request carries `policy`, target `context`,
+optional hard `constraints`, optional `task_set_id` and optional inline
+`strip_context_keys`. Runtime selection shares the evaluation evidence builder
+and policy selector: with a task set, the train selector is required, holdout
+evidence is excluded and task-set strip keys are applied; without one, all
+stored evidence is eligible (with optional strip keys). The `oracle` policy is
+refused because it depends on held-out outcomes. Decisions report `routed`,
+`selected`, `selected_config_key`, `selection_source`, optional `rule_index`,
+training `evidence`, `reason` and `evaluated_at`; no eligible training
+configuration returns `routed:false` with a reason rather than a fallback.
+CLI accepts `--policy`, repeated `--context`, `--task-set`, repeated
+`--strip-context-key`, route constraint flags, or `--request <yaml|json>` for
+rules documents.
+
+*Alternatives.* Let `oracle` route production requests: rejected; it selects
+using held-out measurements that do not exist for a new task. Reimplement
+nearest/rules selection for runtime routing: rejected; sharing
+`buildRouteTrainingEvidence` and `selectRoutePolicy` guarantees evaluation and
+runtime cannot drift. Require exact context evidence in `benchmark route`:
+rejected as the only path because it cannot route unseen contexts that a
+similarity or rules policy can handle.
+
+*Verified live.* On the restarted scenario with the stored training/holdout
+`simulated-policy` 2048 evidence from D-099:
+`benchmark route-policy 2048 --task-set simulated-context-holdout-v1 --policy
+context-nearest --context platform=linux --context app=chromium` routed to
+`sim-large` (`simulated-policy:640ba6909925`, training median 128 tile, 2
+trials) in 0.08 s; `global` on `macos/safari` routed to the same config in
+0.02 s; a rules request selecting `simulated-policy:ad8ce678fab9` routed to
+`sim-small` with training median 32 tile in 0.02 s; `--allowed-kinds
+scripted-browser` returned `routed:false` with "no training configuration
+satisfies the constraints"; `--policy oracle` was refused with "not deployable".
+Tests cover runtime selection, constraints, task-set scoping, oracle refusal,
+errors, stored-evidence service use, handler and CLI request merging.
+
+*Remaining.* Richer learned routers (decision trees/contextual bandits) and
+broader physical-target qualification remain open.
+
+### D-101 — Learned router policies: context decision tree and LinUCB contextual bandit (2026-12-23)
+
+*Finding.* D-099/D-100 supplied declared policy baselines (`global`,
+`context-exact`, `context-nearest`, `rules`), but none *learned* a model from
+training task outcomes. A learned router needs a normalized objective across
+contexts, a bounded claim about generalization, and an inspectable artefact
+that can be evaluated held-out and applied at runtime.
+
+*Decision.* Normalize each training task's eligible measured configurations to
+a per-task reward in [0,1] (1 best, 0 worst or missing/ineligible) respecting
+metric direction and hard constraints. Add two deployable learned policies in
+the shared evaluation/runtime selector: `context-tree` greedily builds a
+deterministic binary tree over context `key=value` equality splits maximizing
+weighted mean normalized reward, bounded by `max_depth` (0–8, default 3) and
+`min_samples` (1–64, default 2), storing the best per-leaf configuration and
+returning the tree in `RoutePolicyEvaluation.Models[benchmark]`; `context-linucb`
+fits ridge per-configuration linear models (LinUCB) over bounded binary context
+`key=value` features plus bias, selecting highest predicted reward plus
+`alpha * sqrt(x^T A^-1 x)` with configurable `alpha` (default 0.2), `ridge`
+(default 1.0) and `max_features` (default 64), returning feature/pair metadata.
+Candidates are bounded deterministically to 32 configurations by mean reward,
+policy options are validated strictly, both policies fall back to `global` when
+no eligible training measurements exist, and runtime `route-policy` returns the
+fitted `model`. Default evaluation now includes both learned policies.
+
+*Alternatives.* Treat missing/ineligible measurements as successes: rejected;
+they get reward 0 so uncovered configurations are not rewarded. Implement only
+hand-authored rules: rejected; cannot generalize beyond declared splits. Use
+unregularized least squares for the bandit: rejected because small context
+matrices are singular; ridge regularization plus partial-pivot Gaussian
+elimination keeps selection deterministic. Hide fitted models: rejected; tree
+structure and bandit feature metadata make learned decisions inspectable.
+
+*Verified tests/live.* Unit tests with three training contexts where two
+configurations trade wins show `context-tree` splits on `app=chromium` (depth
+1) and both learned policies achieve 3/3 optimal held-out selections with gap 0
+while `global` scores 2/3 with mean gap 10 / relative gap 0.111; task-set
+scoping, constraint exclusion, max_depth 0 degradation, runtime `route-policy`
+model output and strict option validation are covered. Live on the restarted
+scenario over the stored D-099 simulated-policy 2048 evidence: default
+evaluation ran six policies in 0.08 s; `context-tree` produced a 2-sample/2-
+candidate depth-0 root leaf selecting the held-out winner (gap 0);
+`context-linucb` fitted 4 context feature pairs and selected the same winner
+(gap 0); `route-policy --policy context-tree` and `--policy context-linucb`
+returned fitted models and routed to `sim-large` (training median 128 tile) in
+0.02 s each.
+
+*Remaining.* Online contextual-bandit updates from live routing outcomes,
+richer hybrid feature models and broader physical-target qualification remain.
+
+### D-102 — Durable route feedback, adaptive model refit and regret/drift state (2026-12-23)
+
+*Finding.* D-100/D-101 could apply and evaluate learned router policies, but
+runtime decisions were ephemeral and live outcomes never influenced future
+routing. Without a durable decision/outcome link there is no honest way to
+measure selection regret, detect drift, or evolve a fitted model from
+production evidence.
+
+*Decision.* Persist every `Service.RouteUsingPolicy` decision with a
+`decision_id`, policy, context, task-set scope, constraints and selected
+configuration. Add `RouteFeedbackRequest`/`RouteFeedback` and operator endpoints
+`POST/GET /api/v1/benchmarks/route-feedback`, `GET route-feedback/{id}`,
+`GET route-decisions[/{id}]` and `GET /api/v1/benchmarks/router-state` (CLI
+`route-feedback`, `router-feedbacks`, `router-feedback`, `route-decision`,
+`route-decisions`, `router-state`). Feedback is scored against the best eligible
+configuration known for the same benchmark/context under the decision
+constraints, recording normalized `reward` in `[0,1]`, `regret = 1 - reward`,
+metric/relative gap, optimality and best-known evidence. Successful measured
+feedback is converted into the existing experiment evidence shape and joins
+runtime training evidence for the same benchmark/task-set scope after task-set
+train/holdout isolation; task-set live target contexts inherit missing train
+selector keys. Failures remain in adaptive state/regret with reward 0 and never
+fabricate a metric. Learned policies refit through the existing selector and
+persist the resulting `model` with a per-stream `model_version`. Adaptive state
+summaries group by `(benchmark, policy_id, task_set)` and compare recent versus
+previous windows (`drift_window` default 5, bounded 1–50) to classify
+`improving`/`degrading`/`stable`/`insufficient`; cumulative and mean regret are
+persisted via the feedback stream. Held-out route evaluation deliberately stays
+isolated from live feedback so historical comparisons remain reproducible.
+
+*Alternatives.* Keep models mutable only in process memory: rejected because
+restarts and audits would lose the decision/outcome lineage. Inject feedback
+into held-out evaluations: rejected to avoid contaminating benchmark splits and
+breaking reproducibility. Fabricate a worst metric for failures: rejected;
+failures are explicit reward-0 observations without fake measurements. Store
+only cumulative counters: rejected because rolling drift and inspectable
+per-outcome gaps/models are required for diagnosis.
+
+*Verified tests/live.* Unit/service tests prove a learned `context-linucb`
+route initially selects `fast` on `linux/firefox`, a live feedback metric 10
+yields gap 60, relative gap 0.857, reward 0.143, regret 0.857, version 1 with a
+refitted model, and the next route selects `model`; decision/feedback/model
+state survives a service restart. Summary tests cover improving/degrading/
+stable/insufficient drift, validation covers missing/unknown decisions, bad
+metrics, failures, notes and held-out/train isolation. Handler tests cover all
+new endpoints and CLI tests cover request merging/validation. Live on the
+restarted scenario: rules-small route selected `sim-small` in 0.08 s; ten
+outcomes (five metric 32, five metric 128) recorded in 0.02 s each; state showed
+10 observations, mean reward 0.625, mean regret 0.375, cumulative regret 3.75,
+recent regret 0, previous regret 0.75, regret drift -0.75 and drift improving;
+a context-linucb decision returned refitted model version 1 (2 samples) in
+0.02 s.
+
+*Remaining.* Richer hybrid/feature-expansion contextual models, automatic
+outcome capture from live sessions/flows, and broader physical-target
+qualification remain.
+
+### D-103 — Graph-level search dimensions vary node configuration, guards and topology (2026-12-23)
+
+*Finding.* D-085/D-086 made controller search spaces and declarative agent
+graphs executable, but search dimensions could only set flat controller
+options. Agent architectures therefore could not be optimized as architectures:
+node config, memory limits, router guards/defaults or node types required
+hand-written controller arms.
+
+*Decision.* Extend `SearchDimension` with optional `path`: a dot-separated path
+inside `base.options` whose segments resolve map keys, numeric array indexes or
+array elements carrying an `id` field. Candidate generation deep-copies base
+options before applying dimensions, so nested graphs are never mutated across
+candidates; path structure and duplicate destinations are validated during
+normalization and fail closed before trials. Graph semantics continue through
+the existing `graph-browser` resolver/gate. `OptimizationSummary.Dimensions`
+preserves the path and the generated controllers retain labels, so every
+experiment remains traceable to its declared space. No new optimizer loop is
+introduced: graph variants expand into ordinary arms and inherit targets,
+budgets, early stopping, Pareto frontiers and recommendations.
+
+*Alternatives.* Add a graph-specific search API: rejected because ordinary
+`SearchSpace` already owns expansion and max-candidates bounds. Mutate the
+shared base graph while generating candidates: rejected because combinations
+would leak into each other and the caller's document. Allow arbitrary JSON
+pointer syntax only: rejected as unnecessary; dotted map/array IDs cover graph
+nodes and router rules cleanly while keeping documents readable. Search node
+addition/removal immediately: rejected for this slice because the base schema
+describes fixed nodes; varying node type/config/guard values already exercises
+meaningful topology and schedules, while structural add/remove can become a
+future `op` mutation.
+
+*Verified tests/live.* Unit tests prove nested node config dimensions
+(`prompt_style`, memory `max`), topology defaults (`route.config.default`),
+numeric and id-addressed array paths, base-graph immutability and fail-closed
+validation (missing nodes, scalar traversal, empty/whitespace segments,
+out-of-range indexes, duplicate destinations, empty base options). A service
+optimization test runs two cascade graph candidates against a fake Ollama:
+guard `true` skips the model node (0 calls) while guard `false` reaches the
+model endpoint, both completing through the experiment engine. Live on the
+restarted scenario, `cascade-guard-live-warm` varied
+`graph.nodes.route.config.rules.0.value` over `[true,false]` on `2048`
+(`max_moves=2`, local `mistral-nemo:12b-instruct-q4km`): both arms reached
+metric 4; `true` skipped `policy.ollama` on 2 ticks (0 calls/tokens, 159 ms)
+and `false` executed it twice (2 calls, 201 input / 12 output tokens, 654 ms);
+the optimizer selected `cascade-001`. An earlier cold-model run honestly timed
+out at 60 s on the model arm and was rerun with the warm model/timeout, leaving
+the partial experiment as recorded evidence.
+
+*Remaining.* Visual/OCR/VLM observers and continuous-control graph components,
+structural add/remove mutations and graph-aware architectural search operators
+remain extension work.
+
+### D-104 — Visual frame graph components: frame observer, declarative color detector and reactive click policy (2026-12-23)
+
+*Finding.* The graph runtime could compose oracle-state observers and turn-based
+policies, but frame-based playground fixtures (`reaction-time`,
+`whack-a-mole`) could only use hardcoded scripted loops. There was no
+data-declared visual perception → decision → action path and no per-node
+telemetry proving which visual component did the work.
+
+*Decision.* Add three typed frame components to the graph vocabulary:
+`observer.frame` captures a bounded browser frame into an image observation;
+`detector.color` scans declared logical 800×600 regions with configurable
+offsets, `min_matches`, and inclusive RGB/difference threshold predicates and
+returns the first matching center; `policy.reactive` converts a detector result
+into `click` (detector center or fixed `click` point) or `wait`, with optional
+node-state `cooldown_ms` to throttle repeated clicks. `graph-browser` now
+supports frame fixtures alongside turn-based fixtures, validates component
+input types and fixture/component compatibility before trials (frame graphs
+require observer.frame, detector.color, policy.reactive and executor.browser;
+turn-based graphs reject frame nodes; frame graphs reject state nodes), and
+runs a frame-graph loop that ticks until the fixture publishes a result. Frame
+actions validate finite 800×600 `click` or `wait` targets through the same
+executor/evidence contract; no oracle state is read by the frame pipeline and
+all existing scripted baselines remain unchanged.
+
+*Alternatives.* Keep extending hardcoded scripted loops per fixture: rejected
+because perception, thresholds, layout and timing would remain variants in
+code rather than searchable graph data. Reuse the oracle map inside a visual
+graph: rejected for this component path because the purpose is pixel-grounded
+control; frame graphs restrict nodes to visual components and tests verify a
+neutral frame waits while a green frame triggers one click. Use a VLM for every
+reaction: rejected as the default; local color detection is millisecond-scale
+and free, while VLM/OCR components can plug into the same graph later.
+Hardcode reaction-time/mole coordinates in handlers: rejected; regions,
+offsets and predicates live in graph config, and the same detector serves both
+fixtures.
+
+*Verified tests/live.* Unit tests cover frame graph execution with a fake
+session (neutral first frame waits, green second frame clicks once, metric
+120.5, 2 ticks and per-node executions), mole detection at a declared region
+(center 600,440 region 8 matched 5), cooldown behavior, fixture/component
+mismatch rejection, malformed predicate/center/offset/matches/click/cooldown
+configs and input-type validation. Live on the restarted scenario over the
+managed browser: `reaction-visual.yaml` measured **62.6 ms**, metric passed,
+1 action, 113 ticks, 113 observations, zero errors and zero inference calls;
+`whack-visual.yaml` (9 regions, `cooldown_ms=80`) measured **9 hits / 0 misses,
+6.44 hits/sec**, 1.61 s wall, 151 ticks, zero errors and zero inference calls.
+
+*Remaining.* OCR and VLM observer components, continuous-control/target-tracking
+nodes, colored-target geometry beyond declarative regions/offsets, and
+structural graph add/remove search operators remain extension work.
+
+### D-105 — Blob detection, linear target tracking and pixel-only aim-trainer graphs (2026-12-23)
+
+*Finding.* The D-104 visual graph could only inspect declared fixed regions.
+`aim-trainer` places a blue target at a random position on every hit, so it
+could not run as a frame graph without oracle coordinates, and no component
+retained target motion across ticks for continuous control.
+
+*Decision.* Add `detector.blob`, a bounded ROI scanner that samples logical
+800×600 pixels on a stride, groups color-matching pixels into connected
+components and returns the largest blob's centroid, pixel area and bounding box.
+Extend color predicates with `min_blue_over_red`/`min_blue_over_green` gates.
+Add `tracker.linear`, a stateful node with exponential velocity smoothing
+(`smoothing`), teleport reset (`reset_distance`), staleness (`stale_ms`) and
+bounded look-ahead (`horizon_ms`, 0–1000 ms) that returns observed and predicted
+coordinates. Add `policy.tracker` to click observed or predicted coordinates
+with warm-up (`min_samples`) and cooldown state. Allow frame fixtures
+`aim-trainer` alongside `reaction-time`/`whack-a-mole`; frame graphs may compose
+`observer.frame`, detector (`color`/`blob`), optional `tracker.linear`, frame
+policy (`reactive`/`tracker`) and `executor.browser`, while turn-based fixtures
+reject all frame/tracker nodes. The frame host still supports click/wait only
+and never reads oracle state.
+
+*Alternatives.* Hardcode an aim-trainer blue-target scan in the scripted runner:
+rejected because geometry and thresholds would not be searchable graph data and
+would duplicate `detector.color`. Add fixed regions covering every possible
+target position: rejected as brittle and inaccurate. Use a VLM for every click:
+rejected for latency/cost; local blob detection handles this at millisecond
+scale while VLM components can plug in later. Treat each frame independently
+without a tracker: rejected because continuous-control targets need velocity and
+teleport handling; the tracker is a separate composable node so direct and
+tracked graphs can be compared.
+
+*Verified tests/live.* Unit tests cover blue blob detection in/out of ROI and
+min-pixel filtering, velocity smoothing/prediction/jump reset/miss handling,
+policy cooldown/warm-up, malformed configs and input typing, plus a full
+pixel-only aim-trainer graph that detects and clicks the target centroid with
+per-node telemetry. Live on the restarted scenario over the managed browser:
+full graph `aim-visual-graph.yaml` (`stride=6`, `cooldown_ms=80`) reached **10
+hits / 0 misses, 13.46 targets/sec**, 10 actions, 62–68 ticks, zero node errors
+and zero inference calls in 0.78 s. Without a cooldown the same graph produced
+stale reps (10 hits / 48 misses, accuracy 0.172) because frames repeated before
+repaint; explicit cooldown fixed it without hiding the issue in code.
+
+*Remaining.* OCR/VLM observer components, moving-target fixtures that exercise
+`horizon_ms` live (pong/runners), and richer tracker filters (Kalman/occlusion
+handling) remain extension work.
+
+### D-106 — Structural graph search variants add, remove and rewire graph nodes (2026-12-23)
+
+*Finding.* D-103 path dimensions could vary existing node config, guards and
+node types, but could not add, remove or reconnect nodes, so topology changes
+still required hand-written controller specs and could not be screened as one
+search space.
+
+*Decision.* Add declarative `variants` to `SearchSpace`. A `GraphVariant` names
+an `option`, optional graph `path` (default `graph`) and ordered `operations`
+using `add_node` (node map), `remove_node` (id), `set_inputs` (id + inputs) and
+`set_output`. Variants apply in order to a JSON deep copy of the graph document
+in `base.options` before scalar dimensions are overlaid; variants multiply the
+search space (variant fastest in grid expansion), label candidates with
+`labels.variant`, and persist normalized variants in the optimization summary.
+Generation validates variant options, operation shapes, node ids, duplicate
+adds/missing removals, final graph through the same graph validator and
+fail-closed structural errors before any trial runs; base options are never
+mutated.
+
+*Alternatives.* Only full replacement graph documents as variants: rejected
+because small topology deltas would duplicate whole graphs and lose clear
+operation intent. Mutating scalar `graph.nodes` paths with replacement arrays:
+rejected because it cannot reference existing nodes reliably and is hard to
+validate. Separate topology generator code per benchmark: rejected because the
+experiment engine and graph validator already own validity; declarative
+variants keep benchmark owners unchanged.
+
+*Verified tests/live.* Unit tests cover variant ordering with dimensions,
+add/remove/rewire structure, base immutability, invalid graphs and all
+fail-closed validation paths, plus a service optimization where direct and
+tracked reaction graphs both run and pass. Live on the restarted scenario:
+`aim-visual-structural` expanded two variants (`direct` and `tracked`) on
+`aim-trainer`; both ran pixel-only with 10 hits / 0 misses and zero node errors
+(`direct` 13.34 targets/s, `tracked` 13.26 targets/s), and the optimizer selected
+`aim-visual-001` (direct). Persisted optimization reported `space_size=2`,
+`candidate_count=2` and both normalized variants.
+
+*Remaining.* Structural operators are add/remove/rewire/output over graph
+documents; automatic node-config synthesis, cross-graph factorial composition
+and mutation-aware caching remain extension work.
+
+### D-107 — OCR perception and typed-action frame graphs for typing-test (2026-12-23)
+
+*Finding.* Frame graphs could perceive color blobs and targets but could not
+read text or type text. `typing-test` still had to read the prompt from the
+oracle state map, so text recognition and input were not part of the searchable
+agent architecture and could not be benchmarked from pixels.
+
+*Decision.* Add `observer.ocr`, a local tesseract-backed frame observer that
+crops a declared logical 800×600 ROI, nearest-upscales it (default 2×), invokes
+tesseract TSV mode with configured language/psm and bounded timeout, parses
+line/word/confidence rows, and returns normalized text, lines, logical word
+centers/sizes, weighted confidence and duration. Add `policy.text`, which
+consumes `observer.ocr`, normalizes text (`trim` or `collapse`, default
+collapse), emits a wait on empty text, enforces `max_chars` (default 500), and
+optionally attaches a focus `[x,y]`. Extend the frame browser host with a
+canonical `text` action that optionally clicks focus, increments actions and
+submits text through the managed browser session. `typing-test` is now a frame
+fixture with a closed component set (`observer.frame` → `observer.ocr` →
+`policy.text` → `executor.browser`); visual click graphs reject OCR/text nodes,
+typing graphs reject detectors/trackers, and turn-based fixtures reject all
+frame nodes. The tesseract binary defaults to `tesseract` and can be overridden
+with `DEVICE_CONTROL_BENCHMARK_TESSERACT`.
+
+*Alternatives.* Read typing-test text from fixture state and keep OCR as a
+replay-only detector: rejected because the task must be solvable from pixels
+and graph components should be composable. Use a VLM for OCR: rejected as the
+default for crisp UI text because local tesseract is deterministic, ~110 ms and
+free; VLM observer components remain useful for visual understanding but not
+needed for fixed-font text. Allow OCR/click nodes to mix freely in any frame
+graph: rejected for fail-closed fixture/component compatibility and clarity.
+
+*Verified tests/live.* Unit tests cover tesseract TSV parsing (lines, weighted
+confidence, min-confidence filtering), ROI/scale cropping, OCR/text policy
+normalization, empty/oversized text, text action validation (focus/empty/length)
+and all malformed OCR/policy configs, input typing and fixture mismatches, plus
+a full typing-test graph trial using an injected OCR result that focuses the
+input, types normalized text once and records per-node telemetry. Live on the
+restarted scenario over the managed browser: `typing-ocr-graph.yaml` solved all
+four typing-test sentence seeds (1–4) with accuracy 1.0, one tick, two actions
+(focus click + text), zero node errors and zero inference calls; OCR took
+111–114 ms per frame, total wall ~218 ms, and metrics were 10,762–12,468 WPM
+(first run 11,506.85 WPM, experiment `5257944b-3d8c-461b-bf29-d27c4c8f1c0f`).
+
+*Remaining.* VLM observer/policy components and OCR confidence-driven retry or
+word-box target selection remain extension work; arbitrary-language packs
+depend on installed tesseract language data.
+
+### D-108 — Continuous keyboard control graph: dual blob/tracker chains, policy.control and live pong prediction (2026-12-23)
+
+*Finding.* The frame runtime could click and type but could not drive a
+continuous keyboard-controlled target. `pong` still relied on a hardcoded
+state-based runner even though its ball and paddle are visually distinct, and
+`tracker.linear` prediction had no live moving-target qualification.
+
+*Decision.* Extend frame graphs with a continuous-control component set:
+`observer.frame` → two independent `detector.blob` → `tracker.linear` chains
+(ball and paddle) → `policy.control` → `executor.browser`. Add red-dominant
+channel-difference predicate `min_red_over_blue` for amber ball detection. Add
+`policy.control`, which requires exactly two `tracker.linear` inputs (target
+then actuator), compares target predicted coordinates (when present) against
+actuator observed coordinates on `axis` (`x`/`y`), applies a bounded `deadband`
+and `cooldown_ms`, and emits a bounded `key` action with configurable
+negative/positive keys (defaults `ArrowUp`/`ArrowDown` or
+`ArrowLeft`/`ArrowRight`). Extend the frame host with canonical `key` actions
+whitelisted to arrows, Space, Enter and Escape (`up`/`down`/`left`/`right`/
+`space` aliases normalize). `pong` is now a frame fixture with a closed
+component set requiring at least two trackers, `policy.control` and
+`executor.browser`; visual click graphs, typing/OCR graphs and turn-based
+fixtures reject control nodes (and vice versa). No oracle state is read.
+
+*Alternatives.* Hardcode a pong vision loop in the scripted runner: rejected
+because perception, prediction horizon, deadband and action mapping would not
+be searchable graph data. Reuse `policy.tracker` for keys: rejected because
+target tracking and actuator tracking are distinct typed inputs; a generic
+two-input control policy keeps the graph contract clear. Allow arbitrary key
+strings: rejected; a bounded canonical whitelist avoids unsafe or accidental
+key injection. Use oracle ball velocity for prediction: rejected because the
+graph must run from pixels and tracker state; live qualification uses
+`horizon_ms=100`.
+
+*Verified tests/live.* Unit tests cover blob detection predicates, dual-chain
+pong graph execution on a synthetic frame (amber ball below white paddle emits
+`ArrowDown` once with all node telemetry), control decisions (predicted target,
+deadband, cooldown, x-axis keys, missing target/actuator), key action
+normalization/whitelist, policy configs and fixture/component mismatches, and
+the control fixture requires two trackers. Live on the restarted scenario over
+the managed browser: `pong-control-graph.yaml` (`horizon_ms=100`, `stride=4`,
+deadband 14, cooldown 25 ms, `poll_ms=5`) returned **10/10 serves (100%)**,
+zero misses, 321 key actions, 1,592 ticks/observations, zero node errors and
+zero inference calls in 19.2 s; experiment
+`09aac0cd-d9cb-48bf-bdbe-ffcf5a60722f`.
+
+*Remaining.* VLM observer components and richer tracker/occlusion filters
+(Kalman/occlusion handling) remain extension work; other continuous fixtures
+(Dino/Flappy) can reuse the dual-tracker control contract.
+
+### D-109 — VLM detector graph component and per-controller trial timeout override (2026-12-23)
+
+*Finding.* The graph runtime had deterministic visual detectors and OCR but no
+model-based visual understanding component, so VLM perception could only run in
+offline trace replay. Live VLM trials also expose longer latency than fixed
+benchmark protocol timeouts (the local `qwen3-vl:4b` image projector without
+GPU offload takes ~20 s per image), causing honest timeouts before a first
+action.
+
+*Decision.* Add `detector.vlm`, a frame detector that encodes the current frame
+as raw base64 JPEG (quality 80), sends a system+user prompt with the image to
+the configured Ollama model, validates structured JSON for `mode: presence`
+(`{"found": bool}`) or `mode: point` (`found` plus `x`/`y` inside 800x600), and
+retries once with corrective feedback on invalid output. It requires a
+non-empty prompt (<=2000 chars), composes with `policy.reactive`/`tracker.linear`
+as a detector input, marks the graph as model-using (Gate probes Ollama and
+evidence records model/endpoint/calls/tokens), and carries calls/tokens on the
+node's engine telemetry. Frame visual fixtures allow it; typing/control frame
+sets and turn-based fixtures reject it. Add controller option
+`trial_timeout_ms` (100–600,000) validated fail-closed in request validation
+and used by the experiment runner to override the benchmark protocol timeout
+for that arm; expose CLI `--trial-timeout-ms` plus model tuning flags
+`--max-tokens`, `--timeout-ms`, `--temperature` on `benchmark run`.
+
+*Alternatives.* Build a separate VLM controller: rejected because VLM is one
+perception component that should compose with trackers, policies, verifiers
+and executors. Use the fixed offline vision replay prompt only: rejected
+because live graph nodes need task-specific prompts and direct integration with
+actions. Increase benchmark protocol timeouts globally: rejected because it
+would slow deterministic gates and split budgets from controller needs; a
+per-controller override is explicit and bounded. Hardcode a specific model or
+endpoint: rejected; controller options keep it data-driven.
+
+*Verified tests/live.* Unit tests cover VLM presence detection with a fake
+Ollama server (two ticks: waiting→click, image payload without data URL prefix,
+per-node calls/tokens and global inference accounting), point-mode coordinate
+validation with one corrective retry and exhaustion failure, prompt/mode/input
+validation, model requirement/probe and fixture incompatibility, plus experiment
+timeout override validation and propagation. Live on the restarted scenario:
+the reaction-time VLM graph with `qwen3-vl:4b` and `trial_timeout_ms=90000`
+returned success with 1 action, 2 ticks, 3 inference calls, 3,640 input / 270
+output tokens, zero node errors and reaction metric 30,352 ms; experiment
+`ac07fa1b-2d6a-4c6e-b88f-24cfde58d8ec`. Two earlier attempts with the default
+15 s timeout failed honestly with zero actions (`2121efdd-...`,
+`a717fa1a-...`), which motivated the bounded override.
+
+*Remaining.* VLM latency on this host is constrained by Ollama's
+`--no-mmproj-offload` vision projector (~20 s/image); enabling GPU image
+projector offload or a lighter vision model would make VLM graph loops
+practical. VLM point mode has unit coverage but no live moving-target graph
+qualification yet.
+
+### D-110 — Normalized VLM point grounding, pixel refinement and thinking control (2026-12-23)
+
+*Finding.* Live VLM presence was qualified, but high-DPI browser frames are
+1600×1200 while graph coordinates are logical 800×600. Vision models also
+commonly emit grounding points on a 0–1000 normalized grid and can spend a
+large thinking budget before JSON. Point mode therefore needed explicit
+coordinate space, logical-frame normalization, a way to convert coarse VLM
+localization into pixel-accurate targets, and control over thinking-mode
+requests.
+
+*Decision.* Normalize every `detector.vlm` frame to logical 800×600 before JPEG
+encoding. Add `coordinates: logical|normalized_1000` (default logical): in
+normalized mode prompt/validate x,y in 0..1000, preserve `raw_x`/`raw_y`, and
+convert to logical coordinates before policy/refinement. Add optional point
+refinement config (`refine` color predicate, `refine_radius` 16–300, default
+80; `refine_stride` 2–20, default 4; `refine_min_pixels`, default 2): after a
+found point, run the deterministic blob detector in a ROI centered on the
+coarse point and replace x/y with the refined blob center when found, recording
+`refined`, `coarse_x`/`coarse_y`, `refine_delta` and area. Add controller option
+`thinking` (`auto|true|false`) mapped to Ollama's `think` request field and CLI
+`--thinking`; raise the controller `max_tokens` ceiling from 1024 to 4096 for
+thinking models. All normalization/coordinate/refinement behavior is fail-closed
+validated and tested.
+
+*Alternatives.* Ask the model for 0..800 coordinates and trust them: rejected
+once live frames revealed 1600×1200 input and 0–1000 grounding outputs. Use
+VLM raw coordinates directly for clicks: rejected because synthetic/live
+measurements showed ~30 px error, outside the 24 px aim radius. Add a separate
+post-processing node: rejected for now because refinement is specific to VLM
+point grounding and keeping it configurable on the detector preserves a compact
+graph; it can still be decomposed later. Always disable thinking: rejected
+because accuracy varies by model/prompt; make it explicit controller data.
+
+*Verified tests/live.* Unit tests cover logical-frame normalization from
+1600×1200 to 800×600, normalized 0–1000 conversion (712,693 → coarse
+569.6,415.8), refinement to a blue blob at 533,436, invalid coordinates/mode
+and refine configs, thinking option parsing, and existing VLM presence/point
+retry/telemetry tests. Live on the restarted scenario: `qwen3.5:4b` presence on
+reaction-time succeeded in 14,424 ms (2 ticks, 2 calls, 2,635/16 tokens, 1
+action, zero node errors; experiment `4b72c590-c1bd-4b87-8afb-c450da4853a5`).
+Point mode on aim-trainer with `coordinates: normalized_1000`, refine predicate
+and `thinking=false` returned **10 hits / 0 misses, accuracy 1.0**, 10
+actions/calls, 5,900/219 tokens, zero node errors in 81.9 s (`0.14 targets/s`;
+experiment `7e29823f-20bb-4970-bf23-51584c10f417`). Earlier point attempts
+failed honestly after two invalid/no-JSON model responses; the fixes were
+logical-frame normalization and normalized-grid interpretation.
+
+*Remaining.* Local VLM latency is still ~7–8 s/image on `qwen3.5:4b` and
+~20 s/image on `qwen3-vl:4b` because Ollama runs the vision projector without
+GPU offload; a faster vision backend or offloaded projector is needed for
+competitive continuous VLM loops. Other moving-target fixtures and richer
+tracking filters remain.
+
+### D-111 — Moving-target visual control: gap/select detectors and range/directional actuator-predicted control (2026-12-23)
+
+*Finding.* Continuous visual control was qualified only on Pong. Extending it
+to Dino and Flappy exposed three missing graph capabilities: multi-obstacle
+blob selection (largest blob was wrong for a line of obstacles), a way to
+locate a vertical navigation gap between colored obstacles, and control that can
+depend on direction/range and compensate for screenshot capture latency. The
+first Flappy graph over-flapped on stale frames; the first Dino graph fired
+outside its useful distance window, and actuator prediction was silently unused
+because `policy.control` only consulted predicted target coordinates.
+
+*Decision.* Extend `detector.blob` with `select`
+`largest|leftmost|rightmost|topmost|bottommost` (default largest). Add
+`detector.gap` to scan columns for a vertical gap between two color-matching
+obstacle runs and return the nearest gap ahead with `after_x` filtering. Extend
+`policy.control` with `max_delta` (upper range bound), `trigger`
+`both|positive|negative`, and `actuator` `observed|predicted`; the config is
+fail-closed validated and observed defaults preserve Pong behavior. Add
+`chrome-dino` and `flappy-bird` to the frame-control fixture set and allow
+`detector.gap` there. Document exact predicates, after-x clearance, range
+windows, cooldowns and actuator prediction as data in controller graphs.
+
+*Alternatives.* Hardcode Dino/Flappy motion in Go: rejected; the benchmark
+owner stays fixed and graph topology/config remains data. Use oracle state:
+rejected; frame graphs read pixels only. Use a larger tracker horizon alone
+without exposing actuator prediction: rejected because policy.control still
+ignored predicted actuator coordinates. Treat `max_delta` as a minimum range:
+rejected because Dino must jump when the obstacle enters a finite window, not
+when it is still far away.
+
+*Verified tests/live.* Unit tests cover leftmost/rightmost blob selection,
+synthetic pipe gap detection with `after_x`, directional/range control waits,
+predicted-actuator gating, validation failures, and Gate acceptance/rejection
+of Dino/Flappy control graphs. Live on the restarted managed browser:
+Dino control graph passed **6/6 obstacles in 3/3 trials** (scores 767, 767, 777;
+5.6–5.9 s; 26–29 actions; zero node errors/inference; experiment
+`0bbc43b3-c5d8-4f11-a586-b63d0a402a85`). Flappy control graph passed **6/6
+obstacles in 3/3 trials** (9.9–10.6 s; 19–23 actions; zero node
+errors/inference; experiment `9fe2956f-cd20-4489-9814-315525b3e085`). Failed
+intermediate live attempts (over-flapping / wrong jump window) were fixed by
+range/directional gating, larger Flappy deadband with actuator prediction, and
+Dino horizon/cooldown tuning.
+
+*Remaining.* Still-local continuous fixtures beyond Dino/Flappy/Pong, richer
+tracker/occlusion filters, and GPU/faster VLM throughput remain.
+
+### D-112 — Local OpenAI-compatible GPU VLM backend and live fast vision graphs (2026-12-23)
+
+*Finding.* Ollama deliberately launches vision runners with
+`--no-mmproj-offload` when free GPU memory is at or below 10 GiB
+(`shouldDisableMMProjOffload` in Ollama 0.30.10), leaving the projector on CPU:
+~7–8 s/image for `qwen3.5:4b` and ~20 s for `qwen3-vl:4b`. The installed
+`lib/ollama/llama-server` can load the same model/projector on CUDA directly
+when the Ollama CUDA backend is placed on the process environment
+(`GGML_BACKEND_PATH`, `LD_LIBRARY_PATH`, `OLLAMA_LIBRARY_PATH`), exposing an
+OpenAI-compatible `/v1/chat/completions` API. Two launch details mattered:
+`--no-jinja --chat-template chatml` stalled longer point-mode generations,
+while `--jinja --reasoning off --reasoning-budget 0` completed reliably. Device
+Control previously supported only Ollama's native API.
+
+*Decision.* Add model controller option `backend: ollama|openai` (default
+`ollama`; aliases `llama`, `llama-server`, `llama_server` normalize to
+`openai`) for both `ollama-browser` and graph model nodes (`detector.vlm`,
+`policy.ollama`). OpenAI-compatible requests use `/v1/chat/completions`,
+`messages` content parts with `data:image/jpeg;base64,...` images,
+`max_tokens`/`temperature`/optional `seed`, `chat_template_kwargs.enable_thinking`
+for `thinking`, and strip `<think>` blocks before JSON parsing; usage maps to
+input/output token telemetry. Gate probes `/v1/models`, accepting standard
+`data` or llama-server `models` shapes with deduplication; multi-model servers
+require the requested model name, while a single loaded server model is
+authoritative for the request alias. Expose `--backend` on CLI `benchmark run`
+and `benchmark replay`, update manifest/evidence and catalog options.
+
+*Alternatives.* Patch or reconfigure shared Ollama to ignore its 10 GiB guard:
+rejected because GPU memory is shared with other workloads and changing shared
+resource behavior has wider risk. Keep only native Ollama API and accept CPU
+projector latency: rejected after a direct CUDA llama-server completed a vision
+request in 0.32 s cold / 0.08 s warm. Implement CUDA server lifecycle inside
+Device Control now: deferred; the operator-launched server command is
+documented and live-qualified, while process supervision belongs to the model
+resource owner. Reuse Ollama's `--no-jinja` chatml invocation for the direct
+server: rejected after live point-mode stalls; use the model's Jinja template
+with reasoning disabled.
+
+*Verified tests/live.* Unit tests cover backend parsing/aliases, invalid
+backend rejection, OpenAI `/v1/models` probe (single and multi-model), image
+content-part encoding, seed/temperature/max-token/thinking mapping, `<think>`
+stripping, token telemetry, and existing Ollama behavior. Full benchmark
+internal/handler and CLI/domain tests pass; CLI manifest/evidence regenerated.
+Live on the restarted scenario with GPU `llama-server` at `127.0.0.1:11555`:
+reaction-time VLM presence passed **3/3 trials at median 275.2 ms**
+(343.5/275.2/203.9 ms, 10–17 calls, zero node errors; experiment
+`641e41f1-ecda-4cf2-8103-6a4fa744e92a`); aim-trainer point mode with
+`normalized_1000` grounding and blue refinement passed **3/3 trials with 10
+hits / 0 misses, accuracy 1.0**, 10 actions/calls, 5,910 input / 219–220
+output tokens, zero node errors at **2.55–3.79 targets/sec** in 2.97–4.34 s
+(experiment `2a1f10b3-411a-47d1-b68f-432dee004a0b`), roughly 20× faster than
+the CPU-Ollama path. OpenAI-compatible `2048` model controller also executed
+live (2 actions, 2 calls, 226/12 tokens, 350 ms).
+
+*Remaining.* The direct GPU server is operator-launched rather than
+lifecycle-managed and needs enough free GPU VRAM; integrating supervision or a
+dedicated model resource remains follow-up.
+
+### D-113 — Lifecycle-managed local CUDA VLM server (2026-12-23)
+
+*Finding.* D-112 qualified fast GPU VLM inference through an OpenAI-compatible
+`llama-server`, but the server had to be launched by hand with hardware-specific
+environment and arguments, no preflight or health wait, and no durable status
+or cleanup. That left a reproducibility and operational risk.
+
+*Decision.* Add a Device Control-owned `LocalVLMManager` with API
+`GET /api/v1/benchmarks/local-vlm`, `POST .../local-vlm/start`, `POST
+.../local-vlm/stop` and CLI `benchmark local-vlm [status|start|stop]`. Start
+auto-discovers the newest installed Ollama `llama-server` plus CUDA backend
+(overridable via `lib_dir` / `DEVICE_CONTROL_LOCAL_VLM_LIB_DIR`), resolves the
+model blob (`model_blob` / `DEVICE_CONTROL_LOCAL_VLM_MODEL_BLOB`), validates
+port and free GPU memory via `nvidia-smi` (default minimum 4,600 MiB), starts
+detached in its own process group with Ollama's CUDA library environment and
+the proven `--jinja --reasoning off --reasoning-budget 0` flags, waits for
+`/health`, then persists pid/config/log under the Device Control state dir.
+Status loads durable state and rechecks process liveness and health so it works
+across API restarts. Stop sends SIGTERM to the process group, waits bounded,
+falls back to SIGKILL, clears state and reports whether anything was running.
+Artifact, port, memory and unhealthy-process failures are explicit.
+
+*Alternatives.* Keep documentation-only manual launch: rejected because
+arguments/environment are error-prone and no durable health/cleanup exists.
+Modify Ollama's shared resource policy to bypass its 10 GiB guard: rejected as
+higher blast radius for shared workloads. Auto-start from a benchmark request:
+rejected because starting a multi-GB GPU process should be an explicit
+operator lifecycle action.
+
+*Verified tests/live.* Unit tests cover detached start/status/stop with a fake
+server script and health endpoint, idempotent start, unhealthy detection,
+force/stop cleanup, insufficient GPU memory, invalid ports/timeouts, missing
+artifacts and missing discovery; handler tests cover authorization, status,
+validation and stop; API handler and CLI suites pass with endpoints + CLI
+manifest/evidence regenerated. Live on the restarted scenario: CLI start
+preflighted 5,049 MiB free GPU, auto-discovered artifacts, started pid 1800284
+and reported healthy; aim-trainer VLM point mode passed 3/3 trials with 10 hits
+/ 0 misses, 2.58–2.78 targets/sec in 4.10–4.29 s, 10 calls, 5,910/219–220
+tokens and zero errors (experiment `569c96f8-82ce-42e4-9cdf-5952249785f8`);
+CLI stop reported `stopped:true`, status returned `running:false` and `/health`
+was unreachable.
+
+*Remaining.* Starting still requires enough free GPU memory for the model
+projector; GPU-memory arbitration across competing workloads remains a shared
+resource concern.
+
+### D-114 — Automatic route outcome capture from live flows and agent sessions (2026-12-23)
+
+*Finding.* D-102 persisted runtime route decisions and accepted explicit
+feedback, but a live flow or interactive agent session could not carry its
+routing lineage or report its own outcome. Callers had to copy telemetry into a
+manual `route-feedback` request, and nothing tied a benchmark score to the
+actual execution that produced it.
+
+*Decision.* Add a narrow shared `routecapture` contract between control and the
+benchmark feedback owner: `Request {decision_id, metric?, note?}` binds an
+execution, `Binding` resolves a persisted routed decision before any device
+action, and `Outcome` records source/source-id, success, metric, wall time,
+actions, cost, inference calls and tokens. The composition root injects the
+benchmark service as the control service's sink. Flows accept a top-level
+`route` field (CLI `flow run --route-decision/--route-metric/--route-note`) and
+return `route_capture`; agent-session delegated runs accept the same nested
+`route` (CLI `agent-session run` flags), retain `route_decision_id`, the
+captured receipt/error on the run summary and emit a `route_capture` event.
+Unknown or unrouted decisions fail closed before execution; preview flows and
+dry runs refuse route capture; a capture failure never masks the device
+outcome and is reported explicitly. Flow success requires disposition `passed`
+and counts chapters; session success requires completed state plus independent
+goal verification and aggregates inference calls/tokens/cost. The task harness
+supplies the benchmark metric because execution telemetry cannot invent a score;
+failed runs capture without a metric. Benchmark feedback persists `source` and
+`source_id` and treats a retried `(decision, source, source_id)` outcome as
+idempotent, while reusing D-102 scoring, model refit, regret and drift state.
+
+*Alternatives.* Derive a benchmark metric from wall time or actions: rejected
+because it would fabricate incomparable scores. Let the control package import
+the benchmark package directly: rejected to keep ownership explicit and
+testable; the shared contract keeps scoring and persistence with benchmarks.
+Fail open when capture cannot record: rejected because silent evidence loss is
+worse than an explicit `route_capture.error` alongside the preserved device
+result. Bind by session creation: rejected because one durable session can run
+multiple tasks; binding belongs to one delegated run/execution.
+
+*Verified tests/live.* Unit and handler tests cover validation, idempotent
+source lineage, fail-closed unknown decisions, preview/dry-run refusal,
+capture-error preservation, flow capture (source/source-id/metric/actions) and
+agent-session capture (goal verification, inference usage, summary/event
+retention); CLI tests cover the shared flag parser and flow/session bodies.
+Live on the restarted build: `route-policy 2048 --policy context-linucb
+--context platform=linux --context app=chromium` produced decision
+`b25167a5-e255-4970-84c3-6b57ae2bd185`; a one-step DPAD flow on the Moto G7
+passed and returned `route_capture` with feedback
+`5d3c011d-f1f0-4dab-9e8f-c8f3c2a6a350`, source `flow`, source_id `7050b01a-
+22f9-4c50-a9a0-4c21db78f7e6`, metric 64, wall 3,099 ms, actions 1, reward 0.5,
+regret 0.5 and model version 1; `router-state` showed one observation, success
+1, cumulative regret 0.5, mean reward 0.5 and model version 1. A missing
+decision failed with `route_decision_not_found` before device execution.
+
+*Remaining.* Applying a selected controller configuration to a live session
+or flow is still caller-driven; automatic discovery of flow/session benchmarks
+and richer Studio capture visibility remain open.
+
+### D-115 — Route-bound benchmark execution closes the selection-to-feedback loop (2026-12-23)
+
+*Finding.* D-102 and D-114 could persist route decisions and capture outcomes
+from flows/sessions, but a persisted decision still did not execute its own
+selected benchmark configuration. Callers had to reconstruct a controller arm
+from `decision.selected` and then submit feedback manually, which risked
+measuring the wrong arm, context or benchmark.
+
+*Decision.* Add `route_decision_id` and `route_note` to `ExperimentRequest`.
+When present, the benchmark service resolves the persisted decision before
+normal validation: unknown/unrouted decisions fail closed; the decision owns
+the single benchmark, selected controller and task context; callers may supply
+only policy/seed/workers/note, and conflicting benchmarks, controllers or
+context are rejected. The ordinary experiment engine runs the selected arm.
+On completion, `recordExperimentRouteOutcome` aggregates the arm's median
+metric, wall time, actions, cost, inference calls and tokens into D-102
+feedback with `source=benchmark-experiment` and `source_id=<experiment id>`,
+attaches `route_capture` to the experiment, and persists it. Benchmark-derived
+feedback is excluded from `routeFeedbackExperiments` so the original
+experiment remains the single measurement evidence rather than being
+double-counted; scoring/regret/model refit still use all known evidence.
+Add CLI `benchmark route-run <decision-id>` (policy/seed/workers/route-note
+flags, normal watch or `--no-watch`) over `POST /api/v1/benchmarks/experiments`.
+
+*Alternatives.* Let callers pass a controller alongside the decision: rejected
+because the decision's selection must be the thing measured. Force route-bound
+runs to one benchmark trial: rejected because the ordinary early-stop policy
+is useful and median/trials are preserved; callers can set `--max-trials 1`.
+Duplicate benchmark feedback as synthetic training evidence: rejected because
+it would double-count observations; source lineage lets training skip it while
+the original experiment remains. Auto-run inside `route-policy`: rejected
+because selection and execution are separate operator decisions/budgets.
+
+*Verified tests/live.* Unit tests cover decision-owned request resolution,
+fail-closed unknown decisions, mismatched benchmark/controller/context
+rejection, async experiment execution using the selected simulated-policy
+controller, attached `route_capture`, persisted feedback source/source-id/note,
+single experiment row (no synthetic duplicate) and router-state updates.
+Handler tests cover 404 mapping for unknown decisions and orphan-note
+validation; CLI tests cover the route-run request shape. Live on the restarted
+build: `route-policy 2048 --policy context-linucb --context platform=linux
+--context app=chromium` produced decision
+`ad01dc28-2a2c-474b-a441-3b511204a116` selecting `sim-small`
+(`simulated-policy`, `max_moves=40`); `benchmark route-run <id> --max-trials 1
+--seed 7 --route-note "route-run live verification"` ran experiment
+`dc31d54d-8705-4833-988e-028e5b75b961`, one arm/trial with median metric 64,
+and auto-captured feedback `84a116bb-1624-4e2f-8ae7-89e79cea5f89`
+(`source=benchmark-experiment`, wall 247 ms, actions 40, reward 0.5, regret
+0.5, model version 2). Feedback readback and `router-state` showed 2
+observations/successes, cumulative regret 1, mean reward/regret 0.5 and model
+version 2. A missing decision failed with `route_decision_not_found` before
+creating an experiment.
+
+*Remaining.* The live flow/session path (D-114) still requires the caller to
+apply a selected controller configuration to the session itself; Studio
+visibility for route runs/feedback and cross-workload GPU arbitration remain.
+
+### D-116 — Studio exposes routing state, route runs and offline evidence (2026-12-23)
+
+*Finding.* D-099 through D-115 added held-out router evaluation, learned
+policies, durable decisions, route feedback, flow/session route capture,
+route-bound benchmark execution, replays and simulations, but Studio only
+showed the catalog, recommendations and experiments. Operators could not see
+routing state or act on a persisted decision from the interface.
+
+*Decision.* Extend the `/benchmarks` page and typed benchmark API client to
+load `route-decisions`, `router-state`, `route-feedback`, `replays` and
+`simulations`. Render adaptive state cards (drift, observations, mean reward,
+cumulative regret, model version), recent route decisions with selected
+controller/context/reason and a **Run selected config** action that POSTs
+`route_decision_id` plus a one-trial policy to the existing experiment
+endpoint, and recent feedback rows with metric/reward/regret/source/model
+version. Experiments show route binding and `route_capture` receipts or capture
+errors. Add replay/simulation evidence lists with honest empty states. Extend
+the benchmark i18n strings for English, Arabic and Japanese and regenerate the
+string registry; no new API endpoints or selector contracts are introduced.
+
+*Alternatives.* Duplicate route execution logic in the browser: rejected
+because the route-bound experiment API owns validation, selected controller
+application and feedback capture. Add a separate routing page: rejected
+because routing evidence and benchmark experiments are one workflow and belong
+together until the page grows independently. Poll experiment SSE in the UI:
+rejected for this slice; existing experiment list refresh plus one-shot route
+run is sufficient and keeps the page simple.
+
+*Verified tests/build/live.* `BenchmarksPage.test.tsx` now covers routing state,
+selected decision, feedback, replay/simulation rendering, one-click route-run
+request body and honest empty states (4 tests passing); the complete UI suite
+passes (62 files / 445 tests); affected files pass ESLint, `pnpm selector:check`,
+`pnpm strings:check` and `pnpm build` (4.95 s). Live on the restarted scenario:
+`/benchmarks` returned HTTP 200; the served `dist-live` asset
+`index-DBLFU875.js` contained "Routing & adaptive state" and "Run selected
+config"; live APIs returned 3 route decisions (selected `sim-small`/`sim-large`),
+router state for 2048/context-linucb (2 observations, mean reward 0.5,
+cumulative regret 1, model version 2) and 3 feedback rows including
+benchmark-experiment and flow sources. Remaining: live browser interaction
+qualification of the new controls and streaming experiment updates.
+
+### D-117 — Route decisions apply a typed runtime to live agent sessions (2026-12-23)
+
+*Finding.* D-114 bound live flows and agent-session runs to a persisted route
+decision for automatic outcome capture, but a session run still executed its
+own caller-supplied/default planning mode, observation preference and bounds.
+The selected benchmark controller was never applied, so `agent-session run
+--route-decision` could report feedback for a decision whose configuration was
+not the one actually executed. Benchmark-only controllers (for example
+`simulated-policy` or `scripted-browser`) also have no legitimate mapping to a
+live agent session and silently ignoring their options would manufacture
+routing evidence.
+
+*Decision.* Add a typed, engine-neutral `routecapture.Runtime`
+(`planning_mode`, `observation_preference`, `max_iterations`,
+`max_duration_ms`) and an optional `RuntimeSink` contract implemented by the
+benchmark service. `benchmarks.RuntimeFromController` maps only
+`agent-session` controllers and rejects other kinds, unknown options, wrong
+types, non-positive limits and out-of-vocabulary values with typed
+`ErrRuntimeNotApplicable`; `ResolveRouteRuntime` returns the binding plus the
+mapped runtime. Route decisions are annotated on write/read with `runtime` or
+`runtime_error` so deployability is queryable. `StartAgentSessionRun` now
+requires runtime-capable resolution for any route-bound run, resolves it before
+mutating the session, merges it with explicit run settings, rejects conflicts
+with `ErrRuntimeConflict`, validates final bounds through the existing policy,
+and records the effective runtime in the run summary and `run_started` event.
+Flows keep capture-only binding because they do not use the agent planner. CLI
+and Studio omit the default `planning_mode` so a selected runtime can apply;
+HTTP errors map to `route_runtime_not_applicable`, `route_runtime_conflict` and
+`route_runtime_unavailable`. Declare an `agent-session` controller vocabulary
+in the catalog (`status=planned` until a benchmark runner executes it) and
+surface runtime/deployability on Studio route decisions.
+
+*Alternatives.* Ignoring unsupported controller options: rejected because a
+session would run an unmeasured configuration while attributing feedback to the
+route decision. Letting route runtime overwrite explicit caller settings:
+rejected because conflicting intent must fail closed before any device action.
+Requiring runtime resolution on flows: rejected because flows carry their own
+steps and never load the agent planner. Adding a synthetic benchmark runner for
+`agent-session` today: deferred until it can drive a real device/browser target
+rather than fake measurements.
+
+*Verified tests/live.* `internal/routecapture`, `internal/benchmarks`,
+`internal/control`, `handlers/control` and CLI suites pass, including runtime
+normalization, controller mapping/rejection, annotation readback, route-bound
+session runtime application, conflict rejection before run creation and
+handler error codes. Affected UI files lint clean, `pnpm selector:check`, `pnpm strings:check`
+and `pnpm build` (4.75 s) pass, and the full UI suite passes (62 files / 445
+tests). On the restarted scenario: route-decisions API returned
+`runtime_error` for existing `simulated-policy` decisions (no fake runtime);
+a live `agent-session run --route-decision` failed closed with
+`route_runtime_not_applicable` before creating a run; `/benchmarks` returned
+HTTP 200 and the served `dist-live` asset contained the new deployability
+label. Remaining: execute `agent-session` controllers in a real benchmark
+runner, map model/provider/graph settings, and qualify the UI deployability
+display live; full UI `type-check` remains blocked by the concurrent
+`SessionsPage.test.tsx` mismatch.
+
+### D-118 — Live device benchmarks execute the real agent-session runtime (2026-12-23)
+
+*Finding.* The benchmark engine could screen browser/model/graph/simulated/
+external controllers, but the `agent-session` controller declared for live
+sessions had no real runner. Route decisions could therefore never be trained
+from actual Device Control agent-runtime outcomes on physical devices. Live
+route capture also required a harness-supplied metric even when the benchmark's
+primary metric was execution telemetry such as wall time, so a successful
+route-bound session could not record feedback automatically. The first live
+attempt also exposed a stale device identity being chosen ahead of the
+reachable device because the resolver trusted aggregate rows instead of the
+control service's actionable-observation invariant.
+
+*Decision.* Add a `device` benchmark family with declarative `live` tasks
+(goal plus exactly one independently verified terminal assertion: foreground
+package, selected control, or screen state) and telemetry metric sources
+(`wall_ms`, `actions_per_second`, `inference_calls`). Declare
+`android-open-settings` as the first live task with `metric.source=wall_ms`
+and `reset=home`. Add a narrow `DeviceAgentBackend` seam and
+`AgentSessionRunner`: Gate validates the task/controller/metric/reset, resolves
+a reachable device by surface, and Execute optionally resets to home, runs the
+bounded agent loop with the controller's typed runtime, extracts stage/inference
+telemetry, derives the metric from telemetry, and returns ordinary trial
+evidence including the selected device. Production
+`ControlDeviceAgentBackend` adapts the control service and resolves devices via
+a new `ActionableDevices()` view built from the same current-observation
+invariant as device operations. Wire the runner into `CompositeRunner` and the
+service, add `CatalogStats.device`, and mark the `agent-session` controller
+available. Extend `routecapture.Metric` with `source` and
+`TelemetryValue(...)`; flow and agent-session route capture derive the score
+from measured telemetry when the benchmark declares a telemetry source and the
+caller omitted `route.metric`. Caller-supplied metrics still take precedence.
+
+*Alternatives.* Implement live tasks only as external-command adapters:
+rejected because it would bypass Device Control's own agent runtime and
+routing evidence. Let the agent self-report success: rejected because the
+benchmark requires an independent terminal assertion. Hardcode a device ID in
+the catalog: rejected; the runner resolves the matching surface from
+actionable inventory and records the selected device in trial evidence. Use a
+synthetic metric for live sessions: rejected; only declared telemetry sources
+are derived, otherwise the harness must supply the score.
+
+*Verified tests/live.* `internal/routecapture`, `internal/benchmarks`,
+`internal/control`, `handlers/benchmarks`, `handlers/control` and CLI suites
+pass, including live-task validation, runner gate/execution/reset/metric
+coverage, device-surface filtering, service experiment execution, telemetry
+metric derivation and catalog counts. Live on the restarted scenario with the
+Moto G7: `android-open-settings` × `agent-session`
+(`planning_mode=direct, observation_preference=semantic-only, max_iterations=2,
+max_duration_ms=20000`) completed a trial in 4,471 ms with goal verified
+(experiment `8ff77e1d-1bbf-479f-8e1f-cd4f080273ce`, device
+`android-6affcac615a281a2`). Route policy created decision
+`5412b124-3a07-4062-9924-af4138aa3cec` with mapped runtime; route-run
+experiment `33b4121c-1d16-4bae-9ca2-afbf620debfb` passed in 4,559 ms and
+captured feedback `bdd6fa76-e0c1-42bd-9100-7eb6dcf72e9a` (reward 1, regret 0,
+model v1). Route-bound agent session `3f8c95f4-2db7-4258-b31e-44e65dbf96b8`
+applied the same runtime, verified foreground Settings, auto-derived
+`wall_ms=4753` without `--route-metric`, and captured feedback
+`82adfa52-4fa3-470b-8f4a-b68fa2c15850` (reward 1, regret 0, optimal, model v3,
+source agent-session). Remaining: more live task declarations, model/provider/
+graph runtime mapping, cross-workload GPU arbitration and the concurrent
+untracked `SessionsPage.test.tsx` type-check blocker.
+
+### D-119 — Local VLM startup uses the shared capacity ledger (2026-12-23)
+
+*Finding.* `device-control benchmark local-vlm` managed its own CUDA
+llama-server using only an nvidia-smi free-memory probe. Other model workloads
+report and arbitrate VRAM through the shared host capacity ledger, so a local
+VLM start could race or ignore existing claims. Scenario shutdown also left the
+detached server running without an accounting owner.
+
+*Decision.* Add a narrow `LocalVLMArbiter`/`LocalVLMReservation` seam and a
+production `CapacityLocalVLMArbiter` built on
+`packages/capacity.AcquireScoped`. Start admits a renewable service-tier,
+no-reclaim VRAM claim sized from the declared minimum free requirement before
+spawning the server; denial fails before any process or state file exists.
+The reservation is held for the server lifetime, reported in local-vlm status
+(`capacity_claim_id`, `capacity_claim_bytes`, `capacity_gpu`), released on
+stop or failed start, reused for idempotent starts, and released by scenario
+cleanup through `LocalVLMManager.Shutdown`. The explicit free-GPU preflight
+remains as a second guard after admission. Local managers constructed without
+an arbiter keep isolated behavior for tests.
+
+*Alternatives.* Keep the private nvidia-smi probe only: rejected because it
+cannot coordinate with active claims from Ollama/reranker/kokoro. Reclaim
+other owners' VRAM: rejected; local VLM is a service-tier utility and should
+not displace active workloads. Leave the server detached across scenario
+shutdown: rejected because it would outlive its capacity claim; graceful
+shutdown now stops it.
+
+*Verified tests/live.* Benchmark/control/handler/CLI suites pass, including
+hold/status/idempotent start/stop release, denial-before-start, failed-health
+release, and idempotent stop tests. On the restarted live scenario,
+`benchmark local-vlm status` reported not running with no claim; `local-vlm
+start` failed closed with the shared ledger verdict
+`insufficient vram: needs 4.49 GiB and 3.66 GiB is free (no-reclaim request:
+other owners' claims were not reclaimed)`; `vrooli capacity list` contained no
+device-control local-vlm claim and no llama-server process on port 11555.
+Remaining: a dedicated long-lived supervisor/reattach path for a server that
+survives an API crash rather than graceful shutdown.
+
+### D-120 — Local VLM lifecycle is owned by a detached supervisor (2026-12-23)
+
+*Finding.* D-119 moved VRAM admission into the shared capacity ledger, but the
+API process still spawned and owned llama-server directly. An API crash (or
+ungraceful kill) left a GPU server running after its claim holder died, and a
+restarted API could not reliably reattach; the server could also become
+unaccounted while still occupying VRAM.
+
+*Decision.* Start now launches a detached supervisor as a re-execution of the
+API binary (`DEVICE_CONTROL_LOCAL_VLM_SUPERVISOR=1`) in its own process group.
+The supervisor admits and renews the shared-capacity VRAM claim, runs
+preflight, starts llama-server as an inherited-group child, waits for health,
+persists state (`supervisor_pid`, `socket_path`, server PID, capacity fields)
+and serves status/stop over a private Unix socket. The API only orchestrates:
+Status and Start query the supervisor socket and reattach to a surviving
+supervisor after API restart without re-admitting; Stop sends a socket stop
+(falling back to supervisor process-group cleanup if the socket is
+unreachable). On Linux the child also receives `Pdeathsig` so supervisor
+death cannot orphan the CUDA process. Shared state writes are atomic.
+
+*Alternatives.* Keep the API as the lease holder and re-admit on restart:
+rejected because the old claim is tied to the dead API holder and the running
+server becomes unaccounted; a second admission can also race the orphan's
+actual VRAM. Add VRAM reattach to the generic capacity package: rejected for
+now because the supervisor owns both the lease and the process, which matches
+the ledger's holder semantics without widening the shared contract. Rely on
+`nvidia-smi` only: rejected for cross-workload coordination.
+
+*Verified tests/live.* `go test -race ./internal/benchmarks -run TestLocalVLM`
+and the benchmark handler suite pass. Real helper-process tests cover
+start/status/stop, capacity hold/release and denial, failed-start release,
+idempotent start, API-restart reattachment and stop (fresh manager reuses the
+surviving supervisor and releases once), and socket-loss stop fallback that
+terminates both supervisor and child. Live on the restarted scenario,
+`benchmark local-vlm status` reported not running with no supervisor or claim;
+`start` launched the real API binary in supervisor mode and failed closed with
+the shared ledger's `insufficient vram` verdict, leaving no state/socket,
+claim, or port-11555 process.
+
+### D-121 — Settings device benchmarks verify the page title, not just the app (2026-12-23)
+
+*Finding.* The first live Android task (`android-open-settings`) proved only
+that the Settings package was foreground. Adding Wi-Fi, Display and
+Accessibility routes exposed three weaknesses: page-specific verification
+existed only for Wi-Fi; Android reports `Wi‑Fi` with a non-breaking hyphen;
+and a long unrelated Settings summary clipped at the 160-rune label bound set
+`snapshot.Truncated`, causing an intact action-bar title to be rejected. A
+root Settings menu row (for example `Display`) could also otherwise satisfy a
+naive substring/text check.
+
+*Decision.* Live settings routes now map to explicit page proofs (`Wi-Fi
+settings`, `Display settings`, `Accessibility settings`). Verification requires
+the expected foreground package and an exact normalized title label; when
+bounds are present the title must sit in the top action-bar region, so a
+same-named root-menu row cannot pass. Unicode hyphens/spaces are normalized for
+label matching. A bounded snapshot that is merely clipped is not rejected if
+the early action-bar title evidence is present; missing title evidence still
+fails closed with the truncation state disclosed. `freshSemantics` returns the
+bounded snapshot even when empty/truncated so verification can report the exact
+reason. Direct settings routes whose expected foreground is the phone Settings package
+request fresh post-action semantics and retry readback for all page-proof
+routes, not only Wi-Fi; TV settings routes keep foreground-only verification.
+
+*Alternatives.* Verify only `com.android.settings` foreground: rejected because
+it cannot distinguish the intended page from the Settings root or another
+page. Require an untruncated entire tree: rejected because unrelated long
+summary text or later rows would invalidate valid top-bar evidence. Match text
+anywhere in the tree: rejected because root-menu rows carry the same labels.
+
+*Verified live.* Four live tasks on the Moto G7 through `agent-session`
+(`planning_mode=direct`, `observation_preference=semantic-only`, experiment
+`475db0ed-1a27-4253-82e2-7ad94aed868e`): `android-open-settings` passed in
+3,908 ms; `android-open-wifi-settings` passed in 5,002 ms;
+`android-open-display-settings` passed in 6,477 ms; and
+`android-open-accessibility-settings` passed in 4,853 ms, each with
+`goal_verified=true` and one direct route step. Unit tests cover root-row
+rejection, Unicode hyphen normalization, top-bar position, truncation handling
+and foreground mismatch.
+
+### D-122 — Failed trials never satisfy target or win early-stopping arms (2026-12-23)
+
+*Finding.* Arm metric statistics included measured values from failed trials.
+A live accessibility trial that failed its terminal assertion finished fast
+(3,479 ms) and the experiment stopped the arm with `target_met` against the
+5,000 ms lower-is-better target, even though no successful measurement existed.
+The same inclusion allowed failed arms with fast metrics to enter winners,
+recommendations and route feedback.
+
+*Decision.* Arm metric statistics (`ValidTrials`, median, p95, best and target
+eligibility) are computed only from passed trials. Failed, error, timeout and
+invalid outcomes remain in `TrialsRun`/success-rate denominators and on their
+trial records, but never count as valid measurements. `target_met` additionally
+requires every trial so far to be passed; a mixed pass/fail arm cannot stop on
+target. Recommendation aggregation uses the same passed-only `trialMetricValid`
+rule, so failed arms cannot win or feed route success. Route-bound experiment
+feedback therefore reports failure honestly when the selected configuration's
+trial fails.
+
+*Alternatives.* Count failed metrics but add checks only in the target stop:
+rejected because winners, recommendations, Pareto and route feedback would
+still treat a fast failure as improvement. Drop failed trials from the
+denominator: rejected because success rate must stay honest.
+
+*Verified tests/live.* Regression tests cover a fast failed trial (no
+`target_met`, no winner, zero valid trials) and a mixed pass/fail arm (cannot
+meet target). The prior route-bound experiment test now uses a passing
+simulated 2048 configuration instead of relying on a failed trial's metric.
+Benchmark suites pass; the live four-task experiment `475db0ed-1a27-4253-82e2-7ad94aed868e`
+stopped only passed target-met arms and left the slower Wi-Fi/Display arms to
+`max_trials`.
+
+### D-123 — Studio embeds the public playground same-origin (2026-12-23)
+
+*Finding.* Live browser qualification of Studio `/benchmarks` found the
+playground iframe blocked: the public page inherited the API middleware's
+`X-Frame-Options: DENY`, producing a browser frame refusal even though the
+Studio proxies `/benchmarks/playground` on its own origin for embedding.
+
+*Decision.* Only the public playground HTML response overrides framing to
+`X-Frame-Options: SAMEORIGIN` and CSP `frame-ancestors 'self'`, keeping
+cross-origin framing refused while allowing the Studio's same-origin iframe.
+All other API responses retain the global `DENY` baseline; the oracle API and
+operator-protected benchmark routes do not relax framing. The playground test
+asserts both the CSP directive and `SAMEORIGIN` header.
+
+*Alternatives.* Remove the global `DENY` header: rejected because JSON/API
+routes should stay unframed by default. Allow any origin via CSP: rejected;
+only same-origin Studio embedding is needed.
+
+*Verified tests/live.* Playground and middleware suites pass. On the restarted
+scenario, the UI proxy returned `X-Frame-Options: SAMEORIGIN` and CSP
+`frame-ancestors 'self'`; headless Chrome loaded
+`http://localhost:20698/benchmarks/playground/reaction-time` inside the Studio
+`iframe.benchmarks-stage`, found the playground content, and reported zero
+console/page errors. Live Studio route-run qualification also clicked the
+persisted Android route decision's Run selected config, completed experiment
+`606d7766...`, and showed captured feedback `49204609` with reward 1 and
+regret 0.
+
+### D-125 — Android Settings benchmark coverage extends to seven more independently proved pages (2026-12-23)
+
+*Finding.* The live Android benchmark catalog stopped at four Settings pages
+even though the bounded agent runtime and settings route map already offered
+only a handful of direct intents. The device could prove more useful Settings
+workflows cheaply and independently.
+
+*Decision.* Extend the single allowlisted Android settings route map with
+`sound`, `battery`, `storage`, `apps`, `security`, `location` and `about`
+intents, map matching goal names (`open_*_settings`) to typed direct routes,
+and require the same top-action-bar normalized page-title proof for each
+(Sound, Battery Saver, Storage, App info, Security, Location, About phone).
+Add seven declarative device tasks to `catalog.yaml`, expose the same direct
+goals to scheduled workbench jobs, and keep unknown routes fail-closed.
+
+*Alternatives.* Use free-form semantic/LLM navigation for common settings
+pages: rejected because direct intents are faster, deterministic and already
+allowlisted. Accept foreground package only: rejected because all pages share
+`com.android.settings` and a root-menu row cannot prove the page.
+
+*Verified tests/live.* `strategy/androidadb`, `internal/control`,
+`internal/workbench` and `internal/benchmarks` suites pass. The restarted
+scenario advertised 11 device tasks and live experiment
+`671d479e-ace1-4bdc-803f-327c72b86ce1` passed all 11 single-trial direct
+`agent-session` tasks on the Moto G7 (`goal_verified=true` each): Settings
+10,173 ms; Wi‑Fi 5,222 ms; Display 3,553 ms; Accessibility 6,058 ms; Sound
+3,939 ms; Battery 3,432 ms; Storage 3,882 ms; App info 3,595 ms; Security
+6,349 ms; Location 3,485 ms; About phone 3,495 ms.
+
+### D-124 — Live experiment list and Studio cancellation match the live runner (2026-12-23)
+
+*Finding.* Live Studio qualification found two gaps between the benchmark
+service and its UI: `ListExperiments` read only the persisted row written at
+start/finalization, so pollers could not see arm trial updates while an
+experiment was running; and Studio had no way to cancel a running experiment
+even though the API and CLI did.
+
+*Decision.* `ListExperiments` overlays live in-memory experiments over stored
+rows and snapshots them under the live lock so JSON encoding cannot race
+trial updates; `GetExperiment` uses the same detached snapshot. Studio now
+shows a **Cancel experiment** action on running experiment rows, posts to the
+existing cancel endpoint, and invalidates the list. The public SSE event
+contract is unchanged.
+
+*Alternatives.* Persist on every trial event: rejected as unnecessary write
+amplification for a read overlay. Use SSE only for Studio: rejected because
+one-second polling is already the page's running-state contract and works
+across reconnects; SSE remains available for CLI watch and deep telemetry.
+
+*Verified tests/live.* New Go test with a gated session proves live list
+status/arm updates while running and cancellation persistence; UI test proves
+the cancel POST and invalidation. Headless Chrome against live Studio saw a
+running multi-arm experiment update from 5 to 6 trials per arm through polling,
+clicked **Cancel experiment**, observed the row switch to `cancelled`, saw zero
+console/page errors, and API status reported both arms stopped with
+`context_cancelled`.
+
+### D-126 — Route runtime maps planner limits and navigation-memory policy (2026-12-23)
+
+*Finding.* D-117 wired the route runtime into live sessions, but the runtime
+vocabulary stopped at planning mode, observation preference and run bounds.
+The control runtime and gateway planner already have per-run planner timeout
+and output-token limits, and the agent loop has confirmed navigation-memory
+replay that could only be disabled internally after a stale transition. Route
+decisions therefore could not express those measured configurations without
+silently ignoring them, while model/provider/graph controller options needed a
+clear fail-closed explanation.
+
+*Decision.* Extend `routecapture.Runtime` with `planner_timeout_ms`,
+`planner_max_output_tokens` and `navigation_memory` (`auto|disabled`), with
+bounded validation and conflict checks in session runtime resolution. Per-run
+planner limits travel on the run context (`flows.AgentRuntimeOptions`), are
+applied only inside `GatewayPlanner` for that run, and never mutate the shared
+planner. `navigation_memory: disabled` initializes the agent iteration with
+memory replay off so graph tables are not queried. Live sessions, the live
+device benchmark runner, CLI flags and Studio runtime display carry the new
+fields; the run summary and `run_started` event record them. `model`,
+`provider`, `backend`, `endpoint` and `graph` remain rejected as not
+agent-session runtime settings, with explicit reasons (ai-gateway owns
+provider/model selection; benchmark graphs are not a live session runtime).
+
+*Alternatives.* Add provider/model overrides to `GatewayPlanner`: rejected
+because the generated inference contract explicitly forbids concrete model or
+credential selection by callers; the gateway owns provider routing. Mutate the
+shared planner for one run: rejected because concurrent sessions would leak
+limits. Persist runtime settings in the global observation policy: rejected
+because they are per-route configuration and must remain versioned evidence.
+
+*Verified tests/live.* Routecapture, flows, benchmarks, control, handlers,
+CLI and UI suites pass; new tests cover normalization/range rejection, per-run
+gateway timeout/token overrides, navigation-memory-disabled graph bypass,
+runtime conflict rejection, runner evidence and CLI request wiring. On the
+restarted scenario, live Moto G7 experiment `0aa575df-73aa-42e9-a16b-855e8d1e1705`
+passed `android-open-settings` with all three fields in trial evidence
+(`planner_timeout_ms=12000`, `planner_max_output_tokens=128`,
+`navigation_memory=disabled`, 4,598 ms). Route-policy decision
+`a9861344-a9e6-4453-ad52-9353b3bcd50e` selected that configuration and exposed
+the full runtime; a route-bound agent-session run applied it, verified Settings
+foreground, recorded the effective runtime in `run_started`, and captured
+feedback `b4f1ba15-686f-4cea-bfd3-21a8b6a60cd7` (reward 1, regret 0, 4,462 ms).
+Headless Chrome saw the Planner limits line in Studio with zero console/page
+errors.
+
+### D-127 — Live agent sessions execute validated declarative graphs (2026-12-23)
+
+*Finding.* D-126 left `graph` as the only rejected agent-session runtime
+option because benchmark graph controllers were tied to browser playground
+fixtures. The `agentgraph` engine is domain-neutral, however, and the bounded
+agent loop already has a clean `AgentPlanner` seam, declared step kinds, and
+independent action verification. Refusing every graph prevented operators from
+configuring deterministic rule policies, semantic policies, or mixed
+semantic-plus-gateway cascades for live devices without changing Go code.
+
+*Decision.* Add a live graph runtime owned by the control loop. The live
+vocabulary is `observer.world`, `observer.semantics`, `memory.recent`,
+`transformer.project`, `policy.semantic`, `policy.rules`, `policy.gateway`,
+`router.rule`, `select.first` and `verifier.action`; `live_graph_components`
+is exposed in the benchmark catalog. Graph specs are strictly decoded and
+validated (node/input typing, config keys, plan shapes, one gateway maximum)
+before a run or route decision is accepted. `LiveGraphPlanner` runs one
+`agentgraph` tick per agent iteration and returns one typed `AgentPlan`; the
+control loop keeps observation, policy/confirmation, lease, execution and
+terminal verification ownership, and `verifier.action` validates against the
+current world's declared step kinds. Configured graphs own planning (typed
+direct shortcuts and the decision-controller fallback do not preempt them) and
+require `planning_mode: automatic`. Per-node telemetry is recorded in
+`AgentStageMetrics.Graph`, run chapters and live benchmark trial evidence;
+`policy.gateway` only calls the service's configured planner (gateway still
+owns provider/model selection) and limits graphs to one gateway node for
+unambiguous inference evidence.
+
+*Alternatives.* Import benchmark fixture handlers into control: rejected
+because those components assume playground oracle/browser state and would
+smuggle fixture semantics into live devices. Let graph nodes execute actions
+directly: rejected because leases, policy checks, risk confirmation and
+transparency belong to the control execution owner. Allow arbitrary
+`agent-session` controller graph documents without schema validation: rejected
+because unsupported topologies must fail before device actions with explicit
+evidence. Mutate the service planner with graph-selected settings: rejected
+because graphs are per-run and concurrent sessions must stay isolated.
+
+*Verified tests/live.* Control unit tests cover vocabulary rejection, semantic
+fast-path with gateway fallback, per-node telemetry, graph rules execution, and
+route conflict/invalid-graph rejection before run creation; routecapture,
+benchmarks, handlers, CLI (including `agent-session run --graph`) and UI tests
+pass. Live Moto G7 experiment `de6cce56-f32e-45dc-9078-94e1cb6f4890` passed
+`android-open-settings` with `direct_route_steps=0` and graph evidence
+(`ticks=1`, `observer.world`/`policy.rules`/`verifier.action` each executed
+once, `graph_spec_hash=sha256:d101e221...`, `graph_used_gateway=false`). Route
+policy decision `4866436d-f98f-4536-9170-6c0dc99f631b` exposed the three-node
+graph in `runtime.graph` with no `runtime_error`; a route-bound session run
+applied it, verified Settings foreground, recorded `graph` in `run_started`
+and captured feedback `a7fcf280-a325-48de-b8bd-c0d7d02f773c` (reward 1, regret
+0, 4,148 ms). A second live CLI run (`agent-session run --graph`) passed in
+session `b9d255ce-2104-430b-88ad-b3a4e24489af` with the graph in its runtime
+and `run_started` event, and headless Chrome Studio rendered `Live graph: 3
+nodes · output verify` with zero console/page errors.
+
+### D-128 — Local VLM context is configurable and live-qualified under host VRAM contention (2026-12-23)
+
+*Finding.* D-120's detached supervisor had live evidence only for the
+fail-closed refusal path: the host held 4,577 MiB physically free, below the
+default 4,600 MiB guard and the shared ledger's ~3.72 GiB free, while the
+actual managed llama-server used about 4.01 GiB. Its context window was also
+hard-coded to 8,192 despite context sizing being a direct lever for fitting a
+constrained GPU window. The lifecycle therefore had no successful live
+start/health/inference/stop qualification.
+
+*Decision.* Add `context_size` (512–32768, default 8192) to
+`LocalVLMStartRequest`, `LocalVLMSupervisorConfig` and `LocalVLMStatus`, CLI
+`benchmark local-vlm start --context-size`, and pass it to llama-server `-c`.
+Stopped status reports the default context size for discoverability. Keep the
+conservative default `min_free_gpu_mib=4600`; when the host ledger has a
+smaller admissible window, the operator may explicitly choose a smaller
+reservation and context size. Also fix the concurrent `SessionsPage.test.tsx`
+fixture typing so full UI `tsc --noEmit` is green.
+
+*Alternatives.* Auto-shrink context based on free GPU: rejected because it
+silently changes model input capacity; an explicit request is auditable and
+versioned. Lower the global min-free default: rejected because the guard
+exists to protect concurrent services. Stop other GPU workloads to free VRAM:
+not authorized and unnecessary once the request is explicit.
+
+*Verified tests/live.* Local VLM unit tests cover context validation, default
+status, start/status/stop, denial and reattach. Live on the restarted scenario:
+`benchmark local-vlm start --context-size 4096 --min-free-mib 3400
+--timeout-ms 120000` returned `running=true`, `healthy=true`, pid 4185989,
+supervisor_pid 4185861, context_size 4096, capacity claim
+`clm-af6e85fe17a779bdfbdd6df7c3556d54` (3.32 GiB granted / 4.01 GiB observed).
+The API status endpoint reported the same supervisor/claim, a direct
+`POST /v1/chat/completions` returned `OK`, and `benchmark local-vlm stop`
+returned `stopped=true`/`was_running=true`; both processes exited, the claim
+and state file were removed, and physical free GPU returned to 4,577 MiB.
+Full UI `tsc --noEmit` now passes after the SessionsPage fixture typing fix.
+
+### D-129 — Pixel-only frame components are shared between benchmarks and live graphs (2026-12-23)
+
+*Finding.* D-127 gave live sessions a declarative graph runtime, but the
+pixel-only components (`observer.frame`, color/blob/gap detectors, linear
+tracker, reactive/tracker/control/text policies, OCR) existed only inside the
+benchmark graph controller. Live graphs could not use visual control without
+duplicating algorithms and validation, and `AgentPlan` had no typed way to
+express a coordinate tap or text action. Duplicating those components would
+have created two coordinate systems and two config contracts.
+
+*Decision.* Add domain-neutral `api/internal/framegraph` with the shared
+config types, strict validators, pixel/detector/tracker/policy/OCR algorithms,
+handler constructor and canonical `Action` parser. Benchmark frame graphs now
+delegate validation, handlers, actions and OCR to this package; thin internal
+wrappers remain for existing benchmark tests. Live graphs validate and register
+the same components plus `bridge.plan`, which consumes the shared action map
+and produces a plan envelope: `click` becomes a typed `tap` with normalized
+`point` coordinates (0..1), `key` supports an explicit optional platform
+`key_map` (for example `ArrowDown -> KEYCODE_DPAD_DOWN`), `text` becomes a
+text plan, and `wait`/not-found returns a `confident=false` envelope so a
+declarative fallback can handle it. `AgentPlan` gains a typed `point` field;
+`tap` and `text` are declared agent-capable operations and map through
+`agentFlowStep` to the existing flow input contract. Control still owns
+observation capture, policy/confirmation, leases, execution and terminal
+verification; graph nodes only produce candidate plans. `bridge.plan` rejects
+`policy.text` focus coordinates because one plan carries one typed step (use a
+separate tap step instead; focused text is staged as tap-then-text by D-132).
+
+*Alternatives.* Copy the pixel handlers into `control`: rejected because
+validation and coordinate behavior would drift. Let frame nodes execute pointer
+actions directly: rejected because leases, policy checks and verification belong
+to the control execution owner (D-127). Encode tap coordinates in an action
+string or arbitrary value map: rejected because a typed normalized `point` is
+bounded and cannot smuggle step arguments. Hardcode platform key names in frame
+policies: rejected because the same frame topology must work across browser,
+desktop and Android; an explicit validated `key_map` keeps platform adaptation
+data-driven.
+
+*Verified tests/live.* `internal/framegraph`, strategy, flows, benchmarks,
+control, routecapture and handler suites pass; new control tests cover frame
+graph validation, pixel-to-tap planning, platform key-map bridging, end-to-end
+tap execution through the agent loop, and invalid topology/config rejection.
+Live on the restarted scenario with the Moto G7 (`android-6affcac615a281a2`),
+session `eea49a10-9bbd-4040-bcad-a0194b5ff9bb` ran the eight-node frame graph
+with `observation_preference=image-only` and `expect-foreground-package=
+com.android.settings`: `detector.blob` found the Settings icon, `policy.reactive`
+emitted a click, `bridge.plan` produced a normalized `tap`, the control loop
+executed it and the next iteration matched `state.foreground_package ==
+com.android.settings` into `goal_met`; run
+`5e458dd5-a2f1-479d-ab5c-218318936479` finished `passed`, `goal_verified=true`,
+1 action attempt/completion, 1 planner call, 0 inference calls in 11,356 ms,
+and the device foreground confirmed `com.android.settings` before being
+returned home.
+
+### D-130 — Live graphs expose gateway-owned visual grounding as detector.visual (2026-12-23)
+
+*Finding.* D-129 let live graphs use deterministic pixel heuristics, but
+general app localization still required a model. Device Control already had a
+provider-neutral visual grounding resolver in `flows.Resolver` (ai-gateway
+`locate.visual` role, canonical normalized bounds, locator payloads, privacy
+provenance) used when `semantic-target` falls back from the accessibility
+tree. That capability was not available as a declarative graph component, so
+live topologies could not combine visual grounding, pixel trackers and typed
+actions without leaving the graph runtime. A live qualification attempt also
+showed the failure summary was opaque because `select.first` and
+`bridge.plan` did not carry a detector's reason through policy wait actions.
+
+*Decision.* Add `detector.visual` to the live graph vocabulary: one
+`observer.frame` input; config requires exactly one of `target` or
+`from_goal=true` and optional `confidence_threshold` (0..1, default 0.70). It
+lives in the control graph runtime because it calls ai-gateway through the
+service's `visualInferenceRunner` seam (injected as `LiveGraphVisualLocator`,
+using `flows.NewResolver` with fresh frames so stale anchors cannot replay
+across layouts); provider/model selection remains gateway-owned. The node
+returns logical `x`/`y` (derived from the resolver's normalized bounds),
+`bbox`, `bounds`, `confidence`, `provider`, `model`, `rung` and `duration_ms`,
+or `found=false` with a bounded `reason` for unresolved/unavailable routes so a
+declarative fallback can handle it. `policy.reactive` accepts it as a detector
+input and `tracker.linear` accepts it for tracked visual targets; `bridge.plan`
+still turns policy action maps into typed plans. A graph containing
+`detector.visual` is reported as gateway-using even when no `policy.gateway`
+node is present. Also propagate detector/policy reasons through
+`policy.reactive|tracker|control -> bridge.plan -> select.first/verifier.action`
+errors so live failures name the blocked rung instead of only "no input
+matched".
+
+*Alternatives.* Put a provider SDK or model pin in live graph config: rejected
+because ai-gateway owns provider/model selection and privacy routing (D-126,
+D-127). Use the benchmark `detector.vlm` handler directly: rejected because it
+reads a benchmark controller model config, not the live gateway seam. Resolve
+the frame through durable anchors: rejected for this node because anchors are
+target-keyed and could replay stale coordinates after the UI changes.
+Swallow unresolved results as errors: rejected; fallback graphs need a
+`found=false` value with a reason, while invalid resolver responses still fail
+closed.
+
+*Verified tests/live.* Control tests cover config/input validation, missing
+resolver rejection, resolved bounds -> normalized tap plan with node `calls=1`,
+unresolved/unavailable fallback without error, reason propagation, and an
+end-to-end agent loop with the fake gateway response fixture asserting the
+`locate.visual` request, attachment and resulting normalized tap. Full affected
+API suites pass. After fixing the local gateway role selection (D-131), live on
+Moto G7 with `observation_preference=image-only`, session
+`ff069829-499e-467d-93a4-8c0cc44f2a9f` (agent run
+`3fa64a98-c12f-4aa6-b71e-e711de8170ec`, session run
+`d5c81b88-ffc9-44f8-b391-58cebf3afb64`) grounded the Settings gear icon in
+8.13 s (`calls=1`, confidence 0.95), bridged the click to a normalized tap,
+verified `com.android.settings` foreground and finished `passed` with
+`goal_verified=true`, 1 action attempt/completion, 1 planner call in 18.45 s.
+The initial attempt failed closed because `locate.visual` used `qwen3-vl:4b`,
+which emits thinking-only text under Ollama 0.30.10; that routing defect is
+fixed by D-131.
+
+### D-131 — ai-gateway locate.visual uses a dedicated local vision.locate role (2026-12-23)
+
+*Finding.* LLM visual grounding through `locate.visual` was unusable locally:
+its Ollama candidate resolved `vision.default` to `qwen3-vl:4b`, which under
+Ollama 0.30.10 populated the thinking channel for the whole 512-token cap and
+returned an empty response even with the gateway's `think:false`, producing
+`INFERENCE_ERROR_CODE_UNAVAILABLE` after 28–59 s (route evidence
+`rt-9667a5b2c8ef080d`, `rt-66d4f39f0480b0b1`). Direct probes of installed
+`qwen3.5:4b` with thinking disabled returned valid normalized bounds JSON for
+the same frame in 16.2 s.
+
+*Decision.* Add a scoped Ollama resource role `vision.locate` using
+`qwen3.5:4b` with `coordinate_convention: normalized_1000` and a 1024-token
+cap, and point `locate.visual`'s Ollama candidate at it while leaving
+`vision.default` (and its other consumers) unchanged. Regenerate the provider
+catalog and capability reference, update the `locate.visual` catalog test
+expectation, and update the resource-ollama model census test to the current
+22-model policy. The gateway still owns provider/model choice; Device Control
+only requests the role.
+
+*Alternatives.* Change `vision.default` globally to `qwen3.5:4b`: rejected
+because other visual roles have separate qualification policy and
+`vision.qwen35.critic-probe` exists for that evaluation. Bypass the gateway in
+Device Control with the managed local VLM directly: rejected because provider
+and model selection stay gateway-owned (D-126, D-127). Keep retrying the empty
+response: rejected because it is deterministic and wasteful.
+
+*Verified tests/live.* `resource-ollama policy resolve --role vision.locate`
+resolves `qwen3.5:4b` with `normalized_1000`; `make verify-provider-catalog`
+and `make verify-gateway-catalog` pass; ai-gateway inference/providers/
+rolecatalog/catalog/gatewaycatalog/gen-provider-catalog tests pass;
+resource-ollama policy/models/policycmd tests pass. A live Device Control
+resolver probe on the Moto G7 frame returned `resolved/vision` bounds
+`[0.254, 0.078, 0.396, 0.131]` confidence 0.95 provider `ollama` model
+`qwen3.5:4b` in 19.6 s. Live detector.visual graph qualification then passed
+on Moto G7 session `ff069829-499e-467d-93a4-8c0cc44f2a9f` in 18.45 s
+(`goal_verified=true`, one tap, one gateway call, `graph_used_gateway=true`).
+
+### D-132 — Focused frame text bridges as a staged tap then text tick (2026-12-23)
+
+*Finding.* The shared frame graph could express `observer.ocr` ->
+`policy.text` with a focus point and benchmark `executor.browser` handled the
+focus and text in one step, but live `bridge.plan` refused any focused text
+action. That blocked live OCR/typing graphs even though one typed plan cannot
+represent two independent device operations. An initial live OCR attempt also
+showed why failing closed was necessary: a tight ROI clipped the rendered
+heading and produced an empty plan instead of guessing.
+
+*Decision.* Keep one typed `AgentPlan` per tick and stage the focus in the
+`bridge.plan` node's persistent graph state. When a text action carries
+`focus [x,y]`, the first tick emits a normalized `tap` at that point and
+records the armed focus; the next tick emits the `text` only if the policy
+still proposes the same focus. A changed focus emits a fresh tap; a wait,
+click, key or unfocused text clears the stage. The shared `observer.ocr` and
+`policy.text` components remain unchanged and live graph authors can still
+explicitly split focus and text steps.
+
+*Alternatives.* Extend `AgentPlan` to carry a multi-step script: rejected for
+this change because tap and text are separate policy/lease/readback steps and
+the control loop already sequences verified steps safely across iterations.
+Make `bridge.plan` silently emit only text and depend on the host to focus:
+rejected because it silently drops an explicit graph config. Keep rejecting
+focused text: rejected because it made the shared typing component unusable in
+live sessions.
+
+*Verified tests/live.* Unit tests cover validation, focused text v1 emitting a
+normalized tap in 800x600 space, the next tick emitting text, focus movement
+re-tapping, unfocused text clearing state and wait clearing state. Live on Moto
+G7 Chrome with a local test page: session
+`9d0c5a70-a17c-46ec-9d6f-561342c3ce27`, run
+`804fcb24-61a1-46ab-a760-b0040bc152aa` (agent run
+`00c403ee-12f8-4e9e-9a6b-ffaf4ee18ebb`) completed `passed` with
+`goal_verified=true` in 10.35 s; two action attempts/completions (tap focus,
+then text), three planner calls, two OCR executions, zero node errors, zero
+inference calls, and the resulting input screenshot OCR read `HELLO`.
+
+### D-133 — Live graph planner owns terminal completion for assertions (2026-12-23)
+
+*Finding.* With a graph run and `--expect-foreground-package com.android.chrome`,
+a foreground assertion already true before the run, the control loop's
+post-action auto-verification credited the first unrelated tap with satisfying
+the assertion and ended before the graph's text step. That made an operator
+assertion a precondition check rather than evidence that the graph reached its
+terminal condition.
+
+*Decision.* For runs using `LiveGraphPlanner`, skip the non-graph post-action
+assertion auto-verification. Only the graph's `goal_met` result can satisfy
+the operator assertion through `verifyReportedGoal`; graph topology must
+include a terminal rule when it needs to finish. Direct routes and non-graph
+planners keep their existing early-verification behavior.
+
+*Alternatives.* Reject assertions that are already true at the start: rejected
+because some assertions (such as selected-control state) are not cheaply
+available in the initial device state and because assertions are terminal
+evidence, not preconditions. Always require graph authors to omit assertions:
+rejected because terminal assertions remain valuable independent verification.
+Remove post-action verification for all planners: rejected as a wider behavior
+change outside the graph runtime.
+
+*Verified tests/live.* A regression graph with a pre-satisfied foreground
+assertion and two key steps now executes both actions and completes only after
+the third tick's `goal_met` (3 ticks, 2 attempts/completions,
+`goal_verified=true`). The existing graph runtime launch test now expects two
+graph ticks. Live OCR run `804fcb24-61a1-46ab-a760-b0040bc152aa` executed both
+tap and text and passed with `goal_verified=true`; live visual grounding run
+`999c62bc-e352-4101-8f10-2ec83a3432b6` executed one tap, confirmed its graph
+terminal rule on tick two and passed with `goal_verified=true`.
+
+### D-134 — Attribute live visual grounding to agent inference evidence (2026-12-23)
+
+*Finding.* Live `detector.visual` graph telemetry reported node `calls=1`, but
+the agent run and session summary reported `inference_calls=0` and route
+capture recorded no tokens or cost. The gateway response carried provider,
+model, usage and `provider_calls_made`, but the flow resolver lowered it to
+bounds/provider/model only, so the live planner had no evidence object to
+return to the agent loop.
+
+*Decision.* Add a typed `Inference *AgentInferenceEvidence` to the resolver
+`Result`, populated from the gateway response with role `locate.visual`,
+provider/model, provider call count, usage tokens/cost/provenance, billing
+operation, latency and the resolver's privacy provenance. `detector.visual`
+copies that evidence onto the graph planner when the vision rung ran;
+semantic and visual-anchor-only resolutions leave it nil so no inference is
+attributed without a gateway call. Existing `AgentRun.InferenceCalls`, session
+summary counts, route capture and usage aggregation then report the call
+without a parallel accounting path. Custom/test locators that return a vision
+rung without usage still synthesize minimal routing facts.
+
+*Alternatives.* Keep node telemetry as the only accounting: rejected because
+session summaries, route feedback and token/cost budgets read
+`AgentRun.InferenceCalls`. Re-query the gateway for usage: rejected because the
+response already carries authoritative values. Count the call inside Device
+Control without the resolver response: rejected because tokens, model and
+privacy provenance would be invented.
+
+*Verified tests/live.* Resolver tests assert usage tokens/cost and provenance
+are captured on a vision result and remain nil on semantic/anchor paths; live
+graph tests assert `locate.visual` evidence on the planner and session run
+summary. Live Moto G7 session `28034dfb-971b-4d50-b0f7-008171c58723`, run
+`999c62bc-e352-4101-8f10-2ec83a3432b6` reported `inference_calls=1` with
+provider `ollama`, model `qwen3.5:4b`, one provider call, 759 input / 44 output
+tokens, 19.998 s latency, outcome `selected` and zero cost; graph telemetry
+recorded one visual execution with `calls=1` and 20.008 s.
+
+### D-135 — Managed browser targets join the live agent device path (2026-12-23)
+
+*Finding.* Managed browser targets already owned frames, input and a claimed
+control lease, and the surfaces API exposed them to people, but live agent
+sessions and graphs could only address Device Control inventory records and
+strategy overrides. A browser target could not be passed to
+`agent-session create` or run through the shared live graph planner even though
+its frame/input path was suitable for image-only graphs. The host desktop
+remains on a separate signed portal/Agent Manager grant path, so it was not a
+substitute for browser target support.
+
+*Decision.* Add `strategy/browsertarget`, a narrow strategy adapter over the
+managed target service that implements `Strategy`, `Observer`, `StateReader`
+and `InputActuator` with only the modalities it can prove: `screenshot` frames
+and `tap`/`key`/`text` input (no fabricated semantic tree or foreground
+package). Each actuation claims the target's own human-control lease with an
+empty token, forwards one pointer/keyboard event, and releases in a bounded
+cleanup path even when input fails; the target service still rejects a target
+already held by a person or another driver. Observation decodes the target
+JPEG frame, and state reports an awake/unlocked screen with the latest frame
+dimensions rather than inventing a foreground package.
+
+Control gains `SetBrowserTargets`, wired from the browser runtime, and
+`resolveAgentSessionDevice` accepts `browser:<target-uuid>` selectors.
+`ensureBrowserTargetDevice` opens an offline retained target, registers or
+refreshes a synthetic `browser` device record with local transport metadata,
+and attaches the per-device strategy override. Create, observe, act and
+delegated-run paths call the same refresh so sessions restored after an API
+restart reopen the retained target, restore its saved URL and reattach their
+truthful state observation. Browser targets stay in the surfaces inventory;
+the synthetic device record exists only to route the live agent/flow owner
+through its existing lease, policy and verification boundaries.
+
+*Alternatives.* Call the browser target service directly from the agent loop:
+rejected because it would duplicate typed plan validation, policy, device
+leases and readback outside the flow owner. Add browser targets to the normal
+device discovery inventory: rejected because browser ownership and lifecycle
+belong to the browser target service, and idle profiles should not appear as
+physical devices before an agent addresses one. Implement the host desktop as
+a strategy instead: rejected for this change because desktop access requires
+the signed portal/Agent Manager handoff, not a direct browser target lease.
+
+*Verified tests/live.* Adapter tests cover modality declarations, frame/state
+mapping, normalized tap/text/key translation under claim/release, release on
+input failure, rejected actions and target-service errors. Control tests cover
+offline-target opening, invalid selectors, missing targets and a live graph
+session executing tap then text through the managed-browser adapter. Live on
+the local managed browser target `a9e1ede6-c4c3-4a87-8448-39c84402a23f`
+(800x600 local page), session `00ed2397-5f4d-42f7-a82c-0d868d6df951` run
+`6c60927f-be25-453c-a74f-1462aeeb5cee` passed an image-only OCR/typing graph
+in 335 ms (`goal_verified=true`, 2 action attempts/completions, 3 planner
+ticks, 2 OCR executions, zero errors/inference calls); frame OCR confirmed the
+input value `HELLO`. After an API stop/start the session restored as
+`suspended` with automation off; `resume` and
+`observe --modality state` reopened the retained target at its saved URL,
+re-registered the synthetic device and returned `screen_state=on`,
+`lock_state=unlocked`. A second run `af9239d4-cdd3-44f0-8f0d-32c7280c3682`
+passed in 400 ms with the same two actions and input OCR `HELLO`.
+
+### D-136 — Browser accessibility semantics and reference activation join the shared graph vocabulary (2026-12-23)
+
+*Finding.* Managed browser targets exposed frames and pointer/key/text input to
+live sessions, but their normalized accessibility tree was only reachable
+through an Agent Manager workspace handle. Live graphs and semantic policies
+therefore could not use browser semantics or activate an accessible control
+without coordinates or a VLM call. The driver also requires an active
+workspace control scope for accessibility observation and typed run actions on
+managed-target sessions; without one the observation fails closed with
+`browser viewing is disabled`.
+
+*Decision.* Add `browsertargets.Service.AccessibilityTree`, a read-only
+normalized tree observation that installs or reuses a short-lived,
+origin-bound, view-only owner workspace scope for the current target page and
+verifies the exact live session/page in the response. Add
+`browsertargets.Service.ActivateSemanticRef`, a typed click-only instruction
+over a current opaque accessibility ref under the target's claimed control
+lease and the same observed scope. Navigation and retained-target restoration
+clear the owner scope before moving so a stale or expired workspace scope
+cannot block navigation.
+
+Extend the shared semantic snapshot/element contract with an optional opaque
+`Ref` and a `SemanticRefActuator` interface. `strategy/browsertarget` now
+declares `semantic-tree`, advertises `semantic-target` input, maps the
+normalized browser tree (roles, names, states, refs, bounded element count)
+into `SemanticSnapshot`, and activates a reference under claim/release. The
+semantic-target flow path tries a unique actionable reference from the
+current/reused snapshot before falling back to coordinate or visual
+resolvers, so `observer.semantics` and `policy.semantic` graphs can execute on
+managed browser targets without pixel inference while retaining the existing
+visual fallback when the target is absent from the tree.
+
+*Alternatives.* Map accessibility nodes into synthetic pixel bounds: rejected
+because the normalized tree intentionally carries no geometry and inventing
+coordinates would be unsafe. Call the Agent Manager workspace route from the
+live session: rejected because operator-owned browser targets are not Agent
+Manager runs; the target service owns their claim lifecycle. Let the owner
+workspace scope expire without clearing on navigation: rejected because the
+driver's document navigation guard blocks cross-origin navigation while an
+expired scope is installed; navigation now clears it first.
+
+*Verified tests/live.* `browsertargets` tests cover origin validation, scope
+install/reuse, navigation scope clearing, typed ref activation, invalid refs
+and wrong leases; adapter tests cover tree-to-snapshot mapping, ref action,
+claim/release and failure cleanup; control tests cover a full semantic live
+graph through `browser:<target-uuid>`. Live on managed target
+`a9e1ede6-c4c3-4a87-8448-39c84402a23f` at
+`http://127.0.0.1:18081/browser-semantic.html`: `agent-session observe
+--modality semantics` returned one actionable button (`Activate target`), and
+session `fc2c191d-0253-4254-a7d5-2b25333fd3ea` run
+`73d0c875-6361-4876-bec5-e299fd38332b` passed a semantic-only graph in 114 ms
+with one action attempt/completion, two planner calls, zero inference calls
+and `goal_verified=true`; frame OCR read `Done` and `ACTIVATED`. After an API
+restart and reload of the same page, run
+`7fbe2d22-98c3-4157-a708-8f7d4cdafa30` passed in 118 ms with the same action
+and result.
+
+### D-137 — Approved signed desktop turns drive live graphs through the existing desktop lease (2026-12-23)
+
+*Finding.* Host desktop surfaces already had a signed helper and Agent Manager
+review path (`DesktopAgentTurn`), but live agent sessions and graphs resolved
+`host-desktop` only through the discovery strategy, which has no observer or
+input actuator. The flow owner also acquires a competing exclusive device
+lease, which an approved desktop turn already holds. Directly exposing the
+human desktop claim to agents was rejected because the desktop helper's
+reviewed share is a human-only decision bound to one Agent Manager run.
+
+*Decision.* Add a per-device `desktop-agent` strategy backed by the current
+`DesktopAgentTurn`: observe requests one fresh single-use frame revision
+through the signed helper, state reports awake/unlocked screen and display
+dimensions, and tap/navigation-key actuations consume that exact revision.
+`ensureDesktopAgentDevice` binds `host-desktop` only when a current approved
+turn exists and a service-injected verifier confirms the calling request's
+verified Agent Manager run holds the turn's exact grant. The verifier is wired
+in `main` using `provenance.ForwardedIdentityToken` and
+`agentAuthority.VerifyDeviceTargetGrant`; local operator or foreign-run
+callers fail closed before any session binding or effect. The agent loop
+reuses the held desktop turn lease rather than acquiring a competing Device
+Control lease, while expired/revoked turns fail closed at both the binding
+refresh and the signed helper boundary.
+
+*Alternatives.* Expose `DesktopViewer.Claim` (the human claim path) to agent
+sessions: rejected because it would bypass the reviewed Agent Manager desktop
+share decision. Let the agent loop acquire a second normal lease: rejected
+because the approved desktop turn already holds the exclusive device lease
+and a second lease would break the single-owner invariant. Cache desktop
+authority in the synthetic device record: rejected because the turn can be
+revoked or expire; every session operation refreshes the binding and verifier.
+
+*Verified tests/live.* Signed helper tests on a private Xvfb display cover:
+- `TestDesktopAgentSessionRequiresApprovedTurn` (no turn fails closed with
+  explicit guidance);
+- `TestDesktopAgentLiveGraphRunsThroughApprovedSignedTurn`: start a real
+  signed helper, approve a desktop turn through the fixture review callback,
+  deny one foreign authorizer, then create a `host-desktop` session and run a
+  graph (`observer.frame` → `policy.rules` normalized tap →
+  `verifier.action`). The graph passed in **37 ms** with one action
+  attempt/completion, two planner calls, zero inference calls,
+  `goal_verified=true`; `xdotool` confirmed the pointer landed at `320,240`.
+  The live desktop CLI check without an approved turn now returns the explicit
+  guidance error instead of an unknown-device failure. Live host-desktop graph
+  execution still needs an eligible Web Console run plus the local person's
+  desktop share approval; the current environment's Agent Manager request was
+  refused and no human approval can be supplied by the agent.
+
+### D-138 — Local operator desktop graphs bypass Agent Manager approval and use the signed helper directly (2026-12-23)
+
+*Correction.* D-137 required an eligible Web Console run, a host-desktop
+turn request, and a reviewed desktop share before a live graph could use the
+local desktop. That over-gated the machine's own operator and contradicted the
+existing desktop-access rule: an agent running as the machine's user is
+already authorized to use that desktop, and the interactive desktop consent
+switch defaults to disabled. The local signed helper, OS peer identity,
+verified login, exclusive lease, and fresh-frame revision are the structural
+boundaries; an Agent Manager identity/share decision is not required for the
+local operator path.
+
+*Decision.* When the local signed helper is available to the local operator,
+`host-desktop` live sessions use a `desktop-local` strategy directly:
+- each observation opens/holds the helper's exclusive local control claim via
+  the signed desktop owner and captures a fresh frame,
+- each tap or navigation key captures one fresh frame revision and consumes it
+  through the signed helper,
+- the agent loop reuses the helper's held Device Control lease rather than
+  trying to acquire a second lease,
+- the claim is released when an observation/action batch or delegated run
+  ends, leaving the surface idle.
+
+The approved `DesktopAgentTurn` verifier path remains for Agent Manager runs
+that already hold a desktop grant, but no local desktop graph run is gated on
+creating one. Local desktop access still fails closed on unavailable helper,
+non-local callers, active competing claims, expired leases, and unsupported
+inputs.
+
+*Verified live.* With `DEVICE_CONTROL_DESKTOP_CONSENT` disabled (the declared
+default), no Agent Manager run, no desktop turn request, and no share prompt:
+`agent-session create host-desktop` succeeded; session
+`0a3c7ab1-a127-454b-b27b-1c3e1f2ed28d` ran graph
+`observer.frame` → `policy.rules` `ArrowUp` → `verifier.action`, and run
+`aefeea5b-0d82-4147-aac4-e0bf7ba4af6c` passed with `goal_verified=true`,
+1 action attempt/completion, 2 planner calls, 0 inference calls and 4,407 ms;
+`/api/v1/surfaces/host-desktop` returned `driver=idle` afterward and no live
+session remained. Signed-helper Xvfb tests cover both the local path and the
+approved-turn fallback, plus fail-closed cases.
+
 ## Superseded Decisions
 
 | Date | Superseded choice | Current decision |

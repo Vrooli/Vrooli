@@ -72,3 +72,23 @@ it('extends only the two run requests and delegates cancellation to the standard
     expect(proxyToApi).toHaveBeenLastCalledWith(req, res, req.originalUrl, { apiPort: '19456', timeout })
   }
 })
+
+it('proxies the public benchmark playground through the UI origin', async () => {
+  vi.stubEnv('UI_PORT', '23456')
+  vi.stubEnv('API_PORT', '19456')
+  await import('./server.js')
+  const app = { use: vi.fn() }
+  startScenarioServer.mock.calls[0][0].setupRoutes(app)
+  const handler = app.use.mock.calls[0][0]
+  proxyToApi.mockResolvedValue(undefined)
+  for (const path of ['/benchmarks/playground', '/benchmarks/playground/2048']) {
+    const req = { path, originalUrl: path, url: path }
+    const next = vi.fn()
+    handler(req, {}, next)
+    expect(proxyToApi).toHaveBeenLastCalledWith(req, {}, path, { apiPort: '19456' })
+    expect(next).not.toHaveBeenCalled()
+  }
+  const next = vi.fn()
+  handler({ path: '/api/v1/health', originalUrl: '/api/v1/health', url: '/api/v1/health' }, {}, next)
+  expect(next).toHaveBeenCalledOnce()
+})

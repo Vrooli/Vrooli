@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "device-control",
   "generator": "v1.0.0",
-  "manifest_hash": "f535a70b812de564ce9d238c2bf976147e09dca3805f488c50664274dd599205",
+  "manifest_hash": "1d1006c96d2e67f9e4d134092b022d61a4bb43670d8c20f147f67d74142c81b3",
   "commands": [
     {
       "path": "agent abort",
@@ -67,6 +67,90 @@
       "binding": "."
     },
     {
+      "path": "agent-session act",
+      "group": "agent-session",
+      "command": "act",
+      "binding": "."
+    },
+    {
+      "path": "agent-session cancel",
+      "group": "agent-session",
+      "command": "cancel",
+      "binding": "."
+    },
+    {
+      "path": "agent-session configure",
+      "group": "agent-session",
+      "command": "configure",
+      "binding": "."
+    },
+    {
+      "path": "agent-session create",
+      "group": "agent-session",
+      "command": "create",
+      "binding": "."
+    },
+    {
+      "path": "agent-session events",
+      "group": "agent-session",
+      "command": "events",
+      "binding": "."
+    },
+    {
+      "path": "agent-session get",
+      "group": "agent-session",
+      "command": "get",
+      "binding": "."
+    },
+    {
+      "path": "agent-session list",
+      "group": "agent-session",
+      "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "agent-session observe",
+      "group": "agent-session",
+      "command": "observe",
+      "binding": "."
+    },
+    {
+      "path": "agent-session pause",
+      "group": "agent-session",
+      "command": "pause",
+      "binding": "."
+    },
+    {
+      "path": "agent-session release",
+      "group": "agent-session",
+      "command": "release",
+      "binding": "."
+    },
+    {
+      "path": "agent-session resume",
+      "group": "agent-session",
+      "command": "resume",
+      "binding": "."
+    },
+    {
+      "path": "agent-session run",
+      "group": "agent-session",
+      "command": "run",
+      "binding": "."
+    },
+    {
+      "path": "agent-session steer",
+      "group": "agent-session",
+      "command": "steer",
+      "binding": "."
+    },
+    {
+      "path": "agent-session take-over",
+      "group": "agent-session",
+      "command": "take-over",
+      "binding": "."
+    },
+    {
       "path": "audit list",
       "group": "audit",
       "command": "list",
@@ -125,6 +209,168 @@
       "group": "auth",
       "command": "update",
       "binding": "AuthenticationService.UpdateProfile"
+    },
+    {
+      "path": "benchmark cancel",
+      "group": "benchmark",
+      "command": "cancel",
+      "binding": "."
+    },
+    {
+      "path": "benchmark evaluate-router",
+      "group": "benchmark",
+      "command": "evaluate-router",
+      "binding": "."
+    },
+    {
+      "path": "benchmark experiment",
+      "group": "benchmark",
+      "command": "experiment",
+      "binding": "."
+    },
+    {
+      "path": "benchmark get",
+      "group": "benchmark",
+      "command": "get",
+      "binding": "."
+    },
+    {
+      "path": "benchmark list",
+      "group": "benchmark",
+      "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "benchmark local-vlm",
+      "group": "benchmark",
+      "command": "local-vlm",
+      "binding": "."
+    },
+    {
+      "path": "benchmark optimize",
+      "group": "benchmark",
+      "command": "optimize",
+      "binding": "."
+    },
+    {
+      "path": "benchmark playground",
+      "group": "benchmark",
+      "command": "playground",
+      "binding": "."
+    },
+    {
+      "path": "benchmark replay",
+      "group": "benchmark",
+      "command": "replay",
+      "binding": "."
+    },
+    {
+      "path": "benchmark route",
+      "group": "benchmark",
+      "command": "route",
+      "binding": "."
+    },
+    {
+      "path": "benchmark route-decision",
+      "group": "benchmark",
+      "command": "route-decision",
+      "binding": "."
+    },
+    {
+      "path": "benchmark route-decisions",
+      "group": "benchmark",
+      "command": "route-decisions",
+      "binding": "."
+    },
+    {
+      "path": "benchmark route-feedback",
+      "group": "benchmark",
+      "command": "route-feedback",
+      "binding": "."
+    },
+    {
+      "path": "benchmark route-policy",
+      "group": "benchmark",
+      "command": "route-policy",
+      "binding": "."
+    },
+    {
+      "path": "benchmark route-run",
+      "group": "benchmark",
+      "command": "route-run",
+      "binding": "."
+    },
+    {
+      "path": "benchmark router-evaluation",
+      "group": "benchmark",
+      "command": "router-evaluation",
+      "binding": "."
+    },
+    {
+      "path": "benchmark router-evaluations",
+      "group": "benchmark",
+      "command": "router-evaluations",
+      "binding": "."
+    },
+    {
+      "path": "benchmark router-feedback",
+      "group": "benchmark",
+      "command": "router-feedback",
+      "binding": "."
+    },
+    {
+      "path": "benchmark router-feedbacks",
+      "group": "benchmark",
+      "command": "router-feedbacks",
+      "binding": "."
+    },
+    {
+      "path": "benchmark router-state",
+      "group": "benchmark",
+      "command": "router-state",
+      "binding": "."
+    },
+    {
+      "path": "benchmark run",
+      "group": "benchmark",
+      "command": "run",
+      "binding": "."
+    },
+    {
+      "path": "benchmark simulate",
+      "group": "benchmark",
+      "command": "simulate",
+      "binding": "."
+    },
+    {
+      "path": "benchmark simulation",
+      "group": "benchmark",
+      "command": "simulation",
+      "binding": "."
+    },
+    {
+      "path": "benchmark simulations",
+      "group": "benchmark",
+      "command": "simulations",
+      "binding": "."
+    },
+    {
+      "path": "benchmark trace",
+      "group": "benchmark",
+      "command": "trace",
+      "binding": "."
+    },
+    {
+      "path": "benchmark traces",
+      "group": "benchmark",
+      "command": "traces",
+      "binding": "."
+    },
+    {
+      "path": "benchmark watch",
+      "group": "benchmark",
+      "command": "watch",
+      "binding": "."
     },
     {
       "path": "browser act",
@@ -323,6 +569,42 @@
       "group": "browser executions",
       "command": "wait-for",
       "binding": "ExecutionsService.WaitForExecution"
+    },
+    {
+      "path": "browser extensions-install",
+      "group": "browser",
+      "command": "extensions-install",
+      "binding": "."
+    },
+    {
+      "path": "browser extensions-inventory",
+      "group": "browser",
+      "command": "extensions-inventory",
+      "binding": "."
+    },
+    {
+      "path": "browser extensions-load",
+      "group": "browser",
+      "command": "extensions-load",
+      "binding": "."
+    },
+    {
+      "path": "browser extensions-reload",
+      "group": "browser",
+      "command": "extensions-reload",
+      "binding": "."
+    },
+    {
+      "path": "browser extensions-unload",
+      "group": "browser",
+      "command": "extensions-unload",
+      "binding": "."
+    },
+    {
+      "path": "browser extensions-validate",
+      "group": "browser",
+      "command": "extensions-validate",
+      "binding": "."
     },
     {
       "path": "browser harness",

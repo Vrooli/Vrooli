@@ -27,6 +27,7 @@ export interface Surface {
   // Found locked and opened from here, so it locks again once it is left.
   relock?: boolean;
   is_default?: boolean;
+  dedicated_tab?: boolean;
   isolated?: boolean;
   expires_at?: string;
   pending_agent?: { request_id: string; run_id: string; expires_at: string };
@@ -298,6 +299,23 @@ export function setupDesktop(confirmed: boolean, signal: AbortSignal) {
     confirmed ? { method: "POST", body: JSON.stringify({ confirmed: true }), signal } : { signal },
   );
 }
+
+export interface BrowserExtensionOption {
+  id: string;
+  name: string;
+  description?: string;
+  version?: string;
+  scenario?: string;
+  permissions: string[];
+  host_permissions: string[];
+  icon?: string;
+  interface_url?: string;
+  interface_label?: string;
+  connected?: boolean;
+}
+
+export const browserExtensions = (signal?: AbortSignal) =>
+  request<{ extensions: BrowserExtensionOption[] }>(root + "/extensions", { signal });
 
 export async function listSurfaces(signal?: AbortSignal) {
   const result = await request<Inventory>(root, { signal });

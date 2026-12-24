@@ -86,6 +86,7 @@ var routes = []route{
 	{"desktop_check", "GET", "/desktop/setup", "Check this local graphical login without sharing the screen", (*service).configureDesktop},
 	{"desktop_setup", "POST", "/desktop/setup", "Confirm local Studio setup on the computer", (*service).configureDesktop},
 	{"chrome_setup", "GET", "/chrome", "Check local Chrome pairing and find the bundled extension", (*service).chromeSetup},
+	{"extensions", "GET", "/extensions", "List first-party browser extensions available to agents and their owner UI entry points", (*service).extensions},
 	{"chrome", "POST", "/chrome", "Offer a short-lived request for the operator to share one Chrome tab", (*service).inviteChrome},
 	{"compute", "GET", "/compute", "List compatible hosts and optionally read the caller’s rentals", (*service).computeOptions},
 	{"compute_price", "GET", "/compute/price", "Check a current host estimate without ordering", (*service).computePrice},

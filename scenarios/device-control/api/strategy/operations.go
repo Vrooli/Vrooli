@@ -84,7 +84,7 @@ var operations = [...]NativeOperation{
 	{Kind: "semantic-target", Capability: CapInput, Route: RouteSemanticTarget, Visible: true, Agent: AgentFlow},
 	{Kind: "semantic-assert", Capability: CapSemanticTree, Route: RouteSemanticAssert, Visible: true, Retry: true, Assertion: true},
 
-	{Kind: "tap", Capability: CapInput, Route: RouteInput},
+	{Kind: "tap", Capability: CapInput, Route: RouteInput, Agent: AgentFlow},
 	{Kind: "key", Capability: CapInput, Route: RouteInput, Agent: AgentDirect},
 	{Kind: "swipe", Capability: CapInput, Route: RouteInput},
 	{Kind: "long-press", Capability: CapInput, Route: RouteInput},
@@ -92,7 +92,7 @@ var operations = [...]NativeOperation{
 	{Kind: "drag", Capability: CapInput, Route: RouteInput},
 	{Kind: "fling", Capability: CapInput, Route: RouteInput},
 	{Kind: "scroll-to", Capability: CapInput, Route: RouteInput, Agent: AgentFlow},
-	{Kind: "text", Capability: CapInput, Route: RouteInput},
+	{Kind: "text", Capability: CapInput, Route: RouteInput, Agent: AgentFlow},
 	{Kind: "navigate", Capability: CapInput, Route: RouteNavigate, Risk: RiskExternal},
 	{Kind: "webview-visible", Capability: CapWebViewAttach, Route: RouteWebView, Confirm: true, Visible: true, Assertion: true},
 	{Kind: "webview-click", Capability: CapWebViewAttach, Route: RouteWebView, Confirm: true, Visible: true, Risk: RiskExternal},
@@ -310,7 +310,7 @@ func (op NativeOperation) Gap(s Strategy, d Declaration) string {
 			return op.Kind + ", unavailable on this transport"
 		}
 	case RouteSemanticTarget:
-		tree := has(CapSemanticTree) && (s == nil || implements[SemanticObserver](s) && implements[SemanticSnapshotResolver](s))
+		tree := has(CapSemanticTree) && (s == nil || implements[SemanticObserver](s) && (implements[SemanticSnapshotResolver](s) || implements[SemanticRefActuator](s)))
 		frame := has(CapScreenshot) && (s == nil || implements[Observer](s))
 		if !d.SupportsInputStep("tap") || !tree && !frame {
 			return "tap input and either semantic-tree or screenshot"

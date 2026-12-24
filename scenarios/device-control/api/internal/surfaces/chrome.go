@@ -1,14 +1,27 @@
 package surfaces
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"strings"
 
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/cli-core/cliutil"
 	browserextension "github.com/vrooli/vrooli/packages/browserextension-go"
 	browser "github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
 )
+
+func (s *service) extensions(_ http.ResponseWriter, q request) (any, error) {
+	items := browserextension.OwnerCatalog(
+		q.Context(),
+		cliutil.ResolveRepoRoot(),
+		func(ctx context.Context, scenario string) (string, error) {
+			return discovery.ResolveScenarioURL(ctx, scenario, discovery.UIPortKey)
+		},
+	)
+	return map[string]any{"extensions": items}, nil
+}
 
 func chromeView(t browser.Target) Surface {
 	v := browserView(t)

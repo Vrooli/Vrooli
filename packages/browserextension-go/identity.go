@@ -37,14 +37,22 @@ func ValidateExtensionID(extensionID string) error {
 // Manifest is the subset of a Chromium MV3 manifest that the Vrooli
 // extension contract reads. Unknown fields remain owned by the browser.
 type Manifest struct {
-	ManifestVersion         int      `json:"manifest_version"`
-	Name                    string   `json:"name"`
-	Version                 string   `json:"version"`
-	Key                     string   `json:"key,omitempty"`
-	Permissions             []string `json:"permissions,omitempty"`
-	OptionalPermissions     []string `json:"optional_permissions,omitempty"`
-	HostPermissions         []string `json:"host_permissions,omitempty"`
-	OptionalHostPermissions []string `json:"optional_host_permissions,omitempty"`
+	ManifestVersion         int            `json:"manifest_version"`
+	Name                    string         `json:"name"`
+	Version                 string         `json:"version"`
+	Description             string         `json:"description,omitempty"`
+	Key                     string         `json:"key,omitempty"`
+	Permissions             []string       `json:"permissions,omitempty"`
+	OptionalPermissions     []string       `json:"optional_permissions,omitempty"`
+	HostPermissions         []string       `json:"host_permissions,omitempty"`
+	OptionalHostPermissions []string       `json:"optional_host_permissions,omitempty"`
+	Action                  ManifestAction `json:"action,omitempty"`
+}
+
+// ManifestAction is the browser action entry point declared by the manifest.
+type ManifestAction struct {
+	DefaultTitle string `json:"default_title,omitempty"`
+	DefaultPopup string `json:"default_popup,omitempty"`
 }
 
 // ParseManifest validates the common MV3 identity fields.

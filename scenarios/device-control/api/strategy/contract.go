@@ -540,6 +540,13 @@ type SemanticObserver interface {
 	ObserveSemantics(context.Context) (SemanticSnapshot, error)
 }
 
+// SemanticRefActuator activates one opaque provider reference from a current
+// semantic snapshot without coordinates. The reference is validated by the
+// adapter and expires with the observed page or application state.
+type SemanticRefActuator interface {
+	ActuateSemanticRef(context.Context, string) error
+}
+
 type SemanticElement struct {
 	ResourceID   string `json:"resource_id,omitempty"`
 	Text         string `json:"text,omitempty"`
@@ -555,6 +562,11 @@ type SemanticElement struct {
 	Enabled      bool   `json:"enabled"`
 	Editable     bool   `json:"editable"`
 	TextRedacted bool   `json:"text_redacted,omitempty"`
+	// Ref is an opaque, provider-scoped element reference when the observation
+	// source supports reference-based activation (for example a browser
+	// accessibility tree). Coordinates may be absent for reference-only
+	// elements; the reference expires with the observed page state.
+	Ref string `json:"ref,omitempty"`
 }
 
 type SemanticSnapshot struct {
@@ -705,6 +717,13 @@ type PropertyValue struct {
 	// observation and survives; only a missing observation is unavailable.
 	ObservedAt *time.Time `json:"observed_at,omitempty"`
 	Confidence float64    `json:"confidence,omitempty"`
+}
+
+// ScreenStateReader is an optional narrow observation contract for transports
+// that can sample display power and lock state without running the broader
+// ReadState diagnostics. Screen verification prefers it when available.
+type ScreenStateReader interface {
+	ReadScreenState(context.Context) (DeviceState, error)
 }
 
 type StateReader interface {

@@ -412,8 +412,9 @@ func TestAgentUsesViableDirectAppRouteBeforePlanner(t *testing.T) {
 
 type directSettingsAgentFixture struct {
 	*fakes.Strategy
-	foreground string
-	expected   string
+	foreground    string
+	expected      string
+	semanticTitle string
 }
 
 type directRouteSemanticFixture struct {
@@ -430,9 +431,36 @@ func (f *directSettingsAgentFixture) ReadState(context.Context) (strategy.Device
 	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: f.foreground}, nil
 }
 
+func (f *directSettingsAgentFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	if f.semanticTitle == "" {
+		return strategy.SemanticSnapshot{Source: "fixture"}, nil
+	}
+	return strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: f.semanticTitle}}, Source: "fixture"}, nil
+}
+
 func (f *directSettingsAgentFixture) Actuate(ctx context.Context, actuation strategy.Actuation) error {
 	if actuation.Action == "settings-open" {
 		f.foreground = f.expected
+		switch actuation.Value {
+		case "display":
+			f.semanticTitle = "Display"
+		case "accessibility":
+			f.semanticTitle = "Accessibility"
+		case "sound":
+			f.semanticTitle = "Sound"
+		case "battery":
+			f.semanticTitle = "Battery Saver"
+		case "storage":
+			f.semanticTitle = "Storage"
+		case "apps":
+			f.semanticTitle = "App info"
+		case "security":
+			f.semanticTitle = "Security"
+		case "location":
+			f.semanticTitle = "Location"
+		case "about":
+			f.semanticTitle = "About phone"
+		}
 	}
 	return f.Strategy.Actuate(ctx, actuation)
 }
@@ -445,10 +473,17 @@ func TestAgentRunsFrozenSettingsGoalsAsTypedDirectRoutes(t *testing.T) {
 		{goal: "open_display_settings", expectedPackage: "com.android.settings", route: "display"},
 		{goal: "open_accessibility", expectedPackage: "com.android.tv.settings", route: "accessibility"},
 		{goal: "open_accessibility_settings", expectedPackage: "com.android.settings", route: "accessibility"},
+		{goal: "open_sound_settings", expectedPackage: "com.android.settings", route: "sound"},
+		{goal: "open_battery_settings", expectedPackage: "com.android.settings", route: "battery"},
+		{goal: "open_storage_settings", expectedPackage: "com.android.settings", route: "storage"},
+		{goal: "open_app_settings", expectedPackage: "com.android.settings", route: "apps"},
+		{goal: "open_security_settings", expectedPackage: "com.android.settings", route: "security"},
+		{goal: "open_location_settings", expectedPackage: "com.android.settings", route: "location"},
+		{goal: "open_about_settings", expectedPackage: "com.android.settings", route: "about"},
 	} {
 		t.Run(tc.goal, func(t *testing.T) {
 			fixture := &directSettingsAgentFixture{
-				Strategy:   fakes.New("android-adb", strategy.StatusAvailable, strategy.CapAppLifecycle),
+				Strategy:   fakes.New("android-adb", strategy.StatusAvailable, strategy.CapAppLifecycle, strategy.CapSemanticTree),
 				foreground: "com.google.android.apps.tv.launcherx", expected: tc.expectedPackage,
 			}
 			svc := New(strategyregistry.New(fixture))
@@ -763,10 +798,10 @@ func TestAgentPlannerOnlyReceivesExecutableStepKinds(t *testing.T) {
 	require.Equal(t, "unverified", run.State)
 	require.Equal(t, "unverified", run.Result.Disposition)
 	require.Len(t, planner.worlds, 1)
-	for _, supported := range []string{"key", "media-pause", "launch", "property-get", "property-set"} {
+	for _, supported := range []string{"key", "tap", "text", "media-pause", "launch", "property-get", "property-set"} {
 		require.Contains(t, planner.worlds[0], supported)
 	}
-	for _, unsupported := range []string{"tap", "swipe", "text", "observe"} {
+	for _, unsupported := range []string{"swipe", "long-press", "observe"} {
 		require.NotContains(t, planner.worlds[0], unsupported)
 	}
 }
@@ -1370,6 +1405,18 @@ func TestDirectAgentGoalPlanCoversHomeAndExpectedCameraPackage(t *testing.T) {
 	require.Equal(t, internalflows.AgentPlan{StepKind: "settings-open", Action: "display"}, plan)
 	_, ok = directAgentGoalPlanForAssertion("open_display_settings", "", allowed)
 	require.False(t, ok, "settings route needs an exact foreground assertion")
+	for goal, action := range map[string]string{
+		"open_sound_settings": "sound", "open_battery_settings": "battery",
+		"open_storage_settings": "storage", "open_app_settings": "apps",
+		"open_security_settings": "security", "open_location_settings": "location",
+		"open_about_settings": "about",
+	} {
+		plan, ok = directAgentGoalPlanForAssertion(goal, "com.android.settings", allowed)
+		require.True(t, ok, goal)
+		require.Equal(t, internalflows.AgentPlan{StepKind: "settings-open", Action: action}, plan, goal)
+		_, ok = directAgentGoalPlanForAssertion(goal, "", allowed)
+		require.False(t, ok, goal)
+	}
 }
 
 func TestDirectAgentHomeBeforeSemanticTargetRunsOnceForTypedTargetGoal(t *testing.T) {
@@ -1662,6 +1709,56 @@ func TestVerifyAgentWiFiSettingsSurfaceRequiresPageSpecificSemanticEvidence(t *t
 	require.NoError(t, verifyAgentWiFiSettingsSurface(&strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Wi-Fi"}}}, state))
 	require.ErrorContains(t, verifyAgentWiFiSettingsSurface(&strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Internet"}}}, state), "page was not independently identified")
 	require.Error(t, verifyAgentWiFiSettingsSurface(&strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Wi-Fi"}}}, strategy.DeviceState{ForegroundPackage: "com.example.other"}))
+}
+
+func mustSettingsProof(t *testing.T, goal string) agentSettingsSurfaceProof {
+	t.Helper()
+	proof, ok := agentSettingsSurfaceProofForGoal(goal)
+	require.True(t, ok)
+	return proof
+}
+
+func TestVerifyAgentSettingsSurfaceRequiresPageTitleNotRootMenuRow(t *testing.T) {
+	state := strategy.DeviceState{ForegroundPackage: "com.android.settings", DisplayHeight: 2270, DisplayWidth: 1080}
+	title := func(text string) []strategy.SemanticElement {
+		return []strategy.SemanticElement{{Text: text, Bounds: [4]int{216, 153, 352, 234}}}
+	}
+	rootRow := func(text string) []strategy.SemanticElement {
+		return []strategy.SemanticElement{{Text: text, Bounds: [4]int{216, 923, 373, 988}}}
+	}
+	wifi, ok := agentSettingsSurfaceProofForGoal("open_wifi_settings")
+	require.True(t, ok)
+	// Android reports a non-breaking hyphen in "Wi‑Fi".
+	require.NoError(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Elements: title("Wi\u2011Fi")}, state, wifi))
+	require.NoError(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Truncated: true, Elements: title("Display")}, state, mustSettingsProof(t, "open_display_settings")), "a clipped unrelated label must not hide an intact top-bar title")
+	require.ErrorContains(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Elements: rootRow("Wi‑Fi")}, state, wifi), "page was not independently identified")
+
+	display, ok := agentSettingsSurfaceProofForGoal("open_display_settings")
+	require.True(t, ok)
+	require.NoError(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Elements: title("Display")}, state, display))
+	require.ErrorContains(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Elements: rootRow("Display")}, state, display), "page was not independently identified")
+
+	accessibility, ok := agentSettingsSurfaceProofForGoal("open_accessibility_settings")
+	require.True(t, ok)
+	require.NoError(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Elements: title("Accessibility")}, state, accessibility))
+	require.ErrorContains(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Elements: rootRow("Accessibility")}, state, accessibility), "page was not independently identified")
+	require.ErrorContains(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Elements: title("Accessibility")}, strategy.DeviceState{ForegroundPackage: "com.example.other", DisplayHeight: 2270}, accessibility), "foreground")
+
+	for _, tc := range []struct {
+		goal, title string
+	}{
+		{"open_sound_settings", "Sound"},
+		{"open_battery_settings", "Battery Saver"},
+		{"open_storage_settings", "Storage"},
+		{"open_app_settings", "App info"},
+		{"open_security_settings", "Security"},
+		{"open_location_settings", "Location"},
+		{"open_about_settings", "About phone"},
+	} {
+		proof := mustSettingsProof(t, tc.goal)
+		require.NoError(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Elements: title(tc.title)}, state, proof), tc.goal)
+		require.ErrorContains(t, verifyAgentSettingsSurface(&strategy.SemanticSnapshot{Elements: rootRow(tc.title)}, state, proof), "page was not independently identified", "%s root menu row must not satisfy page proof", tc.goal)
+	}
 }
 
 func TestDirectAgentHomeRouteVerifiesForegroundWithoutPlanner(t *testing.T) {
@@ -2068,4 +2165,39 @@ func TestExactVisibleSelectionUsesNoInference(t *testing.T) {
 			require.Equal(t, 1, run.ActionAttempts)
 		}
 	}
+}
+
+func TestAgentRuntimeOptionsDisableNavigationMemoryReplay(t *testing.T) {
+	selected, unselected := true, false
+	from := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true, Selected: &unselected}}}
+	goal := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true, Focused: true, Selected: &selected}}}
+	base := fakes.New("agent-navigation-disabled", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticGraphReplayFixture{Strategy: base, snapshots: []strategy.SemanticSnapshot{from, goal}}
+	db, err := sql.Open("sqlite", "file:agent-navigation-disabled?mode=memory&cache=shared")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	countedDB := &navigationReadCounter{DB: db}
+	svc, err := NewWithDB(strategyregistry.New(fixture), countedDB)
+	require.NoError(t, err)
+	const deviceID = "navigation-disabled"
+	svc.devices.Upsert(devicedomain.Record{ID: deviceID, StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	goalText := "activate Settings"
+	goalKey, err := internalflows.HashAgentPayload(map[string]string{"goal": normalizeAgentMatchText(goalText), "selected": "Settings", "foreground_package": "", "screen_state": ""})
+	require.NoError(t, err)
+	require.NoError(t, svc.RememberVerifiedGoal(context.Background(), deviceID, goalKey, goal, "prior-terminal-run", time.Now().UTC()))
+	edge := navigationmemory.Transition{From: navigationmemory.Fingerprint(from), Action: "click", Target: "Settings", To: navigationmemory.Fingerprint(goal), Evidence: "prior-transition-run", Confirmed: true}
+	require.NoError(t, svc.RememberNavigationTransition(context.Background(), deviceID, edge, time.Now().UTC()))
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "semantic-target", Action: "Settings"}, {GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	countedDB.queries = 0
+	ctx, err := internalflows.WithAgentRuntimeOptions(context.Background(), internalflows.AgentRuntimeOptions{NavigationMemory: internalflows.AgentNavigationMemoryDisabled})
+	require.NoError(t, err)
+	run, err := svc.StartAgentWithAssertions(ctx, goalText, deviceID, "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Settings"})
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State, "%+v", run.Result.Chapters)
+	require.True(t, run.GoalVerified)
+	require.False(t, run.StageMetrics.NavigationMemoryHit)
+	require.Zero(t, run.StageMetrics.NavigationMemoryReplayAttempts)
+	require.Zero(t, countedDB.queries, "disabled navigation memory must not query graph tables")
+	require.NotZero(t, planner.calls, "a disabled graph must fall through to the configured planner")
 }

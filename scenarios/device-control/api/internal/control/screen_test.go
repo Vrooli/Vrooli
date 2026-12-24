@@ -482,3 +482,45 @@ func TestReadDeviceStateMergesDreamStateFromSecondaryTransport(t *testing.T) {
 	require.Equal(t, "com.dreamx/.Dream", state.DreamComponent)
 	require.NotContains(t, state.Unavailable, "dream_state")
 }
+
+type narrowScreenFixture struct {
+	*semanticScreenFixture
+	narrowReads int
+	wideReads   int
+}
+
+func (f *narrowScreenFixture) ReadScreenState(ctx context.Context) (strategy.DeviceState, error) {
+	f.narrowReads++
+	return f.semanticScreenFixture.ReadState(ctx)
+}
+
+func (f *narrowScreenFixture) ReadState(ctx context.Context) (strategy.DeviceState, error) {
+	f.wideReads++
+	return f.semanticScreenFixture.ReadState(ctx)
+}
+
+func TestScreenTransitionsPreferNarrowScreenStateReader(t *testing.T) {
+	base := &semanticScreenFixture{
+		Strategy: fakes.New("narrow-screen-fixture", strategy.StatusAvailable, strategy.CapScreenControl),
+		state:    strategy.DeviceState{ScreenState: "on", LockState: "locked"},
+	}
+	fixture := &narrowScreenFixture{semanticScreenFixture: base}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+
+	flow := Flow{Transport: "usb", Steps: []Step{{ID: "sleep", Kind: "screen", Target: "sleep", Postconditions: []Condition{{Kind: "screen-off"}}}}}
+	result, err := svc.Run(context.Background(), flow, "target", "test")
+	require.NoError(t, err)
+	require.Equal(t, "passed", result.Disposition)
+	require.Len(t, fixture.calls, 1)
+	require.Equal(t, 2, fixture.narrowReads, "one pre-dispatch read plus one post-dispatch readback")
+	require.Zero(t, fixture.wideReads, "screen transitions must not run full ReadState diagnostics when a narrow reader exists")
+
+	base.state = strategy.DeviceState{ScreenState: "on", LockState: "unlocked"}
+	screen, err := svc.Screen(context.Background(), ScreenRequest{Device: "target", Operation: "sleep"})
+	require.NoError(t, err)
+	require.Equal(t, "verified", screen.Status)
+	require.Equal(t, "off", screen.After.ScreenState)
+	require.Equal(t, 4, fixture.narrowReads)
+	require.Zero(t, fixture.wideReads)
+}

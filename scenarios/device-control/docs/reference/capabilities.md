@@ -525,7 +525,7 @@ The **Agent** column describes what a planner can propose. A dash means the oper
 | `assert-foreground` | `StateReader` and package name | — | — | Visible screen, Assertion, Preview, Retry |
 | `semantic-target` | `input` with `tap` and either `semantic-tree` or `screenshot` | Flow | — | Visible screen |
 | `semantic-assert` | `semantic-tree` | — | — | Visible screen, Assertion, Retry |
-| `tap` | `input` offering this step | — | — | — |
+| `tap` | `input` offering this step | Flow | — | — |
 | `key` | `input` offering this step | Direct | — | — |
 | `swipe` | `input` offering this step | — | — | — |
 | `long-press` | `input` offering this step | — | — | — |
@@ -533,7 +533,7 @@ The **Agent** column describes what a planner can propose. A dash means the oper
 | `drag` | `input` offering this step | — | — | — |
 | `fling` | `input` offering this step | — | — | — |
 | `scroll-to` | `input` offering this step | Flow | — | — |
-| `text` | `input` offering this step | — | — | — |
+| `text` | `input` offering this step | Flow | — | — |
 | `navigate` | `input` on the selected iOS Simulator | — | external | — |
 | `webview-visible` | `webview-attach` on one foreground Android app with a debug-enabled WebView, exact HTTP(S) origin and element ID or test ID | — | — | Explicit confirmation, Visible screen, Assertion |
 | `webview-click` | `webview-attach` on one foreground Android app with a debug-enabled WebView, exact HTTP(S) origin and element ID or test ID | — | external | Explicit confirmation, Visible screen |

@@ -21,6 +21,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/vrooli/api-core/browserinteraction"
+	"github.com/vrooli/api-core/surfaceactivity"
 	actionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/contracts"
@@ -474,6 +475,7 @@ func inputEvidenceCategory(raw []byte) string {
 }
 
 type entry struct {
+	operatorActivity surfaceactivity.Feed
 	tabViewport
 	tabHandshake
 	tabInputSequence                                                   uint64
@@ -1212,6 +1214,7 @@ func (b *Broker) openForRun(ctx context.Context, req OpenRequest, expected uuid.
 			b.mu.Lock()
 			if b.entries[sessionID] == e && !e.socketConnected && e.attachedTab == nil {
 				e.revoking.Store(true)
+				e.operatorActivity.Reset()
 				e.closed = true
 				e.closedAt = time.Now().UTC()
 				e.identityToken = ""
@@ -1818,6 +1821,7 @@ func (b *Broker) Handoff(ctx context.Context, sessionID string) (SessionInfo, er
 	if err := e.attachedTab.Handoff(ctx); err != nil {
 		return SessionInfo{}, err
 	}
+	e.operatorActivity.Reset()
 	e.handedOff = true
 	return b.info(e), nil
 }
@@ -2106,6 +2110,7 @@ func (b *Broker) Close(ctx context.Context, sessionID string) error {
 		e.closedAt = time.Now().UTC()
 		b.mu.Lock()
 		e.closed = true
+		e.operatorActivity.Reset()
 		b.mu.Unlock()
 		if e.attachedTab != nil {
 			_ = e.attachedTab.Close()
@@ -2141,6 +2146,7 @@ func (b *Broker) closeSelectedTabEntry(closeCtx context.Context, e *entry, autho
 		return ErrSessionNotOwned
 	}
 	e.revoking.Store(true)
+	e.operatorActivity.Reset()
 	e.closed = true
 	e.closedAt = time.Now().UTC()
 	tab, conn := e.attachedTab, e.attachedSocket
@@ -2151,7 +2157,15 @@ func (b *Broker) closeSelectedTabEntry(closeCtx context.Context, e *entry, autho
 	// Revoke outside the operation lock so a bridge command waiting for its
 	// response is interrupted immediately instead of being allowed to finish.
 	if tab != nil {
-		_ = tab.Close()
+		if e.dedicatedAgentTab {
+			if closer, ok := tab.(interface{ CloseTab() error }); ok {
+				_ = closer.CloseTab()
+			} else {
+				_ = tab.Close()
+			}
+		} else {
+			_ = tab.Close()
+		}
 	} else if conn != nil {
 		_ = conn.Close()
 	}
@@ -2465,6 +2479,7 @@ func (b *Broker) lockStreamEntry(e *entry) error {
 	var conn *websocket.Conn
 	if expired {
 		e.revoking.Store(true)
+		e.operatorActivity.Reset()
 		e.closed = true
 		e.closedAt = time.Now().UTC()
 		tab, conn = e.attachedTab, e.attachedSocket

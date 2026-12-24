@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -239,7 +240,10 @@ type AgentWorld struct {
 	Semantics           *strategy.SemanticSnapshot     `json:"semantics,omitempty"`
 	DPadNavigation      bool                           `json:"dpad_navigation,omitempty"`
 	SemanticUnavailable string                         `json:"semantic_unavailable,omitempty"`
-	History             []AgentHistory                 `json:"history,omitempty"`
+	// Steering carries operator or coding-agent corrections consumed for this
+	// iteration. Direct routes ignore it; model planners receive it as context.
+	Steering []string       `json:"steering,omitempty"`
+	History  []AgentHistory `json:"history,omitempty"`
 }
 
 // AgentHistory is bounded in-memory context, not a reusable flow or proof of an outcome.
@@ -262,6 +266,15 @@ type AgentPlan struct {
 	StepKind string `json:"step_kind"`
 	Action   string `json:"action,omitempty"`
 	Value    any    `json:"value,omitempty"`
+	// Point is the normalized [0,1] frame position for a tap plan. It is a
+	// typed field so coordinate gestures cannot hide arbitrary step arguments.
+	Point *AgentPoint `json:"point,omitempty"`
+}
+
+// AgentPoint is one normalized frame position (0..1 on each axis).
+type AgentPoint struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
 }
 
 type AgentPlanner interface {
@@ -383,21 +396,41 @@ func ValidateAgentPlan(plan AgentPlan, declared []string) error {
 	if action != plan.Action {
 		return fmt.Errorf("agent action must not contain surrounding whitespace")
 	}
+	if plan.Point != nil && stepKind != "tap" {
+		return fmt.Errorf("agent plan point is only valid for tap, not %q", stepKind)
+	}
 	switch op.Route {
 	case strategy.RouteSemanticTarget:
 		if action == "" || plan.Value != nil {
 			return fmt.Errorf("agent semantic-target requires an exact action label and no value")
 		}
 	case strategy.RouteInput:
-		if stepKind == "scroll-to" {
+		switch stepKind {
+		case "scroll-to":
 			if action != "" {
 				return fmt.Errorf("agent scroll-to cannot include an action label")
 			}
 			if plan.Value != nil && plan.Value != "up" && plan.Value != "down" {
 				return fmt.Errorf("agent scroll-to direction must be up or down")
 			}
-		} else if key, ok := plan.Value.(string); !ok || strings.TrimSpace(key) == "" || action != "" {
-			return fmt.Errorf("agent key requires a value and no action")
+		case "tap":
+			if action != "" || plan.Value != nil {
+				return fmt.Errorf("agent tap requires only a point and no action or value")
+			}
+			if plan.Point == nil || math.IsNaN(plan.Point.X) || math.IsInf(plan.Point.X, 0) || math.IsNaN(plan.Point.Y) || math.IsInf(plan.Point.Y, 0) || plan.Point.X < 0 || plan.Point.X > 1 || plan.Point.Y < 0 || plan.Point.Y > 1 {
+				return fmt.Errorf("agent tap point must be normalized [0,1] coordinates")
+			}
+		case "text":
+			if text, ok := plan.Value.(string); !ok || strings.TrimSpace(text) == "" || action != "" {
+				return fmt.Errorf("agent text requires a value and no action")
+			}
+			if len([]rune(plan.Value.(string))) > 2000 {
+				return fmt.Errorf("agent text exceeds 2000 characters")
+			}
+		default:
+			if key, ok := plan.Value.(string); !ok || strings.TrimSpace(key) == "" || action != "" {
+				return fmt.Errorf("agent key requires a value and no action")
+			}
 		}
 	case strategy.RouteProperty:
 		if action == "" || (stepKind == "property-set") != (plan.Value != nil) {
@@ -504,13 +537,21 @@ func (p *GatewayPlanner) PlanWithEvidence(ctx context.Context, world AgentWorld)
 	if timeout <= 0 {
 		timeout = defaultPlanTimeout
 	}
-	var cancel context.CancelFunc
-	planCtx, cancel = context.WithTimeout(planCtx, timeout)
-	defer cancel()
 	maxOutputTokens := p.MaxOutputTokens
 	if maxOutputTokens <= 0 {
 		maxOutputTokens = defaultPlanTokenCap
 	}
+	if runtimeOptions := AgentRuntimeOptionsFromContext(ctx); runtimeOptions.PlannerTimeoutMS > 0 || runtimeOptions.PlannerMaxOutputTokens > 0 {
+		if runtimeOptions.PlannerTimeoutMS > 0 {
+			timeout = time.Duration(runtimeOptions.PlannerTimeoutMS) * time.Millisecond
+		}
+		if runtimeOptions.PlannerMaxOutputTokens > 0 {
+			maxOutputTokens = int32(runtimeOptions.PlannerMaxOutputTokens)
+		}
+	}
+	var cancel context.CancelFunc
+	planCtx, cancel = context.WithTimeout(planCtx, timeout)
+	defer cancel()
 	role := AgentPlanRole
 	if world.FrameAvailable {
 		role = AgentVisualPlanRole

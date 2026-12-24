@@ -214,7 +214,10 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 		}
 	}()
 	controller := selected.(strategy.ScreenController)
-	read := selected.(strategy.StateReader).ReadState
+	read, ok := screenStateReader(selected)
+	if !ok {
+		return result, fmt.Errorf("device has no screen-state reader")
+	}
 	validate := func() error { return s.ValidateLease(ctx, deviceID, lease.LeaseToken) }
 	if workspacePrepare {
 		read = func(ctx context.Context) (strategy.DeviceState, error) { return readDeviceTargetScreen(ctx, selected) }

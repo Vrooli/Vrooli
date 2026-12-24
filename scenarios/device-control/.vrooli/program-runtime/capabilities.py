@@ -64,7 +64,10 @@ try:
     state = as_bool(inputs.get("state"))
 
     envelope["phase"] = "act"
-    surface = as_dict(device_control.device.surface(device=inputs["device"], state=state))
+    response = as_dict(device_control.device.surface(device=inputs["device"], state=state))
+    # The typed RPC wraps the projection in a `surface` struct; older fixtures
+    # return the projection directly. Accept both without guessing fields.
+    surface = response.get("surface") if isinstance(response.get("surface"), dict) else response
     if not surface:
         raise ValueError("surface binding returned no projection")
 

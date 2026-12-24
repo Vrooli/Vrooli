@@ -187,6 +187,34 @@ describe("operator connections", () => {
     onlyInventory(calls);
   });
 
+  it("closes a dedicated Chrome tab from its device row", async () => {
+    const surface = {
+      id: "chrome-tab-1",
+      name: "Google Chrome",
+      kind: "browser",
+      provider: "chrome",
+      availability: "ready",
+      driver: "agent",
+      url: "https://example.test/",
+      dedicated_tab: true,
+      capabilities: ["frame", "frame-stream", "input", "close"],
+    };
+    const { user, calls } = visit(({ path, method }) => {
+      if (path === "/surfaces")
+        return studioResponse({ surfaces: [surface], browser_providers: ["managed"] });
+      if (path === "/surfaces/chrome-tab-1/close" && method === "POST")
+        return new Response(null, { status: 204 });
+      return undefined;
+    });
+    const close = await screen.findByRole("button", {
+      name: i18n.t(strings.inventory.closeTabAria, { name: "Google Chrome" }),
+    });
+    await user.click(close);
+    await waitFor(() =>
+      expect(calls.some((call) => call.method === "POST" && call.path === "/surfaces/chrome-tab-1/close")).toBe(true),
+    );
+  });
+
   it("keeps device setup available without promoting an unavailable browser", async () => {
     const { user, calls } = visit(({ path }) =>
       path === "/surfaces" ? Response.json({ surfaces: [], browser_available: false }) : undefined,

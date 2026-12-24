@@ -76,5 +76,5 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest *cliapp.Manifest) ([]cl
 	if err != nil {
 		return nil, err
 	}
-	return []cliapp.SubcommandGroup{verify, control.DesktopGroup(), control.Group(core), control.AuthGroup(core), control.StrategyGroup(core), control.SubstrateGroup(core), control.SessionGroup(core), control.FleetGroup(core), control.FlowGroup(core), control.AuditGroup(core), control.AgentGroup(core), control.ConformanceGroup(core)}, nil
+	return []cliapp.SubcommandGroup{verify, control.DesktopGroup(), control.Group(core), control.AuthGroup(core), control.StrategyGroup(core), control.SubstrateGroup(core), control.SessionGroup(core), control.FleetGroup(core), control.FlowGroup(core), control.BenchmarkGroup(core), control.AgentSessionGroup(core), control.AuditGroup(core), control.AgentGroup(core), control.ConformanceGroup(core)}, nil
 }

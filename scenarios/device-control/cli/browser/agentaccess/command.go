@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -123,9 +124,44 @@ func Register(ctx *appctx.Context, manifest *cliapp.Manifest) (cliapp.Subcommand
 		"BrowserSessionService.ReadTrace":      existing(ctx, readSession("trace")),
 		"elements":                             existing(ctx, readSession("accessibility-tree")),
 		"task":                                 existing(ctx, runTask),
+		"extensions-inventory": func(rc cliapp.RunContext) error {
+			return doSessionMethod(ctx, rc.Flag("session"), http.MethodGet, "extensions/inventory", nil, rc.Stdout())
+		},
+		"extensions-install": func(rc cliapp.RunContext) error {
+			payload := map[string]any{"artifact_ref": rc.Flag("artifact-ref"), "expected_digest": rc.Flag("expected-digest")}
+			if value := strings.TrimSpace(rc.Flag("extension-id")); value != "" {
+				payload["extension_id"] = value
+			}
+			return doSessionMethod(ctx, rc.Flag("session"), http.MethodPost, "extensions/install", payload, rc.Stdout())
+		},
+		"extensions-load":     extensionLifecycle(ctx, "load", http.MethodPost),
+		"extensions-reload":   extensionLifecycle(ctx, "reload", http.MethodPost),
+		"extensions-unload":   extensionLifecycle(ctx, "unload", http.MethodPost),
+		"extensions-validate": extensionLifecycle(ctx, "validate", http.MethodGet),
 		"BrowserSessionService.CloseSession": existing(ctx, func(ctx *appctx.Context, id string, _ cliapp.RunContext) error {
 			return doTargetJSON(ctx, id, "close", nil, nil, browserclient.Output{})
 		}),
+	})
+}
+
+func extensionLifecycle(ctx *appctx.Context, operation, method string) func(cliapp.RunContext) error {
+	return func(rc cliapp.RunContext) error {
+		sessionID := strings.TrimSpace(rc.Flag("session"))
+		extensionID := strings.TrimSpace(rc.Flag("extension"))
+		if sessionID == "" || extensionID == "" {
+			return errors.New("session and extension are required")
+		}
+		return doSessionMethod(ctx, sessionID, method, "/extensions/"+url.PathEscape(extensionID)+"/"+operation, nil, rc.Stdout())
+	}
+}
+
+func doSessionMethod(ctx *appctx.Context, sessionID, method, suffix string, payload any, out io.Writer) error {
+	sessionID = strings.TrimSpace(sessionID)
+	if sessionID == "" {
+		return errors.New("session is required")
+	}
+	return sendJSON(payload, browserclient.Output{JSON: out}, func(body []byte) (int, []byte, error) {
+		return request(ctx, method, sessionPath(sessionID, strings.TrimPrefix(suffix, "/")), body)
 	})
 }
 

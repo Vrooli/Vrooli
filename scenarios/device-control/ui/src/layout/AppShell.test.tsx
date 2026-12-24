@@ -162,7 +162,7 @@ describe("Device Control shell", () => {
       within(nav)
         .getAllByRole("link")
         .map((item) => item.textContent),
-    ).toEqual(["Devices", "Live", "Library", "Runs", "Schedules"]);
+    ).toEqual(["Devices", "Live", "Library", "Runs", "Schedules", "Benchmarks", "Sessions"]);
     expect(within(nav).getByRole("link", { name: "Devices" })).toHaveAttribute("aria-current", "page");
     await user.click(screen.getByText(en.layout.skip));
     expect(screen.getByRole("main")).toHaveFocus();

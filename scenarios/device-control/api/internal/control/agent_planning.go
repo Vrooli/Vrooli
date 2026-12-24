@@ -14,11 +14,17 @@ import (
 
 func (t *agentIteration) choose(ctx context.Context) bool {
 	start := time.Now()
-	selected, err := t.direct(ctx)
-	if t.usedDirectRoute || selected && t.dpadExpectedFocus != "" {
-		t.run.StageMetrics.DirectRouteSteps++
-	}
-	if !selected && err == nil {
+	var err error
+	if t.graphPlanner == nil {
+		var selected bool
+		selected, err = t.direct(ctx)
+		if t.usedDirectRoute || selected && t.dpadExpectedFocus != "" {
+			t.run.StageMetrics.DirectRouteSteps++
+		}
+		if !selected && err == nil {
+			err = t.decide(ctx)
+		}
+	} else {
 		err = t.decide(ctx)
 	}
 	t.run.StageMetrics.DecisionMS += time.Since(start).Milliseconds()

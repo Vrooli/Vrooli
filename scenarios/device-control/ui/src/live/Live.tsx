@@ -489,7 +489,7 @@ function Session({ surface, back }: { surface: Surface; back: string }) {
                 </small>
                 <Failure error={lockError} />
               </div>
-              {can("close") && surface.kind === "browser" && <StopChrome id={surface.id} />}
+              {can("close") && surface.kind === "browser" && <StopChrome id={surface.id} label={surface.dedicated_tab ? t(strings.inventory.closeTab) : undefined} />}
               {surface.can_lock && lockable(surface) && (
                 <button
                   data-testid={selectors.pages.lock}

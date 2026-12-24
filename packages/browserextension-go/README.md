@@ -39,3 +39,25 @@ time without editing extension source.
 
 A release record is always derived from the digest-verified artifact. It
 never accepts a caller-supplied extension ID, version, digest or manifest hash.
+
+## Owner extension catalog
+
+Each scenario-owned extension opts into the first-party catalog by shipping
+`extension/vrooli-extension.json` with an optional `owner` object:
+
+```json
+{
+  "owner": {
+    "description": "Short owner-facing catalog summary",
+    "icon": "owner-icon.svg",
+    "interface": { "path": "/vault", "label": "Open Secrets Manager vault" }
+  }
+}
+```
+
+`manifest.json` remains the source of truth for extension identity, version,
+permissions and popup entry points. `catalog_generated.go` is generated from
+those scenario source files by `go generate ./...`; keep it in sync with
+`go run ./cmd/cataloggen`. `OwnerCatalog` joins the generated allowlist with
+the live scenario UI origin and the extension's icon without duplicating
+per-scenario switch statements in Device Control or Web Console.

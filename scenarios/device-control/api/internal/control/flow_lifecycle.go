@@ -159,8 +159,11 @@ func (e *flowStep) screen(ctx context.Context) error {
 	}
 	out := e.outcome()
 	out.Action = "screen-" + e.step.Target
-	reader := e.adapter.(strategy.StateReader)
-	if before, err := reader.ReadState(ctx); err == nil && before.ScreenState == wanted {
+	read, ok := screenStateReader(e.adapter)
+	if !ok {
+		return fmt.Errorf("screen state readback is unavailable for this transport")
+	}
+	if before, err := read(ctx); err == nil && before.ScreenState == wanted {
 		out.ObservationStatus, out.ObservationSource, out.ObservedState = "matching", "StateReader", before.ScreenState
 		out.PostconditionStatus, out.CausalityStatus = "verified", "not_applicable"
 		return nil
@@ -189,8 +192,11 @@ func (e *flowStep) screen(ctx context.Context) error {
 }
 
 func (e *flowStep) observeScreen(ctx context.Context, wanted string) error {
-	reader := e.adapter.(strategy.StateReader)
-	observed, readErr, err := waitForScreenState(ctx, reader.ReadState, wanted)
+	read, ok := screenStateReader(e.adapter)
+	if !ok {
+		return fmt.Errorf("screen state readback is unavailable for this transport")
+	}
+	observed, readErr, err := waitForScreenState(ctx, read, wanted)
 	recordScreenObservation(e.outcome(), observed, wanted, readErr, "StateReader")
 	return err
 }

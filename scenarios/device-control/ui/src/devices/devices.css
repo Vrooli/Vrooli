@@ -155,7 +155,8 @@
   border-radius: 18px;
   overflow: clip;
 }
-.device-list .device + .device {
+.device-list .device + .device,
+.device-list > * + * {
   border-top: 1px solid var(--line);
 }
 .device-list .device-body {

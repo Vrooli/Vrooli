@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/evidence"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/routecapture"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
 
@@ -127,6 +128,9 @@ type RunResult struct {
 	DisconnectReason string                      `json:"disconnect_reason,omitempty"`
 	DisconnectStep   string                      `json:"disconnect_step,omitempty"`
 	Binding          RunBinding                  `json:"binding"`
+	// RouteCapture reports automatic router outcome capture when the run was
+	// bound to a persisted benchmark route decision.
+	RouteCapture *routecapture.Result `json:"route_capture,omitempty"`
 	// NextActions are exact commands that resolve a capability gap or failure.
 	NextActions []string `json:"next_actions,omitempty"`
 }

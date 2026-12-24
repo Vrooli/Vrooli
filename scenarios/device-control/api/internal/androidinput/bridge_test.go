@@ -20,14 +20,20 @@ func TestEncodeRejectsUnsafeCommands(t *testing.T) {
 		{1, Command{Kind: "tap", X: -1, Y: 4}},
 		{1, Command{Kind: "swipe", EndX: 16384}},
 		{1, Command{Kind: "swipe", DurationMS: 10001}},
+		{1, Command{Kind: "text", Text: ""}},
+		{1, Command{Kind: "text", Text: strings.Repeat("a", 1025)}},
 	} {
 		if _, err := Encode(tc.sequence, tc.command); err == nil {
-			t.Fatalf("accepted invalid command %#v", tc)
+			t.Fatalf("accepted invalid command %#v", tc.command)
 		}
 	}
 	got, err := Encode(42, Command{Kind: "swipe", X: 2, Y: 3, EndX: 20, EndY: 30, DurationMS: 400})
 	if err != nil || string(got) != "42 S 2 3 20 30 400\n" {
 		t.Fatalf("encoded %q: %v", got, err)
+	}
+	got, err = Encode(43, Command{Kind: "text", Text: "hello%sworld"})
+	if err != nil || string(got) != "43 X aGVsbG8lc3dvcmxk\n" {
+		t.Fatalf("encoded text %q: %v", got, err)
 	}
 	jar := BridgeJar()
 	if len(jar) < 100 || string(jar[:2]) != "PK" {
@@ -81,19 +87,19 @@ public class KeyEvent {
 	receipt := filepath.Join(dir, "receipt")
 	cmd := exec.CommandContext(ctx, java, "-cp", dir, "InputBridge")
 	cmd.Env = append(os.Environ(), "INPUT_RECEIPT="+receipt)
-	cmd.Stdin = strings.NewReader("1 K KEYCODE_SPACE\n2 T 10 20\n3 S 1 2 3 4 100\n4 K KEYCODE_SPACE;id\n5 T 16384 0\n6 K KEYCODE_UNKNOWN_TEST\n7 K KEYCODE_FAIL\n8 K KEYCODE_HOME\n")
+	cmd.Stdin = strings.NewReader("1 K KEYCODE_SPACE\n2 T 10 20\n3 S 1 2 3 4 100\n4 K KEYCODE_SPACE;id\n5 T 16384 0\n6 K KEYCODE_UNKNOWN_TEST\n7 K KEYCODE_HOME\n8 X aGVsbG8lc3dvcmxk\n9 X !!!\n10 K KEYCODE_FAIL\n")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("run helper: %s: %v", out, err)
 	}
-	if string(out) != "READY 1\nOK 1\nOK 2\nOK 3\nERR 4\nERR 5\nERR 6\nERR 7\n" {
+	if string(out) != "READY 1\nOK 1\nOK 2\nOK 3\nERR 4\nERR 5\nERR 6\nOK 7\nOK 8\nERR 9\nERR 10\n" {
 		t.Fatalf("unexpected protocol responses: %q", out)
 	}
 	observed, err := os.ReadFile(receipt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(observed) != "keyevent KEYCODE_SPACE\ntap 10 20\nswipe 1 2 3 4 100\n" {
+	if string(observed) != "keyevent KEYCODE_SPACE\ntap 10 20\nswipe 1 2 3 4 100\nkeyevent KEYCODE_HOME\ntext hello%sworld\n" {
 		t.Fatalf("unexpected dispatched commands: %q", observed)
 	}
 }

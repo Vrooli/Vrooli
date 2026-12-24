@@ -136,8 +136,8 @@ func makeSignedExtensionArchive(t *testing.T) (ExtensionArtifact, []byte) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"__vrooli_bas/permission-report.html": "same-extension report page",
-		"__vrooli_bas/permission-report.js":   "chrome.permissions.getAll()",
+		"vrooli_bas/permission-report.html": "same-extension report page",
+		"vrooli_bas/permission-report.js":   "chrome.permissions.getAll()",
 	} {
 		entry, err := writer.Create(name)
 		if err != nil {

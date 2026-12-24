@@ -145,6 +145,20 @@ func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context)
 		r.HandleFunc("/api/v1/agents/start", h.startAgent).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/agents/{id}/abort", h.abortAgent).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/agents/{id}/promote", h.promoteAgent).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions", h.listAgentSessions).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/agent-sessions", h.createAgentSession).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}", h.getAgentSession).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/observe", h.observeAgentSession).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/act", h.actAgentSession).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/run", h.runAgentSession).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/pause", h.controlAgentSession("pause")).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/resume", h.controlAgentSession("resume")).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/cancel", h.controlAgentSession("cancel")).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/take-over", h.controlAgentSession("take_over")).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/release", h.controlAgentSession("release")).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/steer", h.steerAgentSession).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/configure", h.configureAgentSession).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/events", h.agentSessionEvents).Methods(http.MethodGet)
 		registerConnectServices(r, h)
 	}, Endpoints: Endpoints}
 }
@@ -277,4 +291,18 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "agents_start", Path: "/api/v1/agents/start", Method: "POST", Summary: "Start a skill-gated agent run", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "agent_abort", Path: "/api/v1/agents/{id}/abort", Method: "POST", Summary: "Abort an agent run", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "agent_promote", Path: "/api/v1/agents/{id}/promote", Method: "POST", Summary: "Promote a passing agent run", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_sessions_list", Path: "/api/v1/agent-sessions", Method: "GET", Summary: "List persistent interactive agent sessions owned by the operator", Category: "agents", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "agent_session_create", Path: "/api/v1/agent-sessions", Method: "POST", Summary: "Create a persistent interactive agent session with goal, context and selected live observation modalities", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_get", Path: "/api/v1/agent-sessions/{id}", Method: "GET", Summary: "Read one interactive agent session with steering, actions, observations and events", Category: "agents", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "agent_session_observe", Path: "/api/v1/agent-sessions/{id}/observe", Method: "POST", Summary: "Read compact observations for the session's selected live modalities, optionally changing the selection", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_act", Path: "/api/v1/agent-sessions/{id}/act", Method: "POST", Summary: "Execute a bounded batch of coordinate-free actions under one session lease with per-action checkpoints; requires the current expected_revision", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_run", Path: "/api/v1/agent-sessions/{id}/run", Method: "POST", Summary: "Delegate the session goal to a bounded background agent run that consumes steering between iterations and honors pause/takeover", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_pause", Path: "/api/v1/agent-sessions/{id}/pause", Method: "POST", Summary: "Pause a session at the next action boundary while retaining goal, context and history", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_resume", Path: "/api/v1/agent-sessions/{id}/resume", Method: "POST", Summary: "Resume a paused interactive agent session", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_cancel", Path: "/api/v1/agent-sessions/{id}/cancel", Method: "POST", Summary: "Cancel an interactive agent session and interrupt any action in flight", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_take_over", Path: "/api/v1/agent-sessions/{id}/take-over", Method: "POST", Summary: "Yield device control to a person and interrupt any agent action in flight", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_release", Path: "/api/v1/agent-sessions/{id}/release", Method: "POST", Summary: "Return control from a person to the interactive agent session", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_steer", Path: "/api/v1/agent-sessions/{id}/steer", Method: "POST", Summary: "Record a correction or replace the session objective as retained steering context", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_configure", Path: "/api/v1/agent-sessions/{id}/configure", Method: "POST", Summary: "Update a live session's goal, context or selected observation modalities without losing history", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_events", Path: "/api/v1/agent-sessions/{id}/events", Method: "GET", Summary: "Stream one interactive agent session's events with monotonic sequence numbers and replay", Category: "agents", RESTException: module.ThirdPartyJSONREST("GET")},
 }

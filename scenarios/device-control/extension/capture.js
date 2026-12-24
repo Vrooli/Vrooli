@@ -67,7 +67,7 @@ function inspectPage(expectedURL, policy, text = false) {
       if (field.matches(policy.markers)) return { private: true };
       if (field !== node.activeElement && !field.value && !field.isContentEditable) continue;
       const masked = getComputedStyle(field).webkitTextSecurity;
-      if (field.matches(policy.selectors) || (masked && masked !== 'none') ||
+      if (field.matches(policy.selectors) || (!policy.allowSensitiveFields && masked && masked !== 'none') ||
           policy.attributes.some(attr => pattern.test(field.getAttribute(attr) || '')) ||
           Array.from(field.labels || []).some(label => pattern.test(label.textContent)) ||
           field.getAttribute('aria-labelledby')?.split(/\s+/).some(id => pattern.test(node.getElementById(id)?.textContent || ''))) return { private: true };
@@ -130,7 +130,7 @@ async function captureFrame(lease, target) {
   try {
     const { data } = await tabDeadline(chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
       format: 'jpeg', quality: 85, captureBeyondViewport: false,
-    }), 700);
+    }), 1200);
     if (!leaseIsLive(lease) || ready !== lease.debuggerReady) return;
     const size = data && previewSize(data);
     if (size) return { data, ...size, ...metadata };
@@ -183,7 +183,7 @@ async function observe(requestId, lease = active) {
   if (!tab) return;
   const epoch = lease.epoch;
   const [proof] = await tabDeadline(chrome.scripting.executeScript({
-    target: { tabId: lease.tabId }, args: [tab.url, fieldPolicy, true], func: inspectPage,
+    target: { tabId: lease.tabId }, args: [tab.url, fieldPolicyFor(lease), true], func: inspectPage,
   }));
   if (!leaseIsLive(lease)) return;
   if (proof?.result?.private) return send({ type: 'denied', request_id: requestId, reason: 'private_content' });
@@ -207,7 +207,7 @@ async function preview(requestId, lease, retry = true) {
   const verify = async documentId => {
     const [proof] = await chrome.scripting.executeScript({
       target: { tabId: tab.id, ...(documentId && { documentIds: [documentId] }) },
-      func: inspectPage, args: [tab.url, fieldPolicy],
+      func: inspectPage, args: [tab.url, fieldPolicyFor(lease)],
     });
     return proof;
   };
@@ -258,7 +258,9 @@ async function preview(requestId, lease, retry = true) {
     lease.previewFrame = null;
     if (epoch !== lease.epoch) return changed();
     const timeout = error instanceof TabDeadlineError;
-    if (timeout) stopPreview(lease);
+    // A single slow capture is retried on the same attachment; detaching
+    // immediately creates an attach race and drops the next preview cycle.
+    if (timeout && !retry) stopPreview(lease);
     if (retry && (timeout || await lease.debuggerReady?.catch(() => null))) return preview(requestId, lease, false);
     stopPreview(lease);
     send({ type: 'error', request_id: requestId, error: timeout ? 'preview_timeout' : 'preview_unavailable' });
@@ -286,11 +288,12 @@ async function observeControls(requestId, lease) {
     return proof.result;
   };
   try {
-    const before = await inspect(inspectPage, [tab.url, fieldPolicy]);
+    const policy = fieldPolicyFor(lease);
+    const before = await inspect(inspectPage, [tab.url, policy]);
     if (!before || before.private) return deny(before ? 'private_content' : 'page_changed');
-    const controls = await inspect(inspectInput, [{ type: 'accessibility_tree', url: tab.url, policy: fieldPolicy }]);
+    const controls = await inspect(inspectInput, [{ type: 'accessibility_tree', url: tab.url, policy }]);
     if (!controls) return deny('controls_unavailable');
-    const after = await inspect(inspectPage, [tab.url, fieldPolicy]);
+    const after = await inspect(inspectPage, [tab.url, policy]);
     if (!after || after.private || after.origin !== before.origin) return deny('private_content');
     const current = await sharedTab(lease);
     if (!live() || !current || current.url !== tab.url || epoch !== lease.epoch) return deny('page_changed');

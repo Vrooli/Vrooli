@@ -59,6 +59,53 @@ The buyer route never enters the owner's inventory. A paid request cannot use a 
 | A run finishes | End its authority according to the grant and retain only the permitted evidence. A named profile can outlive the run. |
 | Service stops | Cancel and join capture work, release owned inputs and reconcile pending effects on restart. |
 
+## Interactive agent sessions
+
+A persistent interactive session (`/api/v1/agent-sessions`, CLI
+`device-control agent-session`) is the control channel a coding agent or person
+uses instead of one-shot CLI calls. It retains owner-scoped goal, context,
+selected observation modalities, steering notes with consumption marks, action
+history, delegated run summaries and events. Snapshots persist in
+`device_control_agent_sessions` and rehydrate after an API restart; restored
+non-terminal sessions become `suspended` with automation off, any in-flight run
+is marked `interrupted`, and `resume` re-arms the session deliberately.
+
+- `create` validates the device and observation selection
+  (`NormalizeSessionObservationModalities`; live channels plus one-shot direct
+  acquisitions such as screenshot) and holds no exclusive lease while idle.
+- `observe` reads the selected modalities once and returns compact bounded
+  projections: `state`, `semantics`, `logs` (exact package from argument or
+  session context, last 25 lines), `property` (declared reader values),
+  `console`/`network` (bounded shared CDP window) and `screenshot` (evidence
+  metadata plus optional bounded inline data URL). Unavailable channels report
+  the declared reason and next action; unrelated modalities return
+  `not_projected`. Supplying modalities changes the selection persistently.
+- `act` executes an ordered batch of up to 32 **coordinate-free** actions
+  (`semantic-target`, `key`, `text`, `launch`, `wait`, assertions, media,
+  properties, ... as declared by the operation catalog; pointer-coordinate
+  gestures and one-shot-confirmed steps are refused). The caller supplies
+  `expected_revision`; a mismatch returns 409 `agent_session_stale` without
+  actuating. One lease covers the batch; each action runs through the ordinary
+  flow owner with readback and evidence, and session state is checked before
+  every action. Steering appended while a batch runs stops it at the next
+  action boundary for replanning.
+- `run` delegates the session goal to the bounded agent loop in the background.
+  Before/after-iteration hooks honor pause (wait without losing the run) and
+  takeover/cancel (interrupt), and consume new steering notes into the planner
+  world model at the next iteration boundary.
+- `pause` stops at the next action boundary (or suspends the delegated run);
+  `resume` continues; `take_over` yields control to a person and cancels any
+  action or run in flight; `release` returns control; `cancel` ends the
+  session and interrupts work. `steer` records a correction or replaces the
+  goal; `configure` updates goal, context or modalities without discarding
+  history. Observation remains available while paused or taken over.
+- Events carry monotonic sequence numbers and replay over SSE
+  (`GET .../events?after=` / `Last-Event-ID`).
+- Studio exposes the same channel at `/sessions`: create a session, inspect
+  observations and retained steering/runs, steer, observe, execute an action
+  batch at the current revision, take over/release, pause/resume or cancel, and
+  delegate a dry run.
+
 ## Extend the product
 
 Add a provider at its protocol boundary. Describe its operations and probe availability. Implement the relevant observation, actuation or capture capability. Qualify refusal, cancellation, reconnect and receipt behavior on a controlled target. Keep cost, location and existing authentication explicit when selecting a provider. Do not decode media just to pass it between modules.

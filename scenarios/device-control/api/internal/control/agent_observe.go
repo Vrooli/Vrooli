@@ -18,6 +18,7 @@ func (t *agentIteration) observe(ctx context.Context) bool {
 	t.worldModel = internalflows.AgentWorld{
 		Goal: t.run.Goal, Capabilities: maps.Clone(t.declaration.Capabilities), StepKinds: t.stepKinds, State: t.state, Policy: t.policy,
 		App: internalflows.AgentAppContext{ApplicationID: t.declaration.DeviceID, Revision: t.declaration.StrategyID}, DPadNavigation: t.dpadEnabled,
+		Steering: append([]string(nil), t.steering...),
 	}
 	t.worldModel.Policy.RequireConfirmationFor = slices.Clone(t.policy.RequireConfirmationFor)
 	needDirectSemanticLabels := t.run.PlanningMode == AgentPlanningDirect && (t.exactSelection || directAgentSemanticLabelIntent(t.run.Goal, t.allowed))

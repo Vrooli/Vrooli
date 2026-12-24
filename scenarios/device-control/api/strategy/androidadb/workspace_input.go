@@ -59,33 +59,31 @@ func (r *workspaceInputRegistry) forIdentity(identity string) *workspaceInputSta
 	return r.states[identity]
 }
 
-// AcquireWorkspaceInput holds the per-device input fence until release. The
-// caller must check its lease and fresh display *after* acquiring this fence,
-// and must release it on every path. A nil sender means the ordinary input
-// implementation should be used; no input has been sent during setup.
-func (a *Adapter) AcquireWorkspaceInput(ctx context.Context) (func(androidinput.Command) error, func(), error) {
-	if ctx == nil {
-		return nil, nil, errors.New("workspace input requires a context")
+// inputBridgeEligible reports whether this adapter can use the persistent
+// on-device input bridge. It is a transport capability, not a caller mode:
+// every input path shares one bridge per verified device identity.
+func (a *Adapter) inputBridgeEligible() bool {
+	if a == nil || a.workspaceInput == nil || (a.transport != "usb" && a.transport != "wireless") || (a.serial == "" && a.endpoint == "") {
+		return false
 	}
-	state := a.workspaceInput
-	if state == nil || (a.transport != "usb" && a.transport != "wireless") || (a.serial == "" && a.endpoint == "") {
-		return nil, func() {}, nil
+	_, ok := a.runner.(streamingRunner)
+	return ok
+}
+
+func (a *Adapter) inputSelector() string {
+	if a.endpoint != "" {
+		return a.endpoint
 	}
-	if _, ok := a.runner.(streamingRunner); !ok {
-		return nil, func() {}, nil
-	}
-	select {
-	case <-ctx.Done():
-		return nil, nil, ctx.Err()
-	case <-state.gate:
-	}
+	return a.serial
+}
+
+// ensureInputBridge lazily starts the bridge while the per-device gate is
+// held. A failed start is retried after a bounded cooldown instead of on every
+// input action, and a selector change retires the old pipe.
+func (a *Adapter) ensureInputBridge(ctx context.Context, state *workspaceInputState, selector string) workspaceInputExecutor {
 	if state.idle != nil {
 		state.idle.Stop()
 		state.idle = nil
-	}
-	selector := a.serial
-	if a.endpoint != "" {
-		selector = a.endpoint
 	}
 	if state.selector != selector {
 		if state.bridge != nil {
@@ -101,17 +99,105 @@ func (a *Adapter) AcquireWorkspaceInput(ctx context.Context) (func(androidinput.
 			state.bridge, state.selector = bridge, selector
 		} else {
 			state.retryAfter = time.Now().Add(workspaceInputRetry)
-			if ctx.Err() != nil {
-				state.gate <- struct{}{}
-				return nil, nil, ctx.Err()
-			}
 		}
 	}
-	if state.bridge == nil {
+	return state.bridge
+}
+
+// scheduleInputIdle closes an unused bridge after the idle window. It is called
+// with the gate held; the holder of the gate always re-arms it on release, so a
+// timer that finds the gate busy can safely do nothing.
+func scheduleInputIdle(state *workspaceInputState, bridge workspaceInputExecutor) {
+	if state.idle != nil {
+		state.idle.Stop()
+	}
+	state.idle = time.AfterFunc(workspaceInputIdle, func() {
+		select {
+		case <-state.gate:
+			if state.bridge == bridge {
+				_ = bridge.Close()
+				state.bridge = nil
+				state.selector = ""
+			}
+			state.gate <- struct{}{}
+		default:
+		}
+	})
+}
+
+// runPersistentInput dispatches bounded input commands through the per-device
+// persistent Android input bridge when the transport supports it. handled is
+// false only when the bridge could not be established before any command was
+// sent, so the caller may use the ordinary adb shell input path. Once a
+// command is sent, the error is authoritative: an uncertain delivery is never
+// replayed through the fallback.
+func (a *Adapter) runPersistentInput(ctx context.Context, commands []androidinput.Command) (bool, error) {
+	if ctx == nil || len(commands) == 0 || !a.inputBridgeEligible() {
+		return false, nil
+	}
+	state := a.workspaceInput
+	select {
+	case <-ctx.Done():
+		return false, ctx.Err()
+	case <-state.gate:
+	}
+	bridge := a.ensureInputBridge(ctx, state, a.inputSelector())
+	if bridge == nil {
 		state.gate <- struct{}{}
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	var sendErr error
+	for _, command := range commands {
+		if err := ctx.Err(); err != nil {
+			sendErr = err
+			break
+		}
+		if err := bridge.Execute(ctx, command); err != nil {
+			sendErr = err
+			break
+		}
+	}
+	if sendErr != nil {
+		_ = bridge.Close()
+		if state.bridge == bridge {
+			state.bridge = nil
+			state.selector = ""
+		}
+	} else if state.bridge == bridge {
+		scheduleInputIdle(state, bridge)
+	}
+	state.gate <- struct{}{}
+	return true, sendErr
+}
+
+// AcquireWorkspaceInput holds the per-device input fence until release. The
+// caller must check its lease and fresh display *after* acquiring this fence,
+// and must release it on every path. A nil sender means the ordinary input
+// implementation should be used; no input has been sent during setup.
+func (a *Adapter) AcquireWorkspaceInput(ctx context.Context) (func(androidinput.Command) error, func(), error) {
+	if ctx == nil {
+		return nil, nil, errors.New("workspace input requires a context")
+	}
+	state := a.workspaceInput
+	if !a.inputBridgeEligible() {
 		return nil, func() {}, nil
 	}
-	bridge := state.bridge
+	select {
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	case <-state.gate:
+	}
+	bridge := a.ensureInputBridge(ctx, state, a.inputSelector())
+	if bridge == nil {
+		state.gate <- struct{}{}
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+		return nil, func() {}, nil
+	}
 	var once sync.Once
 	var sendMu sync.Mutex
 	var released, sent bool
@@ -121,18 +207,7 @@ func (a *Adapter) AcquireWorkspaceInput(ctx context.Context) (func(androidinput.
 			released = true
 			sendMu.Unlock()
 			if state.bridge == bridge {
-				state.idle = time.AfterFunc(workspaceInputIdle, func() {
-					select {
-					case <-state.gate:
-						if state.bridge == bridge {
-							_ = bridge.Close()
-							state.bridge = nil
-							state.selector = ""
-						}
-						state.gate <- struct{}{}
-					default:
-					}
-				})
+				scheduleInputIdle(state, bridge)
 			}
 			state.gate <- struct{}{}
 		})

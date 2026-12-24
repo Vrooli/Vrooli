@@ -32,13 +32,10 @@ func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 		if !strategy.ValidAndroidKey(event.Key.Key) {
 			return fmt.Errorf("invalid Android key")
 		}
-		_, err := a.runner.Run(ctx, "adb", a.args("shell", "input", "keyevent", event.Key.Key)...)
-		return err
+		return a.dispatchKey(ctx, event.Key.Key)
 	}
 	if event.Text != "" {
-		text := strings.NewReplacer("%", "%%", " ", "%s").Replace(event.Text)
-		_, err := a.runner.Run(ctx, "adb", a.args("shell", "input", "text", shellArgument(text))...)
-		return err
+		return a.dispatchText(ctx, event.Text)
 	}
 	if event.Package != "" && (len(event.Package) > 256 || !applicationIdentityPattern.MatchString(event.Package)) {
 		return fmt.Errorf("invalid Android package")
@@ -50,10 +47,16 @@ func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 		if len(parts) != 4 && len(parts) != 5 {
 			return fmt.Errorf("swipe requires start x,y, end x,y, and optional duration")
 		}
-		for _, part := range parts {
-			if _, err := strconv.ParseUint(part, 10, 31); err != nil {
+		values := make([]int, len(parts))
+		for index, part := range parts {
+			value, err := strconv.ParseUint(part, 10, 31)
+			if err != nil {
 				return fmt.Errorf("invalid swipe coordinate or duration")
 			}
+			values[index] = int(value)
+		}
+		if len(values) == 5 {
+			return a.dispatchSwipe(ctx, values[0], values[1], values[2], values[3], values[4])
 		}
 		args = append([]string{"shell", "input", "swipe"}, parts...)
 	case "scroll-to":
@@ -69,7 +72,7 @@ func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 		}
 		startX, startY, _ := display.normalizedPixels(.5, startYFraction)
 		endX, endY, _ := display.normalizedPixels(.5, endYFraction)
-		args = append(args, "shell", "input", "swipe", strconv.Itoa(startX), strconv.Itoa(startY), strconv.Itoa(endX), strconv.Itoa(endY), "400")
+		return a.dispatchSwipe(ctx, startX, startY, endX, endY, 400)
 	case "pinch":
 		return &strategy.AvailabilityError{Reason: "multi-touch is unavailable on this ADB adapter", NextAction: "Use a strategy that declares multi-touch."}
 	case "install":
@@ -248,10 +251,9 @@ func (a *Adapter) pointer(ctx context.Context, point strategy.PointerEvent) erro
 			return err
 		}
 	}
-	args := []string{"shell", "input", "tap", strconv.Itoa(x), strconv.Itoa(y)}
 	switch point.Kind {
 	case "long-press":
-		args = []string{"shell", "input", "swipe", strconv.Itoa(x), strconv.Itoa(y), strconv.Itoa(x), strconv.Itoa(y), strconv.Itoa(maxInt(point.DurationMS, 800))}
+		return a.dispatchSwipe(ctx, x, y, x, y, maxInt(point.DurationMS, 800))
 	case "drag", "fling", "swipe":
 		endX, endY, parseErr := parsePointerEnd(point.Button)
 		if parseErr != nil {
@@ -267,18 +269,18 @@ func (a *Adapter) pointer(ctx context.Context, point strategy.PointerEvent) erro
 				return parseErr
 			}
 		}
-		args = []string{"shell", "input", "swipe", strconv.Itoa(x), strconv.Itoa(y), strconv.Itoa(finalEndX), strconv.Itoa(finalEndY), strconv.Itoa(maxInt(point.DurationMS, 300))}
-	}
-	if point.Kind == "double-tap" {
-		if _, err = a.runner.Run(ctx, "adb", a.args(args...)...); err != nil {
+		return a.dispatchSwipe(ctx, x, y, finalEndX, finalEndY, maxInt(point.DurationMS, 300))
+	case "double-tap":
+		if err := a.dispatchTap(ctx, x, y); err != nil {
 			return err
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		return a.dispatchTap(ctx, x, y)
+	default:
+		return a.dispatchTap(ctx, x, y)
 	}
-	_, err = a.runner.Run(ctx, "adb", a.args(args...)...)
-	return err
 }
 
 func validPixel(x, y float64) bool { return x >= 0 && x < math.MaxInt32 && y >= 0 && y < math.MaxInt32 }

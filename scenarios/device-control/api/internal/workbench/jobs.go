@@ -141,7 +141,9 @@ func (spec *jobSpec) check(now time.Time) error {
 			if len(spec.Expected) > 180 || !androidPackage.MatchString(spec.Expected) {
 				return invalid("Enter the expected Android launcher package.")
 			}
-		case "open_display_settings", "open_wifi_settings", "open_accessibility_settings":
+		case "open_display_settings", "open_wifi_settings", "open_accessibility_settings",
+			"open_sound_settings", "open_battery_settings", "open_storage_settings",
+			"open_app_settings", "open_security_settings", "open_location_settings", "open_about_settings":
 			if spec.Expected != "com.android.settings" {
 				return invalid("This goal requires the Android settings package.")
 			}

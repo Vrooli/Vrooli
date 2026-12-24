@@ -543,7 +543,10 @@
           "positionals": [
             {
               "name": "id",
-              "required": true
+              "required": true,
+              "bind": {
+                "field": "device"
+              }
             }
           ],
           "flags": [
@@ -868,7 +871,10 @@
           "positionals": [
             {
               "name": "id",
-              "required": true
+              "required": true,
+              "bind": {
+                "field": "device"
+              }
             }
           ],
           "flags": [
@@ -895,6 +901,9 @@
             "permissions": [
               "network:internal"
             ]
+          },
+          "architecture": {
+            "primary_field": "deterministic"
           }
         },
         {
@@ -903,7 +912,10 @@
           "positionals": [
             {
               "name": "id",
-              "required": true
+              "required": true,
+              "bind": {
+                "field": "device"
+              }
             }
           ],
           "flags": [
@@ -2521,6 +2533,18 @@
               "bind": {
                 "field": "confirmed"
               }
+            },
+            {
+              "name": "route-decision",
+              "description": "benchmark route decision_id to bind and capture automatically"
+            },
+            {
+              "name": "route-metric",
+              "description": "observed benchmark primary metric for a route-bound run"
+            },
+            {
+              "name": "route-note",
+              "description": "bounded note stored with the automatic route outcome"
             }
           ],
           "binding": {
@@ -7289,6 +7313,202 @@
             ]
           },
           "needs_api": true
+        },
+        {
+          "name": "extensions-inventory",
+          "description": "List extensions available in the current browser session's approved allowlist",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Active session",
+              "required": true
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "description": "Emit result JSON."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
+        },
+        {
+          "name": "extensions-install",
+          "description": "Install a verified scenario extension artifact into a managed browser session",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Active managed session",
+              "required": true
+            },
+            {
+              "name": "artifact-ref",
+              "description": "Verified scenario-to-extension build reference",
+              "required": true
+            },
+            {
+              "name": "expected-digest",
+              "description": "Expected artifact SHA-256 digest",
+              "required": true
+            },
+            {
+              "name": "extension-id",
+              "description": "Optional expected extension ID assertion"
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "description": "Emit result JSON."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
+        },
+        {
+          "name": "extensions-load",
+          "description": "Load an allowlisted extension in the current managed session",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Active managed session",
+              "required": true
+            },
+            {
+              "name": "extension",
+              "description": "Exact extension ID",
+              "required": true
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "description": "Emit result JSON."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
+        },
+        {
+          "name": "extensions-reload",
+          "description": "Reload an allowlisted extension in the current managed session",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Active managed session",
+              "required": true
+            },
+            {
+              "name": "extension",
+              "description": "Exact extension ID",
+              "required": true
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "description": "Emit result JSON."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
+        },
+        {
+          "name": "extensions-unload",
+          "description": "Unload an allowlisted extension from the current managed session",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Active managed session",
+              "required": true
+            },
+            {
+              "name": "extension",
+              "description": "Exact extension ID",
+              "required": true
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "description": "Emit result JSON."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
+        },
+        {
+          "name": "extensions-validate",
+          "description": "Validate an allowlisted extension in the current managed session",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Active managed session",
+              "required": true
+            },
+            {
+              "name": "extension",
+              "description": "Exact extension ID",
+              "required": true
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "description": "Emit result JSON."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
         }
       ]
     },
@@ -7448,6 +7668,1651 @@
           "governance": {
             "effect": "read",
             "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "benchmark",
+      "description": "Read the benchmark catalog, run live playground benchmarks and screen configurations with early stopping",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List declared benchmarks, controllers and honesty gaps",
+          "flags": [
+            {
+              "name": "family",
+              "description": "filter playground or external"
+            },
+            {
+              "name": "status",
+              "description": "filter available, planned or requires_setup"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "playground",
+          "description": "Print the live benchmark playground address",
+          "flags": [
+            {
+              "name": "open",
+              "type": "bool",
+              "description": "open the playground in the default browser"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "local-vlm",
+          "description": "Inspect, start or stop the lifecycle-managed local CUDA VLM llama-server for the openai backend",
+          "positionals": [
+            {
+              "name": "action",
+              "description": "status (default), start or stop"
+            }
+          ],
+          "flags": [
+            {
+              "name": "port",
+              "description": "server port (default 11555)"
+            },
+            {
+              "name": "model-alias",
+              "description": "model alias reported for the server (default qwen3.5:4b)"
+            },
+            {
+              "name": "model-blob",
+              "description": "local model/projector GGUF blob path override"
+            },
+            {
+              "name": "lib-dir",
+              "description": "Ollama llama-server lib directory override"
+            },
+            {
+              "name": "min-free-mib",
+              "description": "minimum free GPU MiB required before start (default 4600)"
+            },
+            {
+              "name": "context-size",
+              "description": "llama-server context window (512-32768, default 8192)"
+            },
+            {
+              "name": "timeout-ms",
+              "description": "health wait timeout in milliseconds (1000-300000)"
+            },
+            {
+              "name": "force",
+              "type": "bool",
+              "description": "replace an unhealthy recorded local-vlm process on start"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "run",
+          "description": "Run one benchmark through a controller and show its live trial events",
+          "positionals": [
+            {
+              "name": "benchmark",
+              "required": true,
+              "description": "benchmark id from benchmark list"
+            }
+          ],
+          "flags": [
+            {
+              "name": "controller",
+              "default": "scripted-browser",
+              "description": "controller kind"
+            },
+            {
+              "name": "id",
+              "description": "controller id"
+            },
+            {
+              "name": "observation",
+              "description": "reaction-time observation source: frame or oracle"
+            },
+            {
+              "name": "input-mode",
+              "description": "typing-test input mode: text or keys"
+            },
+            {
+              "name": "graph",
+              "description": "path to a JSON or YAML graph document; selects the graph-browser controller"
+            },
+            {
+              "name": "policy",
+              "description": "declared replay policy id for the simulated-policy controller"
+            },
+            {
+              "name": "backend",
+              "description": "model API backend: ollama or openai (OpenAI-compatible llama-server)"
+            },
+            {
+              "name": "model",
+              "description": "model name for a model policy"
+            },
+            {
+              "name": "endpoint",
+              "description": "model HTTP endpoint for a model policy"
+            },
+            {
+              "name": "max-tokens",
+              "description": "per-decision completion token bound for model policies"
+            },
+            {
+              "name": "timeout-ms",
+              "description": "per-decision model timeout in milliseconds"
+            },
+            {
+              "name": "temperature",
+              "description": "model temperature (0-2)"
+            },
+            {
+              "name": "thinking",
+              "description": "thinking-model mode: auto, true or false (default auto)"
+            },
+            {
+              "name": "max-moves",
+              "description": "page-enforced turn budget for turn-based fixtures or simulated-policy"
+            },
+            {
+              "name": "max-steps",
+              "description": "decision/step budget for the simulated-policy controller"
+            },
+            {
+              "name": "poll-ms",
+              "description": "oracle polling interval in milliseconds"
+            },
+            {
+              "name": "trial-timeout-ms",
+              "description": "per-trial timeout override in milliseconds (100-600000)"
+            },
+            {
+              "name": "context",
+              "description": "experiment context key=value (repeatable; e.g. platform=linux, app=chromium, task=planning)"
+            },
+            {
+              "name": "no-watch",
+              "type": "bool",
+              "description": "start and return without following events"
+            },
+            {
+              "name": "min-trials"
+            },
+            {
+              "name": "max-trials"
+            },
+            {
+              "name": "round-trials"
+            },
+            {
+              "name": "patience"
+            },
+            {
+              "name": "eta"
+            },
+            {
+              "name": "max-failures"
+            },
+            {
+              "name": "max-total-trials"
+            },
+            {
+              "name": "max-wall-ms"
+            },
+            {
+              "name": "max-actions"
+            },
+            {
+              "name": "target"
+            },
+            {
+              "name": "seed"
+            },
+            {
+              "name": "workers",
+              "description": "concurrent worker slots across arms (1-16; default 1; each browser worker gets an isolated session)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "experiment",
+          "description": "Screen a benchmark x controller matrix with targets, budgets and successive-halving early stopping",
+          "flags": [
+            {
+              "name": "benchmark",
+              "description": "benchmark id (repeatable; defaults to all available)"
+            },
+            {
+              "name": "controller",
+              "description": "controller spec: kind or id=kind,key=value,... (repeatable)"
+            },
+            {
+              "name": "context",
+              "description": "experiment context key=value (repeatable; e.g. platform=linux, app=chromium, task=planning)"
+            },
+            {
+              "name": "no-watch",
+              "type": "bool",
+              "description": "start and return without following events"
+            },
+            {
+              "name": "min-trials"
+            },
+            {
+              "name": "max-trials"
+            },
+            {
+              "name": "round-trials"
+            },
+            {
+              "name": "patience"
+            },
+            {
+              "name": "eta"
+            },
+            {
+              "name": "max-failures"
+            },
+            {
+              "name": "max-total-trials"
+            },
+            {
+              "name": "max-wall-ms"
+            },
+            {
+              "name": "max-actions"
+            },
+            {
+              "name": "target"
+            },
+            {
+              "name": "seed"
+            },
+            {
+              "name": "workers",
+              "description": "concurrent worker slots across arms (1-16; default 1; each browser worker gets an isolated session)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "optimize",
+          "description": "Expand a declared controller or graph-component search space into candidates and screen them with target, patience, budget and halving early stopping",
+          "flags": [
+            {
+              "name": "space",
+              "required": true,
+              "description": "path to a JSON or YAML search space document with flat or nested-path dimensions, structural graph variants, or a full optimization request containing space"
+            },
+            {
+              "name": "benchmark",
+              "description": "benchmark id (repeatable; defaults to the space file or all available benchmarks)"
+            },
+            {
+              "name": "context",
+              "description": "experiment context key=value (repeatable; e.g. platform=linux, app=chromium, task=planning)"
+            },
+            {
+              "name": "no-watch",
+              "type": "bool",
+              "description": "start and return without following events"
+            },
+            {
+              "name": "min-trials"
+            },
+            {
+              "name": "max-trials"
+            },
+            {
+              "name": "round-trials"
+            },
+            {
+              "name": "patience"
+            },
+            {
+              "name": "eta"
+            },
+            {
+              "name": "max-failures"
+            },
+            {
+              "name": "max-total-trials"
+            },
+            {
+              "name": "max-wall-ms"
+            },
+            {
+              "name": "max-actions"
+            },
+            {
+              "name": "target"
+            },
+            {
+              "name": "seed"
+            },
+            {
+              "name": "workers",
+              "description": "concurrent worker slots across arms (1-16; default 1; each browser worker gets an isolated session)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "traces",
+          "description": "List recorded observation traces available for offline replay",
+          "flags": [
+            {
+              "name": "experiment-id",
+              "description": "filter traces by experiment id"
+            },
+            {
+              "name": "limit",
+              "description": "maximum number of traces (default 20, max 100)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "trace",
+          "description": "Read one bounded observation trace with frames and oracle labels",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "trace id from benchmark traces"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "replay",
+          "description": "Score declared detectors, state policies, Ollama state/vision models or agent graphs offline against one recorded observation trace",
+          "positionals": [
+            {
+              "name": "trace-id",
+              "required": true,
+              "description": "trace id from benchmark traces"
+            }
+          ],
+          "flags": [
+            {
+              "name": "detector",
+              "description": "frame replay detector id (repeatable; defaults to all detectors for the trace fixture)"
+            },
+            {
+              "name": "policy",
+              "description": "turn-based replay policy id (repeatable; defaults to all policies for the trace fixture)"
+            },
+            {
+              "name": "graph",
+              "description": "path to a JSON or YAML graph document to replay over recorded states (repeatable)"
+            },
+            {
+              "name": "backend",
+              "description": "model API backend: ollama or openai (OpenAI-compatible llama-server)"
+            },
+            {
+              "name": "model",
+              "description": "model name; enables an offline model replay policy, or supplies the model option when --graph is used"
+            },
+            {
+              "name": "model-id",
+              "description": "replay result label for the model policy (default ollama)"
+            },
+            {
+              "name": "endpoint",
+              "description": "model HTTP endpoint for model replay (default depends on backend)"
+            },
+            {
+              "name": "prompt-style",
+              "description": "model replay prompt variant: direct or guided"
+            },
+            {
+              "name": "history",
+              "description": "recorded action history entries included in each model prompt (0-8)"
+            },
+            {
+              "name": "temperature",
+              "description": "model replay temperature (0-2)"
+            },
+            {
+              "name": "max-tokens",
+              "description": "per-decision completion token bound"
+            },
+            {
+              "name": "timeout-ms",
+              "description": "per-decision model timeout in milliseconds"
+            },
+            {
+              "name": "seed",
+              "description": "optional deterministic model seed"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "simulate",
+          "description": "Run closed-loop deterministic fixture simulations offline for declared policies, an action script or a recorded state trace",
+          "flags": [
+            {
+              "name": "fixture",
+              "description": "fixture to simulate (2048, minesweeper, snake, chrome-dino, flappy-bird, pong, tetris, rhythm)"
+            },
+            {
+              "name": "policy",
+              "description": "declared replay policy id (repeatable; defaults to all policies for the fixture)"
+            },
+            {
+              "name": "seeds",
+              "description": "comma-separated integer seeds (e.g. 1,2,3; cannot be combined with --seed/--trials)"
+            },
+            {
+              "name": "seed",
+              "description": "base seed (with --trials) or the single seed for actions/trace simulation"
+            },
+            {
+              "name": "trials",
+              "description": "number of consecutive seeds starting at --seed (default 1)"
+            },
+            {
+              "name": "max-steps",
+              "description": "decision/step budget per trial (default simulator limit)"
+            },
+            {
+              "name": "max-moves",
+              "description": "fixture turn budget for 2048 or minesweeper"
+            },
+            {
+              "name": "trace",
+              "description": "state trace id whose recorded actions are replayed through the seeded fixture model"
+            },
+            {
+              "name": "actions",
+              "description": "JSON action array (or @file) to step through the fixture model"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "simulations",
+          "description": "List persisted closed-loop deterministic fixture simulations",
+          "flags": [
+            {
+              "name": "fixture",
+              "description": "filter simulations by fixture"
+            },
+            {
+              "name": "limit",
+              "description": "maximum number of simulations (default 20, max 100)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "simulation",
+          "description": "Read one persisted closed-loop deterministic fixture simulation",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "simulation id from benchmark simulations"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "route",
+          "description": "Choose the best measured configuration under hard constraints and report the gap to the best measured configuration",
+          "positionals": [
+            {
+              "name": "benchmark",
+              "required": true,
+              "description": "benchmark id from benchmark list"
+            }
+          ],
+          "flags": [
+            {
+              "name": "max-wall-ms",
+              "description": "maximum average wall time per measured trial in milliseconds"
+            },
+            {
+              "name": "max-cost-micros",
+              "description": "maximum average cost per measured trial in micros"
+            },
+            {
+              "name": "max-inference-calls",
+              "description": "maximum average inference calls per measured trial"
+            },
+            {
+              "name": "min-success-rate",
+              "description": "minimum measured passed-trial ratio (0-1)"
+            },
+            {
+              "name": "require-target",
+              "type": "bool",
+              "description": "require the configuration's median to meet the benchmark target"
+            },
+            {
+              "name": "allowed-kinds",
+              "description": "comma-separated controller kinds to allow"
+            },
+            {
+              "name": "excluded-kinds",
+              "description": "comma-separated controller kinds to exclude"
+            },
+            {
+              "name": "context",
+              "description": "scope evidence to experiments with this context key=value (repeatable; all pairs must match)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "route-policy",
+          "description": "Apply a deployable router policy to choose a configuration for one benchmark and target task context from training and live feedback evidence; returns a persisted decision_id",
+          "positionals": [
+            {
+              "name": "benchmark",
+              "required": true,
+              "description": "benchmark id from benchmark list"
+            }
+          ],
+          "flags": [
+            {
+              "name": "request",
+              "description": "path to a JSON or YAML RoutePolicyRequest document (needed for policy rules or custom policy requests)"
+            },
+            {
+              "name": "policy",
+              "description": "deployable policy kind: global, context-exact, context-nearest, context-tree, context-linucb or rules (default global; use --request for policy options)"
+            },
+            {
+              "name": "task-set",
+              "description": "scope training evidence to this catalog task set's train selector, excluding its holdout"
+            },
+            {
+              "name": "context",
+              "description": "target task context feature key=value (repeatable)"
+            },
+            {
+              "name": "strip-context-key",
+              "description": "scope-only context key removed from task features (repeatable; e.g. split)"
+            },
+            {
+              "name": "max-wall-ms",
+              "description": "maximum average wall time per measured trial in milliseconds"
+            },
+            {
+              "name": "max-cost-micros",
+              "description": "maximum average cost per measured trial in micros"
+            },
+            {
+              "name": "max-inference-calls",
+              "description": "maximum average inference calls per measured trial"
+            },
+            {
+              "name": "min-success-rate",
+              "description": "minimum measured passed-trial ratio (0-1)"
+            },
+            {
+              "name": "require-target",
+              "type": "bool",
+              "description": "require configurations to meet the benchmark target"
+            },
+            {
+              "name": "allowed-kinds",
+              "description": "comma-separated controller kinds to allow"
+            },
+            {
+              "name": "excluded-kinds",
+              "description": "comma-separated controller kinds to exclude"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "route-run",
+          "description": "Run the benchmark configuration selected by a persisted route decision and capture its feedback automatically",
+          "positionals": [
+            {
+              "name": "decision",
+              "required": true,
+              "description": "decision_id from route-policy"
+            }
+          ],
+          "flags": [
+            {
+              "name": "route-note",
+              "description": "bounded note stored with the captured feedback"
+            },
+            {
+              "name": "seed",
+              "description": "deterministic trial-order seed"
+            },
+            {
+              "name": "workers",
+              "description": "concurrent worker slots (1-16; default 1)"
+            },
+            {
+              "name": "no-watch",
+              "type": "bool",
+              "description": "start the experiment and return its id without following events"
+            },
+            {
+              "name": "min-trials"
+            },
+            {
+              "name": "max-trials"
+            },
+            {
+              "name": "round-trials"
+            },
+            {
+              "name": "patience"
+            },
+            {
+              "name": "eta"
+            },
+            {
+              "name": "max-failures"
+            },
+            {
+              "name": "max-total-trials"
+            },
+            {
+              "name": "max-wall-ms"
+            },
+            {
+              "name": "max-actions"
+            },
+            {
+              "name": "target"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "evaluate-router",
+          "description": "Evaluate declared router policies against held-out task-set evidence and report gaps to best known",
+          "flags": [
+            {
+              "name": "request",
+              "description": "path to a JSON or YAML RouteEvaluationRequest document (needed for policy rules or custom task-set requests)"
+            },
+            {
+              "name": "task-set",
+              "description": "task set id from benchmark list (alternative to inline --holdout)"
+            },
+            {
+              "name": "holdout",
+              "description": "inline held-out context selector key=value (repeatable; all pairs must match)"
+            },
+            {
+              "name": "train",
+              "description": "inline training context selector key=value (repeatable; held-out always wins)"
+            },
+            {
+              "name": "strip-context-key",
+              "description": "scope-only context key removed from task features (repeatable; e.g. split)"
+            },
+            {
+              "name": "benchmark",
+              "description": "benchmark id filter (repeatable; must exist in the task set when it declares benchmarks)"
+            },
+            {
+              "name": "policy",
+              "description": "policy kind to evaluate (repeatable: global, context-exact, context-nearest, context-tree, context-linucb, rules, oracle; defaults to deployable policies plus oracle; use --request for rules or learned-policy options)"
+            },
+            {
+              "name": "max-wall-ms",
+              "description": "maximum average wall time per measured trial in milliseconds"
+            },
+            {
+              "name": "max-cost-micros",
+              "description": "maximum average cost per measured trial in micros"
+            },
+            {
+              "name": "max-inference-calls",
+              "description": "maximum average inference calls per measured trial"
+            },
+            {
+              "name": "min-success-rate",
+              "description": "minimum measured passed-trial ratio (0-1)"
+            },
+            {
+              "name": "require-target",
+              "type": "bool",
+              "description": "require configurations to meet the benchmark target"
+            },
+            {
+              "name": "allowed-kinds",
+              "description": "comma-separated controller kinds to allow"
+            },
+            {
+              "name": "excluded-kinds",
+              "description": "comma-separated controller kinds to exclude"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "router-evaluations",
+          "description": "List persisted held-out router-gap evaluations",
+          "flags": [
+            {
+              "name": "task-set",
+              "description": "filter by task set id"
+            },
+            {
+              "name": "limit",
+              "description": "maximum number of evaluations (default 20)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "router-evaluation",
+          "description": "Read one persisted held-out router-gap evaluation",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "route evaluation id from benchmark router-evaluations"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "route-decision",
+          "description": "Read one persisted runtime route-policy decision",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "route decision id from route-policy"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "route-decisions",
+          "description": "List persisted runtime route-policy decisions newest first",
+          "flags": [
+            {
+              "name": "benchmark",
+              "description": "filter by benchmark id"
+            },
+            {
+              "name": "policy",
+              "description": "filter by route policy id"
+            },
+            {
+              "name": "limit",
+              "description": "maximum number of decisions (default 20)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "route-feedback",
+          "description": "Report a live outcome for a persisted route decision and update adaptive router state",
+          "flags": [
+            {
+              "name": "request",
+              "description": "path to a JSON or YAML RouteFeedbackRequest document"
+            },
+            {
+              "name": "decision",
+              "description": "decision_id from route-policy"
+            },
+            {
+              "name": "metric",
+              "description": "observed benchmark primary metric (required for successful feedback)"
+            },
+            {
+              "name": "failed",
+              "type": "bool",
+              "description": "record the outcome as a failure (reward 0, regret 1)"
+            },
+            {
+              "name": "wall-ms",
+              "description": "observed wall time in milliseconds"
+            },
+            {
+              "name": "actions",
+              "description": "observed action count"
+            },
+            {
+              "name": "cost-micros",
+              "description": "observed inference cost in micros"
+            },
+            {
+              "name": "inference-calls",
+              "description": "observed inference call count"
+            },
+            {
+              "name": "input-tokens",
+              "description": "observed input token count"
+            },
+            {
+              "name": "output-tokens",
+              "description": "observed output token count"
+            },
+            {
+              "name": "note",
+              "description": "bounded free-form note about the outcome"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "router-feedbacks",
+          "description": "List persisted live routing outcomes newest first",
+          "flags": [
+            {
+              "name": "benchmark",
+              "description": "filter by benchmark id"
+            },
+            {
+              "name": "policy",
+              "description": "filter by route policy id"
+            },
+            {
+              "name": "task-set",
+              "description": "filter by task set id"
+            },
+            {
+              "name": "limit",
+              "description": "maximum number of outcomes (default 20)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "router-feedback",
+          "description": "Read one persisted live routing outcome",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "route feedback id from router-feedbacks"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "router-state",
+          "description": "Summarize adaptive router state, cumulative regret and recent regret drift",
+          "flags": [
+            {
+              "name": "benchmark",
+              "description": "filter by benchmark id"
+            },
+            {
+              "name": "policy",
+              "description": "filter by route policy id"
+            },
+            {
+              "name": "task-set",
+              "description": "filter by task set id"
+            },
+            {
+              "name": "drift-window",
+              "description": "observations per comparison window (1-50; default 5)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Read one benchmark experiment and its per-arm measurements",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "experiment id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "flags": []
+        },
+        {
+          "name": "watch",
+          "description": "Follow a running benchmark experiment's live events",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "experiment id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "flags": []
+        },
+        {
+          "name": "cancel",
+          "description": "Cancel a running benchmark experiment",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "experiment id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "flags": []
+        }
+      ]
+    },
+    {
+      "name": "agent-session",
+      "description": "Persistent interactive agent sessions: goal/context, switchable live observations, batched coordinate-free actions, delegated runs, steering and takeover",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List interactive agent sessions owned by the operator",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "create",
+          "description": "Create a persistent interactive session on a device",
+          "positionals": [
+            {
+              "name": "device",
+              "required": true,
+              "description": "device id or unique name"
+            }
+          ],
+          "flags": [
+            {
+              "name": "goal",
+              "description": "session objective"
+            },
+            {
+              "name": "context",
+              "description": "session context key=value (repeatable)"
+            },
+            {
+              "name": "modality",
+              "description": "live observation modality (repeatable; e.g. state, semantics)"
+            },
+            {
+              "name": "modalities",
+              "description": "comma-separated live modalities"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Read one interactive agent session with history and events",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "observe",
+          "description": "Read compact snapshots for selected modalities, optionally switching the selection",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "modality",
+              "description": "live observation modality (repeatable; e.g. state, semantics)"
+            },
+            {
+              "name": "modalities",
+              "description": "comma-separated live modalities"
+            },
+            {
+              "name": "package",
+              "description": "exact package for the logs modality"
+            },
+            {
+              "name": "cdp",
+              "description": "loopback CDP endpoint for console/network"
+            },
+            {
+              "name": "inline-image",
+              "type": "bool",
+              "description": "inline a bounded screenshot data URL"
+            },
+            {
+              "name": "image-timeout-ms",
+              "description": "screenshot capture timeout in milliseconds"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "act",
+          "description": "Execute a batch of coordinate-free actions under one session lease",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "action",
+              "description": "action JSON object (repeatable, ordered)"
+            },
+            {
+              "name": "actions",
+              "description": "JSON array of actions (alternative to repeated --action)"
+            },
+            {
+              "name": "expected-revision",
+              "description": "session revision the batch was planned against (defaults to the current snapshot)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "run",
+          "description": "Delegate the session goal to a bounded background agent run that consumes steering between iterations",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "expected-revision",
+              "description": "session revision the run was planned against (defaults to the current snapshot)"
+            },
+            {
+              "name": "skill-available",
+              "type": "bool",
+              "description": "confirm the device-control skill is available"
+            },
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "description": "plan without actuating"
+            },
+            {
+              "name": "confirmed",
+              "type": "bool",
+              "description": "confirm risk-gated actions for this run"
+            },
+            {
+              "name": "planning-mode",
+              "description": "validated planning route (default automatic; omitted so a route-selected runtime can apply)"
+            },
+            {
+              "name": "observation-preference",
+              "description": "semantic-first, image-first, semantic-only, or image-only"
+            },
+            {
+              "name": "max-iterations",
+              "description": "run iteration ceiling (1-8)"
+            },
+            {
+              "name": "max-duration-ms",
+              "description": "run time ceiling in milliseconds"
+            },
+            {
+              "name": "planner-timeout-ms",
+              "description": "per planner call timeout override in milliseconds (100-120000)"
+            },
+            {
+              "name": "planner-max-output-tokens",
+              "description": "per planner call output token ceiling (8-4096)"
+            },
+            {
+              "name": "navigation-memory",
+              "description": "confirmed navigation-memory replay policy (omit to use a route-selected runtime)"
+            },
+            {
+              "name": "graph",
+              "description": "path to a JSON or YAML live agent graph document (requires planning_mode automatic)"
+            },
+            {
+              "name": "expect-selected",
+              "description": "independently verify this exact control is selected"
+            },
+            {
+              "name": "expect-foreground-package",
+              "description": "independently verify this exact package is foreground"
+            },
+            {
+              "name": "expect-screen-state",
+              "description": "independently verify screen power state (on or off)"
+            },
+            {
+              "name": "route-decision",
+              "description": "benchmark route decision_id to bind and capture automatically"
+            },
+            {
+              "name": "route-metric",
+              "description": "observed benchmark primary metric for a route-bound run"
+            },
+            {
+              "name": "route-note",
+              "description": "bounded note stored with the automatic route outcome"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pause",
+          "description": "Pause a session at the next action boundary",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "resume",
+          "description": "Resume a paused session",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "cancel",
+          "description": "Cancel a session and interrupt an action in flight",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "take-over",
+          "description": "Yield device control to a person and interrupt an action in flight",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "release",
+          "description": "Return control from a person to the session",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "steer",
+          "description": "Record a correction or replace the session objective",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "instruction",
+              "required": true,
+              "description": "correction, context or new objective"
+            },
+            {
+              "name": "replace-goal",
+              "type": "bool",
+              "description": "replace the current goal instead of appending steering context"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "configure",
+          "description": "Update a live session goal, context or observation selection",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "goal",
+              "description": "replacement objective"
+            },
+            {
+              "name": "context",
+              "description": "session context key=value (repeatable)"
+            },
+            {
+              "name": "modality",
+              "description": "live observation modality (repeatable; e.g. state, semantics)"
+            },
+            {
+              "name": "modalities",
+              "description": "comma-separated live modalities"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "events",
+          "description": "Follow one interactive agent session's events",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "after",
+              "description": "replay events after this sequence number"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
             "permissions": [
               "network:internal"
             ]

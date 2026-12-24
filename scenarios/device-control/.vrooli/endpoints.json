@@ -71,6 +71,734 @@
       }
     },
     {
+      "id": "benchmarks_catalog",
+      "path": "/api/v1/benchmarks",
+      "method": "GET",
+      "summary": "Read the declared benchmark catalog, controller vocabulary and early-stop policy defaults",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_experiments_list",
+      "path": "/api/v1/benchmarks/experiments",
+      "method": "GET",
+      "summary": "List recent benchmark experiments newest first",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_experiment_create",
+      "path": "/api/v1/benchmarks/experiments",
+      "method": "POST",
+      "summary": "Start a benchmark × controller experiment with optional early stopping",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_experiment_get",
+      "path": "/api/v1/benchmarks/experiments/{id}",
+      "method": "GET",
+      "summary": "Read one benchmark experiment and its per-arm measurements",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_experiment_events",
+      "path": "/api/v1/benchmarks/experiments/{id}/events",
+      "method": "GET",
+      "summary": "Follow one benchmark experiment's live trial and early-stop events over SSE",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_experiment_cancel",
+      "path": "/api/v1/benchmarks/experiments/{id}/cancel",
+      "method": "POST",
+      "summary": "Cancel a running benchmark experiment",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_optimize",
+      "path": "/api/v1/benchmarks/optimize",
+      "method": "POST",
+      "summary": "Expand a declared controller or graph-component search space and start an early-stopping screening experiment",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route",
+      "path": "/api/v1/benchmarks/{benchmark}/route",
+      "method": "GET",
+      "summary": "Choose the best measured controller configuration under hard constraints and report the gap to best",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route_policy",
+      "path": "/api/v1/benchmarks/{benchmark}/route-policy",
+      "method": "POST",
+      "summary": "Apply a deployable router policy to choose a configuration for one benchmark and target task context from training evidence",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route_decisions_list",
+      "path": "/api/v1/benchmarks/route-decisions",
+      "method": "GET",
+      "summary": "List persisted runtime route-policy decisions newest first",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route_decision_get",
+      "path": "/api/v1/benchmarks/route-decisions/{id}",
+      "method": "GET",
+      "summary": "Read one persisted runtime route-policy decision and its selected configuration",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route_feedback_create",
+      "path": "/api/v1/benchmarks/route-feedback",
+      "method": "POST",
+      "summary": "Report a live outcome for a persisted route decision, updating regret tracking and learned router models",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route_feedback_list",
+      "path": "/api/v1/benchmarks/route-feedback",
+      "method": "GET",
+      "summary": "List persisted live routing outcomes newest first",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route_feedback_get",
+      "path": "/api/v1/benchmarks/route-feedback/{id}",
+      "method": "GET",
+      "summary": "Read one persisted live routing outcome with its reward, regret and model version",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_router_state_list",
+      "path": "/api/v1/benchmarks/router-state",
+      "method": "GET",
+      "summary": "Summarize adaptive router state, cumulative regret and recent regret drift from live outcomes",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route_evaluation_create",
+      "path": "/api/v1/benchmarks/route-evaluations",
+      "method": "POST",
+      "summary": "Evaluate declared router policies against held-out task-set evidence and report selection gaps to best known",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route_evaluations_list",
+      "path": "/api/v1/benchmarks/route-evaluations",
+      "method": "GET",
+      "summary": "List persisted held-out router-gap evaluations newest first",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_route_evaluation_get",
+      "path": "/api/v1/benchmarks/route-evaluations/{id}",
+      "method": "GET",
+      "summary": "Read one persisted held-out router-gap evaluation with per-policy and per-task results",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_traces_list",
+      "path": "/api/v1/benchmarks/traces",
+      "method": "GET",
+      "summary": "List recorded observation traces for offline replay",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_trace_get",
+      "path": "/api/v1/benchmarks/traces/{id}",
+      "method": "GET",
+      "summary": "Read one bounded observation trace with its frames and oracle labels",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_trace_replay",
+      "path": "/api/v1/benchmarks/traces/{id}/replay",
+      "method": "POST",
+      "summary": "Score declared detectors, state policies, Ollama models or agent graphs offline against one recorded observation trace",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_replays_list",
+      "path": "/api/v1/benchmarks/replays",
+      "method": "GET",
+      "summary": "List persisted offline replay evaluations",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_simulations_list",
+      "path": "/api/v1/benchmarks/simulations",
+      "method": "GET",
+      "summary": "List persisted closed-loop deterministic fixture simulations",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_simulate",
+      "path": "/api/v1/benchmarks/simulations",
+      "method": "POST",
+      "summary": "Run closed-loop deterministic fixture simulations for declared policies, action scripts or recorded state traces",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_simulation_get",
+      "path": "/api/v1/benchmarks/simulations/{id}",
+      "method": "GET",
+      "summary": "Read one persisted closed-loop deterministic fixture simulation",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_local_vlm_status",
+      "path": "/api/v1/benchmarks/local-vlm",
+      "method": "GET",
+      "summary": "Inspect the lifecycle-managed local CUDA VLM llama-server used by the OpenAI-compatible model backend",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_local_vlm_start",
+      "path": "/api/v1/benchmarks/local-vlm/start",
+      "method": "POST",
+      "summary": "Start the local CUDA VLM llama-server after artifact, port and GPU-memory preflight and wait for health",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "benchmark_local_vlm_stop",
+      "path": "/api/v1/benchmarks/local-vlm/stop",
+      "method": "POST",
+      "summary": "Stop the lifecycle-managed local CUDA VLM llama-server and release its GPU process",
+      "description": "",
+      "category": "benchmarks",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "flow_runs_live",
       "path": "/api/v1/flows/runs",
       "method": "GET",
@@ -2591,6 +3319,370 @@
       }
     },
     {
+      "id": "agent_sessions_list",
+      "path": "/api/v1/agent-sessions",
+      "method": "GET",
+      "summary": "List persistent interactive agent sessions owned by the operator",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_create",
+      "path": "/api/v1/agent-sessions",
+      "method": "POST",
+      "summary": "Create a persistent interactive agent session with goal, context and selected live observation modalities",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_get",
+      "path": "/api/v1/agent-sessions/{id}",
+      "method": "GET",
+      "summary": "Read one interactive agent session with steering, actions, observations and events",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_observe",
+      "path": "/api/v1/agent-sessions/{id}/observe",
+      "method": "POST",
+      "summary": "Read compact observations for the session's selected live modalities, optionally changing the selection",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_act",
+      "path": "/api/v1/agent-sessions/{id}/act",
+      "method": "POST",
+      "summary": "Execute a bounded batch of coordinate-free actions under one session lease with per-action checkpoints; requires the current expected_revision",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_run",
+      "path": "/api/v1/agent-sessions/{id}/run",
+      "method": "POST",
+      "summary": "Delegate the session goal to a bounded background agent run that consumes steering between iterations and honors pause/takeover",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_pause",
+      "path": "/api/v1/agent-sessions/{id}/pause",
+      "method": "POST",
+      "summary": "Pause a session at the next action boundary while retaining goal, context and history",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_resume",
+      "path": "/api/v1/agent-sessions/{id}/resume",
+      "method": "POST",
+      "summary": "Resume a paused interactive agent session",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_cancel",
+      "path": "/api/v1/agent-sessions/{id}/cancel",
+      "method": "POST",
+      "summary": "Cancel an interactive agent session and interrupt any action in flight",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_take_over",
+      "path": "/api/v1/agent-sessions/{id}/take-over",
+      "method": "POST",
+      "summary": "Yield device control to a person and interrupt any agent action in flight",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_release",
+      "path": "/api/v1/agent-sessions/{id}/release",
+      "method": "POST",
+      "summary": "Return control from a person to the interactive agent session",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_steer",
+      "path": "/api/v1/agent-sessions/{id}/steer",
+      "method": "POST",
+      "summary": "Record a correction or replace the session objective as retained steering context",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_configure",
+      "path": "/api/v1/agent-sessions/{id}/configure",
+      "method": "POST",
+      "summary": "Update a live session's goal, context or selected observation modalities without losing history",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_session_events",
+      "path": "/api/v1/agent-sessions/{id}/events",
+      "method": "GET",
+      "summary": "Stream one interactive agent session's events with monotonic sequence numbers and replay",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "device_targets_list",
       "path": "/api/v1/device/targets",
       "method": "GET",
@@ -3303,6 +4395,32 @@
       "path": "/api/v1/surfaces/chrome",
       "method": "GET",
       "summary": "Check local Chrome pairing and find the bundled extension",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_extensions",
+      "path": "/api/v1/surfaces/extensions",
+      "method": "GET",
+      "summary": "List first-party browser extensions available to agents and their owner UI entry points",
       "description": "",
       "category": "surfaces",
       "rest_exception": {

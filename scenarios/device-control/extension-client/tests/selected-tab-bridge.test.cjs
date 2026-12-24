@@ -749,7 +749,7 @@ test('host registration requires a live local offer, permission and explicit sep
     for (const [index, { options }] of calls.entries()) {
       const expected = index === 0
         ? { token, extension_version: manifest.version, protocol_versions: ['1'],
-          capabilities: ['agent-tab', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'] }
+          capabilities: ['agent-tab', 'close-tabs', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'] }
         : { token };
       assert.equal(options.body, JSON.stringify(expected));
       assert.equal(options.method, 'POST');
@@ -1500,7 +1500,7 @@ for (const reuse of [false, true]) test('registered host opens a fresh backgroun
     assert.deepEqual(title, reuse ? undefined : [25, 'Vrooli']);
     assert.equal(paired.id, 43);
     assert.deepEqual(pollBody, { token, agent_tabs: true, extension_version: manifest.version,
-      protocol_versions: ['1'], capabilities: ['agent-tab', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'] });
+      protocol_versions: ['1'], capabilities: ['agent-tab', 'close-tabs', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'] });
     assert.deepEqual(ready, {token, session_id:'session'});
     assert.equal((await h.message({type: 'SELECTED_TAB_STATUS'})).agentTab, true);
     assert.equal((await h.message({type:'SET_AGENT_TABS', source:'http://localhost:9999', enabled:false})).ok, false);
@@ -2419,4 +2419,123 @@ test('an active share refuses an external reload request', async () => {
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(h.reloadCalls(), 0);
   await h.revoke();
+});
+
+test('a finished agent tab is reused by the next run instead of creating another tab', async () => {
+  const host = { source, api, token, agentTabs: true };
+  const url = source + '/chrome-tab.html#agent';
+  const expiresAt = new Date(Date.now() + 60000).toISOString();
+  const tabs = new Map([[43, { id: 43, url: 'about:blank', groupId: 25, active: false, incognito: false }]]);
+  const removed = [];
+  const updated = [];
+  let created = 0;
+  let pollCount = 0;
+  const h = createHarness({ local: { host }, fetch: async (endpoint, init) => {
+    if (endpoint.endsWith('/poll')) {
+      pollCount++;
+      if (pollCount <= 2) return { status: 200, json: async () => ({
+        ...hostRequest(h), request_id: 'run-' + pollCount, destination: 'agent-tab', expires_at: expiresAt,
+      }) };
+      return { status: 204 };
+    }
+    if (endpoint.endsWith('/ready')) return { status: 204 };
+    if (endpoint.endsWith('/unregister')) return { status: 204 };
+    if (endpoint.endsWith('/api/v1/browser/bridge/pair')) return { ok: true, json: async () => ({
+      session_id: 'session-' + pollCount, websocket_url: 'ws://localhost:9000/api/v1/browser/bridge/socket?ticket=fixture',
+      lease_receipt: 'lease', expires_at: expiresAt,
+      permission_profile: { url_allow: ['http://*/*', 'https://*/*'], view: true, control: true },
+    }) };
+    throw new Error('unexpected request ' + endpoint);
+  } });
+  h.chrome.tabs.create = async options => {
+    created++;
+    tabs.set(43, { id: 43, url: options.url, groupId: 25, active: false, incognito: false });
+    return { id: 43, active: false };
+  };
+  h.chrome.tabs.group = async () => 25;
+  h.chrome.tabGroups = { query: async () => [], update: async () => {} };
+  h.chrome.tabs.get = async id => tabs.get(id) || null;
+  h.chrome.tabs.update = async (id, change) => {
+    updated.push({ id, ...change });
+    Object.assign(tabs.get(id), { url: change.url });
+  };
+  h.chrome.tabs.remove = async id => { removed.push(id); tabs.delete(id); };
+  h.chrome.scripting.executeScript = async ({ target }) => {
+    assert.equal(target.tabId, 43);
+    return [{ documentId: 'doc', result: source }];
+  };
+  try {
+    await h.poll();
+    while (!h.sockets.length) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(created, 1);
+    assert.equal(h.local.agentTabs['43'].state, 'leased');
+    await h.revoke();
+    assert.equal(h.local.agentTabs['43'].state, 'idle');
+    await h.poll();
+    const deadline = Date.now() + 3000;
+    while (h.sockets.length < 2 && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(h.sockets.length, 2);
+    assert.equal(created, 1, 'second run must reuse the retained agent tab');
+    assert.deepEqual(updated, [{ id: 43, url }]);
+    assert.deepEqual(removed, []);
+    assert.equal(h.local.agentTabs['43'].state, 'leased');
+  } finally {
+    await h.revoke();
+    await h.message({ type: 'FORGET_HOST', source });
+  }
+});
+
+test('agent tab retention closes expired, pending and excess idle tabs but preserves newly idle ones', async () => {
+  const now = Date.now();
+  const idleEntry = (tabId, ago) => ({ tabId, groupId: 25, state: 'idle', createdAt: now - ago - 1000, idleSince: now - ago, lastUsedAt: now - ago });
+  const tabs = new Map([43, 44, 45, 46, 47, 48, 50, 51].map(id => [id, { id, url: 'https://example.test/', groupId: 25, active: false, pinned: false, incognito: false }]));
+  const removed = [];
+  const h = createHarness({ local: {
+    agentTabs: {
+      '43': idleEntry(43, 25 * 60 * 60 * 1000),
+      '44': idleEntry(44, 5000), '45': idleEntry(45, 4000), '46': idleEntry(46, 3000), '47': idleEntry(47, 2000), '48': idleEntry(48, 1000),
+      '50': { tabId: 50, groupId: 25, state: 'pending', createdAt: now - 60000, expiresAt: now - 1 },
+      '51': { tabId: 51, groupId: 25, state: 'idle', idleSince: now - 1000, lastUsedAt: now - 1000, protected: true },
+    },
+  } });
+  h.chrome.tabs.get = async id => tabs.get(id) || null;
+  h.chrome.tabs.remove = async id => { removed.push(id); tabs.delete(id); };
+  await h.fireAlarm('agent-tab-retention');
+  assert.deepEqual(removed.sort((a, b) => a - b), [43, 44, 50]);
+  assert.deepEqual(Object.keys(h.local.agentTabs).map(Number).sort((a, b) => a - b), [45, 46, 47, 48]);
+});
+
+
+test('owner close-tab delivery removes only the exact safe listed tab', async () => {
+  const host = { source, api, token, agentTabs: true };
+  let pollCount = 0;
+  const h = createHarness({ local: { host }, fetch: async endpoint => {
+    if (endpoint.endsWith('/poll')) {
+      pollCount++;
+      if (pollCount === 1) return { status: 200, json: async () => ({
+        ...hostRequest(h), request_id: 'close-1', destination: 'close-tab', tab_id: 9,
+      }) };
+      return { status: 204 };
+    }
+    if (endpoint.endsWith('/unregister')) return { status: 204 };
+    throw new Error('unexpected request ' + endpoint);
+  } });
+  h.chrome.tabs.get = async id => ({ id, url: 'https://example.test/public/start', active: false, incognito: false });
+  try {
+    await h.poll();
+    assert.equal(h.tabRemoveCalls, 1);
+  } finally {
+    await h.message({ type: 'FORGET_HOST', source });
+  }
+});
+
+test('an explicit device-control close_tab revoke closes the dedicated agent tab', async t => {
+  const h = createHarness();
+  const socket = await h.pair(true);
+  t.after(() => h.revoke());
+  h.markAgentTab();
+  socket.serverSend({ type: 'revoke', close_tab: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.readyState, 3);
+  assert.equal(h.tabRemoveCalls, 1);
 });

@@ -17,9 +17,11 @@ import {
   X,
 } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { SwipeActions } from "@vrooli/react-component-library/SwipeActions/1";
 
-import { type Surface, detailPath, useSurfaces, useComputers, temporaryAndroid } from "../api/surfaces";
+import { type Surface, closeSurface, detailPath, surfacesKey, useSurfaces, useComputers, temporaryAndroid } from "../api/surfaces";
 import { usePreview } from "../app/previews";
 import { usePreferences, updatePreferences } from "../app/preferences";
 import { selectors } from "../consts/selectors";
@@ -101,11 +103,15 @@ function Entry({
   details,
   compact,
   variant,
+  onClose,
+  closing = false,
 }: {
   surface: Surface;
   details: () => void;
   compact: boolean;
   variant?: number;
+  onClose?: () => void;
+  closing?: boolean;
 }) {
   const { t } = useTranslation();
   const prefs = usePreferences();
@@ -118,8 +124,10 @@ function Entry({
   const preview = usePreview(surface.id);
   const hidden = prefs.privateCovers || prefs.devices[surface.id]?.cover === "private";
   const situation = situationFromDevice(surface);
+  const [swipeOpen, setSwipeOpen] = useState(false);
+  const closeable = Boolean(onClose && surface.dedicated_tab);
 
-  return (
+  const card = (
     <article className="device" data-offline={offline}>
       {!compact &&
         (!offline && !hidden && preview ? (
@@ -162,11 +170,41 @@ function Entry({
           {t(availability(surface))}
         </div>
         {situation && <DeviceStatus situation={situation} compact floating subject={name} />}
+        {closeable && (
+          <button
+            className="ghost icon"
+            aria-label={t(strings.inventory.closeTabAria, { name })}
+            title={t(strings.inventory.closeTab)}
+            disabled={closing}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onClose?.();
+            }}
+          >
+            <X size={18} aria-hidden />
+          </button>
+        )}
         <button className="ghost icon" aria-label={t(strings.common.options, { name })} onClick={details}>
           <Ellipsis size={19} aria-hidden />
         </button>
       </div>
     </article>
+  );
+  if (!closeable || !compact) return card;
+  return (
+    <SwipeActions
+      testId={`device-swipe-${surface.id}`}
+      actions={[{ id: "close", label: t(strings.inventory.closeTab), icon: <X size={16} aria-hidden />, tone: "destructive", onSelect: () => onClose?.() }]}
+      actionLabels="hidden"
+      releaseMode="rest"
+      label={t(strings.inventory.swipeActionsAria, { name })}
+      open={swipeOpen}
+      onOpenChange={setSwipeOpen}
+      disabled={closing}
+    >
+      {card}
+    </SwipeActions>
   );
 }
 
@@ -174,6 +212,11 @@ export function Devices({ live = false }: { live?: boolean }) {
   const { t } = useTranslation();
   const { inventory, common } = strings;
   const { data, error, isLoading, isFetching, refetch } = useSurfaces();
+  const query = useQueryClient();
+  const closeTab = useMutation({
+    mutationFn: closeSurface,
+    onSuccess: () => { void query.invalidateQueries({ queryKey: surfacesKey }); },
+  });
   const roster = useComputers();
   const computers = roster.data?.computers ?? [];
   const stale = !!(roster.isError || roster.data?.unavailable);
@@ -386,6 +429,7 @@ export function Devices({ live = false }: { live?: boolean }) {
             </div>
           )}
           <Failure heading={t(inventory.loadError)} error={error} retry={() => void refetch()} />
+          <Failure error={closeTab.error} />
           {error && data && <p className="item muted">{t(inventory.lastKnown)}</p>}
           {stale && (computers.length > 0 || filter === "desktop") && (
             <div className="row item">
@@ -419,6 +463,8 @@ export function Devices({ live = false }: { live?: boolean }) {
                   variant={variants.get(surface.id)}
                   compact={showList}
                   details={() => setSelection(surface.id)}
+                  onClose={surface.dedicated_tab ? () => closeTab.mutate(surface.id) : undefined}
+                  closing={closeTab.isPending && closeTab.variables === surface.id}
                 />
               ))}
             </div>

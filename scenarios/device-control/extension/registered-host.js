@@ -85,6 +85,249 @@ async function changeHost(message) {
 // Group metadata never grants access to its members.
 const agentGroupStyle = { title: 'Vrooli', color: 'cyan' };
 
+// Dedicated agent tabs are bookkept across worker restarts so they can be
+// reused and eventually retired. Only tabs this extension created are tracked;
+// group membership alone never makes a tab eligible. A focused, pinned or
+// handed-off tab is removed from this registry and belongs to the person.
+const agentTabStoreKey = 'agentTabs';
+const agentTabSweepAlarm = 'agent-tab-retention';
+const agentTabRetention = {
+  maxIdle: 4,
+  idleMs: 24 * 60 * 60 * 1000,
+  leasedGraceMs: 2 * 60 * 1000,
+  sweepMinutes: 60,
+};
+let agentTabBookkeeping = Promise.resolve();
+
+function withAgentTabs(operation) {
+  const run = agentTabBookkeeping.then(async () => {
+    const stored = await chrome.storage.local.get(agentTabStoreKey);
+    const raw = stored?.[agentTabStoreKey];
+    const tabs = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const changed = await operation(tabs);
+    if (changed !== false) await chrome.storage.local.set({ [agentTabStoreKey]: tabs });
+    return tabs;
+  });
+  agentTabBookkeeping = run.catch(() => {});
+  return run;
+}
+
+function agentTabEntry(tabId) {
+  return Number.isInteger(tabId) ? String(tabId) : null;
+}
+
+function scheduleAgentTabSweep() {
+  try {
+    const when = Date.now() + agentTabRetention.sweepMinutes * 60 * 1000;
+    void chrome.alarms.create(agentTabSweepAlarm, { when, periodInMinutes: agentTabRetention.sweepMinutes });
+  } catch { /* Chrome may not allow alarms during teardown. */ }
+}
+
+async function trackAgentTab(tabId, groupId, source, expiresAt) {
+  const key = agentTabEntry(tabId);
+  if (!key || !Number.isInteger(groupId) || groupId < 0) return;
+  const now = Date.now();
+  await withAgentTabs(tabs => {
+    tabs[key] = {
+      tabId, groupId,
+      source: typeof source === 'string' && localOrigin(source) ? source : undefined,
+      state: 'pending', createdAt: now, lastUsedAt: now,
+      expiresAt: Number.isFinite(expiresAt) && expiresAt > now ? expiresAt : now + 5 * 60 * 1000,
+    };
+  });
+  scheduleAgentTabSweep();
+}
+
+async function markAgentTabLeased(tabId, groupId, source) {
+  const key = agentTabEntry(tabId);
+  if (!key) return;
+  const now = Date.now();
+  await withAgentTabs(tabs => {
+    const previous = tabs[key] || {};
+    tabs[key] = {
+      ...previous, tabId,
+      groupId: Number.isInteger(groupId) && groupId >= 0 ? groupId : previous.groupId,
+      source: typeof source === 'string' && localOrigin(source) ? source : previous.source,
+      state: 'leased', lastUsedAt: now,
+      expiresAt: undefined,
+    };
+  });
+  scheduleAgentTabSweep();
+}
+
+async function touchAgentTabLease(tabId) {
+  const key = agentTabEntry(tabId);
+  if (!key) return;
+  await withAgentTabs(tabs => {
+    if (!tabs[key] || tabs[key].state !== 'leased') return false;
+    tabs[key].lastUsedAt = Date.now();
+  });
+}
+
+async function forgetAgentTab(tabId) {
+  const key = agentTabEntry(tabId);
+  if (!key) return;
+  await withAgentTabs(tabs => {
+    if (!(key in tabs)) return false;
+    delete tabs[key];
+  });
+}
+
+async function markAgentTabIdle(tabId) {
+  const key = agentTabEntry(tabId);
+  if (!key) return;
+  const now = Date.now();
+  await withAgentTabs(tabs => {
+    const current = tabs[key];
+    if (!current || current.state !== 'leased' && current.state !== 'pending') return false;
+    tabs[key] = { ...current, state: 'idle', idleSince: now, lastUsedAt: now, expiresAt: undefined };
+  });
+  scheduleAgentTabSweep();
+}
+
+// Remove a tab from extension bookkeeping when ownership moved to the person.
+// The tab is deliberately left open and is never closed or reused by the agent.
+async function releaseAgentTabToOwner(tabId) {
+  await forgetAgentTab(tabId);
+}
+
+function agentTabSafeToManage(tab, entry) {
+  return Boolean(tab && entry && tab.id === entry.tabId && !tab.active && !tab.pinned && !tab.incognito &&
+    Number.isInteger(entry.groupId) && entry.groupId >= 0 && tab.groupId === entry.groupId &&
+    active?.tabId !== tab.id);
+}
+
+// Sweep pending requests that expired, idle tabs beyond the small retention
+// window, and leases orphaned by a service-worker restart. Never touch a tab
+// the person focused, pinned or took over.
+async function sweepAgentTabs() {
+  const now = Date.now();
+  const toRemove = [];
+  await withAgentTabs(async tabs => {
+    let changed = false;
+    const idle = [];
+    for (const [key, entry] of Object.entries(tabs)) {
+      const tabId = Number.isInteger(entry?.tabId) ? entry.tabId : Number(key);
+      const tab = Number.isInteger(tabId) ? await chrome.tabs.get(tabId).catch(() => null) : null;
+      if (!tab || tab.id !== tabId) {
+        delete tabs[key];
+        changed = true;
+        continue;
+      }
+      if (entry.state === 'leased') {
+        const live = active?.agentTab && (active.tabId === tabId || active.rootTabId === tabId);
+        if (live) continue;
+        if (now - (entry.lastUsedAt || 0) < agentTabRetention.leasedGraceMs) continue;
+        entry.state = 'idle';
+        entry.idleSince = entry.lastUsedAt || now;
+        delete entry.expiresAt;
+        changed = true;
+      }
+      if (!agentTabSafeToManage(tab, entry)) {
+        // Ownership moved to the person or the tab left the managed group.
+        delete tabs[key];
+        changed = true;
+        continue;
+      }
+      if (entry.protected) {
+        delete tabs[key];
+        changed = true;
+        continue;
+      }
+      if (entry.state === 'pending') {
+        if (Number.isFinite(entry.expiresAt) && entry.expiresAt <= now) {
+          toRemove.push({ tab, key, entry });
+          delete tabs[key];
+          changed = true;
+        }
+        continue;
+      }
+      if (entry.state === 'idle') {
+        const since = Number.isFinite(entry.idleSince) ? entry.idleSince : (entry.lastUsedAt || entry.createdAt || 0);
+        if (!Number.isFinite(entry.idleSince)) { entry.idleSince = since; changed = true; }
+        if (since + agentTabRetention.idleMs <= now) {
+          toRemove.push({ tab, key, entry });
+          delete tabs[key];
+          changed = true;
+          continue;
+        }
+        idle.push({ key, entry, tab, since });
+      }
+    }
+    idle.sort((a, b) => b.since - a.since);
+    for (const candidate of idle.slice(agentTabRetention.maxIdle)) {
+      toRemove.push(candidate);
+      delete tabs[candidate.key];
+      changed = true;
+    }
+    return changed;
+  });
+  for (const candidate of toRemove) {
+    await chrome.tabs.remove(candidate.tab.id).catch(() => {});
+  }
+}
+
+// Claim one untouched background tab this extension created earlier. It is
+// navigated to the fresh handoff page before a new lease can pair, so no page
+// content or references from the previous run cross into the new run.
+async function claimReusableAgentTab(source, expiresAt) {
+  let claimed;
+  const now = Date.now();
+  await withAgentTabs(async tabs => {
+    const candidates = [];
+    for (const [key, entry] of Object.entries(tabs)) {
+      if (!entry || entry.state !== 'idle' || entry.protected) continue;
+      if (!Number.isInteger(entry.tabId)) continue;
+      candidates.push({ key, entry });
+    }
+    candidates.sort((a, b) => {
+      const aSource = a.entry.source === source ? 1 : 0;
+      const bSource = b.entry.source === source ? 1 : 0;
+      if (aSource !== bSource) return bSource - aSource;
+      return (b.entry.lastUsedAt || b.entry.createdAt || 0) - (a.entry.lastUsedAt || a.entry.createdAt || 0);
+    });
+    for (const { key, entry } of candidates) {
+      const tab = await chrome.tabs.get(entry.tabId).catch(() => null);
+      if (!agentTabSafeToManage(tab, entry)) {
+        delete tabs[key];
+        continue;
+      }
+      entry.state = 'pending';
+      entry.lastUsedAt = now;
+      entry.expiresAt = Number.isFinite(expiresAt) && expiresAt > now ? expiresAt : now + 5 * 60 * 1000;
+      claimed = { tabId: entry.tabId, groupId: entry.groupId };
+      return true;
+    }
+    return false;
+  });
+  if (claimed) scheduleAgentTabSweep();
+  return claimed || null;
+}
+
+async function waitForAgentTab(tabId, groupId, url) {
+  for (let i = 0; i < 250; i++) {
+    const tab = await tabDeadline(chrome.tabs.get(tabId));
+    if (tab.groupId !== groupId || tab.active || tab.incognito) throw new Error();
+    if (tab.url === url && !tab.pendingUrl) return tab;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error();
+}
+
+async function openAgentTabForPairing(url, source, expiresAt) {
+  const reused = await claimReusableAgentTab(source, expiresAt).catch(() => null);
+  if (reused) {
+    try {
+      await tabDeadline(chrome.tabs.update(reused.tabId, { url }));
+      await waitForAgentTab(reused.tabId, reused.groupId, url);
+      return { created: { id: reused.tabId }, groupId: reused.groupId, reused: true };
+    } catch {
+      await markAgentTabIdle(reused.tabId).catch(() => {});
+    }
+  }
+  return createAgentTab(url, source, expiresAt);
+}
+
 const pendingTabKey = 'pendingTabs';
 const pendingShareKey = 'pendingShare';
 
@@ -166,7 +409,7 @@ async function reportTabs(host, requestId) {
         ? tab.favIconUrl.slice(0, 4096) : '';
       list.push({ id: tab.id, title: String(tab.title || '').slice(0, 200), url: tab.url.slice(0, 2048), active: tab.active === true,
         ...(icon ? { fav_icon: icon } : {}) });
-      if (list.length >= 100) break;
+      if (list.length >= 500) break;
     }
     await hostPost(host, 'tabs', AbortSignal.timeout(4000), { request_id: requestId, tabs: list }).catch(() => null);
   } catch {
@@ -176,6 +419,16 @@ async function reportTabs(host, requestId) {
 
 // Share the exact tab the owner selected remotely. Mirrors pendingShareTab but
 // takes the tab id from the authenticated host request rather than a popup.
+// The owner explicitly chose a listed tab to close in Web Console. Close only
+// the exact non-incognito HTTP(S) tab currently on the safe list.
+async function closeRequestedTab(request) {
+  if (!Number.isInteger(request.tab_id) || request.tab_id <= 0) return;
+  const tab = await chrome.tabs.get(request.tab_id).catch(() => null);
+  if (!tab || tab.id !== request.tab_id || tab.incognito || !tab.url ||
+      !/^https?:\/\//i.test(tab.url) || credentialAddress(tab.url)) return;
+  await chrome.tabs.remove(tab.id).catch(() => {});
+}
+
 async function deliverRemoteShare(request, host) {
   if (!Number.isInteger(request.tab_id)) return;
   if (active || pairing || await recordingInProgress()) return;
@@ -234,7 +487,7 @@ async function deliverPending(request, host) {
     ? 'https://console.cloud.google.com/auth/overview'
     : host.source + '/chrome-tab.html#agent';
   try {
-    const { created, groupId } = await createAgentTab(url);
+    const { created, groupId } = await openAgentTabForPairing(url, host.source, Date.parse(request.expires_at));
     const expiry = Date.parse(request.expires_at);
     await savePendingTab(host, request.request_id, created.id, groupId, request.destination, expiry);
     await sendPendingReady(host, request.request_id);
@@ -299,7 +552,7 @@ async function pendingShareTab(message) {
   return { ok: true };
 }
 
-async function createAgentTab(url) {
+async function createAgentTab(url, source, expiresAt) {
   const groups = await tabDeadline(chrome.tabGroups.query(agentGroupStyle));
   // Legacy installations may have duplicates. Pick consistently without
   // moving, closing or inspecting any of their existing tabs.
@@ -314,17 +567,18 @@ async function createAgentTab(url) {
   }));
   if (!Number.isInteger(groupId) || groupId < 0 || (group && groupId !== group.id)) throw new Error();
   if (!group) await tabDeadline(chrome.tabGroups.update(groupId, agentGroupStyle));
+  await trackAgentTab(created.id, groupId, source, expiresAt).catch(() => {});
   return { created, groupId };
 }
 
 async function deliverRequest(request, host) {
   if (await recordingInProgress()) return;
   if (typeof request?.request_id !== 'string' || !/^[!-~]{1,128}$/.test(request.request_id) ||
-      !['google-cloud', 'new-tab', 'existing', 'agent-tab', 'reload-extension', 'share-tab'].includes(request.destination)) return;
+      !['google-cloud', 'new-tab', 'existing', 'agent-tab', 'reload-extension', 'share-tab', 'close-tab'].includes(request.destination)) return;
   // Starting a share or a controlled tab replaces the owner's own current
   // selection: the newest owner request wins. Only an agent-owned tab is
-  // protected from displacement. Listing tabs and reloading never displace.
-  if (active && !active.agentTab && request.destination !== 'existing' && request.destination !== 'reload-extension') await revoke();
+  // protected from displacement. Listing, closing and reloading never displace.
+  if (active && !active.agentTab && request.destination !== 'existing' && request.destination !== 'reload-extension' && request.destination !== 'close-tab') await revoke();
   if (request.destination === 'existing') {
     // Enumerate open tabs so the owner can select one in Web Console instead of
     // the extension popup. The host poll keeps running for their choice.
@@ -356,6 +610,10 @@ async function deliverRequest(request, host) {
     await deliverRemoteShare(request, host);
     return;
   }
+  if (request.destination === 'close-tab') {
+    await closeRequestedTab(request);
+    return;
+  }
   if (await pendingRequest()) return;
   const dedicated = host.agentTabs === true && await chrome.permissions.contains(agentPermissions);
   if (request.pending) {
@@ -379,7 +637,7 @@ async function deliverRequest(request, host) {
   // Never adopt a tab by title, group membership, active window or caller ID.
   let openedTabId;
   try {
-    const { created, groupId } = await createAgentTab(url);
+    const { created, groupId } = await openAgentTabForPairing(url, host.source, Date.parse(request.expires_at));
     openedTabId = created.id;
     const pending = await pendingRequest();
     if (!pending?.fromHost || pending.code !== request.pairing_code) throw new Error();
@@ -403,6 +661,7 @@ async function deliverRequest(request, host) {
   } catch {
     if (openedTabId && active?.tabId !== openedTabId) {
       await chrome.tabs.remove(openedTabId).catch(() => {});
+      await forgetAgentTab(openedTabId).catch(() => {});
     }
     if (active?.agentTab) await revoke();
     await clearPending();
@@ -427,8 +686,16 @@ chrome.permissions.onRemoved?.addListener(async () => {
 });
 
 // Chrome may suspend the worker between polls. The alarm recovers a lost timer.
-async function pollHost(restore = false) {
-  if (pollController) return;
+// A caller that wakes the worker while an existing long poll is running awaits
+// that same poll instead of returning before its response is delivered.
+let pollPromise;
+function pollHost(restore = false) {
+  if (pollController) return pollPromise || Promise.resolve();
+  pollPromise = pollHostRun(restore).finally(() => { pollPromise = undefined; });
+  return pollPromise;
+}
+
+async function pollHostRun(restore = false) {
   const controller = new AbortController();
   pollController = controller;
   clearTimeout(retryTimer);
@@ -490,6 +757,6 @@ async function pollHost(restore = false) {
   }
 }
 
-chrome.runtime.onStartup.addListener(() => pollHost(true));
-chrome.runtime.onInstalled.addListener(() => pollHost(true));
+chrome.runtime.onStartup.addListener(() => { void sweepAgentTabs().catch(() => {}); pollHost(true); });
+chrome.runtime.onInstalled.addListener(() => { void sweepAgentTabs().catch(() => {}); pollHost(true); });
 chrome.tabs.onRemoved?.addListener(tabId => { void removePendingTabByTabId(tabId); });

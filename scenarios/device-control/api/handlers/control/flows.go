@@ -10,6 +10,7 @@ import (
 	"github.com/gorilla/mux"
 	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/routecapture"
 )
 
 func (h *handler) liveFlowRuns(w http.ResponseWriter, r *http.Request) {
@@ -127,12 +128,13 @@ func (h *handler) exportFlow(w http.ResponseWriter, r *http.Request) {
 }
 
 type flowRequest struct {
-	Flow       internal.Flow `json:"flow"`
-	StrategyID string        `json:"strategy_id"`
-	DeviceID   string        `json:"device_id"`
-	Actor      string        `json:"actor"`
-	LeaseToken string        `json:"lease_token,omitempty"`
-	Confirmed  bool          `json:"confirmed,omitempty"`
+	Flow       internal.Flow         `json:"flow"`
+	StrategyID string                `json:"strategy_id"`
+	DeviceID   string                `json:"device_id"`
+	Actor      string                `json:"actor"`
+	LeaseToken string                `json:"lease_token,omitempty"`
+	Confirmed  bool                  `json:"confirmed,omitempty"`
+	Route      *routecapture.Request `json:"route,omitempty"`
 }
 
 func (h *handler) validateFlow(w http.ResponseWriter, r *http.Request) {
@@ -150,8 +152,16 @@ func (h *handler) runFlow(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	result, err := h.service.RunWithLeaseConfirmed(r.Context(), in.Flow, in.DeviceID, in.Actor, in.LeaseToken, in.Confirmed)
+	result, err := h.service.RunWithRouteCapture(r.Context(), in.Flow, in.DeviceID, in.Actor, in.LeaseToken, in.Confirmed, in.Route)
 	if err != nil {
+		if errors.Is(err, routecapture.ErrDecisionNotFound) {
+			writeError(w, http.StatusNotFound, "route_decision_not_found", err.Error())
+			return
+		}
+		if errors.Is(err, routecapture.ErrDecisionNotRouted) || errors.Is(err, routecapture.ErrInvalidRequest) || errors.Is(err, routecapture.ErrCaptureUnavailable) {
+			writeError(w, http.StatusBadRequest, "invalid_route_capture", err.Error())
+			return
+		}
 		if strings.Contains(err.Error(), "requires explicit confirmation") {
 			writeError(w, http.StatusPreconditionRequired, "confirmation_required", err.Error())
 			return

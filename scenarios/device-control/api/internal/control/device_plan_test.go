@@ -103,6 +103,37 @@ func TestPlanGoalProbesSemanticsForLabelRoute(t *testing.T) {
 	require.Equal(t, "semantic-label", plan.Route.Source)
 }
 
+type multiTransportPlanFixture struct{ *fakes.Strategy }
+
+func (f *multiTransportPlanFixture) Enumerate(context.Context) ([]strategy.Device, error) {
+	return []strategy.Device{{
+		ID: "multi-plan", Name: "Multi Plan", StrategyID: f.ID(), Transport: "wireless",
+		Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC(), IdentityKey: "multi-plan-identity",
+		Transports: []strategy.DeviceTransport{
+			{StrategyID: f.ID(), Name: "usb", Health: strategy.StatusUnavailable},
+			{StrategyID: f.ID(), Name: "wireless", Health: strategy.StatusAvailable, Capabilities: map[string]strategy.Capability{
+				strategy.CapAppLifecycle: {Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable},
+			}},
+		},
+	}}, nil
+}
+
+// A retained inventory can list an unreachable USB row before the live
+// wireless route. The plan must resolve the same selected/available transport
+// the agent and flow owner use instead of reading the first row.
+func TestPlanGoalSelectsTheAvailableTransportNotAStaleFirstRow(t *testing.T) {
+	fixture := &multiTransportPlanFixture{Strategy: fakes.New("multi-plan-fixture", strategy.StatusAvailable, strategy.CapAppLifecycle)}
+	service := New(strategyregistry.New(fixture))
+	require.NotEmpty(t, service.Devices(context.Background()))
+	service.transportStrategies["multi-plan"] = fixture
+	plan, err := service.PlanGoal(context.Background(), "multi-plan", "open package:com.example.app", "", false)
+	require.NoError(t, err)
+	require.True(t, plan.Deterministic)
+	require.Equal(t, "wireless", plan.Transport)
+	require.NotNil(t, plan.Route)
+	require.Equal(t, "launch", plan.Route.StepKind)
+}
+
 func TestPlanGoalRequiresAGoal(t *testing.T) {
 	service := newPlanService(t)
 	_, err := service.PlanGoal(context.Background(), "plan-device", "   ", "", false)

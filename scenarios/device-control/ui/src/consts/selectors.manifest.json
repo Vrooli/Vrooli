@@ -233,6 +233,14 @@
       "testId": "page-schedules",
       "selector": "[data-testid=\"page-schedules\"]"
     },
+    "pages.benchmarks": {
+      "testId": "page-benchmarks",
+      "selector": "[data-testid=\"page-benchmarks\"]"
+    },
+    "pages.sessions": {
+      "testId": "page-sessions",
+      "selector": "[data-testid=\"page-sessions\"]"
+    },
     "pages.review": {
       "testId": "program-review",
       "selector": "[data-testid=\"program-review\"]"
@@ -345,6 +353,8 @@
             "library",
             "runs",
             "schedules",
+            "benchmarks",
+            "sessions",
             "settings"
           ]
         }
@@ -385,7 +395,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "4be78c477f7491ee1a11e635b555a1ec768eaf4584f5d3721c53e864c89b2b15",
-    "ui/src/consts/selectors.ts": "79da25c667d4c0aacb57688096c8927e10ef3f37ab9f3d9a424a755c7e1e8b8f",
+    "ui/src/consts/selectors.ts": "fda9e7284bfd9b139b587184c7320a680def4447e8331142cc8ad81d7a670032",
     "ui/src/i18n/locales.ts": "bfa2a3324c62655960a62da1eeae01d2f7592597755e02c73a845473759ad49f"
   }
 }

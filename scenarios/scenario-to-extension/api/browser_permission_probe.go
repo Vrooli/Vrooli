@@ -10,7 +10,7 @@ import (
 // browserPermissionProbePath identifies the artifact-owned page through which
 // a managed Device Control session can ask an extension to report its own current grants.
 // It uses chrome.permissions.getAll() and does not add a manifest permission.
-const browserPermissionProbePath = "__vrooli_bas/permission-report.html"
+const browserPermissionProbePath = "vrooli_bas/permission-report.html"
 
 const browserPermissionProbeHTML = `<!doctype html>
 <meta charset="utf-8">
@@ -54,7 +54,7 @@ const browserPermissionProbeJS = `(() => {
 // release artifact. The source is deterministic and contains no manifest
 // changes, network calls, permission requests, or extra host/API privileges.
 func ensureBrowserPermissionProbe(root string) error {
-	directory := filepath.Join(root, "__vrooli_bas")
+	directory := filepath.Join(root, "vrooli_bas")
 	if err := os.MkdirAll(directory, 0o755); err != nil {
 		return fmt.Errorf("create Device Control permission-report directory: %w", err)
 	}

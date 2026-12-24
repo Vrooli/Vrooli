@@ -91,3 +91,20 @@ const fieldPolicy = {
     /كلمة\s*(?:المرور|السر)|رمز\s*(?:التحقق|المصادقة|الأمان|المرور)|مفتاح\s*(?:API|واجهة)|الرقم\s*السري/,
   ].map(pattern => pattern.source).join('|'),
 };
+
+// The operator's standing "allow agents to open their own tabs" opt-in creates
+// a dedicated real-Chrome tab for this run. That grant covers ordinary sign-in
+// controls, including password and one-time-code fields, without returning
+// field values or weakening redaction for shared personal tabs.
+const agentFieldPolicy = {
+  ...fieldPolicy,
+  markers: '[data-vrooli-never]',
+  selectors: 'input[type="file" i]',
+  label: '(?!)',
+  allowNewTargets: true,
+  allowSensitiveFields: true,
+};
+
+function fieldPolicyFor(lease) {
+  return lease?.agentTab ? agentFieldPolicy : fieldPolicy;
+}

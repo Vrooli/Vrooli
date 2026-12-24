@@ -162,7 +162,9 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 				delay = 2 * time.Second
 			}
 			ticker.Reset(delay)
-			e.tabInputSource = ""
+			// Keep the last verified input revision through transient capture
+			// misses. Input still rechecks the current URL and scope; only a
+			// document/viewport change rotates the revision in bindViewport.
 		}
 		stop()
 		live := activeTabPreview(e)

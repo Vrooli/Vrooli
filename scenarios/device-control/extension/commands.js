@@ -119,7 +119,7 @@ async function act(command, lease = active) {
     lease.previewFrame = lease.controls = null;
     try {
       await chrome.tabs.update(lease.tabId, { url: command.action.url });
-      if (!credentialAddress(command.action.url)) present?.({ kind: 'navigate' });
+      if (lease.agentTab || !credentialAddress(command.action.url)) present?.({ kind: 'navigate' });
     } catch {
       if (leaseIsLive(lease)) send({ type: 'denied', request_id: command.request_id, reason: 'navigation_unavailable' });
       return;

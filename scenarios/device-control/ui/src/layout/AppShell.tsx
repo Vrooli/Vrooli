@@ -3,7 +3,9 @@ import {
   Bell,
   CalendarDays,
   FolderOpen,
+  Gauge,
   LayoutGrid,
+  MessageSquare,
   Radio,
   ScanLine,
   Settings,
@@ -31,6 +33,8 @@ const destinations = [
   ["library", FolderOpen],
   ["runs", Activity],
   ["schedules", CalendarDays],
+  ["benchmarks", Gauge],
+  ["sessions", MessageSquare],
 ] as const;
 
 export function AppShell() {

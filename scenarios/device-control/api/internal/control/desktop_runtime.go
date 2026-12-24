@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/vrooli/api-core/owneridentity"
@@ -23,10 +24,11 @@ func (s *Service) RunDesktopOwner(ctx context.Context, bootstrapPath string, sta
 			return err
 		}
 		// Publish helper configuration before resume, but never accept local
-		// IPC or mint a desktop grant while the replacement is fenced.
+		// IPC or mint a desktop grant while the replacement is fenced. Canceled
+		// while still fenced is a clean shutdown, not a cleanup failure.
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return nil
 		case <-startup:
 		}
 		owner.webSubject = config.OperatorSubject
@@ -49,6 +51,9 @@ func (s *Service) RunDesktopOwner(ctx context.Context, bootstrapPath string, sta
 	for ctx.Err() == nil {
 		err := run()
 		if ctx.Err() != nil {
+			if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return nil
+			}
 			return err
 		}
 		if err != nil && report != nil {

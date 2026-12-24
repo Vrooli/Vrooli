@@ -435,6 +435,41 @@
               "effort": null
             }
           ]
+        },
+        "code.research": {
+          "model": "fable",
+          "canonical_model": "anthropic/claude-fable-5-2",
+          "fallbacks": [
+            "claude-opus-5-5"
+          ],
+          "description": "Research and investigation that writes no code, on the Claude subscription with the OpenCode Go and OpenRouter DeepSeek fallbacks.",
+          "capabilities": [
+            "code",
+            "tools",
+            "reasoning"
+          ],
+          "models": [
+            {
+              "model": "fable",
+              "source": "claude-subscription",
+              "effort": "high"
+            },
+            {
+              "model": "opus",
+              "source": "claude-subscription",
+              "effort": "xhigh"
+            },
+            {
+              "model": "opencode-go/deepseek-v4.1-flash",
+              "source": "opencode-go",
+              "effort": null
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "source": "openrouter",
+              "effort": null
+            }
+          ]
         }
       },
       "excluded_models": [
@@ -1148,11 +1183,6 @@
           "provider": "opencode-go",
           "display_name": "MiMo V2.5"
         },
-        "opencode-go/longcat-2.0": {
-          "canonical_model": "opencode-go/longcat-2.0",
-          "provider": "opencode-go",
-          "display_name": "LongCat-2.0"
-        },
         "opencode-go/glm-5.3-flash": {
           "canonical_model": "opencode-go/glm-5.3-flash",
           "provider": "opencode-go",
@@ -1245,6 +1275,23 @@
         "code.default": {
           "models": [
             {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
+            {
               "model": "opencode-go/deepseek-v4.1-flash",
               "source": "opencode-go",
               "effort": null
@@ -1266,6 +1313,205 @@
                 "quality_sample_count": 0
               }
             },
+            {
+              "model": "subq/subq-savant-1.4",
+              "source": "subq",
+              "effort": null
+            },
+            {
+              "model": "gemma4:12b",
+              "source": "ollama",
+              "effort": null
+            }
+          ],
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for code.default work. Other choices require explicit selection.",
+          "capabilities": [
+            "code",
+            "tools"
+          ]
+        },
+        "code.fast": {
+          "models": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
+            {
+              "model": "opencode-go/mimo-v2.5",
+              "source": "opencode-go",
+              "effort": null
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "source": "openrouter",
+              "effort": null
+            },
+            {
+              "model": "gemma4:12b",
+              "source": "ollama",
+              "effort": null
+            }
+          ],
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for code.fast work. Other choices require explicit selection.",
+          "capabilities": [
+            "code",
+            "tools"
+          ]
+        },
+        "code.cheap": {
+          "models": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
+            {
+              "model": "opencode-go/mimo-v2.5",
+              "source": "opencode-go",
+              "effort": null
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "source": "openrouter",
+              "effort": null
+            },
+            {
+              "model": "gemma4:12b",
+              "source": "ollama",
+              "effort": null
+            }
+          ],
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for code.cheap work. Other choices require explicit selection.",
+          "capabilities": [
+            "code",
+            "tools"
+          ]
+        },
+        "code.inspection": {
+          "models": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
+            {
+              "model": "opencode-go/deepseek-v4.1-flash",
+              "source": "opencode-go",
+              "effort": null
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "source": "openrouter",
+              "effort": null
+            },
+            {
+              "model": "gemma4:12b",
+              "source": "ollama",
+              "effort": null
+            }
+          ],
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for code.inspection work. Other choices require explicit selection.",
+          "capabilities": [
+            "code",
+            "tools"
+          ]
+        },
+        "code.longrun": {
+          "models": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "source": "openrouter",
+              "effort": null
+            },
+            {
+              "model": "subq/subq-savant-1.4",
+              "source": "subq",
+              "effort": null
+            },
+            {
+              "model": "gemma4:12b",
+              "source": "ollama",
+              "effort": null
+            }
+          ],
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for code.longrun work. Other choices require explicit selection.",
+          "capabilities": [
+            "code",
+            "tools",
+            "reasoning"
+          ]
+        },
+        "code.longcontext": {
+          "models": [
             {
               "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
               "source": "openrouter",
@@ -1289,169 +1535,15 @@
               "effort": null
             },
             {
-              "model": "gemma4:12b",
-              "source": "ollama",
-              "effort": null
-            }
-          ],
-          "model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "fallbacks": [
-            "openrouter/deepseek/deepseek-v4-flash-0731",
-            "ollama/gemma4:12b"
-          ],
-          "description": "Balanced OpenCode implementation work with multi-source fallback chain.",
-          "capabilities": [
-            "code",
-            "tools"
-          ]
-        },
-        "code.fast": {
-          "models": [
-            {
-              "model": "opencode-go/mimo-v2.5",
-              "source": "opencode-go",
-              "effort": null
-            },
-            {
-              "model": "openrouter/deepseek/deepseek-v4.1-flash",
-              "source": "openrouter",
-              "effort": null
-            },
-            {
-              "model": "gemma4:12b",
-              "source": "ollama",
-              "effort": null
-            }
-          ],
-          "model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "fallbacks": [
-            "openrouter/deepseek/deepseek-v4-flash-0731",
-            "ollama/gemma4:12b"
-          ],
-          "description": "Low-latency OpenCode edits with multi-source fallback chain.",
-          "capabilities": [
-            "code",
-            "tools"
-          ]
-        },
-        "code.cheap": {
-          "models": [
-            {
-              "model": "opencode-go/mimo-v2.5",
-              "source": "opencode-go",
-              "effort": null
-            },
-            {
-              "model": "openrouter/deepseek/deepseek-v4.1-flash",
-              "source": "openrouter",
-              "effort": null
-            },
-            {
-              "model": "gemma4:12b",
-              "source": "ollama",
-              "effort": null
-            }
-          ],
-          "model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "fallbacks": [
-            "openrouter/deepseek/deepseek-v4-flash-0731",
-            "ollama/gemma4:12b"
-          ],
-          "description": "Cost-conscious OpenCode tasks with multi-source fallback chain.",
-          "capabilities": [
-            "code",
-            "tools"
-          ]
-        },
-        "code.inspection": {
-          "models": [
-            {
-              "model": "opencode-go/deepseek-v4.1-flash",
-              "source": "opencode-go",
-              "effort": null
-            },
-            {
-              "model": "openrouter/deepseek/deepseek-v4.1-flash",
-              "source": "openrouter",
-              "effort": null
-            },
-            {
-              "model": "gemma4:12b",
-              "source": "ollama",
-              "effort": null
-            }
-          ],
-          "model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "fallbacks": [
-            "openrouter/deepseek/deepseek-v4-flash-0731",
-            "ollama/gemma4:12b"
-          ],
-          "description": "Code inspection, reproduction, execution, and evidence gathering with multi-source fallback chain.",
-          "capabilities": [
-            "code",
-            "tools"
-          ]
-        },
-        "code.longrun": {
-          "models": [
-            {
-              "model": "opencode-go/longcat-2.0",
-              "source": "opencode-go",
-              "effort": null
-            },
-            {
-              "model": "openrouter/deepseek/deepseek-v4.1-flash",
-              "source": "openrouter",
-              "effort": null
-            },
-            {
-              "model": "subq/subq-savant-1.4",
-              "source": "subq",
-              "effort": null
-            },
-            {
-              "model": "gemma4:12b",
-              "source": "ollama",
-              "effort": null
-            }
-          ],
-          "model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash",
-          "fallbacks": [
-            "openrouter/deepseek/deepseek-v4-pro",
-            "openrouter/deepseek/deepseek-v4-flash-0731",
-            "ollama/gemma4:12b"
-          ],
-          "description": "Long-horizon autonomous coding work with multi-source fallback chain.",
-          "capabilities": [
-            "code",
-            "tools",
-            "reasoning"
-          ]
-        },
-        "code.longcontext": {
-          "models": [
-            {
-              "model": "subq/subq-savant-1.4",
-              "source": "subq",
-              "effort": null
-            },
-            {
               "model": "openrouter/deepseek/deepseek-v4.1-flash",
               "source": "openrouter",
               "effort": null
             }
           ],
-          "model": "subq/subq-savant-1.4",
-          "canonical_model": "subq/subq-savant-1.4",
-          "fallbacks": [
-            "subq/subq-savant-latest"
-          ],
-          "description": "Repository-wide and long-agent-history coding work on SubQ Savant's 4M-token context window.",
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for code.longcontext work. Other choices require explicit selection.",
           "capabilities": [
             "code",
             "tools",
@@ -1460,6 +1552,23 @@
         },
         "code.smart": {
           "models": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
             {
               "model": "opencode-go/grok-4.6",
               "source": "opencode-go",
@@ -1476,12 +1585,10 @@
               "effort": null
             }
           ],
-          "model": "openrouter/anthropic/claude-opus-5",
-          "canonical_model": "openrouter/anthropic/claude-opus-5",
-          "fallbacks": [
-            "openrouter/deepseek/deepseek-v4-pro"
-          ],
-          "description": "Highest-capability OpenCode reasoning with multi-source fallback chain.",
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for code.smart work. Other choices require explicit selection.",
           "capabilities": [
             "code",
             "tools",
@@ -1490,6 +1597,23 @@
         },
         "code.ux": {
           "models": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
             {
               "model": "opencode-go/grok-4.6",
               "source": "opencode-go",
@@ -1506,12 +1630,10 @@
               "effort": null
             }
           ],
-          "model": "openrouter/anthropic/claude-opus-5",
-          "canonical_model": "openrouter/anthropic/claude-opus-5",
-          "fallbacks": [
-            "openrouter/anthropic/claude-opus-4.8"
-          ],
-          "description": "User-facing interaction and frontend work where quality matters most.",
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for code.ux work. Other choices require explicit selection.",
           "capabilities": [
             "code",
             "tools",
@@ -1520,6 +1642,23 @@
         },
         "code.judgment": {
           "models": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
             {
               "model": "opencode-go/grok-4.6",
               "source": "opencode-go",
@@ -1536,12 +1675,10 @@
               "effort": null
             }
           ],
-          "model": "openrouter/anthropic/claude-opus-5",
-          "canonical_model": "openrouter/anthropic/claude-opus-5",
-          "fallbacks": [
-            "openrouter/deepseek/deepseek-v4-pro"
-          ],
-          "description": "High-level judgment and strategic reasoning work.",
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for code.judgment work. Other choices require explicit selection.",
           "capabilities": [
             "code",
             "tools",
@@ -1550,6 +1687,23 @@
         },
         "write.default": {
           "models": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
             {
               "model": "opencode-go/kimi-k2.7-code",
               "source": "opencode-go",
@@ -1566,15 +1720,43 @@
               "effort": null
             }
           ],
-          "model": "openrouter/moonshotai/kimi-k3",
-          "canonical_model": "openrouter/moonshotai/kimi-k3",
-          "fallbacks": [
-            "openrouter/anthropic/claude-opus-5"
-          ],
-          "description": "Natural-prose writing and editorial work.",
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Default to DeepSeek V4.1 Flash 1214 via OpenRouter for write.default work. Other choices require explicit selection.",
           "capabilities": [
             "writing",
             "tools"
+          ]
+        },
+        "code.research": {
+          "models": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            }
+          ],
+          "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "fallbacks": [],
+          "description": "Research uses the exact DeepSeek V4.1 Flash 1214 snapshot through OpenRouter. Stop if unavailable.",
+          "capabilities": [
+            "code",
+            "tools",
+            "reasoning"
           ]
         }
       }
@@ -6592,9 +6774,8 @@
             }
           },
           "write.default": {
-            "model": "mistral-nemo:12b-instruct-q4km",
+            "model": "gemma4:12b",
             "fallbacks": [
-              "gemma4:12b",
               "qwen3.5:9b",
               "qwen3.5:4b"
             ],
@@ -6615,7 +6796,7 @@
             "provenance": {
               "source_kind": "measured_profile",
               "confidence": "measured",
-              "source": "Long-form writer bake-off 2026-12-18 (resources/model-forge/tools/bakeoff_writers.py) on the same section prompt and fitted prosedetect calibration: gemma4:12b mean ai_likelihood 0.93 with 1.08 slop lexemes/100w; cadence:9b-nc 0.45 but 67 repeated shingles and a CC BY-NC licence, so not usable as a commercial default; amkemma-write:3.3-q4 0.98. gemma4:12b stays the commercial local default but is measured slop-heavy, which is why the publishable lane (prose-studio/blog-publish, locality quality_first) routes to a hosted writer; a better commercially-licensed local long-form writer remains the open gap.",
+              "source": "Long-form writer bake-off 2026-12-18 (resources/model-forge/tools/bakeoff_writers.py), same section prompt + fitted prosedetect calibration: gemma4:12b mean ai_likelihood 0.93 / 1.08 slop per 100w; cadence:9b-nc 0.45 but CC BY-NC and 67 repeated shingles; amkemma-write 0.98; mistral-nemo:12b-instruct-q4km 0.90 / 0.63 and ~5x faster. gemma4:12b stays the role model because it is the only installed local writer this resource's gateway serves correctly: the gateway uses /api/generate (raw prompt), and mistral-nemo's chat-only template makes it emit a single token there, while `resource-ollama gateway chat` serves it correctly (262 words). Every installed commercial local writer is slop-heavy; the publishable lane is the hosted one.",
               "observed_at": "2026-12-18",
               "sample_count": 2
             }
@@ -6642,6 +6823,31 @@
               "confidence": "medium",
               "source": "multimodal-inference-in-ai-gateway-one-provider-boundary Phase 4 host-fit ladder",
               "observed_at": "2026-08-10",
+              "sample_count": 1
+            }
+          },
+          "vision.locate": {
+            "model": "qwen3.5:4b",
+            "fallbacks": [],
+            "required_capabilities": [
+              "generate",
+              "chat",
+              "vision"
+            ],
+            "description": "Local visual-grounding target for locate.visual: uses the installed qwen3.5:4b vision model with the gateway generate path's thinking suppression and normalized_1000 coordinates validated at the gateway boundary.",
+            "preference": 68,
+            "sampling_defaults": {
+              "temperature": 0.0
+            },
+            "sampling_support": {
+              "temperature": "honored"
+            },
+            "max_tokens": 1024,
+            "provenance": {
+              "source_kind": "measured_profile",
+              "confidence": "measured",
+              "source": "Device Control live visual-grounding probe 2026-12-23: qwen3.5:4b returned valid normalized_1000 bounds JSON for a Moto G7 frame in 16.2 s while qwen3-vl:4b emitted thinking-only text under Ollama 0.30.10",
+              "observed_at": "2026-12-23",
               "sample_count": 1
             }
           },
@@ -7220,6 +7426,7 @@
                 "text"
               ]
             },
+            "coordinate_convention": "normalized_1000",
             "context_window_tokens": 32768,
             "disk_size_gb_estimate": 3.0,
             "ram_gb_estimate": 6.0,
@@ -13897,8 +14104,8 @@
         "candidates": [
           {
             "provider": "ollama",
-            "reason": "Local-first grounding keeps captured frames on the device and uses the measured vision model ladder.",
-            "resource_role": "vision.default"
+            "reason": "Local grounding uses the installed reasoning-controllable qwen3.5:4b vision model with gateway-normalized coordinates so captured frames stay on the device.",
+            "resource_role": "vision.locate"
           },
           {
             "provider": "openrouter",

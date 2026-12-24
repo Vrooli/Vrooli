@@ -66,6 +66,11 @@ func TestNativeIngressProtectsRESTAndConnectAndOnlyDelegatesAgentStart(t *testin
 	}
 	check("GET", "/api/v1/devices", "read", "", 200)
 	check("POST", devices.DeviceServiceListDevicesProcedure, "read", "", 200)
+	// Read-scope admission passes the gate and reaches request validation.
+	check("POST", devices.DeviceServicePlanDeviceProcedure, "read", "", 400)
+	check("POST", devices.DeviceServiceSurfaceDeviceProcedure, "read", "", 404)
+	// A device goal that can actuate stays a write.
+	check("POST", devices.DeviceServiceRunDeviceProcedure, "read", "", 403)
 	check("POST", sessions.SessionServiceAcquireSessionProcedure, "read", "", 403)
 	check("POST", "/api/v1/agents/start", "read", "", 403)
 	check("POST", "/api/v1/agents/start", "", cliutil.HeaderAgentOperationToken, 403)

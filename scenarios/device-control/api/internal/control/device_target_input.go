@@ -12,10 +12,15 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
-const maxDeviceTargetSwipeMS = 1000
+const (
+	maxDeviceTargetSwipeMS   = 1000
+	maxDeviceTargetTextBytes = 4096
+)
 
 type DeviceTargetInput struct {
 	Kind       string
+	Key        string
+	Text       string
 	X, Y       *int
 	EndX, EndY *int
 	Width      int
@@ -23,15 +28,25 @@ type DeviceTargetInput struct {
 	DurationMS int
 }
 
+func (action DeviceTargetInput) noPointerFields() bool {
+	return action.X == nil && action.Y == nil && action.EndX == nil && action.EndY == nil &&
+		action.Width == 0 && action.Height == 0 && action.DurationMS == 0
+}
+
 func (action DeviceTargetInput) valid() bool {
+	if action.Kind == "key" {
+		return strategy.ValidAndroidKey(action.Key) && action.Text == "" && action.noPointerFields()
+	}
+	if action.Kind == "text" {
+		return action.Key == "" && action.Text != "" && len(action.Text) <= maxDeviceTargetTextBytes && action.noPointerFields()
+	}
 	if action.keyCode() != "" || action.isVolume() {
-		return action.X == nil && action.Y == nil && action.EndX == nil && action.EndY == nil &&
-			action.Width == 0 && action.Height == 0 && action.DurationMS == 0
+		return action.Key == "" && action.Text == "" && action.noPointerFields()
 	}
 	switch action.Kind {
 	case "tap", "swipe":
-		if action.Width <= 0 || action.Height <= 0 || action.Width > deviceTargetPixelLimit/action.Height ||
-			!action.contains(action.X, action.Y) {
+		if action.Key != "" || action.Text != "" || action.Width <= 0 || action.Height <= 0 ||
+			action.Width > deviceTargetPixelLimit/action.Height || !action.contains(action.X, action.Y) {
 			return false
 		}
 		if action.Kind == "tap" {
@@ -136,7 +151,7 @@ func (action DeviceTargetInput) contains(x, y *int) bool {
 }
 
 func (action DeviceTargetInput) checkScreen(ctx context.Context, adapter strategy.Strategy, tv bool) error {
-	if action.keyCode() != "" {
+	if action.keyCode() != "" || action.Kind == "text" {
 		return requireDeviceTargetScreen(ctx, adapter, tv)
 	}
 	if display, err := readNativeDeviceTargetDisplay(ctx, adapter, tv); !errors.Is(err, errDeviceTargetDisplayReaderUnsupported) {
@@ -189,6 +204,8 @@ func (action DeviceTargetInput) actuation(causationID string) strategy.Actuation
 	event := strategy.Actuation{CausationID: causationID}
 	if key := action.keyCode(); key != "" {
 		event.Key = &strategy.KeyEvent{Kind: "press", Key: key}
+	} else if action.Kind == "text" {
+		event.Text = action.Text
 	} else {
 		event.Pointer = &strategy.PointerEvent{Kind: action.Kind, X: float64(*action.X), Y: float64(*action.Y)}
 		if action.Kind == "swipe" {
@@ -215,6 +232,8 @@ func (action DeviceTargetInput) keyCode() string {
 		return "KEYCODE_DPAD_RIGHT"
 	case "select":
 		return "KEYCODE_DPAD_CENTER"
+	case "key":
+		return action.Key
 	default:
 		return ""
 	}

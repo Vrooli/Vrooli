@@ -79,7 +79,7 @@ func TestCatalogDeclaresLocateVisualRole(t *testing.T) {
 	role, ok := catalog.Roles["locate.visual"]
 	require.True(t, ok)
 	require.Len(t, role.Candidates, 4)
-	require.Equal(t, "vision.default", role.Candidates[0].ResourceRole)
+	require.Equal(t, "vision.locate", role.Candidates[0].ResourceRole)
 	require.Equal(t, "vision.default", role.Candidates[1].ResourceRole)
 	require.Equal(t, "vision.default", role.Candidates[2].ResourceRole)
 }

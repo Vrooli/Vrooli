@@ -84,7 +84,8 @@ func TestOperationCatalogMatchesDeclaredSteps(t *testing.T) {
 	}
 	require.Equal(t, "input", byKind["tap"].Capability)
 	require.NotEmpty(t, byKind["tap"].Requirement)
-	require.Equal(t, "—", byKind["tap"].Agent)
+	require.Equal(t, "Flow", byKind["tap"].Agent)
+	require.Equal(t, "Flow", byKind["text"].Agent)
 	require.Equal(t, "Direct", byKind["key"].Agent)
 	require.Equal(t, "Bounded `settle_ms`", byKind["wait"].Requirement)
 	require.Equal(t, "app-lifecycle", byKind["install"].Capability)

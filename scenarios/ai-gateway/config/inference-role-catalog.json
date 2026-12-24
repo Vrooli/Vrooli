@@ -675,8 +675,8 @@
       "candidates": [
         {
           "provider": "ollama",
-          "reason": "Local-first grounding keeps captured frames on the device and uses the measured vision model ladder.",
-          "resource_role": "vision.default"
+          "reason": "Local grounding uses the installed reasoning-controllable qwen3.5:4b vision model with gateway-normalized coordinates so captured frames stay on the device.",
+          "resource_role": "vision.locate"
         },
         {
           "provider": "openrouter",

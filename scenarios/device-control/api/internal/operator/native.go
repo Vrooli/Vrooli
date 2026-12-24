@@ -56,6 +56,7 @@ func readRequest(r *http.Request) bool {
 	switch r.URL.Path {
 	case auth.AuthenticationServiceListProfilesProcedure, auth.AuthenticationServiceGetProfileProcedure,
 		devices.DeviceServiceListDevicesProcedure, devices.DeviceServiceInspectDeviceProcedure, devices.DeviceServiceInspectSystemInventoryProcedure,
+		devices.DeviceServicePlanDeviceProcedure, devices.DeviceServiceSurfaceDeviceProcedure,
 		sessions.SessionServiceListSessionsProcedure, evidence.EvidenceServiceListAuditProcedure,
 		flows.FlowServiceListSavedFlowsProcedure, flows.FlowServiceGetSavedFlowProcedure:
 		return true

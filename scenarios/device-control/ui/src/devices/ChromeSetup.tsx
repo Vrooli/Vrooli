@@ -290,7 +290,7 @@ export function ChromeSetup({ open }: { open: (id: string) => void }) {
   );
 }
 
-export function StopChrome({ id }: { id: string }) {
+export function StopChrome({ id, label }: { id: string; label?: string }) {
   const { t } = useTranslation();
   const query = useQueryClient();
   const navigate = useNavigate();
@@ -305,7 +305,7 @@ export function StopChrome({ id }: { id: string }) {
     <>
       <button disabled={close.isPending} onClick={() => close.mutate()}>
         <Link2Off size={16} />
-        {t(labels.stop)}
+        {label ?? t(labels.stop)}
       </button>
       <Failure error={close.error} />
     </>

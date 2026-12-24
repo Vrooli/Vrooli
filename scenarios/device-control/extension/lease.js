@@ -6,7 +6,7 @@ function withinShare(lease, url) {
 }
 
 function allowedDestination(lease, url) {
-  return withinShare(lease, url) && !credentialAddress(url);
+  return withinShare(lease, url) && (lease.agentTab || !credentialAddress(url));
 }
 
 async function sharedTab(lease) {
@@ -19,7 +19,9 @@ async function sharedTab(lease) {
         ? await chrome.tabs.get(lease.tabId)
         : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
       if (tab?.id !== lease.tabId || !leaseIsLive(lease)) return null;
-      if (lease.agentTab && tab.groupId !== lease.groupId) return null;
+      if (lease.agentTab && tab.incognito) return null;
+      if (lease.agentTab && tab.id === lease.rootTabId && tab.groupId !== lease.groupId) return null;
+      if (lease.agentTab && tab.id !== lease.rootTabId && !lease.childTabIds?.has(tab.id)) return null;
       if (!tab.pendingUrl) return withinShare(lease, tab.url) ? tab : null;
       if (!withinShare(lease, tab.pendingUrl)) return null;
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -38,7 +40,7 @@ async function commandTab(lease, requestId) {
     await revokeLease(lease);
     return;
   }
-  if (!credentialAddress(tab.url)) return tab;
+  if (lease.agentTab || !credentialAddress(tab.url)) return tab;
   lease.previewFrame = lease.controls = null;
   send({ type: 'denied', request_id: requestId, reason: 'private_content' });
 }
@@ -72,7 +74,7 @@ async function pairSelectedTab(message, onLeaseCreated = () => {}, groupId) {
   }
   const preferences = await chrome.storage.local.get(['showPointer', 'closeAgentTabs']);
   const lease = {
-    tabId, agentTab, groupId, background: background === true, origin,
+    tabId, rootTabId: tabId, childTabIds: new Set(), agentTab, groupId, background: background === true, origin,
     startedAt: Date.now(), returnAddress: address, expectedDocument: message.expectedDocument,
     currentURL: tabURL,
     siteStamp: address && await siteStamp(address, new URL(tabURL).origin),
@@ -86,6 +88,7 @@ async function pairSelectedTab(message, onLeaseCreated = () => {}, groupId) {
   };
   active = lease;
   onLeaseCreated(lease);
+  if (agentTab) await markAgentTabLeased(tabId, groupId, origin).catch(() => {});
   function expire() {
     if (active !== lease) return;
     if (Date.now() >= lease.expiresAt) return revoke('expired');
@@ -105,7 +108,10 @@ async function pairSelectedTab(message, onLeaseCreated = () => {}, groupId) {
   lease.heartbeat = setInterval(() => {
     if (!leaseIsLive(lease)) return;
     send({ type: 'heartbeat', session_id: lease.sessionId });
-    if (lease.agentTab) void confirmAgentTab(lease);
+    if (lease.agentTab) {
+      void touchAgentTabLease(lease.tabId).catch(() => {});
+      void confirmAgentTab(lease);
+    }
   }, HEARTBEAT_MS);
   return { ok: true, sessionId: lease.sessionId };
 }
@@ -125,6 +131,7 @@ async function takeOverTab() {
   if (!leaseIsLive(lease) || !lease.agentTab) return { ok: false };
   const tab = await sharedTab(lease);
   if (!tab || !leaseIsLive(lease)) return { ok: false };
+  await releaseAgentTabToOwner(lease.tabId).catch(() => {});
   await revoke();
   const current = await chrome.tabs.get(lease.tabId);
   if (current.groupId !== lease.groupId || current.incognito) return { ok: false };
@@ -133,14 +140,28 @@ async function takeOverTab() {
   return { ok: true };
 }
 
-// Closing is opt-in and applies only to the exact new background tab. Once
-// a person focuses, pins or takes over a tab, responsibility stays with them.
-async function retireAgentTab(lease) {
-  if (!lease.agentTab || !lease.closeAfterRun || lease.role === 'observe') return;
-  const tab = await chrome.tabs.get(lease.tabId);
-  if (tab.id !== lease.tabId || tab.active || tab.pinned || tab.incognito || tab.groupId !== lease.groupId ||
-      active?.tabId === tab.id || !lease.closeAfterRun) return;
-  await chrome.tabs.remove(tab.id);
+// Closing remains opt-in and applies only to the exact untouched background
+// tab. Otherwise a safe finished tab becomes an idle managed tab that the next
+// run can reuse and bounded retention can eventually close. Once a person
+// focuses, pins, takes over or receives a handoff, responsibility stays with
+// them and the tab leaves extension bookkeeping.
+async function settleAgentTabLease(lease, reason) {
+  if (!lease.agentTab) return;
+  const tab = await chrome.tabs.get(lease.tabId).catch(() => null);
+  if (!tab || tab.id !== lease.tabId) return forgetAgentTab(lease.tabId);
+  // Device Control's owner explicitly deleted this dedicated agent tab.
+  if (reason === 'close_tab') {
+    if (!tab.incognito) await chrome.tabs.remove(tab.id).catch(() => {});
+    return forgetAgentTab(tab.id);
+  }
+  const safe = !tab.active && !tab.pinned && !tab.incognito && tab.groupId === lease.groupId &&
+    active?.tabId !== tab.id && lease.role !== 'observe';
+  if (!safe) return releaseAgentTabToOwner(lease.tabId);
+  if (reason === 'finished' && lease.closeAfterRun) {
+    await chrome.tabs.remove(tab.id).catch(() => {});
+    return forgetAgentTab(tab.id);
+  }
+  return markAgentTabIdle(lease.tabId);
 }
 
 async function revoke(reason = 'stopped') {
@@ -156,7 +177,7 @@ async function revoke(reason = 'stopped') {
   } else if (lease.returnAddress) {
     void notifyReturn(lease.returnAddress, 'drop').catch(() => {});
   }
-  if (reason === 'finished') await retireAgentTab(lease).catch(() => {});
+  await settleAgentTabLease(lease, reason).catch(() => {});
   return { ok: true };
 }
 
@@ -212,7 +233,8 @@ async function connectActiveSocket(current, allowChallenge = false) {
     try { message = JSON.parse(event.data); } catch { message = null; }
     if (!accepted || current.socket !== socket) return;
     if (message?.type === 'revoke' || message?.type === 'scope_violation') {
-      if (active === current) revoke(message.type === 'revoke' ? 'finished' : 'stopped');
+      const reason = message.type === 'scope_violation' ? 'stopped' : (message.close_tab === true ? 'close_tab' : 'finished');
+      if (active === current) revoke(reason);
       return;
     }
     if (active !== current) return;
@@ -220,6 +242,7 @@ async function connectActiveSocket(current, allowChallenge = false) {
       current.role = 'observe';
       current.controls = null;
       current.closeAfterRun = false;
+      void releaseAgentTabToOwner(current.tabId).catch(() => {});
     }
     current.commandQueue = current.commandQueue.then(() => current.socket === socket && handleCommand(message, current)).catch(async () => {
       if (active === current) await revoke();

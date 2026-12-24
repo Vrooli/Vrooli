@@ -13,7 +13,9 @@ import (
 )
 
 // ReadScreenState reads the power and keyguard state without querying unrelated
-// device, application, or network diagnostics.
+// device, application, or network diagnostics. When the keyguard probe's
+// window dump also names the focused window, the state keeps that foreground
+// package as opportunistic evidence for post-navigation verification.
 func (a *Adapter) ReadScreenState(ctx context.Context) (strategy.DeviceState, error) {
 	if r, ok := a.runner.(avdRunner); ok && runnerGuest(r.Runner) != nil {
 		if _, err := a.ReadWorkspaceDisplay(ctx); err == nil {
@@ -24,7 +26,9 @@ func (a *Adapter) ReadScreenState(ctx context.Context) (strategy.DeviceState, er
 	if err != nil {
 		return strategy.DeviceState{}, err
 	}
-	return strategy.DeviceState{ScreenState: screenState(string(power)), LockState: a.readLockState(ctx, nil)}, nil
+	state := strategy.DeviceState{ScreenState: screenState(string(power))}
+	state.LockState = a.readLockState(ctx, &state)
+	return state, nil
 }
 
 // ReadAgentState avoids the broad diagnostics used by ReadState. It reads the
@@ -409,12 +413,62 @@ func foregroundPackage(output string) string {
 	return pkg
 }
 
+var (
+	screenWakefulnessPattern  = regexp.MustCompile(`(?im)^[\t ]*mWakefulness=([A-Za-z]+)[\t \r]*$`)
+	screenDisplayPowerPattern = regexp.MustCompile(`(?im)Display Power:\s*state=([A-Za-z]+)`)
+	screenInteractivePattern  = regexp.MustCompile(`(?im)^[\t ]*mHalInteractiveModeEnabled=(true|false)[\t \r]*$`)
+)
+
+// screenState reports the interactive screen state. Wakefulness is
+// authoritative: a sleeping/dozing/dreaming device is off for interaction even
+// when Android keeps reporting Display Power: state=ON for ambient/doze
+// display, and a not-yet-ready display stays off until it reports ON. Devices
+// that omit wakefulness (for example some TV power dumps) fall back to the
+// display power state.
 func screenState(output string) string {
-	if regexp.MustCompile(`(?i)(Display Power|mWakefulness).*?(ON|Awake)`).MatchString(output) {
-		return "on"
+	wakefulness := ""
+	for _, match := range screenWakefulnessPattern.FindAllStringSubmatch(output, -1) {
+		value := strings.ToLower(match[1])
+		if wakefulness != "" && wakefulness != value {
+			return ""
+		}
+		wakefulness = value
 	}
-	if regexp.MustCompile(`(?i)(Display Power|mWakefulness).*?(OFF|Asleep|Dozing)`).MatchString(output) {
+	display := ""
+	for _, match := range screenDisplayPowerPattern.FindAllStringSubmatch(output, -1) {
+		value := strings.ToUpper(match[1])
+		if display != "" && display != value {
+			return ""
+		}
+		display = value
+	}
+	switch wakefulness {
+	case "awake":
+		if display == "OFF" {
+			return "off"
+		}
+		return "on"
+	case "dreaming":
+		// Android TV ambient mode can keep an awake, interactive display while
+		// power reports Dreaming. Claim on only with positive interactive
+		// evidence; phone/tablet doze states without it remain off.
+		interactive := false
+		for _, match := range screenInteractivePattern.FindAllStringSubmatch(output, -1) {
+			interactive = strings.EqualFold(match[1], "true")
+		}
+		if display == "ON" && interactive {
+			return "on"
+		}
 		return "off"
+	case "asleep", "dozing", "quiescent":
+		return "off"
+	case "":
+		switch display {
+		case "ON":
+			return "on"
+		case "OFF":
+			return "off"
+		}
 	}
 	return ""
 }

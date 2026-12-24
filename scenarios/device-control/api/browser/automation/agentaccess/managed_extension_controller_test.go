@@ -264,8 +264,8 @@ func makeManagedExtensionArtifact(t *testing.T) (ExtensionArtifact, []byte) {
 	archive := makeExtensionZip(t, []zipEntry{
 		{name: "manifest.json", body: string(manifest)},
 		{name: "background.js", body: "chrome.runtime.onInstalled.addListener(() => {});"},
-		{name: "__vrooli_bas/permission-report.html", body: "same-extension report page"},
-		{name: "__vrooli_bas/permission-report.js", body: "chrome.permissions.getAll()"},
+		{name: "vrooli_bas/permission-report.html", body: "same-extension report page"},
+		{name: "vrooli_bas/permission-report.js", body: "chrome.permissions.getAll()"},
 	})
 	digest := sha256.Sum256(archive)
 	return ExtensionArtifact{

@@ -123,7 +123,7 @@ func AgentModule(service AgentTargetService, authority AgentRunAuthority) module
 			})
 		mount("input", http.MethodPost,
 			func(w http.ResponseWriter, r *http.Request, t agentTurn) {
-				input, err := decodeDeviceTargetInput(http.MaxBytesReader(w, r.Body, 1024))
+				input, err := decodeDeviceTargetInput(http.MaxBytesReader(w, r.Body, 16<<10))
 				if err != nil {
 					writeError(w, err)
 					return

@@ -298,9 +298,24 @@ func (t *webSocketTab) ExtensionInventory(ctx context.Context) (AttachedExtensio
 	return AttachedExtensionInventory{ObservedAt: msg.ObservedAt, Extensions: entries}, nil
 }
 func (t *webSocketTab) Close() error {
+	return t.closeWithTab(false)
+}
+
+// CloseTab asks the extension to close the exact dedicated agent tab after
+// ending the lease. Only an explicit owner close uses this; expiry and normal
+// revocations leave the tab in the extension's retained pool.
+func (t *webSocketTab) CloseTab() error {
+	return t.closeWithTab(true)
+}
+
+func (t *webSocketTab) closeWithTab(closeTab bool) error {
 	t.writeMu.Lock()
 	t.revoked.Store(true)
-	_ = t.conn.WriteJSON(map[string]string{"type": "revoke"})
+	message := map[string]any{"type": "revoke"}
+	if closeTab {
+		message["close_tab"] = true
+	}
+	_ = t.conn.WriteJSON(message)
 	t.writeMu.Unlock()
 	return t.conn.Close()
 }
@@ -700,6 +715,7 @@ func (b *Broker) ConnectSelectedTab(w http.ResponseWriter, r *http.Request, exte
 			b.mu.RUnlock()
 			if attached.Revoked() && !consentWasAlreadyRevoked {
 				e.revoking.Store(true)
+				e.operatorActivity.Reset()
 			}
 			e.opMu.Lock()
 			b.mu.Lock()
@@ -749,6 +765,7 @@ func (b *Broker) scheduleSocketExpiry(e *entry, expiry time.Time) {
 		expired := false
 		if b.entries[e.sessionID] == e && !time.Now().Before(expiry) {
 			e.revoking.Store(true)
+			e.operatorActivity.Reset()
 			e.closed = true
 			e.closedAt = time.Now().UTC()
 			conn, tab = e.attachedSocket, e.attachedTab
@@ -774,6 +791,7 @@ func (b *Broker) expireSelectedTabEntry(e *entry) {
 	expired := false
 	if b.entries[e.sessionID] == e && !e.closed {
 		e.revoking.Store(true)
+		e.operatorActivity.Reset()
 		e.closed = true
 		e.closedAt = time.Now().UTC()
 		conn, tab = e.attachedSocket, e.attachedTab
@@ -837,6 +855,13 @@ func bridgeAction(instruction contracts.CompiledInstruction) (TabAction, string,
 	}
 	if focus := instruction.Action.GetFocus(); focus != nil {
 		return bridgeTarget("focus", focus.GetSelector(), "")
+	}
+	if keyboard := instruction.Action.GetKeyboard(); keyboard != nil {
+		key := keyboard.GetKey()
+		if key == "" || len(key) > 32 || len(keyboard.GetModifiers()) != 0 {
+			return TabAction{}, "", errors.New("selected-tab keyboard action supports one plain key")
+		}
+		return TabAction{Type: "press_key", Value: key}, "", nil
 	}
 	return TabAction{}, "", errors.New("selected-tab action is unsupported")
 }

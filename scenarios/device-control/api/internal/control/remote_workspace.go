@@ -111,6 +111,8 @@ func workspaceInputFlow(action DeviceTargetInput) (Flow, error) {
 	step := Step{ID: "input", RequiredCapabilities: []string{strategy.CapInput}}
 	if key := action.keyCode(); key != "" {
 		step.Kind, step.Target = "key", key
+	} else if action.Kind == "text" {
+		step.Kind, step.Target = "text", action.Text
 	} else {
 		switch action.Kind {
 		case "tap":

@@ -16,10 +16,10 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
     if (!node) return true;
     for (let e = node; e; e = e.getRootNode().host) {
       const masked = getComputedStyle(e).webkitTextSecurity;
-      if (e.closest(selector) || (masked && masked !== 'none')) return true;
+      if (e.closest(selector) || (!policy.allowSensitiveFields && masked && masked !== 'none')) return true;
       if ((!labelOnly || e !== node) && (e.closest(disabledSelector) || e.disabled)) return true;
       // A custom element can hide the real hit target in a closed shadow tree.
-      if (e.localName.includes('-') && !e.shadowRoot) return true;
+      if (!policy.allowSensitiveFields && e.localName.includes('-') && !e.shadowRoot) return true;
       if (policy.attributes.some(key => sensitive.test(e.getAttribute(key) || '')) ||
           Array.from(e.labels || []).some(label => sensitive.test(label.textContent)) ||
           e.getAttribute('aria-labelledby')?.split(/\s+/).some(id => sensitive.test(e.getRootNode().getElementById(id)?.textContent || ''))) return true;
@@ -44,8 +44,25 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
     while (field?.shadowRoot?.activeElement) field = field.shadowRoot.activeElement;
     return field;
   };
-  const controls = 'button,a[href],input,textarea,[role="button"],[role="link"]';
-  const plainField = 'textarea,input:is([type=text],[type=email],[type=search],[type=url],[type=tel],:not([type]))';
+  const controls = 'button,a[href],input,textarea,select,[role="button"],[role="link"],[role="combobox"],[role="option"]';
+  const plainField = 'textarea,input:is([type=text],[type=email],[type=search],[type=url],[type=tel],[type=password],:not([type]))';
+  // Modern web apps (including Google Cloud Console) place controls in open
+  // shadow roots. Traverse those roots while keeping closed shadow trees and
+  // private subtrees unreadable.
+  const queryControls = root => {
+    const found = [];
+    const visit = node => {
+      if (!node?.querySelectorAll) return;
+      for (const element of node.querySelectorAll(controls)) {
+        if (!blocked(element, true)) found.push(element);
+      }
+      for (const host of node.querySelectorAll('*')) {
+        if (host.shadowRoot && !blocked(host, true)) visit(host.shadowRoot);
+      }
+    };
+    visit(root);
+    return found;
+  };
   // Read only the label of a plain control. Never derive a name from an
   // editable value or from the text of a sensitive or nested subtree.
   const plainText = (element, labelOnly = false) => {
@@ -61,16 +78,20 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
         element.shadowRoot || !element.checkVisibility?.({ checkOpacity:true, checkVisibilityCSS:true })) return;
     const native = element.matches(plainField) ? (element.type === 'search' ? 'searchbox' : 'textbox') :
       element.matches('button,input[type=submit],input[type=button]') ? 'button' :
-        element.matches('a[href]') ? 'link' : '';
-    const role = element.getAttribute('role') || native;
-    if (!role || (native && role !== native) || (!native && !['button','link'].includes(role))) return;
+        element.matches('a[href]') ? 'link' :
+          element.matches('select,[role="combobox"],[role="option"]') ? 'button' : '';
+    const declared = element.getAttribute('role') || '';
+    const clickable = policy.allowSensitiveFields && element.matches('[tabindex="0"], [tabindex="-1"]') ||
+      (policy.allowSensitiveFields && getComputedStyle(element).cursor === 'pointer' && !element.matches('body,html'));
+    const role = native || (['button', 'link'].includes(declared) ? declared : '') || (clickable ? 'button' : '');
+    if (!role) return;
     if (element.matches('input,textarea') && !native) return;
     const field = role === 'textbox' || role === 'searchbox';
     if (field && (element.readOnly || element.hasAttribute('list'))) return;
-    if (element.type === 'submit' && element.form && !['', '_self'].includes(element.formTarget || element.form.target)) return;
+    if (!policy.allowNewTargets && element.type === 'submit' && element.form && !['', '_self'].includes(element.formTarget || element.form.target)) return;
     const anchor = element.closest('a[href]');
     if (anchor && (!['https:','http:'].includes(anchor.protocol) || anchor.username || anchor.password ||
-        anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self'))) return;
+        anchor.hasAttribute('download') || (!policy.allowNewTargets && anchor.target && anchor.target !== '_self'))) return;
     const labelled = element.getAttribute('aria-labelledby');
     let label = element.getAttribute('aria-label') || '';
     if (labelled) {
@@ -92,8 +113,10 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
     }
     if (!label && !field) label = plainText(element, disabled);
     const name = (label || element.title || '').replace(/\s+/g, ' ').trim();
-    if (name.length > 128 || sensitive.test(name) ||
-        /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|\S+@\S+|https?:|\d[\d ().-]{6,}\d|[A-Za-z0-9_-]{32,}/i.test(name)) return;
+    const nameLimit = policy.allowSensitiveFields ? 256 : 128;
+    if (name.length > nameLimit || sensitive.test(name) ||
+        /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|\S+@\S+|https?:/.test(name) ||
+        (!policy.allowSensitiveFields && /\d[\d ().-]{6,}\d|[A-Za-z0-9_-]{32,}/i.test(name))) return;
     if (!name && (disabled || (!element.id && !element.name))) return;
     const signature = JSON.stringify([role, name, element.id, element.name, element.type,
       element.getAttribute('data-testid'), element.getAttribute('aria-pressed'), element.getAttribute('aria-expanded'),
@@ -105,7 +128,7 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
   // Count before truncating so a later duplicate cannot turn an ambiguous
   // label into a seemingly unique choice. Refuse excessively large scans.
   const scan = () => {
-    const matches = document.querySelectorAll(controls);
+    const matches = queryControls(document);
     if (matches.length > 1024) return;
     const entries = [];
     const counts = new Map();
@@ -139,7 +162,35 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
     return { nodes, truncated:found.entries.length>160,
       viewport:{ width:innerWidth,height:innerHeight,deviceScaleFactor:Math.max(1,Math.round(devicePixelRatio)) } };
   }
+  const queryDeep = (root, value) => {
+    const found = Array.from(root.querySelectorAll(value));
+    for (const host of root.querySelectorAll('*')) {
+      if (host.shadowRoot && !blocked(host, true)) found.push(...queryDeep(host.shadowRoot, value));
+    }
+    return found;
+  };
+  const textTarget = value => {
+    if (typeof document === 'undefined' || !document.body) return null;
+    const wanted = value.trim().toLowerCase();
+    if (!wanted || wanted.length > 256) return null;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let best = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if ((node.nodeValue || '').replace(/\s+/g, ' ').trim().toLowerCase() !== wanted) continue;
+      const parent = node.parentElement;
+      if (!parent || blocked(parent, true)) continue;
+      const interactive = parent.closest('button,a,label,[role="button"],[role="radio"],[role="checkbox"],[role="option"]') || parent;
+      if (!interactive.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      if (!best || best.contains(interactive)) best = interactive;
+    }
+    return best;
+  };
   const resolve = () => {
+    if (selector && selector.startsWith('text=')) {
+      const value = textTarget(selector.slice(5));
+      if (value) return { element: value };
+      return;
+    }
     if (ref) {
       const snapshot = globalThis.__vrooliControls;
       const binding = snapshot?.items.get(ref);
@@ -148,12 +199,16 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
       if (!node?.isConnected) return;
       const found = scan();
       const entry = found?.entries.find(e => e.element === node);
-      if (!entry || found.counts.get(entry.key) !== 1 || entry.signature !== binding.signature) return;
+      if (!entry || !found?.counts || found.counts.get(entry.key) !== 1 || entry.signature !== binding.signature) return;
       return entry;
     }
     try {
-      const nodes = document.querySelectorAll(selector);
+      const nodes = queryDeep(document, selector);
       if (nodes.length === 1) return { element:nodes[0] };
+      if (policy.allowSensitiveFields && nodes.length > 1) {
+        const usable = nodes.filter(el => !blocked(el) && el.checkVisibility?.({ checkOpacity:true, checkVisibilityCSS:true }));
+        if (usable.length) return { element: usable[0] };
+      }
     } catch { return; }
   };
   if (selector || ref) {
@@ -162,17 +217,18 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
     const rect = element.getBoundingClientRect();
     x = (Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2;
     y = (Math.max(0, rect.top) + Math.min(innerHeight, rect.bottom)) / 2;
-    const target = hit(x, y);
-    if (!target || (target !== element && !element.contains(target))) return;
-    if (ref && target.closest(controls) !== element) return;
-    if (type === 'click' || type === 'hover') return { x, y, width: innerWidth, height: innerHeight, destination, hidden: document.hidden };
+    const clickLike = type === 'click' || type === 'hover';
+    const target = clickLike ? hit(x, y) : element;
+    if (clickLike && (!target || (target !== element && !element.contains(target)))) return;
+    if (clickLike && ref && !policy.allowSensitiveFields && target.closest(controls) !== element) return;
+    if (clickLike) return { x, y, width: innerWidth, height: innerHeight, destination, hidden: document.hidden };
     if (type === 'focus') {
       element.focus({preventScroll:true});
       return focused() === element && !blocked(element) && location.href === url &&
         resolve()?.element === element ? { focused:true, x, y, width: innerWidth, height: innerHeight } : null;
     }
     const editable = element.isContentEditable;
-    if (element.readOnly || (!editable && !element.matches('textarea,input:is([type=text],[type=email],[type=search],[type=url],[type=tel],:not([type]))'))) return;
+    if (element.readOnly || (!editable && !element.matches('textarea,input:is([type=text],[type=email],[type=search],[type=url],[type=tel],[type=password],:not([type]))'))) return;
     if (confirm) return focused() === element ? { editable:true } : null;
     element.focus({ preventScroll: true });
     if (focused() !== element || blocked(element) || element.readOnly) return;
@@ -212,6 +268,6 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
   const field = focused();
   if (blocked(field)) return;
   if (type === 'insert_text' && (field.readOnly || (!field.isContentEditable &&
-      !field.matches('textarea,input:is([type=text],[type=email],[type=search],[type=url],[type=tel],:not([type]))')))) return;
+      !field.matches('textarea,input:is([type=text],[type=email],[type=search],[type=url],[type=tel],[type=password],:not([type]))')))) return;
   return { editable: true };
 }

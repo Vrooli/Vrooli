@@ -63,6 +63,13 @@ CREATE TABLE IF NOT EXISTS device_control_sessions (
 CREATE INDEX IF NOT EXISTS device_control_sessions_device ON device_control_sessions(device_id,state);
 CREATE INDEX IF NOT EXISTS device_control_held_sessions ON device_control_sessions(expires_at) WHERE state='held';
 
+CREATE TABLE IF NOT EXISTS device_control_agent_sessions (
+ id TEXT PRIMARY KEY, owner TEXT NOT NULL, device_id TEXT NOT NULL,
+ state TEXT NOT NULL, revision INTEGER NOT NULL,
+ session_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS device_control_agent_sessions_owner ON device_control_agent_sessions(owner, updated_at DESC);
+
 CREATE TABLE IF NOT EXISTS device_control_routed_guests (
  reach_id TEXT PRIMARY KEY, node_id TEXT NOT NULL, actor TEXT NOT NULL,
  device_serial TEXT NOT NULL, device_name TEXT NOT NULL, device_model TEXT NOT NULL DEFAULT '',

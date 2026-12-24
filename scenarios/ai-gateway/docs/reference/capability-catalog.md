@@ -186,7 +186,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `judge.default` | `openrouter` | `extract.structured` | Hosted structured-output fallback when the local judge is unavailable. |
 | `judge.default` | `orcarouter` | `extract.structured` | Hosted OrcaRouter structured-output judge fallback. |
 | `judge.default` | `lpbs` | `judge.default` | Subscription-backed metered judge fallback. |
-| `locate.visual` | `ollama` | `vision.default` | Local-first grounding keeps captured frames on the device and uses the measured vision model ladder. |
+| `locate.visual` | `ollama` | `vision.locate` | Local grounding uses the installed reasoning-controllable qwen3.5:4b vision model with gateway-normalized coordinates so captured frames stay on the device. |
 | `locate.visual` | `openrouter` | `vision.default` | Hosted multimodal grounding fallback for hosts without an available local vision rung. |
 | `locate.visual` | `orcarouter` | `vision.default` | Hosted OrcaRouter visual grounding fallback. |
 | `locate.visual` | `lpbs` | `vision.default` | Subscription-backed metered visual grounding fallback. |

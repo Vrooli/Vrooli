@@ -197,6 +197,12 @@ func TestResolverNormalizesVisionResultAndConvertsToOriginalDeviceCoordinates(t 
 		ValueJson: `{"found":true,"bounds":[0.1,0.2,0.5,0.6],"confidence":0.82}`,
 		Provider:  "local",
 		Model:     "policy-selected",
+		Usage: &inferencev1.Usage{
+			InputTokens: 1300, OutputTokens: 42, CostMicros: 17,
+			InputTokensProvenance:  inferencev1.UsageProvenance_USAGE_PROVENANCE_PROVIDER_REPORTED,
+			OutputTokensProvenance: inferencev1.UsageProvenance_USAGE_PROVENANCE_PROVIDER_REPORTED,
+			CostProvenance:         inferencev1.UsageProvenance_USAGE_PROVENANCE_GATEWAY_ESTIMATE,
+		},
 	}}
 	result, err := NewResolver(fake).Resolve(context.Background(), Request{Target: "settings", Frame: testFrame(), ConfidenceThreshold: 0.7})
 	require.NoError(t, err)
@@ -212,6 +218,34 @@ func TestResolverNormalizesVisionResultAndConvertsToOriginalDeviceCoordinates(t 
 	require.Equal(t, sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String(), result.Evidence[2].PrivacyClass)
 	require.Equal(t, visionPrivacyProvenance, result.Evidence[2].PrivacySource)
 	require.Equal(t, []string{"skip", "skip", "attempt_vision", "resolved"}, evidenceNames(result.Evidence))
+	require.NotNil(t, result.Inference)
+	require.Equal(t, LocateVisualRole, result.Inference.Role)
+	require.Equal(t, "local", result.Inference.Provider)
+	require.Equal(t, "policy-selected", result.Inference.Model)
+	require.Equal(t, "selected", result.Inference.Outcome)
+	require.True(t, result.Inference.GatewayCallAttempted)
+	require.NotNil(t, result.Inference.InputTokens)
+	require.Equal(t, int64(1300), *result.Inference.InputTokens)
+	require.NotNil(t, result.Inference.OutputTokens)
+	require.Equal(t, int64(42), *result.Inference.OutputTokens)
+	require.NotNil(t, result.Inference.CostMicros)
+	require.Equal(t, int64(17), *result.Inference.CostMicros)
+	require.Equal(t, visionPrivacyProvenance, result.Inference.PrivacyProvenance)
+}
+
+func TestResolverLeavesInferenceAttributionNilForSemanticAndAnchorPaths(t *testing.T) {
+	semantic, err := NewResolver(&fakeGateway{}).Resolve(context.Background(), Request{Target: "x", Frame: testFrame(), Semantic: func(context.Context, string) (SemanticMatch, error) {
+		return SemanticMatch{Bounds: []float64{.1, .2, .3, .4}, Confidence: 1}, nil
+	}})
+	require.NoError(t, err)
+	require.Nil(t, semantic.Inference)
+
+	anchors := NewAnchorStoreAt("")
+	_, err = anchors.Create("x", "x", []float64{.1, .2, .3, .4}, .95)
+	require.NoError(t, err)
+	anchor, err := NewResolverWithAnchors(&fakeGateway{}, anchors).Resolve(context.Background(), Request{Target: "x", Frame: testFrame()})
+	require.NoError(t, err)
+	require.Nil(t, anchor.Inference)
 }
 
 func TestResolverFallsBackToVisualAnchorBelowCallerThreshold(t *testing.T) { // [REQ:DVC-P0-006]
@@ -503,7 +537,8 @@ func TestAgentPolicyRequiresExternalConfirmationAndDoesNotTrustRiskLabels(t *tes
 
 func TestValidateAgentPlanRejectsForgedOffersAndInconsistentCommands(t *testing.T) {
 	for _, plan := range []AgentPlan{
-		{StepKind: "pinch"}, {StepKind: "host-shell"}, {StepKind: "text", Value: "private"},
+		{StepKind: "pinch"}, {StepKind: "host-shell"}, {StepKind: "text", Value: " "},
+		{StepKind: "tap"}, {StepKind: "tap", Point: &AgentPoint{X: 1.5, Y: 0.5}}, {StepKind: "tap", Point: &AgentPoint{X: 0.5, Y: 0.5}, Value: "extra"},
 		{StepKind: "share", Action: "send"}, {StepKind: "install-artifact", Action: "com.example.fixture"},
 		{StepKind: "key", Action: "play", Value: "HOME"},
 		{StepKind: "key", Value: map[string]any{"key": "HOME"}},
@@ -519,4 +554,6 @@ func TestValidateAgentPlanRejectsForgedOffersAndInconsistentCommands(t *testing.
 	for _, direction := range []string{"up", "down", "mute"} {
 		require.NoError(t, ValidateAgentPlan(AgentPlan{StepKind: "media-volume", Action: "volume", Value: direction}, []string{"media-volume"}))
 	}
+	require.NoError(t, ValidateAgentPlan(AgentPlan{StepKind: "text", Value: "private"}, []string{"text"}))
+	require.NoError(t, ValidateAgentPlan(AgentPlan{StepKind: "tap", Point: &AgentPoint{X: 0.5, Y: 0.25}}, []string{"tap"}))
 }

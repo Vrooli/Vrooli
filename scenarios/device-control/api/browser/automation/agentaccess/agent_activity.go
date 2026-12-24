@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/surfaceactivity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
 )
 
 // A pane is an optional observer of the current turn. Neither a tab nor
@@ -21,9 +22,6 @@ func (b *Broker) agentPresentation(e *entry) func(surfaceactivity.Event) {
 	b.mu.RLock()
 	hub, ok := b.streamCookies.(agentPresentationHub)
 	b.mu.RUnlock()
-	if !ok {
-		return nil
-	}
 	owner, lease := e.ownerID, e.leaseID
 	if e.session != nil {
 		owner, lease = e.session.OwnerIdentity()
@@ -32,7 +30,21 @@ func (b *Broker) agentPresentation(e *entry) func(surfaceactivity.Event) {
 		// checkpoint is suppressing the selected tab's preview.
 		return nil
 	}
-	return hub.AgentPresentation(e.sessionID, owner, lease)
+	var pane func(surfaceactivity.Event)
+	if ok {
+		pane = hub.AgentPresentation(e.sessionID, owner, lease)
+	}
+	if e.session != nil || !e.operatorActivity.Watching() {
+		return pane
+	}
+	return func(event surfaceactivity.Event) {
+		if pane != nil {
+			pane(event)
+		}
+		if e.tokenExpiresAt.IsZero() || time.Now().Before(e.tokenExpiresAt) {
+			e.operatorActivity.Emit(event)
+		}
+	}
 }
 
 func (b *Broker) agentTabInput(ctx context.Context, e *entry, action TabAction) error {
@@ -68,4 +80,30 @@ func matchesActivity(action string, kind surfaceactivity.Kind) bool {
 	default:
 		return false
 	}
+}
+
+// SubscribeOperatorTabActivity follows one live selected-tab turn. A viewer
+// may connect before the first frame, but no event is requested until it arrives.
+func (b *Broker) SubscribeOperatorTabActivity(owner, id string) (*surfaceactivity.Subscription, time.Time, error) {
+	e, err := b.operatorEntry(owner, id)
+	if err != nil || b.lockStreamEntry(e) != nil {
+		return nil, time.Time{}, browsertargets.ErrNotFound
+	}
+	defer e.opMu.Unlock()
+	if !e.profile.View || !activeTabPreview(e) || e.handedOff || e.humanControlUntil.After(time.Now()) {
+		return nil, time.Time{}, browsertargets.ErrLease
+	}
+	expiry := e.socketTicketExpiry
+	if !e.tokenExpiresAt.IsZero() && e.tokenExpiresAt.Before(expiry) {
+		expiry = e.tokenExpiresAt
+	}
+	sub := e.operatorActivity.Subscribe()
+	if sub == nil {
+		return nil, time.Time{}, browsertargets.ErrUnavailable
+	}
+	if e.revoking.Load() {
+		sub.Close()
+		return nil, time.Time{}, browsertargets.ErrNotFound
+	}
+	return sub, expiry, nil
 }

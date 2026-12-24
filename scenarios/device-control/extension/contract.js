@@ -2,7 +2,7 @@
 // registration and local probes cannot drift from each other.
 const BRIDGE_PROTOCOL_VERSIONS = ['1'];
 const BRIDGE_CAPABILITIES = [
-  'agent-tab', 'host-poll', 'permission-inventory', 'recording',
+  'agent-tab', 'close-tabs', 'host-poll', 'permission-inventory', 'recording',
   'selected-tab-control', 'selected-tab-observations', 'workspace-registration',
 ];
 

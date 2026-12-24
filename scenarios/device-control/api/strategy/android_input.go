@@ -25,6 +25,20 @@ func AndroidSettingsAction(route string) (string, bool) {
 		return "android.settings.DISPLAY_SETTINGS", true
 	case "accessibility":
 		return "android.settings.ACCESSIBILITY_SETTINGS", true
+	case "sound":
+		return "android.settings.SOUND_SETTINGS", true
+	case "battery":
+		return "android.settings.BATTERY_SAVER_SETTINGS", true
+	case "storage":
+		return "android.settings.INTERNAL_STORAGE_SETTINGS", true
+	case "apps":
+		return "android.settings.APPLICATION_SETTINGS", true
+	case "security":
+		return "android.settings.SECURITY_SETTINGS", true
+	case "location":
+		return "android.settings.LOCATION_SOURCE_SETTINGS", true
+	case "about":
+		return "android.settings.DEVICE_INFO_SETTINGS", true
 	default:
 		return "", false
 	}

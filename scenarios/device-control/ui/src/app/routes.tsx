@@ -16,6 +16,8 @@ const Live = lazy(() => import("../live/Live"));
 const Settings = lazy(() => import("../pages/SettingsPage"));
 const Example = lazy(() => import("../devices/Example"));
 const Workbench = lazy(() => import("../workbench/Workbench"));
+const Benchmarks = lazy(() => import("../pages/BenchmarksPage"));
+const Sessions = lazy(() => import("../pages/SessionsPage"));
 
 function Missing() {
   const { t } = useTranslation();
@@ -43,6 +45,8 @@ const routes: RouteObject[] = [
         path: page,
         element: <Workbench key={page} page={page} />,
       })),
+      { path: "benchmarks", element: <Benchmarks /> },
+      { path: "sessions", element: <Sessions /> },
       { path: "settings", element: <Settings /> },
       { path: "*", element: <Missing /> },
     ],

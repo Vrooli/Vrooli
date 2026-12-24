@@ -14,7 +14,7 @@ func TestEnsureBrowserPermissionProbeIsDeterministicAndDoesNotReplaceForeignAsse
 	if err := ensureBrowserPermissionProbe(root); err != nil {
 		t.Fatalf("repeat materialization failed: %v", err)
 	}
-	path := filepath.Join(root, "__vrooli_bas", "permission-report.js")
+	path := filepath.Join(root, "vrooli_bas", "permission-report.js")
 	if err := os.WriteFile(path, []byte("foreign artifact code"), 0o644); err != nil {
 		t.Fatal(err)
 	}

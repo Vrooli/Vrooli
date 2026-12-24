@@ -860,6 +860,47 @@
               "../internal/DECISIONS.md"
             ]
           }
+        },
+        {
+          "path": "concepts/BENCHMARKS.md",
+          "docType": "architecture",
+          "title": "Benchmarks and playground",
+          "aliases": [
+            "benchmarks",
+            "playground",
+            "experiments",
+            "early-stopping"
+          ],
+          "description": "Declarative benchmark catalog, local live playground and early-stopping experiment runner",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "benchmarks",
+            "playground",
+            "benchmark-experiments"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Choose a combination",
+              "Catalog and playground",
+              "Experiment and early stopping",
+              "Configurations, routing and the larger runtime",
+              "External adapters",
+              "Adding a benchmark",
+              "Limits",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
         }
       ]
     },

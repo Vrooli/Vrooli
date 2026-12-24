@@ -76,6 +76,8 @@ const literalSelectors = {
     editor: "program-editor",
     runs: "page-runs",
     schedules: "page-schedules",
+    benchmarks: "page-benchmarks",
+    sessions: "page-sessions",
     review: "program-review",
     reviewTest: "program-review-test",
     runReport: "run-report",
@@ -107,7 +109,7 @@ const dynamicSelectorDefinitions = {
     link: defineDynamicSelector({
       description: "Primary destination",
       testIdPattern: "layout-nav-link-${key}",
-      params: { key: { type: "enum", values: ["devices", "live", "library", "runs", "schedules", "settings"] as const } },
+      params: { key: { type: "enum", values: ["devices", "live", "library", "runs", "schedules", "benchmarks", "sessions", "settings"] as const } },
     }),
   },
   settingsPage: {

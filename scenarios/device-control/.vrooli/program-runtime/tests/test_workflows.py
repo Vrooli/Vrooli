@@ -362,6 +362,22 @@ class Programs(unittest.TestCase):
         self.assertEqual(['property'], row['observations_available'])
         self.assertEqual(1, row['gap_count'])
 
+    def test_capabilities_unwraps_the_typed_surface_response(self):
+        surface = {
+            'device': {'id':'tv','name':'Living Room'},
+            'transports': [{'transport':'cast','status':'available','executable_steps':['media-volume'],
+                            'observations':[{'modality':'property','available':True}],'step_gaps':{}}],
+            'next_actions': ['Attach a WebView'],
+        }
+        def wrapped(**kw):
+            return Handle([], {'surface': surface})
+        result=self.run_program('capabilities', {'device':'tv'}, NS(device=NS(surface=wrapped)))
+        self.assertEqual('ok', result['status'])
+        self.assertEqual('tv', result['signals']['device_id'])
+        self.assertEqual('Living Room', result['signals']['device_name'])
+        self.assertEqual(['media-volume'], result['signals']['transports'][0]['executable_steps'])
+        self.assertEqual(['property'], result['signals']['transports'][0]['observations_available'])
+
     def test_capabilities_rejects_missing_device_without_calling_binding(self):
         called=[]
         api=NS(device=NS(surface=lambda **kw: called.append(kw)))

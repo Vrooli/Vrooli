@@ -346,6 +346,12 @@ func (t *StudioTab) Frame(ctx context.Context) (StudioFrame, error) {
 	if t.socket != socket || !t.ready() {
 		return StudioFrame{}, browsertargets.ErrOffline
 	}
+	if err != nil {
+		var failure previewFailure
+		if errors.As(err, &failure) && string(failure) == "private_content" {
+			return StudioFrame{}, browsertargets.ErrPrivateContent
+		}
+	}
 	if err != nil || preview.PreviewSource == "" || len(preview.PreviewSource) > 256 || !studioURL(preview.URL) {
 		// A failed capture (a canceled viewer request, a timeout or a document
 		// still committing) is not a document change. Keep the last binding:

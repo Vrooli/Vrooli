@@ -68,6 +68,21 @@ func (s *Service) StoredDevices() []Device {
 	return out
 }
 
+// ActionableDevices returns devices whose Device Control observation is
+// current and has at least one actionable transport. Benchmark execution uses
+// the same invariant as device operations so stale identities are never
+// selected for live trials.
+func (s *Service) ActionableDevices() []Device {
+	out := make([]Device, 0)
+	for _, row := range s.devices.List() {
+		if _, ok, err := s.requireCurrentDeviceObservation(row.ID); err != nil || !ok {
+			continue
+		}
+		out = append(out, deviceFromRecord(row))
+	}
+	return out
+}
+
 // CachedDevices restricts the passive inventory to recently actionable routes.
 func (s *Service) CachedDevices() []Device {
 	s.mu.Lock()

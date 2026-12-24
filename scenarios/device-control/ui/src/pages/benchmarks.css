@@ -1,0 +1,87 @@
+.benchmarks-title h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.benchmarks-stats {
+  margin: 0;
+}
+
+.benchmarks-games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.benchmarks-stage {
+  display: block;
+  width: 100%;
+  max-width: 800px;
+  aspect-ratio: 4 / 3;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #0f172a;
+}
+
+.benchmarks-cards {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.benchmarks-card,
+.benchmarks-experiment {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.85rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 0.75rem;
+}
+
+.benchmarks-card p,
+.benchmarks-experiment p {
+  margin: 0;
+}
+
+.benchmarks-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.benchmarks-pill[data-status="available"],
+.benchmarks-pill[data-status="completed"] {
+  background: color-mix(in srgb, #16a34a 22%, transparent);
+}
+
+.benchmarks-pill[data-status="requires_setup"],
+.benchmarks-pill[data-status="failed"] {
+  background: color-mix(in srgb, #dc2626 18%, transparent);
+}
+
+.benchmarks-experiments,
+.benchmarks-arms {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.benchmarks-arm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.benchmarks-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.benchmarks-winners {
+  font-size: 0.9rem;
+}

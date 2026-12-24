@@ -1,14 +1,25 @@
 {
   "schema_version": 1,
   "channel": "stable",
-  "protocol_versions": ["1"],
+  "protocol_versions": [
+    "1"
+  ],
   "capabilities": [
     "agent-tab",
+    "close-tabs",
     "host-poll",
     "permission-inventory",
     "recording",
     "selected-tab-control",
     "selected-tab-observations",
     "workspace-registration"
-  ]
+  ],
+  "owner": {
+    "description": "Connect Chrome, share tabs and let agents open their own tabs.",
+    "icon": "owner-icon.svg",
+    "interface": {
+      "path": "/",
+      "label": "Open Device Control"
+    }
+  }
 }

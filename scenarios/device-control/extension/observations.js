@@ -198,7 +198,7 @@ async function startObservationStream(command, lease) {
   if (!tab) return;
   try {
     const [proof] = await tabDeadline(chrome.scripting.executeScript({
-      target: { tabId: lease.tabId }, args: [tab.url, fieldPolicy], func: inspectPage,
+      target: { tabId: lease.tabId }, args: [tab.url, fieldPolicyFor(lease)], func: inspectPage,
     }), 2500);
     if (!leaseIsLive(lease)) return revokeLease(lease);
     if (proof?.result?.private) return send({ type: 'denied', request_id: requestId, reason: 'private_content' });
@@ -258,7 +258,7 @@ function handleObservationEvent(target, method, params) {
   const lease = active;
   if (!lease || !leaseIsLive(lease) || target?.tabId !== lease.tabId ||
       !lease.observations?.size || !lease.debuggerReady) return;
-  if (lease.currentURL && (!withinShare(lease, lease.currentURL) || credentialAddress(lease.currentURL))) return;
+  if (lease.currentURL && (!withinShare(lease, lease.currentURL) || (!lease.agentTab && credentialAddress(lease.currentURL)))) return;
   const observation = projectObservationEvent(method, params);
   if (!observation) return;
   for (const [requestId, stream] of lease.observations) {
@@ -277,12 +277,12 @@ async function recheckObservationPrivacy(lease) {
   try {
     const tab = await sharedTab(lease);
     if (!tab || !leaseIsLive(lease)) return;
-    if (credentialAddress(tab.url)) {
+    if (!lease.agentTab && credentialAddress(tab.url)) {
       stopObservationStreams(lease, { type: 'denied', reason: 'private_content' });
       return;
     }
     const [proof] = await tabDeadline(chrome.scripting.executeScript({
-      target: { tabId: lease.tabId }, args: [tab.url, fieldPolicy], func: inspectPage,
+      target: { tabId: lease.tabId }, args: [tab.url, fieldPolicyFor(lease)], func: inspectPage,
     }), 2500);
     if (proof?.result?.private && leaseIsLive(lease)) {
       stopObservationStreams(lease, { type: 'denied', reason: 'private_content' });

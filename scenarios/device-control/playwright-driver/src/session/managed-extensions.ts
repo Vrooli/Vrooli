@@ -53,6 +53,8 @@ interface ExtensionCDPSession {
   // schema; keep that boundary explicit while using the session owner's CDP.
   send<T = Record<string, unknown>>(method: string, params?: Record<string, unknown>): Promise<T>;
   detach(): Promise<void>;
+  on?(event: string, listener: (payload: unknown) => void): void;
+  off?(event: string, listener: (payload: unknown) => void): void;
 }
 
 interface BrowserWithCDP {
@@ -197,6 +199,50 @@ interface PermissionReport {
   source: string;
 }
 
+function evaluateExtensionTarget(cdp: ExtensionCDPSession, targetSessionId: string, expression: string): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    if (!cdp.on || !cdp.off) {
+      reject(new Error('CDP event listeners are unavailable'));
+      return;
+    }
+    const listener = (payload: unknown) => {
+      const event = payload as { sessionId?: string; message?: string };
+      if (event?.sessionId !== targetSessionId || typeof event.message !== 'string') return;
+      let message: { id?: number; result?: { result?: { value?: unknown } }; error?: unknown };
+      try {
+        message = JSON.parse(event.message) as typeof message;
+      } catch {
+        return;
+      }
+      if (message.id !== 1) return;
+      clearTimeout(timer);
+      cdp.off?.('Target.receivedMessageFromTarget', listener);
+      if (message.error || message.result?.result?.value === undefined) {
+        reject(new Error('extension worker evaluation failed'));
+        return;
+      }
+      resolve(message.result.result.value);
+    };
+    const timer = setTimeout(() => {
+      cdp.off?.('Target.receivedMessageFromTarget', listener);
+      reject(new Error('extension worker evaluation timed out'));
+    }, 5000);
+    cdp.on('Target.receivedMessageFromTarget', listener);
+    void cdp.send('Target.sendMessageToTarget', {
+      sessionId: targetSessionId,
+      message: JSON.stringify({
+        id: 1,
+        method: 'Runtime.evaluate',
+        params: { expression, awaitPromise: true, returnByValue: true },
+      }),
+    }).catch((error: unknown) => {
+      clearTimeout(timer);
+      cdp.off?.('Target.receivedMessageFromTarget', listener);
+      reject(error);
+    });
+  });
+}
+
 async function readArtifactPermissionReport(
   session: SessionState,
   directory: string,
@@ -206,18 +252,37 @@ async function readArtifactPermissionReport(
   const manifest = await verifyStagedManifest(directory, artifact);
   const profile = session.spec.permission_profile;
   if (!profile || !profile.extension_permissions?.[artifact.extension_id]) return undefined;
-  const page = await session.context.newPage();
+  const cdp = await openExtensionCDP(session);
+  let targetSessionId = '';
   try {
-    await page.goto(`chrome-extension://${artifact.extension_id}/__vrooli_bas/permission-report.html`, {
-      waitUntil: 'domcontentloaded', timeout: 5000,
-    });
-    const locator = page.locator('#report');
-    await locator.waitFor({ state: 'attached', timeout: 5000 });
-    const element = await locator.evaluate((node) => ({
-      status: (node as HTMLElement).dataset.status ?? '',
-      text: node.textContent ?? '',
-    }));
-    if (element.status !== 'ready' || element.text.length === 0 || element.text.length > 16_384) return undefined;
+    // Evaluate inside the extension's own service worker. Top-level navigation
+    // to chrome-extension:// from an ordinary page is blocked by Chrome even
+    // for an extension that ships a web-accessible report page.
+    const targets = await cdp.send<{ targetInfos?: Array<{ targetId: string; type: string; url: string }> }>('Target.getTargets');
+    const worker = targets.targetInfos?.find((target) =>
+      target.type === 'service_worker' && target.url.startsWith(`chrome-extension://${artifact.extension_id}/`));
+    if (!worker) return undefined;
+    const attached = await cdp.send<{ sessionId?: string }>('Target.attachToTarget', { targetId: worker.targetId, flatten: false });
+    if (!attached.sessionId) return undefined;
+    targetSessionId = attached.sessionId;
+    const expression = `(async () => {
+      const manifest = chrome.runtime.getManifest();
+      const grants = await chrome.permissions.getAll();
+      return {
+        status: 'ready',
+        text: JSON.stringify({
+          protocol: 'vrooli.extension-permissions.v1',
+          extension_id: chrome.runtime.id,
+          version: manifest.version,
+          permissions: grants.permissions || [],
+          host_permissions: grants.origins || [],
+          observed_at: new Date().toISOString(),
+          source: 'chrome.permissions.getAll'
+        })
+      };
+    })()`;
+    const element = await evaluateExtensionTarget(cdp, targetSessionId, expression) as { status?: string; text?: string };
+    if (!element || element.status !== 'ready' || typeof element.text !== 'string' || element.text.length === 0 || element.text.length > 16_384) return undefined;
     const report = JSON.parse(element.text) as Partial<PermissionReport>;
     if (
       report.protocol !== 'vrooli.extension-permissions.v1' ||
@@ -243,7 +308,10 @@ async function readArtifactPermissionReport(
   } catch {
     return undefined;
   } finally {
-    await page.close().catch(() => undefined);
+    if (targetSessionId) {
+      await cdp.send('Target.detachFromTarget', { sessionId: targetSessionId }).catch(() => undefined);
+    }
+    await cdp.detach().catch(() => undefined);
   }
 }
 

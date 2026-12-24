@@ -4,7 +4,9 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"time"
 
+	"github.com/vrooli/api-core/surfaceactivity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/agentaccess"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
@@ -15,6 +17,7 @@ import (
 // single surface inventory for their human owner. There is no second session
 // registry: the broker remains the owner of pairing, consent and lifecycle.
 type AgentTabs interface {
+	SubscribeOperatorTabActivity(owner, id string) (*surfaceactivity.Subscription, time.Time, error)
 	ListOperatorTabs(owner string) []agentaccess.OperatorTab
 	OperatorTab(owner, id string) (agentaccess.OperatorTab, bool)
 	OperatorTabFrame(ctx context.Context, owner, id string) (agentaccess.OperatorTabFrame, error)
@@ -52,6 +55,7 @@ func agentTabView(t agentaccess.OperatorTab) Surface {
 			CanObserve: t.Ready, CanControl: t.Ready && t.CanControl,
 		},
 		Provider: "chrome", Capabilities: capabilities, SnapshotIntervalMS: 35, URL: t.URL,
+		DedicatedTab: t.Dedicated,
 	}
 	if driverName == "agent" && controlID != "" && t.CanControl {
 		v.handoff()

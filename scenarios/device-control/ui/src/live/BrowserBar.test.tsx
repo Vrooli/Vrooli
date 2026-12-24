@@ -36,7 +36,8 @@ describe("retained browser navigation", () => {
     });
     expect(field).toHaveAttribute("readonly");
     expect(field).toHaveValue("https://example.invalid");
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Extensions" })).toBeInTheDocument();
   });
   it("explains the failed page in a read-only session", () => {
     const { field } = setup(false);

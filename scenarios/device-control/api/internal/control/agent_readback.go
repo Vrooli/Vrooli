@@ -40,8 +40,9 @@ func (t *agentIteration) verifyAction(ctx context.Context, lease Session, causat
 	}
 	t.state = state
 	var after *strategy.SemanticSnapshot
-	wifi := strings.EqualFold(strings.TrimSpace(t.run.Goal), "open_wifi_settings")
-	if t.worldModel.Semantics != nil || t.run.ExpectedSelectedControl != "" || wifi {
+	settingsProof, hasSettingsProof := agentSettingsSurfaceProofForGoal(t.run.Goal)
+	needsSettingsPage := hasSettingsProof && strings.TrimSpace(t.run.ExpectedForegroundPackage) == settingsProof.Package
+	if t.worldModel.Semantics != nil || t.run.ExpectedSelectedControl != "" || needsSettingsPage {
 		after = t.freshSemantics(ctx, lease)
 	}
 	if dispatchErr != nil {
@@ -70,11 +71,15 @@ func (t *agentIteration) verifyAction(ctx context.Context, lease Session, causat
 	if t.completed || t.replayedEdge != nil && t.replayedPathLength > 1 {
 		return nil
 	}
-	if !t.usedDirectRoute && !(t.hasAssertion() && (t.iteration == 1 || t.semanticOptionAttempted || t.semanticOptionBypassed)) {
+	// A graph planner owns completion: only its goal_met terminal condition can
+	// satisfy the operator assertion. Auto-verifying after one graph action
+	// would otherwise declare success from an assertion that was already true
+	// before the action (for example a foreground package that never changed).
+	if !t.usedDirectRoute && (t.graphPlanner != nil || !t.hasAssertion() || !(t.iteration == 1 || t.semanticOptionAttempted || t.semanticOptionBypassed)) {
 		return nil
 	}
 	verifyErr := t.verifyOutcome(after)
-	if verifyErr != nil && t.usedDirectRoute && wifi {
+	if verifyErr != nil && t.usedDirectRoute && needsSettingsPage {
 		after, verifyErr = t.waitForSettings(ctx, lease)
 	}
 	switch {
@@ -107,7 +112,7 @@ func (t *agentIteration) freshSemantics(ctx context.Context, lease Session) *str
 	}
 	recordSemanticObservation(&t.run.StageMetrics, snapshot, time.Since(started))
 	if snapshot.Truncated || len(snapshot.Elements) == 0 {
-		return nil
+		return &snapshot
 	}
 	t.terminalObserved = selectedSemanticControlLabel(&snapshot)
 	t.observed = &snapshot

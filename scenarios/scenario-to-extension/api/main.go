@@ -953,6 +953,14 @@ func generateExtensionWithContext(ctx context.Context, build *ExtensionBuild, ru
 
 	build.BuildLog = append(build.BuildLog, fmt.Sprintf("Starting extension generation at %s", time.Now().Format(time.RFC3339)))
 
+	// Start from a clean output directory so removed or renamed extension
+	// assets from an earlier build cannot leak into this verified artifact.
+	if err := os.RemoveAll(build.ExtensionPath); err != nil {
+		if failErr := build.Fail(fmt.Sprintf("Failed to clean output directory: %v", err), time.Now()); failErr != nil {
+			log.Printf("Unable to fail extension build %s: %v", build.BuildID, failErr)
+		}
+		return
+	}
 	// Create output directory
 	if err := os.MkdirAll(build.ExtensionPath, 0o755); err != nil {
 		if failErr := build.Fail(fmt.Sprintf("Failed to create output directory: %v", err), time.Now()); failErr != nil {

@@ -120,6 +120,9 @@ func (action DeviceTargetInput) activity() surfaceactivity.Event {
 	if action.keyCode() != "" {
 		return surfaceactivity.Event{Kind: surfaceactivity.Key}
 	}
+	if action.Kind == "text" {
+		return surfaceactivity.Event{Kind: surfaceactivity.Typing}
+	}
 	// Volume can use a screenless receiver without a display check.
 	if action.Kind != "tap" && action.Kind != "swipe" {
 		return surfaceactivity.Event{}

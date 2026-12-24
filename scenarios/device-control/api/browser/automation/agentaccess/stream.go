@@ -137,6 +137,7 @@ func (b *Broker) IssueStreamCookie(ctx context.Context, sessionID, receipt strin
 	// agent operations if rotation failed or while the control grant is valid.
 	e.humanControlUntil = time.Time{}
 	if role == StreamControl {
+		e.operatorActivity.Reset()
 		e.humanControlUntil = claims.ExpiresAt
 	}
 	return StreamCookie{Name: name, Value: value, Path: "/ws/sessions/" + sessionID, Role: role, SessionID: sessionID, ExpiresAt: claims.ExpiresAt}, nil

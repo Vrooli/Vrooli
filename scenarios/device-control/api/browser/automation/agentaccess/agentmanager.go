@@ -222,6 +222,7 @@ func (a *AgentManagerProfileResolver) resolve(ctx context.Context, profileRef, e
 			AllowedOrigins               []string                                  `json:"allowedOrigins"`
 			CredentialRefs               []string                                  `json:"credentialRefs"`
 			ExtensionIDs                 []string                                  `json:"extensionIds"`
+			ExtensionPermissions         map[string][]string                       `json:"extensionPermissions,omitempty"`
 			AllowHistory                 bool                                      `json:"allowHistory"`
 			AudioMode                    string                                    `json:"audioMode"`
 			PerformanceTrace             bool                                      `json:"performanceTrace"`

@@ -125,6 +125,10 @@ func TestDeviceWorkspaceRejectsOutOfContractInput(t *testing.T) {
 		`{"kind":"home","kind":"back"}`,
 		`{"kind":"home","Kind":"back"}`,
 		`{"kind":"launch"}`,
+		`{"kind":"text"}`,
+		`{"kind":"text","text":"hello","key":"KEYCODE_ENTER"}`,
+		`{"kind":"key"}`,
+		`{"kind":"key","key":"KEYCODE_ENTER","text":"hello"}`,
 		strings.Repeat(" ", 2000),
 	} {
 		req := httptest.NewRequest(http.MethodPost, Path+"/android-123/input", strings.NewReader(body))
@@ -137,12 +141,18 @@ func TestDeviceWorkspaceRejectsOutOfContractInput(t *testing.T) {
 	}
 }
 
-func TestDeviceWorkspaceDecodesVolumeKeys(t *testing.T) {
+func TestDeviceWorkspaceDecodesVolumeAndKeyboardInputs(t *testing.T) {
 	for _, kind := range []string{"volume-down", "volume-up", "mute"} {
 		action, err := decodeDeviceTargetInput(strings.NewReader(`{"kind":"` + kind + `"}`))
 		require.NoError(t, err)
 		require.Equal(t, control.DeviceTargetInput{Kind: kind}, action)
 	}
+	key, err := decodeDeviceTargetInput(strings.NewReader(`{"kind":"key","key":"KEYCODE_ENTER"}`))
+	require.NoError(t, err)
+	require.Equal(t, control.DeviceTargetInput{Kind: "key", Key: "KEYCODE_ENTER"}, key)
+	text, err := decodeDeviceTargetInput(strings.NewReader(`{"kind":"text","text":"hello world"}`))
+	require.NoError(t, err)
+	require.Equal(t, control.DeviceTargetInput{Kind: "text", Text: "hello world"}, text)
 }
 
 type workspaceNavigationFixture struct{ physicalWorkspaceFixture }

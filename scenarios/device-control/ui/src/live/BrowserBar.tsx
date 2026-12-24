@@ -5,6 +5,7 @@ import { useTranslation } from "../i18n";
 import { strings } from "../consts/strings";
 import { Sheet } from "../components/Feedback";
 import type { Control } from "./useControl";
+import { ExtensionMenu } from "./ExtensionMenu";
 
 type BrowserControl = Pick<Control, "enabled" | "mine" | "navigate" | "resize">;
 
@@ -185,6 +186,7 @@ export function BrowserBar({
             <SlidersHorizontal size={17} aria-hidden />
           </button>
         )}
+        {surface.kind === "browser" && <ExtensionMenu />}
       </form>
       {invalid ? (
         <p className="address-notice" role="alert" id={message}>

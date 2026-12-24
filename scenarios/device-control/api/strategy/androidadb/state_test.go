@@ -147,3 +147,41 @@ func TestReadStateParsesRecordedAndroidProbes(t *testing.T) {
 	require.Equal(t, 420, state.DisplayDensity)
 	require.Empty(t, state.Unavailable)
 }
+func TestScreenStateUsesWakefulnessAndRejectsContradictions(t *testing.T) {
+	for name, tc := range map[string]struct{ output, want string }{
+		"awake display on":                   {"mWakefulness=Awake\nDisplay Power: state=ON", "on"},
+		"awake without display state":        {" mWakefulness=Awake\nDisplay Power: callbacks", "on"},
+		"awake display off":                  {"mWakefulness=Awake\nDisplay Power: state=OFF", "off"},
+		"asleep display off":                 {"mWakefulness=Asleep\nDisplay Power: state=OFF", "off"},
+		"dozing with display on":             {"mWakefulness=Dozing\nDisplay Power: state=ON", "off"},
+		"dreaming with display on":           {"mWakefulness=Dreaming\nDisplay Power: state=ON", "off"},
+		"display only on":                    {"Display Power: state=ON", "on"},
+		"display only off":                   {"Display Power: state=OFF", "off"},
+		"contradictory wakefulness":          {"mWakefulness=Awake\nmWakefulness=Dozing\nDisplay Power: state=ON", ""},
+		"contradictory display":              {"mWakefulness=Awake\nDisplay Power: state=ON\nDisplay Power: state=OFF", ""},
+		"unrecognized wakefulness":           {"mWakefulness=Unknown\nDisplay Power: state=ON", ""},
+		"dreaming interactive display on":    {"mWakefulness=Dreaming\nmHalInteractiveModeEnabled=true\nDisplay Power: state=ON", "on"},
+		"dreaming noninteractive display on": {"mWakefulness=Dreaming\nmHalInteractiveModeEnabled=false\nDisplay Power: state=ON", "off"},
+		"empty output":                       {"", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Equal(t, tc.want, screenState(tc.output))
+		})
+	}
+}
+
+func TestReadScreenStateUsesOnlyNarrowPowerAndKeyguardProbes(t *testing.T) {
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb -s serial-1 shell dumpsys power":  []byte("mWakefulness=Dozing\nmWakefulnessChanging=false\nDisplay Power: state=ON"),
+		"adb -s serial-1 shell dumpsys window": []byte("mShowingLockscreen=true isStatusBarKeyguard=true\nmCurrentFocus=Window{u0 com.example.home/.Main}"),
+	}}
+	state, err := NewWithRunner(runner, "serial-1").ReadScreenState(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, "off", state.ScreenState)
+	require.Equal(t, "locked", state.LockState)
+	require.Equal(t, "com.example.home", state.ForegroundPackage)
+	require.Equal(t, []string{
+		"adb -s serial-1 shell dumpsys power",
+		"adb -s serial-1 shell dumpsys window",
+	}, runner.calls, "screen state verification must not run the full ReadState diagnostics")
+}

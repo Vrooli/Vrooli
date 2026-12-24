@@ -221,6 +221,47 @@ func TestAgentStartSerializesBooleanFlags(t *testing.T) {
 	}
 }
 
+// The program-runtime binding validates required manifest arguments by their
+// manifest names, so a friendly positional must bind to the proto field it
+// populates. Without the bind, `device-control.capabilities` and
+// `device-control.run-goal` fail with `missing required field "id"` before any
+// RPC is issued.
+func TestDeviceGoalManifestMapsDevicePositionalToProtoField(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "manifest.json"))
+	if err != nil {
+		t.Fatalf("read CLI manifest: %v", err)
+	}
+	manifest, err := cliapp.ParseManifest(raw)
+	if err != nil {
+		t.Fatalf("parse CLI manifest: %v", err)
+	}
+	want := map[string]bool{"surface": false, "plan": false, "run": false}
+	for _, group := range manifest.Groups {
+		if group.Name != "device" {
+			continue
+		}
+		for _, command := range group.Commands {
+			if _, ok := want[command.Name]; !ok {
+				continue
+			}
+			for _, positional := range command.Positionals {
+				if positional.Name != "id" {
+					continue
+				}
+				if positional.Bind == nil || positional.Bind.Field != "device" {
+					t.Fatalf("device %s positional bind = %+v, want device", command.Name, positional.Bind)
+				}
+				want[command.Name] = true
+			}
+		}
+	}
+	for name, found := range want {
+		if !found {
+			t.Fatalf("device %s is missing its device positional binding", name)
+		}
+	}
+}
+
 func TestAgentStartManifestMapsFriendlyDeviceFlagToProtoField(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "manifest.json"))
 	if err != nil {

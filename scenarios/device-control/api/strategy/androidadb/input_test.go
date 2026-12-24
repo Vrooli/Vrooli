@@ -38,18 +38,24 @@ func TestActuateTapTextAndLifecycleUseADBVerbs(t *testing.T) { // [REQ:DVC-P0-01
 func TestSettingsOpenAllowsOnlyExplicitWifiNetworkDisplayAndAccessibilityIntents(t *testing.T) {
 	runner := &scriptedRunner{}
 	adapter := NewWithRunner(runner, "serial-1")
-	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "wifi"}))
-	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "network"}))
-	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "display"}))
-	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "accessibility"}))
+	for _, route := range []string{"wifi", "network", "display", "accessibility", "sound", "battery", "storage", "apps", "security", "location", "about"} {
+		require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: route}))
+	}
 	require.Equal(t, []string{
 		"adb -s serial-1 shell am start -a android.settings.WIFI_SETTINGS",
 		"adb -s serial-1 shell am start -a android.settings.WIFI_SETTINGS",
 		"adb -s serial-1 shell am start -a android.settings.DISPLAY_SETTINGS",
 		"adb -s serial-1 shell am start -a android.settings.ACCESSIBILITY_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.SOUND_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.BATTERY_SAVER_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.INTERNAL_STORAGE_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.APPLICATION_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.SECURITY_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.LOCATION_SOURCE_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.DEVICE_INFO_SETTINGS",
 	}, runner.calls)
 	require.Error(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "accounts"}))
-	require.Len(t, runner.calls, 4, "unsupported settings routes must not reach ADB")
+	require.Len(t, runner.calls, 11, "unsupported settings routes must not reach ADB")
 }
 
 func TestADBActuatesNativePixelSwipeAndAndroidNavigationKeys(t *testing.T) {

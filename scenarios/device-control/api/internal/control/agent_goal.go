@@ -35,6 +35,19 @@ func directAgentGoalPlanForAssertion(goal, expectedForeground string, allowed ma
 	if (lowerGoal == "open_accessibility" || lowerGoal == "open_accessibility_settings") && allowed["settings-open"] && androidPackageName.MatchString(strings.TrimSpace(expectedForeground)) {
 		return internalflows.AgentPlan{StepKind: "settings-open", Action: "accessibility"}, true
 	}
+	for goal, action := range map[string]string{
+		"open_sound_settings":    "sound",
+		"open_battery_settings":  "battery",
+		"open_storage_settings":  "storage",
+		"open_app_settings":      "apps",
+		"open_security_settings": "security",
+		"open_location_settings": "location",
+		"open_about_settings":    "about",
+	} {
+		if lowerGoal == goal && allowed["settings-open"] && androidPackageName.MatchString(strings.TrimSpace(expectedForeground)) {
+			return internalflows.AgentPlan{StepKind: "settings-open", Action: action}, true
+		}
+	}
 	if !allowed["launch"] {
 		return internalflows.AgentPlan{}, false
 	}

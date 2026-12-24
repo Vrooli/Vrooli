@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
@@ -101,6 +102,10 @@ type Result struct {
 	OriginalHeight    int             `json:"original_height"`
 	Evidence          []EvidenceEvent `json:"evidence"`
 	UnavailableReason string          `json:"unavailable_reason,omitempty"`
+	// Inference carries gateway usage and routing facts for a vision attempt.
+	// Semantic and anchor-only resolutions leave it nil so no inference cost
+	// is attributed without a call.
+	Inference *AgentInferenceEvidence `json:"inference,omitempty"`
 }
 
 // Gateway resolves ai-gateway lazily, so device-control remains healthy for
@@ -274,7 +279,9 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Result, error) {
 		PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String(), PrivacySource: visionPrivacyProvenance,
 	})
 
+	visionStarted := time.Now()
 	response, err := r.runVision(ctx, req)
+	visionLatencyMS := time.Since(visionStarted).Milliseconds()
 	if err != nil {
 		var unavailable *UnavailableError
 		if errors.As(err, &unavailable) {
@@ -285,7 +292,11 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Result, error) {
 	if response == nil {
 		return r.resolveUnavailable(req, result, "empty_gateway_response")
 	}
+	result.Inference = visualInferenceEvidence(response, visionLatencyMS)
 	if response.GetError() != nil {
+		if result.Inference != nil {
+			result.Inference.Outcome = "gateway_error"
+		}
 		if response.GetError().GetCode() == inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_UNAVAILABLE {
 			return r.resolveUnavailable(req, result, "gateway_route_unavailable")
 		}
@@ -297,12 +308,21 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Result, error) {
 		Confidence float64   `json:"confidence"`
 	}
 	if err := json.Unmarshal([]byte(response.GetValueJson()), &value); err != nil {
+		if result.Inference != nil {
+			result.Inference.Outcome = "invalid_result"
+		}
 		return Result{}, fmt.Errorf("decode locate.visual response: %w", err)
 	}
 	if !value.Found || !validBounds(value.Bounds) || !finite(value.Confidence) || value.Confidence < 0 || value.Confidence > 1 {
+		if result.Inference != nil {
+			result.Inference.Outcome = "unresolved"
+		}
 		return Result{}, fmt.Errorf("%w: locate.visual returned an invalid result", ErrUnresolved)
 	}
 	if value.Confidence < threshold {
+		if result.Inference != nil {
+			result.Inference.Outcome = "confidence_below_threshold"
+		}
 		if fallback, ok := fallbackResult(req, result, "confidence_below_threshold"); ok {
 			return fallback, nil
 		}
@@ -318,6 +338,9 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Result, error) {
 	result.Confidence = value.Confidence
 	result.Provider = response.GetProvider()
 	result.Model = response.GetModel()
+	if result.Inference != nil {
+		result.Inference.Outcome = "selected"
+	}
 	result.Evidence = append(result.Evidence, EvidenceEvent{Name: "resolved", Rung: VisionRung, Confidence: ptr(value.Confidence)})
 	if req.Anchors != nil {
 		// A successful vision result becomes a deterministic replay anchor. The
@@ -328,6 +351,27 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Result, error) {
 		}
 	}
 	return result, nil
+}
+
+// visualInferenceEvidence turns one gateway response into the same usage and
+// routing evidence shape the bounded agent planner records. It keeps provider
+// and model selection gateway-owned while letting live graphs attribute the
+// vision call to the exact node and session.
+func visualInferenceEvidence(response *inferencev1.RunResponse, latencyMS int64) *AgentInferenceEvidence {
+	if response == nil {
+		return nil
+	}
+	evidence := agentInferenceEvidence(response, LocateVisualRole)
+	if evidence == nil {
+		return nil
+	}
+	evidence.PrivacyClass = sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String()
+	evidence.PrivacyProvenance = visionPrivacyProvenance
+	evidence.GatewayCallAttempted = true
+	evidence.LatencyMS = latencyMS
+	evidence.GatewayRunMS = latencyMS
+	evidence.InputModalities = []string{"text", "image"}
+	return evidence
 }
 
 func (r *Resolver) runVision(ctx context.Context, req Request) (*inferencev1.RunResponse, error) {

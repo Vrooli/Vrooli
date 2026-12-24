@@ -328,6 +328,7 @@ func writeError(w http.ResponseWriter, err error) {
 		{ErrOriginChanged, http.StatusConflict},
 		{ErrViewportChanged, http.StatusConflict},
 		{ErrInputRejected, http.StatusConflict},
+		{ErrPrivateContent, http.StatusLocked},
 		{ErrInvalid, http.StatusBadRequest},
 	} {
 		if errors.Is(err, mapped.failure) {

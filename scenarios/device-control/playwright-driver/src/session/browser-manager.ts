@@ -183,9 +183,12 @@ export class BrowserManager {
     backend: BrowserBackend = 'managed'
   ): Promise<Browser> {
     const wavPath = fakeMicrophoneWav?.trim() ?? '';
-    const executablePath = backend === 'installed'
+    let executablePath = backend === 'installed'
       ? resolveInstalledExecutablePath(this.config.browser.executablePath)
       : this.config.browser.executablePath || undefined;
+    if (allowExtensionDebugging && backend !== 'installed') {
+      executablePath = resolveExtensionBrowserExecutable(executablePath);
+    }
     const key = getBrowserPoolKey(wavPath, audioStrategy, allowExtensionDebugging, sessionIsolationKey, backend, executablePath);
     if (allowExtensionDebugging && !sessionIsolationKey.trim()) {
       throw new Error('extension debugging requires a session-specific browser pool key');
@@ -280,6 +283,9 @@ export class BrowserManager {
       headless: this.config.browser.headless,
       executablePath,
       args,
+      // Playwright disables extensions by default. Managed extension sessions
+      // need extensions enabled and the CDP Extensions domain available.
+      ...(extensionDebugging ? { ignoreDefaultArgs: ['--disable-extensions'] } : {}),
     });
 
     let version: string;
@@ -399,6 +405,20 @@ export class BrowserManager {
 }
 
 /** Chromium launch configuration is process-wide, so every launch axis is keyed. */
+function resolveExtensionBrowserExecutable(configured?: string): string | undefined {
+  const explicit = process.env.DEVICE_CONTROL_EXTENSION_BROWSER_EXECUTABLE_PATH?.trim();
+  if (explicit && existsSync(explicit) && statSync(explicit).isFile()) return explicit;
+  const candidates = process.platform === 'darwin'
+    ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
+    : process.platform === 'win32'
+      ? []
+      : ['/opt/google/chrome/chrome', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  for (const candidate of candidates) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  }
+  return configured;
+}
+
 export function getBrowserPoolKey(
   fakeMicrophoneWav = '',
   strategy: AudioStrategy = 'host_device',

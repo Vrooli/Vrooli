@@ -257,27 +257,141 @@ func verifyAgentGoalOutcome(goal string, snapshot *strategy.SemanticSnapshot, st
 	if err := verifyAgentOutcomeAssertions(snapshot, state, selected, foreground, screen); err != nil {
 		return err
 	}
-	if strings.ToLower(strings.TrimSpace(goal)) == "open_wifi_settings" {
-		return verifyAgentWiFiSettingsSurface(snapshot, state)
+	if proof, ok := agentSettingsSurfaceProofForGoal(goal); ok && strings.TrimSpace(foreground) == proof.Package {
+		return verifyAgentSettingsSurface(snapshot, state, proof)
 	}
 	return nil
 }
 
-func verifyAgentWiFiSettingsSurface(snapshot *strategy.SemanticSnapshot, state strategy.DeviceState) error {
-	if err := verifyAgentForegroundPackage(state, "com.android.settings"); err != nil {
+type agentSettingsSurfaceProof struct {
+	Name    string
+	Labels  []string
+	Package string
+}
+
+func agentSettingsSurfaceProofForGoal(goal string) (agentSettingsSurfaceProof, bool) {
+	switch strings.ToLower(strings.TrimSpace(goal)) {
+	case "open_wifi_settings":
+		return agentSettingsSurfaceProof{
+			Name: "Wi-Fi settings", Package: "com.android.settings",
+			Labels: []string{"wi-fi", "wifi", "wi-fi settings", "wifi settings"},
+		}, true
+	case "open_display_settings":
+		return agentSettingsSurfaceProof{
+			Name: "Display settings", Package: "com.android.settings",
+			Labels: []string{"display", "display settings"},
+		}, true
+	case "open_accessibility", "open_accessibility_settings":
+		return agentSettingsSurfaceProof{
+			Name: "Accessibility settings", Package: "com.android.settings",
+			Labels: []string{"accessibility", "accessibility settings"},
+		}, true
+	case "open_sound_settings":
+		return agentSettingsSurfaceProof{
+			Name: "Sound settings", Package: "com.android.settings",
+			Labels: []string{"sound", "sound settings"},
+		}, true
+	case "open_battery_settings":
+		return agentSettingsSurfaceProof{
+			Name: "Battery settings", Package: "com.android.settings",
+			Labels: []string{"battery saver", "battery settings", "battery"},
+		}, true
+	case "open_storage_settings":
+		return agentSettingsSurfaceProof{
+			Name: "Storage settings", Package: "com.android.settings",
+			Labels: []string{"storage", "storage settings", "device storage", "internal storage"},
+		}, true
+	case "open_app_settings":
+		return agentSettingsSurfaceProof{
+			Name: "App info settings", Package: "com.android.settings",
+			Labels: []string{"app info", "apps", "apps & notifications", "applications", "app settings"},
+		}, true
+	case "open_security_settings":
+		return agentSettingsSurfaceProof{
+			Name: "Security settings", Package: "com.android.settings",
+			Labels: []string{"security", "security settings"},
+		}, true
+	case "open_location_settings":
+		return agentSettingsSurfaceProof{
+			Name: "Location settings", Package: "com.android.settings",
+			Labels: []string{"location", "location settings"},
+		}, true
+	case "open_about_settings":
+		return agentSettingsSurfaceProof{
+			Name: "About phone settings", Package: "com.android.settings",
+			Labels: []string{"about phone", "about device", "about settings"},
+		}, true
+	default:
+		return agentSettingsSurfaceProof{}, false
+	}
+}
+
+// verifyAgentSettingsSurface requires independent evidence that the intended
+// Settings page—not just the Settings app or a same-named menu row—is visible.
+// When bounds are present, the page title must sit in the top action-bar region;
+// a menu item below it (for example "Display" on the Settings root) cannot
+// satisfy the claim.
+func verifyAgentSettingsSurface(snapshot *strategy.SemanticSnapshot, state strategy.DeviceState, proof agentSettingsSurfaceProof) error {
+	if err := verifyAgentForegroundPackage(state, proof.Package); err != nil {
 		return err
 	}
-	if snapshot == nil || snapshot.Truncated || len(snapshot.Elements) == 0 {
-		return fmt.Errorf("Wi-Fi settings semantics were not independently observed")
+	if snapshot == nil {
+		return fmt.Errorf("%s semantics were not independently observed: observation returned no snapshot", proof.Name)
+	}
+	if len(snapshot.Elements) == 0 {
+		return fmt.Errorf("%s semantics were not independently observed: snapshot had no elements", proof.Name)
+	}
+	// A long unrelated label or later list row can set snapshot.Truncated while
+	// the early action-bar title evidence remains complete. Require the title
+	// in the top region below; do not reject the whole page for unrelated
+	// clipping. A missing title on a truncated snapshot still fails closed.
+	screenHeight := state.DisplayHeight
+	if screenHeight <= 0 {
+		for _, element := range snapshot.Elements {
+			if element.Bounds[3] > screenHeight && element.Bounds[3] > element.Bounds[1] {
+				screenHeight = element.Bounds[3]
+			}
+		}
 	}
 	for _, element := range snapshot.Elements {
 		if element.TextRedacted {
 			continue
 		}
-		label := strings.ToLower(strings.TrimSpace(element.Text))
-		if label == "wi-fi" || label == "wifi" || label == "wi-fi settings" || label == "wifi settings" {
-			return nil
+		label := normalizeAgentSettingsLabel(element.Text)
+		if label == "" {
+			label = normalizeAgentSettingsLabel(element.Description)
 		}
+		matched := false
+		for _, want := range proof.Labels {
+			if label == want {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		if element.Bounds[3] > element.Bounds[1] && screenHeight > 0 && element.Bounds[1] > screenHeight/5 {
+			continue
+		}
+		return nil
 	}
-	return fmt.Errorf("the foreground app is Settings, but its Wi-Fi settings page was not independently identified")
+	if snapshot.Truncated {
+		return fmt.Errorf("the foreground app is Settings, but its %s page was not independently identified in a truncated snapshot", proof.Name)
+	}
+	return fmt.Errorf("the foreground app is Settings, but its %s page was not independently identified", proof.Name)
+}
+
+func normalizeAgentSettingsLabel(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	value = strings.NewReplacer(
+		"\u2010", "-", "\u2011", "-", "\u2012", "-", "\u2013", "-",
+		"\u2014", "-", "\u2212", "-", "\u00a0", " ", "\u202f", " ",
+	).Replace(value)
+	return strings.Join(strings.Fields(value), " ")
+}
+
+func verifyAgentWiFiSettingsSurface(snapshot *strategy.SemanticSnapshot, state strategy.DeviceState) error {
+	proof, _ := agentSettingsSurfaceProofForGoal("open_wifi_settings")
+	return verifyAgentSettingsSurface(snapshot, state, proof)
 }

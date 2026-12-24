@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/hostdesktop"
 )
 
 var ErrAgentRunOperationUnauthorized = errors.New("Agent Manager device authorization is no longer valid")
@@ -59,6 +61,14 @@ func authorizeAgentRunOperation(ctx context.Context) error {
 func (s *Service) agentIterationLease(ctx context.Context, deviceID, actor string) (Session, bool, error) {
 	session, err := s.agentExecutionSession(ctx, deviceID)
 	if err != nil || session.ID != "" {
+		return session, false, err
+	}
+	if deviceID == hostdesktop.ID {
+		if adapter, ok := s.localDesktopStrategy(deviceID); ok {
+			session, err = adapter.AgentLease(ctx)
+			return session, false, err
+		}
+		session, err = s.desktopAgentLease(ctx)
 		return session, false, err
 	}
 	session, err = s.AcquireContext(ctx, deviceID, actor, 2*time.Minute)

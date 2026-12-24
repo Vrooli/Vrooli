@@ -14,7 +14,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
 )
 
-const operatorControlLease = 45 * time.Second
+const operatorControlLease = 90 * time.Second
 
 // IsPermissionDenied reports whether a broker action was refused by the
 // current permission profile or consent owner.
@@ -256,6 +256,7 @@ func (b *Broker) ClaimOperatorTab(owner, id, token string) (OperatorTab, error) 
 		return OperatorTab{}, browsertargets.ErrLease
 	}
 	e.operatorControlID = uuid.NewString()
+	e.operatorActivity.Reset()
 	e.operatorToken = uuid.NewString()
 	e.operatorControlUntil = now.Add(operatorControlLease)
 	e.humanControlUntil = e.operatorControlUntil
@@ -290,6 +291,7 @@ func (b *Broker) TakeOperatorTab(owner, id, expectedControlID string) (OperatorT
 		return OperatorTab{}, browsertargets.ErrClaimed
 	}
 	e.operatorControlID = uuid.NewString()
+	e.operatorActivity.Reset()
 	e.operatorToken = uuid.NewString()
 	e.operatorControlUntil = now.Add(operatorControlLease)
 	e.humanControlUntil = e.operatorControlUntil
@@ -448,9 +450,10 @@ func (b *Broker) NavigateOperatorTab(ctx context.Context, owner, id, token, addr
 	return b.applyOperatorTabAction(ctx, e, in, e.operatorControlUntil)
 }
 
-// CloseOperatorTab stops sharing the operator's own selected tab. Ending a
-// local share is always safe for its human owner and does not depend on the
-// agent run still being active.
+// CloseOperatorTab ends the operator's tab session. A dedicated agent tab is
+// also closed in Chrome; a person's own selected tab only stops sharing.
+// Ending a local share is always safe for its human owner and does not depend
+// on the agent run still being active.
 func (b *Broker) CloseOperatorTab(ctx context.Context, owner, id string) error {
 	e, err := b.operatorEntry(owner, id)
 	if err != nil {

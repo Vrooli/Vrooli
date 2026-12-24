@@ -17,11 +17,13 @@
 package modules
 
 import (
+	internalbenchmarks "github.com/vrooli/vrooli/scenarios/device-control/api/internal/benchmarks"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/surfaces"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/verification"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/workbench"
 
+	benchmarksH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/benchmarks"
 	capsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/capabilities"
 	controlH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/control"
 	deviceworkspaceH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/deviceworkspace"
@@ -56,6 +58,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out := make([]module.EndpointDescriptor, 0)
 	out = append(out, healthH.Endpoints...)
 	out = append(out, capsH.Endpoints...)
+	out = append(out, benchmarksH.Endpoints...)
 	out = append(out, controlH.Endpoints...)
 	out = append(out, deviceworkspaceH.Endpoints...)
 	out = append(out, deviceworkspaceH.HistoryEndpoints...)
@@ -152,6 +155,7 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(healthH.Schema),
 		apidb.SchemaProviderFunc(lifecycleH.Schema),
+		apidb.SchemaProviderFunc(internalbenchmarks.Schema),
 		apidb.SchemaProviderFunc(surfaces.Schema),
 		apidb.SchemaProviderFunc(verification.Schema),
 		apidb.SchemaProviderFunc(workbench.Schema),

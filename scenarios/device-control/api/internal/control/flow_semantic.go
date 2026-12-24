@@ -24,6 +24,11 @@ func (e *flowStep) semanticAssert(ctx context.Context) error {
 
 func (e *flowStep) semanticTarget(ctx context.Context) error {
 	hasTree := e.declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable
+	if actuator, ok := e.adapter.(strategy.SemanticRefActuator); ok && hasTree {
+		if handled, err := e.trySemanticRef(ctx, actuator); handled || err != nil {
+			return err
+		}
+	}
 	if resolver, ok := e.adapter.(strategy.SemanticSnapshotResolver); ok && hasTree {
 		if handled, err := e.trySnapshot(ctx, resolver); handled || err != nil {
 			return err
@@ -68,6 +73,59 @@ func (e *flowStep) semanticTarget(ctx context.Context) error {
 		return fmt.Errorf("semantic resolver returned invalid device bounds")
 	}
 	return e.tapResolved(ctx, [4]int(resolved.DeviceBounds), Resolution{Target: e.step.Target, Rung: resolved.Rung, Confidence: resolved.Confidence}, nil)
+}
+
+// trySemanticRef executes a semantic target through an opaque provider
+// reference from the current semantic observation. It is used when the
+// adapter can activate an accessibility element directly and has no
+// coordinate-bounds resolver. Missing targets fall through to the visual
+// resolver rather than failing a graph that has a screenshot fallback.
+func (e *flowStep) trySemanticRef(ctx context.Context, actuator strategy.SemanticRefActuator) (bool, error) {
+	snapshot, available := semanticSnapshotFromContext(ctx)
+	proof := Resolution{Target: e.step.Target, Rung: "semantic-ref-reuse", Confidence: 1}
+	if !available {
+		observer, ok := e.adapter.(strategy.SemanticObserver)
+		if !ok {
+			return false, nil
+		}
+		if err := authorizeAgentRunOperation(ctx); err != nil {
+			return false, err
+		}
+		started := time.Now()
+		observed, err := observer.ObserveSemantics(ctx)
+		elapsed := time.Since(started)
+		if err != nil || !freshSemanticSnapshot(observed, time.Now()) {
+			return false, nil
+		}
+		snapshot = observed
+		proof.Rung = "semantic-ref-observation"
+		proof.ObservationMS, proof.ObservationUS = elapsed.Milliseconds(), elapsed.Microseconds()
+	}
+	if snapshot.Truncated {
+		return true, fmt.Errorf("complete semantic observation is required for a semantic reference target")
+	}
+	var match *strategy.SemanticElement
+	for i := range snapshot.Elements {
+		item := &snapshot.Elements[i]
+		if item.Ref == "" || !item.Enabled || item.Editable || (!item.Clickable && !item.Focusable) {
+			continue
+		}
+		if item.Text == e.step.Target || item.Description == e.step.Target || item.ResourceID == e.step.Target {
+			if match != nil {
+				return true, fmt.Errorf("semantic target must match exactly one enabled actionable non-editable control")
+			}
+			match = item
+		}
+	}
+	if match == nil {
+		return false, nil
+	}
+	proof.Source, proof.FreshnessMS = snapshot.Source, snapshot.FreshnessMS
+	e.result.Resolutions = append(e.result.Resolutions, proof)
+	if err := e.dispatch(ctx, func() error { return actuator.ActuateSemanticRef(ctx, match.Ref) }); err != nil {
+		return true, err
+	}
+	return true, nil
 }
 
 func (e *flowStep) trySnapshot(ctx context.Context, resolver strategy.SemanticSnapshotResolver) (bool, error) {

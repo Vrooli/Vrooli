@@ -27,6 +27,13 @@ importScripts(
   'lease.js', 'commands.js', 'registered-host.js', 'return.js', 'workspace.js',
 );
 
+// Resume a remembered Web Console host whenever the MV3 worker starts. Reloads
+// and browser restarts do not reliably replay onStartup/onInstalled and can
+// drop the alarm, which would otherwise leave the registered host offline
+// until the person opens the popup.
+void pollHost();
+void sweepAgentTabs().catch(() => {});
+
 // Permission prompts can close the popup. Bound the wait in the worker so a
 // dismissed prompt cannot lock out later attempts or grant a late share.
 async function requestOrigins(origins) {
@@ -180,9 +187,10 @@ chrome.storage.onChanged?.addListener((changes, area) => {
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.url || changeInfo.status === 'loading') stopOnTabChange(tabId);
+  if (changeInfo.pinned) void releaseAgentTabToOwner(tabId).catch(() => {});
   if (!active || tabId !== active.tabId) return;
   if (changeInfo.url) active.currentURL = changeInfo.url;
-  if (active.observations?.size && changeInfo.url && credentialAddress(changeInfo.url)) {
+  if (active.observations?.size && changeInfo.url && !active.agentTab && credentialAddress(changeInfo.url)) {
     stopObservationStreams(active, { type: 'denied', reason: 'private_content' });
   }
   if (changeInfo.pinned) active.closeAfterRun = false;
@@ -202,7 +210,12 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
 
 chrome.tabs.onActivated.addListener(info => {
   stopOnTabChange(info.tabId, true);
-  if (active?.tabId === info.tabId) active.closeAfterRun = false;
+  if (active?.tabId === info.tabId) {
+    active.closeAfterRun = false;
+    void releaseAgentTabToOwner(info.tabId).catch(() => {});
+  } else {
+    void releaseAgentTabToOwner(info.tabId).catch(() => {});
+  }
   if (active && !active.background && info.tabId !== active.tabId) revoke();
 });
 
@@ -239,6 +252,44 @@ chrome.debugger?.onDetach?.addListener((target, reason) => {
 
 chrome.tabs.onRemoved.addListener(id => {
   void forgetReturn(id);
+  void forgetAgentTab(id).catch(() => {});
   stopOnTabChange(id);
-  if (active?.tabId === id) revoke();
+  if (active?.agentTab) active.childTabIds?.delete(id);
+  if (active?.tabId !== id) return;
+  if (!active.agentTab || active.rootTabId === id) return revoke();
+  // A sign-in popup closed after completing: return control to the agent tab
+  // that opened it instead of ending the operator's standing run.
+  chrome.tabs.get(active.rootTabId).then(root => {
+    if (!active || active.revoking || active.rootTabId !== root.id || root.incognito) return revoke();
+    const tabs = active.childTabIds ? Array.from(active.childTabIds) : [];
+    const nextId = tabs.length ? tabs[tabs.length - 1] : null;
+    const choose = nextId ? chrome.tabs.get(nextId).catch(() => root) : Promise.resolve(root);
+    return choose.then(tab => {
+      if (!active || active.revoking) return;
+      if (active.childTabIds) active.childTabIds.delete(tab.id);
+      active.tabId = tab.id;
+      active.epoch++;
+      active.controls = null;
+      active.previewFrame = null;
+      active.screencastImage = null;
+      active.debuggerReady = null;
+      active.currentURL = tab.url || tab.pendingUrl || '';
+    });
+  }).catch(() => revoke());
+});
+
+chrome.tabs.onCreated?.addListener(tab => {
+  if (!active || !leaseIsLive(active) || !active.agentTab || !tab || tab.incognito) return;
+  if (!Number.isInteger(tab.openerTabId)) return;
+  const opener = tab.openerTabId;
+  if (opener !== active.rootTabId && !active.childTabIds?.has(opener)) return;
+  active.childTabIds?.add(tab.id);
+  active.tabId = tab.id;
+  active.epoch++;
+  active.controls = null;
+  active.previewFrame = null;
+  active.screencastImage = null;
+  active.debuggerReady = null;
+  if (typeof stopPreview === 'function') stopPreview(active);
+  active.currentURL = tab.url || tab.pendingUrl || '';
 });

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	internalbenchmarks "github.com/vrooli/vrooli/scenarios/device-control/api/internal/benchmarks"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/capabilities"
 	internalclock "github.com/vrooli/vrooli/scenarios/device-control/api/internal/clock"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
@@ -34,6 +35,7 @@ import (
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
+	"github.com/vrooli/api-core/provenance"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
 	"github.com/vrooli/api-core/workspaceipc"
@@ -43,6 +45,7 @@ import (
 	browserdb "github.com/vrooli/vrooli/scenarios/device-control/api/browser/database"
 	_ "modernc.org/sqlite"
 
+	benchmarksH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/benchmarks"
 	capsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/capabilities"
 	controlH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/control"
 	desktopH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/desktop"
@@ -78,6 +81,12 @@ func scenarioStorageRoots() (storage.Paths, error) {
 }
 
 func main() {
+	if os.Getenv(internalbenchmarks.LocalVLMSupervisorEnv) == "1" {
+		if err := internalbenchmarks.RunLocalVLMSupervisorFromEnv(); err != nil {
+			log.Fatalf("local vlm supervisor: %v", err)
+		}
+		return
+	}
 	if preflight.Run(preflight.Config{ScenarioName: "device-control"}) {
 		return
 	}
@@ -296,6 +305,13 @@ func main() {
 	}
 	agentAuthority := deviceworkspaceH.AgentManagerAuthority(resolveAgentManager)
 	agentAuthority.UseControlService(controlService)
+	controlService.SetDesktopAgentAuthorizer(func(ctx context.Context, binding control.DeviceTargetRunBinding) error {
+		token := provenance.ForwardedIdentityToken(ctx)
+		if token == "" {
+			return fmt.Errorf("host desktop graphs require a verified Agent Manager run identity")
+		}
+		return agentAuthority.VerifyDeviceTargetGrant(ctx, token, binding)
+	})
 	if err := agentAuthority.Guests().RestoreRoutedGuests(context.Background()); err != nil {
 		log.Printf("restore routed Android guests: %v", err)
 	}
@@ -316,6 +332,17 @@ func main() {
 	if err != nil {
 		log.Fatalf("initialize browser control: %v", err)
 	}
+	if browsers.Targets != nil {
+		controlService.SetBrowserTargets(browsers.Targets)
+	}
+	benchmarkCatalog, err := internalbenchmarks.LoadCatalog(environment.Value(processEnv, "DEVICE_CONTROL_BENCHMARK_CATALOG_FILE"))
+	if err != nil {
+		log.Fatalf("benchmark catalog initialization failed: %v", err)
+	}
+	benchmarkOracle := internalbenchmarks.NewPlaygroundOracle()
+	benchmarkService := internalbenchmarks.NewService(benchmarkCatalog, benchmarkOracle, &internalbenchmarks.ManagedBrowserFactory{Targets: browsers.Targets}, db.Primary())
+	benchmarkService.AgentSessions = &internalbenchmarks.ControlDeviceAgentBackend{Service: controlService}
+	controlService.SetRouteOutcomeSink(benchmarkService)
 	if browsers.WebViews != nil {
 		browsers.WebViews.SetOwner(controlService.ClaimWebView)
 		controlService.SetWebViewEngine(browsers.WebViews)
@@ -342,6 +369,8 @@ func main() {
 		lifecycleH.Module(lifecycleProvider),
 		capsH.Module(registry),
 		operator.Native(controlH.ModuleWithAgentAuthority(controlService, creditAuthorization, runAuthority.Bind)),
+		operator.Native(benchmarksH.Module(benchmarkService)),
+		internalbenchmarks.PlaygroundModule(benchmarkCatalog, benchmarkOracle),
 		workspace,
 		deviceworkspaceH.AgentModule(controlService, agentAuthority),
 		operator.Private(desktop),
@@ -379,6 +408,11 @@ func main() {
 		// contract so bounded Android operations return their actual outcome.
 		WriteTimeout: control.FlowHTTPWriteTimeout(),
 		Cleanup: func(ctx context.Context) error {
+			if benchmarkService.LocalVLM != nil {
+				if _, err := benchmarkService.LocalVLM.Shutdown(ctx); err != nil {
+					log.Printf("stop local vlm server: %v", err)
+				}
+			}
 			if stopWorkspace != nil {
 				stopWorkspace()
 			}

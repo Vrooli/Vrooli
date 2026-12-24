@@ -21,6 +21,7 @@ if (!apiPort) {
 }
 
 const connectRpcPath = /^\/(?:vrooli\.device_control|browser_automation_studio)\.v1\./
+const benchmarkPlaygroundPath = /^\/benchmarks\/playground(?:\/|$)/
 
 startScenarioServer({
   uiPort,
@@ -66,7 +67,7 @@ startScenarioServer({
   },
   setupRoutes(app) {
     app.use((req, res, next) => {
-      if (!connectRpcPath.test(req.path)) {
+      if (!connectRpcPath.test(req.path) && !benchmarkPlaygroundPath.test(req.path)) {
         next()
         return
       }

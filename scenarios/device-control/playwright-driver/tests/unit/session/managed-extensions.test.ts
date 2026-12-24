@@ -35,8 +35,8 @@ describe('managed extension operations', () => {
   };
   let session: SessionState;
   let send: jest.Mock;
-  let newPage: jest.Mock;
   let installed: boolean;
+  let permissionReport: Record<string, unknown>;
   let manifestBytes: Buffer;
 
   beforeAll(async () => {
@@ -73,7 +73,32 @@ describe('managed extension operations', () => {
   beforeEach(async () => {
     await writeFile(join(directory, 'manifest.json'), manifestBytes);
     installed = false;
+    permissionReport = {
+      protocol: 'vrooli.extension-permissions.v1',
+      extension_id: artifact.extension_id,
+      version: artifact.version,
+      permissions: ['storage'],
+      host_permissions: ['https://example.test/*'],
+      observed_at: new Date().toISOString(),
+      source: 'chrome.permissions.getAll',
+    };
+    const listeners = new Map<string, Set<(payload: unknown) => void>>();
     send = jest.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === 'Target.getTargets') {
+        return { targetInfos: [{ targetId: 'worker-target', type: 'service_worker', url: `chrome-extension://${artifact.extension_id}/background.js` }] };
+      }
+      if (method === 'Target.attachToTarget') {
+        return { sessionId: 'worker-session' };
+      }
+      if (method === 'Target.sendMessageToTarget') {
+        const message = JSON.parse(String(params?.message ?? '{}')) as { id?: number };
+        const value = { status: 'ready', text: JSON.stringify(permissionReport) };
+        for (const listener of listeners.get('Target.receivedMessageFromTarget') ?? []) {
+          listener({ sessionId: 'worker-session', message: JSON.stringify({ id: message.id, result: { result: { type: 'object', value } } }) });
+        }
+        return {};
+      }
+      if (method === 'Target.detachFromTarget') return {};
       if (method === 'Extensions.loadUnpacked') {
         expect(params).toEqual({ path: resolve(directory), enableInIncognito: true });
         installed = true;
@@ -99,31 +124,18 @@ describe('managed extension operations', () => {
       throw new Error(`unexpected CDP method ${method}`);
     });
     const browser = {
-      newBrowserCDPSession: jest.fn(async () => ({ send, detach: jest.fn(async () => undefined) })),
-    };
-    const locator = {
-      waitFor: jest.fn(async () => undefined),
-      evaluate: jest.fn(async () => ({
-        status: 'ready',
-        text: JSON.stringify({
-          protocol: 'vrooli.extension-permissions.v1',
-          extension_id: artifact.extension_id,
-          version: artifact.version,
-          permissions: ['storage'],
-          host_permissions: ['https://example.test/*'],
-          observed_at: new Date().toISOString(),
-          source: 'chrome.permissions.getAll',
+      newBrowserCDPSession: jest.fn(async () => ({
+        send,
+        detach: jest.fn(async () => undefined),
+        on: jest.fn((event: string, listener: (payload: unknown) => void) => {
+          if (!listeners.has(event)) listeners.set(event, new Set());
+          listeners.get(event)!.add(listener);
+        }),
+        off: jest.fn((event: string, listener: (payload: unknown) => void) => {
+          listeners.get(event)?.delete(listener);
         }),
       })),
     };
-    const page = {
-      goto: jest.fn(async (url: string) => {
-        expect(url).toBe(`chrome-extension://${artifact.extension_id}/__vrooli_bas/permission-report.html`);
-      }),
-      locator: jest.fn(() => locator),
-      close: jest.fn(async () => undefined),
-    };
-    newPage = jest.fn(async () => page);
     session = {
       id: 'driver-session',
       externalTarget: false,
@@ -140,7 +152,6 @@ describe('managed extension operations', () => {
         },
       } },
       browser,
-      context: { newPage },
     } as unknown as SessionState;
   });
 
@@ -231,18 +242,15 @@ describe('managed extension operations', () => {
     expect(entries[0].host_permissions).toEqual(['https://example.test/*']);
     expect(entries[0].permission_evidence).toMatchObject({ status: 'effective', source: 'chrome.permissions.getAll.v1', scope: 'grant_set_only', per_tab_site_access: 'not_measured' });
     expect((entries[0].permission_evidence as { observed_at?: string }).observed_at).toBeTruthy();
-    expect(newPage).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('Target.getTargets');
   });
 
-  it('keeps a stale permission page unavailable and denies a profile mismatch', async () => {
+  it('keeps a stale permission report unavailable and denies a profile mismatch', async () => {
     installed = true;
-    const page = await session.context.newPage();
-    const report = page.locator('#report');
-    jest.mocked(report.evaluate).mockResolvedValueOnce({ status: 'ready', text: JSON.stringify({
-      protocol: 'vrooli.extension-permissions.v1', extension_id: artifact.extension_id,
-      version: artifact.version, permissions: ['storage'], host_permissions: ['https://example.test/*'],
-      observed_at: new Date(Date.now() - 120_000).toISOString(), source: 'chrome.permissions.getAll',
-    }) });
+    permissionReport = {
+      ...permissionReport,
+      observed_at: new Date(Date.now() - 120_000).toISOString(),
+    };
     const stale = await inventoryManagedExtensions(session, [{ directory_path: directory, artifact }], session.id, 'profile-1');
     expect(stale[0].permission_evidence).toEqual({ status: 'unavailable', source: 'chromium.Extensions.getExtensions', scope: 'unavailable', per_tab_site_access: 'not_measured' });
     await expect(inventoryManagedExtensions(session, [{ directory_path: directory, artifact }], session.id, 'other-profile'))

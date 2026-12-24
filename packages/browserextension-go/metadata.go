@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -27,14 +28,33 @@ const (
 
 var tokenPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 
+// OwnerInterface describes the owner-facing entry point for an extension's
+// real application interface. The path is joined to the owning scenario's UI
+// origin; this package never stores a loopback port.
+type OwnerInterface struct {
+	Path  string `json:"path"`
+	Label string `json:"label"`
+}
+
+// OwnerPresentation is optional catalog presentation metadata supplied by an
+// extension source. Name, version, permissions and popup assets still come
+// from manifest.json; this only supplies the owner UI entry point and the
+// short catalog copy that should not be coupled to Chrome's manifest limits.
+type OwnerPresentation struct {
+	Description string          `json:"description,omitempty"`
+	Icon        string          `json:"icon,omitempty"`
+	Interface   *OwnerInterface `json:"interface,omitempty"`
+}
+
 // SourceMetadata is the Vrooli-owned extension metadata read from
 // vrooli-extension.json. It never replaces the browser manifest.
 type SourceMetadata struct {
-	SchemaVersion    int               `json:"schema_version,omitempty"`
-	Channel          string            `json:"channel,omitempty"`
-	ProtocolVersions []string          `json:"protocol_versions,omitempty"`
-	Capabilities     []string          `json:"capabilities,omitempty"`
-	StoreURLs        map[string]string `json:"store_urls,omitempty"`
+	SchemaVersion    int                `json:"schema_version,omitempty"`
+	Channel          string             `json:"channel,omitempty"`
+	ProtocolVersions []string           `json:"protocol_versions,omitempty"`
+	Capabilities     []string           `json:"capabilities,omitempty"`
+	StoreURLs        map[string]string  `json:"store_urls,omitempty"`
+	Owner            *OwnerPresentation `json:"owner,omitempty"`
 }
 
 // DefaultSourceMetadata is used when an extension source has no metadata file.
@@ -92,7 +112,59 @@ func ValidateSourceMetadata(metadata SourceMetadata) error {
 			return fmt.Errorf("%s store URL: %w", browser, err)
 		}
 	}
+	if metadata.Owner != nil {
+		if err := ValidateOwnerPresentation(*metadata.Owner); err != nil {
+			return fmt.Errorf("owner: %w", err)
+		}
+	}
 	return nil
+}
+
+// ValidateOwnerPresentation checks the bounded owner catalog metadata.
+func ValidateOwnerPresentation(owner OwnerPresentation) error {
+	if len(strings.TrimSpace(owner.Description)) > 280 {
+		return errors.New("description must be at most 280 characters")
+	}
+	if owner.Icon != "" {
+		icon := strings.TrimSpace(owner.Icon)
+		if icon == "" || strings.HasPrefix(icon, "/") || strings.Contains(icon, "\\") || strings.Contains(icon, "..") {
+			return errors.New("icon must be a relative path inside the extension")
+		}
+		cleaned := path.Clean(icon)
+		if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || cleaned != icon {
+			return errors.New("icon must be a clean relative path inside the extension")
+		}
+	}
+	if owner.Interface != nil {
+		iface := owner.Interface
+		pathValue := strings.TrimSpace(iface.Path)
+		if pathValue == "" || !strings.HasPrefix(pathValue, "/") || strings.HasPrefix(pathValue, "//") ||
+			strings.ContainsAny(pathValue, "?#\\") || strings.ContainsAny(pathValue, "\r\n") || len(pathValue) > 200 {
+			return errors.New("interface.path must be a relative scenario UI path beginning with /")
+		}
+		label := strings.TrimSpace(iface.Label)
+		if label == "" || len(label) > 120 {
+			return errors.New("interface.label must be between 1 and 120 characters")
+		}
+	}
+	return nil
+}
+
+func normalizeOwnerPresentation(owner *OwnerPresentation) *OwnerPresentation {
+	if owner == nil {
+		return nil
+	}
+	normalized := &OwnerPresentation{
+		Description: strings.TrimSpace(owner.Description),
+		Icon:        strings.TrimSpace(owner.Icon),
+	}
+	if owner.Interface != nil {
+		normalized.Interface = &OwnerInterface{
+			Path:  strings.TrimSpace(owner.Interface.Path),
+			Label: strings.TrimSpace(owner.Interface.Label),
+		}
+	}
+	return normalized
 }
 
 func normalizeSourceMetadata(metadata SourceMetadata) SourceMetadata {
@@ -108,6 +180,7 @@ func normalizeSourceMetadata(metadata SourceMetadata) SourceMetadata {
 	metadata.ProtocolVersions = sortedUnique(metadata.ProtocolVersions)
 	metadata.Capabilities = sortedUnique(metadata.Capabilities)
 	metadata.StoreURLs = cleanStoreURLs(metadata.StoreURLs)
+	metadata.Owner = normalizeOwnerPresentation(metadata.Owner)
 	return metadata
 }
 

@@ -1,6 +1,7 @@
 import java.io.BufferedInputStream;
 import java.io.PrintWriter;
 import java.lang.reflect.Method;
+import java.util.Base64;
 
 /**
  * A bounded stdin protocol around the device's own shell input implementation.
@@ -33,6 +34,18 @@ public final class InputBridge {
         if (fields.length == 7 && fields[1].equals("S") && number(fields[2], 16383) && number(fields[3], 16383)
                 && number(fields[4], 16383) && number(fields[5], 16383) && number(fields[6], 10000)) {
             return new String[]{"swipe", fields[2], fields[3], fields[4], fields[5], fields[6]};
+        }
+        if (fields.length == 3 && fields[1].equals("X") && fields[2].matches("[A-Za-z0-9+/=]{1,1400}")) {
+            try {
+                byte[] bytes = Base64.getDecoder().decode(fields[2]);
+                if (bytes.length == 0 || bytes.length > 1024) return null;
+                for (byte value : bytes) {
+                    if (value == 0) return null;
+                }
+                return new String[]{"text", new String(bytes, java.nio.charset.StandardCharsets.UTF_8)};
+            } catch (IllegalArgumentException error) {
+                return null;
+            }
         }
         return null;
     }

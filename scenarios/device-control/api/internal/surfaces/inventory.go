@@ -30,6 +30,7 @@ type Surface struct {
 	LeaseID            string                      `json:"lease_id,omitempty"`
 	URL                string                      `json:"url,omitempty"`
 	Default            bool                        `json:"is_default,omitempty"`
+	DedicatedTab       bool                        `json:"dedicated_tab,omitempty"`
 	Device             *control.Device             `json:"device,omitempty"`
 }
 
@@ -542,14 +543,13 @@ func (s *service) frame(w http.ResponseWriter, q request) (any, error) {
 }
 func (s *service) activity(w http.ResponseWriter, q request) (any, error) {
 	if q.agentTab {
-		// Agent activity is owned by Agent Manager; Device Control still serves
-		// the observer contract without generating a second event stream.
-		w.Header().Set("Content-Type", "application/x-ndjson")
-		w.WriteHeader(http.StatusOK)
-		if flusher, ok := w.(http.Flusher); ok {
-			flusher.Flush()
+		sub, expiry, err := s.agentTabs.SubscribeOperatorTabActivity(q.owner, q.id)
+		if err != nil {
+			return nil, err
 		}
-		<-q.Context().Done()
+		ctx, cancel := context.WithDeadline(q.Context(), expiry)
+		defer cancel()
+		sub.ServeHTTP(w, q.WithContext(ctx))
 		return nil, nil
 	}
 	if q.browser() {

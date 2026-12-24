@@ -23,6 +23,7 @@ type operatorPreviewTab struct {
 	mu          sync.Mutex
 	url         string
 	revoked     atomic.Bool
+	closedTab   atomic.Bool
 	actions     []TabAction
 	previewRead atomic.Int64
 }
@@ -68,8 +69,13 @@ func (*operatorPreviewTab) ExtensionInventory(context.Context) (AttachedExtensio
 }
 func (*operatorPreviewTab) Handoff(context.Context) error { return nil }
 func (t *operatorPreviewTab) Close() error                { t.revoked.Store(true); return nil }
-func (*operatorPreviewTab) Done() <-chan struct{}         { return nil }
-func (t *operatorPreviewTab) Revoked() bool               { return t.revoked.Load() }
+func (t *operatorPreviewTab) CloseTab() error {
+	t.closedTab.Store(true)
+	t.revoked.Store(true)
+	return nil
+}
+func (*operatorPreviewTab) Done() <-chan struct{} { return nil }
+func (t *operatorPreviewTab) Revoked() bool       { return t.revoked.Load() }
 
 func newOperatorTabBroker(t *testing.T) (*Broker, *entry, *operatorPreviewTab) {
 	t.Helper()
@@ -250,5 +256,17 @@ func TestOperatorTabCloseRevokesOwnTabWithoutAgentCaller(t *testing.T) {
 	}
 	if err := b.CloseOperatorTab(context.Background(), operator.SubjectKey("bob"), e.sessionID); !errors.Is(err, browsertargets.ErrNotFound) {
 		t.Fatalf("other owner close error = %v", err)
+	}
+}
+
+func TestOperatorCloseDedicatedAgentTabClosesBrowserTab(t *testing.T) {
+	b, e, tab := newOperatorTabBroker(t)
+	e.dedicatedAgentTab = true
+	owner := operator.SubjectKey("alice")
+	if err := b.CloseOperatorTab(context.Background(), owner, e.sessionID); err != nil {
+		t.Fatalf("close dedicated tab: %v", err)
+	}
+	if !tab.closedTab.Load() || !tab.revoked.Load() {
+		t.Fatalf("dedicated agent close did not close Chrome tab: closed=%t revoked=%t", tab.closedTab.Load(), tab.revoked.Load())
 	}
 }

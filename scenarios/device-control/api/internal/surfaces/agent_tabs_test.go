@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/surfaceactivity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/agentaccess"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
@@ -23,6 +24,16 @@ type fakeAgentTabs struct {
 	inputs   []agentaccess.TabInput
 	closed   bool
 	nav      string
+}
+
+func (f *fakeAgentTabs) SubscribeOperatorTabActivity(owner, id string) (*surfaceactivity.Subscription, time.Time, error) {
+	if _, ok := f.OperatorTab(owner, id); !ok {
+		return nil, time.Time{}, browsertargets.ErrNotFound
+	}
+	feed := new(surfaceactivity.Feed)
+	sub := feed.Subscribe()
+	feed.Emit(surfaceactivity.Event{Kind: surfaceactivity.Typing})
+	return sub, time.Now().Add(time.Minute), nil
 }
 
 func (f *fakeAgentTabs) ListOperatorTabs(owner string) []agentaccess.OperatorTab {
@@ -165,6 +176,7 @@ func TestAgentTabSurfacesUseBrokerProjectionAndSurfaceContract(t *testing.T) {
 	require.NotNil(t, found)
 	require.Equal(t, "browser", found.Kind)
 	require.Equal(t, "chrome", found.Provider)
+	require.True(t, found.DedicatedTab)
 	require.Equal(t, "agent", found.Driver)
 	require.Equal(t, "ready", found.Availability)
 	require.Contains(t, found.Capabilities, "navigate")
@@ -186,24 +198,20 @@ func TestAgentTabSurfacesUseBrokerProjectionAndSurfaceContract(t *testing.T) {
 	require.Equal(t, "4", frame.Header().Get("X-Surface-Frame-Width"))
 	require.Equal(t, []byte{0xff, 0xd8, 0xff, 0xd9}, frame.Body.Bytes())
 
+	activityRequest := scoped(httptestRequest(t, http.MethodGet, base+"/activity", ""), "alice")
+	activityCtx, cancelActivity := context.WithTimeout(activityRequest.Context(), 20*time.Millisecond)
+	defer cancelActivity()
+	activityRequest = activityRequest.WithContext(activityCtx)
+	activity := httptest.NewRecorder()
+	f.router.ServeHTTP(activity, activityRequest)
+	require.Equal(t, 200, activity.Code)
+	require.Contains(t, activity.Body.String(), `"kind":"typing"`)
+	require.Equal(t, "application/x-ndjson", activity.Header().Get("Content-Type"))
+
 	take := decodeResponse[Surface](t, f.call("alice", "/"+fake.tab.SessionID+"/take-control", "", `{"control_id":"`+fake.tab.ControlID+`"}`, 200))
 	require.Equal(t, "human", take.Driver)
 	require.NotEmpty(t, take.LeaseID)
 	lease := take.LeaseID
-
-	// The simulated agent turn can continue observing the activity contract.
-	activityRequest := scoped(httptestRequest(t, http.MethodGet, base+"/activity", ""), "alice")
-	activityCtx, cancelActivity := context.WithCancel(activityRequest.Context())
-	defer cancelActivity()
-	activityRequest = activityRequest.WithContext(activityCtx)
-	go func() {
-		time.Sleep(20 * time.Millisecond)
-		cancelActivity()
-	}()
-	activity := httptest.NewRecorder()
-	f.router.ServeHTTP(activity, activityRequest)
-	require.Equal(t, 200, activity.Code)
-	require.Equal(t, "application/x-ndjson", activity.Header().Get("Content-Type"))
 
 	// Call the input route directly because it needs the lease header.
 	r := scoped(httptestRequest(t, http.MethodPost, base+"/input", `{"type":"keyboard","text":"hello","expected_input_source":"rev-1","input_id":"in-1"}`), "alice")

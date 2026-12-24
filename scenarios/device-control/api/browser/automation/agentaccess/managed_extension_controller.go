@@ -485,10 +485,10 @@ func verifyExtensionArchive(data []byte, artifact ExtensionArtifact) error {
 	var manifestBytes []byte
 	permissionProbeFound, permissionProbeScriptFound := false, false
 	for _, entry := range archive.File {
-		if entry.Name == "__vrooli_bas/permission-report.html" {
+		if entry.Name == "vrooli_bas/permission-report.html" {
 			permissionProbeFound = true
 		}
-		if entry.Name == "__vrooli_bas/permission-report.js" {
+		if entry.Name == "vrooli_bas/permission-report.js" {
 			permissionProbeScriptFound = true
 		}
 		if entry.Name != "manifest.json" {

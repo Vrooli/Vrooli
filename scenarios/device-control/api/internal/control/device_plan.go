@@ -117,24 +117,66 @@ func (s *Service) planAllowedSteps(ctx context.Context, id string, device Device
 	if len(transports) == 0 {
 		transports = []strategy.DeviceTransport{{StrategyID: device.StrategyID, Name: device.Transport, Health: device.Health, HealthReason: device.HealthReason, Capabilities: capabilityMap(device.Capabilities)}}
 	}
-	var chosen strategy.DeviceTransport
-	for _, transport := range transports {
-		chosen = transport
-		break
+	// Resolve the same route the agent and flow owner would use. A retained
+	// inventory can list a stale transport first (for example an unreachable
+	// USB row ahead of the live wireless route), so ordering by the device's
+	// selected transport and then by observed availability is required for the
+	// plan not to claim there is no free route while the agent takes one.
+	ordered := make([]strategy.DeviceTransport, 0, len(transports))
+	seen := make(map[string]bool, len(transports))
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return
+		}
+		for _, transport := range transports {
+			key := firstNonEmpty(transport.Name, transport.StrategyID)
+			if seen[key] || !strings.EqualFold(key, name) {
+				continue
+			}
+			seen[key] = true
+			ordered = append(ordered, transport)
+		}
 	}
-	declaration := transportDeclaration(chosen)
-	var adapter strategy.Strategy
-	steps := strategy.StepKinds(declaration)
-	if candidate, ok := s.strategyForFlow(id, firstNonEmpty(chosen.Name, chosen.StrategyID)); ok {
-		adapter = candidate
+	add(device.Transport)
+	for _, transport := range transports {
+		if strings.EqualFold(strings.TrimSpace(transport.Health), strategy.StatusAvailable) {
+			add(firstNonEmpty(transport.Name, transport.StrategyID))
+		}
+	}
+	for _, transport := range transports {
+		add(firstNonEmpty(transport.Name, transport.StrategyID))
+	}
+	var chosen strategy.DeviceTransport
+	declaration := strategy.Declaration{}
+	adapter, resolved := strategy.Strategy(nil), false
+	for _, transport := range ordered {
+		name := firstNonEmpty(transport.Name, transport.StrategyID)
+		candidate, ok := s.strategyForFlow(id, name)
+		if !ok {
+			continue
+		}
 		// The agent describes the adapter for its route; read the same source so
 		// a route the plan calls free is exactly the route the agent would take.
-		if described, err := candidate.Describe(ctx); err == nil && described.Status == strategy.StatusAvailable {
-			declaration = described
+		described, err := candidate.Describe(ctx)
+		if err != nil || described.Status != strategy.StatusAvailable {
+			continue
 		}
-		steps = strategy.ExecutableStepKinds(adapter, declaration)
-		steps = slices.DeleteFunc(steps, func(kind string) bool { return strategy.Operation(kind).Agent == strategy.AgentNone })
+		chosen, declaration, adapter, resolved = transport, described, candidate, true
+		break
 	}
+	if !resolved {
+		chosen = ordered[0]
+		declaration = transportDeclaration(chosen)
+	}
+	if transportName := firstNonEmpty(chosen.Name, chosen.StrategyID); transportName != "" {
+		declaration.Transport = transportName
+	}
+	steps := strategy.StepKinds(declaration)
+	if adapter != nil {
+		steps = strategy.ExecutableStepKinds(adapter, declaration)
+	}
+	steps = slices.DeleteFunc(steps, func(kind string) bool { return strategy.Operation(kind).Agent == strategy.AgentNone })
 	allowed := make(map[string]bool, len(steps))
 	for _, step := range steps {
 		allowed[step] = true

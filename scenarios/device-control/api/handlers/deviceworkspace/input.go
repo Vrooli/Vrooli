@@ -10,7 +10,7 @@ import (
 
 func deviceTargetInput(service *control.Service) gatewayHandler {
 	return func(w http.ResponseWriter, r *http.Request, owner, id, token string) {
-		action, err := decodeDeviceTargetInput(http.MaxBytesReader(w, r.Body, 1024))
+		action, err := decodeDeviceTargetInput(http.MaxBytesReader(w, r.Body, 16<<10))
 		if err != nil || r.URL.RawQuery != "" {
 			writeError(w, control.ErrDeviceTargetInput)
 			return
@@ -31,7 +31,8 @@ func decodeDeviceTargetInput(body io.Reader) (control.DeviceTargetInput, error) 
 		return action, control.ErrDeviceTargetInput
 	}
 	fields := map[string]any{
-		"kind": &action.Kind, "x": &action.X, "y": &action.Y,
+		"kind": &action.Kind, "key": &action.Key, "text": &action.Text,
+		"x": &action.X, "y": &action.Y,
 		"width": &action.Width, "height": &action.Height,
 		"end_x": &action.EndX, "end_y": &action.EndY, "duration_ms": &action.DurationMS,
 	}
@@ -53,6 +54,7 @@ func decodeDeviceTargetInput(body io.Reader) (control.DeviceTargetInput, error) 
 	required := map[string]int{
 		"back": 1, "home": 1, "up": 1, "down": 1, "left": 1, "right": 1, "select": 1,
 		"volume-down": 1, "volume-up": 1, "mute": 1, "tap": 5, "swipe": 8,
+		"key": 2, "text": 2,
 	}
 	fieldsRequired := required[action.Kind]
 	if !seen["kind"] || len(seen) != fieldsRequired {

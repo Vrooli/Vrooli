@@ -88,9 +88,21 @@ func (s *Service) StartAgentWithAssertions(ctx context.Context, goal, deviceID, 
 	return s.StartAgentWithPlanningMode(ctx, goal, deviceID, actor, skillAvailable, dryRun, policy, confirmed, assertions, AgentPlanningAutomatic)
 }
 
+// agentRunHooks are internal boundaries a session-owned delegated run uses to
+// consume steering and honor pause/takeover between iterations. They can
+// replace the goal and supply steering text, never widen authority or steps.
+type agentRunHooks struct {
+	BeforeIteration func(ctx context.Context, iteration int) (goal string, steering []string, err error)
+	AfterIteration  func(ctx context.Context, iteration int, completed bool, disposition string)
+}
+
 // StartAgentWithPlanningMode adds an explicit, auditable mode for matched
 // research cohorts while keeping existing callers on the production default.
 func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID, actor string, skillAvailable, dryRun bool, policy internalflows.AgentPolicy, confirmed bool, assertions AgentOutcomeAssertions, mode AgentPlanningMode) (AgentRun, error) {
+	return s.startAgentWithPlanningModeHooks(ctx, goal, deviceID, actor, skillAvailable, dryRun, policy, confirmed, assertions, mode, nil)
+}
+
+func (s *Service) startAgentWithPlanningModeHooks(ctx context.Context, goal, deviceID, actor string, skillAvailable, dryRun bool, policy internalflows.AgentPolicy, confirmed bool, assertions AgentOutcomeAssertions, mode AgentPlanningMode, hooks *agentRunHooks) (AgentRun, error) {
 	startedAt := time.Now().UTC()
 	if mode == "" {
 		mode = AgentPlanningAutomatic
@@ -154,8 +166,13 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 		return AgentRun{}, err
 	}
 	allowed := target.allowed
+	runtimeOptions := internalflows.AgentRuntimeOptionsFromContext(ctx)
+	graphEnabled := runtimeOptions.GraphSpec != nil
 	directPlan, hasTypedDirectRoute := directAgentGoalPlanForAssertion(goal, expectForegroundPackage, allowed)
-	minimalAgentState := hasTypedDirectRoute || mode == AgentPlanningDirect && (exactSelection || directAgentSemanticLabelIntent(goal, allowed))
+	if graphEnabled {
+		directPlan, hasTypedDirectRoute = internalflows.AgentPlan{}, false
+	}
+	minimalAgentState := !graphEnabled && (hasTypedDirectRoute || mode == AgentPlanningDirect && (exactSelection || directAgentSemanticLabelIntent(goal, allowed)))
 	duration := maxAgentDuration
 	if policy.MaxDurationMS > 0 && time.Duration(policy.MaxDurationMS)*time.Millisecond < duration {
 		duration = time.Duration(policy.MaxDurationMS) * time.Millisecond
@@ -180,7 +197,25 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 		planner = nil
 		semanticOptions = nil
 	}
-	if mode == AgentPlanningDecision && semanticOptions == nil && !hasTypedDirectRoute {
+	var graphPlanner *LiveGraphPlanner
+	if runtimeOptions.GraphSpec != nil {
+		if mode != AgentPlanningAutomatic {
+			return AgentRun{}, fmt.Errorf("live graph runtime requires planning_mode automatic")
+		}
+		visualLocator := func(ctx context.Context, target string, frame internalflows.Frame) (internalflows.Result, error) {
+			s.mu.Lock()
+			runner := s.visualInferenceRunner
+			s.mu.Unlock()
+			return internalflows.NewResolver(runner).Resolve(ctx, internalflows.Request{Target: target, Frame: frame})
+		}
+		graphPlanner, err = NewLiveGraphPlanner(*runtimeOptions.GraphSpec, planner, WithLiveGraphVisualLocator(visualLocator))
+		if err != nil {
+			return AgentRun{}, fmt.Errorf("live graph runtime: %w", err)
+		}
+		planner = graphPlanner
+		semanticOptions = nil
+	}
+	if mode == AgentPlanningDecision && semanticOptions == nil && !hasTypedDirectRoute && graphPlanner == nil {
 		return AgentRun{}, fmt.Errorf("decide.accurate controller is unavailable")
 	}
 	if semanticOptions != nil {
@@ -191,8 +226,9 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 
 	r := agentExecution{
 		agentTarget: target, service: s, policy: policy, confirmed: confirmed, exactSelection: exactSelection, minimalAgentState: minimalAgentState,
-		observationPlan: observationPlan, planner: planner, semanticOptions: semanticOptions, directPlan: directPlan, hasTypedDirectRoute: hasTypedDirectRoute,
-		dpadEnabled: isAgentTVTarget(target.record.Name, target.record.Model),
+		observationPlan: observationPlan, planner: planner, graphPlanner: graphPlanner, semanticOptions: semanticOptions, directPlan: directPlan, hasTypedDirectRoute: hasTypedDirectRoute,
+		hooks: hooks, dpadEnabled: isAgentTVTarget(target.record.Name, target.record.Model),
+		memoryDisabled: runtimeOptions.NavigationMemory == internalflows.AgentNavigationMemoryDisabled,
 		run: AgentRun{
 			ID: uuid.NewString(), Goal: goal, DeviceID: deviceID, Actor: actor, Skill: "prompt-manager/device-control",
 			CreatedAt: startedAt, InferenceSource: internalflows.InferenceSourceFromContext(ctx), DryRun: dryRun,
@@ -205,6 +241,13 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 	r.run.PolicyHash, _ = internalflows.HashAgentPayload(policy)
 	r.goalKey, _ = internalflows.HashAgentPayload(map[string]string{"goal": normalizeAgentMatchText(goal), "selected": expectSelected, "foreground_package": expectForegroundPackage, "screen_state": expectScreenState})
 	r.execute(agentCtx)
+	if r.graphPlanner != nil {
+		summary := r.graphPlanner.GraphSummary()
+		r.run.StageMetrics.Graph = &summary
+		r.run.StageMetrics.GraphSpecHash = r.graphPlanner.GraphSpecHash()
+		r.run.StageMetrics.GraphUsedGateway = r.graphPlanner.GraphUsesGateway()
+		r.appendChapter("graph-runtime", "passed", fmt.Sprintf("live graph spec=%s ticks=%d nodes=%d gateway=%t", r.graphPlanner.GraphSpecHash(), summary.Ticks, len(summary.Nodes), r.graphPlanner.GraphUsesGateway()))
+	}
 	agent := r.run
 	agent.CompletedAt = time.Now().UTC()
 	agent.DurationMS = agent.CompletedAt.Sub(startedAt).Milliseconds()
@@ -251,6 +294,7 @@ type agentExecution struct {
 	confirmed, exactSelection, minimalAgentState bool
 	observationPlan                              internalflows.AgentObservationPlan
 	planner                                      internalflows.AgentPlanner
+	graphPlanner                                 *LiveGraphPlanner
 	semanticOptions                              *internalflows.SemanticOptionController
 	directPlan                                   internalflows.AgentPlan
 	hasTypedDirectRoute                          bool
@@ -266,6 +310,8 @@ type agentExecution struct {
 	knownGoalPlanner                                                  navigationmemory.GoalPlanner
 	dpadEnabled                                                       bool
 	dpadExpectedFocus, dpadTarget                                     string
+	hooks                                                             *agentRunHooks
+	steering                                                          []string
 }
 
 type agentIteration struct {
@@ -329,10 +375,28 @@ func (r *agentExecution) execute(ctx context.Context) {
 			r.run.Result.Disposition = agentDispositionForContext(err)
 			break
 		}
+		if r.hooks != nil && r.hooks.BeforeIteration != nil {
+			goal, steering, hookErr := r.hooks.BeforeIteration(ctx, i)
+			if hookErr != nil {
+				t.fail("session", hookErr)
+				r.run.Result.Disposition = agentDispositionForContext(hookErr)
+				break
+			}
+			if current := strings.TrimSpace(goal); current != "" {
+				r.run.Goal = current
+			}
+			r.steering = append([]string(nil), steering...)
+		}
 		if !t.observe(ctx) || !t.choose(ctx) || !t.review(ctx) {
+			if r.hooks != nil && r.hooks.AfterIteration != nil {
+				r.hooks.AfterIteration(ctx, i, r.completed, r.run.Result.Disposition)
+			}
 			continue
 		}
 		t.executeAction(ctx)
+		if r.hooks != nil && r.hooks.AfterIteration != nil {
+			r.hooks.AfterIteration(ctx, i, r.completed, r.run.Result.Disposition)
+		}
 	}
 	if r.run.Result.Disposition == "passed" && !r.completed {
 		r.appendChapter("budget", "failed", fmt.Sprintf("agent step budget exhausted after %d iterations", budget))
@@ -425,7 +489,7 @@ const (
 )
 
 func agentDispositionForContext(err error) string {
-	if errors.Is(err, context.Canceled) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, ErrAgentSessionState) {
 		return "aborted"
 	}
 	return "failed"

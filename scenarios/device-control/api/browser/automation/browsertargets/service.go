@@ -42,6 +42,7 @@ var (
 	ErrLease           = errors.New("browser target control lease is missing, expired or no longer current")
 	ErrViewportChanged = errors.New("browser target viewport changed before input could be applied")
 	ErrInputRejected   = errors.New("browser target refused this input")
+	ErrPrivateContent  = errors.New("browser target requires a private step in Chrome")
 	ErrInvalid         = errors.New("invalid browser target request")
 	ErrCreateConflict  = errors.New("browser target request already used with a different session profile")
 	ErrUnavailable     = errors.New("browser target provider is unavailable")
@@ -109,6 +110,7 @@ type runtimeTarget struct {
 	restoreFailed  bool
 	inputUnready   bool
 	agentTurn      *agentTurn
+	ownerScope     *driver.WorkspaceScope
 	scopeSequence  uint64
 	historyCapture checkpointCaptureState
 }
@@ -428,6 +430,7 @@ func (s *Service) open(ctx context.Context, owner string, profile *profiles.Sess
 			if err := state.updateAgentScope(ctx, scoped, nil); err != nil {
 				return Target{}, err
 			}
+			state.ownerScope = nil
 		}
 		if err := state.browser.ReleaseInput(ctx); err != nil {
 			return Target{}, state.providerError(ctx, err)
@@ -438,6 +441,9 @@ func (s *Service) open(ctx context.Context, owner string, profile *profiles.Sess
 	// restore attempt and verify the live page independently. A failed
 	// restore never makes a missing driver or unbound page available.
 	if state.restoreURL != "" {
+		if err := state.clearOwnerScope(ctx); err != nil {
+			return Target{}, err
+		}
 		err := state.navigate(ctx, state.restoreURL, session.WithNavigateTimeout(5000))
 		if err != nil && (state.browser == nil || state.browser.InitialDriverPageID() == "" || ctx.Err() != nil) {
 			return Target{}, err
@@ -485,6 +491,7 @@ func (t *runtimeTarget) clearBrowser() {
 	t.browser = nil
 	t.lastCheckpoint = time.Time{}
 	t.agentTurn = nil
+	t.ownerScope = nil
 	t.claim = nil
 	t.controlID = uuid.NewString()
 	t.returnTo = nil
@@ -577,6 +584,7 @@ func (t *runtimeTarget) release(ctx context.Context) error {
 		if err := t.updateAgentScope(ctx, browser, nil); err != nil {
 			return err
 		}
+		t.ownerScope = nil
 		t.agentTurn = nil
 	}
 	if err := t.browser.ReleaseInput(ctx); err != nil {
@@ -643,6 +651,9 @@ func (s *Service) Navigate(ctx context.Context, owner string, id uuid.UUID, toke
 	}
 	var current string
 	err := s.withControl(ctx, owner, id, token, func(state *runtimeTarget) error {
+		if err := state.clearOwnerScope(ctx); err != nil {
+			return err
+		}
 		if err := state.navigate(ctx, address); err != nil {
 			return err
 		}

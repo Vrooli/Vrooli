@@ -276,7 +276,7 @@ func TestGeneratedArtifactHasDeterministicIntegrityReceipt(t *testing.T) {
 		if entry.Name == browserPermissionProbePath {
 			foundProbeHTML = true
 		}
-		if entry.Name == "__vrooli_bas/permission-report.js" {
+		if entry.Name == "vrooli_bas/permission-report.js" {
 			foundProbeJS = true
 			reader, err := entry.Open()
 			if err != nil {

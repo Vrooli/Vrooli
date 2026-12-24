@@ -325,15 +325,23 @@ func (s *Service) probeRoutedWorkspaceTarget(ctx context.Context, record deviced
 }
 
 func readDeviceTargetScreen(ctx context.Context, adapter strategy.Strategy) (strategy.DeviceState, error) {
-	if reader, ok := adapter.(interface {
-		ReadScreenState(context.Context) (strategy.DeviceState, error)
-	}); ok {
-		return reader.ReadScreenState(ctx)
+	read, ok := screenStateReader(adapter)
+	if !ok {
+		return strategy.DeviceState{}, ErrDeviceTargetUnavailable
+	}
+	return read(ctx)
+}
+
+// screenStateReader prefers a transport's narrow display/lock state probe over
+// full diagnostics so screen transitions and active turns stay fast.
+func screenStateReader(adapter strategy.Strategy) (func(context.Context) (strategy.DeviceState, error), bool) {
+	if reader, ok := adapter.(strategy.ScreenStateReader); ok {
+		return reader.ReadScreenState, true
 	}
 	if reader, ok := adapter.(strategy.StateReader); ok {
-		return reader.ReadState(ctx)
+		return reader.ReadState, true
 	}
-	return strategy.DeviceState{}, ErrDeviceTargetUnavailable
+	return nil, false
 }
 
 func deviceTargetScreenReady(state strategy.DeviceState) bool {
@@ -784,7 +792,8 @@ func (s *Service) deviceTargetScreenAction(opCtx context.Context, record deviced
 		adapter = scoped
 		// Swipes can remain down for up to a second. Keep the existing route
 		// until the persistent helper can explicitly cancel an active gesture.
-		if action.Kind != "swipe" {
+		// Text lets the adapter apply its own escaping and bridge fallback.
+		if action.Kind != "swipe" && action.Kind != "text" {
 			if acquirer, ok := scoped.(interface {
 				AcquireWorkspaceInput(context.Context) (func(androidinput.Command) error, func(), error)
 			}); ok {
@@ -807,7 +816,7 @@ func (s *Service) deviceTargetScreenAction(opCtx context.Context, record deviced
 		}
 		return nil, nil, "", err
 	}
-	if fastInput != nil {
+	if fastInput != nil && action.Kind != "text" {
 		command := androidinput.Command{Kind: action.Kind}
 		if key := action.keyCode(); key != "" {
 			command.Kind, command.Key = "key", key

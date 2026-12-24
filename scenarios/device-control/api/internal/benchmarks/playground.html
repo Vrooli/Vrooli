@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device Control benchmark playground</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #f4f6f5; color: #14201a; font: 15px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+  #stage { position: relative; width: 800px; height: 600px; overflow: hidden; background: #fff; border-right: 1px solid #d9e2dd; border-bottom: 1px solid #d9e2dd; }
+  #stage-hud { position: absolute; left: 10px; top: 10px; max-width: 760px; padding: 6px 10px; background: rgba(255,255,255,.9); border: 1px solid #d9e2dd; border-radius: 8px; font-weight: 600; font-size: 14px; pointer-events: none; z-index: 20; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .click-marker { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 3px solid #111; border-radius: 50%; background: rgba(17,17,17,.18); pointer-events: none; z-index: 30; }
+  #hud { position: absolute; left: 812px; top: 0; width: 260px; padding: 16px; }
+  body.solo #hud { position: static; width: 800px; }
+  .target { position: absolute; width: 240px; height: 160px; left: 280px; top: 220px; display: grid; place-items: center; border-radius: 16px; font-weight: 700; font-size: 22px; user-select: none; cursor: pointer; }
+  .target.waiting { background: #dfe7e2; color: #35463d; }
+  .target.ready { background: #1f9d55; color: #fff; }
+  .aim-target { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: #2563eb; border: 4px solid #dbeafe; cursor: pointer; }
+  .hole { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: #e2e8e5; cursor: pointer; }
+  .mole { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; background: #b45309; border: 4px solid #fde68a; cursor: pointer; }
+  .typing-text { position: absolute; left: 40px; top: 80px; width: 720px; font-size: 26px; line-height: 1.5; letter-spacing: .2px; }
+  .typing-input { position: absolute; left: 40px; top: 300px; width: 720px; height: 56px; font-size: 24px; padding: 10px 14px; border: 2px solid #94a3b8; border-radius: 10px; }
+  .typing-input:focus { outline: 3px solid #1f9d55; border-color: #1f9d55; }
+  #result { font-size: 22px; font-weight: 700; margin-top: 12px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  h2 { font-size: 16px; margin: 16px 0 6px; }
+  .muted { color: #52645a; }
+  .games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 760px; padding: 20px; }
+  .games a { display: block; padding: 16px; background: #fff; border: 1px solid #d9e2dd; border-radius: 12px; color: inherit; text-decoration: none; }
+  .games a:hover, .games a:focus { border-color: #1f9d55; outline: 2px solid #1f9d55; }
+  .stat { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #e5ebe7; }
+  .stat b { font-variant-numeric: tabular-nums; }
+  canvas.playfield { display: block; background: #fff; }
+</style>
+</head>
+<body>
+<div id="stage" aria-live="polite"><div id="stage-hud">Benchmark playground</div></div>
+<aside id="hud">
+  <h1 id="title">Benchmark playground</h1>
+  <div id="status" class="muted">Choose a benchmark.</div>
+  <div id="stats"></div>
+  <div id="result"></div>
+</aside>
+<script>
+const boot = __BOOT__;
+const stage = document.querySelector('#stage');
+const title = document.querySelector('#title');
+const statusEl = document.querySelector('#status');
+const statsEl = document.querySelector('#stats');
+const resultEl = document.querySelector('#result');
+const stageHud = document.querySelector('#stage-hud');
+stage.addEventListener('pointerdown', (event) => {
+  if (!boot.game) return;
+  const p = stagePoint(event);
+  const marker = document.createElement('div');
+  marker.className = 'click-marker';
+  marker.style.left = `${p.x}px`; marker.style.top = `${p.y}px`;
+  stage.append(marker);
+  setTimeout(() => marker.remove(), 140);
+});
+
+function prng(seed) {
+  let state = (Number(seed) || Date.now()) >>> 0;
+  return () => {
+    state |= 0; state = state + 0x6D2B79F5 | 0;
+    let t = Math.imul(state ^ state >>> 15, 1 | state);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const random = prng(boot.seed || Date.now());
+const between = (min, max) => min + random() * (max - min);
+
+let sequence = 0;
+function postState(state) {
+  if (!boot.token) return;
+  sequence += 1;
+  fetch(`/benchmarks/playground/api/${boot.token}/state`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({...state, sequence}), keepalive: true,
+  }).catch(() => {});
+}
+function postResult(result) {
+  if (!boot.token) return;
+  fetch(`/benchmarks/playground/api/${boot.token}/result`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(result), keepalive: true,
+  }).catch(() => {});
+}
+function setStats(rows) {
+  if (stageHud) stageHud.textContent = [title.textContent, ...rows.map(([label, value]) => `${label}: ${value}`)].join(' · ');
+  statsEl.innerHTML = '';
+  for (const [label, value] of rows) {
+    const row = document.createElement('div');
+    row.className = 'stat';
+    const name = document.createElement('span'); name.textContent = label;
+    const val = document.createElement('b'); val.textContent = String(value);
+    row.append(name, val); statsEl.append(row);
+  }
+}
+function finish(metric, success, reason, details, label) {
+  resultEl.textContent = label || (metric === null ? (reason || 'Done') : `${metric}`);
+  statusEl.textContent = success ? 'Complete' : (reason || 'Finished');
+  postResult({metric, success, reason: reason || '', details: details || {}});
+  window.__bench = {...(window.__bench || {}), done: true, metric, success};
+}
+function stagePoint(event) {
+  const rect = stage.getBoundingClientRect();
+  return {x: event.clientX - rect.left, y: event.clientY - rect.top};
+}
+function lobby() {
+  title.textContent = 'Benchmark playground';
+  statusEl.textContent = 'Pick a game to try it by hand, or start an experiment from the API/CLI.';
+  const games = (boot.games || []);
+  const list = document.createElement('div');
+  list.className = 'games';
+  for (const game of games) {
+    const a = document.createElement('a');
+    a.href = `/benchmarks/playground/${encodeURIComponent(game.id)}`;
+    const h = document.createElement('h2'); h.textContent = game.name;
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = game.description;
+    const m = document.createElement('div'); m.textContent = `Metric: ${game.metric.name} (${game.metric.unit}, ${game.metric.direction})`;
+    a.append(h, p, m); list.append(a);
+  }
+  stage.append(list);
+}
+
+function reactionTime() {
+  title.textContent = 'Reaction time';
+  statusEl.textContent = 'Wait for the box to turn green, then click it.';
+  const target = document.createElement('div');
+  target.className = 'target waiting'; target.id = 'target'; target.textContent = 'WAIT';
+  stage.append(target);
+  let greenAt = null, done = false;
+  const delay = between(900, 2400);
+  setStats([['Phase', 'waiting'], ['Target', '≤ 450 ms']]);
+  postState({phase: 'waiting'});
+  const ready = setTimeout(() => {
+    target.className = 'target ready'; target.textContent = 'CLICK';
+    greenAt = performance.now();
+    statusEl.textContent = 'Click now.';
+    setStats([['Phase', 'ready'], ['Target', '≤ 450 ms']]);
+    postState({phase: 'ready'});
+  }, delay);
+  target.addEventListener('pointerdown', (event) => {
+    if (done) return;
+    done = true; clearTimeout(ready);
+    if (greenAt === null) {
+      setStats([['Phase', 'false start'], ['Target', '≤ 450 ms']]);
+      postState({phase: 'done', false_start: true});
+      finish(null, false, 'false_start', {}, 'False start');
+      return;
+    }
+    const reaction = Math.round((performance.now() - greenAt) * 10) / 10;
+    stage.dataset.reaction = String(reaction);
+    setStats([['Phase', 'done'], ['Reaction', `${reaction} ms`]]);
+    postState({phase: 'done', reaction_ms: reaction});
+    finish(reaction, true, '', {reaction_ms: reaction}, `${reaction} ms`);
+  });
+}
+
+function aimTrainer() {
+  title.textContent = 'Aim trainer';
+  statusEl.textContent = 'Click each blue target.';
+  const total = 10;
+  let hits = 0, misses = 0, startedAt = null;
+  const target = document.createElement('div');
+  target.className = 'aim-target'; target.id = 'aim-target';
+  stage.append(target);
+  function place() {
+    const x = Math.round(between(50, 750));
+    const y = Math.round(between(50, 550));
+    target.style.left = `${x}px`; target.style.top = `${y}px`;
+    setStats([['Hits', `${hits}/${total}`], ['Misses', misses], ['Metric', 'targets/s']]);
+    postState({phase: hits >= total ? 'done' : 'active', target: {x, y}, hits, misses});
+    return {x, y};
+  }
+  stage.addEventListener('pointerdown', (event) => {
+    if (hits >= total) return;
+    const p = stagePoint(event);
+    const rect = target.getBoundingClientRect();
+    const srect = stage.getBoundingClientRect();
+    const cx = rect.left - srect.left + rect.width / 2;
+    const cy = rect.top - srect.top + rect.height / 2;
+    if (Math.hypot(p.x - cx, p.y - cy) <= 24) {
+      if (startedAt === null) startedAt = performance.now();
+      hits += 1;
+      if (hits >= total) {
+        const elapsed = (performance.now() - startedAt) / 1000;
+        const rate = Math.round((hits / elapsed) * 100) / 100;
+        const accuracy = Math.round((hits / (hits + misses)) * 1000) / 1000;
+        setStats([['Hits', `${hits}/${total}`], ['Misses', misses], ['Rate', `${rate}/s`]]);
+        postState({phase: 'done', hits, misses, targets_per_second: rate});
+        finish(rate, accuracy >= 0.7, '', {accuracy, hits, misses, elapsed_ms: Math.round(elapsed * 1000)}, `${rate} targets/s`);
+      } else {
+        place();
+      }
+    } else {
+      misses += 1;
+      setStats([['Hits', `${hits}/${total}`], ['Misses', misses], ['Metric', 'targets/s']]);
+    }
+  });
+  place();
+  window.__bench = {done: false};
+}
+
+function whackAMole() {
+  title.textContent = 'Whack-a-mole';
+  statusEl.textContent = 'Click each brown mole while it is visible.';
+  const centers = [];
+  for (const y of [160, 300, 440]) for (const x of [200, 400, 600]) centers.push({x, y});
+  for (const c of centers) {
+    const hole = document.createElement('div'); hole.className = 'hole';
+    hole.style.left = `${c.x}px`; hole.style.top = `${c.y}px`;
+    stage.append(hole);
+  }
+  const mole = document.createElement('div');
+  mole.className = 'mole'; mole.id = 'mole'; mole.style.display = 'none';
+  stage.append(mole);
+  const total = 10;
+  let hits = 0, misses = 0, current = null, index = 0, startedAt = null, endedAt = null;
+  function showNext() {
+    if (index >= total) return;
+    index += 1;
+    if (startedAt === null) startedAt = performance.now();
+    current = centers[Math.floor(random() * centers.length)];
+    mole.style.left = `${current.x}px`; mole.style.top = `${current.y}px`; mole.style.display = 'block';
+    setStats([['Mole', `${index}/${total}`], ['Hits', hits], ['Misses', misses]]);
+    postState({phase: 'active', mole: current, hits, misses, index});
+    const active = current;
+    setTimeout(() => {
+      if (current === active) {
+        current = null; mole.style.display = 'none';
+        postState({phase: 'active', mole: null, hits, misses, index});
+        if (index >= total) complete(); else setTimeout(showNext, 120);
+      }
+    }, 650);
+  }
+  function complete() {
+    endedAt = performance.now();
+    const elapsed = Math.max(0.001, (endedAt - startedAt) / 1000);
+    const rate = Math.round((hits / elapsed) * 100) / 100;
+    setStats([['Hits', hits], ['Misses', misses], ['Rate', `${rate}/s`]]);
+    statusEl.textContent = 'Complete';
+    postState({phase: 'done', hits, misses, hits_per_second: rate});
+    finish(rate, hits >= 3, '', {hits, misses, elapsed_ms: Math.round(elapsed * 1000)}, `${rate} hits/s`);
+  }
+  stage.addEventListener('pointerdown', (event) => {
+    if (startedAt === null || index > total) return;
+    if (!current) { misses += 1; return; }
+    const p = stagePoint(event);
+    if (Math.hypot(p.x - current.x, p.y - current.y) <= 52) {
+      hits += 1;
+      const hit = current; current = null; mole.style.display = 'none';
+      postState({phase: 'active', mole: null, hits, misses, index});
+      if (index >= total) complete(); else setTimeout(showNext, 120);
+    } else {
+      misses += 1;
+    }
+  });
+  window.__bench = {done: false};
+  setTimeout(showNext, 200);
+}
+
+function levenshtein(a, b) {
+  const dp = Array.from({length: a.length + 1}, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    dp[i][j] = Math.min(dp[i-1][j] + 1, dp[i][j-1] + 1, dp[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  }
+  return dp[a.length][b.length];
+}
+function typingTest() {
+  title.textContent = 'Typing test';
+  statusEl.textContent = 'Type the sentence exactly.';
+  const sentences = [
+    'The quick brown fox jumps over the lazy dog.',
+    'Local control loops should be fast and predictable.',
+    'A clear observation makes the next action cheaper.',
+    'Measure the route before trusting the intuition.',
+  ];
+  const text = sentences[Math.floor(random() * sentences.length)];
+  const display = document.createElement('div'); display.className = 'typing-text'; display.textContent = text;
+  const input = document.createElement('input'); input.className = 'typing-input'; input.id = 'typing-input'; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Typed text');
+  stage.append(display, input);
+  let startedAt = null, done = false;
+  setStats([['Characters', `0/${text.length}`]]);
+  function snapshot() {
+    return {phase: 'active', text, typed: input.value};
+  }
+  postState(snapshot());
+  input.addEventListener('input', () => {
+    if (done) return;
+    if (startedAt === null && input.value.length > 0) startedAt = performance.now();
+    setStats([['Characters', `${input.value.length}/${text.length}`]]);
+    postState(snapshot());
+    if (input.value === text) {
+      done = true;
+      const elapsed = Math.max(0.001, (performance.now() - startedAt) / 1000);
+      const words = text.trim().split(/\s+/).length;
+      const wpm = Math.round((words / (elapsed / 60)) * 100) / 100;
+      const distance = levenshtein(text, input.value);
+      const accuracy = Math.round((1 - distance / Math.max(text.length, input.value.length)) * 1000) / 1000;
+      setStats([['Characters', `${text.length}/${text.length}`], ['WPM', wpm], ['Accuracy', accuracy]]);
+      postState({phase: 'done', text, typed: input.value, wpm, accuracy});
+      finish(wpm, accuracy >= 0.95, '', {wpm, accuracy, elapsed_ms: Math.round(elapsed * 1000)}, `${wpm} WPM`);
+    }
+  });
+  input.addEventListener('keydown', (event) => {
+    if (done) return;
+    if (event.key.length === 1 && input.value.length > text.length) event.preventDefault();
+  });
+  window.__bench = {done: false, focus: () => input.focus()};
+}
+
+function clamp(value, low, high) { return Math.max(low, Math.min(high, value)); }
+function listenKeys(handler) {
+  window.addEventListener('keydown', (event) => {
+    if (handler(event) !== false) event.preventDefault();
+  });
+}
+function makeCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'playfield'; canvas.width = 800; canvas.height = 600;
+  stage.append(canvas);
+  return canvas;
+}
+
+function mulberryRandom() { return random(); }
+
+// ---- 2048 ---------------------------------------------------------------
+function game2048() {
+  title.textContent = '2048';
+  statusEl.textContent = 'Use the arrow keys to combine tiles.';
+  const canvas = makeCanvas();
+  const ctx = canvas.getContext('2d');
+  let grid = Array.from({length: 4}, () => Array(4).fill(0));
+  let moves = 0, score = 0, done = false, won = false;
+  const moveLimit = (boot.max_moves && boot.max_moves > 0) ? Math.min(boot.max_moves, 250) : 250;
+  function maxTile() { return Math.max(...grid.flat()); }
+  function addTile() {
+    const empty = [];
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (grid[y][x] === 0) empty.push([y, x]);
+    if (!empty.length) return;
+    const [y, x] = empty[Math.floor(mulberryRandom() * empty.length)];
+    grid[y][x] = mulberryRandom() < 0.9 ? 2 : 4;
+  }
+  function slide(line) {
+    const values = line.filter((v) => v !== 0);
+    const out = []; let gained = 0, moved = false;
+    for (let i = 0; i < values.length; i++) {
+      if (i + 1 < values.length && values[i] === values[i + 1]) {
+        out.push(values[i] * 2); gained += values[i] * 2; i++;
+      } else out.push(values[i]);
+    }
+    while (out.length < 4) out.push(0);
+    for (let i = 0; i < 4; i++) if (out[i] !== line[i]) moved = true;
+    return {line: out, gained, moved};
+  }
+  function slideDirection(source, direction) {
+    const next = source.map((row) => row.slice());
+    let movedAny = false, gainedAny = 0;
+    if (direction === 'ArrowLeft' || direction === 'ArrowRight') {
+      for (let y = 0; y < 4; y++) {
+        const row = direction === 'ArrowLeft' ? source[y].slice() : source[y].slice().reverse();
+        const result = slide(row);
+        if (result.moved) movedAny = true;
+        gainedAny += result.gained;
+        next[y] = direction === 'ArrowLeft' ? result.line : result.line.reverse();
+      }
+    } else {
+      for (let x = 0; x < 4; x++) {
+        const column = [];
+        for (let y = 0; y < 4; y++) column.push(direction === 'ArrowUp' ? source[y][x] : source[3 - y][x]);
+        const result = slide(column);
+        if (result.moved) movedAny = true;
+        gainedAny += result.gained;
+        // result.line is ordered in the same direction as column (top-to-bottom
+        // for up, bottom-to-top for down); the write index maps it back once.
+        for (let y = 0; y < 4; y++) next[direction === 'ArrowUp' ? y : 3 - y][x] = result.line[y];
+      }
+    }
+    return {grid: next, moved: movedAny, gained: gainedAny};
+  }
+  function move(direction) {
+    const result = slideDirection(grid, direction);
+    if (result.moved) grid = result.grid;
+    return {moved: result.moved, gained: result.gained};
+  }
+  function anyMove() {
+    for (const direction of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      if (slideDirection(grid, direction).moved) return true;
+    }
+    return false;
+  }
+  function paint() {
+    ctx.fillStyle = '#f4f6f5'; ctx.fillRect(0, 0, 800, 600);
+    const size = 120, gap = 12, origin = 100;
+    const colors = {2:'#eee4da',4:'#ede0c8',8:'#f2b179',16:'#f59563',32:'#f67c5f',64:'#f65e3b',128:'#edcf72',256:'#edcc61',512:'#edc850',1024:'#edc53f',2048:'#edc22e'};
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const value = grid[y][x];
+      ctx.fillStyle = colors[value] || '#cdc1b4';
+      ctx.fillRect(origin + x*(size+gap), origin + y*(size+gap), size, size);
+      if (value) {
+        ctx.fillStyle = value <= 4 ? '#776e65' : '#fff';
+        ctx.font = 'bold 40px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(value), origin + x*(size+gap) + size/2, origin + y*(size+gap) + size/2);
+      }
+    }
+  }
+  function publish() {
+    paint();
+    setStats([['Score', score], ['Moves', moves], ['Max tile', maxTile()]]);
+    postState({phase: done ? 'done' : 'active', data: {grid: grid.map((row) => row.slice()), score, moves, max_tile: maxTile()}});
+  }
+  function endGame() {
+    if (done) return;
+    done = true; publish();
+    const tile = maxTile();
+    finish(tile, tile >= 128 && (won || tile >= 128), '', {score, moves, tile}, `${tile} tile`);
+  }
+  addTile(); addTile(); publish();
+  listenKeys((event) => {
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key) || done) return;
+    const result = move(event.key);
+    if (!result.moved) return;
+    moves += 1; score += result.gained; addTile();
+    if (maxTile() >= 512) won = true;
+    if (maxTile() >= 512 || moves >= moveLimit || !anyMove()) { endGame(); return; }
+    publish();
+  });
+  window.__bench = {done: false};
+}
+
+// ---- Snake ----------------------------------------------------------------
+function snake() {
+  title.textContent = 'Snake';
+  statusEl.textContent = 'Steer the snake to food with the arrow keys.';
+  const canvas = makeCanvas();
+  const ctx = canvas.getContext('2d');
+  const W = 20, H = 15, CELL = 40, GOAL = 20;
+  let snake = [{x:5,y:7},{x:4,y:7},{x:3,y:7}];
+  let direction = 'right', pending = 'right', food = {x:12,y:7};
+  let alive = true, ticks = 0, ended = false;
+  function placeFood() {
+    const free = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!snake.some((s) => s.x === x && s.y === y)) free.push({x,y});
+    }
+    if (free.length) food = free[Math.floor(mulberryRandom() * free.length)];
+  }
+  function paint() {
+    ctx.fillStyle = '#f4f6f5'; ctx.fillRect(0, 0, 800, 600);
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath(); ctx.arc(food.x*CELL + CELL/2, food.y*CELL + CELL/2, CELL*0.36, 0, Math.PI*2); ctx.fill();
+    for (let i = 0; i < snake.length; i++) {
+      const s = snake[i];
+      ctx.fillStyle = i === 0 ? '#1f9d55' : '#34d399';
+      ctx.fillRect(s.x*CELL + 2, s.y*CELL + 2, CELL - 4, CELL - 4);
+    }
+  }
+  function publish() {
+    paint();
+    setStats([['Length', snake.length], ['Ticks', ticks], ['Goal', GOAL]]);
+    postState({phase: ended ? 'done' : 'active', data: {
+      grid_w: W, grid_h: H, snake: snake.map((s) => ({x:s.x,y:s.y})), food: {x:food.x,y:food.y},
+      direction, length: snake.length, ticks,
+    }});
+  }
+  function end(success) {
+    if (ended) return;
+   ended = true; publish();
+    finish(snake.length, success, success ? '' : 'collision', {length: snake.length, ticks}, `${snake.length} segments`);
+  }
+  placeFood(); publish();
+  listenKeys((event) => {
+    const map = {ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right'};
+    if (!map[event.key] || ended) return;
+    const opposite = {up:'down', down:'up', left:'right', right:'left'};
+    if (map[event.key] !== opposite[direction]) pending = map[event.key];
+  });
+  setInterval(() => {
+    if (ended) return;
+    direction = pending;
+    const head = snake[0];
+    const next = {x: head.x + (direction === 'right' ? 1 : direction === 'left' ? -1 : 0),
+                  y: head.y + (direction === 'down' ? 1 : direction === 'up' ? -1 : 0)};
+    if (next.x < 0 || next.x >= W || next.y < 0 || next.y >= H) { end(false); return; }
+    const willEat = next.x === food.x && next.y === food.y;
+    const bodyLimit = willEat ? snake.length : snake.length - 1;
+    for (let i = 0; i < bodyLimit; i++) {
+      if (snake[i].x === next.x && snake[i].y === next.y) { end(false); return; }
+    }
+    snake.unshift(next);
+    if (willEat) {
+      if (snake.length >= GOAL) { placeFood(); publish(); end(true); return; }
+      placeFood();
+    } else snake.pop();
+    ticks += 1; publish();
+  }, 110);
+  window.__bench = {done: false};
+}
+
+// ---- Dino runner ----------------------------------------------------------
+function chromeDino() {
+  title.textContent = 'Dino-style runner';
+  statusEl.textContent = 'Jump over the obstacles with Space.';
+  const canvas = makeCanvas();
+  const ctx = canvas.getContext('2d');
+  const dinoX = 80, dinoW = 40, dinoH = 50, groundY = 520, speed = 300;
+  const gravity = 2200, jumpV = 700, dt = 0.025, total = 6;
+  let jumpY = 0, vy = 0, onGround = true, distance = 0, passed = 0, ended = false, started = true;
+  const obstacles = [];
+  let x = 640;
+  for (let i = 0; i < total; i++) {
+    obstacles.push({x, w: 22, h: Math.round(between(36, 56)), passed: false});
+    x += between(205, 250);
+  }
+  function paint() {
+    ctx.fillStyle = '#f4f6f5'; ctx.fillRect(0, 0, 800, 600);
+    ctx.strokeStyle = '#52645a'; ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(800, groundY); ctx.stroke();
+    ctx.fillStyle = '#1f9d55';
+    ctx.fillRect(dinoX, groundY - dinoH - jumpY, dinoW, dinoH);
+    ctx.fillStyle = '#b45309';
+    for (const o of obstacles) ctx.fillRect(o.x, groundY - o.h, o.w, o.h);
+  }
+  function publish() {
+    paint();
+    setStats([['Passed', `${passed}/${total}`], ['Distance', Math.round(distance)], ['Score', score()]]);
+    postState({phase: ended ? 'done' : 'active', data: {
+      dino_y: jumpY, dino_vy: vy, on_ground: onGround, speed,
+      obstacles: obstacles.map((o) => ({x:o.x, w:o.w, h:o.h})),
+      distance: Math.round(distance), passed,
+    }});
+  }
+  function score() { return passed * 100 + Math.floor(distance / 10); }
+  function end(success) {
+    if (ended) return;
+    ended = true; publish();
+    finish(score(), success, success ? '' : 'collision', {passed, distance: Math.round(distance)}, `${score()} points`);
+  }
+  publish();
+  listenKeys((event) => {
+    if ((event.code === 'Space' || event.key === 'ArrowUp' || event.key === ' ') && onGround && !ended) {
+      vy = jumpV; onGround = false;
+    }
+  });
+  setInterval(() => {
+    if (ended || !started) return;
+    if (!onGround) {
+      jumpY += vy * dt; vy -= gravity * dt;
+      if (jumpY <= 0) { jumpY = 0; vy = 0; onGround = true; }
+    }
+    distance += speed * dt;
+    for (const o of obstacles) {
+      o.x -= speed * dt;
+      if (!o.passed && o.x + o.w < dinoX) { o.passed = true; passed += 1; }
+      const overlapX = o.x < dinoX + dinoW && o.x + o.w > dinoX;
+      if (overlapX && jumpY < o.h) { end(false); return; }
+    }
+    if (passed >= total) { end(true); return; }
+    publish();
+  }, 25);
+  window.__bench = {done: false};
+}
+
+// ---- Flappy-style game ----------------------------------------------------
+function flappyBird() {
+  title.textContent = 'Flappy-style game';
+  statusEl.textContent = 'Flap with Space to stay in the moving gaps.';
+  const canvas = makeCanvas();
+  const ctx = canvas.getContext('2d');
+  const birdX = 160, birdSize = 26, pipeW = 60, gapH = 140, speed = 160, dt = 0.025;
+  const gravity = 900, flapV = -330, total = 6;
+  let birdY = 270, vy = 0, passed = 0, ended = false;
+  const pipes = [];
+  let x = 560;
+  for (let i = 0; i < total; i++) {
+    pipes.push({x, gapY: Math.round(between(70, 390)), passed: false});
+    x += between(210, 260);
+  }
+  function paint() {
+    ctx.fillStyle = '#eef7fb'; ctx.fillRect(0, 0, 800, 600);
+    ctx.fillStyle = '#1f9d55';
+    for (const p of pipes) {
+      ctx.fillRect(p.x, 0, pipeW, p.gapY);
+      ctx.fillRect(p.x, p.gapY + gapH, pipeW, 600 - p.gapY - gapH);
+    }
+    ctx.fillStyle = '#2563eb';
+    ctx.beginPath(); ctx.arc(birdX + birdSize/2, birdY + birdSize/2, birdSize/2, 0, Math.PI*2); ctx.fill();
+  }
+  function publish() {
+    paint();
+    setStats([['Passed', `${passed}/${total}`], ['Height', Math.round(birdY)]]);
+    postState({phase: ended ? 'done' : 'active', data: {
+      bird_y: birdY, bird_vy: vy,
+      pipes: pipes.map((p) => ({x:p.x, w:pipeW, gap_y:p.gapY, gap_h:gapH})), passed,
+    }});
+  }
+  function end(success) {
+    if (ended) return;
+    ended = true; publish();
+    finish(passed, success, success ? '' : 'collision', {passed}, `${passed} obstacles`);
+  }
+  publish();
+  listenKeys((event) => {
+    if ((event.code === 'Space' || event.key === ' ' || event.key === 'ArrowUp') && !ended) vy = flapV;
+  });
+  setInterval(() => {
+    if (ended) return;
+    vy += gravity * dt; birdY += vy * dt;
+    for (const p of pipes) {
+      p.x -= speed * dt;
+      if (!p.passed && p.x + pipeW < birdX) { p.passed = true; passed += 1; }
+      const overlapX = p.x < birdX + birdSize && p.x + pipeW > birdX;
+      if (overlapX && (birdY < p.gapY || birdY + birdSize > p.gapY + gapH)) { end(false); return; }
+    }
+    if (birdY <= 0 || birdY + birdSize >= 600) { end(false); return; }
+    if (passed >= total) { end(true); return; }
+    publish();
+  }, 25);
+  window.__bench = {done: false};
+}
+
+// ---- Pong -----------------------------------------------------------------
+function pong() {
+  title.textContent = 'Pong';
+  statusEl.textContent = 'Move the paddle with the up/down arrow keys to return each ball.';
+  const canvas = makeCanvas();
+  const ctx = canvas.getContext('2d');
+  const paddleX = 40, paddleW = 16, paddleH = 100, paddleStep = 32, ballSize = 20;
+  const dt = 0.025, total = 10, speed = 280;
+  let paddleY = 250, returns = 0, misses = 0, ball = null, ended = false, serveTimer = null;
+  function serve() {
+    if (ended) return;
+    const wrong = returns + misses >= total;
+    if (wrong) { end(); return; }
+    const vy = between(-200, 200);
+    ball = {x: 560, y: Math.round(between(40, 540)), vx: -speed, vy, size: ballSize};
+    publish();
+  }
+  function paint() {
+    ctx.fillStyle = '#14201a'; ctx.fillRect(0, 0, 800, 600);
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(paddleX, paddleY, paddleW, paddleH);
+    if (ball) { ctx.fillStyle = '#fbbf24'; ctx.fillRect(ball.x, ball.y, ball.size, ball.size); }
+  }
+  function publish() {
+    paint();
+    setStats([['Returns', returns], ['Misses', misses], ['Serves', `${returns + misses}/${total}`]]);
+    const data = {paddle_x: paddleX, paddle_w: paddleW, paddle_h: paddleH, paddle_y: paddleY, ball_size: ballSize, returns, misses};
+    if (ball) data.ball = {x: ball.x, y: ball.y, vx: ball.vx, vy: ball.vy};
+    postState({phase: ended ? 'done' : 'active', data});
+  }
+  function end() {
+    if (ended) return;
+    ended = true; publish();
+    const served = returns + misses;
+    const percent = served ? Math.round((returns / served) * 10000) / 100 : 0;
+    finish(percent, percent >= 80, '', {returns, misses, served}, `${percent}% returned`);
+  }
+  publish();
+  listenKeys((event) => {
+    if (ended || !['ArrowUp','ArrowDown'].includes(event.key)) return;
+    paddleY = clamp(paddleY + (event.key === 'ArrowDown' ? paddleStep : -paddleStep), 0, 600 - paddleH);
+    publish();
+  });
+  setInterval(() => {
+    if (ended || !ball) return;
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    if (ball.y < 0) { ball.y = 0; ball.vy = Math.abs(ball.vy); }
+    if (ball.y + ball.size > 600) { ball.y = 600 - ball.size; ball.vy = -Math.abs(ball.vy); }
+    if (ball.vx < 0 && ball.x <= paddleX + paddleW && ball.x + ball.size >= paddleX &&
+        ball.y + ball.size >= paddleY && ball.y <= paddleY + paddleH) {
+      returns += 1; ball = null; publish();
+      if (returns + misses >= total) { end(); return; }
+      serveTimer = setTimeout(serve, 100); return;
+    }
+    if (ball.x + ball.size < 0) {
+      misses += 1; ball = null; publish();
+      if (returns + misses >= total) { end(); return; }
+      serveTimer = setTimeout(serve, 100); return;
+    }
+    publish();
+  }, 25);
+  setTimeout(serve, 300);
+  window.__bench = {done: false};
+}
+
+// ---- Tetris ---------------------------------------------------------------
+const TETRIS_PIECES = [
+  {type:'I', shape:[[1,1,1,1]], color:'#22d3ee'},
+  {type:'O', shape:[[1,1],[1,1]], color:'#facc15'},
+  {type:'T', shape:[[0,1,0],[1,1,1]], color:'#a855f7'},
+  {type:'S', shape:[[0,1,1],[1,1,0]], color:'#22c55e'},
+  {type:'Z', shape:[[1,1,0],[0,1,1]], color:'#ef4444'},
+  {type:'J', shape:[[1,0,0],[1,1,1]], color:'#3b82f6'},
+  {type:'L', shape:[[0,0,1],[1,1,1]], color:'#f97316'},
+];
+function rotateMatrix(shape) {
+  const rows = shape.length, cols = shape[0].length;
+  const out = Array.from({length: cols}, () => Array(rows).fill(0));
+  for (let y = 0; y < cols; y++) for (let x = 0; x < rows; x++) out[y][x] = shape[rows - 1 - x][y];
+  return out;
+}
+function tetris() {
+  title.textContent = 'Tetris';
+  statusEl.textContent = 'Play with left/right/up arrows and Space for a hard drop.';
+  const canvas = makeCanvas();
+  const ctx = canvas.getContext('2d');
+  const COLS = 10, ROWS = 20, CELL = 26, OX = 80, OY = 30, PIECE_LIMIT = 12;
+  let board = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+  let active = null, lines = 0, score = 0, pieces = 0, actionSeq = 0, ended = false;
+  function fits(shape, px, py) {
+    for (let y = 0; y < shape.length; y++) for (let x = 0; x < shape[y].length; x++) {
+      if (!shape[y][x]) continue;
+      const bx = px + x, by = py + y;
+      if (bx < 0 || bx >= COLS || by >= ROWS) return false;
+      if (by >= 0 && board[by][bx]) return false;
+    }
+    return true;
+  }
+  function spawn() {
+    const kind = TETRIS_PIECES[Math.floor(mulberryRandom() * TETRIS_PIECES.length)];
+    const shape = kind.shape.map((row) => row.slice());
+    active = {type: kind.type, color: kind.color, shape, x: Math.floor((COLS - shape[0].length) / 2), y: 0, rot: 0};
+    if (!fits(active.shape, active.x, active.y)) { endGame(); return false; }
+    return true;
+  }
+  function clearLines() {
+    const kept = board.filter((row) => row.some((v) => !v));
+    const cleared = ROWS - kept.length;
+    while (kept.length < ROWS) kept.unshift(Array(COLS).fill(0));
+    board = kept;
+    if (cleared > 0) { lines += cleared; score += cleared * cleared * 100; }
+  }
+  function lock() {
+    if (!active) return;
+    for (let y = 0; y < active.shape.length; y++) for (let x = 0; x < active.shape[y].length; x++) {
+      if (active.shape[y][x]) {
+        const by = active.y + y;
+        if (by >= 0 && by < ROWS) board[by][active.x + x] = 1;
+      }
+    }
+    clearLines(); pieces += 1; active = null;
+    if (pieces >= PIECE_LIMIT) { endGame(); return; }
+    spawn();
+  }
+  function paint() {
+    ctx.fillStyle = '#f4f6f5'; ctx.fillRect(0, 0, 800, 600);
+    ctx.strokeStyle = '#d9e2dd'; ctx.strokeRect(OX, OY, COLS*CELL, ROWS*CELL);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      if (!board[y][x]) continue;
+      ctx.fillStyle = '#334155'; ctx.fillRect(OX + x*CELL + 1, OY + y*CELL + 1, CELL - 2, CELL - 2);
+    }
+    if (active) {
+      ctx.fillStyle = active.color || '#2563eb';
+      for (let y = 0; y < active.shape.length; y++) for (let x = 0; x < active.shape[y].length; x++) {
+        if (active.shape[y][x]) ctx.fillRect(OX + (active.x + x)*CELL + 1, OY + (active.y + y)*CELL + 1, CELL - 2, CELL - 2);
+      }
+    }
+  }
+  function publish() {
+    paint();
+    setStats([['Pieces', `${pieces}/${PIECE_LIMIT}`], ['Lines', lines], ['Score', score]]);
+    postState({phase: ended ? 'done' : 'active', data: {
+      board: board.map((row) => row.slice()),
+      active: active ? {type: active.type, shape: active.shape.map((row) => row.slice()), x: active.x, y: active.y, rot: active.rot} : null,
+      lines, score, pieces, action_seq: actionSeq,
+    }});
+  }
+  function endGame() {
+    if (ended) return;
+    ended = true; active = null; publish();
+    finish(lines, lines >= 3, pieces >= PIECE_LIMIT ? '' : 'game over', {lines, score, pieces}, `${lines} lines`);
+  }
+  publish();
+  spawn(); publish();
+  listenKeys((event) => {
+    if (ended || !active) return;
+    const key = event.key;
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(key) && event.code !== 'Space') return;
+    actionSeq += 1;
+    if (key === 'ArrowLeft') { if (fits(active.shape, active.x - 1, active.y)) active.x -= 1; }
+    else if (key === 'ArrowRight') { if (fits(active.shape, active.x + 1, active.y)) active.x += 1; }
+    else if (key === 'ArrowUp') {
+      const rotated = rotateMatrix(active.shape);
+      for (const offset of [0, -1, 1, -2, 2]) {
+        if (fits(rotated, active.x + offset, active.y)) {
+          active.shape = rotated; active.x += offset; active.rot = (active.rot + 1) % 4; break;
+        }
+      }
+    } else if (key === 'ArrowDown') {
+      if (fits(active.shape, active.x, active.y + 1)) active.y += 1; else lock();
+    } else {
+      while (active && fits(active.shape, active.x, active.y + 1)) active.y += 1;
+      lock();
+    }
+    if (!ended) publish();
+  });
+  setInterval(() => {
+    if (ended || !active) return;
+    actionSeq += 1;
+    if (fits(active.shape, active.x, active.y + 1)) { active.y += 1; publish(); }
+    else { lock(); if (!ended) publish(); }
+  }, 800);
+  window.__bench = {done: false};
+}
+
+// ---- Rhythm ---------------------------------------------------------------
+function rhythm() {
+  title.textContent = 'Rhythm timing';
+  statusEl.textContent = 'Press d, f, j, k when the note reaches the line.';
+  const canvas = makeCanvas();
+  const ctx = canvas.getContext('2d');
+  const laneKeys = ['d','f','j','k'];
+  const laneX = [200, 320, 440, 560];
+  const hitY = 460, noteR = 26, total = 8, windowMS = 250;
+  const startedAt = performance.now() + 900;
+  const notes = [];
+  let offset = 0;
+  for (let i = 0; i < total; i++) {
+    notes.push({lane: Math.floor(mulberryRandom() * 4), time: startedAt + offset, hit: false, missed: false, error: null});
+    offset += Math.round(between(750, 950));
+  }
+  let ended = false, hits = 0, misses = 0;
+  function nextNote() {
+    for (let i = 0; i < notes.length; i++) if (!notes[i].hit && !notes[i].missed) return {note: notes[i], index: i};
+    return null;
+  }
+  function paint() {
+    ctx.fillStyle = '#101827'; ctx.fillRect(0, 0, 800, 600);
+    for (let lane = 0; lane < 4; lane++) {
+      ctx.strokeStyle = '#334155'; ctx.beginPath(); ctx.moveTo(laneX[lane] - 45, 0); ctx.lineTo(laneX[lane] - 45, 600); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(laneX[lane] + 45, 0); ctx.lineTo(laneX[lane] + 45, 600); ctx.stroke();
+    }
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(120, hitY); ctx.lineTo(700, hitY); ctx.stroke(); ctx.lineWidth = 1;
+    const now = performance.now();
+    for (const note of notes) {
+      if (note.hit || note.missed) continue;
+      const y = hitY - (note.time - now) * 0.35;
+      if (y < -60 || y > 660) continue;
+      ctx.fillStyle = note.lane === 0 ? '#22d3ee' : note.lane === 1 ? '#22c55e' : note.lane === 2 ? '#f97316' : '#a855f7';
+      ctx.beginPath(); ctx.arc(laneX[note.lane], y, noteR, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(laneKeys[note.lane].toUpperCase(), laneX[note.lane], y);
+    }
+  }
+  function metricValue() {
+    if (!notes.length) return null;
+    let totalError = 0;
+    for (const note of notes) totalError += note.hit ? note.error : windowMS;
+    return Math.round((totalError / notes.length) * 100) / 100;
+  }
+  function publish() {
+    paint();
+    const n = nextNote();
+    const data = {next: null, hits, misses, total, timing_error_ms: metricValue()};
+    if (n) data.next = {index: n.index, lane: n.note.lane, due_in_ms: Math.round((n.note.time - performance.now()) * 10) / 10};
+    setStats([['Hits', `${hits}/${total}`], ['Misses', misses], ['Error', metricValue() === null ? '-' : `${metricValue()} ms`]]);
+    postState({phase: ended ? 'done' : 'active', data});
+  }
+  function maybeEnd() {
+    if (ended) return;
+    if (nextNote()) return;
+    ended = true; publish();
+    const metric = metricValue();
+    const errors = notes.filter((n) => n.hit).map((n) => Math.round(n.error * 100) / 100);
+    finish(metric, hits >= 6 && metric !== null && metric <= 120, '', {hits, misses, timing_errors: errors}, `${metric} ms`);
+  }
+  publish();
+  listenKeys((event) => {
+    if (ended) return;
+    const lane = laneKeys.indexOf(event.key.toLowerCase());
+    if (lane < 0) return;
+    const n = nextNote();
+    if (!n) return;
+    const now = performance.now();
+    if (n.note.lane === lane && now >= n.note.time - windowMS && now <= n.note.time + windowMS) {
+      n.note.hit = true; n.note.error = Math.abs(now - n.note.time); hits += 1;
+      publish(); maybeEnd();
+    }
+  });
+  setInterval(() => {
+    if (ended) return;
+    const now = performance.now();
+    for (const note of notes) {
+      if (!note.hit && !note.missed && now > note.time + windowMS) { note.missed = true; misses += 1; }
+    }
+    publish(); maybeEnd();
+  }, 20);
+  window.__bench = {done: false};
+}
+
+// ---- Minesweeper ----------------------------------------------------------
+function minesweeper() {
+  title.textContent = 'Minesweeper';
+  statusEl.textContent = 'Click safe cells; press f to toggle flag mode.';
+  const canvas = makeCanvas();
+  const ctx = canvas.getContext('2d');
+  const ROWS = 8, COLS = 8, MINES = 10, CELL = 56, OX = 176, OY = 60;
+  let mines = Array.from({length: ROWS}, () => Array(COLS).fill(false));
+  let revealed = Array.from({length: ROWS}, () => Array(COLS).fill(-1));
+  let flagged = Array.from({length: ROWS}, () => Array(COLS).fill(false));
+  let flagMode = false, firstClick = true, status = 'active', ended = false;
+  let interactions = 0;
+  const moveLimit = (boot.max_moves && boot.max_moves > 0) ? Math.min(boot.max_moves, 10000) : 0;
+  const positions = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) positions.push({r, c});
+  for (let i = 0; i < MINES; i++) {
+    const pick = Math.floor(mulberryRandom() * positions.length);
+    const cell = positions.splice(pick, 1)[0];
+    mines[cell.r][cell.c] = true;
+  }
+  function neighbors(r, c) {
+    const out = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (!dr && !dc) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) out.push({r:nr, c:nc});
+    }
+    return out;
+  }
+  function countAt(r, c) { return neighbors(r,c).filter((n) => mines[n.r][n.c]).length; }
+  function safeTotal() { let total = 0; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!mines[r][c]) total++; return total; }
+  function safeRevealed() { let total = 0; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!mines[r][c] && revealed[r][c] >= 0) total++; return total; }
+  function ensureFirstClickSafe(r, c) {
+    if (!mines[r][c]) return;
+    for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) {
+      if (!mines[rr][cc] && !(rr === r && cc === c)) { mines[rr][cc] = true; mines[r][c] = false; return; }
+    }
+  }
+  function reveal(r, c) {
+    if (revealed[r][c] !== -1 || flagged[r][c]) return;
+    if (mines[r][c]) { revealed[r][c] = 9; lose(); return; }
+    const queue = [{r, c}];
+    while (queue.length) {
+      const cell = queue.shift();
+      if (revealed[cell.r][cell.c] !== -1 || flagged[cell.r][cell.c]) continue;
+      revealed[cell.r][cell.c] = countAt(cell.r, cell.c);
+      if (revealed[cell.r][cell.c] === 0) {
+        for (const n of neighbors(cell.r, cell.c)) if (revealed[n.r][n.c] === -1) queue.push(n);
+      }
+    }
+    if (safeRevealed() >= safeTotal()) win();
+  }
+  function paint() {
+    ctx.fillStyle = '#f4f6f5'; ctx.fillRect(0, 0, 800, 600);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const x = OX + c*CELL, y = OY + r*CELL;
+      const value = revealed[r][c];
+      ctx.fillStyle = value === -1 ? (flagged[r][c] ? '#fca5a5' : '#cbd5e1') : value === 9 ? '#ef4444' : value === 0 ? '#e5ebe7' : '#f1f5f9';
+      ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+      if (flagged[r][c] && value === -1) {
+        ctx.fillStyle = '#111'; ctx.font = 'bold 24px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('F', x + CELL/2, y + CELL/2);
+      } else if (value > 0 && value !== 9) {
+        ctx.fillStyle = ['#111','#1d4ed8','#15803d','#b91c1c','#6d28d9','#9a3412','#0f766e','#111','#444'][Math.min(value, 8)];
+        ctx.font = 'bold 24px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(value), x + CELL/2, y + CELL/2);
+      }
+    }
+  }
+  function publish() {
+    paint();
+    const total = safeTotal(), safe = safeRevealed();
+    setStats([['Safe opened', `${safe}/${total}`], ['Flags', flagged.flat().filter(Boolean).length], ['Flag mode', flagMode ? 'on' : 'off']]);
+    postState({phase: ended ? 'done' : 'active', data: {
+      rows: ROWS, cols: COLS, cell_size: CELL, origin_x: OX, origin_y: OY,
+      revealed: revealed.map((row) => row.slice()), flagged: flagged.map((row) => row.slice()),
+      flag_mode: flagMode, status, safe_total: total, safe_revealed: safe,
+    }});
+  }
+  function endGame(won, reason) {
+    if (ended) return;
+    ended = true; status = won ? 'won' : (reason || 'lost');
+    publish();
+    const total = safeTotal(), rate = total ? safeRevealed() / total : 0;
+    const metric = Math.round(rate * 10000) / 10000;
+    finish(metric, won, won ? '' : (reason || 'mine'), {completion_rate: metric, safe_revealed: safeRevealed(), safe_total: total}, `${Math.round(rate*100)}%`);
+  }
+  function win() { endGame(true); }
+  function lose() { endGame(false); }
+  paint(); publish();
+  listenKeys((event) => {
+    if (ended || event.key.toLowerCase() !== 'f') return;
+    flagMode = !flagMode; publish();
+  });
+  canvas.addEventListener('pointerdown', (event) => {
+    if (ended) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left, y = event.clientY - rect.top;
+    const c = Math.floor((x - OX) / CELL), r = Math.floor((y - OY) / CELL);
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+    if (flagMode) {
+      if (revealed[r][c] === -1) flagged[r][c] = !flagged[r][c];
+      interactions += 1;
+      if (!ended && moveLimit > 0 && interactions >= moveLimit) { endGame(false, 'turn_budget'); return; }
+      publish(); return;
+    }
+    if (revealed[r][c] !== -1 || flagged[r][c]) return;
+    if (firstClick) { ensureFirstClickSafe(r, c); firstClick = false; }
+    reveal(r, c);
+    if (ended) return;
+    interactions += 1;
+    if (moveLimit > 0 && interactions >= moveLimit) { endGame(false, 'turn_budget'); return; }
+    publish();
+  });
+  window.__bench = {done: false};
+}
+
+const games = {
+  'reaction-time': reactionTime,
+  'aim-trainer': aimTrainer,
+  'whack-a-mole': whackAMole,
+  'typing-test': typingTest,
+  '2048': game2048,
+  'snake': snake,
+  'chrome-dino': chromeDino,
+  'flappy-bird': flappyBird,
+  'pong': pong,
+  'tetris': tetris,
+  'rhythm': rhythm,
+  'minesweeper': minesweeper,
+};
+if (!boot.game) lobby();
+else {
+  document.body.classList.remove('solo');
+  (games[boot.game] || lobby)();
+}
+</script>
+</body>
+</html>

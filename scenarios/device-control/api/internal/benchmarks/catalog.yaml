@@ -1,0 +1,471 @@
+version: 1
+# Benchmarks are declarations, not code branches. A local playground fixture
+# implements the browser games; external suites describe how an operator's
+# adapter plugs in. `status` is honest: only available entries are runnable.
+benchmarks:
+  - id: reaction-time
+    name: Reaction time
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Click the target as soon as it turns green.
+    task: Wait for the target to change, then click it once.
+    tags: [perception, timing]
+    fixture: reaction-time
+    controller: scripted-browser
+    metric:
+      name: reaction_ms
+      unit: ms
+      direction: lower
+      target: 450
+    protocol:
+      trials: 5
+      timeout_ms: 15000
+      reset: page-reload
+  - id: aim-trainer
+    name: Aim trainer
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Click a bounded sequence of targets that appear one at a time.
+    task: Click each target as soon as it appears.
+    tags: [visual-localization, pointer-accuracy]
+    fixture: aim-trainer
+    controller: scripted-browser
+    metric:
+      name: targets_per_second
+      unit: targets/s
+      direction: higher
+      target: 2.5
+    protocol:
+      trials: 5
+      timeout_ms: 20000
+      reset: page-reload
+  - id: whack-a-mole
+    name: Whack-a-mole
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Hit briefly visible targets as they appear.
+    task: Click each mole while it is visible.
+    tags: [event-detection, timing]
+    fixture: whack-a-mole
+    controller: scripted-browser
+    metric:
+      name: hits_per_second
+      unit: hits/s
+      direction: higher
+      target: 1.5
+    protocol:
+      trials: 5
+      timeout_ms: 20000
+      reset: page-reload
+  - id: typing-test
+    name: Typing test
+    family: playground
+    level: 3
+    surface: browser
+    status: available
+    description: Enter the shown text as quickly and accurately as possible.
+    task: Type the displayed sentence into the input.
+    tags: [text-input, throughput]
+    fixture: typing-test
+    controller: scripted-browser
+    metric:
+      name: wpm
+      unit: wpm
+      direction: higher
+      target: 40
+    protocol:
+      trials: 5
+      timeout_ms: 30000
+      reset: page-reload
+  - id: 2048
+    name: 2048
+    family: playground
+    level: 4
+    surface: browser
+    status: available
+    description: Combine tiles to reach the highest value.
+    task: Play 2048 with the arrow keys.
+    tags: [planning]
+    fixture: 2048
+    controller: scripted-browser
+    metric: {name: max_tile, unit: tile, direction: higher, target: 128}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: snake
+    name: Snake
+    family: playground
+    level: 4
+    surface: browser
+    status: available
+    description: Grow the snake without colliding.
+    task: Steer the snake to food with the arrow keys.
+    tags: [spatial-reasoning, planning]
+    fixture: snake
+    controller: scripted-browser
+    metric: {name: max_length, unit: segments, direction: higher, target: 12}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: chrome-dino
+    name: Dino-style runner
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Jump over obstacles for as long as possible.
+    task: Jump at the right time.
+    tags: [continuous-feedback, timing]
+    fixture: chrome-dino
+    controller: scripted-browser
+    metric: {name: score, unit: points, direction: higher, target: 500}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: flappy-bird
+    name: Flappy-style game
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Flap through moving gaps.
+    task: Keep the bird between the pipes.
+    tags: [continuous-feedback, timing]
+    fixture: flappy-bird
+    controller: scripted-browser
+    metric: {name: obstacles_passed, unit: obstacles, direction: higher, target: 5}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: pong
+    name: Pong
+    family: playground
+    level: 3
+    surface: browser
+    status: available
+    description: Return incoming balls with a paddle.
+    task: Keep the ball in play.
+    tags: [motion-prediction, tracking]
+    fixture: pong
+    controller: scripted-browser
+    metric: {name: return_percent, unit: percent, direction: higher, target: 80}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: tetris
+    name: Tetris
+    family: playground
+    level: 4
+    surface: browser
+    status: available
+    description: Clear lines by placing falling pieces.
+    task: Play Tetris.
+    tags: [rapid-planning, execution]
+    fixture: tetris
+    controller: scripted-browser
+    metric: {name: lines_cleared, unit: lines, direction: higher, target: 3}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: rhythm
+    name: Rhythm timing
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Hit notes at the right moment.
+    task: Press the lane key on the beat.
+    tags: [temporal-precision]
+    fixture: rhythm
+    controller: scripted-browser
+    metric: {name: timing_error_ms, unit: ms, direction: lower, target: 120}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: minesweeper
+    name: Minesweeper
+    family: playground
+    level: 4
+    surface: browser
+    status: available
+    description: Clear a grid without triggering a mine.
+    task: Deduce and open every safe cell.
+    tags: [logic, memory]
+    fixture: minesweeper
+    controller: scripted-browser
+    metric: {name: completion_rate, unit: ratio, direction: higher, target: 1.0}
+    protocol: {trials: 3, timeout_ms: 120000, reset: page-reload}
+  - id: android-open-settings
+    name: Android open Settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings app on a connected device through the bounded agent runtime.
+    task: Open Settings on the connected Android device.
+    tags: [workflow, mobile]
+    controller: agent-session
+    live:
+      goal: "open package:com.android.settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-wifi-settings
+    name: Android open Wi-Fi settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Wi-Fi page and verify the page title, not only the Settings package.
+    task: Open the Wi-Fi settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_wifi_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-display-settings
+    name: Android open Display settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Display page and verify top-bar page evidence, not a root-menu Display row.
+    task: Open the Display settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_display_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-accessibility-settings
+    name: Android open Accessibility settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Accessibility page and verify the page title, not only the Settings package.
+    task: Open the Accessibility settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_accessibility_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-sound-settings
+    name: Android open Sound settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Sound page and verify the top-bar page title.
+    task: Open the Sound settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_sound_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-battery-settings
+    name: Android open Battery settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Battery Saver page and verify the top-bar page title.
+    task: Open the Battery settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_battery_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-storage-settings
+    name: Android open Storage settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Storage page and verify the top-bar page title.
+    task: Open the Storage settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_storage_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-app-settings
+    name: Android open App info settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings App info page and verify the top-bar page title.
+    task: Open the App settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_app_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-security-settings
+    name: Android open Security settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Security page and verify the top-bar page title.
+    task: Open the Security settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_security_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-location-settings
+    name: Android open Location settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Location page and verify the top-bar page title.
+    task: Open the Location settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_location_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-about-settings
+    name: Android open About phone settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings About phone page and verify the top-bar page title.
+    task: Open the About phone settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_about_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: miniwob
+    name: MiniWoB++
+    family: external
+    level: 3
+    surface: browser
+    status: requires_setup
+    adapter: external-command
+    upstream: https://miniwob.farama.org/
+    description: Small repeatable browser interaction tasks.
+    tags: [browser, web-agents]
+    requires_setup: Install MiniWoB++ and configure an external-command adapter that emits the trial result JSON contract.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 120000, reset: adapter}
+  - id: webarena
+    name: WebArena
+    family: external
+    level: 4
+    surface: browser
+    status: requires_setup
+    adapter: external-command
+    upstream: https://webarena.dev/
+    description: Realistic self-hosted web workflows.
+    tags: [browser, web-agents]
+    requires_setup: Provision the WebArena sites and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+  - id: visualwebarena
+    name: VisualWebArena
+    family: external
+    level: 4
+    surface: browser
+    status: requires_setup
+    adapter: external-command
+    upstream: https://github.com/web-arena-x/visualwebarena
+    description: Visual web understanding over realistic sites.
+    tags: [browser, vision, web-agents]
+    requires_setup: Provision VisualWebArena and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+  - id: screenspot
+    name: ScreenSpot
+    family: external
+    level: 1
+    surface: multi
+    status: requires_setup
+    adapter: external-command
+    upstream: https://github.com/njucckevin/SeeClick
+    description: GUI element grounding from a screenshot and instruction.
+    tags: [grounding, vision, multi-surface]
+    requires_setup: Download ScreenSpot and configure an external-command adapter that reports click accuracy.
+    metric: {name: accuracy, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 120000, reset: adapter}
+  - id: browsergym
+    name: BrowserGym
+    family: external
+    level: 3
+    surface: browser
+    status: requires_setup
+    adapter: external-command
+    upstream: https://github.com/ServiceNow/BrowserGym
+    description: Browser agent evaluation harness.
+    tags: [browser, web-agents]
+    requires_setup: Install BrowserGym and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+  - id: osworld
+    name: OSWorld
+    family: external
+    level: 4
+    surface: desktop
+    status: requires_setup
+    adapter: external-command
+    upstream: https://os-world.github.io/
+    description: Real desktop computer-use tasks.
+    tags: [desktop, computer-use]
+    requires_setup: Provision OSWorld VMs and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 600000, reset: adapter}
+  - id: androidworld
+    name: AndroidWorld
+    family: external
+    level: 4
+    surface: android
+    status: requires_setup
+    adapter: external-command
+    upstream: https://github.com/google-research/android_world
+    description: Mobile application automation tasks on emulators.
+    tags: [android, mobile]
+    requires_setup: Provision AndroidWorld and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+  - id: gymnasium
+    name: Gymnasium
+    family: external
+    level: 0
+    surface: framework
+    status: requires_setup
+    adapter: external-command
+    upstream: https://gymnasium.farama.org/
+    description: Standardized interactive environment interface for custom experiments.
+    tags: [framework, environments]
+    requires_setup: Use Gymnasium as an interface for your own environment adapter; it is not a benchmark by itself.
+    metric: {name: score, unit: score, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+
+# Held-out task sets partition stored experiment evidence by declared context
+# selectors. Held-out membership always wins: any experiment matching `holdout`
+# is excluded from router training, even if it also matches `train`. Evaluation
+# tasks are the distinct (benchmark, context) pairs observed in held-out
+# experiments; use a context marker such as split=holdout/train to keep task
+# sets reproducible and leak-free.
+task_sets:
+  - id: simulated-context-holdout-v1
+    description: Held-out context split for simulated turn-based policies; experiments tagged split=holdout are never used to fit a router.
+    train: {split: train}
+    holdout: {split: holdout}
+    strip_context_keys: [split]

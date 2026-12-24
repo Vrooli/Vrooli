@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -432,4 +433,30 @@ func TestDeviceTargetRetainsOfflineInventoryIdentity(t *testing.T) {
 	}}, targets)
 	_, err := svc.ObserveDeviceTarget(t.Context(), deviceTargetTestID)
 	require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
+}
+
+func TestDeviceTargetSendsKeyboardTextAndKeysThroughCurrentLease(t *testing.T) {
+	ctx := t.Context()
+	svc, fake := newNativeWorkspaceFixture(t)
+	svc.ListDeviceTargets(ctx, "owner-a")
+	claim, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, "owner-a", "")
+	require.NoError(t, err)
+	require.NoError(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, DeviceTargetInput{Kind: "text", Text: "hello world"}))
+	require.NoError(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, DeviceTargetInput{Kind: "key", Key: "KEYCODE_ENTER"}))
+	calls := fake.Calls()
+	require.Len(t, calls, 2)
+	require.Equal(t, "hello world", calls[0].Text)
+	require.NotNil(t, calls[1].Key)
+	require.Equal(t, "KEYCODE_ENTER", calls[1].Key.Key)
+	for _, invalid := range []DeviceTargetInput{
+		{Kind: "text"},
+		{Kind: "text", Text: strings.Repeat("a", maxDeviceTargetTextBytes+1)},
+		{Kind: "text", Text: "hello", Key: "KEYCODE_ENTER"},
+		{Kind: "key"},
+		{Kind: "key", Key: "not-a-keycode"},
+		{Kind: "key", Key: "KEYCODE_ENTER", Text: "hello"},
+		{Kind: "tap", Text: "hello"},
+	} {
+		require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, invalid), ErrDeviceTargetInput, invalid)
+	}
 }
