@@ -1,55 +1,73 @@
 {
   "_metadata": {
     "auto_sync_enabled": true,
-    "description": "Evidence-backed Secrets Manager requirements mapped to the PRD operational targets.",
-    "last_validated_at": "2026-09-10T11:22:06-04:00",
+    "description": "Custody, project integration, delegation, protected use and recovery.",
+    "last_validated_at": "2026-12-25T02:26:47-05:00",
     "module": "operational-targets",
     "schema_version": "1.0.0"
   },
   "requirements": [
     {
-      "id": "SEC-VLT-001",
-      "title": "Secret inventory discovery",
+      "id": "SEC-CUSTODY-001",
+      "title": "Encrypted custody",
       "status": "complete",
       "prd_ref": "OT-P0-001",
-      "category": "vault-intelligence",
-      "description": "When a repository scan runs, Secrets Manager shall discover declared secret requirements and normalize their metadata for resource-level inspection.",
+      "category": "vault",
+      "description": "Persist encrypted item fields, keep values out of ordinary reads and bind each strict reveal to a single action.",
       "validation": [
         {
           "type": "test",
-          "ref": "api/scanner_test.go",
+          "ref": "api/password_manager_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/daily_items_test.go",
           "phase": "unit",
           "status": "implemented"
         }
       ]
     },
     {
-      "id": "SEC-SCAN-001",
-      "title": "Security finding detection",
+      "id": "SEC-GRANT-001",
+      "title": "Delegated use",
       "status": "complete",
       "prd_ref": "OT-P0-002",
-      "category": "security-scanning",
-      "description": "When a security scan runs, Secrets Manager shall detect supported insecure patterns and report contextual findings.",
+      "category": "authorization",
+      "description": "Keep child grants within the parent scope, distinguish use from raw read and consume single-use grants once.",
       "validation": [
         {
           "type": "test",
-          "ref": "api/security_scanner_test.go",
+          "ref": "api/grant_policy_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/password_manager_test.go",
           "phase": "unit",
           "status": "implemented"
         }
       ]
     },
     {
-      "id": "SEC-DEP-002",
-      "title": "Tier-aware deployment manifest",
+      "id": "SEC-BROKER-001",
+      "title": "Brokered requests",
       "status": "complete",
       "prd_ref": "OT-P0-003",
-      "category": "deployment",
-      "description": "When a deployment consumer requests a tier manifest, Secrets Manager shall return the selected secret handling strategy and bundle metadata without returning secret values.",
+      "category": "broker",
+      "description": "Reject wrong targets and cross-origin redirects, enforce the caller and redact credentials from results.",
       "validation": [
         {
           "type": "test",
-          "ref": "api/deployment_manifest_test.go",
+          "ref": "api/password_manager_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/credentials_connect_test.go",
           "phase": "unit",
           "status": "implemented"
         }
@@ -57,11 +75,11 @@
     },
     {
       "id": "SEC-UX-002",
-      "title": "Guided operator journeys",
+      "title": "First use",
       "status": "complete",
       "prd_ref": "OT-P0-004",
-      "category": "ui",
-      "description": "When an operator opens the dashboard, Secrets Manager shall provide journey controls that direct configuration, vulnerability remediation, and deployment preparation.",
+      "category": "ux",
+      "description": "Open Home by default, show lock state, and provide direct routes to vault and request decisions.",
       "validation": [
         {
           "type": "test",
@@ -72,12 +90,146 @@
       ]
     },
     {
-      "id": "SEC-VLT-005",
-      "title": "Guided secret provisioning",
+      "id": "SEC-BROWSER-001",
+      "title": "Sign in at the intended address",
       "status": "complete",
-      "prd_ref": "OT-P1-001",
-      "category": "vault-intelligence",
-      "description": "When an authorized operator provisions a secret, Secrets Manager should validate the request and refresh the secret status.",
+      "prd_ref": "OT-P0-005",
+      "category": "browser",
+      "description": "Check the active browser origin, document, revision and grant before filling. Reject use after revocation.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/native_host_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/credential_use_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/browser_driver_journey_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/native_window_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-RECOVERY-001",
+      "title": "Transfer and recovery",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "category": "recovery",
+      "description": "Use single-use export handles, preview imports and invalidate pre-restore capabilities after recovery activation.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/password_manager_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/recovery_activation_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/account_adapter_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-AUDIT-001",
+      "title": "History",
+      "status": "complete",
+      "prd_ref": "OT-P0-007",
+      "category": "audit",
+      "description": "Detect altered audit records, deduplicate events and export metadata only.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/password_manager_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/daily_items_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-SSH-001",
+      "title": "SSH signing",
+      "status": "complete",
+      "prd_ref": "OT-P0-008",
+      "category": "broker",
+      "description": "Sign through a scoped session without returning the private key.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/credential_use_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-PROOF-001",
+      "title": "Owner proof",
+      "status": "complete",
+      "prd_ref": "OT-P0-009",
+      "category": "authorization",
+      "description": "Require a configured passphrase in Strict, record denials and start private storage locked. The private owner can enroll and remove a verified platform passkey and use it for unlock or one exact job approval.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/vault_service_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/action_auth_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/vault_passkeys_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/setup/Passkeys.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-API-001",
+      "title": "Health",
+      "status": "complete",
+      "prd_ref": "OT-P0-033",
+      "category": "operations",
+      "description": "Report service health through the lifecycle endpoint.",
       "validation": [
         {
           "type": "test",
@@ -88,32 +240,70 @@
       ]
     },
     {
-      "id": "SEC-UI-001",
-      "title": "Operator dashboard",
+      "id": "SEC-OPS-001",
+      "title": "Operational logs",
       "status": "complete",
-      "prd_ref": "OT-P1-002",
-      "category": "ui",
-      "description": "When dashboard data is available, Secrets Manager should display resource, deployment, and compliance views from API-backed state.",
+      "prd_ref": "OT-P0-034",
+      "category": "operations",
+      "description": "Redact credential material and bearer tokens from logs.",
       "validation": [
         {
           "type": "test",
-          "ref": "ui/src/App.test.tsx",
+          "ref": "api/logger_test.go",
           "phase": "unit",
           "status": "implemented"
         }
       ]
     },
     {
-      "id": "SEC-DATA-001",
-      "title": "Validation history persistence",
+      "id": "SEC-VLT-001",
+      "title": "Resource declarations",
       "status": "complete",
-      "prd_ref": "OT-P1-003",
-      "category": "data",
-      "description": "When a validation or scan completes, Secrets Manager should persist the result needed to compare compliance over time.",
+      "prd_ref": "OT-P0-035",
+      "category": "credentials",
+      "description": "Resolve credential descriptors against the selected repository.",
       "validation": [
         {
           "type": "test",
-          "ref": "api/scanner_test.go",
+          "ref": "api/manifest_resolution_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-VLT-003",
+      "title": "Validation",
+      "status": "complete",
+      "prd_ref": "OT-P0-036",
+      "category": "credentials",
+      "description": "Report validation outcomes for declared resource keys.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/validator_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-VLT-005",
+      "title": "Provisioning",
+      "status": "complete",
+      "prd_ref": "OT-P0-037",
+      "category": "credentials",
+      "description": "Validate resource provisioning requests against declared authority fields.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/main_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/manifest_resolution_test.go",
           "phase": "unit",
           "status": "implemented"
         }
@@ -121,11 +311,11 @@
     },
     {
       "id": "SEC-CLI-001",
-      "title": "Automation-friendly command normalization",
+      "title": "Command defaults",
       "status": "complete",
-      "prd_ref": "OT-P1-004",
+      "prd_ref": "OT-P0-038",
       "category": "cli",
-      "description": "When an automation client uses a documented command alias, Secrets Manager should normalize it to the matching API-proxy command without duplicating business logic.",
+      "description": "Preserve the credentials status default for automation.",
       "validation": [
         {
           "type": "test",
@@ -136,67 +326,234 @@
       ]
     },
     {
-      "id": "SEC-TEST-001",
-      "title": "Reproducible lifecycle and tests",
-      "status": "in_progress",
-      "prd_ref": "OT-P1-005",
-      "category": "operations",
-      "description": "When Secrets Manager is prepared for development or CI, its lifecycle configuration and phased test suite should provide reproducible setup and verification.",
+      "id": "SEC-AGENT-001",
+      "title": "Request visibility",
+      "status": "complete",
+      "prd_ref": "OT-P0-039",
+      "category": "authorization",
+      "description": "Allow an agent to read and wait on its own job. Conceal another principal’s request.",
       "validation": [
         {
-          "type": "manual",
-          "ref": ".vrooli/testing.json",
-          "phase": "integration",
-          "status": "not_implemented",
-          "notes": "Test Genie owns the configured phased suite."
+          "type": "test",
+          "ref": "api/agent_visibility_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     },
     {
-      "id": "SEC-AUTO-001",
-      "title": "Suggested remediation",
-      "status": "planned",
-      "prd_ref": "OT-P2-001",
-      "category": "future",
-      "description": "Where remediation automation is enabled, Secrets Manager may suggest or initiate a safe fix for supported misconfigurations.",
+      "id": "SEC-KEY-001",
+      "title": "Daily key limits",
+      "status": "complete",
+      "prd_ref": "OT-P0-040",
+      "category": "vault",
+      "description": "Enforce a configured maximum per outbound broker call against a shared UTC daily limit. Concurrent requests and recovery must preserve the cap.",
       "validation": [
         {
-          "type": "manual",
-          "phase": "integration",
-          "status": "planned",
-          "notes": "No implementation exists; record a manual validation when this future capability is introduced."
+          "type": "test",
+          "ref": "api/key_limits_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/KeyLimitForm.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/account_adapter_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     },
     {
-      "id": "SEC-AUTO-002",
-      "title": "Posture trend analysis",
-      "status": "planned",
-      "prd_ref": "OT-P2-002",
-      "category": "future",
-      "description": "Where historical telemetry is available, Secrets Manager may show posture trends and unusual compliance deltas.",
+      "id": "SEC-FINISH-001",
+      "title": "Job completion",
+      "status": "complete",
+      "prd_ref": "OT-P0-041",
+      "category": "vault",
+      "description": "Only the requester may report completion. Close job access, retain approved standing access and distinguish a report from independent verification.",
       "validation": [
         {
-          "type": "manual",
-          "phase": "integration",
-          "status": "planned",
-          "notes": "No implementation exists; record a manual validation when this future capability is introduced."
+          "type": "test",
+          "ref": "api/job_finish_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/job_kinds_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/broker_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/access/register_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     },
     {
-      "id": "SEC-POL-001",
-      "title": "Policy enforcement integration",
-      "status": "planned",
-      "prd_ref": "OT-P2-003",
-      "category": "future",
-      "description": "Where a deployment policy is configured, Secrets Manager may provide a decision hook that blocks a launch below the required security threshold.",
+      "id": "SEC-LIVE-001",
+      "title": "Activity on the picture",
+      "status": "complete",
+      "prd_ref": "OT-P0-042",
+      "category": "vault",
+      "description": "Count distinct active workers, light occupied doors and grow landmarks only from completed jobs.",
       "validation": [
         {
-          "type": "manual",
-          "phase": "integration",
-          "status": "planned",
-          "notes": "No implementation exists; record a manual validation when this future capability is introduced."
+          "type": "test",
+          "ref": "api/job_finish_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/picture/picture.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/picture/orrery.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-DURABLE-001",
+      "title": "Interrupted save",
+      "status": "complete",
+      "prd_ref": "OT-P0-043",
+      "category": "vault",
+      "description": "Preserve committed items and history when a save is interrupted in an inventory of 1,000 logins.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/inventory_scale_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-MAINT-001",
+      "title": "Account changes",
+      "status": "complete",
+      "prd_ref": "OT-P0-044",
+      "category": "vault",
+      "description": "Stage password rotation, verify sign-in independently, and check separate permissions before two-step setup or account closure.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/rotation_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/checkup/RotationControl.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/account_adapter_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-IMPORT-001",
+      "title": "Environment import",
+      "status": "complete",
+      "prd_ref": "OT-P0-045",
+      "category": "vault",
+      "description": "Preview environment keys, reject ambiguous input and make commit retries safe.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/env_import_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/checkup/EnvImport.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-NOTICE-001",
+      "title": "Private job reminders",
+      "status": "complete",
+      "prd_ref": "OT-P0-046",
+      "category": "vault",
+      "description": "Keep account details out of reminders, verify the delivery service receipt and open the selected job after authentication without approving it.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/job_notice_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/asking/AskQueue.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-SIGNIN-001",
+      "title": "New accounts and human decisions",
+      "status": "complete",
+      "prd_ref": "OT-P0-047",
+      "category": "vault",
+      "description": "Save an approved login before authorizing its use. Human steps must never mint a grant.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/job_kinds_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-EXT-004",
+      "title": "Field release",
+      "status": "complete",
+      "prd_ref": "OT-P0-048",
+      "category": "vault",
+      "description": "Bind a fill to the reviewed item and return only the requested field or current sign-in code.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/native_host_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/native_window_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     }

@@ -1,17 +1,95 @@
 {
   "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
   "kind": "experience-index",
-  "contract": {"kind": "scenario-experience", "schema": "scenario-experience-spec/v1"},
+  "contract": {
+    "kind": "scenario-experience",
+    "schema": "scenario-experience-spec/v1"
+  },
   "schemaVersion": "1.0.0",
   "scenario": "secrets-manager",
-  "description": "Password-manager experience contract for the replacement UI.",
+  "description": "How people check who needs them, manage logins and end access.",
   "pages": [
-    {"id": "vault", "path": "pages/vault.json", "title": "Vault", "status": "active"},
-    {"id": "access", "path": "pages/access.json", "title": "Access", "status": "active"},
-    {"id": "activity", "path": "pages/activity.json", "title": "Activity", "status": "active"},
-    {"id": "recovery", "path": "pages/recovery.json", "title": "Recovery", "status": "active"},
-    {"id": "sources", "path": "pages/sources.json", "title": "Sources", "status": "active"},
-    {"id": "settings", "path": "pages/settings.json", "title": "Settings", "status": "active"}
+    {
+      "id": "home",
+      "path": "pages/home.json",
+      "title": "Home",
+      "status": "active"
+    },
+    {
+      "id": "vault",
+      "path": "pages/vault.json",
+      "title": "Passwords",
+      "status": "active"
+    },
+    {
+      "id": "agents",
+      "path": "pages/agents.json",
+      "title": "Agents",
+      "status": "active"
+    },
+    {
+      "id": "access",
+      "path": "pages/access.json",
+      "title": "Your answers",
+      "status": "active"
+    },
+    {
+      "id": "checkup",
+      "path": "pages/checkup.json",
+      "title": "Checkup",
+      "status": "active"
+    },
+    {
+      "id": "activity",
+      "path": "pages/activity.json",
+      "title": "Timeline",
+      "status": "active"
+    },
+    {
+      "id": "settings",
+      "path": "pages/settings.json",
+      "title": "Settings",
+      "status": "active"
+    },
+    {
+      "id": "sources",
+      "path": "pages/sources.json",
+      "title": "Sources",
+      "status": "active"
+    },
+    {
+      "id": "recovery",
+      "path": "pages/recovery.json",
+      "title": "Recovery and bin",
+      "status": "active"
+    }
   ],
-  "journeys": [{"id": "open-password-manager", "path": "journeys/open-password-manager.json", "title": "Open password manager", "status": "active"}]
+  "journeys": [
+    {
+      "id": "open-password-manager",
+      "path": "journeys/open-password-manager.json",
+      "title": "Check the door",
+      "status": "active"
+    },
+    {
+      "id": "find-a-login",
+      "path": "journeys/find-a-login.json",
+      "title": "Find and maintain a login",
+      "status": "active"
+    },
+    {
+      "id": "review-settings",
+      "path": "journeys/review-settings.json",
+      "title": "Review account options",
+      "status": "active"
+    }
+  ],
+  "components": [
+    {
+      "id": "password-manager-page",
+      "path": "components/password-manager-page.json",
+      "title": "Protected workspace",
+      "status": "active"
+    }
+  ]
 }

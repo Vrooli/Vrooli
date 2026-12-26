@@ -1,19 +1,11 @@
-# Start Here — Secrets Manager
+# Start here
 
-## Initialization Protocol
+Use [Quickstart](QUICKSTART.md) for a disposable vault, [the job walkthrough](operations/JOBS.md) to test agent access and [the operating runbook](operations/RUNBOOK.md) for recovery.
 
-1. Read `PRD.md`, `docs/concepts/ARCHITECTURE.md`, and `docs/concepts/DOMAINS.md`.
-2. Start the scenario with `make start`.
-3. Check the lifecycle-owned ports with `make status`.
-4. Run `vrooli scenario test secrets-manager` for server-owned validation evidence.
+## Initialization protocol
 
-## Architecture Rules
+Read the [product requirements](../PRD.md) and [architecture](concepts/ARCHITECTURE.md). Decide which account owns the data before provisioning anything. The lifecycle-managed service and the dedicated account have different storage. A successful health check proves neither a working unlock nor a usable backup.
 
-- Keep secret values outside responses, logs, and scenario metadata storage.
-- Use the canonical `resource.json` credential descriptor and `vrooli credentials` authority; do not add a plaintext fallback or direct Vault credential path.
-- Keep the Go API as the business-logic owner. UI and CLI call its contracts.
-- Use lifecycle-managed startup. Do not run API or UI binaries directly.
+## Architecture rules
 
-## Replacing The Example Domain
-
-This scenario has no template example domain. New capability work belongs in an existing product domain—vault coverage, security intelligence, resource intelligence, deployment readiness, or scenario overrides—or must first be added to `docs/concepts/DOMAINS.md`.
+The API owns the decision and its audit record. Use the shared credential authority for project keys and keep plaintext out of source manifests. Extend [the existing domains](concepts/DOMAINS.md) and their behavioral tests together. The [testing guide](internal/TESTING.md) explains how to obtain a scenario receipt.

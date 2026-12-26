@@ -10,178 +10,178 @@ type Status string
 type Event string
 
 const (
-	CredentialUsePreparing   Status = "preparing"
-	CredentialUseActive      Status = "active"
-	CredentialUseClosing     Status = "closing"
-	CredentialUseClosed      Status = "closed"
-	CredentialUseExpired     Status = "expired"
-	CredentialUseInvalidated Status = "invalidated"
+	BrowserLeasePreparing   Status = "preparing"
+	BrowserLeaseActive      Status = "active"
+	BrowserLeaseClosing     Status = "closing"
+	BrowserLeaseClosed      Status = "closed"
+	BrowserLeaseExpired     Status = "expired"
+	BrowserLeaseInvalidated Status = "invalidated"
 )
 
 const (
-	CredentialUsePublish        Event = "publish"
-	CredentialUseBeginClose     Event = "begin_close"
-	CredentialUseCloseSucceeded Event = "close_succeeded"
-	CredentialUseLeaseExpired   Event = "lease_expired"
-	CredentialUseInvalidate     Event = "invalidate"
+	BrowserLeasePublish        Event = "publish"
+	BrowserLeaseBeginClose     Event = "begin_close"
+	BrowserLeaseCloseSucceeded Event = "close_succeeded"
+	BrowserLeaseLeaseExpired   Event = "lease_expired"
+	BrowserLeaseInvalidate     Event = "invalidate"
 )
 
-const CredentialUseContractPath = "api/internal/credentialuse/flow/flow.json"
-const CredentialUseModelPath = "api/internal/credentialuse/flow/generated/model.qnt"
-const CredentialUseGeneratorPath = "flow-verifier"
-const CredentialUseContractSHA256 = "3d2ea0c288421e5f93d7d591ee11237d48c064ad5a30b1fc0992a0db00c53a57"
-const CredentialUseModelSHA256 = "8a6083d12bb71a65e5a3dc0a3ffd3f2c07a1c4d021a2242d97b81c7ea92b6f46"
-const CredentialUseGeneratorSHA256 = "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090"
+const BrowserLeaseContractPath = "api/internal/credentialuse/flow/flow.json"
+const BrowserLeaseModelPath = "api/internal/credentialuse/flow/generated/model.qnt"
+const BrowserLeaseGeneratorPath = "flow-verifier"
+const BrowserLeaseContractSHA256 = "77362047d2a320b81f691d51dc5b9e973f2841e72d31f651900581eafd8e0e3a"
+const BrowserLeaseModelSHA256 = "4ada84d90dc164b7e4a176a3d7f10314b0ba9ced2425ba492d6fb8b1745a8932"
+const BrowserLeaseGeneratorSHA256 = "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090"
 
-var credentialUseFormalInvariants = []string{"TypeOK", "OnlyPublishedLeasesAreUsable", "TerminalLeasesStayUnusable", "CloseCanRetry", "IllegalTransitionsPreserveState"}
-var credentialUseFormalGeneratedChecks = []string{"transitionTable"}
+var browserLeaseFormalInvariants = []string{"TypeOK", "OnlyPublishedLeasesAreUsable", "TerminalLeasesStayUnusable", "CloseCanRetry", "IllegalTransitionsPreserveState"}
+var browserLeaseFormalGeneratedChecks = []string{"transitionTable"}
 
-func AllCredentialUseStatuses() []Status {
-	return []Status{CredentialUsePreparing, CredentialUseActive, CredentialUseClosing, CredentialUseClosed, CredentialUseExpired, CredentialUseInvalidated}
+func AllBrowserLeaseStatuses() []Status {
+	return []Status{BrowserLeasePreparing, BrowserLeaseActive, BrowserLeaseClosing, BrowserLeaseClosed, BrowserLeaseExpired, BrowserLeaseInvalidated}
 }
 
-func AllCredentialUseEvents() []Event {
-	return []Event{CredentialUsePublish, CredentialUseBeginClose, CredentialUseCloseSucceeded, CredentialUseLeaseExpired, CredentialUseInvalidate}
+func AllBrowserLeaseEvents() []Event {
+	return []Event{BrowserLeasePublish, BrowserLeaseBeginClose, BrowserLeaseCloseSucceeded, BrowserLeaseLeaseExpired, BrowserLeaseInvalidate}
 }
 
-func CredentialUseIsValidEvent(status Status, event Event) bool {
+func BrowserLeaseIsValidEvent(status Status, event Event) bool {
 	switch status {
-	case CredentialUsePreparing:
+	case BrowserLeasePreparing:
 		switch event {
-		case CredentialUsePublish:
+		case BrowserLeasePublish:
 			return true
-		case CredentialUseInvalidate:
+		case BrowserLeaseInvalidate:
 			return true
 		}
-	case CredentialUseActive:
+	case BrowserLeaseActive:
 		switch event {
-		case CredentialUseBeginClose:
+		case BrowserLeaseBeginClose:
 			return true
-		case CredentialUseLeaseExpired:
+		case BrowserLeaseLeaseExpired:
 			return true
-		case CredentialUseInvalidate:
+		case BrowserLeaseInvalidate:
 			return true
 		}
-	case CredentialUseClosing:
+	case BrowserLeaseClosing:
 		switch event {
-		case CredentialUseBeginClose:
+		case BrowserLeaseBeginClose:
 			return true
-		case CredentialUseCloseSucceeded:
+		case BrowserLeaseCloseSucceeded:
 			return true
-		case CredentialUseLeaseExpired:
+		case BrowserLeaseLeaseExpired:
 			return true
-		case CredentialUseInvalidate:
+		case BrowserLeaseInvalidate:
 			return true
 		}
-	case CredentialUseClosed:
+	case BrowserLeaseClosed:
 		switch event {
 		}
-	case CredentialUseExpired:
+	case BrowserLeaseExpired:
 		switch event {
 		}
-	case CredentialUseInvalidated:
+	case BrowserLeaseInvalidated:
 		switch event {
 		}
 	}
 	return false
 }
 
-func CredentialUseNextStatus(status Status, event Event) Status {
+func BrowserLeaseNextStatus(status Status, event Event) Status {
 	switch status {
-	case CredentialUsePreparing:
+	case BrowserLeasePreparing:
 		switch event {
-		case CredentialUsePublish:
-			return CredentialUseActive
-		case CredentialUseBeginClose:
-			return CredentialUsePreparing
-		case CredentialUseCloseSucceeded:
-			return CredentialUsePreparing
-		case CredentialUseLeaseExpired:
-			return CredentialUsePreparing
-		case CredentialUseInvalidate:
-			return CredentialUseInvalidated
+		case BrowserLeasePublish:
+			return BrowserLeaseActive
+		case BrowserLeaseBeginClose:
+			return BrowserLeasePreparing
+		case BrowserLeaseCloseSucceeded:
+			return BrowserLeasePreparing
+		case BrowserLeaseLeaseExpired:
+			return BrowserLeasePreparing
+		case BrowserLeaseInvalidate:
+			return BrowserLeaseInvalidated
 		}
-	case CredentialUseActive:
+	case BrowserLeaseActive:
 		switch event {
-		case CredentialUsePublish:
-			return CredentialUseActive
-		case CredentialUseBeginClose:
-			return CredentialUseClosing
-		case CredentialUseCloseSucceeded:
-			return CredentialUseActive
-		case CredentialUseLeaseExpired:
-			return CredentialUseExpired
-		case CredentialUseInvalidate:
-			return CredentialUseInvalidated
+		case BrowserLeasePublish:
+			return BrowserLeaseActive
+		case BrowserLeaseBeginClose:
+			return BrowserLeaseClosing
+		case BrowserLeaseCloseSucceeded:
+			return BrowserLeaseActive
+		case BrowserLeaseLeaseExpired:
+			return BrowserLeaseExpired
+		case BrowserLeaseInvalidate:
+			return BrowserLeaseInvalidated
 		}
-	case CredentialUseClosing:
+	case BrowserLeaseClosing:
 		switch event {
-		case CredentialUsePublish:
-			return CredentialUseClosing
-		case CredentialUseBeginClose:
-			return CredentialUseClosing
-		case CredentialUseCloseSucceeded:
-			return CredentialUseClosed
-		case CredentialUseLeaseExpired:
-			return CredentialUseExpired
-		case CredentialUseInvalidate:
-			return CredentialUseInvalidated
+		case BrowserLeasePublish:
+			return BrowserLeaseClosing
+		case BrowserLeaseBeginClose:
+			return BrowserLeaseClosing
+		case BrowserLeaseCloseSucceeded:
+			return BrowserLeaseClosed
+		case BrowserLeaseLeaseExpired:
+			return BrowserLeaseExpired
+		case BrowserLeaseInvalidate:
+			return BrowserLeaseInvalidated
 		}
-	case CredentialUseClosed:
+	case BrowserLeaseClosed:
 		switch event {
-		case CredentialUsePublish:
-			return CredentialUseClosed
-		case CredentialUseBeginClose:
-			return CredentialUseClosed
-		case CredentialUseCloseSucceeded:
-			return CredentialUseClosed
-		case CredentialUseLeaseExpired:
-			return CredentialUseClosed
-		case CredentialUseInvalidate:
-			return CredentialUseClosed
+		case BrowserLeasePublish:
+			return BrowserLeaseClosed
+		case BrowserLeaseBeginClose:
+			return BrowserLeaseClosed
+		case BrowserLeaseCloseSucceeded:
+			return BrowserLeaseClosed
+		case BrowserLeaseLeaseExpired:
+			return BrowserLeaseClosed
+		case BrowserLeaseInvalidate:
+			return BrowserLeaseClosed
 		}
-	case CredentialUseExpired:
+	case BrowserLeaseExpired:
 		switch event {
-		case CredentialUsePublish:
-			return CredentialUseExpired
-		case CredentialUseBeginClose:
-			return CredentialUseExpired
-		case CredentialUseCloseSucceeded:
-			return CredentialUseExpired
-		case CredentialUseLeaseExpired:
-			return CredentialUseExpired
-		case CredentialUseInvalidate:
-			return CredentialUseExpired
+		case BrowserLeasePublish:
+			return BrowserLeaseExpired
+		case BrowserLeaseBeginClose:
+			return BrowserLeaseExpired
+		case BrowserLeaseCloseSucceeded:
+			return BrowserLeaseExpired
+		case BrowserLeaseLeaseExpired:
+			return BrowserLeaseExpired
+		case BrowserLeaseInvalidate:
+			return BrowserLeaseExpired
 		}
-	case CredentialUseInvalidated:
+	case BrowserLeaseInvalidated:
 		switch event {
-		case CredentialUsePublish:
-			return CredentialUseInvalidated
-		case CredentialUseBeginClose:
-			return CredentialUseInvalidated
-		case CredentialUseCloseSucceeded:
-			return CredentialUseInvalidated
-		case CredentialUseLeaseExpired:
-			return CredentialUseInvalidated
-		case CredentialUseInvalidate:
-			return CredentialUseInvalidated
+		case BrowserLeasePublish:
+			return BrowserLeaseInvalidated
+		case BrowserLeaseBeginClose:
+			return BrowserLeaseInvalidated
+		case BrowserLeaseCloseSucceeded:
+			return BrowserLeaseInvalidated
+		case BrowserLeaseLeaseExpired:
+			return BrowserLeaseInvalidated
+		case BrowserLeaseInvalidate:
+			return BrowserLeaseInvalidated
 		}
 	}
 	return status
 }
 
-func TransitionCredentialUseStatus(status Status, event Event) (Status, error) {
-	next := CredentialUseNextStatus(status, event)
-	if !CredentialUseIsValidEvent(status, event) {
+func TransitionBrowserLeaseStatus(status Status, event Event) (Status, error) {
+	next := BrowserLeaseNextStatus(status, event)
+	if !BrowserLeaseIsValidEvent(status, event) {
 		return next, fmt.Errorf("cannot apply %s from %s", event, status)
 	}
 	return next, nil
 }
 
-func CredentialUseFormalExpectedInvariants() []string {
-	return append([]string(nil), credentialUseFormalInvariants...)
+func BrowserLeaseFormalExpectedInvariants() []string {
+	return append([]string(nil), browserLeaseFormalInvariants...)
 }
 
-func CredentialUseFormalExpectedGeneratedChecks() []string {
-	return append([]string(nil), credentialUseFormalGeneratedChecks...)
+func BrowserLeaseFormalExpectedGeneratedChecks() []string {
+	return append([]string(nil), browserLeaseFormalGeneratedChecks...)
 }

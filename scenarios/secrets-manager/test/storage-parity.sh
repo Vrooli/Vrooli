@@ -27,65 +27,34 @@ docker exec "$container" pg_isready -h 127.0.0.1 -U postgres
 address=$(docker port "$container" 5432/tcp)
 
 cd "$scenario_root/api"
-# The API and recovery packages initialize the same disposable schema.
-if ! TEST_DATABASE_URL="postgres://postgres@${address}/postgres?sslmode=disable" go test -p=1 -count=1 -json ./... >"$events"; then
+# Run both backends against disposable state. A skip or renamed test is a failure.
+api_tests=(
+    TestSQLiteManifestInventoryIDsAreIndependent
+    TestEmptyManifestDoesNotRetrySeed
+    TestPostgresManifestInventoryIDsAreIndependent
+    TestDesktopDatabaseProvidesPrivatePortableSecretMetadata
+    TestDesktopDatabaseMigratesLegacyPrivateState
+    TestPostgresVaultSchemaRollsBackFailedAuditIndex
+    TestPasswordManagerPersistsEncryptedItemsInSQLite
+    TestAccessRequestIdempotencySurvivesManagerRestart
+    TestJobDecisionIsAtomicAndResumesAfterRestart
+    TestJobLoginAndHumanSteps
+    TestPostgresJobLoginAndHumanSteps
+    TestPostgresDailyKeyCap
+    TestCheckupPasswordAgeSurvivesEditsAndMigration
+    TestLockedWorkspaceHidesNamedFeedsAndKeepsEmergencyControls
+    TestEveryoneOutWorksWhileLocked
+    TestRetiredSecurityAndDeploymentSurfacesAreAbsent
+)
+recovery_tests=(TestSQLiteRecoveryEpochFormalReplay TestPostgresRecoveryEpochFormalReplay)
+pattern=$(IFS='|'; echo "${api_tests[*]}|${recovery_tests[*]}")
+if ! TEST_DATABASE_URL="postgres://postgres@${address}/postgres?sslmode=disable" \
+    go test -p=1 -count=1 -json -run "^($pattern)$" . ./internal/vault/recovery/flow >"$events"; then
     cat "$events"
     exit 1
 fi
-
-jq -r -s -f "$repo_root/scripts/tests/require-go-test-passes.jq" --args \
-    secrets-manager-api \
-    TestSQLiteResourceDeclarationsHaveIndependentStorageIDs \
-    TestPostgresResourceDeclarationsHaveIndependentStorageIDs \
-    TestResourceValidationSummaryCountsEachDeclaredSecretOnce \
-    TestSQLiteResourceUpdatesRollBackWhenReadbackFails \
-    TestPostgresResourceUpdatesRollBackWhenReadbackFails \
-    TestSQLiteAllowlistRouteLifecycle \
-    TestPostgresAllowlistRouteLifecycle \
-    TestSQLiteWatchlistStoresEncryptedValuesAndReturnsMetadata \
-    TestPostgresWatchlistStoresEncryptedValuesAndReturnsMetadata \
-    TestValidationReadsLegacyInventoryWithoutUnrelatedMetadata \
-    TestPostgresResourceValidationSummaryCountsEachDeclaredSecretOnce \
-    TestPostgresAuditEventsAreIdempotentAndIntegrityChecked \
-    TestPostgresVaultSchemaRollsBackFailedAuditIndex \
-    TestSQLiteVaultSchemaRollsBackFailedAuditIndex \
-    TestPasswordManagerMemberRemovalRevokesProtectedRequests \
-    TestVaultItemListAndExportBreakTimestampTiesByID \
-    TestPostgresVaultItemListAndExportScope \
-    TestPostgresAssuranceHasOneSuccessfulConsumer \
-    TestAccessRequestIdempotencySurvivesManagerRestart \
-    TestPostgresAccessRequestIdempotencySurvivesManagerRestart \
-    TestPasswordManagerExpiredAccessRequestBecomesTerminal \
-    TestPostgresExpiredAccessRequestBecomesTerminal \
-    TestPostgresGrantListMatchesScopedRead \
-    TestParentGrantRevocationClosesDelegatedBrowserAndBrokerHandles \
-    TestPostgresParentGrantRevocationClosesDelegatedBrowserAndBrokerHandles \
-    TestGrantRevocationRollsBackWhenBrokerWriteFails \
-    TestPostgresItemCreateRetryWithForeignKeys \
-    TestPostgresSecurityScanPersistencePreservesSummary \
-    TestPostgresOverrideCopyKeepsDestinationScopeAndConflictMode \
-    TestSQLiteOverrideCopyKeepsDestinationScopeAndConflictMode \
-    TestSQLiteOverrideRouteLifecycle \
-    TestPostgresOverrideRouteLifecycle \
-    TestSQLiteOverrideStoreReplacementAndScope \
-    TestPostgresOverrideStoreReplacementAndScope \
-    TestSQLiteCampaignStoreRoundTrip \
-    TestPostgresCampaignStoreRoundTrip \
-    TestFileCampaignStoreRoundTrip \
-    TestFileCampaignStorePreservesConcurrentWrites \
-    TestFileCampaignStorePreservesUnreadableData \
-    TestFileCampaignStoreRequiresRoutedTestRoot \
-    TestPostgresCampaignIDMigrationPreservesExistingIDs \
-    TestDesktopSchemaRepairsMissingStrategyIDs \
-    TestDesktopDatabaseMigratesLegacyPrivateState \
-    TestDesktopTierReadinessTreatsLegacyEmptyStrategiesAsBlocking \
-    TestOrientationReportsUnavailableEvidence \
-    TestDevelopmentVaultUsesIsolatedSQLite \
-    TestSQLiteItemCreateRetryWithForeignKeys \
-    TestSecurityScanPersistencePreservesSummaryAndRollsBackFindings \
-    TestCleanupOrphans_WithOrphan \
-    TestSQLiteCleanupOrphans \
-    TestDeleteOverridesByID <"$events"
-jq -r -s -f "$repo_root/scripts/tests/require-go-test-passes.jq" --args \
-    secrets-manager-api/internal/vault/recovery/flow \
-    TestSQLiteRecoveryEpochFormalReplay TestPostgresRecoveryEpochFormalReplay <"$events"
+require_passes() {
+    jq -r -s --argjson reject_any_skip true -f "$repo_root/scripts/tests/require-go-test-passes.jq" --args "$@" <"$events"
+}
+require_passes secrets-manager-api "${api_tests[@]}"
+require_passes secrets-manager-api/internal/vault/recovery/flow "${recovery_tests[@]}"

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -84,6 +85,8 @@ func TestHTTPAuthorityDrivesBoundHostSession(t *testing.T) {
 }
 
 func TestNativeHostAuthorityConfigurationFailsClosed(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv(nativeHostBaseURL, "")
 	t.Setenv(nativeHostTransport, "")
 	if authority := newHTTPAuthorityFromEnv(); authority != nil {
@@ -104,4 +107,67 @@ func nativeProtocolRequest(operation, nonce string) protocol.Request {
 		Scope:   protocol.Scope{Origin: "https://example.test", TabID: "tab-1", FrameID: "frame-1", DocumentID: "document-1", ItemID: "item-fixture", Revision: 1},
 		Payload: map[string]string{},
 	}
+}
+
+func TestPrivateDeviceConfiguration(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("AppData", t.TempDir())
+	for _, url := range []string{"http://example.test:80", "http://127.0.0.1:1234/redirect", "http://user@127.0.0.1:90"} {
+		if err := (hostConfig{URL: url, Device: "fixture"}).save(); err == nil {
+			t.Fatal("accepted invalid endpoint")
+		}
+	}
+	expected := hostConfig{URL: "http://127.0.0.1:1234", Device: "fixture"}
+	if err := expected.save(); err != nil {
+		t.Fatal(err)
+	}
+	if loadConfig() != expected {
+		t.Fatal("pairing did not persist")
+	}
+	if err := os.Chmod(configPath(), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if loadConfig() != (hostConfig{}) {
+		t.Fatal("accepted world-readable pairing")
+	}
+}
+
+func TestProjectTransportRequiresOptInAndMatchingEndpoint(t *testing.T) {
+	for _, key := range []string{"XDG_CONFIG_HOME", "HOME", "AppData"} {
+		t.Setenv(key, t.TempDir())
+	}
+	t.Setenv(nativeHostBaseURL, "")
+	t.Setenv(nativeHostTransport, "")
+	c := hostConfig{URL: "http://127.0.0.1:1234", Device: "fixture", ProjectTransport: true}
+	if err := c.save(); err != nil {
+		t.Fatal(err)
+	}
+	never := func() (string, error) { t.Fatal("unexpected project token lookup"); return "", nil }
+	if configuredAuthority(never).(*httpAuthority).transportToken != "fixture" {
+		t.Fatal("lost pairing")
+	}
+	c.Device = ""
+	write := func() {
+		data, err := json.Marshal(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(configPath(), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write()
+	if configuredAuthority(func() (string, error) { return "", os.ErrNotExist }) != nil {
+		t.Fatal("missing project token must fail closed")
+	}
+	if configuredAuthority(func() (string, error) { return "project", nil }).(*httpAuthority).transportToken != "project" {
+		t.Fatal("missing transport")
+	}
+	t.Setenv(nativeHostBaseURL, "http://127.0.0.1:9876")
+	configuredAuthority(never)
+	t.Setenv(nativeHostBaseURL, "")
+	c.ProjectTransport = false
+	write()
+	configuredAuthority(never)
 }

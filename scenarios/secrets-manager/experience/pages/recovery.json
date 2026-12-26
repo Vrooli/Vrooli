@@ -4,99 +4,100 @@
   "schemaVersion": "1.1.0",
   "page": {
     "id": "recovery",
-    "title": "Recovery",
+    "title": "Recovery and bin",
     "routes": [
       "/recovery"
     ],
-    "purpose": "Separate backup, restore, authority usability, and recovery activation evidence.",
+    "purpose": "Locate recovery and transfer actions without starting an export.",
     "prd_refs": [
-      "OT-P1-001"
+      "OT-P0-006"
     ]
   },
   "priorities": [
     {
-      "statement": "Recovery readiness explains what is verified and what still requires an explicit drill."
+      "statement": "Locate recovery and transfer actions without starting an export."
+    },
+    {
+      "statement": "When locked, show the lock before any personal details."
     }
   ],
   "states": [
     {
       "id": "default",
-      "description": "The page is ready for its primary task."
+      "description": "Locate recovery and transfer actions without starting an export."
     },
     {
       "id": "loading",
-      "description": "The page is loading protected metadata."
+      "description": "The app checks whether this vault is locked."
     },
     {
-      "id": "empty",
-      "description": "The page is ready but has no records to show."
-    },
-    {
-      "id": "partial",
-      "description": "The primary task is usable while supporting evidence is unavailable."
+      "id": "locked",
+      "description": "The lock replaces the workspace and its private content."
     },
     {
       "id": "request-error",
-      "description": "The page explains the failed request and offers a recovery path."
-    },
-    {
-      "id": "permission-denied",
-      "description": "The current principal cannot use this destination or action."
+      "description": "A failed request offers a retry without revealing stored values."
     }
   ],
   "elements": [
     {
-      "id": "recovery-region",
-      "role": "region",
-      "name": "Recovery without guesswork"
+      "id": "primary",
+      "role": "heading",
+      "name": "Recovery and bin"
     },
     {
-      "id": "encrypted-export",
-      "role": "button",
-      "name": "Download encrypted export"
-    },
-    {
-      "id": "import-preview",
-      "role": "button",
-      "name": "Preview import"
+      "id": "lock",
+      "role": "heading",
+      "name": "Locked"
     }
   ],
   "claims": [
     {
-      "id": "backup-restore-separation",
+      "id": "task",
       "type": "element-present",
-      "statement": "Backup and restore statuses remain separate from recovery readiness.",
+      "statement": "Locate recovery and transfer actions without starting an export.",
       "tier": "manual",
       "elements": [
-        "recovery-region"
-      ],
-      "states": [
-        "default",
-        "partial"
-      ]
-    },
-    {
-      "id": "fresh-assurance",
-      "type": "state-covered",
-      "statement": "Plaintext export is visibly separated from encrypted export and requires fresh assurance.",
-      "tier": "manual",
-      "elements": [
-        "recovery-region"
+        "primary"
       ],
       "states": [
         "default"
       ]
+    },
+    {
+      "id": "privacy",
+      "type": "state-covered",
+      "statement": "The locked screen keeps names and private records out of view.",
+      "tier": "manual",
+      "elements": [
+        "lock"
+      ],
+      "states": [
+        "locked"
+      ]
     }
   ],
+  "bindings": {
+    "elements": {
+      "primary": {
+        "selector": "[data-experience-surface=\"recovery-workspace\"] h2"
+      },
+      "lock": {
+        "selector": "main .locked h1"
+      }
+    },
+    "regions": {
+      "routed-page": {
+        "selector": "main[data-experience-region=\"routed-page\"]"
+      }
+    }
+  },
   "regions": [
     {
-      "id": "recovery-workspace",
-      "purpose": "Show custody evidence, export controls, import preview, and trash recovery.",
+      "id": "routed-page",
+      "purpose": "Check the lock before rendering private details for this destination.",
       "component": {
-        "library": {
-          "component": "async-panel",
-          "version": "1.0.5"
-        }
+        "local": "password-manager-page"
       },
       "lifecycle": {
         "kind": "async",
@@ -109,23 +110,5 @@
         ]
       }
     }
-  ],
-  "bindings": {
-    "regions": {
-      "recovery-workspace": {
-        "selector": "[data-experience-surface=\"recovery-workspace\"]"
-      }
-    },
-    "elements": {
-      "recovery-region": {
-        "selector": "[data-experience-surface=\"recovery-workspace\"]"
-      },
-      "encrypted-export": {
-        "selector": "button.button-primary"
-      },
-      "import-preview": {
-        "selector": "button.button-quiet"
-      }
-    }
-  }
+  ]
 }

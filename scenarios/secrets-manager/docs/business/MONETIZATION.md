@@ -1,33 +1,11 @@
-# Monetization — Secrets Manager
+# Value and cost
 
+The vault ships as part of Vrooli. No standalone price has been set. Evaluate usefulness by how often the owner can finish a sign-in, recognize who is asking and stop access in time.
 
-This document explains the scenario’s value inside the Vrooli ecosystem.
+Measure a sample of agreed tasks with invented accounts. Record how many tasks required manual password handling, how many destinations were unexpected, and how many completed after a narrower approval. Review every unexpected destination even when overall success is high.
 
-## Role In Vrooli
+## Paid keys
 
-Secrets Manager reduces delivery risk by centralizing secret posture, scanning, and tier strategy.
+An owner can supply a maximum per call and a daily allowance for a brokered API key. Each reservation counts toward the UTC day, including a request that fails after dispatch. The operator must check the upper bound against provider pricing. The broker cannot meter calls made elsewhere. Reconcile actual charges with the provider independently.
 
-## Customer / Buyer
-
-The direct users are internal platform and operations teams. The beneficiary is any scenario owner who needs safe deployment readiness.
-
-## Packaging
-
-The capability ships as a lifecycle-managed scenario and as a dependency of deployment workflows.
-
-## Pricing Hypothesis
-
-There is no standalone commercial pricing decision. Value is measured as reduced deployment interruption and safer automation.
-
-## Validation Plan
-
-Use scenario adoption, successful secure deployments, and reduced configuration incidents as evidence.
-
-## Current Status
-
-Internal platform capability; commercial packaging is deferred.
-
-## Cross-References
-
-- [Go To Market](GO-TO-MARKET.md)
-- [PRD](../../PRD.md)
+See the [trial](GO-TO-MARKET.md) and [API](../reference/api-endpoints.md).

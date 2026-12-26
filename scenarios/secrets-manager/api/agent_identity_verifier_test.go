@@ -63,12 +63,36 @@ func TestOwnerAuthBoundaryLimitsVerifiedAgentsToAgentRoutes(t *testing.T) {
 		t.Fatalf("allowed status = %d, want %d", allowedResponse.Code, http.StatusNoContent)
 	}
 
+	mailCode := httptest.NewRequest(http.MethodPost, "/api/v1/credential-use/mail/verification-code", nil)
+	mailCode.Header.Set("X-Agent-Identity-Token", "opaque-run-token")
+	mailCode.Header.Set("X-Workspace-ID", "workspace-a")
+	mailCodeResponse := httptest.NewRecorder()
+	handler.ServeHTTP(mailCodeResponse, mailCode)
+	if mailCodeResponse.Code != http.StatusNoContent {
+		t.Fatalf("mail code status = %d, want %d", mailCodeResponse.Code, http.StatusNoContent)
+	}
+
 	denied := httptest.NewRequest(http.MethodPost, "/api/v1/grants", nil)
 	denied.Header.Set("X-Agent-Identity-Token", "opaque-run-token")
 	deniedResponse := httptest.NewRecorder()
 	handler.ServeHTTP(deniedResponse, denied)
 	if deniedResponse.Code != http.StatusForbidden {
 		t.Fatalf("management status = %d, want %d", deniedResponse.Code, http.StatusForbidden)
+	}
+}
+
+func TestAgentIdentityVerifierAcceptsLocalAttachedAgentWithoutWorkspaceClaim(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"valid": true, "claims": map[string]string{"run_id": uuid.NewString()}})
+	}))
+	defer server.Close()
+	verifier := &agentIdentityVerifier{baseURL: server.URL, client: server.Client()}
+	identity, err := verifier.VerifyForWorkspace(t.Context(), "opaque-run-token", "local")
+	if err != nil || identity.WorkspaceID != "local" {
+		t.Fatalf("local attached identity = %+v, err=%v", identity, err)
+	}
+	if _, err := verifier.VerifyForWorkspace(t.Context(), "opaque-run-token", "workspace-b"); !errors.Is(err, errAgentIdentityInvalid) {
+		t.Fatalf("unattributed token accepted for named workspace: %v", err)
 	}
 }
 

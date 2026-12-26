@@ -1,0 +1,2 @@
+# Install as /usr/lib/sysusers.d/vrooli-vault.conf after operator approval.
+u vrooli-vault - "Vrooli vault service" /var/lib/vrooli-vault /usr/sbin/nologin

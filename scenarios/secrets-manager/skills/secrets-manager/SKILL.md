@@ -8,34 +8,40 @@ metadata:
   modes: ["tools"]
   tags: ["secrets-manager", "secrets", "api-key", "password", "password-manager", "credentials", "vault", "credential-authority", "grants", "broker"]
   status: "active"
-  revision: 1
+  revision: 3
   learning:
     scope: "secrets-manager-usage"
     capture: "every attempt"
   requires:
     scenarios: ["secrets-manager", "scenario-authenticator", "agent-manager"]
-    commands: ["secrets-manager broker request-access", "secrets-manager broker create-session", "secrets-manager broker execute", "secrets-manager broker revoke"]
+    commands: ["secrets-manager access ask", "secrets-manager access wait", "secrets-manager broker create-session", "secrets-manager broker execute", "secrets-manager broker revoke"]
   origin:
     kind: "authored"
 ---
 
 ## Trust boundary
 
-Secrets Manager owns encrypted item custody, workspace membership, grants, access requests, use sessions, origin pinning, revocation, and secret-safe activity. A metadata response is the default. A human reveal requires a fresh Scenario Authenticator session and a one-time action-bound assurance token.
+In Strict mode, Agent Manager verifies a live run. Signed tool and project identifiers allow the vault to recognize the same worker across runs. When either is absent the run stands alone. A human can approve with a fresh passphrase bound to the decision. Open mode gives every caller owner access without verifying identity. Reserve that mode for isolated testing with invented records. Never treat an Open receipt as proof of identity.
 
-Agent calls carry an opaque Agent Manager identity token. Secrets Manager verifies that token with Agent Manager and derives the principal from the verified run ID. Agent credentials can use the explicitly bounded broker routes, but they cannot perform human administration or mint human reveal assurance.
+## Find shared items
 
-## Broker use
+Use `GET /api/v1/shared/items` on the Secrets Manager API without credentials to find items shared with every agent in the local personal vault. Each entry in `items` contains only `id`, `name`, `type` and `who`. Use the ID when asking for a job. Discovery grants no credential access. An empty list means nothing is publicly listed.
 
-Use the generated broker contract for agent-facing work:
+## Browser sign-in
 
-1. Request access for a specific grant, item, operation, and lifetime.
-2. Create a session with the reviewed target origin and bounded lifetime.
-3. Execute only the operation allowed by the pinned session.
-4. Revoke the session when the task ends or its scope changes.
+For a site login request the `inject` operation. After approval, use `secrets-manager browser open` with the exact origin, target URL and field selectors, then `browser act` on the returned protected session. Check for confirmation before reporting sign-in and close the session when done. Never resubmit an uncertain action. See [browser operations](../../docs/reference/api-endpoints.md) for supported actions. Device Control keeps this browser separate from general browsing. The owner can review requests, pause and revoke access through the Chrome extension or the app.
 
-The broker may send an authorized credential to the destination, but ordinary agent results contain only the allowed projection. Do not copy credential values into prompts, logs, command output, or durable hand-offs.
+## Ask for a job
 
-## Evidence and recovery
+1. Name the complete set of item IDs and operations, why you need them and the job lifetime. Use `secrets-manager access ask` with `--places`, `--reason`, `--duration-seconds` and a stable `--idempotency-key`. No prior grant is required.
+2. Use `secrets-manager access wait --id REQUEST_ID`. Resume a timeout with the same ID. Stop on denial or expiry. A change in scope requires a new decision.
+3. Select the grant matching each place. Create a session only for the reviewed target and operation. Keep session capabilities out of prompts, logs and handoffs.
+4. Revoke the session when the task ends. Report the request ID, outcome and remaining gaps. The owner can end all access from the lock screen.
 
-Distinguish configured, reachable, externally verified, expired, and revoked sources. Backup coverage is evidence only when it includes a verified drill and a restore checksum. Missing provider evidence stays degraded and must not be presented as successful recovery.
+See [the job walkthrough](../../docs/operations/JOBS.md) for input shapes. The HTTP broker sends credentials to the approved service. A process receiving a raw environment variable can read it. Browser fill reaches the approved document. Describe the actual exposure.
+
+## Project keys and recovery
+
+Use the project authority for declared keys. Check the provider state before interpreting a missing field. Use `node-delivery` only for paired Bridge nodes. Deployment Manager owns tier manifests. Security Health owns scanning.
+
+Keep a successful backup separate from a verified restore drill. Report unavailable evidence as unknown and keep recovery material private.

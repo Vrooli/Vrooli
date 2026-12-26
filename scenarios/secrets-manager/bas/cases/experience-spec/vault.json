@@ -1,68 +1,67 @@
 {
   "metadata": {
-    "description": "Generated observer smoke for active experience page vault.",
+    "name": "experience-vault",
+    "description": "Open Passwords at /vault. Verify the requested route and its primary control or the locked screen.",
+    "requirement": "SEC-UX-002",
+    "version": "1",
     "execution_mode": "observer",
     "labels": {
       "reset": "none",
       "spec_entry_id": "vault",
-      "surface": "experience-vault"
-    },
-    "name": "experience-vault-spec-smoke",
-    "requirement": "OT-P1-001",
-    "version": "1"
+      "surface": "experience-vault",
+      "requirements_json": "[\"SEC-UX-002\"]"
+    }
   },
   "nodes": [
     {
+      "id": "open-vault",
       "action": {
-        "metadata": {
-          "label": "Open Vault"
-        },
+        "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
-          "scenario": "secrets-manager",
-          "scenario_path": "/",
-          "timeout_ms": 30000,
-          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE"
+          "scenario": "@scenario/self",
+          "scenario_path": "/vault",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
         },
-        "type": "ACTION_TYPE_NAVIGATE"
-      },
-      "id": "navigate-vault"
+        "metadata": {
+          "label": "Open Passwords"
+        }
+      }
     },
     {
+      "id": "assert-route",
       "action": {
-        "metadata": {
-          "label": "Primary binding visible"
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/route.vault",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Passwords did not show the requested destination."
         },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "@selector/navigation.vault",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
+        "metadata": {
+          "label": "Verify the requested destination"
         }
-      },
-      "id": "wait-vault-primary-binding"
+      }
     },
     {
+      "id": "assert-ready",
       "action": {
-        "metadata": {
-          "label": "Vault collection visible"
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/ready.vault",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Passwords did not show its main control or lock screen."
         },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "[data-experience-surface=\"vault-collection\"][data-experience-state=\"ready\"]",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
+        "metadata": {
+          "label": "Verify its main control or lock screen"
         }
-      },
-      "id": "wait-vault-collection"
+      }
     }
   ],
-  "edges": [
-    {"id": "e1", "source": "navigate-vault", "target": "wait-vault-primary-binding"},
-    {"id": "e2", "source": "wait-vault-primary-binding", "target": "wait-vault-collection"}
-  ],
   "settings": {
-    "viewport_height": 800,
-    "viewport_width": 1280
+    "viewport_width": 1280,
+    "viewport_height": 844
   }
 }

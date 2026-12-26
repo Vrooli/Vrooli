@@ -4,101 +4,100 @@
   "schemaVersion": "1.1.0",
   "page": {
     "id": "activity",
-    "title": "Activity",
+    "title": "Timeline",
     "routes": [
       "/activity"
     ],
-    "purpose": "Inspect metadata-only activity and audit integrity without displaying credential values.",
+    "purpose": "Inspect the event history and locate the replay control.",
     "prd_refs": [
-      "OT-P1-001"
+      "OT-P0-017"
     ]
   },
   "priorities": [
     {
-      "statement": "Audit integrity and event metadata are the first information a reviewer sees."
+      "statement": "Inspect the event history and locate the replay control."
+    },
+    {
+      "statement": "When locked, show the lock before any personal details."
     }
   ],
   "states": [
     {
       "id": "default",
-      "description": "The page is ready for its primary task."
+      "description": "Inspect the event history and locate the replay control."
     },
     {
       "id": "loading",
-      "description": "The page is loading protected metadata."
+      "description": "The app checks whether this vault is locked."
     },
     {
-      "id": "empty",
-      "description": "The page is ready but has no records to show."
-    },
-    {
-      "id": "partial",
-      "description": "The primary task is usable while supporting evidence is unavailable."
+      "id": "locked",
+      "description": "The lock replaces the workspace and its private content."
     },
     {
       "id": "request-error",
-      "description": "The page explains the failed request and offers a recovery path."
-    },
-    {
-      "id": "permission-denied",
-      "description": "The current principal cannot use this destination or action."
+      "description": "A failed request offers a retry without revealing stored values."
     }
   ],
   "elements": [
     {
-      "id": "activity-region",
-      "role": "region",
-      "name": "Activity with safe evidence"
+      "id": "primary",
+      "role": "button",
+      "name": "Play last night"
     },
     {
-      "id": "integrity-status",
-      "role": "status",
-      "name": "Evidence"
-    },
-    {
-      "id": "event-list",
-      "role": "list",
-      "name": "Activity events"
+      "id": "lock",
+      "role": "heading",
+      "name": "Locked"
     }
   ],
   "claims": [
     {
-      "id": "metadata-only",
+      "id": "task",
       "type": "element-present",
-      "statement": "Activity identifies actors, operations, outcomes, and request metadata without rendering secret values.",
+      "statement": "Inspect the event history and locate the replay control.",
       "tier": "manual",
       "elements": [
-        "activity-region",
-        "event-list"
+        "primary"
       ],
       "states": [
-        "default",
-        "empty"
+        "default"
       ]
     },
     {
-      "id": "integrity-visible",
+      "id": "privacy",
       "type": "state-covered",
-      "statement": "Audit integrity is visibly distinct when evidence is unknown or tampered.",
+      "statement": "The locked screen keeps names and private records out of view.",
       "tier": "manual",
       "elements": [
-        "integrity-status"
+        "lock"
       ],
       "states": [
-        "default",
-        "partial"
+        "locked"
       ]
     }
   ],
+  "bindings": {
+    "elements": {
+      "primary": {
+        "selector": "[data-experience-surface=\"activity-timeline\"] [data-testid=\"play-last-night\"]"
+      },
+      "lock": {
+        "selector": "main .locked h1"
+      }
+    },
+    "regions": {
+      "routed-page": {
+        "selector": "main[data-experience-region=\"routed-page\"]"
+      }
+    }
+  },
   "regions": [
     {
-      "id": "activity-timeline",
-      "purpose": "Render the audit timeline and its empty or error state.",
+      "id": "routed-page",
+      "purpose": "Check the lock before rendering private details for this destination.",
       "component": {
-        "library": {
-          "component": "async-panel",
-          "version": "1.0.5"
-        }
+        "local": "password-manager-page"
       },
       "lifecycle": {
         "kind": "async",
@@ -111,23 +110,5 @@
         ]
       }
     }
-  ],
-  "bindings": {
-    "regions": {
-      "activity-timeline": {
-        "selector": "[data-experience-surface=\"activity-timeline\"]"
-      }
-    },
-    "elements": {
-      "activity-region": {
-        "selector": "[data-experience-surface=\"activity-timeline\"]"
-      },
-      "integrity-status": {
-        "selector": ".status-chip"
-      },
-      "event-list": {
-        "selector": ".activity-list"
-      }
-    }
-  }
+  ]
 }

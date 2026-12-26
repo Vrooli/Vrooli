@@ -1,4 +1,3 @@
-//nolint:gofumpt // golangci-lint's bundled formatter disagrees with the pinned formatter.
 package main
 
 import (
@@ -14,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"secrets-manager-api/internal/envx"
 
@@ -21,7 +21,6 @@ import (
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
-	"github.com/vrooli/api-core/filerouting"
 	apilifecycle "github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/receiptsigning"
@@ -39,8 +38,7 @@ var logger *Logger
 
 // Database connection
 var (
-	db            *database.RoutedDB
-	campaignRoots *filerouting.RoutedRoots
+	db *database.RoutedDB
 )
 
 func initDB(desktopMode bool) *database.RoutedDB {
@@ -70,22 +68,32 @@ func initDB(desktopMode bool) *database.RoutedDB {
 	return db
 }
 
-func main() {
-	// Preflight checks - must be first, before any initialization
-	if preflight.Run(preflight.Config{
-		ScenarioName: "secrets-manager",
-	}) {
-		return // Process was re-exec'd after rebuild
-	}
-	if err := configureCampaignRoots(); err != nil {
-		log.Fatal("campaign storage routing initialization failed:", err)
-	}
-	var stopSecurityScanRefresh context.CancelFunc
-	scanRefreshContext, stopSecurityScanRefresh = context.WithCancel(context.Background())
-	defer stopSecurityScanRefresh()
+// The installed service and its offline utilities must never execute a
+// checkout rebuild under the private account. Their installer owns upgrades.
+func privateInvocation() bool {
+	_, service := os.LookupEnv(accountEnv)
+	return service || (len(os.Args) > 1 && (os.Args[1] == "vault-init" || os.Args[1] == "vault-hash" || os.Args[1] == "vault-serve"))
+}
 
-	// Initialize structured logger
+func main() {
+	if preflight.Run(preflight.Config{
+		ScenarioName:          "secrets-manager",
+		DisableStaleness:      privateInvocation(),
+		DisableLifecycleGuard: privateInvocation(),
+	}) {
+		return
+	}
 	logger = NewLogger("secrets-manager")
+	if privateInvocation() {
+		if err := vaultService(os.Args[1:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	runScenarioAPI()
+}
+
+func runScenarioAPI() {
 	startup, err := loadStartupEnvironment(envx.OS{})
 	if err != nil {
 		log.Fatal("invalid Secrets Manager environment:", err)
@@ -96,7 +104,6 @@ func main() {
 	} else {
 		db = initDB(startup.desktopMode)
 		defer db.Close()
-		warmSecurityScanCache()
 	}
 	logger.Info("🚀 Starting Secrets Manager API (database optional)")
 
@@ -108,7 +115,7 @@ func main() {
 	r := apiServer.routes()
 	rootMux := http.NewServeMux()
 	rootMux.Handle("/", r)
-	devrouting.RegisterWithFileRoots(rootMux, db, campaignRoots)
+	devrouting.Register(rootMux, db)
 
 	// CORS headers
 	corsHeaders := handlers.AllowedHeaders([]string{"X-Requested-With", "Content-Type", "Authorization", "X-Agent-Identity-Token", "X-Machine-Principal-Token", "X-Workspace-ID", "X-Actor-ID", "X-Assurance-Token", "X-Broker-Session", "X-Download-Token", "X-Secrets-Manager-Native-Host-Token", "Idempotency-Key", "If-Match"})
@@ -126,8 +133,7 @@ func main() {
 
 	logger.Info("🔐 Secrets Manager API starting on port %s", port)
 	logger.Info("   📊 Health check: http://localhost:%s/health", port)
-	logger.Info("   🔍 Scan endpoint: http://localhost:%s/api/v1/secrets/scan", port)
-	logger.Info("   ✅ Validate endpoint: http://localhost:%s/api/v1/secrets/validate", port)
+	logger.Info("   ✅ Validate endpoint: http://localhost:%s/api/v1/credentials/secrets/validate", port)
 
 	// Production receipt-key rotation requires the API process itself to verify
 	// the operator client certificate. A TLS-terminating proxy cannot provide the
@@ -142,7 +148,7 @@ func main() {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-XSS-Protection", "0")
-		handlers.CORS(corsHeaders, corsMethods, corsOrigins, corsCredentials)(apihttp.TestModeMiddleware(ownerAuthBoundary(rootMux, authenticatorVerifier, agentIdentityVerifier, apiServer.handlers.passwordManager.manager))).ServeHTTP(w, request)
+		handlers.CORS(corsHeaders, corsMethods, corsOrigins, corsCredentials)(apihttp.TestModeMiddleware(testModeBoundary(ownerAuthBoundary(rootMux, authenticatorVerifier, agentIdentityVerifier, apiServer.handlers.passwordManager.manager), db))).ServeHTTP(w, request)
 	})
 	lifecycleProvider, err := apilifecycle.NewProviderFromEnv(nil, apilifecycle.Hooks{})
 	if err != nil {
@@ -163,7 +169,6 @@ func main() {
 			return httpServer.ListenAndServe()
 		},
 		ShutdownServer: func(ctx context.Context) error {
-			stopSecurityScanRefresh()
 			return httpServer.Shutdown(ctx)
 		},
 		Logger:                        logger.Info,
@@ -175,110 +180,154 @@ func main() {
 
 // ownerAuthBoundary protects the legacy operator endpoints that predate the
 // password-manager handler. Health and preflight remain public; test-mode
-// requests use the isolated test database and are intentionally allowed to
-// exercise the handler surface without production credentials.
+// requests pass only when testModeBoundary pinned them to an isolated test
+// database, so they exercise the handler surface without production data.
 type machinePrincipalAuthenticator interface {
 	AuthenticateMachinePrincipal(context.Context, string, string) (ownerAuthContext, error)
 }
 
 func ownerAuthBoundary(next http.Handler, verifier *authenticatorVerifier, agentVerifier *agentIdentityVerifier, machineAuthenticators ...machinePrincipalAuthenticator) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodOptions || r.URL.Path == "/health" || r.URL.Path == "/api/v1/health" || r.URL.Path == "/api/v1/enrollment/status" || r.URL.Path == "/api/v1/enrollment/complete" || r.URL.Path == "/api/v1/auth/login" || r.URL.Path == "/api/v1/auth/register" || r.URL.Path == "/api/v1/auth/refresh" {
+		// Re-read an out-of-band settings edit so the operator can change the
+		// authorization mode without restarting the service.
+		authorizationPolicy.Refresh()
+		if authorizationPolicy.Current().Open() {
+			// Open mode: the policy has decided every caller is the owner, so
+			// no token, agent identity, or machine principal is verified. This
+			// is the deliberate testing and pre-maturity mode.
+			workspace, actor := requestIdentityFromHeaders(r)
+			setOwnerAuthContext(r, authorizationPolicy.Current().OpenPrincipal(workspace, actor))
 			next.ServeHTTP(w, r)
 			return
 		}
-		// The dev-routing service is mounted only in development mode and is
-		// the control-plane seam used by Test Genie to install an isolated
-		// database/file lease. Keep it outside the product owner-auth boundary;
-		// production mode does not mount this route at all.
-		if strings.HasPrefix(r.URL.Path, "/vrooli.dev_routing.v1.routing.RoutingService/") {
+		// The dev-routing service in publicRoute is mounted only in development
+		// mode and is the control-plane seam used by Test Genie to install an
+		// isolated database/file lease. Test-mode requests skip owner auth only
+		// after testModeBoundary pinned them to that isolated database.
+		if publicRoute(r) || hasPinnedTestLease(r.Context()) {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if database.IsTestMode(r.Context()) {
-			next.ServeHTTP(w, r)
-			return
-		}
+		// A supplied bearer token takes precedence. Never fall through to
+		// another identity when validation of the selected token fails.
 		provided := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(r.Header.Get("Authorization")), "Bearer "))
-		if deploymentRouteAllowed(r) {
-			expected, _ := configuredSecretsManagerDeploymentToken()
-			if expected != "" && provided != "" && subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1 {
-				workspace, _ := requestIdentityFromHeaders(r)
-				setOwnerAuthContext(r, ownerAuthContext{WorkspaceID: workspace, PrincipalID: "secrets-manager-deployment", Role: "service"})
-				next.ServeHTTP(w, r)
-				return
-			}
-			if provided == "" || expected == "" {
-				writeAuthBoundaryError(w, http.StatusServiceUnavailable, `{"error":"deployment_auth_unconfigured","message":"deployment service authentication is required"}`)
-				return
-			}
-			writeAuthBoundaryError(w, http.StatusUnauthorized, `{"error":"deployment_token_invalid","message":"deployment service authentication was rejected"}`)
-			return
+		var allowed bool
+		if provided != "" {
+			allowed = authenticateOwnerBearer(w, r, verifier, provided, machineAuthenticators...)
+		} else {
+			allowed = authenticateWorker(w, r, agentVerifier, machineAuthenticators)
 		}
-		expected, _ := configuredSecretsManagerOwnerToken()
-		if expected != "" && provided != "" && subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1 {
+		if allowed {
 			next.ServeHTTP(w, r)
-			return
 		}
-		if provided == "" {
-			if token := strings.TrimSpace(r.Header.Get("X-Agent-Identity-Token")); token != "" {
-				if !agentRouteAllowed(r) || agentVerifier == nil {
-					http.Error(w, "agent identity is not authorized for this route", http.StatusForbidden)
-					return
-				}
-				workspace, _ := requestIdentityFromHeaders(r)
-				identity, err := agentVerifier.VerifyForWorkspace(r.Context(), token, workspace)
-				if err != nil {
-					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(http.StatusUnauthorized)
-					_, _ = w.Write([]byte(`{"error":"agent_identity_invalid","message":"agent identity verification was rejected"}`))
-					return
-				}
-				setOwnerAuthContext(r, ownerAuthContext{WorkspaceID: workspace, PrincipalID: identity.PrincipalID, Role: "agent", RunID: identity.RunID})
-				next.ServeHTTP(w, r)
-				return
-			}
-			if token := strings.TrimSpace(r.Header.Get("X-Machine-Principal-Token")); token != "" {
-				if !agentRouteAllowed(r) || len(machineAuthenticators) == 0 {
-					http.Error(w, "machine principal is not authorized for this route", http.StatusForbidden)
-					return
-				}
-				workspace, _ := requestIdentityFromHeaders(r)
-				auth, err := machineAuthenticators[0].AuthenticateMachinePrincipal(r.Context(), workspace, token)
-				if err != nil {
-					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(http.StatusUnauthorized)
-					_, _ = w.Write([]byte(`{"error":"machine_principal_invalid","message":"machine principal verification was rejected"}`))
-					return
-				}
-				setOwnerAuthContext(r, auth)
-				next.ServeHTTP(w, r)
-				return
-			}
-		}
-		if verifier != nil && provided != "" {
-			identity, err := verifier.Verify(r.Context(), provided)
-			if err == nil {
-				workspace, _ := requestIdentityFromHeaders(r)
-				setOwnerAuthContext(r, ownerAuthContext{WorkspaceID: workspace, PrincipalID: identity.Subject, AuthenticatedAt: identity.IssuedAt})
-				next.ServeHTTP(w, r)
-				return
-			}
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte(`{"error":"authenticator_token_invalid","message":"owner authentication was rejected"}`))
-			return
-		}
-		if expected == "" || provided == "" {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`{"error":"owner_auth_unconfigured","message":"owner authentication is required"}`))
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(`{"error":"owner_token_invalid","message":"owner authentication was rejected"}`))
 	})
+}
+
+func authenticateOwnerBearer(w http.ResponseWriter, r *http.Request, verifier *authenticatorVerifier, provided string, managers ...machinePrincipalAuthenticator) bool {
+	expected, _ := configuredSecretsManagerOwnerToken()
+	if expected != "" && subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1 {
+		return true
+	}
+	workspace, _ := requestIdentityFromHeaders(r)
+	if strings.HasPrefix(provided, "pv-") && len(provided) == 46 && workspace == "local" && len(managers) > 0 {
+		p, ok := managers[0].(*PasswordManager)
+		if !ok || !strings.HasPrefix(r.URL.Path, "/api/v1/") {
+			writeAuthBoundaryError(w, http.StatusForbidden, `{"error":"access_denied"}`)
+			return false
+		}
+		session := p.personal.lookup(provided)
+		if !time.Now().Before(session.expires) {
+			writeAuthBoundaryError(w, http.StatusUnauthorized, `{"error":"expired_session"}`)
+			return false
+		}
+		for _, prefix := range []string{"/api/v1/credentials", "/api/v1/resources", "/api/v1/scenarios", "/api/v1/native-host", "/api/v1/broker", "/api/v1/credential-use/"} {
+			if strings.HasPrefix(r.URL.Path, prefix) && !time.Now().Before(session.verifiedUntil) {
+				writeAuthBoundaryError(w, http.StatusForbidden, `{"error":"access_denied"}`)
+				return false
+			}
+		}
+		setOwnerAuthContext(r, ownerAuthContext{WorkspaceID: workspace, PrincipalID: "local-owner", Role: "owner", browserSession: true, browserDigest: ownerTokenDigest(provided), passwordUntil: session.verifiedUntil})
+		return true
+	}
+	// Enrollment issues opaque bearer tokens. Verify them before JWT dispatch,
+	// and never promote a workspace member token to a legacy operator.
+	if expected == "" && len(provided) == 43 && len(managers) > 0 && workspaceAllowed(workspace) {
+		if manager, ok := managers[0].(*PasswordManager); ok && manager.db != nil {
+			h := passwordManagerHandlers{manager: manager}
+			if h.authorizeOwnerToken(r) == nil {
+				auth, _ := r.Context().Value(ownerAuthContextKey{}).(ownerAuthContext)
+				if auth.Role == "owner" {
+					return true
+				}
+				writeAuthBoundaryError(w, http.StatusForbidden, `{"error":"access_denied"}`)
+				return false
+			}
+		}
+	}
+	if verifier != nil {
+		identity, err := verifier.Verify(r.Context(), provided)
+		if err != nil {
+			writeAuthBoundaryError(w, http.StatusUnauthorized, `{"error":"authenticator_token_invalid","message":"owner authentication was rejected"}`)
+			return false
+		}
+		workspace, _ := requestIdentityFromHeaders(r)
+		setOwnerAuthContext(r, ownerAuthContext{WorkspaceID: workspace, PrincipalID: identity.Subject, AuthenticatedAt: identity.IssuedAt})
+		return true
+	}
+	if expected == "" {
+		writeAuthBoundaryError(w, http.StatusServiceUnavailable, `{"error":"owner_auth_unconfigured","message":"owner authentication is required"}`)
+		return false
+	}
+	writeAuthBoundaryError(w, http.StatusUnauthorized, `{"error":"owner_token_invalid","message":"owner authentication was rejected"}`)
+	return false
+}
+
+func authenticateWorker(w http.ResponseWriter, r *http.Request, verifier *agentIdentityVerifier, machines []machinePrincipalAuthenticator) bool {
+	if token := strings.TrimSpace(r.Header.Get("X-Agent-Identity-Token")); token != "" {
+		return authenticateAgentRun(w, r, verifier, token)
+	}
+	if token := strings.TrimSpace(r.Header.Get("X-Machine-Principal-Token")); token != "" {
+		if !agentRouteAllowed(r) || len(machines) == 0 {
+			http.Error(w, "machine principal is not authorized for this route", http.StatusForbidden)
+			return false
+		}
+		workspace, _ := requestIdentityFromHeaders(r)
+		auth, err := machines[0].AuthenticateMachinePrincipal(r.Context(), workspace, token)
+		if err != nil {
+			writeAuthBoundaryError(w, http.StatusUnauthorized, `{"error":"machine_principal_invalid","message":"machine principal verification was rejected"}`)
+			return false
+		}
+		setOwnerAuthContext(r, auth)
+		return true
+	}
+	// Do not disclose the available authenticators to anonymous callers.
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	writeAuthBoundaryError(w, http.StatusUnauthorized, `{"error":"authentication_required","message":"sign in to continue"}`)
+	return false
+}
+
+func authenticateAgentRun(w http.ResponseWriter, r *http.Request, verifier *agentIdentityVerifier, token string) bool {
+	if !agentRouteAllowed(r) || verifier == nil {
+		http.Error(w, "agent identity is not authorized for this route", http.StatusForbidden)
+		return false
+	}
+	workspace, _ := requestIdentityFromHeaders(r)
+	identity, err := verifier.VerifyForWorkspace(r.Context(), token, workspace)
+	if err != nil {
+		writeAuthBoundaryError(w, http.StatusUnauthorized, `{"error":"agent_identity_invalid","message":"agent identity verification was rejected"}`)
+		return false
+	}
+	// A verified run names its planet: the tool and the project its
+	// signed token carries. The planet principal is a stable
+	// function of those, so later runs of the same tool on the same
+	// project meet the same planet and the grants it holds. A token
+	// missing either fact keeps the run's own principal.
+	principal, tool, project := identity.PrincipalID, identity.Tool, identity.Project
+	if strings.TrimSpace(tool) != "" && strings.TrimSpace(project) != "" {
+		principal = newPlanetPrincipal(workspace, tool, project)
+	}
+	setOwnerAuthContext(r, ownerAuthContext{WorkspaceID: workspace, PrincipalID: principal, Role: "agent", RunID: identity.RunID, PlanetTool: tool, PlanetProject: project})
+	return true
 }
 
 func writeAuthBoundaryError(w http.ResponseWriter, status int, body string) {
@@ -287,28 +336,38 @@ func writeAuthBoundaryError(w http.ResponseWriter, status int, body string) {
 	_, _ = w.Write([]byte(body))
 }
 
-func deploymentRouteAllowed(r *http.Request) bool {
-	if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/deployment/secrets/") {
-		return true
-	}
-	return r.Method == http.MethodPost && (r.URL.Path == "/api/v1/deployment/secrets" || r.URL.Path == "/api/v1/deployment/readiness")
-}
-
 func agentRouteAllowed(r *http.Request) bool {
 	path := r.URL.Path
-	if r.Method == http.MethodPost && path == "/api/v1/access-requests" {
+	if rest, ok := strings.CutPrefix(path, "/api/v1/access-requests/"); ok {
+		return agentRequestRoute(r.Method, rest)
+	}
+	if r.Method == http.MethodPost && agentPostRoute(path) {
 		return true
 	}
-	if path == "/api/v1/broker/sessions" || strings.HasPrefix(path, "/api/v1/broker/sessions/") {
+	return path == "/api/v1/broker/sessions" ||
+		strings.HasPrefix(path, "/api/v1/broker/sessions/") ||
+		strings.HasPrefix(path, "/api/v1/credential-use/browser/") ||
+		strings.HasPrefix(path, "/api/v1/credential-use/ssh/") ||
+		strings.HasPrefix(path, "/vrooli.secrets_manager.v1.credentials.CredentialBrokerService/")
+}
+
+func agentPostRoute(path string) bool {
+	switch path {
+	case "/api/v1/credential-use/account-chore", "/api/v1/access-requests", "/api/v1/credential-use/mail/verification-code":
 		return true
 	}
-	if r.Method == http.MethodPost && strings.HasPrefix(path, "/api/v1/credential-use/runs/") && strings.HasSuffix(path, "/revoke") {
-		return true
+	return strings.HasPrefix(path, "/api/v1/credential-use/runs/") && strings.HasSuffix(path, "/revoke")
+}
+
+func agentRequestRoute(method, rest string) bool {
+	id, action, nested := strings.Cut(rest, "/")
+	if id == "" || id == "." || id == ".." {
+		return false
 	}
-	if strings.HasPrefix(path, "/api/v1/credential-use/browser/") || strings.HasPrefix(path, "/api/v1/credential-use/ssh/") {
-		return true
+	if !nested {
+		return method == http.MethodGet
 	}
-	return strings.HasPrefix(path, "/vrooli.secrets_manager.v1.credentials.CredentialBrokerService/")
+	return method == http.MethodPost && (action == "wait" || action == "finish" || action == "consume")
 }
 
 // configuredCORSOrigins returns explicit browser origins only. A wildcard is
@@ -343,17 +402,18 @@ func configuredCORSOrigins() []string {
 	return result
 }
 
+type operatorTLSDeclaration struct {
+	Provider                string `json:"provider"`
+	OperatorTLSCertFile     string `json:"operator_tls_cert_file"`
+	OperatorTLSKeyFile      string `json:"operator_tls_key_file"`
+	OperatorTLSClientCAFile string `json:"operator_tls_client_ca_file"`
+}
+
 // receiptSigningServerTLSConfig loads only lifecycle-declared file locations.
 // It never reads a certificate or private key from an environment variable.
 func receiptSigningServerTLSConfig() (*tls.Config, error) {
-	type trustSigning struct {
-		Provider                string `json:"provider"`
-		OperatorTLSCertFile     string `json:"operator_tls_cert_file"`
-		OperatorTLSKeyFile      string `json:"operator_tls_key_file"`
-		OperatorTLSClientCAFile string `json:"operator_tls_client_ca_file"`
-	}
 	type manifest struct {
-		TrustSigning *trustSigning `json:"trust_signing"`
+		TrustSigning *operatorTLSDeclaration `json:"trust_signing"`
 	}
 	scenarioDir, err := optionalScenarioDirectory(envx.OS{})
 	if err != nil {
@@ -370,18 +430,25 @@ func receiptSigningServerTLSConfig() (*tls.Config, error) {
 	if err := json.Unmarshal(contents, &service); err != nil {
 		return nil, fmt.Errorf("parse receipt-signing lifecycle declaration: %w", err)
 	}
-	config := service.TrustSigning
+	return service.TrustSigning.serverTLSConfig()
+}
+
+func (config *operatorTLSDeclaration) serverTLSConfig() (*tls.Config, error) {
 	if config == nil || config.Provider == "development" {
 		return nil, nil
 	}
 	if config.Provider != receiptsigning.ModeCredentialAuthorityEd25519 || config.OperatorTLSCertFile == "" || config.OperatorTLSKeyFile == "" || config.OperatorTLSClientCAFile == "" {
 		return nil, fmt.Errorf("credential authority operator rotation requires lifecycle-declared server certificate, server key, and client CA files")
 	}
-	certificate, err := tls.LoadX509KeyPair(config.OperatorTLSCertFile, config.OperatorTLSKeyFile)
+	return operatorMutualTLS(config.OperatorTLSCertFile, config.OperatorTLSKeyFile, config.OperatorTLSClientCAFile)
+}
+
+func operatorMutualTLS(certFile, keyFile, caFile string) (*tls.Config, error) {
+	certificate, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
 		return nil, fmt.Errorf("load receipt-signing server certificate: %w", err)
 	}
-	caBytes, err := os.ReadFile(config.OperatorTLSClientCAFile)
+	caBytes, err := os.ReadFile(caFile)
 	if err != nil {
 		return nil, fmt.Errorf("read receipt-signing client CA: %w", err)
 	}

@@ -72,7 +72,11 @@ func (h *CredentialHandlers) Provision(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "resource_name is required", http.StatusBadRequest)
 		return
 	}
-	updates := h.normalizeProvisionSecrets(req.Secrets)
+	updates, err := normalizeProvisionSecrets(req.Secrets)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	if len(updates) == 0 {
 		http.Error(w, "no secrets provided", http.StatusBadRequest)
 		return
@@ -88,7 +92,9 @@ func (h *CredentialHandlers) Provision(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(result)
 }
 
-func (h *CredentialHandlers) normalizeProvisionSecrets(raw map[string]string) map[string]string {
+// Canonicalize declaration names only. Whitespace inside a nonempty value
+// belongs to the account, including a final newline on a multi-line key.
+func normalizeProvisionSecrets(raw map[string]string) (map[string]string, error) {
 	updates := map[string]string{}
 	for key, value := range raw {
 		envName := strings.TrimSpace(key)
@@ -100,14 +106,16 @@ func (h *CredentialHandlers) normalizeProvisionSecrets(raw map[string]string) ma
 		if strings.HasPrefix(lower, "resource:") {
 			continue
 		}
-		trimmedValue := strings.TrimSpace(value)
-		if trimmedValue == "" {
+		if strings.TrimSpace(value) == "" {
 			continue
 		}
 		envName = strings.ToUpper(strings.ReplaceAll(envName, " ", "_"))
-		updates[envName] = trimmedValue
+		if _, duplicate := updates[envName]; duplicate {
+			return nil, errors.New("multiple values for the same credential field")
+		}
+		updates[envName] = value
 	}
-	return updates
+	return updates, nil
 }
 
 func (h *CredentialHandlers) performSecretProvision(ctx context.Context, resource string, secrets map[string]string) (*ProvisionResponse, error) {
@@ -185,10 +193,9 @@ func (h *CredentialHandlers) provisionCredentials(ctx context.Context, resourceN
 		return results, fmt.Errorf("no secrets provided")
 	}
 	errs := []string{}
-	for rawKey, rawValue := range secrets {
+	for rawKey, value := range secrets {
 		envKey := strings.ToUpper(strings.TrimSpace(rawKey))
-		value := strings.TrimSpace(rawValue)
-		if envKey == "" || value == "" {
+		if envKey == "" || strings.TrimSpace(value) == "" {
 			continue
 		}
 		descriptor, err := credentialDescriptorForEnv(resourceName, envKey)

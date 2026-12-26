@@ -30,10 +30,6 @@ func loadStartupEnvironment(reader envx.Reader) (startupEnvironment, error) {
 	return startupEnvironment{desktopMode: desktopMode, skipDB: skipDB}, nil
 }
 
-func testModeEnabled(reader envx.Reader) (bool, error) {
-	return optionalBoolEnvironment(reader, "SECRETS_MANAGER_TEST_MODE")
-}
-
 func optionalScenarioDirectory(reader envx.Reader) (string, error) {
 	directory := strings.TrimSpace(reader.Getenv("VROOLI_SCENARIO_DIR"))
 	if directory == "" {

@@ -7,8 +7,7 @@
 | Managed shared service | Lifecycle-provisioned PostgreSQL metadata | Credential authority (host key service or encrypted authority store) |
 | Tier 2 desktop bundle | Private SQLite metadata under `APP_DATA_DIR` | Desktop secret service or explicit operator input |
 
-The desktop database is metadata only. It does not become an alternate secret-value
-store for the managed-service flow.
+The private and managed databases both contain encrypted vault items, history and pending password changes. Store the original vault encryption key separately. The external credential authority retains project secrets. A snapshot must cover the entire database, including `pm_password_rotations` and `pm_key_limits`.
 
 ## Desktop storage contract
 
@@ -29,6 +28,10 @@ resolver-owned destination does not exist. It checkpoints SQLite WAL state
 before moving the database. An existing destination is authoritative and is
 not overwritten.
 
+## Restored state
+
+`TestRecoveredRotationDoesNotResubmitSiteChange` creates an isolated SQLite snapshot with `VACUUM INTO`, checks every vault table and the saved reservation, then activates recovery. Activation exhausts the current UTC day's priced-key budget. The pending candidate must pass a fresh sign-in before commit. See [account maintenance](../operations/ACCOUNT-MAINTENANCE.md) for the adapter contract. This test covers the application restore path. Data Backup Manager owns deployment-specific snapshot and drill evidence.
+
 ## Validation
 
 - `go test . -run '^TestDesktopDatabase' -count=1` validates metadata access,
@@ -38,9 +41,7 @@ not overwritten.
   `database.EnsureSchemas`, mounts `apihttp.TestModeMiddleware`, and registers
   `devrouting.Register`. Test Genie can install a per-run test pool without
   restarting the scenario or risking the primary database.
-- Seven advisory `DIRECT_SQL_IN_HANDLERS` findings remain. They identify legacy
-  handler SQL that should move behind domain repositories, but they do not
-  bypass the routed test-pool seam or block the fail-closed isolation gate.
+- Advisories flag direct filesystem writes and SQL in files that also contain HTTP handlers. Use the validator output for current locations.
 
 ## Managed-service boundary
 

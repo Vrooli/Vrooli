@@ -61,6 +61,10 @@ func runExport(args []string) error {
 	if *output == "" {
 		return fmt.Errorf("backup export requires --output")
 	}
+	return exportAndVerify(*output, jsonOutput)
+}
+
+func exportAndVerify(output string, jsonOutput bool) error {
 	passphrase, err := credentials.ReadPassphrase()
 	if err != nil {
 		return err
@@ -80,11 +84,11 @@ func runExport(args []string) error {
 	if len(configured) == 0 {
 		return fmt.Errorf("backup export found no configured credentials")
 	}
-	response, err := client.RecoveryExport(context.Background(), credentialclient.RecoveryExportRequest{Entries: configured, Passphrase: passphrase, OutputPath: *output})
+	response, err := client.RecoveryExport(context.Background(), credentialclient.RecoveryExportRequest{Entries: configured, Passphrase: passphrase, OutputPath: output})
 	if err != nil {
 		return err
 	}
-	if _, err := client.RecoveryVerify(context.Background(), credentialclient.RecoveryVerifyRequest{InputPath: *output, Passphrase: passphrase}); err != nil {
+	if _, err := client.RecoveryVerify(context.Background(), credentialclient.RecoveryVerifyRequest{InputPath: output, Passphrase: passphrase}); err != nil {
 		return fmt.Errorf("verify recovery bundle: %w", err)
 	}
 	return support.PrintMutation(jsonOutput, response, cliapp.MutationReport{Result: []string{"Recovery bundle exported and verified"}, NextCommand: []string{"keep the bundle and passphrase apart and off this host"}})

@@ -2,5 +2,9 @@
   "name": "{{PACKAGE_NAME}}",
   "version": "{{VERSION}}",
   "private": true,
-  "description": "{{APP_DESCRIPTION}}"
+  "description": "{{APP_DESCRIPTION}}",
+  "type": "module",
+  "scripts": {
+    "test": "node --test lib/*.test.js"
+  }
 }

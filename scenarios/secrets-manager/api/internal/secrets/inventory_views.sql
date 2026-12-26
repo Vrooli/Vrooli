@@ -25,7 +25,3 @@ LEFT JOIN latest_secret_validation sv ON rs.id = sv.resource_secret_id
 GROUP BY rs.resource_name
 ORDER BY rs.resource_name;
 
-CREATE VIEW secret_tier_strategies AS
-SELECT resource_secret_id, json_object_agg(tier, handling_strategy) AS strategies
-FROM secret_deployment_strategies
-GROUP BY resource_secret_id;

@@ -47,7 +47,7 @@ export async function launchBundledRuntime({
     const { stagedManifestPath, portPath } = await stageRuntimeManifest(path.join(bundleRoot, "bundle.json"), appData, {
         reading: () => progress("validating-bundle", "Reading bundle manifest...", 10),
         allocating: () => progress("allocating-ports", "Allocating network ports...", 15),
-        missing: smoke ? message => smoke.error("config", message) : undefined,
+        ...(smoke ? { missing: (message: string) => smoke.error("config", message) } : {}),
     });
 
     console.log("[Desktop App] Performing pre-flight bundle validation...");
@@ -79,7 +79,7 @@ export async function launchBundledRuntime({
         },
         onExit: (code, signal) => { void record("bundled_runtime_exit", { code, signal }); },
         onError: error => { void record("bundled_runtime_start_failed", { error: error.message }, "warn"); },
-        smokeError: smoke?.error,
+        ...(smoke ? { smokeError: smoke.error } : {}),
     });
     return { child, tracker, bundleRoot, tokenPath, portPath };
 }

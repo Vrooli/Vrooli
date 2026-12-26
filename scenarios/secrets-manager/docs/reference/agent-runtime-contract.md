@@ -6,12 +6,13 @@ rejects a workspace mismatch and evaluates the active grant at every use.
 
 The typed credential contract has four stages:
 
-1. `RequestAccess` creates a durable, digest-bound request.
-2. `GetAccessRequest` or `WaitAccessRequest` returns status metadata only.
+1. `RequestAccess` creates a durable, digest-bound request. Send `places` with item IDs and operations, a `reason`, a deadline interval in `duration_seconds` and an `idempotency_key`. An existing grant is optional. Supply `replaces_id` when revising scope. Older clients may send a single item and operation.
+2. `GetAccessRequest` or `WaitAccessRequest` returns status and decision metadata. On approval each place carries its grant ID. A timeout leaves the request available under the same ID.
 3. `CreateBrokerSession` and `ExecuteBrokerOperation` perform a bounded,
    origin-pinned operation.
 4. `RevokeBrokerSession` or the run terminal cleanup seam invalidates the
    capability.
+5. Call `FinishAccessRequest` with the request ID and an optional short report. The caller must be the worker that asked. The service records the worker’s own words, retires job-specific grants and closes their sessions. A standing Always grant remains available for later jobs. The report is self-reported activity. Verify any external outcome separately.
 
 Run-bound browser, SSH, and broker handles are revoked when the Agent Manager
 run reaches a terminal state. A copied external machine enrollment token is

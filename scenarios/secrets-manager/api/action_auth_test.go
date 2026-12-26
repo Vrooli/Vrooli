@@ -1,37 +1,61 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"testing"
 	"time"
 )
 
-func TestRequireFreshActionAuthentication(t *testing.T) {
-	tests := []struct {
-		name string
-		auth ownerAuthContext
-		want bool
+// [REQ:SEC-PROOF-001]
+func TestActionProofIsFreshForLocalAndFederatedOwners(t *testing.T) {
+	manager := newPasswordManager(nil)
+	for _, scenario := range []struct {
+		role, passphrase string
+		recent, allowed  bool
 	}{
-		{name: "recent authenticator session", auth: ownerAuthContext{Role: "owner", AuthenticatedAt: time.Now().UTC().Add(-time.Minute)}, want: true},
-		{name: "expired authenticator session", auth: ownerAuthContext{Role: "owner", AuthenticatedAt: time.Now().UTC().Add(-11 * time.Minute)}, want: false},
-		{name: "static owner token", auth: ownerAuthContext{Role: "owner"}, want: false},
-		{name: "agent cannot mint human assurance", auth: ownerAuthContext{Role: "agent", AuthenticatedAt: time.Now().UTC()}, want: false},
+		{"owner", fixturePassphrase, false, true},
+		{"owner", fixturePassphrase, true, true},
+		{"owner", "", true, false},
+		{"owner", "incorrect", false, false},
+		{"machine", fixturePassphrase, true, false},
+		{"agent", fixturePassphrase, true, false},
+		{"viewer", fixturePassphrase, true, false},
+	} {
+		r := httptest.NewRequest("POST", "/api/v1/assurance", nil)
+		auth := ownerAuthContext{PrincipalID: "fixture", WorkspaceID: "local", Role: scenario.role}
+		if scenario.recent {
+			auth.AuthenticatedAt = time.Now()
+		}
+		setOwnerAuthContext(r, auth)
+		err := manager.verifyActionProof(r, scenario.passphrase)
+		if (err == nil) != scenario.allowed {
+			t.Fatalf("role %s recent session %v expected allowed %v: %v", scenario.role, scenario.recent, scenario.allowed, err)
+		}
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("POST", "/api/v1/assurance", nil)
-			setOwnerAuthContext(req, tt.auth)
-			err := requireFreshActionAuthentication(req, false)
-			if (err == nil) != tt.want {
-				t.Fatalf("error = %v, want success=%t", err, tt.want)
-			}
-			if !tt.want && !errors.Is(err, errAssuranceRequired) {
-				t.Fatalf("error = %v, want assurance requirement", err)
-			}
-		})
+}
+
+// [REQ:SEC-AUTH-001]
+func TestOpenProofCannotBeUsedAfterRestoringStrictMode(t *testing.T) {
+	store := &PolicyStore{policy: AuthorizationPolicy{mode: PolicyModeOpen}}
+	withPolicyMode(t, store)
+	router := newAPIServer(nil, NewLogger("test")).routes()
+	result := vaultRequest(t, router, "POST", "/api/v1/assurance", map[string]string{"operation": "reveal:item"})
+	var issued struct {
+		Token string `json:"assurance_token"`
 	}
-	if err := requireFreshActionAuthentication(httptest.NewRequest("POST", "/", nil), true); err != nil {
-		t.Fatalf("memory test seam rejected action: %v", err)
+	if result.Code != 201 || json.Unmarshal(result.Body.Bytes(), &issued) != nil || issued.Token != "open" {
+		t.Fatal("open mode minted a proof or rejected an anonymous request")
+	}
+	manager := newPasswordManager(nil)
+	if err := manager.consumeAssurance(t.Context(), "local", "fixture", "reveal:item", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetMode(PolicyModeStrict, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.consumeAssurance(t.Context(), "local", "fixture", "reveal:item", "", issued.Token); !errors.Is(err, errAssuranceRequired) {
+		t.Fatal("strict mode accepted a proof from open mode")
 	}
 }

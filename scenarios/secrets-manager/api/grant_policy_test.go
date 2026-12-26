@@ -8,6 +8,7 @@ import (
 	"time"
 )
 
+// [REQ:SEC-GRANT-001]
 func TestGrantSelectorsSnapshotDynamicAndRawReadSeparation(t *testing.T) {
 	manager := newPasswordManager(nil)
 	ctx := context.Background()
@@ -46,6 +47,7 @@ func TestGrantSelectorsSnapshotDynamicAndRawReadSeparation(t *testing.T) {
 	}
 }
 
+// [REQ:SEC-GRANT-001]
 func TestChildGrantCannotWidenParent(t *testing.T) {
 	manager := newPasswordManager(nil)
 	ctx := context.Background()
@@ -74,5 +76,37 @@ func TestChildGrantCannotWidenParent(t *testing.T) {
 		Operations: []string{"use"}, Target: "https://other.example.test", ExpiresAt: time.Now().Add(30 * time.Minute),
 	}); err == nil {
 		t.Fatal("child grant widened parent target")
+	}
+}
+
+// [REQ:SEC-GRANT-001]
+func TestChildGrantStopsWithParentAndCannotDuplicateOneVisit(t *testing.T) {
+	manager := newPasswordManager(nil)
+	ctx := context.Background()
+	input := createGrantInput{VaultID: "personal", ItemID: "one", PrincipalType: "agent", PrincipalID: "agent", Operations: []string{"use"}, ExpiresAt: time.Now().Add(time.Hour)}
+	parent, err := manager.createGrant(ctx, "local", "owner", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.ParentGrantID = parent.ID
+	child, err := manager.createGrant(ctx, "local", "owner", input)
+	if err != nil || !manager.grantAllows(ctx, child, "agent", "one", "use", time.Now()) {
+		t.Fatalf("child unusable %v", err)
+	}
+	if err := manager.revokeGrant(ctx, "local", parent.ID); err != nil {
+		t.Fatal(err)
+	}
+	if manager.grantAllows(ctx, child, "agent", "one", "use", time.Now()) {
+		t.Fatal("child survived parent revocation")
+	}
+	input.ParentGrantID = ""
+	input.OneUse = true
+	single, err := manager.createGrant(ctx, "local", "owner", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.ParentGrantID = single.ID
+	if _, err := manager.createGrant(ctx, "local", "owner", input); err == nil {
+		t.Fatal("one visit was duplicated")
 	}
 }

@@ -4,11 +4,6 @@ import { Input } from "@vrooli/react-component-library/Input/1";
 import { SelectControl } from "./components/ui/select-control";
 import { createGrant, type VaultItem, type Grant } from "./lib/passwordManagerApi";
 
-export function browserRunId(search: string) {
-  const ids = new URLSearchParams(search).getAll("browserRun");
-  return ids.length === 1 && ids[0] && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ids[0]) ? ids[0].toLowerCase() : "";
-}
-
 // Only the run ID comes from the link. The owner chooses the credential and
 // its stored HTTPS origin here. A link cannot preselect broader privileges.
 function savedOrigin(item: VaultItem) {
@@ -69,9 +64,9 @@ export function BrowserGrantReview({ runId, items, unlocked, addLogin, refresh }
     {receipt ? <div role="status">
       <strong>Access granted until {new Date(receipt.expires_at).toLocaleTimeString()}</strong>
       <p>{receipt.target} · This run can find your approval automatically. Revoke it below.</p>
-      <p>Grant ID <code>{receipt.id}</code></p>
+      <p>Permission ID <code>{receipt.id}</code></p>
       <p>Item ID <code>{receipt.item_id}</code></p>
-    </div> : !unlocked ? <p>Sign in and unlock your vault to choose a login.</p> : <>
+    </div> : !unlocked ? <p>Sign in and unlock to choose a login.</p> : <>
       <label>Saved login<SelectControl value={itemId} disabled={busy} onChange={event => {
         setItemId(event.target.value);
         setPath("");
@@ -87,7 +82,7 @@ export function BrowserGrantReview({ runId, items, unlocked, addLogin, refresh }
         {path && (validPath ? <p>Also allow a GET of {origin}{path}. Only the number of records in the JSON array is returned.</p> : <p role="alert">Use a path starting with / and lowercase letters, digits, underscores or hyphens.</p>)}
         <Button type="button" className="button button-primary" disabled={busy || !validPath} onClick={() => void approve()}>{busy ? "Granting…" : "Allow for 15 minutes"}</Button>
       </> : <p>Choose a login with a saved username and HTTPS website.</p>}
-      {failed && <p role="alert">Could not confirm access. Check the grants below before trying again.</p>}
+      {failed && <p role="alert">Could not confirm access. Check the permissions below before trying again.</p>}
     </>}
   </section>;
 }

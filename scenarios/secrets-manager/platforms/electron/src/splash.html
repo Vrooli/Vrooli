@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Secrets Manager - Loading</title>
+    <title>Pherkad - Loading</title>
     <style>
         * {
             margin: 0;
@@ -13,8 +13,8 @@
 
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
-            color: #ffffff;
+            background: linear-gradient(135deg, #103949 0%, #17596b 100%);
+            color: #fff6df;
             overflow: hidden;
             display: flex;
             flex-direction: column;
@@ -71,7 +71,7 @@
 
         .loading-progress {
             height: 100%;
-            background: linear-gradient(90deg, #00d4ff, #00d4ffaa);
+            background: linear-gradient(90deg, #ff893a, #ff893aaa);
             border-radius: 2px;
             width: 0%;
             transition: width 0.3s ease-out;
@@ -94,7 +94,7 @@
             width: 20px;
             height: 20px;
             border: 2px solid rgba(255, 255, 255, 0.3);
-            border-top: 2px solid #00d4ff;
+            border-top: 2px solid #ff893a;
             border-radius: 50%;
             animation: spin 1s linear infinite;
             margin-bottom: 12px;
@@ -174,7 +174,7 @@
         }
 
         .error-btn-primary {
-            background: #00d4ff;
+            background: #ff893a;
             color: white;
         }
 
@@ -319,7 +319,7 @@
 
             .spinner {
                 animation: none;
-                border: 2px solid #00d4ff;
+                border: 2px solid #ff893a;
             }
 
             .loading-progress.indeterminate {
@@ -331,10 +331,10 @@
 </head>
 <body>
     <div class="splash-container" id="loading-view">
-        <img src="assets/icon.png" alt="Secrets Manager Icon" class="app-icon" onerror="this.style.display='none'">
+        <img src="assets/icon.png" alt="Pherkad Icon" class="app-icon" onerror="this.style.display='none'">
 
-        <div class="app-name">Secrets Manager</div>
-        <div class="app-description">Dark chrome security dashboard for discovering, validating, and provisioning secrets required by Vrooli resources</div>
+        <div class="app-name">Pherkad</div>
+        <div class="app-description">Keep logins and keys, approve agent jobs, and review credential use.</div>
 
         <div class="loading-container">
             <div class="spinner"></div>
@@ -553,7 +553,7 @@
 
         // Initialize splash window behavior
         function initialize() {
-            console.log('Secrets Manager splash screen loaded');
+            console.log('Pherkad splash screen loaded');
 
             // Set up IPC listener for status updates
             if (window.splashAPI) {
@@ -575,7 +575,6 @@
                     });
                 }
 
-                window.splashAPI.notifyReady();
                 console.log('Splash IPC connected');
             } else {
                 console.warn('splashAPI not available - running in fallback mode');

@@ -16,7 +16,7 @@ func TestWriteFailureKeepsStdoutFramed(t *testing.T) {
 	}
 	original := os.Stdout
 	os.Stdout = writer
-	writeFailure(errors.New("malformed test input"))
+	writeFailure("fixture", errors.New("malformed test input"))
 	os.Stdout = original
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
@@ -29,7 +29,7 @@ func TestWriteFailureKeepsStdoutFramed(t *testing.T) {
 	if err := json.Unmarshal(frame, &response); err != nil {
 		t.Fatal(err)
 	}
-	if response["ok"] != "false" || response["protocol"] != protocol.ProtocolName {
+	if response["ok"] != false || response["request_id"] != "fixture" || response["protocol"] != protocol.ProtocolName {
 		t.Fatalf("response = %#v", response)
 	}
 	if _, ok := response["message"]; !ok {

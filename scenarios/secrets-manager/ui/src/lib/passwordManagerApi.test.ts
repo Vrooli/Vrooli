@@ -38,6 +38,7 @@ import {
   revealVaultItem,
   setConfiguredOwnerToken,
   setOwnerToken,
+  startPersonalVault,
   trashVaultItem,
   unlockVault,
   updateVaultItem
@@ -60,6 +61,44 @@ describe("password manager API client", () => {
       configurable: true,
       value: undefined
     });
+  });
+
+  it("uses the personal session in memory and keeps skipped entry password-free", async () => {
+    Object.defineProperty(globalThis, "fetch", { configurable: true, value: fetchMock, writable: true });
+    fetchMock.mockResolvedValueOnce(response({status:"unlocked",owner_token:"temporary"}))
+      .mockResolvedValueOnce(response({status:"unlocked",owner_token:"replacement"}));
+    await startPersonalVault({action:"skip"});
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/enrollment/start");
+    expect(JSON.parse(fetchMock.mock.calls[0]?.[1].body)).toEqual({action:"skip"});
+    const input = {action:"create" as const,passphrase:"fixture password"};
+    expect(await startPersonalVault(input)).toEqual({status:"unlocked"});
+    expect(fetchMock.mock.calls[1]?.[1].headers.get("Authorization")).toBe("Bearer temporary");
+    expect(JSON.parse(fetchMock.mock.calls[1]?.[1].body)).toEqual(input);
+    expect(JSON.stringify(localStorage)).not.toContain("replacement");
+    fetchMock.mockResolvedValueOnce(response({status:"locked"})).mockResolvedValueOnce(response({status:"locked"}));
+    await lockVault();
+    await getVaultStatus();
+    expect(fetchMock.mock.calls[3]?.[1].headers.has("Authorization")).toBe(false);
+  });
+
+  it("uses the private origin and discards the session at lock", async () => {
+    const marker = document.createElement("meta");
+    marker.name = "private-vault";
+    document.head.append(marker);
+    Object.defineProperty(globalThis, "fetch", { configurable: true, value: fetchMock, writable: true });
+    fetchMock.mockResolvedValueOnce(response({ status: "unlocked", owner_token: "synthetic-session" }))
+      .mockResolvedValueOnce(response({ status: "locked" }))
+      .mockResolvedValueOnce(response({ status: "locked" }));
+    try {
+      expect(await unlockVault("personal", "invented-passphrase")).toEqual({ status: "unlocked" });
+      await lockVault();
+      await getVaultStatus();
+      expect(fetchMock.mock.calls[0]?.[0]).toBe(window.location.origin + "/api/v1/vaults/personal/unlock");
+      expect(((fetchMock.mock.calls[1]?.[1] as RequestInit).headers as Headers).get("Authorization")).toBe("Bearer synthetic-session");
+      expect(((fetchMock.mock.calls[2]?.[1] as RequestInit).headers as Headers).has("Authorization")).toBe(false);
+    } finally {
+      marker.remove();
+    }
   });
 
   it("covers the vault, policy, source, and recovery operations", async () => {
@@ -121,7 +160,7 @@ describe("password manager API client", () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ message: "denied" }), { status: 403 }));
     Object.defineProperty(globalThis, "fetch", { configurable: true, value: fetchMock, writable: true });
 
-    await expect(getVaultStatus()).rejects.toThrow("denied");
+    await expect(getVaultStatus()).rejects.toMatchObject({ message: "denied", status: 403 });
     const failedRequest = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(failedRequest.cache).toBe("no-store");
     expect((failedRequest.headers as Headers).get("Authorization")).toBe("Bearer configured-token");
@@ -141,4 +180,26 @@ describe("password manager API client", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/login", expect.objectContaining({ method: "POST" }));
     expect(JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string)).toEqual({ email: "owner@example.com", password: "password-for-test" });
   });
+});
+
+it("loads beyond 100 logins and preserves a failed integrity check on a later page",async()=>{
+ const batch=Array.from({length:100},(_,id)=>({id}));
+ Object.defineProperty(globalThis,"fetch",{configurable:true,value:fetchMock,writable:true});
+ fetchMock.mockReset().mockResolvedValueOnce(response({items:batch})).mockResolvedValueOnce(response({items:[{id:100}]})).mockResolvedValueOnce(response({events:[...batch,...batch],integrity:"verified"})).mockResolvedValueOnce(response({events:[{id:200}],integrity:"tampered"}));
+ expect((await listVaultItems()).items).toHaveLength(101);
+ expect(fetchMock.mock.calls[1]?.[0]).toContain("page=2");
+ const audit=await getAudit();
+ expect(audit.events).toHaveLength(201);
+ expect(audit.integrity).toBe("tampered");
+});
+
+it("keeps the private-service owner session in memory and binds proofs to a single operation",async()=>{
+ Object.defineProperty(globalThis,"fetch",{configurable:true,value:fetchMock,writable:true});
+ fetchMock.mockReset().mockResolvedValueOnce(response({status:"unlocked",owner_token:"only-in-memory"})).mockResolvedValueOnce(response({assurance_token:"one"}));
+ expect(await unlockVault("personal","unlock-once")).toEqual({status:"unlocked"});
+ await issueAssurance("approve-access-request:id:once","digest","different-proof");
+ const req=fetchMock.mock.calls[1]?.[1] as RequestInit;
+ expect((req.headers as Headers).get("Authorization")).toBe("Bearer only-in-memory");
+ expect(JSON.parse(String(req.body))).toEqual({operation:"approve-access-request:id:once",request_digest:"digest",passphrase:"different-proof"});
+ setOwnerToken("");
 });

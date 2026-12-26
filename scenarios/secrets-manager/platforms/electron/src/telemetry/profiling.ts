@@ -50,10 +50,11 @@ export function createLaunchProfiler(mode: ProfileMode, directory: string, deps:
             started = true;
             if (enabled(mode, "chromium")) await deps.startChromium();
             if (enabled(mode, "cpu")) {
-                cpuSession = new Session();
-                cpuSession.connect();
-                await new Promise<void>((resolve, reject) => cpuSession!.post("Profiler.enable", (error) => error ? reject(error) : resolve()));
-                await new Promise<void>((resolve, reject) => cpuSession!.post("Profiler.start", (error) => error ? reject(error) : resolve()));
+                const session = new Session();
+                cpuSession = session;
+                session.connect();
+                await new Promise<void>((resolve, reject) => session.post("Profiler.enable", (error) => error ? reject(error) : resolve()));
+                await new Promise<void>((resolve, reject) => session.post("Profiler.start", (error) => error ? reject(error) : resolve()));
                 cpuStarted = true;
             }
         },
@@ -68,8 +69,9 @@ export function createLaunchProfiler(mode: ProfileMode, directory: string, deps:
             if (enabled(mode, "cpu")) {
                 const filePath = path.join(directory, "main-cpu-profile.json");
                 try {
-                    if (!cpuSession || !cpuStarted) throw new Error("CPU profiler did not start");
-                    const profile = await new Promise<unknown>((resolve, reject) => cpuSession!.post("Profiler.stop", (error, result) => error ? reject(error) : resolve(result)));
+                    const session = cpuSession;
+                    if (!session || !cpuStarted) throw new Error("CPU profiler did not start");
+                    const profile = await new Promise<unknown>((resolve, reject) => session.post("Profiler.stop", (error, result) => error ? reject(error) : resolve(result)));
                     await fs.writeFile(filePath, `${JSON.stringify(profile)}\n`, { mode: 0o600 });
                     artifacts.push(await fileArtifact("main_cpu_profile", filePath));
                 } catch (error) { artifacts.push({ kind: "main_cpu_profile", available: false, reason: String(error) }); }
@@ -85,3 +87,33 @@ export function createLaunchProfiler(mode: ProfileMode, directory: string, deps:
     };
 }
 
+
+// A failed profiler startup must not abort the application or discard a
+// trace captured by another backend that already started.
+export function reportLaunchProfiler(
+    profiler: LaunchProfiler,
+    mode: ProfileMode,
+    record: (event: string, details: Record<string, unknown>, level?: "warn") => Promise<void>,
+): LaunchProfiler {
+    return {
+        async start() {
+            try {
+                await profiler.start();
+            } catch (error) {
+                await record("profiling_unavailable", { mode, reason: String(error) }, "warn");
+            }
+        },
+        async stop() {
+            const artifacts = await profiler.stop();
+            if (artifacts.length > 0) {
+                await record("profiling_completed", {
+                    mode,
+                    artifacts: artifacts.map(({ kind, path, checksum, sizeBytes, available, reason }) => ({
+                        kind, path, checksum, size_bytes: sizeBytes, available, reason,
+                    })),
+                });
+            }
+            return artifacts;
+        },
+    };
+}

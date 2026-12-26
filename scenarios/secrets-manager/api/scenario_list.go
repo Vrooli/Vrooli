@@ -112,12 +112,6 @@ func (h *ScenarioHandlers) ScenarioList(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// fetchScenarioList retrieves scenarios using the package-level ScenarioCLI.
-// This function is retained for backward compatibility.
-func fetchScenarioList(ctx context.Context) ([]scenarioSummary, error) {
-	return defaultScenarioCLI.ListScenarios(ctx)
-}
-
 // fetchScenarioListImpl is the underlying implementation using the typed CLI
 // client, mapping the vrooli.cli.v1 scenario-list contract onto scenarioSummary.
 func fetchScenarioListImpl(ctx context.Context) ([]scenarioSummary, error) {

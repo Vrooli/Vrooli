@@ -46,9 +46,10 @@ func vaultRequestWithHeaders(t *testing.T, router http.Handler, method, path str
 	return res
 }
 
+// [REQ:SEC-CUSTODY-001]
 func TestPasswordManagerEncryptsPayloadAndRequiresBoundAssurance(t *testing.T) {
 	router := newAPIServer(nil, NewLogger("test")).routes()
-	if response := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", nil); response.Code != http.StatusOK {
+	if response := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", map[string]string{"passphrase": fixturePassphrase}); response.Code != http.StatusOK {
 		t.Fatalf("unlock status = %d: %s", response.Code, response.Body.String())
 	}
 	create := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/items", createItemInput{
@@ -75,7 +76,8 @@ func TestPasswordManagerEncryptsPayloadAndRequiresBoundAssurance(t *testing.T) {
 	}
 
 	assurance := vaultRequest(t, router, http.MethodPost, "/api/v1/assurance", map[string]string{
-		"operation": "reveal:" + item.ID,
+		"passphrase": fixturePassphrase,
+		"operation":  "reveal:" + item.ID,
 	})
 	if assurance.Code != http.StatusCreated {
 		t.Fatalf("assurance status = %d: %s", assurance.Code, assurance.Body.String())
@@ -114,7 +116,7 @@ func TestPasswordManagerEncryptsPayloadAndRequiresBoundAssurance(t *testing.T) {
 
 func TestPasswordManagerLocksAndRejectsStaleWrites(t *testing.T) {
 	router := newAPIServer(nil, NewLogger("test")).routes()
-	if response := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", nil); response.Code != http.StatusOK {
+	if response := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", map[string]string{"passphrase": fixturePassphrase}); response.Code != http.StatusOK {
 		t.Fatalf("unlock status = %d: %s", response.Code, response.Body.String())
 	}
 	create := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/items", map[string]any{
@@ -158,7 +160,7 @@ func TestPasswordManagerLocksAndRejectsStaleWrites(t *testing.T) {
 
 func TestPasswordManagerBindsAssuranceToRequestDigest(t *testing.T) {
 	router := newAPIServer(nil, NewLogger("test")).routes()
-	if response := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", nil); response.Code != http.StatusOK {
+	if response := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", map[string]string{"passphrase": fixturePassphrase}); response.Code != http.StatusOK {
 		t.Fatalf("unlock status = %d: %s", response.Code, response.Body.String())
 	}
 	create := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/items", map[string]any{
@@ -170,7 +172,8 @@ func TestPasswordManagerBindsAssuranceToRequestDigest(t *testing.T) {
 	}
 	digest := "reveal:" + item.ID + ":password"
 	assurance := vaultRequest(t, router, http.MethodPost, "/api/v1/assurance", map[string]string{
-		"operation": "reveal:" + item.ID, "request_digest": digest,
+		"passphrase": fixturePassphrase,
+		"operation":  "reveal:" + item.ID, "request_digest": digest,
 	})
 	var token struct {
 		Value string `json:"assurance_token"`
@@ -329,11 +332,38 @@ func TestPasswordManagerGrantSnapshotAndApprovalDigest(t *testing.T) {
 		t.Fatalf("unexpected pending request: %+v", access)
 	}
 
-	badDecision := vaultRequest(t, router, http.MethodPost, "/api/v1/access-requests/"+access.ID+"/approve", map[string]string{"request_digest": "wrong"})
+	// A yes now needs proof bound to this exact request. Issue one per attempt
+	// because a proof is consumed when it is used.
+	issueApprovalProof := func() string {
+		t.Helper()
+		proof := vaultRequest(t, router, http.MethodPost, "/api/v1/assurance", map[string]string{
+			"passphrase": fixturePassphrase,
+			"operation":  "approve-access-request:" + access.ID, "request_digest": access.RequestDigest,
+		})
+		if proof.Code != http.StatusCreated {
+			t.Fatalf("assurance status = %d: %s", proof.Code, proof.Body.String())
+		}
+		var token struct {
+			AssuranceToken string `json:"assurance_token"`
+		}
+		if err := json.Unmarshal(proof.Body.Bytes(), &token); err != nil {
+			t.Fatal(err)
+		}
+		if token.AssuranceToken == "" {
+			t.Fatal("assurance response carried no token")
+		}
+		return token.AssuranceToken
+	}
+
+	badDecision := vaultRequest(t, router, http.MethodPost, "/api/v1/access-requests/"+access.ID+"/approve", map[string]string{
+		"request_digest": "wrong", "assurance_token": issueApprovalProof(),
+	})
 	if badDecision.Code != http.StatusConflict {
 		t.Fatalf("stale approval status = %d, want %d: %s", badDecision.Code, http.StatusConflict, badDecision.Body.String())
 	}
-	goodDecision := vaultRequest(t, router, http.MethodPost, "/api/v1/access-requests/"+access.ID+"/approve", map[string]string{"request_digest": access.RequestDigest})
+	goodDecision := vaultRequest(t, router, http.MethodPost, "/api/v1/access-requests/"+access.ID+"/approve", map[string]string{
+		"request_digest": access.RequestDigest, "assurance_token": issueApprovalProof(),
+	})
 	if goodDecision.Code != http.StatusOK {
 		t.Fatalf("approval status = %d: %s", goodDecision.Code, goodDecision.Body.String())
 	}
@@ -496,6 +526,7 @@ func TestMachinePrincipalEnrollmentIsBoundAndRevocable(t *testing.T) {
 	}
 }
 
+// [REQ:SEC-CUSTODY-001]
 func TestPasswordManagerPersistsEncryptedItemsInSQLite(t *testing.T) {
 	t.Setenv("SECRETS_MANAGER_VAULT_KEY", base64.RawStdEncoding.EncodeToString([]byte("01234567890123456789012345678901")))
 	db, err := database.Open(context.Background(), database.Config{Driver: database.DriverSQLite, DSN: "file:" + filepath.Join(t.TempDir(), "vault.sqlite"), MaxOpenConns: 1, MaxIdleConns: 1})
@@ -550,6 +581,7 @@ func TestPasswordManagerPersistsEncryptedItemsInSQLite(t *testing.T) {
 	}
 }
 
+// [REQ:SEC-BROKER-001]
 func TestBrokerRejectsUnapprovedOriginsAndRedactsCredentialEchoes(t *testing.T) {
 	if _, err := validateBrokerOrigin("http://127.0.0.1:8080", false); err == nil {
 		t.Fatal("expected private origin to require explicit policy")
@@ -565,7 +597,7 @@ func TestBrokerRejectsUnapprovedOriginsAndRedactsCredentialEchoes(t *testing.T) 
 	defer server.Close()
 
 	router := newAPIServer(nil, NewLogger("test")).routes()
-	if response := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", nil); response.Code != http.StatusOK {
+	if response := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", map[string]string{"passphrase": fixturePassphrase}); response.Code != http.StatusOK {
 		t.Fatalf("unlock status = %d: %s", response.Code, response.Body.String())
 	}
 	create := vaultRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/items", map[string]any{
@@ -629,6 +661,7 @@ func TestBrokerRejectsUnapprovedOriginsAndRedactsCredentialEchoes(t *testing.T) 
 	}
 }
 
+// [REQ:SEC-BROKER-001]
 func TestBrokerBindsTargetAndSupportsOneUseSessions(t *testing.T) {
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -670,6 +703,7 @@ func TestBrokerBindsTargetAndSupportsOneUseSessions(t *testing.T) {
 	}
 }
 
+// [REQ:SEC-BROKER-001]
 func TestBrokerRejectsCrossOriginRedirectAndReplayOutsidePrincipal(t *testing.T) {
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -714,6 +748,7 @@ func TestBrokerRejectsCrossOriginRedirectAndReplayOutsidePrincipal(t *testing.T)
 	}
 }
 
+// [REQ:SEC-RECOVERY-001]
 func TestPasswordManagerExportHandlesAndNativeImport(t *testing.T) {
 	manager := newPasswordManager(nil)
 	ctx := context.Background()
@@ -866,7 +901,7 @@ func TestPasswordManagerProductionWorkspaceIsolationAndRoleCapabilities(t *testi
 	seedWorkspacePrincipal(t, db, "workspace-a", "removed-a", "member", "removed-a-token", "revoked")
 	router := newAPIServer(db, NewLogger("test")).routes()
 
-	if response := productionWorkspaceRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", "workspace-a", "owner-a-token", nil); response.Code != http.StatusOK {
+	if response := productionWorkspaceRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", "workspace-a", "owner-a-token", map[string]string{"passphrase": fixturePassphrase}); response.Code != http.StatusOK {
 		t.Fatalf("owner unlock status = %d: %s", response.Code, response.Body.String())
 	}
 	created := productionWorkspaceRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/items", "workspace-a", "owner-a-token", map[string]any{
@@ -899,7 +934,7 @@ func TestPasswordManagerProductionWorkspaceIsolationAndRoleCapabilities(t *testi
 	if update.Code != http.StatusForbidden {
 		t.Fatalf("cross-workspace edit status = %d, want %d: %s", update.Code, http.StatusForbidden, update.Body.String())
 	}
-	assurance := productionWorkspaceRequest(t, router, http.MethodPost, "/api/v1/assurance", "workspace-b", "owner-b-token", map[string]string{"operation": "reveal:" + item.ID})
+	assurance := productionWorkspaceRequest(t, router, http.MethodPost, "/api/v1/assurance", "workspace-b", "owner-b-token", map[string]string{"passphrase": fixturePassphrase, "operation": "reveal:" + item.ID})
 	if assurance.Code != http.StatusCreated {
 		t.Fatalf("cross-workspace assurance setup status = %d: %s", assurance.Code, assurance.Body.String())
 	}
@@ -966,6 +1001,7 @@ func TestPasswordManagerMemberRemovalRevokesProtectedRequests(t *testing.T) {
 	}
 }
 
+// [REQ:SEC-AUDIT-001]
 func TestAuditEventsAreIdempotentAndIntegrityChecked(t *testing.T) {
 	manager := newPasswordManager(nil)
 	event := auditEvent{WorkspaceID: "workspace-a", ActorID: "actor-a", Action: "credential_use.browser.fill", EventKey: "run-1:fill", Outcome: "success", Detail: "metadata only", CreatedAt: time.Unix(100, 0).UTC()}
@@ -990,6 +1026,7 @@ func TestAuditEventsAreIdempotentAndIntegrityChecked(t *testing.T) {
 	}
 }
 
+// [REQ:SEC-AUDIT-001]
 func TestAuditExportDeclaresMetadataOnlyAndIntegrity(t *testing.T) {
 	db := openWorkspaceSecurityDB(t)
 	t.Setenv("SECRETS_MANAGER_WORKSPACE_ID", "workspace-a")
@@ -1012,5 +1049,31 @@ func TestAuditExportDeclaresMetadataOnlyAndIntegrity(t *testing.T) {
 	}
 	if strings.Contains(response.Body.String(), "private_key") || strings.Contains(response.Body.String(), "password") {
 		t.Fatalf("audit export contains credential field name: %s", response.Body.String())
+	}
+}
+
+// [REQ:SEC-GRANT-001]
+func TestPasswordManagerConsumesOneUseGrantOnce(t *testing.T) {
+	manager := newPasswordManager(nil)
+	ctx := context.Background()
+	grant, err := manager.createGrant(ctx, "workspace-a", "owner-a", createGrantInput{
+		VaultID: "vault-a", ItemID: "item-a", PrincipalType: "agent", PrincipalID: "agent-a",
+		Members: []string{"agent-a"}, Operations: []string{"use"}, Target: "http://127.0.0.1:8080",
+		ExpiresAt: time.Now().Add(time.Hour), OneUse: true,
+	})
+	if err != nil || !grant.OneUse || grant.UseCount != 0 {
+		t.Fatalf("one-use grant = %+v, err=%v", grant, err)
+	}
+	input := brokerSessionInput{GrantID: grant.ID, ItemID: "item-a", TargetOrigin: "http://127.0.0.1:8080", AllowInternal: true}
+	session, _, err := manager.createBrokerSession(ctx, "workspace-a", "agent-a", input)
+	if err != nil || !session.OneUse {
+		t.Fatalf("first use = %+v, err=%v", session, err)
+	}
+	if _, _, err := manager.createBrokerSession(ctx, "workspace-a", "agent-a", input); !errors.Is(err, errAccessDenied) {
+		t.Fatalf("second use error = %v, want access denied", err)
+	}
+	updated, err := manager.getGrant(ctx, "workspace-a", grant.ID)
+	if err != nil || updated.UseCount != 1 {
+		t.Fatalf("consumed grant = %+v, err=%v", updated, err)
 	}
 }

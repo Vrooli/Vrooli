@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "channel": "dev",
+  "protocol_versions": [
+    "1"
+  ],
+  "capabilities": [],
+  "owner": {
+    "description": "Fill approved logins, save credentials and manage your vault.",
+    "icon": "owner-icon.svg",
+    "interface": {
+      "path": "/",
+      "label": "Open your vault"
+    }
+  }
+}

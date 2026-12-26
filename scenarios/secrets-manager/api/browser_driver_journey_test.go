@@ -23,6 +23,7 @@ func TestBrowserCredentialJourneyThroughProtectedDriver(t *testing.T) { // [REQ:
 		t.Skip("requires the isolated Device Control owner and Chromium fixture")
 	}
 	t.Setenv("SECRETS_MANAGER_OWNER_TOKEN", "fixture-owner-token")
+	t.Run("account maintenance", testAccountMaintenanceChromium)
 	runID := "124adc3c-dbd8-4dd3-8f6f-32185b6436db"
 	const otherRun = "99bc4095-798a-463c-95a2-43607fb93609"
 	const proof = "fixture-proof"
@@ -125,7 +126,7 @@ document.querySelector('#password').addEventListener('input', event => {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	manager, item, fixtureGrant := credentialUseFixture(t)
+	manager, item, fixtureGrant := credentialUseFixtureAt(t, page.URL)
 	agent := "agent-run:" + runID
 	grant, err := manager.createGrant(ctx, "workspace-a", "owner-a", createGrantInput{
 		VaultID: fixtureGrant.VaultID, ItemID: item.ID, PrincipalType: "agent", PrincipalID: agent,
@@ -139,6 +140,8 @@ document.querySelector('#password').addEventListener('input', event => {
 	manager.SetTrustedBrowserExecutor(driver)
 	router := mux.NewRouter()
 	(&passwordManagerHandlers{manager: manager}).credentialUseRegisterRoutes(router.PathPrefix("/api/v1").Subrouter())
+	t.Setenv("SECRETS_MANAGER_NATIVE_HOST_TOKEN", "native-host-test-token")
+	(&passwordManagerHandlers{manager: manager}).nativeHostRegisterRoutes(router.PathPrefix("/api/v1").Subrouter())
 	boundary := ownerAuthBoundary(router, nil, &agentIdentityVerifier{baseURL: verifier.URL, client: verifier.Client()})
 	api := httptest.NewServer(boundary)
 	defer api.Close()
@@ -240,6 +243,28 @@ document.querySelector('#password').addEventListener('input', event => {
 		t.Fatal("target page did not observe its password field being cleared")
 	}
 	perform(actions, browserActionInput{Action: "submit"}, proof, http.StatusForbidden)
+	perform(actions, browserActionInput{Action: "fill"}, proof, http.StatusOK)
+	waitForFill()
+	control := func(action, passphrase string, status int) {
+		t.Helper()
+		response := nativeHostRequest(t, router, http.MethodPost, "/api/v1/native-host/drive", map[string]string{"grant_id": grant.ID, "action": action, "passphrase": passphrase})
+		if response.Code != status {
+			t.Fatalf("%s returned %d, want %d", action, response.Code, status)
+		}
+	}
+	control("pause", "", http.StatusOK)
+	select {
+	case <-cleared:
+	case <-ctx.Done():
+		t.Fatal("pause did not clear protected form")
+	}
+	perform(actions, browserActionInput{Action: "fill"}, proof, http.StatusForbidden)
+	perform(actions, browserActionInput{Action: "submit"}, proof, http.StatusForbidden)
+	perform("browser/sessions", startInput, proof, http.StatusForbidden)
+	if !authorizationPolicy.Current().Open() {
+		control("resume", "wrong", http.StatusPreconditionRequired)
+	}
+	control("resume", fixturePassphrase, http.StatusOK)
 	perform(actions, browserActionInput{Action: "fill"}, proof, http.StatusOK)
 	waitForFill()
 	submission := perform(actions, browserActionInput{Action: "submit"}, proof, http.StatusOK)

@@ -16,7 +16,8 @@ import (
 	"github.com/vrooli/api-core/database"
 )
 
-func TestPostgresVaultSchemaRollsBackFailedAuditIndex(t *testing.T) {
+func isolatedPostgresDSN(t *testing.T) string {
+	t.Helper()
 	dsn := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL not set")
@@ -24,15 +25,15 @@ func TestPostgresVaultSchemaRollsBackFailedAuditIndex(t *testing.T) {
 	ctx := t.Context()
 	admin, err := sql.Open("postgres", dsn)
 	testutil.RequireNoError(t, err, "open disposable PostgreSQL database")
-	defer admin.Close()
+	t.Cleanup(func() { _ = admin.Close() })
 
 	schema := "vault_rollback_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	_, err = admin.ExecContext(ctx, "CREATE SCHEMA "+schema)
 	testutil.RequireNoError(t, err, "create isolated rollback schema")
-	defer func() {
-		_, err := admin.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
+	t.Cleanup(func() {
+		_, err := admin.ExecContext(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
 		testutil.RequireNoError(t, err, "remove isolated rollback schema")
-	}()
+	})
 	if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
 		parsed, err := url.Parse(dsn)
 		testutil.RequireNoError(t, err, "parse PostgreSQL fixture URL")
@@ -43,6 +44,11 @@ func TestPostgresVaultSchemaRollsBackFailedAuditIndex(t *testing.T) {
 	} else {
 		dsn += " search_path=" + schema
 	}
+	return dsn
+}
+
+func TestPostgresVaultSchemaRollsBackFailedAuditIndex(t *testing.T) {
+	dsn := isolatedPostgresDSN(t)
 	pool, err := sql.Open("postgres", dsn)
 	testutil.RequireNoError(t, err, "open isolated rollback connection")
 	defer pool.Close()

@@ -62,18 +62,19 @@ func TestAuthProxyLoginForwardsSameOriginRequest(t *testing.T) {
 	}
 }
 
-func TestOwnerAuthBoundaryScopesDeploymentToken(t *testing.T) {
+func TestOwnerAuthBoundaryRejectsRetiredDeploymentToken(t *testing.T) {
+	t.Setenv("SECRETS_MANAGER_OWNER_TOKEN", "fixture-owner")
 	t.Setenv("SECRETS_MANAGER_DEPLOYMENT_TOKEN", "deployment-token")
 
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	handler := ownerAuthBoundary(next, nil, nil)
 
-	t.Run("deployment manifest accepts the scoped token", func(t *testing.T) {
+	t.Run("retired deployment route rejects the old token", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/deployment/secrets/demo", nil)
 		req.Header.Set("Authorization", "Bearer deployment-token")
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, req)
-		if response.Code != http.StatusNoContent {
+		if response.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d", response.Code)
 		}
 	})

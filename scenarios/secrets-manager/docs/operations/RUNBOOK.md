@@ -1,17 +1,26 @@
-# Runbook — Secrets Manager
+# Operating the vault
 
+## Start and check readiness
 
-This document gives the supported operational entrypoints.
+From the scenario directory, use `make setup` for the ordinary installation. Use `vrooli scenario start secrets-manager` followed by `vrooli scenario wait secrets-manager`. The wait exit code reports readiness. For a snapshot use `make status`, for logs use `make logs` and to stop use `make stop`. The [private account](VAULT-ACCOUNT.md) has its own setup and restart procedure.
 
-## Start / Stop / Status
+## Understand the lock screen
 
-Run `make setup`, `make start`, `make status`, `make logs`, and `make stop` from the scenario directory. These commands delegate to the Vrooli lifecycle.
+| Observation | What to do |
+| --- | --- |
+| First visit to a personal vault | Choose a password or skip it. The app starts the walkthrough. You can add a password in Settings after skipping. |
+| Returning to a password-protected personal vault | Trusted browsers enter automatically unless explicitly locked. Protected edits require confirmation within the last five minutes. Reveals still require action-specific proof. |
+| One-time setup code | Only a workspace with enrollment configured and no existing owner needs this. Use the installer-provided code once and save the resulting owner code securely. |
+| Account sign-in | Use the Scenario Authenticator identity linked to the workspace. |
+| Passphrase | Enter the installation passphrase. The private service can also offer a registered passkey. |
+| Open for testing | Restrict the instance to invented data and isolated clients. Restore Strict before reconnecting to a shared environment. |
+| Retry warning | Check the API and storage before retrying. Never replace a missing encryption key for a populated vault. |
 
-## Common Incidents
+## Common incidents
 
-- Missing native key-service or encrypted-authority support: follow the credential-authority doctor remediation and use a recovery bundle when moving hosts.
-- Database unavailable: check Postgres lifecycle health and confirm whether desktop mode is expected.
-- Bundle artifact rejection: obtain a correctly signed release checksum manifest; do not bypass provenance verification.
+- If the host key service is missing, follow the credential authority doctor and use a recovery bundle when moving hosts.
+- If the database is unavailable, check PostgreSQL lifecycle health and confirm whether desktop mode is expected.
+- If a release bundle is rejected, obtain a signed checksum manifest for that release and verify its provenance.
 
 ## Backup / Restore
 

@@ -62,17 +62,9 @@ func open(core *cliapp.ScenarioApp) func(cliapp.OperationContext) (browserResult
 		if (ctx.Flag("grant-id") != "" || ctx.Flag("item-id") != "" || ctx.Flag("account") != "") && (ctx.Flag("grant-id") == "" || ctx.Flag("item-id") == "" || ctx.Flag("account") == "") {
 			return browserResult{}, fmt.Errorf("specify --grant-id, --item-id and --account together or omit all three for an exact run grant")
 		}
-		selectors := map[string]string{}
-		if err := json.Unmarshal([]byte(ctx.Flag("selectors")), &selectors); err != nil || len(selectors) == 0 {
-			return browserResult{}, fmt.Errorf("--selectors must be a non-empty JSON object mapping username, password, or totp to CSS selectors")
-		}
-		for name, selector := range selectors {
-			if name != "username" && name != "password" && name != "totp" {
-				return browserResult{}, fmt.Errorf("unsupported protected field %q in --selectors", name)
-			}
-			if strings.TrimSpace(selector) == "" {
-				return browserResult{}, fmt.Errorf("selector for %q must not be empty", name)
-			}
+		selectors, err := parseSelectors(ctx.Flag("selectors"))
+		if err != nil {
+			return browserResult{}, err
 		}
 		allowed := []string{"login"}
 		if strings.TrimSpace(ctx.Flag("submit-selector")) != "" {
@@ -165,4 +157,20 @@ func positiveInt(raw string, fallback int) int {
 		return fallback
 	}
 	return value
+}
+
+func parseSelectors(raw string) (map[string]string, error) {
+	selectors := map[string]string{}
+	if err := json.Unmarshal([]byte(raw), &selectors); err != nil || len(selectors) == 0 {
+		return nil, fmt.Errorf("--selectors must be a non-empty JSON object mapping username, password, or totp to CSS selectors")
+	}
+	for name, selector := range selectors {
+		if name != "username" && name != "password" && name != "totp" {
+			return nil, fmt.Errorf("unsupported protected field %q in --selectors", name)
+		}
+		if strings.TrimSpace(selector) == "" {
+			return nil, fmt.Errorf("selector for %q must not be empty", name)
+		}
+	}
+	return selectors, nil
 }

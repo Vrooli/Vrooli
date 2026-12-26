@@ -35,8 +35,9 @@ func TestAuthenticatorVerifierRequiresIssuerAudienceAndRS256(t *testing.T) {
 		Audience: "scenario-authenticator:default", JWKSURL: server.URL, Client: server.Client(),
 	})}
 
+	issued := time.Now().Add(-time.Minute).Unix()
 	mint := func(issuer, audience string, method jwt.SigningMethod) string {
-		claims := jwt.MapClaims{"iss": issuer, "aud": audience, "sub": "account-1", "exp": time.Now().Add(time.Minute).Unix()}
+		claims := jwt.MapClaims{"iat": issued, "iss": issuer, "aud": audience, "sub": "account-1", "exp": time.Now().Add(time.Minute).Unix()}
 		token := jwt.NewWithClaims(method, claims)
 		token.Header["kid"] = kid
 		if method == jwt.SigningMethodRS256 {
@@ -48,7 +49,7 @@ func TestAuthenticatorVerifierRequiresIssuerAudienceAndRS256(t *testing.T) {
 	}
 
 	identity, err := verifier.Verify(t.Context(), mint("scenario-authenticator", "scenario-authenticator:default", jwt.SigningMethodRS256))
-	if err != nil || identity.Subject != "account-1" {
+	if err != nil || identity.Subject != "account-1" || identity.IssuedAt.Unix() != issued {
 		t.Fatalf("valid token = %+v, err=%v", identity, err)
 	}
 	if _, err := verifier.Verify(t.Context(), mint("scenario-authenticator", "other-audience", jwt.SigningMethodRS256)); err == nil {

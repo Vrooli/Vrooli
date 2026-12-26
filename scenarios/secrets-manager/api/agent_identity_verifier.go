@@ -21,6 +21,12 @@ type agentIdentity struct {
 	PrincipalID string
 	RunID       string
 	WorkspaceID string
+	// Tool and Project are the signed facts that name the planet the run
+	// belongs to: the harness (tool) and its conversation (project). Both may
+	// be empty for a token minted before the claim existed, in which case the
+	// run keeps its own principal and no planet is inferred.
+	Tool    string
+	Project string
 }
 
 type agentIdentityVerifier struct {
@@ -31,9 +37,11 @@ type agentIdentityVerifier struct {
 type agentIdentityVerifyResponse struct {
 	Valid  bool `json:"valid"`
 	Claims *struct {
-		RunID       string            `json:"run_id"`
-		WorkspaceID string            `json:"workspace_id"`
-		Meta        map[string]string `json:"meta"`
+		RunID          string            `json:"run_id"`
+		WorkspaceID    string            `json:"workspace_id"`
+		ConversationID string            `json:"conversation_id"`
+		ProfileKey     string            `json:"profile_key"`
+		Meta           map[string]string `json:"meta"`
 	} `json:"claims"`
 }
 
@@ -56,13 +64,9 @@ func (v *agentIdentityVerifier) verify(ctx context.Context, token, expectedWorks
 	if v == nil || strings.TrimSpace(token) == "" {
 		return agentIdentity{}, errAgentIdentityInvalid
 	}
-	baseURL := v.baseURL
-	if baseURL == "" {
-		port := strings.TrimSpace(cliutil.DetectPortFromVrooli("agent-manager", "API_PORT")())
-		if port == "" {
-			return agentIdentity{}, fmt.Errorf("%w: agent-manager API port is unavailable", errAgentIdentityInvalid)
-		}
-		baseURL = "http://127.0.0.1:" + port
+	baseURL, err := v.endpoint()
+	if err != nil {
+		return agentIdentity{}, err
 	}
 	body, err := json.Marshal(map[string]string{"token": token})
 	if err != nil {
@@ -82,22 +86,67 @@ func (v *agentIdentityVerifier) verify(ctx context.Context, token, expectedWorks
 		return agentIdentity{}, errAgentIdentityInvalid
 	}
 	var result agentIdentityVerifyResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || !result.Valid || result.Claims == nil {
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return agentIdentity{}, errAgentIdentityInvalid
+	}
+	return result.identity(expectedWorkspace)
+}
+
+func (result agentIdentityVerifyResponse) identity(expectedWorkspace string) (agentIdentity, error) {
+	if !result.Valid || result.Claims == nil {
 		return agentIdentity{}, errAgentIdentityInvalid
 	}
 	runID, err := uuid.Parse(strings.TrimSpace(result.Claims.RunID))
 	if err != nil || runID == uuid.Nil {
 		return agentIdentity{}, errAgentIdentityInvalid
 	}
+	workspace, err := result.workspace(expectedWorkspace)
+	if err != nil {
+		return agentIdentity{}, err
+	}
+	// The tool (harness) and the project (the conversation the run belongs to)
+	// are the signed facts that name the planet, so two runs of the same tool
+	// on the same project meet on the same planet. Either may be absent on an
+	// older token; the run then keeps its own principal.
+	tool := strings.TrimSpace(result.Claims.ProfileKey)
+	if tool == "" {
+		tool = strings.TrimSpace(result.Claims.Meta["harness_kind"])
+	}
+	project := strings.TrimSpace(result.Claims.ConversationID)
+	if project == "" {
+		project = strings.TrimSpace(result.Claims.Meta["conversation_id"])
+	}
+	return agentIdentity{PrincipalID: "agent-run:" + runID.String(), RunID: runID.String(), WorkspaceID: workspace, Tool: tool, Project: project}, nil
+}
+
+func (result agentIdentityVerifyResponse) workspace(expectedWorkspace string) (string, error) {
 	workspace := strings.TrimSpace(result.Claims.WorkspaceID)
 	if workspace == "" {
 		workspace = strings.TrimSpace(result.Claims.Meta["workspace_id"])
 	}
+	if workspace == "" && (expectedWorkspace == "" || expectedWorkspace == "local") {
+		// Locally attached agents carry no workspace claim. The HTTP boundary
+		// defaults an omitted workspace header to the local workspace, so match
+		// that exact default without widening attributed workspaces.
+		workspace = "local"
+	}
 	if expectedWorkspace != "" && workspace == "" {
-		return agentIdentity{}, errAgentIdentityInvalid
+		return "", errAgentIdentityInvalid
 	}
 	if expectedWorkspace != "" && workspace != expectedWorkspace {
-		return agentIdentity{}, errAgentIdentityInvalid
+		return "", errAgentIdentityInvalid
 	}
-	return agentIdentity{PrincipalID: "agent-run:" + runID.String(), RunID: runID.String(), WorkspaceID: workspace}, nil
+	return workspace, nil
+}
+
+func (v *agentIdentityVerifier) endpoint() (string, error) {
+	baseURL := v.baseURL
+	if baseURL == "" {
+		port := strings.TrimSpace(cliutil.DetectPortFromVrooli("agent-manager", "API_PORT")())
+		if port == "" {
+			return "", fmt.Errorf("%w: agent-manager API port is unavailable", errAgentIdentityInvalid)
+		}
+		baseURL = "http://127.0.0.1:" + port
+	}
+	return baseURL, nil
 }

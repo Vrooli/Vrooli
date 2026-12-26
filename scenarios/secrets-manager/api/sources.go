@@ -240,7 +240,7 @@ func (h *passwordManagerHandlers) createSource(w http.ResponseWriter, r *http.Re
 }
 
 func (h *passwordManagerHandlers) listSources(w http.ResponseWriter, r *http.Request) {
-	if err := h.authorize(r); err != nil {
+	if err := h.authorizeWorkspaceDetails(r); err != nil {
 		writeVaultError(w, err)
 		return
 	}
@@ -262,7 +262,7 @@ func (h *passwordManagerHandlers) listSources(w http.ResponseWriter, r *http.Req
 }
 
 func (h *passwordManagerHandlers) sourceHealth(w http.ResponseWriter, r *http.Request) {
-	if err := h.authorize(r); err != nil {
+	if err := h.authorizeWorkspaceDetails(r); err != nil {
 		writeVaultError(w, err)
 		return
 	}

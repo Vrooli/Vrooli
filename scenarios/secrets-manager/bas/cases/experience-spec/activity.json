@@ -1,79 +1,67 @@
 {
   "metadata": {
-    "description": "Generated observer smoke for active experience page activity.",
+    "name": "experience-activity",
+    "description": "Open Timeline at /activity. Verify the requested route and its primary control or the locked screen.",
+    "requirement": "SEC-REPLAY-001",
+    "version": "1",
     "execution_mode": "observer",
     "labels": {
       "reset": "none",
       "spec_entry_id": "activity",
-      "surface": "experience-activity"
-    },
-    "name": "experience-activity-spec-smoke",
-    "requirement": "OT-P1-001",
-    "version": "1"
+      "surface": "experience-activity",
+      "requirements_json": "[\"SEC-REPLAY-001\"]"
+    }
   },
   "nodes": [
     {
+      "id": "open-activity",
       "action": {
-        "metadata": {
-          "label": "Open Activity"
-        },
+        "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
-          "scenario": "secrets-manager",
+          "scenario": "@scenario/self",
           "scenario_path": "/activity",
-          "timeout_ms": 30000,
-          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE"
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
         },
-        "type": "ACTION_TYPE_NAVIGATE"
-      },
-      "id": "navigate-activity"
-    },
-    {
-      "action": {
         "metadata": {
-          "label": "Primary binding visible"
+          "label": "Open Timeline"
+        }
+      }
+    },
+    {
+      "id": "assert-route",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/route.activity",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Timeline did not show the requested destination."
         },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "@selector/navigation.activity",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
+        "metadata": {
+          "label": "Verify the requested destination"
         }
-      },
-      "id": "wait-activity-primary-binding"
+      }
     },
     {
+      "id": "assert-ready",
       "action": {
-        "metadata": { "label": "Activity timeline exposes its authored lifecycle" },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "[data-experience-surface=\"activity-timeline\"][data-experience-state=\"loading\"], [data-experience-surface=\"activity-timeline\"][data-experience-state=\"ready\"]",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/ready.activity",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Timeline did not show its main control or lock screen."
+        },
+        "metadata": {
+          "label": "Verify its main control or lock screen"
         }
-      },
-      "id": "wait-activity-lifecycle"
-    },
-    {
-      "action": {
-        "metadata": { "label": "Activity timeline reaches ready" },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "[data-experience-surface=\"activity-timeline\"][data-experience-state=\"ready\"]",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
-        }
-      },
-      "id": "wait-activity-ready"
+      }
     }
   ],
-  "edges": [
-    {"id": "e1", "source": "navigate-activity", "target": "wait-activity-primary-binding"},
-    {"id": "e2", "source": "wait-activity-primary-binding", "target": "wait-activity-lifecycle"},
-    {"id": "e3", "source": "wait-activity-lifecycle", "target": "wait-activity-ready"}
-  ],
   "settings": {
-    "viewport_height": 800,
-    "viewport_width": 1280
+    "viewport_width": 1280,
+    "viewport_height": 844
   }
 }

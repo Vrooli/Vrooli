@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -63,5 +65,25 @@ func (v *authenticatorVerifier) Verify(ctx context.Context, raw string) (authent
 	if err != nil {
 		return authenticatorIdentity{}, errAuthenticatorTokenInvalid
 	}
-	return authenticatorIdentity{Subject: principal.Subject}, nil
+	// The shared verifier validates iat but omits it from Principal. Read it
+	// only from the exact signed token after successful verification.
+	if principal.Kind != identity.ActorHuman {
+		return authenticatorIdentity{}, errAuthenticatorTokenInvalid
+	}
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		return authenticatorIdentity{}, errAuthenticatorTokenInvalid
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	var claims struct {
+		Issued int64 `json:"iat"`
+	}
+	if err != nil || json.Unmarshal(payload, &claims) != nil {
+		return authenticatorIdentity{}, errAuthenticatorTokenInvalid
+	}
+	result := authenticatorIdentity{Subject: principal.Subject}
+	if claims.Issued > 0 {
+		result.IssuedAt = time.Unix(claims.Issued, 0).UTC()
+	}
+	return result, nil
 }

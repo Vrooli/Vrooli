@@ -1,40 +1,34 @@
-# Domains — Secrets Manager
-
-
-This document maps product vocabulary to owning source paths.
+# Domains
 
 ## Domain Inventory
 
 | Domain | Responsibility | Owns Data | Primary Archetype | Secondary Traits | Source Paths |
 |---|---|---|---|---|---|
-| Credential coverage | Validate required credentials and provision declared values through the credential authority | validation metadata | validation | service, provider | `api/credential_*.go`, `cli/domains/credentials/` |
-| Security intelligence | Scan files, manage findings, allowlists, and watchlists | scan records and findings | reporting | validation, mutation | `api/security_*.go`, `api/allowlist.go`, `api/watchlist.go` |
-| Resource intelligence | Show resource secret details and update strategies | resource and secret metadata | query | mutation | `api/resource_*.go`, `ui/src/features/resource-panel/` |
-| Deployment readiness | Build tier-specific secret manifests and campaigns | deployment manifests and campaigns | orchestration | reporting | `api/deployment_*.go`, `api/campaign_*.go` |
-| Scenario overrides | Merge tier and scenario-specific strategies | override records | crud | mutation | `api/scenario_override_*.go`, `cli/domains/overrides/` |
+| Vault | Save, find, import and restore personal items | Encrypted fields, metadata, revisions and exports | crud | validation, mutation | `api/card_item_test.go`, `api/daily_items_test.go`, `api/import_export.go`, `api/inventory_scale_test.go`, `api/item_handlers.go`, `api/item_history.go`, `api/item_identity.go`, `api/item_mutations.go`, `api/item_queries.go`, `api/item_sharing_test.go`, `api/item_store.go`, `api/password_generator.go`, `api/password_manager.go`, `api/password_manager_test.go`, `api/portability_handlers.go`, `api/totp.go`, `api/vault_items.go`, `cli/domains/vault/`, `ui/src/features/find/`, `ui/src/features/inventory/` |
+| Owner protection | Authenticate owners, lock the vault, pair devices and recover custody | Private sessions, identity settings, challenges and recovery epochs | orchestration | validation, mutation | `api/action_auth_test.go`, `api/agent_identity_verifier.go`, `api/auth_proxy.go`, `api/authenticator_verifier.go`, `api/authorization_policy.go`, `api/authorization_policy_test.go`, `api/authorization_settings.go`, `api/machine_principals.go`, `api/recovery_activation.go`, `api/recovery_activation_test.go`, `api/recovery_integration.go`, `api/test_mode_boundary.go`, `api/vault_access_unix.go`, `api/vault_access_windows.go`, `api/vault_assurance.go`, `api/vault_devices.go`, `api/vault_devices_test.go`, `api/vault_errors.go`, `api/vault_handlers.go`, `api/vault_passkey_approval.go`, `api/vault_passkey_approval_test.go`, `api/vault_passkeys.go`, `api/vault_passkeys_test.go`, `api/vault_private.go`, `api/vault_proof.go`, `api/vault_reset.go`, `api/vault_routes.go`, `api/vault_service.go`, `api/vault_service_test.go`, `api/workspace_enrollment.go`, `api/workspace_identity.go`, `api/workspace_lock.go`, `api/workspace_members.go`, `api/workspace_privacy.go`, `api/workspace_privacy_test.go`, `api/internal/vault/`, `cli/domains/authorization/`, `cli/domains/backup/`, `ui/src/features/setup/` |
+| Job access | Ask, decide, narrow and revoke scoped jobs | Requests, places, grants, agents and rules | orchestration | validation, mutation | `api/access_control.go`, `api/access_control_test.go`, `api/access_request_asking_test.go`, `api/access_request_places_test.go`, `api/agent_planets.go`, `api/agent_planets_db_test.go`, `api/agent_planets_test.go`, `api/agent_rules.go`, `api/agent_visibility_test.go`, `api/always_grant_test.go`, `api/credentials_connect.go`, `api/credentials_connect_test.go`, `api/grant_handlers.go`, `api/grant_policy_test.go`, `api/grant_repository.go`, `api/grant_scope.go`, `api/job_decision.go`, `api/job_decision_test.go`, `api/job_finish.go`, `api/job_finish_test.go`, `api/job_handlers.go`, `api/job_handoff.go`, `api/job_journey_test.go`, `api/job_kinds.go`, `api/job_kinds_test.go`, `api/job_narrow.go`, `api/job_notice.go`, `api/job_notice_test.go`, `api/job_queue.go`, `api/job_requests.go`, `api/job_steps.go`, `api/live_access.go`, `cli/domains/access/`, `cli/domains/agents/`, `ui/src/features/agents/`, `ui/src/features/asking/` |
+| Protected use | Check and dispatch a bounded operation to its destination | Session handles, browser enrollment and spend reservations | service | validation | `api/broker.go`, `api/broker_handlers.go`, `api/broker_transport.go`, `api/browser_actions.go`, `api/browser_driver.go`, `api/browser_driver_journey_test.go`, `api/credential_use.go`, `api/credential_use_handlers.go`, `api/credential_use_test.go`, `api/key_limit_handler.go`, `api/key_limits.go`, `api/key_limits_test.go`, `api/mail_codes.go`, `api/native_host.go`, `api/native_host_items.go`, `api/native_host_store.go`, `api/native_host_test.go`, `api/native_window.go`, `api/native_window_test.go`, `api/ssh_signers.go`, `api/internal/credentialuse/`, `cli/broker_test.go`, `cli/domains/broker/`, `cli/domains/browser/`, `extension/`, `ui/src/KeyLimitForm.tsx`, `ui/src/KeyLimitForm.test.tsx` |
+| Project credentials | Match host declarations with provider versions and consumers | Status projections and source bindings | query | validation | `api/credential_client.go`, `api/credential_client_test.go`, `api/credential_coverage.go`, `api/credential_diagnostics.go`, `api/credential_handlers.go`, `api/manifest_resolution_test.go`, `api/project_credentials.go`, `api/project_credentials_test.go`, `api/receipt_signing_handlers.go`, `api/resource_handlers.go`, `api/resource_queries.go`, `api/scenario_list.go`, `api/secret_classification.go`, `api/sources.go`, `api/validator.go`, `api/validator_test.go`, `cli/domains/credentials/`, `cli/domains/descriptors/`, `cli/domains/keyring/`, `cli/domains/resources/`, `cli/domains/scenarios/`, `ui/src/ProjectCredentials.tsx`, `ui/src/ProjectCredentials.test.tsx` |
+| Checkup | Identify exposure and verify account or provider changes | Derived findings, rotation outcomes and provider receipts | reporting | query, mutation | `api/account_adapter.go`, `api/account_adapter_test.go`, `api/account_chore.go`, `api/account_handlers.go`, `api/adapter_selection.go`, `api/breach_check.go`, `api/breach_check_test.go`, `api/checkup.go`, `api/checkup_db_test.go`, `api/checkup_test.go`, `api/env_import.go`, `api/env_import_test.go`, `api/key_provider.go`, `api/rotation.go`, `api/rotation_test.go`, `cli/domains/checkup/`, `ui/src/features/checkup/` |
+| Activity | Present the door, live picture and activity replay | Audit events and derived views | reporting | query | `api/audit_handlers.go`, `api/vault_audit.go`, `ui/src/App.test.tsx`, `ui/src/PasswordManagerApp.tsx`, `ui/src/features/home/`, `ui/src/features/passers/`, `ui/src/features/picture/`, `ui/src/features/timeline/` |
+| Service operation | Configure runtime storage and report readiness | Schema and lifecycle configuration | service | validation | `api/database_schema.go`, `api/desktop_storage.go`, `api/environment_config.go`, `api/health_handlers.go`, `api/http_utils.go`, `api/logger.go`, `api/logger_test.go`, `api/main.go`, `api/main_test.go`, `api/server.go`, `api/types.go`, `cli/app_test.go`, `cli/domains/overview/` |
 
 ## Domain Details
 
-Credential coverage never exposes secret values to response consumers. Security
-intelligence may start remediation workflows but does not silently modify
-source. Deployment readiness provides manifest data to deployment consumers and
-keeps bundle resource choice explicit.
+The vault is the authority for saved personal items. A job can ask about an item before any grant exists. Its decision can create several grants together. The broker evaluates a grant again at use. Project keys remain under the declaring host account.
 
 ## Shared Concepts
 
-Secret metadata, tier strategy, validation results, vulnerability status, and lifecycle-owned resource dependencies are shared concepts.
+The workspace scopes identifiers. An item revision identifies the account state reviewed. A worker can span multiple runs. A request records intent, a grant authorizes an operation and a session carries a bounded capability.
 
 ## Deferred Domains
 
-Automated remediation, forecasting, and external policy gates remain future product capabilities.
+Manual field trials and external-provider adapters require independent evidence. The product cannot infer an account compromise from local password reuse alone.
 
 ## Non-Domains
 
-HTTP transport, database routing, lifecycle management, and generic test utilities are infrastructure, not product domains.
+Security Health owns code findings. Deployment Manager owns tier strategies and deployment manifests. A project key declaration belongs to its consuming service.
 
 ## Cross-References
 
-- [Architecture](ARCHITECTURE.md)
-- [Flows](FLOWS.md)
-- [Data](DATA.md)
-- [Seams](../internal/SEAMS.md)
+[Architecture](ARCHITECTURE.md), [Flows](FLOWS.md), [Data](DATA.md) and [implementation boundaries](../internal/SEAMS.md).

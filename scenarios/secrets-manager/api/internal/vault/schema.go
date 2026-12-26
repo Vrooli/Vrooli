@@ -3,6 +3,7 @@ package vault
 import (
 	"context"
 	_ "embed"
+
 	"github.com/vrooli/api-core/database"
 )
 

@@ -102,6 +102,11 @@ func TestHostRequiresEnrollmentAndBindsFillToDocument(t *testing.T) {
 	if replayed.OK || replayed.Code != "replay" {
 		t.Fatalf("replayed fill = %+v", replayed)
 	}
+	second := request("fill", "new-nonce")
+	second.SessionID = unlockResponse.SessionID
+	if host.Handle(context.Background(), second).OK {
+		t.Fatal("a fresh nonce reused a consumed field session")
+	}
 	navigated := request("fill", "fill-2")
 	navigated.SessionID = unlockResponse.SessionID
 	navigated.Scope.DocumentID = "document-2"

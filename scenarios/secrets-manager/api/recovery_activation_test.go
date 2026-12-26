@@ -13,6 +13,7 @@ import (
 	"time"
 )
 
+// [REQ:SEC-RECOVERY-001]
 func TestRecoveryActivationRejectsAnOldCapabilityAfterRestoredRecordSurvives(t *testing.T) {
 	manager := newPasswordManager(nil)
 	token := "old-use-token"
@@ -42,6 +43,7 @@ func TestRecoveryActivationRejectsAnOldCapabilityAfterRestoredRecordSurvives(t *
 	}
 }
 
+// [REQ:SEC-RECOVERY-001]
 func TestRecoveryActivationQuarantinesRestoredGrants(t *testing.T) {
 	manager := newPasswordManager(nil)
 	manager.grants["grant-a"] = grantRecord{ID: "grant-a", WorkspaceID: "workspace-a", Status: "active"}
@@ -53,6 +55,7 @@ func TestRecoveryActivationQuarantinesRestoredGrants(t *testing.T) {
 	}
 }
 
+// [REQ:SEC-RECOVERY-001]
 func TestRecoveryActivationAllowsNewAuthorizedUseAfterDenyingOldSession(t *testing.T) {
 	manager, item, oldGrant := credentialUseFixture(t)
 	executor := &recordingBrowserExecutor{}
@@ -96,6 +99,7 @@ func TestRecoveryActivationAllowsNewAuthorizedUseAfterDenyingOldSession(t *testi
 	}
 }
 
+// [REQ:SEC-RECOVERY-001]
 func TestRecoveryActivationDurablyInvalidatesRestoredCapabilities(t *testing.T) {
 	db := openWorkspaceSecurityDB(t)
 	ctx := context.Background()
@@ -166,6 +170,7 @@ func TestRecoveryActivationDurablyInvalidatesRestoredCapabilities(t *testing.T) 
 	assertFixtureState(2)
 }
 
+// [REQ:SEC-RECOVERY-001]
 func TestRecoveryActivationEpochDeniesInProcessBrowserAndSSHCapabilities(t *testing.T) {
 	db := openWorkspaceSecurityDB(t)
 	manager := newPasswordManager(db)
@@ -176,7 +181,7 @@ func TestRecoveryActivationEpochDeniesInProcessBrowserAndSSHCapabilities(t *test
 	}
 
 	login, err := manager.createItem(ctx, workspace, vault, owner, "", createItemInput{
-		Type: "login", Name: "Synthetic browser fixture", Username: "fixture@example.test",
+		Type: "login", URI: "https://login.example.test", Name: "Synthetic browser fixture", Username: "fixture@example.test",
 		Fields: map[string]string{"password": "synthetic-browser-value"},
 	})
 	if err != nil {
@@ -201,7 +206,7 @@ func TestRecoveryActivationEpochDeniesInProcessBrowserAndSSHCapabilities(t *test
 	}
 
 	sshItem, err := manager.createItem(ctx, workspace, vault, owner, "", createItemInput{
-		Type: "ssh", Name: "Synthetic SSH fixture",
+		Type: "ssh", URI: "ssh://fixture.example.test", Name: "Synthetic SSH fixture",
 		Fields: map[string]string{"private_key": "synthetic-private-key-marker", "principal": "fixture-user"},
 	})
 	if err != nil {
@@ -250,6 +255,7 @@ func TestRecoveryActivationEpochDeniesInProcessBrowserAndSSHCapabilities(t *test
 	}
 }
 
+// [REQ:SEC-RECOVERY-001]
 func TestRecoveryActivationHTTPRequiresAssuranceAndKeepsResponseMetadataOnly(t *testing.T) {
 	db := openWorkspaceSecurityDB(t)
 	t.Setenv("SECRETS_MANAGER_WORKSPACE_ID", "workspace-http-fixture")
@@ -325,7 +331,8 @@ func TestRecoveryActivationHTTPRequiresAssuranceAndKeepsResponseMetadataOnly(t *
 	issueAssurance := func(requestDigest string) string {
 		t.Helper()
 		response := productionWorkspaceRequest(t, router, http.MethodPost, "/api/v1/assurance", workspace, ownerToken, map[string]string{
-			"operation": "recovery:activate", "request_digest": requestDigest,
+			"passphrase": fixturePassphrase,
+			"operation":  "recovery:activate", "request_digest": requestDigest,
 		})
 		if response.Code != http.StatusCreated {
 			t.Fatalf("issue assurance status=%d body=%s", response.Code, response.Body.String())

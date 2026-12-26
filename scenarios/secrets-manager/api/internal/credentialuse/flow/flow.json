@@ -62,6 +62,6 @@
       {"event": "publish", "want": "invalidated", "wantError": true}
     ]}
   ],
-  "runtime": {"go": {"package": "flow", "statusType": "Status", "eventType": "Event", "constantPrefix": "CredentialUse"}, "sideEffects": ["Invalidated abstracts the concrete recovery, vault, grant, and run termination reasons; runtime retains those domain-specific outcomes.", "Grant, workspace, run, origin, document, field, form-submit, and confirmation authorization remain owned by Secrets Manager request handlers.", "Driver calls, plaintext clearing, close retry bookkeeping, and durable revocation writes are covered by API journey and storage tests, outside this finite state topology."]},
+  "runtime": {"go": {"package": "flow", "statusType": "Status", "eventType": "Event", "constantPrefix": "BrowserLease"}, "sideEffects": ["Invalidated abstracts the concrete recovery, vault, grant, and run termination reasons; runtime retains those domain-specific outcomes.", "Grant, workspace, run, origin, document, field, form-submit, and confirmation authorization remain owned by Secrets Manager request handlers.", "Driver calls, plaintext clearing, close retry bookkeeping, and durable revocation writes are covered by API journey and storage tests, outside this finite state topology."]},
   "replay": {"transition": {"function": "TransitionCredentialUse", "stateType": "State", "statusField": "Status"}}
 }

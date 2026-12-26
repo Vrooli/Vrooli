@@ -26,9 +26,11 @@ type recordingBrowserExecutor struct {
 func (e *recordingBrowserExecutor) Prepare(_ context.Context, session browserSession, _ browserUseInput) (string, error) {
 	return session.DocumentID, nil
 }
+
 func (e *recordingBrowserExecutor) Submit(context.Context, browserSession) protectedbrowser.Submission {
 	return e.submission
 }
+
 func (e *recordingBrowserExecutor) Confirm(context.Context, browserSession) protectedbrowser.Confirmation {
 	return protectedbrowser.ConfirmationMatched
 }
@@ -53,13 +55,18 @@ func (e *recordingBrowserExecutor) Close(context.Context, browserSession) error 
 
 func credentialUseFixture(t *testing.T) (*PasswordManager, VaultItem, grantRecord) {
 	t.Helper()
+	return credentialUseFixtureAt(t, "https://login.example.test")
+}
+
+func credentialUseFixtureAt(t *testing.T, origin string) (*PasswordManager, VaultItem, grantRecord) {
+	t.Helper()
 	ctx := context.Background()
 	manager := newPasswordManager(nil)
 	if err := manager.lock(ctx, "workspace-a", "vault-a", false); err != nil {
 		t.Fatal(err)
 	}
 	item, err := manager.createItem(ctx, "workspace-a", "vault-a", "owner-a", "", createItemInput{
-		Type: "login", Name: "Fixture login", Username: "alice@example.test",
+		Type: "login", URI: origin, Name: "Fixture login", Username: "alice@example.test",
 		Fields: map[string]string{"password": "browser-password", "totp": "JBSWY3DPEHPK3PXP"},
 	})
 	if err != nil {
@@ -68,7 +75,7 @@ func credentialUseFixture(t *testing.T) (*PasswordManager, VaultItem, grantRecor
 	grant, err := manager.createGrant(ctx, "workspace-a", "owner-a", createGrantInput{
 		VaultID: "vault-a", ItemID: item.ID, PrincipalType: "agent", PrincipalID: "agent-a",
 		SelectorMode: "current_snapshot", Members: []string{"agent-a"}, Operations: []string{"inject", "sign"},
-		Target: "https://login.example.test", ExpiresAt: time.Now().Add(time.Hour),
+		Target: origin, ExpiresAt: time.Now().Add(time.Hour),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -76,6 +83,7 @@ func credentialUseFixture(t *testing.T) (*PasswordManager, VaultItem, grantRecor
 	return manager, item, grant
 }
 
+// [REQ:SEC-BROWSER-001]
 func TestBrowserCredentialUseBindsOriginAndDocumentAndClearsFailedFields(t *testing.T) {
 	manager, item, grant := credentialUseFixture(t)
 	executor := &recordingBrowserExecutor{submission: protectedbrowser.SubmissionRefused}
@@ -112,6 +120,7 @@ func TestBrowserCredentialUseBindsOriginAndDocumentAndClearsFailedFields(t *test
 	}
 }
 
+// [REQ:SEC-BROWSER-001]
 func TestBrowserCredentialUseDeniesCookieAndSecretEvaluationAndRevokedHandle(t *testing.T) {
 	manager, item, grant := credentialUseFixture(t)
 	manager.SetTrustedBrowserExecutor(&recordingBrowserExecutor{})
@@ -167,6 +176,7 @@ func TestBrowserCredentialUseReportsUnrestrictedExposureWithoutFallingBack(t *te
 	}
 }
 
+// [REQ:SEC-SSH-001]
 func TestSSHCredentialUseSignsWithoutReturningPrivateKey(t *testing.T) {
 	ctx := context.Background()
 	manager := newPasswordManager(nil)
@@ -179,7 +189,7 @@ func TestSSHCredentialUseSignsWithoutReturningPrivateKey(t *testing.T) {
 	}
 	privatePEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(private)})
 	item, err := manager.createItem(ctx, "workspace-a", "vault-a", "owner-a", "", createItemInput{
-		Type: "ssh", Name: "Fixture SSH", Fields: map[string]string{"private_key": string(privatePEM), "principal": "alice"},
+		Type: "ssh", URI: "ssh://fixture.example.test", Name: "Fixture SSH", Fields: map[string]string{"private_key": string(privatePEM), "principal": "alice"},
 	})
 	if err != nil {
 		t.Fatal(err)

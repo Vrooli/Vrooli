@@ -8,104 +8,107 @@
     "routes": [
       "/settings"
     ],
-    "purpose": "Manage workspace authentication and local experience preferences.",
+    "purpose": "Check how access is controlled before changing a setting.",
     "prd_refs": [
-      "OT-P1-001"
+      "OT-P0-010"
     ]
   },
   "priorities": [
     {
-      "statement": "Owner authentication and vault custody boundaries are understandable before a sensitive action begins."
+      "statement": "Check how access is controlled before changing a setting."
+    },
+    {
+      "statement": "When locked, show the lock before any personal details."
     }
   ],
   "states": [
     {
       "id": "default",
-      "description": "Workspace settings are ready."
+      "description": "Check how access is controlled before changing a setting."
     },
     {
-      "id": "permission-denied",
-      "description": "The current principal cannot change workspace settings."
+      "id": "loading",
+      "description": "The app checks whether this vault is locked."
+    },
+    {
+      "id": "locked",
+      "description": "The lock replaces the workspace and its private content."
+    },
+    {
+      "id": "request-error",
+      "description": "A failed request offers a retry without revealing stored values."
     }
   ],
   "elements": [
     {
-      "id": "settings-region",
-      "role": "region",
-      "name": "Workspace settings"
+      "id": "primary",
+      "role": "heading",
+      "name": "Settings"
     },
     {
-      "id": "connect-browser",
-      "role": "button",
-      "name": "Connect browser"
-    },
-    {
-      "id": "first-owner",
-      "role": "button",
-      "name": "First-owner setup"
+      "id": "lock",
+      "role": "heading",
+      "name": "Locked"
     }
   ],
   "claims": [
     {
-      "id": "auth-boundary",
+      "id": "task",
       "type": "element-present",
-      "statement": "Owner authentication remains a separate settings action and its token is held only in memory.",
+      "statement": "Check how access is controlled before changing a setting.",
       "tier": "manual",
       "elements": [
-        "settings-region",
-        "connect-browser"
+        "primary"
       ],
       "states": [
         "default"
       ]
     },
     {
-      "id": "unsupported-claims",
+      "id": "privacy",
       "type": "state-covered",
-      "statement": "Unsupported provider and platform claims remain visibly declared rather than implied.",
+      "statement": "The locked screen keeps names and private records out of view.",
       "tier": "manual",
       "elements": [
-        "settings-region"
+        "lock"
       ],
       "states": [
-        "default"
+        "locked"
       ]
-    }
-  ],
-  "regions": [
-    {
-      "id": "settings-workspace",
-      "purpose": "Manage owner authentication and workspace settings.",
-      "component": {
-        "library": {
-          "component": "app-shell",
-          "version": "2.0.3"
-        }
-      },
-      "lifecycle": {
-        "kind": "static",
-        "states": [
-          "static"
-        ]
-      }
     }
   ],
   "bindings": {
-    "regions": {
-      "settings-workspace": {
-        "selector": "[data-experience-surface=\"settings-workspace\"]"
+    "elements": {
+      "primary": {
+        "selector": "[data-experience-surface=\"settings-workspace\"] h1"
+      },
+      "lock": {
+        "selector": "main .locked h1"
       }
     },
-    "elements": {
-      "settings-region": {
-        "selector": "[data-experience-surface=\"settings-workspace\"]"
-      },
-      "connect-browser": {
-        "selector": "button.button-quiet"
-      },
-      "first-owner": {
-        "selector": "button.button-quiet"
+    "regions": {
+      "routed-page": {
+        "selector": "main[data-experience-region=\"routed-page\"]"
       }
     }
-  }
+  },
+  "regions": [
+    {
+      "id": "routed-page",
+      "purpose": "Check the lock before rendering private details for this destination.",
+      "component": {
+        "local": "password-manager-page"
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "empty",
+          "partial",
+          "error"
+        ]
+      }
+    }
+  ]
 }

@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "./test-utils";
-import { BrowserGrantReview, browserRunId } from "./BrowserGrantReview";
+import { BrowserGrantReview } from "./BrowserGrantReview";
+import { browserRunId } from "./lib/browserRun";
 import { createGrant, type VaultItem } from "./lib/passwordManagerApi";
 
 vi.mock("./lib/passwordManagerApi", () => ({ createGrant: vi.fn() }));

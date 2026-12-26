@@ -1,22 +1,20 @@
 package domains
 
 import (
-	"secrets-manager/cli/domains/admin"
+	"secrets-manager/cli/domains/access"
+	"secrets-manager/cli/domains/agents"
+	"secrets-manager/cli/domains/authorization"
 	"secrets-manager/cli/domains/backup"
 	"secrets-manager/cli/domains/broker"
 	"secrets-manager/cli/domains/browser"
-	"secrets-manager/cli/domains/campaigns"
+	"secrets-manager/cli/domains/checkup"
 	"secrets-manager/cli/domains/credentials"
-	"secrets-manager/cli/domains/deployment"
 	"secrets-manager/cli/domains/descriptors"
-	"secrets-manager/cli/domains/grants"
 	"secrets-manager/cli/domains/keyring"
-	"secrets-manager/cli/domains/overrides"
+	"secrets-manager/cli/domains/nodedelivery"
 	"secrets-manager/cli/domains/overview"
 	"secrets-manager/cli/domains/resources"
 	"secrets-manager/cli/domains/scenarios"
-	"secrets-manager/cli/domains/security"
-	"secrets-manager/cli/domains/tiers"
 	"secrets-manager/cli/domains/vault"
 
 	"github.com/vrooli/cli-core/cliapp"
@@ -30,21 +28,19 @@ func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
 
 func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) []cliapp.SubcommandGroup {
 	return []cliapp.SubcommandGroup{
-		security.Register(core),
-		deployment.Register(core),
 		resources.Register(core),
 		scenarios.Register(core),
-		campaigns.Register(core),
-		overrides.Register(core),
-		admin.Register(core),
+		authorization.Register(core),
+		access.Register(core),
+		agents.Register(core),
+		checkup.Register(core),
 		credentials.Register(core),
-		grants.Register(core),
+		nodedelivery.Register(core),
 		descriptors.Register(core),
 		backup.Register(core),
 		broker.Register(core, manifest),
 		browser.Register(core, manifest),
 		keyring.Register(core),
-		tiers.Register(core),
 		vault.Register(core),
 	}
 }

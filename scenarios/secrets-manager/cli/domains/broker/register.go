@@ -22,6 +22,8 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) cliapp.SubcommandGroup 
 	group, err := cliapp.LoadFromManifestPrimitives(manifest, "broker", map[string]cliapp.PrimitiveHandler{
 		"CredentialBrokerService.GetAccessRequest":       getAccessRequestPrimitive(client),
 		"CredentialBrokerService.WaitAccessRequest":      waitAccessRequestPrimitive(client),
+		"CredentialBrokerService.FinishAccessRequest":    finishAccessRequestPrimitive(client),
+		"CredentialBrokerService.ConsumeAccessRequest":   consumeAccessRequestPrimitive(client),
 		"CredentialBrokerService.RequestAccess":          requestAccessPrimitive(client),
 		"CredentialBrokerService.CreateBrokerSession":    createSessionPrimitive(client),
 		"CredentialBrokerService.ExecuteBrokerOperation": executePrimitive(client),
@@ -80,8 +82,20 @@ func requestAccessPrimitive(client credentialsconnect.CredentialBrokerServiceCli
 			if err != nil {
 				return nil, err
 			}
+			proposal, err := proposalFlags(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if (ctx.Flag("kind") == "money") != (proposal != nil) {
+				return nil, fmt.Errorf("use --kind money with all five proposal fields")
+			}
+			if ctx.Flag("session-id") != "" && ctx.Flag("kind") != "hands" {
+				return nil, fmt.Errorf("--session-id requires --kind hands")
+			}
 			response, err := client.RequestAccess(context.Background(), connect.NewRequest(&credentials.RequestAccessRequest{
 				GrantId: ctx.Flag("grant-id"), ItemId: ctx.Flag("item-id"), Operation: ctx.Flag("operation"), DurationSeconds: duration,
+				Kind: ctx.Flag("kind"), Reason: ctx.Flag("reason"), Origin: ctx.Flag("origin"), SessionId: ctx.Flag("session-id"), Proposal: proposal, IdempotencyKey: ctx.Flag("idempotency-key"),
+				Username: ctx.Flag("username"), SensitiveAction: ctx.Flag("sensitive-action"), RefusedId: ctx.Flag("refused-id"), ReplacesId: ctx.Flag("replaces-id"),
 			}))
 			if err != nil {
 				return nil, cliapp.WrapAPIError("request broker access", err, nil)
@@ -90,6 +104,23 @@ func requestAccessPrimitive(client credentialsconnect.CredentialBrokerServiceCli
 		},
 		func(_ cliapp.OperationContext, response *credentials.AccessRequest) cliapp.MutationReport {
 			return cliapp.MutationReport{Result: []string{fmt.Sprintf("Access request %s is %s.", response.GetId(), response.GetStatus())}, Changes: []string{"No credential value is returned."}}
+		},
+	)
+}
+
+func finishAccessRequestPrimitive(client credentialsconnect.CredentialBrokerServiceClient) cliapp.PrimitiveHandler {
+	return cliapp.ProtoMutation(
+		func(ctx cliapp.OperationContext) (*credentials.AccessRequest, error) {
+			response, err := client.FinishAccessRequest(context.Background(), connect.NewRequest(&credentials.FinishAccessRequestRequest{
+				RequestId: ctx.Flag("request-id"), Report: ctx.Flag("report"),
+			}))
+			if err != nil {
+				return nil, cliapp.WrapAPIError("finish broker access request", err, nil)
+			}
+			return response.Msg, nil
+		},
+		func(_ cliapp.OperationContext, response *credentials.AccessRequest) cliapp.MutationReport {
+			return cliapp.MutationReport{Result: []string{fmt.Sprintf("Access request %s is %s.", response.GetId(), response.GetStatus())}, Changes: []string{"Temporary job access ended. Standing permissions remain in effect."}}
 		},
 	)
 }
@@ -173,4 +204,44 @@ func parseHeaders(value string) (map[string]string, error) {
 		return nil, fmt.Errorf("--headers must be a JSON object: %w", err)
 	}
 	return headers, nil
+}
+
+// Preserve exact decimal text and distinguish a human step from an empty proposal.
+func proposalFlags(ctx cliapp.OperationContext) (*credentials.MoneyProposal, error) {
+	proposal := &credentials.MoneyProposal{Amount: ctx.Flag("amount"), Currency: ctx.Flag("currency"), Purpose: ctx.Flag("purpose"), Counterparty: ctx.Flag("counterparty"), Reference: ctx.Flag("reference")}
+	fields := []string{proposal.Amount, proposal.Currency, proposal.Purpose, proposal.Counterparty, proposal.Reference}
+	count := 0
+	for _, value := range fields {
+		if value != "" {
+			count++
+		}
+	}
+	if count == 0 {
+		return nil, nil
+	}
+	if count != len(fields) {
+		return nil, fmt.Errorf("supply --amount, --currency, --purpose, --counterparty and --reference together")
+	}
+	return proposal, nil
+}
+
+func consumeAccessRequestPrimitive(client credentialsconnect.CredentialBrokerServiceClient) cliapp.PrimitiveHandler {
+	return cliapp.ProtoMutation(
+		func(ctx cliapp.OperationContext) (*credentials.AccessRequest, error) {
+			proposal, err := proposalFlags(ctx)
+			if err != nil {
+				return nil, err
+			}
+			response, err := client.ConsumeAccessRequest(context.Background(), connect.NewRequest(&credentials.ConsumeAccessRequestRequest{
+				RequestId: ctx.Flag("request-id"), RequestDigest: ctx.Flag("request-digest"), Proposal: proposal, Result: ctx.Flag("result"),
+			}))
+			if err != nil {
+				return nil, cliapp.WrapAPIError("consume broker access request", err, nil)
+			}
+			return response.Msg, nil
+		},
+		func(_ cliapp.OperationContext, response *credentials.AccessRequest) cliapp.MutationReport {
+			return cliapp.MutationReport{Result: []string{fmt.Sprintf("Access request %s is %s.", response.GetId(), response.GetStatus())}, Changes: []string{"The broker recorded the worker report. It did not send a payment."}}
+		},
+	)
 }

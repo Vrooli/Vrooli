@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/vrooli/secrets-manager-native-host/protocol"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 )
 
 const (
@@ -21,7 +23,10 @@ const (
 	nativeHostTransport = "SECRETS_MANAGER_NATIVE_HOST_TOKEN"
 )
 
+var errPrivateUnlock = errors.New("private vault needs unlock")
+
 type httpAuthority struct {
+	pending        devicePair
 	baseURL        string
 	transportToken string
 	client         *http.Client
@@ -30,19 +35,49 @@ type httpAuthority struct {
 }
 
 type httpAuthoritySession struct {
+	Expires    time.Time
 	OwnerToken string
 	Workspace  string
 	Origin     string
 }
 
+func projectTransportToken() (string, error) {
+	identity, err := credentialauthority.ParseIdentity("vrooli/secrets-manager/native-host")
+	if err != nil {
+		return "", err
+	}
+	authority, err := credentialauthority.Default()
+	if err != nil {
+		return "", err
+	}
+	return authority.Require(identity, "transport-token")
+}
+
 func newHTTPAuthorityFromEnv() protocol.Authority {
+	return configuredAuthority(projectTransportToken)
+}
+
+func configuredAuthority(resolve func() (string, error)) protocol.Authority {
 	baseURL := strings.TrimRight(strings.TrimSpace(os.Getenv(nativeHostBaseURL)), "/")
 	transportToken := strings.TrimSpace(os.Getenv(nativeHostTransport))
+	config := loadConfig()
+	if baseURL == "" {
+		baseURL = config.URL
+	}
+	if baseURL == config.URL && config.Device != "" {
+		transportToken = config.Device
+	} else if baseURL == config.URL && config.ProjectTransport && transportToken == "" {
+		value, err := resolve()
+		if err != nil || strings.TrimSpace(value) == "" {
+			return nil
+		}
+		transportToken = strings.TrimSpace(value)
+	}
 	parsed, err := url.Parse(baseURL)
-	if err != nil || parsed.Host == "" || parsed.User != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || transportToken == "" {
+	if err != nil || parsed.Host == "" || parsed.User != nil || (parsed.Scheme != "https" && !localVault(baseURL)) || parsed.Fragment != "" || parsed.RawQuery != "" || (transportToken == "" && !localVault(baseURL)) {
 		return nil
 	}
-	return &httpAuthority{baseURL: baseURL, transportToken: transportToken, client: &http.Client{Timeout: 10 * time.Second}, sessions: make(map[string]httpAuthoritySession)}
+	return &httpAuthority{baseURL: baseURL, transportToken: transportToken, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, sessions: make(map[string]httpAuthoritySession)}
 }
 
 func (a *httpAuthority) Enroll(ctx context.Context, request protocol.EnrollmentRequest, ownerToken string) error {
@@ -77,7 +112,7 @@ func (a *httpAuthority) Metadata(ctx context.Context, request protocol.MetadataR
 }
 
 func (a *httpAuthority) Save(ctx context.Context, request protocol.SaveRequest, ownerToken string) (protocol.MetadataRecord, error) {
-	return a.write(ctx, "/api/v1/native-host/save", map[string]any{
+	return a.write(ctx, "/api/v1/native-host/save", map[string]any{"kind": request.Kind,
 		"extension_id": request.ExtensionID, "workspace_id": request.WorkspaceID, "vault_id": request.VaultID,
 		"origin": request.Scope.Origin, "tab_id": request.Scope.TabID, "frame_id": request.Scope.FrameID,
 		"document_id": request.Scope.DocumentID, "name": request.Name, "username": request.Username,
@@ -122,7 +157,12 @@ func (a *httpAuthority) Unlock(ctx context.Context, request protocol.UnlockReque
 		return err
 	}
 	a.mu.Lock()
-	a.sessions[request.SessionID] = httpAuthoritySession{OwnerToken: ownerToken, Workspace: request.WorkspaceID, Origin: request.Scope.Origin}
+	for id, s := range a.sessions {
+		if s.Expires.Before(time.Now()) {
+			delete(a.sessions, id)
+		}
+	}
+	a.sessions[request.SessionID] = httpAuthoritySession{Expires: time.Now().Add(protocol.MaxLifetime), OwnerToken: ownerToken, Workspace: request.WorkspaceID, Origin: request.Scope.Origin}
 	a.mu.Unlock()
 	return nil
 }
@@ -130,6 +170,7 @@ func (a *httpAuthority) Unlock(ctx context.Context, request protocol.UnlockReque
 func (a *httpAuthority) Fill(ctx context.Context, request protocol.FillRequest) (string, error) {
 	a.mu.Lock()
 	session, ok := a.sessions[request.SessionID]
+
 	a.mu.Unlock()
 	if !ok {
 		return "", protocol.ErrUnauthorized
@@ -145,6 +186,9 @@ func (a *httpAuthority) Fill(ctx context.Context, request protocol.FillRequest) 
 		"item_id":       request.Scope.ItemID,
 		"item_revision": request.Scope.Revision,
 		"field":         request.Field,
+	}
+	if request.Field == "card" {
+		input["passphrase"] = request.Passphrase
 	}
 	var response struct {
 		Credential string `json:"credential"`
@@ -182,7 +226,9 @@ func (a *httpAuthority) call(ctx context.Context, ownerToken, workspace, path st
 		return fmt.Errorf("native authority request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+ownerToken)
+	if ownerToken != "" && ownerToken != "open-mode" {
+		req.Header.Set("Authorization", "Bearer "+ownerToken)
+	}
 	req.Header.Set("X-Workspace-ID", workspace)
 	req.Header.Set("X-Secrets-Manager-Native-Host-Token", a.transportToken)
 	response, err := a.client.Do(req)
@@ -195,6 +241,21 @@ func (a *httpAuthority) call(ctx context.Context, ownerToken, workspace, path st
 		return fmt.Errorf("native authority unavailable: %w", protocol.ErrAuthorityUnavailable)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		if path == "/api/v1/native-host/window" {
+			var failure struct {
+				Error string `json:"error"`
+			}
+			if json.Unmarshal(body, &failure) == nil {
+				switch failure.Error {
+				case "device_pairing_required":
+					return errDeviceRequired
+				case "vault_session_required":
+					return errPrivateUnlock
+				case "owner_auth_unconfigured":
+					return protocol.ErrUnauthorized
+				}
+			}
+		}
 		if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
 			return protocol.ErrUnauthorized
 		}
@@ -209,4 +270,93 @@ func (a *httpAuthority) call(ctx context.Context, ownerToken, workspace, path st
 		}
 	}
 	return nil
+}
+
+// Control maps a closed set of extension actions onto existing owner handlers.
+// The browser never chooses an API path or supplies the transport credential.
+func (a *httpAuthority) Control(ctx context.Context, req protocol.Request) (map[string]string, error) {
+	p := req.Payload
+	token, workspace := p["session_token"], p["workspace_id"]
+	if req.Operation == "login" {
+		var result struct {
+			Access string `json:"access_token"`
+		}
+		if err := a.call(ctx, "", "", "/api/v1/auth/login", map[string]string{"email": p["email"], "password": p["password"]}, &result); err != nil {
+			return nil, err
+		}
+		if result.Access == "" {
+			return nil, protocol.ErrUnauthorized
+		}
+		return map[string]string{"session_token": result.Access}, nil
+	}
+	switch req.Operation {
+	case "pair", "claim":
+		return a.pair(ctx, req.Operation)
+	case "window":
+		var result map[string]string
+		page, _ := strconv.Atoi(p["page"])
+		err := a.call(ctx, token, workspace, "/api/v1/native-host/window", map[string]any{"page": page, "extension_id": req.ExtensionID, "origin": req.Scope.Origin}, &result)
+		if errors.Is(err, errDeviceRequired) {
+			state := map[string]any{"pair": true, "locked": true}
+			if a.pending.ExpiresAt.After(time.Now()) {
+				state["code"] = a.pending.Code
+			}
+			raw, _ := json.Marshal(state)
+			return map[string]string{"window": string(raw)}, nil
+		}
+		if errors.Is(err, errPrivateUnlock) {
+			return map[string]string{"window": `{"locked":true,"private":true,"workspace":"local"}`}, nil
+		}
+		return result, err
+	case "owner-use":
+		var result map[string]string
+		err := a.call(ctx, token, workspace, "/api/v1/native-host/owner-use", map[string]any{"extension_id": req.ExtensionID, "workspace_id": workspace, "origin": req.Scope.Origin, "tab_id": req.Scope.TabID, "frame_id": req.Scope.FrameID, "document_id": req.Scope.DocumentID, "item_id": req.Scope.ItemID, "item_revision": req.Scope.Revision, "field": p["field"]}, &result)
+		return result, err
+	case "lock", "open-vault":
+		action := "lock"
+		body := map[string]string{}
+		if req.Operation == "open-vault" {
+			action = "unlock"
+			body["passphrase"] = p["passphrase"]
+		}
+		var result struct {
+			OwnerToken string `json:"owner_token"`
+		}
+		if err := a.call(ctx, token, workspace, "/api/v1/vaults/personal/"+action, body, &result); err != nil {
+			return nil, err
+		}
+		if result.OwnerToken != "" {
+			return map[string]string{"session_token": result.OwnerToken}, nil
+		}
+		return nil, nil
+	case "after-save":
+		return nil, a.call(ctx, token, workspace, "/api/v1/native-host/after-save", map[string]any{"extension_id": req.ExtensionID, "workspace_id": workspace, "origin": req.Scope.Origin, "tab_id": req.Scope.TabID, "frame_id": req.Scope.FrameID, "document_id": req.Scope.DocumentID, "item_id": req.Scope.ItemID, "item_revision": req.Scope.Revision, "action": p["action"], "passphrase": p["passphrase"]}, nil)
+	case "pause", "resume":
+		return nil, a.call(ctx, token, workspace, "/api/v1/native-host/drive", map[string]string{"grant_id": p["grant_id"], "action": req.Operation, "passphrase": p["passphrase"]}, nil)
+	case "exit-all":
+		return nil, a.call(ctx, token, workspace, "/api/v1/access/exit-all", map[string]string{}, nil)
+	case "leave", "approve", "deny", "give-back":
+		id := p["request_id"]
+		if !validID(id) {
+			return nil, protocol.ErrUnauthorized
+		}
+		if req.Operation == "leave" {
+			return nil, a.call(ctx, token, workspace, "/api/v1/grants/"+url.PathEscape(id)+"/revoke", map[string]string{}, nil)
+		}
+		body := map[string]string{"request_digest": p["request_digest"]}
+		if req.Operation == "give-back" {
+			body["passphrase"] = p["passphrase"]
+		}
+		if req.Operation == "approve" {
+			var proof struct {
+				Token string `json:"assurance_token"`
+			}
+			if err := a.call(ctx, token, workspace, "/api/v1/assurance", map[string]string{"operation": "approve-access-request:" + id, "request_digest": p["request_digest"], "passphrase": p["passphrase"]}, &proof); err != nil {
+				return nil, err
+			}
+			body["assurance_token"] = proof.Token
+		}
+		return nil, a.call(ctx, token, workspace, "/api/v1/access-requests/"+url.PathEscape(id)+"/"+req.Operation, body, nil)
+	}
+	return nil, protocol.ErrUnauthorized
 }

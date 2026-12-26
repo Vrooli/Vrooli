@@ -63,17 +63,21 @@ func productionRecoveryEvidence(ctx context.Context) recoveryEvidenceSnapshot {
 		}
 	}
 
+	return evidence.snapshot()
+}
+
+func (evidence fetchedRecoveryEvidence) snapshot() recoveryEvidenceSnapshot {
 	backupStatus, restoreStatus := "not_configured", "not_run"
-	for _, evidence := range evidence.Evidence {
-		switch evidence.Kind {
+	for _, ref := range evidence.Evidence {
+		switch ref.Kind {
 		case "durable-backup-coverage":
-			if evidence.Verified {
+			if ref.Verified {
 				backupStatus = "verified"
 			} else if backupStatus == "not_configured" {
 				backupStatus = "configured"
 			}
 		case "recovery-drill":
-			if evidence.Verified {
+			if ref.Verified {
 				restoreStatus = "verified"
 			} else if restoreStatus == "not_run" {
 				restoreStatus = "incomplete"
@@ -125,21 +129,10 @@ func fetchRecoveryEvidence(ctx context.Context) (fetchedRecoveryEvidence, error)
 	}
 
 	httpClient := &http.Client{Timeout: 5 * time.Second}
-	coverageClient := coverageconnect.NewCoverageServiceClient(httpClient, baseURL)
-	coverageResponse, err := coverageClient.GetCoverageReport(ctx, connect.NewRequest(&coveragev1.GetCoverageReportRequest{}))
+	coverageVerified, err := verifiedBackupCoverage(ctx, httpClient, baseURL)
 	if err != nil {
-		return fetchedRecoveryEvidence{}, fmt.Errorf("read data-backup-manager coverage: %w", err)
+		return fetchedRecoveryEvidence{}, err
 	}
-	if coverageResponse.Msg.GetReport() == nil || coverageResponse.Msg.GetReport().GetSummary() == nil {
-		return fetchedRecoveryEvidence{}, fmt.Errorf("data-backup-manager returned no coverage summary")
-	}
-	summary := coverageResponse.Msg.GetReport().GetSummary()
-	coverageVerified := summary.GetRegisteredCount() > 0 &&
-		summary.GetRegisteredCount() == summary.GetPlannedCount() &&
-		summary.GetRegisteredCount() == summary.GetBackedUpCount() &&
-		summary.GetRegisteredCount() == summary.GetVerifiedCount() &&
-		summary.GetRecommendedCount() == 0
-
 	now := time.Now().UTC()
 	evidence := fetchedRecoveryEvidence{
 		Ready:     coverageVerified,
@@ -165,7 +158,36 @@ func fetchRecoveryEvidence(ctx context.Context) (fetchedRecoveryEvidence, error)
 		return evidence, nil
 	}
 
-	latest := drills[0]
+	drillEvidence, err := recoveryDrillEvidence(ctx, httpClient, baseURL, drills[0])
+	if err != nil {
+		return fetchedRecoveryEvidence{}, err
+	}
+	evidence.Evidence = append(evidence.Evidence, drillEvidence)
+	evidence.Ready = evidence.Ready && drillEvidence.Verified && drillEvidence.Checksum != ""
+	if !evidence.Ready {
+		evidence.Remediation = "complete a successful backup and verified recovery drill for every registered source"
+	}
+	return evidence, nil
+}
+
+func verifiedBackupCoverage(ctx context.Context, httpClient *http.Client, baseURL string) (bool, error) {
+	coverageClient := coverageconnect.NewCoverageServiceClient(httpClient, baseURL)
+	coverageResponse, err := coverageClient.GetCoverageReport(ctx, connect.NewRequest(&coveragev1.GetCoverageReportRequest{}))
+	if err != nil {
+		return false, fmt.Errorf("read data-backup-manager coverage: %w", err)
+	}
+	if coverageResponse.Msg.GetReport() == nil || coverageResponse.Msg.GetReport().GetSummary() == nil {
+		return false, fmt.Errorf("data-backup-manager returned no coverage summary")
+	}
+	summary := coverageResponse.Msg.GetReport().GetSummary()
+	return summary.GetRegisteredCount() > 0 &&
+		summary.GetRegisteredCount() == summary.GetPlannedCount() &&
+		summary.GetRegisteredCount() == summary.GetBackedUpCount() &&
+		summary.GetRegisteredCount() == summary.GetVerifiedCount() &&
+		summary.GetRecommendedCount() == 0, nil
+}
+
+func recoveryDrillEvidence(ctx context.Context, httpClient *http.Client, baseURL string, latest *drillsv1.RecoveryDrill) (recoveryEvidenceReference, error) {
 	drillEvidence := recoveryEvidenceReference{
 		Kind:             "recovery-drill",
 		ArtifactIdentity: "data-backup-manager/drill/" + latest.GetId(),
@@ -178,7 +200,7 @@ func fetchRecoveryEvidence(ctx context.Context) (fetchedRecoveryEvidence, error)
 		restoreClient := restoresconnect.NewRestoresServiceClient(httpClient, baseURL)
 		restoreResponse, restoreErr := restoreClient.GetRestore(ctx, connect.NewRequest(&restoresv1.GetRestoreRequest{Id: latest.GetRestoreId()}))
 		if restoreErr != nil {
-			return fetchedRecoveryEvidence{}, fmt.Errorf("read verified restore for drill %q: %w", latest.GetId(), restoreErr)
+			return recoveryEvidenceReference{}, fmt.Errorf("read verified restore for drill %q: %w", latest.GetId(), restoreErr)
 		}
 		if restore := restoreResponse.Msg.GetRestore(); restore != nil {
 			drillEvidence.Checksum = restore.GetChecksum()
@@ -187,12 +209,7 @@ func fetchRecoveryEvidence(ctx context.Context) (fetchedRecoveryEvidence, error)
 			}
 		}
 	}
-	evidence.Evidence = append(evidence.Evidence, drillEvidence)
-	evidence.Ready = evidence.Ready && drillEvidence.Verified && drillEvidence.Checksum != ""
-	if !evidence.Ready {
-		evidence.Remediation = "complete a successful backup and verified recovery drill for every registered source"
-	}
-	return evidence, nil
+	return drillEvidence, nil
 }
 
 func recoveryManagerURL() (string, error) {

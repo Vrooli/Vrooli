@@ -26,6 +26,7 @@ SCENARIO_NAME := $(notdir $(CURDIR))
 help: ## Show the supported scenario entrypoints
 	@printf "Vrooli scenario entrypoints for %s\n\n" "$(SCENARIO_NAME)"
 	@printf "  make setup                      Run scenario setup lifecycle\n"
+	@printf "  make setup PRIVATE_VAULT=1      Stage a private vault package for administrator review\n"
 	@printf "  make start                      Start the scenario\n"
 	@printf "  make stop                       Stop the scenario\n"
 	@printf "  make restart                    Restart the scenario\n"
@@ -69,8 +70,12 @@ lint: lint-go lint-ui ## Lint all code
 
 check: fmt lint test ## Run full quality gates
 
-setup: ## Run scenario setup lifecycle
+setup: ## Run normal setup or stage a dedicated vault with PRIVATE_VAULT=1
+ifeq ($(PRIVATE_VAULT),1)
+	@node platforms/vault/package.mjs
+else
 	@vrooli scenario setup "$(SCENARIO_NAME)"
+endif
 
 temporal-models: ## Verify formal flow artifacts via the flow-verifier scenario CLI
 	@flow-verifier verify check --root "$(CURDIR)"
@@ -88,3 +93,12 @@ endpoints: ## Validate the maintained .vrooli/endpoints.json contract
 # Development shortcuts
 run: start
 dev: start
+
+.PHONY: vault-hash vault-init
+# Offline provisioning commands. Read only from a private pipe. No scenario start.
+VAULT_BINARY ?= ./api/secrets-manager-api
+vault-hash: ## Derive the strict-mode verifier from standard input
+	@"$(VAULT_BINARY)" vault-hash
+
+vault-init: ## Initialize private custody as the approved vault account
+	@"$(VAULT_BINARY)" vault-init

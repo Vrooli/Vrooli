@@ -139,35 +139,9 @@ func authorizeReceiptSigningOperator(connection *tls.ConnectionState, subjects [
 }
 
 func loadOperatorRotationSigner() (rotationSigner, []string, error) {
-	type trustSigning struct {
-		Provider           string   `json:"provider"`
-		Identity           string   `json:"identity"`
-		Field              string   `json:"field"`
-		OperatorSubjects   []string `json:"operator_subjects"`
-		LegacyVaultTransit *struct {
-			Address        string `json:"address"`
-			KeyName        string `json:"key_name"`
-			CredentialFile string `json:"credential_file"`
-		} `json:"legacy_vault_transit"`
-	}
-	type manifest struct {
-		TrustSigning *trustSigning `json:"trust_signing"`
-	}
-	scenarioDir := strings.TrimSpace(os.Getenv("VROOLI_SCENARIO_DIR"))
-	if scenarioDir == "" {
-		return nil, nil, fmt.Errorf("lifecycle scenario directory is unavailable")
-	}
-	contents, err := os.ReadFile(filepath.Join(scenarioDir, ".vrooli", "service.json"))
+	config, err := operatorRotationDeclaration()
 	if err != nil {
 		return nil, nil, err
-	}
-	var service manifest
-	if err := json.Unmarshal(contents, &service); err != nil || service.TrustSigning == nil {
-		return nil, nil, fmt.Errorf("missing trust-signing operator lifecycle declaration")
-	}
-	config := service.TrustSigning
-	if config.Provider != receiptsigning.ModeCredentialAuthorityEd25519 || config.Identity == "" || config.Field == "" || len(config.OperatorSubjects) == 0 {
-		return nil, nil, fmt.Errorf("trust-signing operator rotation is not configured")
 	}
 	runtimeConfig := receiptsigning.RuntimeConfig{
 		Version: receiptsigning.RuntimeConfigVersion,
@@ -189,4 +163,39 @@ func loadOperatorRotationSigner() (rotationSigner, []string, error) {
 		return nil, nil, fmt.Errorf("credential authority receipt signer does not support rotation")
 	}
 	return rotator, config.OperatorSubjects, nil
+}
+
+type rotationDeclaration struct {
+	Provider           string   `json:"provider"`
+	Identity           string   `json:"identity"`
+	Field              string   `json:"field"`
+	OperatorSubjects   []string `json:"operator_subjects"`
+	LegacyVaultTransit *struct {
+		Address        string `json:"address"`
+		KeyName        string `json:"key_name"`
+		CredentialFile string `json:"credential_file"`
+	} `json:"legacy_vault_transit"`
+}
+
+func operatorRotationDeclaration() (*rotationDeclaration, error) {
+	type manifest struct {
+		TrustSigning *rotationDeclaration `json:"trust_signing"`
+	}
+	scenarioDir := strings.TrimSpace(os.Getenv("VROOLI_SCENARIO_DIR"))
+	if scenarioDir == "" {
+		return nil, fmt.Errorf("lifecycle scenario directory is unavailable")
+	}
+	contents, err := os.ReadFile(filepath.Join(scenarioDir, ".vrooli", "service.json"))
+	if err != nil {
+		return nil, err
+	}
+	var service manifest
+	if err := json.Unmarshal(contents, &service); err != nil || service.TrustSigning == nil {
+		return nil, fmt.Errorf("missing trust-signing operator lifecycle declaration")
+	}
+	config := service.TrustSigning
+	if config.Provider != receiptsigning.ModeCredentialAuthorityEd25519 || config.Identity == "" || config.Field == "" || len(config.OperatorSubjects) == 0 {
+		return nil, fmt.Errorf("trust-signing operator rotation is not configured")
+	}
+	return config, nil
 }

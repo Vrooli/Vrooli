@@ -1,79 +1,67 @@
 {
   "metadata": {
-    "description": "Generated observer smoke for active experience page sources.",
+    "name": "experience-sources",
+    "description": "Open Sources at /sources. Verify the requested route and its primary control or the locked screen.",
+    "requirement": "SEC-CRED-001",
+    "version": "1",
     "execution_mode": "observer",
     "labels": {
       "reset": "none",
       "spec_entry_id": "sources",
-      "surface": "experience-sources"
-    },
-    "name": "experience-sources-spec-smoke",
-    "requirement": "OT-P1-001",
-    "version": "1"
+      "surface": "experience-sources",
+      "requirements_json": "[\"SEC-CRED-001\"]"
+    }
   },
   "nodes": [
     {
+      "id": "open-sources",
       "action": {
-        "metadata": {
-          "label": "Open Sources"
-        },
+        "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
-          "scenario": "secrets-manager",
+          "scenario": "@scenario/self",
           "scenario_path": "/sources",
-          "timeout_ms": 30000,
-          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE"
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
         },
-        "type": "ACTION_TYPE_NAVIGATE"
-      },
-      "id": "navigate-sources"
-    },
-    {
-      "action": {
         "metadata": {
-          "label": "Primary binding visible"
+          "label": "Open Sources"
+        }
+      }
+    },
+    {
+      "id": "assert-route",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/route.sources",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Sources did not show the requested destination."
         },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "@selector/navigation.sources",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
+        "metadata": {
+          "label": "Verify the requested destination"
         }
-      },
-      "id": "wait-sources-primary-binding"
+      }
     },
     {
+      "id": "assert-ready",
       "action": {
-        "metadata": { "label": "Sources workspace exposes its authored lifecycle" },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "[data-experience-surface=\"sources-workspace\"][data-experience-state=\"loading\"], [data-experience-surface=\"sources-workspace\"][data-experience-state=\"ready\"]",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/ready.sources",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Sources did not show its main control or lock screen."
+        },
+        "metadata": {
+          "label": "Verify its main control or lock screen"
         }
-      },
-      "id": "wait-sources-lifecycle"
-    },
-    {
-      "action": {
-        "metadata": { "label": "Sources workspace reaches ready" },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "[data-experience-surface=\"sources-workspace\"][data-experience-state=\"ready\"]",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
-        }
-      },
-      "id": "wait-sources-ready"
+      }
     }
   ],
-  "edges": [
-    {"id": "e1", "source": "navigate-sources", "target": "wait-sources-primary-binding"},
-    {"id": "e2", "source": "wait-sources-primary-binding", "target": "wait-sources-lifecycle"},
-    {"id": "e3", "source": "wait-sources-lifecycle", "target": "wait-sources-ready"}
-  ],
   "settings": {
-    "viewport_height": 800,
-    "viewport_width": 1280
+    "viewport_width": 1280,
+    "viewport_height": 844
   }
 }

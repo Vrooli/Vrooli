@@ -40,7 +40,6 @@ func runList(core *cliapp.ScenarioApp, args []string) error {
 		Summary:        []string{fmt.Sprintf("Scenarios: %d", resp.Count)},
 		ResultsHeading: "Scenario Inventory",
 		Results:        results,
-		RetrievalHints: []string{support.CLIName + " deployment readiness --scenario <scenario>", support.CLIName + " campaigns list --scenario <scenario> --include-readiness"},
 	}
 	return support.PrintList(*jsonOutput, resp, report)
 }

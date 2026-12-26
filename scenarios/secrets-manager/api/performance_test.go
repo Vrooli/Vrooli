@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -53,19 +51,6 @@ func BenchmarkValidateHandler(b *testing.B) {
 	}
 }
 
-// BenchmarkSecurityScanHandler benchmarks the security scan endpoint
-func BenchmarkSecurityScanHandler(b *testing.B) {
-	router := benchmarkServer().routes()
-	req, _ := http.NewRequest("GET", "/api/v1/security/scan", nil)
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		rr := httptest.NewRecorder()
-		router.ServeHTTP(rr, req)
-	}
-}
-
-// BenchmarkProvisionHandler benchmarks the provision endpoint
 func BenchmarkProvisionHandler(b *testing.B) {
 	router := benchmarkServer().routes()
 	provReq := ProvisionRequest{
@@ -142,71 +127,6 @@ func BenchmarkIsLikelyRequired(b *testing.B) {
 	}
 }
 
-// BenchmarkScanResourceDirectory benchmarks resource directory scanning
-func BenchmarkScanResourceDirectory(b *testing.B) {
-	// Setup
-	tempDir, _ := os.MkdirTemp("", "bench-secrets-manager")
-	defer os.RemoveAll(tempDir)
-
-	resourceDir := filepath.Join(tempDir, "test-resource")
-	if err := os.MkdirAll(resourceDir, 0o755); err != nil {
-		b.Fatal(err)
-	}
-
-	// Create test files
-	files := map[string]string{
-		".env": `API_KEY=test
-DATABASE_URL=postgresql://localhost
-SECRET_TOKEN=abc123
-PORT=8080
-`,
-		"config.yaml": `
-api_key: test
-database:
-  password: secret
-  host: localhost
-`,
-		"settings.json": `{
-  "apiKey": "test",
-  "secretToken": "abc123"
-}`,
-	}
-
-	for name, content := range files {
-		if err := os.WriteFile(filepath.Join(resourceDir, name), []byte(content), 0o644); err != nil {
-			b.Fatal(err)
-		}
-	}
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_, _ = scanResourceDirectory("test-resource", resourceDir)
-	}
-}
-
-// BenchmarkIsTextFile benchmarks text file detection
-func BenchmarkIsTextFile(b *testing.B) {
-	tempDir, _ := os.MkdirTemp("", "bench-text-detection")
-	defer os.RemoveAll(tempDir)
-
-	textFile := filepath.Join(tempDir, "text.txt")
-	if err := os.WriteFile(textFile, []byte("This is a text file with some content"), 0o644); err != nil {
-		b.Fatal(err)
-	}
-
-	binaryFile := filepath.Join(tempDir, "binary.bin")
-	if err := os.WriteFile(binaryFile, []byte{0xFF, 0xFE, 0x00, 0x01, 0x02, 0x03}, 0o644); err != nil {
-		b.Fatal(err)
-	}
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_ = isTextFile(textFile)
-		_ = isTextFile(binaryFile)
-	}
-}
-
-// BenchmarkJSONEncoding benchmarks JSON encoding of responses
 func BenchmarkJSONEncoding(b *testing.B) {
 	response := CredentialCoverageStatus{
 		TotalResources:      10,
@@ -264,41 +184,6 @@ func BenchmarkConcurrentValidation(b *testing.B) {
 	})
 }
 
-// BenchmarkEstimateFileCount benchmarks file count estimation
-func BenchmarkEstimateFileCount(b *testing.B) {
-	tempDir, _ := os.MkdirTemp("", "bench-file-count")
-	defer os.RemoveAll(tempDir)
-
-	scenariosDir := filepath.Join(tempDir, "scenarios")
-	resourcesDir := filepath.Join(tempDir, "resources")
-	if err := os.MkdirAll(scenariosDir, 0o755); err != nil {
-		b.Fatal(err)
-	}
-	if err := os.MkdirAll(resourcesDir, 0o755); err != nil {
-		b.Fatal(err)
-	}
-
-	// Create some test structure
-	for i := 0; i < 10; i++ {
-		dir := filepath.Join(resourcesDir, "resource-"+string(rune('a'+i)))
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			b.Fatal(err)
-		}
-		for j := 0; j < 5; j++ {
-			file := filepath.Join(dir, "file"+string(rune('0'+j))+".txt")
-			if err := os.WriteFile(file, []byte("content"), 0o644); err != nil {
-				b.Fatal(err)
-			}
-		}
-	}
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_ = estimateFileCount(scenariosDir, resourcesDir, "")
-	}
-}
-
-// Performance test with measurements
 func TestPerformanceMetrics(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping performance test in short mode")

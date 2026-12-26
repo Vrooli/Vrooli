@@ -5,16 +5,13 @@ This document describes operator-visible signals without recording secret values
 
 ## Signals
 
-Health, credential-authority coverage, compliance, deployment readiness, scan
-status, and campaign state are the primary signals.
+Check lifecycle health first. Check project credential availability separately. A healthy API may have a locked vault or an unavailable credential provider. While locked, use waiting and inside counts. After unlock, inspect individual requests and sessions. A single agent may hold several handles.
 
 ## Logs
 
 Use `make logs` or `vrooli scenario logs secrets-manager`. Logs may contain resource and scenario identifiers but must not include secret values or access tokens. The API logger applies a final key/value and bearer-token redaction guard; audit details use the same guard and remain metadata-only.
 
 ## Metrics
-
-The scenario reports metadata-derived posture such as required-secret coverage and vulnerability severity distribution. It does not treat secret values as telemetry.
 
 Credential-use activity records successful and failed destination operations. Each
 durable event has a workspace-scoped idempotency key and integrity digest, so a
@@ -33,7 +30,7 @@ Use `/health` and `/api/v1/health` for lifecycle-facing readiness. A missing req
 
 ## Telemetry Gaps
 
-Scheduled deployment-metadata freshness and historical trend alerts remain deferred; see `../internal/PROBLEMS.md`.
+Job completion is the agent’s own report. Verify external effects with the destination. The audit digest checks stored event content. It cannot prove that a privileged database writer has preserved every event. A daily reservation shows a budget commitment, not a provider invoice.
 
 ## Cross-References
 

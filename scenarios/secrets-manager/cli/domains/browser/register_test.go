@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"secrets-manager/cli/internal/testutil"
 	"strings"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 )
 
 func TestProtectedBrowserCommandsUseTrustedTransportAndFixtureRoutes(t *testing.T) {
-	t.Setenv(cliutil.EnvIdentityToken, "trusted-run-token")
+	worker := testutil.Worker(t)
 	manifest, err := os.ReadFile("../../manifest.json")
 	if err != nil {
 		t.Fatal(err)
@@ -23,7 +24,7 @@ func TestProtectedBrowserCommandsUseTrustedTransportAndFixtureRoutes(t *testing.
 	var requests []string
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests = append(requests, r.Method+" "+r.URL.Path)
-		if r.Header.Get(cliutil.HeaderAgentIdentityToken) != "trusted-run-token" || r.Header.Get("Authorization") != "" {
+		if r.Header.Get(cliutil.HeaderAgentIdentityToken) != worker || r.Header.Get("Authorization") != "" {
 			t.Errorf("agent identity header missing: %v", r.Header)
 		}
 		if r.Header.Get(cliutil.HeaderInvocationScenario) != "secrets-manager" || r.Header.Get(cliutil.HeaderInvocationID) == "" {

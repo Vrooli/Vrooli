@@ -55,17 +55,11 @@ test("regenerates the canonical shell and renders the product splash", async () 
       const actual = await readFile(path.join(scratch, isBuildFile ? "" : "src", relativePath));
       if (relativePath === "splash.html") {
         const html = actual.toString("utf8");
-        assert.match(html, /<title>Secrets Manager - Loading<\/title>/);
-        assert.match(html, /src="assets\/icon\.png" alt="Secrets Manager Icon"/);
-        assert.match(html, /#00d4ffaa/);
+        const name = (await readFile(new URL("../../../name.txt", import.meta.url), "utf8")).trim();
+        assert.ok(html.includes(`<title>${name} - Loading</title>`));
+        assert.ok(html.includes(`src="assets/icon.png" alt="${name} Icon"`));
+        assert.match(html, /#ff893aaa/);
         assert.doesNotMatch(html, /\{\{[A-Z][A-Z0-9_]*\}\}/);
-      } else if (relativePath === "preload.ts") {
-        const preload = actual.toString("utf8");
-        assert.match(preload, /installationId: string;/);
-        assert.match(preload, /ipcRenderer\.invoke\("auth:connect-desktop", options\)/);
-        assert.match(preload, /systemTray: true/);
-        assert.match(preload, /autoUpdater: true/);
-        assert.doesNotMatch(preload, /FULL DESKTOP BRIDGE|\{\{|auth:get-credit|auth:set-credit|components:|panInsertion/);
       } else {
         assert.deepEqual(actual, expected, relativePath);
       }
@@ -192,5 +186,46 @@ test("fails closed on an existing materialization lock", async () => {
     assert.equal(await readFile(lockPath, "utf8"), `${JSON.stringify({ pid: process.pid })}\n`);
   } finally {
     await rm(scratch, { recursive: true, force: true });
+  }
+});
+
+test("the direct distribution retains its app-specific preload and handlers", async () => {
+  for (const file of TEMPLATE_FILES) {
+    assert.doesNotMatch(file, /^(preload\.ts|auth\/|ipc\/|native\/)/);
+  }
+  const preload = await readFile(new URL("../src/preload.ts", import.meta.url), "utf8");
+  assert.match(preload, /exposeInMainWorld\("__VROOLI_DISTRIBUTION__", "direct"\)/);
+  assert.match(preload, /installationId: string;/);
+  assert.match(preload, /ipcRenderer\.invoke\("auth:connect-desktop", options\)/);
+  assert.match(preload, /systemTray: true/);
+  assert.match(preload, /autoUpdater: true/);
+  assert.doesNotMatch(preload, /FULL DESKTOP BRIDGE|\{\{|auth:get-credit|auth:set-credit|components:|panInsertion/);
+});
+
+test("packaging rejects an older product, version or UI entry without changing the bundle", async () => {
+  const { default: checkBundle } = await import("./check-bundle.js");
+  const scratch = await mkdtemp(path.join(tmpdir(), "desktop-payload-"));
+  const projectDir = path.join(scratch, "platforms/electron");
+  const check = () => checkBundle({ packager: { projectDir } });
+  try {
+    await mkdir(path.join(projectDir, "bundle/ui/dist"), { recursive: true });
+    await mkdir(path.join(scratch, "ui/dist"), { recursive: true });
+    await writeFile(path.join(scratch, "name.txt"), "Fixture\n");
+    await writeFile(path.join(projectDir, "package.json"), JSON.stringify({version: "1", build: { productName: "Fixture" }}));
+    await writeFile(path.join(scratch, "ui/dist/index.html"), "current");
+    const payload = path.join(projectDir, "bundle/ui/dist/index.html");
+    const manifest = path.join(projectDir, "bundle/bundle.json");
+    await writeFile(payload, "current");
+    for (const app of [{name: "Old", version: "1"}, {name: "Fixture", version: "0"}]) {
+      await writeFile(manifest, JSON.stringify({app}));
+      await assert.rejects(check(), /does not match/);
+    }
+    await writeFile(manifest, JSON.stringify({app: {name: "Fixture", version: "1"}}));
+    await check();
+    await writeFile(payload, "earlier");
+    await assert.rejects(check(), /does not match/);
+    assert.equal(await readFile(payload, "utf8"), "earlier");
+  } finally {
+    await rm(scratch, {recursive: true, force: true});
   }
 });

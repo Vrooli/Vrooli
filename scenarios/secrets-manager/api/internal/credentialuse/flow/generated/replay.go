@@ -19,15 +19,15 @@ func RunReplay(t *testing.T, transition Transition) {
 	t.Helper()
 	artifact := modeltest.LoadFormalArtifact(t, "artifact.json")
 	modeltest.AssertFormalArtifactFresh(t, artifact, modeltest.FormalArtifactExpectation{
-		ContractPath:    CredentialUseContractPath,
-		ContractSHA256:  CredentialUseContractSHA256,
-		ModelPath:       CredentialUseModelPath,
-		ModelSHA256:     CredentialUseModelSHA256,
-		GeneratorPath:   CredentialUseGeneratorPath,
-		GeneratorSHA256: CredentialUseGeneratorSHA256,
-		Invariants:      CredentialUseFormalExpectedInvariants(),
-		GeneratedChecks: CredentialUseFormalExpectedGeneratedChecks(),
+		ContractPath:    BrowserLeaseContractPath,
+		ContractSHA256:  BrowserLeaseContractSHA256,
+		ModelPath:       BrowserLeaseModelPath,
+		ModelSHA256:     BrowserLeaseModelSHA256,
+		GeneratorPath:   BrowserLeaseGeneratorPath,
+		GeneratorSHA256: BrowserLeaseGeneratorSHA256,
+		Invariants:      BrowserLeaseFormalExpectedInvariants(),
+		GeneratedChecks: BrowserLeaseFormalExpectedGeneratedChecks(),
 	})
-	modeltest.AssertFormalTransitionsReplay(t, artifact, AllCredentialUseStatuses(), AllCredentialUseEvents(), transition)
-	modeltest.AssertFormalTracesReplay(t, artifact, AllCredentialUseStatuses(), AllCredentialUseEvents(), transition)
+	modeltest.AssertFormalTransitionsReplay(t, artifact, AllBrowserLeaseStatuses(), AllBrowserLeaseEvents(), transition)
+	modeltest.AssertFormalTracesReplay(t, artifact, AllBrowserLeaseStatuses(), AllBrowserLeaseEvents(), transition)
 }

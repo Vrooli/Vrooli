@@ -1,7 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Secrets Manager">
-  <rect width="64" height="64" rx="14" fill="#010510"/>
-  <path d="M20 29v-6a12 12 0 0 1 24 0v6" fill="none" stroke="#34d399" stroke-width="6" stroke-linecap="round"/>
-  <rect x="14" y="27" width="36" height="27" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="3"/>
-  <circle cx="32" cy="40" r="4" fill="#f8fafc"/>
-  <path d="M32 44v5" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="A door on a planet">
+  <rect width="128" height="128" fill="#103949"/>
+  <circle cx="64" cy="64" r="48" fill="#db622b"/>
+  <ellipse cx="64" cy="60" rx="48" ry="44" fill="#ff893a"/>
+  <path d="M43 101V68a21 21 0 0 1 42 0v33Z" stroke="#fff6df" stroke-width="6" fill="#17596b"/>
+  <circle cx="75" cy="79" r="3" fill="#fff6df"/>
+  <path d="M93 14q0 14-14 14 14 0 14 14 0-14 14-14-14 0-14-14" fill="#fff5bd"/>
 </svg>

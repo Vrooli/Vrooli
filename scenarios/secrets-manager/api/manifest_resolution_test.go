@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -27,11 +26,6 @@ func TestCredentialDescriptorsResolveFromRepositoryRoot(t *testing.T) {
 	resolved, err := credentialDescriptorForEnv("demo", "demo_key")
 	if err != nil || resolved.Field != "value" || !resolved.Required {
 		t.Fatalf("case-insensitive descriptor lookup/default field = %+v, %v", resolved, err)
-	}
-	resolver := NewResourceResolver(nil, nil)
-	parsed := resolver.parseResourcesFromServiceJSON([]byte(`{"service":{"dependencies":{"resources":{"demo":{},"cache":{}}}}}`))
-	if !reflect.DeepEqual(parsed, []string{"cache", "demo"}) {
-		t.Fatalf("parsed resources = %v, want [cache demo]", parsed)
 	}
 }
 
@@ -160,5 +154,23 @@ func writeResourceManifest(t *testing.T, root, resource, manifest string) {
 	}
 	if err := os.WriteFile(path, []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// [REQ:SEC-VLT-005]
+func TestProvisionRejectsUndeclaredFieldBeforeAuthorityWrite(t *testing.T) {
+	root := newManifestFixtureRoot(t)
+	writeResourceManifest(t, root, "demo", `{"credentials":{"descriptors":[{"logical_id":"demo/key","field":"value","env":"DEMO_KEY"}]}}`)
+	t.Setenv("VROOLI_SOURCE_ROOT", root)
+	t.Setenv("VROOLI_ROOT", "")
+	original := provisionCredential
+	t.Cleanup(func() { provisionCredential = original })
+	provisionCredential = func(context.Context, credentialDescriptor, string) error {
+		t.Fatal("undeclared field reached the authority")
+		return nil
+	}
+	results, err := (&CredentialHandlers{}).provisionCredentials(context.Background(), "demo", map[string]string{"OTHER_KEY": "invented"})
+	if err == nil || len(results) != 1 || results[0].Status != "failed" || results[0].EnvKey != "OTHER_KEY" {
+		t.Fatalf("expected failure for OTHER_KEY, got %v, %v", results, err)
 	}
 }

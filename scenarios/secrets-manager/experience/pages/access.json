@@ -4,100 +4,100 @@
   "schemaVersion": "1.1.0",
   "page": {
     "id": "access",
-    "title": "Access",
+    "title": "Your answers",
     "routes": [
       "/access"
     ],
-    "purpose": "Review bounded grants and access requests with decisions tied to an immutable request digest.",
+    "purpose": "Check current access and locate the control that ends every session.",
     "prd_refs": [
-      "OT-P1-001"
+      "OT-P0-013"
     ]
   },
   "priorities": [
     {
-      "statement": "The scope, expiry, and consequence of an access decision are visible together."
+      "statement": "Check current access and locate the control that ends every session."
+    },
+    {
+      "statement": "When locked, show the lock before any personal details."
     }
   ],
   "states": [
     {
       "id": "default",
-      "description": "The page is ready for its primary task."
+      "description": "Check current access and locate the control that ends every session."
     },
     {
       "id": "loading",
-      "description": "The page is loading protected metadata."
+      "description": "The app checks whether this vault is locked."
     },
     {
-      "id": "empty",
-      "description": "The page is ready but has no records to show."
-    },
-    {
-      "id": "partial",
-      "description": "The primary task is usable while supporting evidence is unavailable."
+      "id": "locked",
+      "description": "The lock replaces the workspace and its private content."
     },
     {
       "id": "request-error",
-      "description": "The page explains the failed request and offers a recovery path."
-    },
-    {
-      "id": "permission-denied",
-      "description": "The current principal cannot use this destination or action."
+      "description": "A failed request offers a retry without revealing stored values."
     }
   ],
   "elements": [
     {
-      "id": "access-region",
-      "role": "region",
-      "name": "Access control"
-    },
-    {
-      "id": "grant-action",
+      "id": "primary",
       "role": "button",
-      "name": "Create reviewed grant"
+      "name": "Send everyone out"
     },
     {
-      "id": "request-list",
-      "role": "list",
-      "name": "Approval requests"
+      "id": "lock",
+      "role": "heading",
+      "name": "Locked"
     }
   ],
   "claims": [
     {
-      "id": "decision-scope",
+      "id": "task",
       "type": "element-present",
-      "statement": "Approval requests and their decision actions are presented in the access control region.",
+      "statement": "Check current access and locate the control that ends every session.",
       "tier": "manual",
       "elements": [
-        "access-region",
-        "request-list"
+        "primary"
       ],
       "states": [
-        "default",
-        "empty"
+        "default"
       ]
     },
     {
-      "id": "permission-boundary",
+      "id": "privacy",
       "type": "state-covered",
-      "statement": "A denied principal receives an explicit permission state instead of an implied success.",
+      "statement": "The locked screen keeps names and private records out of view.",
       "tier": "manual",
       "elements": [
-        "access-region"
+        "lock"
       ],
       "states": [
-        "permission-denied"
+        "locked"
       ]
     }
   ],
+  "bindings": {
+    "elements": {
+      "primary": {
+        "selector": "[data-experience-surface=\"access-workspace\"] [data-testid=\"everyone-out\"]"
+      },
+      "lock": {
+        "selector": "main .locked h1"
+      }
+    },
+    "regions": {
+      "routed-page": {
+        "selector": "main[data-experience-region=\"routed-page\"]"
+      }
+    }
+  },
   "regions": [
     {
-      "id": "access-workspace",
-      "purpose": "Create grants and review pending requests.",
+      "id": "routed-page",
+      "purpose": "Check the lock before rendering private details for this destination.",
       "component": {
-        "library": {
-          "component": "approval-prompt",
-          "version": "1.2.1"
-        }
+        "local": "password-manager-page"
       },
       "lifecycle": {
         "kind": "async",
@@ -110,23 +110,5 @@
         ]
       }
     }
-  ],
-  "bindings": {
-    "regions": {
-      "access-workspace": {
-        "selector": "[data-experience-surface=\"access-workspace\"]"
-      }
-    },
-    "elements": {
-      "access-region": {
-        "selector": "[data-experience-surface=\"access-workspace\"]"
-      },
-      "grant-action": {
-        "selector": "button.button-primary"
-      },
-      "request-list": {
-        "selector": ".muted-card"
-      }
-    }
-  }
+  ]
 }

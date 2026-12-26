@@ -4,107 +4,100 @@
   "schemaVersion": "1.1.0",
   "page": {
     "id": "vault",
-    "title": "Vault",
+    "title": "Passwords",
     "routes": [
-      "/",
       "/vault"
     ],
-    "purpose": "Find and manage encrypted credential metadata while keeping values behind explicit actions.",
+    "purpose": "Find a saved login or start a new one without exposing its password.",
     "prd_refs": [
-      "OT-P1-001"
+      "OT-P0-004"
     ]
   },
   "priorities": [
     {
-      "statement": "Credential metadata and safe actions remain understandable before any secret value is requested."
+      "statement": "Find a saved login or start a new one without exposing its password."
+    },
+    {
+      "statement": "When locked, show the lock before any personal details."
     }
   ],
   "states": [
     {
       "id": "default",
-      "description": "The page is ready for its primary task."
+      "description": "Find a saved login or start a new one without exposing its password."
     },
     {
       "id": "loading",
-      "description": "The page is loading protected metadata."
+      "description": "The app checks whether this vault is locked."
     },
     {
-      "id": "empty",
-      "description": "The page is ready but has no records to show."
-    },
-    {
-      "id": "partial",
-      "description": "The primary task is usable while supporting evidence is unavailable."
+      "id": "locked",
+      "description": "The lock replaces the workspace and its private content."
     },
     {
       "id": "request-error",
-      "description": "The page explains the failed request and offers a recovery path."
-    },
-    {
-      "id": "permission-denied",
-      "description": "The current principal cannot use this destination or action."
+      "description": "A failed request offers a retry without revealing stored values."
     }
   ],
   "elements": [
     {
-      "id": "collection",
-      "role": "region",
-      "name": "Encrypted inventory"
-    },
-    {
-      "id": "search",
+      "id": "primary",
       "role": "searchbox",
-      "name": "Search vault"
+      "name": "Search passwords"
     },
     {
-      "id": "new-item",
-      "role": "button",
-      "name": "New item"
-    },
-    {
-      "id": "inspector",
-      "role": "region",
-      "name": "Selected item"
+      "id": "lock",
+      "role": "heading",
+      "name": "Locked"
     }
   ],
   "claims": [
     {
-      "id": "explicit-reveal",
-      "type": "affordance-present",
-      "statement": "The selected item exposes a named reveal action and keeps values absent from ordinary metadata views.",
+      "id": "task",
+      "type": "element-present",
+      "statement": "Find a saved login or start a new one without exposing its password.",
       "tier": "manual",
       "elements": [
-        "collection",
-        "inspector"
-      ],
-      "states": [
-        "default",
-        "empty"
-      ]
-    },
-    {
-      "id": "keyboard-selection",
-      "type": "keyboard-reachable",
-      "statement": "Collection selection and inspector actions are reachable with keyboard input.",
-      "tier": "manual",
-      "elements": [
-        "collection",
-        "inspector"
+        "primary"
       ],
       "states": [
         "default"
       ]
+    },
+    {
+      "id": "privacy",
+      "type": "state-covered",
+      "statement": "The locked screen keeps names and private records out of view.",
+      "tier": "manual",
+      "elements": [
+        "lock"
+      ],
+      "states": [
+        "locked"
+      ]
     }
   ],
+  "bindings": {
+    "elements": {
+      "primary": {
+        "selector": "[data-experience-surface=\"vault-collection\"] input[aria-label=\"Search passwords\"]"
+      },
+      "lock": {
+        "selector": "main .locked h1"
+      }
+    },
+    "regions": {
+      "routed-page": {
+        "selector": "main[data-experience-region=\"routed-page\"]"
+      }
+    }
+  },
   "regions": [
     {
-      "id": "vault-collection",
-      "purpose": "Browse, filter, and select credential metadata.",
+      "id": "routed-page",
+      "purpose": "Check the lock before rendering private details for this destination.",
       "component": {
-        "library": {
-          "component": "collection-page",
-          "version": "1.7.1"
-        }
+        "local": "password-manager-page"
       },
       "lifecycle": {
         "kind": "async",
@@ -116,46 +109,6 @@
           "error"
         ]
       }
-    },
-    {
-      "id": "vault-inspector",
-      "purpose": "Inspect the selected item and expose only explicit safe actions.",
-      "component": {
-        "library": {
-          "component": "inspector-layout",
-          "version": "1.1.5"
-        }
-      },
-      "lifecycle": {
-        "kind": "static",
-        "states": [
-          "static"
-        ]
-      }
     }
-  ],
-  "bindings": {
-    "regions": {
-      "vault-collection": {
-        "selector": "[data-experience-surface=\"vault-collection\"]"
-      },
-      "vault-inspector": {
-        "selector": "[data-experience-surface=\"vault-inspector\"]"
-      }
-    },
-    "elements": {
-      "collection": {
-        "selector": "[data-experience-surface=\"vault-collection\"]"
-      },
-      "search": {
-        "selector": "[aria-label=\"Search vault\"]"
-      },
-      "new-item": {
-        "selector": "button.button-primary"
-      },
-      "inspector": {
-        "selector": "[data-experience-surface=\"vault-inspector\"]"
-      }
-    }
-  }
+  ]
 }

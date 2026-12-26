@@ -26,10 +26,12 @@ func nativeHostRequest(t *testing.T, router http.Handler, method, path string, b
 	return response
 }
 
+// [REQ:SEC-BROWSER-001]
+// [REQ:SEC-EXT-004]
 func TestNativeHostAuthorityBindsGrantOriginRevisionAndRevocation(t *testing.T) {
 	t.Setenv("SECRETS_MANAGER_NATIVE_HOST_TOKEN", "native-host-test-token")
 	router := newAPIServer(nil, NewLogger("native-host-test")).routes()
-	if response := nativeHostRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", nil); response.Code != http.StatusOK {
+	if response := nativeHostRequest(t, router, http.MethodPost, "/api/v1/vaults/vault-a/unlock", map[string]string{"passphrase": fixturePassphrase}); response.Code != http.StatusOK {
 		t.Fatalf("vault unlock status = %d: %s", response.Code, response.Body.String())
 	}
 

@@ -7,6 +7,8 @@ import { parseArgs } from "node:util";
 
 // Secrets Manager owns app-specific files. Materialize only the allowlisted
 // template shell, with local branding substitutions for the splash screen.
+// The credential-specific IPC, auth and preload surfaces stay together with
+// their app-owned main process. The generic bridge grants other capabilities.
 export const ROOT_TEMPLATE_FILES = new Set([
   "scripts/post-build-windows.js",
   "scripts/setup-dmg-license.js",
@@ -14,23 +16,9 @@ export const ROOT_TEMPLATE_FILES = new Set([
 ]);
 
 export const TEMPLATE_FILES = Object.freeze([
-  "auth/adapters.ts",
-  "auth/desktop-link.ts",
-  "auth/local-identity-proof.test.ts",
-  "auth/local-identity-proof.ts",
-  "auth/loopback-authorization.ts",
-  "auth/session-storage.ts",
-  "auth/session-types.ts",
-  "auth/website-session.ts",
   "bundle/index.ts",
   "bundle/types.ts",
   "bundle/validator.ts",
-  "ipc/desktop-handlers.ts",
-  "ipc/index.ts",
-  "native/activation-owner.ts",
-  "native/menus.ts",
-  "native/presentation.ts",
-  "preload.ts",
   "runtime/bundled-environment.ts",
   "runtime/bundled-startup.ts",
   "runtime/control-client.ts",
@@ -48,12 +36,13 @@ export const TEMPLATE_FILES = Object.freeze([
   "runtime/types.ts",
   "runtime/v8-cache-options.ts",
   "runtime/validation-context.ts",
-  "splash-preload.ts",
   "splash/index.ts",
   "splash/manager.ts",
   "splash/server-readiness.ts",
   "splash/types.ts",
   "storage/app-storage.ts",
+  "storage/appimage-install.ts",
+  "storage/artifact-ref.ts",
   "storage/desktop-updater.ts",
   "storage/update-apply.ts",
   "storage/index.ts",
@@ -90,41 +79,24 @@ function escapeSplashText(value) {
 
 async function renderSplash(bytes) {
   const metadata = JSON.parse(await readFile(path.join(scriptRoot, "package.json"), "utf8"));
+  const productName = (await readFile(path.join(scriptRoot, "../../name.txt"), "utf8")).trim();
+  const { service } = JSON.parse(await readFile(path.join(scriptRoot, "../../.vrooli/service.json"), "utf8"));
+  if (service.displayName !== productName || metadata.build.productName !== productName || metadata.build.linux.desktop.entry.Name !== productName ||
+      metadata.build.linux.desktop.entry.Comment !== metadata.description) {
+    throw new Error("Refresh the Electron product and desktop entry metadata from name.txt");
+  }
   const values = {
     APP_DISPLAY_NAME: escapeSplashText(metadata.build.productName),
     APP_DESCRIPTION: escapeSplashText(metadata.description),
     APP_ICON_PATH: "assets/icon.png",
-    SPLASH_BACKGROUND_START: "#1a1a1a",
-    SPLASH_BACKGROUND_END: "#2d2d2d",
-    SPLASH_TEXT_COLOR: "#ffffff",
-    SPLASH_ACCENT_COLOR: "#00d4ff",
+    SPLASH_BACKGROUND_START: "#103949",
+    SPLASH_BACKGROUND_END: "#17596b",
+    SPLASH_TEXT_COLOR: "#fff6df",
+    SPLASH_ACCENT_COLOR: "#ff893a",
   };
   return Buffer.from(bytes.toString("utf8").replace(/\{\{([A-Z][A-Z0-9_]*)\}\}/g, (_, name) => {
     if (!Object.hasOwn(values, name)) {
       throw new Error(`unknown splash template placeholder: ${name}`);
-    }
-    return values[name];
-  }));
-}
-
-function renderPreload(bytes) {
-  // Electron's sandbox loads one preload script. The full desktop shell has
-  // account-link, credit and component handlers that this app does not register.
-  const values = {
-    ENABLE_SYSTEM_TRAY: "true",
-    ENABLE_AUTO_UPDATER: "true",
-    NATIVE_EXTENSION_CONFIG: "null",
-  };
-  const source = bytes.toString("utf8")
-    .replace(/^\/\/ BEGIN FULL DESKTOP BRIDGE\n[\s\S]*?^\/\/ END FULL DESKTOP BRIDGE\n/gm, "")
-    .replaceAll("installationId?: string;", "installationId: string;")
-    .replace("}) => Promise<DesktopLinkStatus>;", "}) => Promise<void>;");
-  if (source.includes("FULL DESKTOP BRIDGE") || source.includes("DesktopLinkStatus")) {
-    throw new Error("could not render the Secrets Manager preload capability profile");
-  }
-  return Buffer.from(source.replace(/\{\{([A-Z][A-Z0-9_]*)\}\}/g, (_, name) => {
-    if (!Object.hasOwn(values, name)) {
-      throw new Error(`unknown preload template placeholder: ${name}`);
     }
     return values[name];
   }));
@@ -269,7 +241,6 @@ export async function materializeTemplate({
       const templateBytes = await readFile(sourcePath);
       let sourceBytes = templateBytes;
       if (relativePath === "splash.html") sourceBytes = await renderSplash(templateBytes);
-      if (relativePath === "preload.ts") sourceBytes = renderPreload(templateBytes);
       const sourceHash = digest(sourceBytes);
       nextReceipt[relativePath] = sourceHash;
       const pending = receipt.pending[relativePath];

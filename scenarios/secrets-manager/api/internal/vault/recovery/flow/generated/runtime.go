@@ -23,8 +23,8 @@ const (
 const RecoveryContractPath = "api/internal/vault/recovery/flow/flow.json"
 const RecoveryModelPath = "api/internal/vault/recovery/flow/generated/model.qnt"
 const RecoveryGeneratorPath = "flow-verifier"
-const RecoveryContractSHA256 = "0841d66f0f5f7dd320e9497ac3095f7c0102cc977d18f4454bd905b81bd802dd"
-const RecoveryModelSHA256 = "3e4524960b8393943d5b9c234122a930e39d52a665697a1996dc9c7de062bbbf"
+const RecoveryContractSHA256 = "a51fc987d5c9de8ef40bbd7ee9c766de190053dc64a4a9cc3ce3383757d588cb"
+const RecoveryModelSHA256 = "b0f3c88d65bb3cac06b365bc97ad3603ad382b1e9d9cf3e7441429017701d9ad"
 const RecoveryGeneratorSHA256 = "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090"
 
 var recoveryFormalInvariants = []string{"TypeOK", "IllegalTransitionsPreserveState", "EpochNeverRegresses"}

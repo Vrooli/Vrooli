@@ -1,83 +1,67 @@
 {
   "metadata": {
-    "description": "Generated observer smoke for active experience page access.",
+    "name": "experience-access",
+    "description": "Open Your answers at /access. Verify the requested route and its primary control or the locked screen.",
+    "requirement": "SEC-UI-ACCESS-001",
+    "version": "1",
     "execution_mode": "observer",
     "labels": {
       "reset": "none",
       "spec_entry_id": "access",
-      "surface": "experience-access"
-    },
-    "name": "experience-access-spec-smoke",
-    "requirement": "OT-P1-001",
-    "version": "1"
+      "surface": "experience-access",
+      "requirements_json": "[\"SEC-UI-ACCESS-001\"]"
+    }
   },
   "nodes": [
     {
+      "id": "open-access",
       "action": {
-        "metadata": {
-          "label": "Open Access"
-        },
+        "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
-          "scenario": "secrets-manager",
+          "scenario": "@scenario/self",
           "scenario_path": "/access",
-          "timeout_ms": 30000,
-          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE"
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
         },
-        "type": "ACTION_TYPE_NAVIGATE"
-      },
-      "id": "navigate-access"
+        "metadata": {
+          "label": "Open Your answers"
+        }
+      }
     },
     {
+      "id": "assert-route",
       "action": {
-        "metadata": {
-          "label": "Primary binding visible"
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/route.access",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Your answers did not show the requested destination."
         },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "@selector/navigation.access",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
+        "metadata": {
+          "label": "Verify the requested destination"
         }
-      },
-      "id": "wait-access-primary-binding"
+      }
     },
     {
+      "id": "assert-ready",
       "action": {
-        "metadata": {
-          "label": "Access workspace exposes its authored lifecycle"
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/ready.access",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Your answers did not show its main control or lock screen."
         },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "[data-experience-surface=\"access-workspace\"][data-experience-state=\"loading\"], [data-experience-surface=\"access-workspace\"][data-experience-state=\"ready\"]",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
-        }
-      },
-      "id": "wait-access-lifecycle"
-    },
-    {
-      "action": {
         "metadata": {
-          "label": "Access workspace reaches ready"
-        },
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "[data-experience-surface=\"access-workspace\"][data-experience-state=\"ready\"]",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
+          "label": "Verify its main control or lock screen"
         }
-      },
-      "id": "wait-access-ready"
+      }
     }
   ],
-  "edges": [
-    {"id": "e1", "source": "navigate-access", "target": "wait-access-primary-binding"},
-    {"id": "e2", "source": "wait-access-primary-binding", "target": "wait-access-lifecycle"},
-    {"id": "e3", "source": "wait-access-lifecycle", "target": "wait-access-ready"}
-  ],
   "settings": {
-    "viewport_height": 800,
-    "viewport_width": 1280
+    "viewport_width": 390,
+    "viewport_height": 844
   }
 }

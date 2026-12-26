@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 
+contextBridge.exposeInMainWorld("__VROOLI_DISTRIBUTION__", "direct");
+
 // The packaged-launch producer receives renderer-owned readiness marks without
 // exposing an additional page API. A scenario may declare
 // performance.mark("app-interactive"); otherwise the bounded fallback waits

@@ -21,12 +21,10 @@ func TestDesktopDatabaseProvidesPrivatePortableSecretMetadata(t *testing.T) {
 
 	_, err = db.ExecContext(context.Background(), `INSERT INTO resource_secrets (id, resource_name, secret_key, secret_type, required) VALUES ('secret-1', 'vault', 'VAULT_TOKEN', 'token', 1)`)
 	testutil.RequireNoError(t, err, "insert resource secret")
-	_, err = db.ExecContext(context.Background(), `INSERT INTO secret_deployment_strategies (id, resource_secret_id, tier, handling_strategy) VALUES ('strategy-1', 'secret-1', 'tier-2-desktop', 'prompt')`)
-	testutil.RequireNoError(t, err, "insert deployment strategy")
 
 	detail, err := fetchResourceDetail(context.Background(), db, "vault")
 	testutil.RequireNoError(t, err, "fetch resource detail")
-	if len(detail.Secrets) != 1 || detail.Secrets[0].TierStrategies["tier-2-desktop"] != "prompt" {
+	if len(detail.Secrets) != 1 || detail.Secrets[0].SecretKey != "VAULT_TOKEN" {
 		t.Fatalf("unexpected desktop secret detail: %#v", detail)
 	}
 

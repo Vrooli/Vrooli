@@ -6,7 +6,6 @@ import (
 )
 
 // TestNewSecretValidator tests validator initialization
-// [REQ:SEC-VLT-003] Secret validation framework
 func TestNewSecretValidator(t *testing.T) {
 	validator := NewSecretValidator(nil)
 	if validator == nil {

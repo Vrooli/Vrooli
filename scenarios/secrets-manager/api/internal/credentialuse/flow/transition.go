@@ -9,19 +9,19 @@ import (
 // lifecycle function used by the API runtime.
 func TransitionCredentialUse(status generated.Status, event generated.Event) (generated.Status, error) {
 	statuses := map[generated.Status]credentialuse.Status{
-		generated.CredentialUsePreparing:   credentialuse.Preparing,
-		generated.CredentialUseActive:      credentialuse.Active,
-		generated.CredentialUseClosing:     credentialuse.Closing,
-		generated.CredentialUseClosed:      credentialuse.Closed,
-		generated.CredentialUseExpired:     credentialuse.Expired,
-		generated.CredentialUseInvalidated: credentialuse.RecoveryInvalidated,
+		generated.BrowserLeasePreparing:   credentialuse.Preparing,
+		generated.BrowserLeaseActive:      credentialuse.Active,
+		generated.BrowserLeaseClosing:     credentialuse.Closing,
+		generated.BrowserLeaseClosed:      credentialuse.Closed,
+		generated.BrowserLeaseExpired:     credentialuse.Expired,
+		generated.BrowserLeaseInvalidated: credentialuse.RecoveryInvalidated,
 	}
 	events := map[generated.Event]credentialuse.Event{
-		generated.CredentialUsePublish:        credentialuse.Publish,
-		generated.CredentialUseBeginClose:     credentialuse.BeginClose,
-		generated.CredentialUseCloseSucceeded: credentialuse.CloseSucceeded,
-		generated.CredentialUseLeaseExpired:   credentialuse.LeaseExpired,
-		generated.CredentialUseInvalidate:     credentialuse.InvalidateByRecovery,
+		generated.BrowserLeasePublish:        credentialuse.Publish,
+		generated.BrowserLeaseBeginClose:     credentialuse.BeginClose,
+		generated.BrowserLeaseCloseSucceeded: credentialuse.CloseSucceeded,
+		generated.BrowserLeaseLeaseExpired:   credentialuse.LeaseExpired,
+		generated.BrowserLeaseInvalidate:     credentialuse.InvalidateByRecovery,
 	}
 	current, knownStatus := statuses[status]
 	transition, knownEvent := events[event]
@@ -34,16 +34,16 @@ func TransitionCredentialUse(status generated.Status, event generated.Event) (ge
 	}
 	switch next {
 	case credentialuse.Preparing:
-		return generated.CredentialUsePreparing, nil
+		return generated.BrowserLeasePreparing, nil
 	case credentialuse.Active:
-		return generated.CredentialUseActive, nil
+		return generated.BrowserLeaseActive, nil
 	case credentialuse.Closing:
-		return generated.CredentialUseClosing, nil
+		return generated.BrowserLeaseClosing, nil
 	case credentialuse.Closed:
-		return generated.CredentialUseClosed, nil
+		return generated.BrowserLeaseClosed, nil
 	case credentialuse.Expired:
-		return generated.CredentialUseExpired, nil
+		return generated.BrowserLeaseExpired, nil
 	default:
-		return generated.CredentialUseInvalidated, nil
+		return generated.BrowserLeaseInvalidated, nil
 	}
 }

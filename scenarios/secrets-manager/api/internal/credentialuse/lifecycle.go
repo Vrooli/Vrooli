@@ -4,8 +4,10 @@ package credentialuse
 
 import "fmt"
 
-type Status string
-type Event string
+type (
+	Status string
+	Event  string
+)
 
 const (
 	Preparing           Status = "preparing"

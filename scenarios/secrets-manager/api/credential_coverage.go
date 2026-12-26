@@ -4,15 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 // -----------------------------------------------------------------------------
@@ -145,28 +141,7 @@ func credentialConfiguredDescriptor(ctx context.Context, descriptor credentialDe
 func listKnownResources() []string {
 	names := map[string]struct{}{}
 
-	// From .vrooli/service.json dependencies.resources
-	servicePath := filepath.Join(getVrooliRoot(), ".vrooli", "service.json")
-	if data, err := os.ReadFile(servicePath); err == nil {
-		var cfg struct {
-			Dependencies struct {
-				Resources map[string]struct {
-					Enabled *bool `json:"enabled"`
-				} `json:"resources"`
-			} `json:"dependencies"`
-		}
-		if err := json.Unmarshal(data, &cfg); err == nil {
-			for name, res := range cfg.Dependencies.Resources {
-				if res.Enabled != nil && !*res.Enabled {
-					continue
-				}
-				if name != "" {
-					names[name] = struct{}{}
-				}
-			}
-		}
-	}
-
+	addDeclaredResources(names)
 	// From resources directory (covers local resources without secrets)
 	resourcesDir := filepath.Join(getVrooliRoot(), "resources")
 	if entries, err := os.ReadDir(resourcesDir); err == nil {
@@ -183,79 +158,6 @@ func listKnownResources() []string {
 	}
 	sort.Strings(slice)
 	return slice
-}
-
-func scanResourceDirectory(resourceName, resourceDir string) ([]ResourceSecret, error) {
-	var secrets []ResourceSecret
-
-	// Patterns to look for environment variables and credentials
-	envVarPatterns := []*regexp.Regexp{
-		regexp.MustCompile(`\$\{([A-Z_]+[A-Z0-9_]*)\}`),            // ${VAR_NAME}
-		regexp.MustCompile(`\$([A-Z_]+[A-Z0-9_]*)`),                // $VAR_NAME
-		regexp.MustCompile(`([A-Z_]+[A-Z0-9_]*)=`),                 // VAR_NAME=
-		regexp.MustCompile(`env\.([A-Z_]+[A-Z0-9_]*)`),             // env.VAR_NAME
-		regexp.MustCompile(`getenv\("([A-Z_]+[A-Z0-9_]*)"\)`),      // getenv("VAR_NAME")
-		regexp.MustCompile(`os[.]Getenv\("([A-Z_]+[A-Z0-9_]*)"\)`), // Go environment getter syntax
-	}
-
-	// Walk through resource directory
-	err := filepath.WalkDir(resourceDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil // Skip files we can't read
-		}
-
-		// Skip directories and non-text files
-		if d.IsDir() || !isTextFile(path) {
-			return nil
-		}
-
-		// Read file content
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return nil // Skip files we can't read
-		}
-
-		// Search for environment variables
-		foundVars := make(map[string]bool)
-		for _, pattern := range envVarPatterns {
-			matches := pattern.FindAllStringSubmatch(string(content), -1)
-			for _, match := range matches {
-				if len(match) > 1 {
-					varName := match[1]
-					if !foundVars[varName] && IsLikelySecret(varName) {
-						foundVars[varName] = true
-
-						secret := ResourceSecret{
-							ID:                uuid.New().String(),
-							ResourceName:      resourceName,
-							SecretKey:         varName,
-							SecretType:        ClassifySecretType(varName),
-							Required:          IsLikelyRequired(varName),
-							Description:       stringPtr(fmt.Sprintf("Environment variable found in %s", filepath.Base(path))),
-							ValidationPattern: nil,
-							DocumentationURL:  nil,
-							DefaultValue:      nil,
-							CreatedAt:         time.Now(),
-							UpdatedAt:         time.Now(),
-						}
-						secrets = append(secrets, secret)
-					}
-				}
-			}
-		}
-
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return secrets, nil
-}
-
-func isTextFile(path string) bool {
-	ext := strings.ToLower(filepath.Ext(path))
-	return IsTextFileExtension(ext)
 }
 
 func resolveCredentialMapping(resourceName, key string) (secretMapping, bool) {
@@ -284,4 +186,28 @@ func resolveCredentialMapping(resourceName, key string) (secretMapping, bool) {
 type secretMapping struct {
 	LogicalID string
 	Field     string
+}
+
+func addDeclaredResources(names map[string]struct{}) {
+	// From .vrooli/service.json dependencies.resources
+	servicePath := filepath.Join(getVrooliRoot(), ".vrooli", "service.json")
+	if data, err := os.ReadFile(servicePath); err == nil {
+		var cfg struct {
+			Dependencies struct {
+				Resources map[string]struct {
+					Enabled *bool `json:"enabled"`
+				} `json:"resources"`
+			} `json:"dependencies"`
+		}
+		if err := json.Unmarshal(data, &cfg); err == nil {
+			for name, res := range cfg.Dependencies.Resources {
+				if res.Enabled != nil && !*res.Enabled {
+					continue
+				}
+				if name != "" {
+					names[name] = struct{}{}
+				}
+			}
+		}
+	}
 }

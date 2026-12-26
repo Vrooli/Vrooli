@@ -1,25 +1,21 @@
-# Performance — Secrets Manager
-
-
-This document records performance constraints for operational scans and posture queries.
+# Performance
 
 ## Budgets
 
-Health and posture queries should complete promptly under a healthy lifecycle. Security scanning must respect file and context limits.
+An unlock includes password verification. Searching metadata should avoid decrypting the inventory. Save latency includes the durability cost of a transaction. Report those observations separately and include the verifier cost and storage mode.
 
-## Current Measurements
+## Current measurements
 
-Use Test Genie performance evidence and scenario-local tests as the source of current measurement; do not freeze derived performance counts in this document.
+Run `go test -count=1 -v -run TestThousandLoginsSurviveInterruptedSave .` inside the API module. It uses invented logins and a disposable SQLite database. The test checks that a partially completed save cannot replace the committed record. Timings from a test-cost bcrypt verifier do not predict operator unlock latency.
 
-## Known Constraints
+## Known constraints
 
-Full filesystem scans and broad test suites can take substantial time. Desktop SQLite uses a constrained connection pool, so nested queries must close result cursors before issuing another query.
+SQLite has a bounded connection pool. Close result cursors before nested queries. Avoid measuring during a parallel repository build unless contention is the point of the measurement.
 
-## Regression Procedure
+## Regression procedure
 
-Run the server-owned scenario suite and inspect the terminal Test Genie artifacts. Investigate increased runtimes before altering timeouts.
+Compare the same fixture, storage settings and verifier cost. Check the saved revision and restored payload after the interruption. Use Test Genie for scenario-level runtime evidence.
 
-## Cross-References
+## Cross-references
 
-- [Testing](TESTING.md)
-- [Troubleshooting](../guides/troubleshooting.md)
+[Testing](TESTING.md) and [troubleshooting](../guides/troubleshooting.md).

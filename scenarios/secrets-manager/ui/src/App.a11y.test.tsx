@@ -36,6 +36,11 @@ const api = vi.hoisted(() => ({
   setToken: vi.fn()
   ,exportAudit: vi.fn()
   ,sourceHealth: vi.fn()
+  ,authorization: vi.fn()
+  ,setAuthorization: vi.fn()
+  ,accessSummary: vi.fn()
+  ,exitEveryone: vi.fn()
+  ,login: vi.fn()
 }));
 
 vi.mock("./lib/passwordManagerApi", () => ({
@@ -47,6 +52,9 @@ vi.mock("./lib/passwordManagerApi", () => ({
   approveAccessRequest: api.approve,
   generatePassword: api.generate,
   getVaultStatus: api.status,
+  hasPersonalSession: () => false,
+  registerPasswordPrompt: vi.fn(),
+  getSharedItems: async () => [{id:"shared",name:"Team calendar",type:"login",who:"every_agent"}],
   listVaultItems: api.items,
   listAccessRequests: api.accessRequests,
   listVaultItemHistory: api.history,
@@ -71,6 +79,11 @@ vi.mock("./lib/passwordManagerApi", () => ({
   getAudit: api.audit
   ,getSourceHealth: api.sourceHealth
   ,exportAudit: api.exportAudit
+  ,getAuthorizationSettings: api.authorization
+  ,setAuthorizationMode: api.setAuthorization
+  ,getAccessSummary: api.accessSummary
+  ,exitEveryoneOut: api.exitEveryone
+  ,loginWithAuthenticator: api.login
 }));
 
 describe("Secrets Manager application accessibility", () => {
@@ -81,13 +94,15 @@ describe("Secrets Manager application accessibility", () => {
 
   it("renders the initial vault without axe violations", async () => {
     api.status.mockResolvedValue({ vault_id: "personal", status: "locked", key_available: true, supports_recovery: true });
+    api.authorization.mockResolvedValue({mode:"strict"});
     api.items.mockResolvedValue({ items: [] });
     api.audit.mockResolvedValue({ events: [] });
     api.enrollmentStatus.mockResolvedValue({ bootstrap_configured: false, enrolled: true });
     api.history.mockResolvedValue({ history: [] });
+    api.accessSummary.mockResolvedValue({ pending_asks: 0, active_grants: 0, open_sessions: 0 });
 
     const { container } = renderWithProviders(<App />);
-    await waitFor(() => expect(container.querySelector(".empty-state")).toBeInTheDocument());
+    await waitFor(() => expect(container.querySelector(".locked")).toBeInTheDocument());
     await expectNoA11yViolations(container);
   });
 });

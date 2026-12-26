@@ -1,5 +1,5 @@
 {
-  "name": "com.vrooli.secrets-manager",
+  "name": "com.vrooli.secrets_manager",
   "description": "Vrooli Secrets Manager native messaging host",
   "path": "{{HOST_PATH}}",
   "type": "stdio",

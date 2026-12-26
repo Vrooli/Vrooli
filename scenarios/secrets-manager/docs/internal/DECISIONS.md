@@ -1,22 +1,12 @@
-# Decisions — Secrets Manager
+# Design decisions
 
-
-This log records durable design choices that affect safe maintenance.
-
-## Decision Log
-
-| Decision | Rationale | Evidence |
+| Decision | Reason | Evidence |
 |---|---|---|
-| Native credential authority owns ordinary resource credentials | One metadata-safe provisioning and runtime-resolution contract prevents fallback drift | `internal/credentialauthority`, `api/credential_*.go` (legacy filenames pending source move) |
-| Desktop metadata uses private SQLite | Bundle data remains private to its app root | `api/desktop_storage.go` |
-| Vault is capability-specific or an explicit mirror | Ordinary desktop credentials must resolve locally when Vault is unavailable | desktop resource plan tests |
-| Artifact admission fails closed | A bundle must not consume unsigned release checksums | resource artifact pipeline |
+| Separate project credentials and personal items | An existing project binding must survive changes to the personal vault | `api/project_credentials_test.go` |
+| One request for a job | A person can see all the destinations before deciding. A changed request needs a new decision. | [Jobs](../operations/JOBS.md) |
+| Keep the count and emergency stop available under lock | The owner can interrupt work without disclosing names | `api/access_control_test.go` |
+| Give Open mode one policy switch | Test agents can exercise the same product paths without identity setup. Failed writes cannot silently activate it. | `api/authorization_policy.go` |
+| Reserve key spending before dispatch | Competing calls must see the same remaining balance | `api/key_limits_test.go` |
+| Keep deployment plans and source findings with their consumers | Vault access is unnecessary for deciding packaging or examining source | [Integrations](../concepts/INTEGRATIONS.md) |
 
-## Superseded Decisions
-
-Legacy direct filesystem, YAML, shell-export, and direct-Vault readers are not resource contracts. They are migration-only inputs and are removed after verified migration.
-
-## Cross-References
-
-- [Architecture](../concepts/ARCHITECTURE.md)
-- [Deployment](../operations/DEPLOYMENT.md)
+Keep the private account and host integration boundaries visible during changes. Read the [security notes](SECURITY.md) before expanding either.

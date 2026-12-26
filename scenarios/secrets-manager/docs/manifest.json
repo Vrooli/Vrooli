@@ -39,6 +39,8 @@
       "id": "reference",
       "title": "Reference",
       "documents": [
+        {"path": "reference/agent-runtime-contract.md", "docType": "runtime-contract", "title": "Agent job protocol", "maturity": "active", "requiredBy": ["implemented"], "completion": "optional"},
+        {"path": "reference/component-library-gaps.md", "docType": "component-library", "title": "Component library", "maturity": "active", "requiredBy": ["implemented"], "completion": "optional"},
         {"path": "reference/api-endpoints.md", "docType": "api-reference", "title": "API Endpoints", "maturity": "active", "requiredBy": ["implemented"], "completion": "required"},
         {"path": "reference/cli-commands.md", "docType": "cli-reference", "title": "CLI Commands", "maturity": "active", "requiredBy": ["implemented"], "completion": "required"},
         {"path": "reference/configuration.md", "docType": "configuration-reference", "title": "Configuration", "maturity": "active", "requiredBy": ["deployable"], "completion": "required"}
@@ -50,7 +52,10 @@
       "documents": [
         {"path": "operations/DEPLOYMENT.md", "docType": "deployment", "title": "Deployment", "maturity": "active", "requiredBy": ["deployable"], "completion": "required"},
         {"path": "operations/OBSERVABILITY.md", "docType": "observability", "title": "Observability", "maturity": "active", "requiredBy": ["deployable"], "completion": "required"},
+        {"path": "operations/VAULT-ACCOUNT.md", "docType": "vault-account", "title": "Private vault service", "maturity": "active", "requiredBy": ["implemented"], "completion": "optional"},
+        {"path": "operations/ACCOUNT-MAINTENANCE.md", "docType": "account-maintenance", "title": "Account maintenance", "maturity": "active", "requiredBy": ["implemented"], "completion": "optional"},
         {"path": "operations/RUNBOOK.md", "docType": "runbook", "title": "Runbook", "maturity": "active", "requiredBy": ["deployable"], "completion": "required"},
+        {"path": "operations/JOBS.md", "docType": "job-approval", "title": "Approving an agent job", "maturity": "active", "requiredBy": ["implemented"], "completion": "conditional"},
         {"path": "guides/troubleshooting.md", "docType": "troubleshooting", "title": "Troubleshooting", "maturity": "active", "requiredBy": ["generated"], "completion": "required"}
       ]
     },
@@ -84,8 +89,8 @@
       "title": "History And Plans",
       "documents": [
         {"path": "RESEARCH.md", "docType": "research", "title": "Research", "maturity": "active", "requiredBy": ["implemented"], "completion": "optional"},
-        {"path": "plans/scenario-secret-overrides.md", "docType": "plan", "title": "Scenario Secret Overrides Plan", "maturity": "active", "requiredBy": ["implemented"], "completion": "optional"},
-        {"path": "secrets/scenario-overrides.md", "docType": "guide", "title": "Scenario Overrides", "maturity": "active", "requiredBy": ["implemented"], "completion": "optional"},
+        {"path": "plans/scenario-secret-overrides.md", "docType": "plan", "title": "Previous strategy model", "maturity": "retired", "requiredBy": ["implemented"], "completion": "optional"},
+        {"path": "secrets/scenario-overrides.md", "docType": "guide", "title": "Moving deployment declarations", "maturity": "retired", "requiredBy": ["implemented"], "completion": "optional"},
         {"path": "../test-instructions.md", "docType": "test-instructions", "title": "Test Instructions", "maturity": "active", "requiredBy": ["validated"], "completion": "optional"}
       ]
     }

@@ -10,9 +10,8 @@ import (
 )
 
 type statusPayload struct {
-	Health     support.HealthResponse           `json:"health"`
-	Coverage   support.CredentialCoverageStatus `json:"credential_coverage"`
-	Compliance support.ComplianceResponse       `json:"compliance"`
+	Health   support.HealthResponse           `json:"health"`
+	Coverage support.CredentialCoverageStatus `json:"credential_coverage"`
 }
 
 func Register(core *cliapp.ScenarioApp) cliapp.CommandGroup {
@@ -22,7 +21,7 @@ func Register(core *cliapp.ScenarioApp) cliapp.CommandGroup {
 			{
 				Name:        "status",
 				NeedsAPI:    true,
-				Description: "Show health, credential coverage, and compliance posture",
+				Description: "Show health and credential coverage",
 				Run: func(args []string) error {
 					return runStatus(core, args)
 				},
@@ -49,18 +48,13 @@ func runStatus(core *cliapp.ScenarioApp, args []string) error {
 	if err := support.GetJSON(core, "/credentials/secrets/status", nil, &payload.Coverage); err != nil {
 		return err
 	}
-	if err := support.GetJSON(core, "/security/compliance", nil, &payload.Compliance); err != nil {
-		return err
-	}
 
 	report := cliapp.OperationalReport{
 		Status: []string{
 			fmt.Sprintf("Service: %s", payload.Health.Service),
 			fmt.Sprintf("Health: %s", payload.Health.Status),
 			fmt.Sprintf("Readiness: %s", support.BoolLabel(payload.Health.Readiness, "ready", "not ready")),
-			fmt.Sprintf("Overall compliance: %d", payload.Compliance.OverallScore),
 			fmt.Sprintf("Credential coverage: %d/%d resources configured", payload.Coverage.ConfiguredResources, payload.Coverage.TotalResources),
-			fmt.Sprintf("Total vulnerabilities: %d", payload.Compliance.TotalVulnerabilities),
 		},
 		Triage: []cliapp.TriageGroup{
 			{
@@ -77,19 +71,9 @@ func runStatus(core *cliapp.ScenarioApp, args []string) error {
 					fmt.Sprintf("Last updated: %s", support.FormatTime(payload.Coverage.LastUpdated)),
 				},
 			},
-			{
-				Heading: "Security",
-				Items: []string{
-					fmt.Sprintf("Security score: %d", payload.Compliance.RemediationProgress.SecurityScore),
-					fmt.Sprintf("Critical issues: %d", payload.Compliance.RemediationProgress.CriticalIssues),
-					fmt.Sprintf("High issues: %d", payload.Compliance.RemediationProgress.HighIssues),
-				},
-			},
 		},
 		NextSteps: []string{
 			support.CLIName + " credentials status",
-			support.CLIName + " security vulnerabilities --severity critical",
-			support.CLIName + " deployment readiness --scenario <scenario>",
 		},
 	}
 	if payload.Health.Dependencies.Database.Error != nil && payload.Health.Dependencies.Database.Error.Message != "" {

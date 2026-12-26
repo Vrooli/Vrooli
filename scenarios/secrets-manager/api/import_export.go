@@ -7,11 +7,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/gorilla/mux"
 )
 
 const (
@@ -71,16 +69,15 @@ func (p *PasswordManager) exportBundle(ctx context.Context, workspace, actor, va
 	if vault.Status == "locked" {
 		return exportHandle{}, "", errVaultLocked
 	}
-	if input.Format == "" {
+	switch input.Format {
+	case "", "native":
 		input.Format = "native"
-	}
-	if input.Format != "native" && input.Format != "plaintext" {
-		return exportHandle{}, "", errors.New("export format must be native or plaintext")
-	}
-	if input.Format == "plaintext" {
+	case "plaintext":
 		if err := p.consumeAssurance(ctx, workspace, actor, "export:"+vaultID, input.RequestDigest, assurance); err != nil {
 			return exportHandle{}, "", err
 		}
+	default:
+		return exportHandle{}, "", errors.New("export format must be native or plaintext")
 	}
 	items, err := p.exportItems(ctx, workspace, vaultID, input.ItemIDs, input.Format == "plaintext")
 	if err != nil {
@@ -93,27 +90,7 @@ func (p *PasswordManager) exportBundle(ctx context.Context, workspace, actor, va
 	if len(payload) > maxPortablePayload {
 		return exportHandle{}, "", errors.New("export exceeds the 8 MiB safety bound")
 	}
-	token, digest, err := randomCapability()
-	if err != nil {
-		return exportHandle{}, "", err
-	}
-	handle := exportHandle{ID: uuid.NewString(), Workspace: workspace, VaultID: vaultID, Format: input.Format, CapabilityDigest: digest, Expires: time.Now().UTC().Add(5 * time.Minute)}
-	if p.memory {
-		handle.EncryptedPayload = base64.RawStdEncoding.EncodeToString(payload)
-		p.mu.Lock()
-		p.exports[handle.ID] = handle
-		p.mu.Unlock()
-		return handle, token, nil
-	}
-	sealed, err := p.encrypt(vaultID, "export/"+handle.ID, map[string]string{"payload": string(payload)})
-	if err != nil {
-		return exportHandle{}, "", err
-	}
-	_, err = p.db.ExecContext(ctx, `INSERT INTO pm_export_handles(id,workspace_id,vault_id,format,capability_digest,encrypted_payload,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7)`, handle.ID, workspace, vaultID, input.Format, digest, sealed, handle.Expires)
-	if err != nil {
-		return exportHandle{}, "", err
-	}
-	return handle, token, nil
+	return p.issueExport(ctx, workspace, vaultID, input.Format, payload)
 }
 
 func (p *PasswordManager) exportItems(ctx context.Context, workspace, vaultID string, ids []string, plaintext bool) ([]portableItem, error) {
@@ -126,8 +103,11 @@ func (p *PasswordManager) exportItems(ctx context.Context, workspace, vaultID st
 	}
 	result := make([]portableItem, 0)
 	add := func(record vaultRecord) error {
-		if record.Workspace != workspace || record.Meta.VaultID != vaultID || record.Meta.Trashed || (len(selected) > 0 && !selected[record.Meta.ID]) {
+		if len(selected) > 0 && !selected[record.Meta.ID] {
 			return nil
+		}
+		if len(result) >= maxPortableItems {
+			return errors.New("invalid export: select at most 1000 items")
 		}
 		item := portableItem{Metadata: record.Meta}
 		if plaintext {
@@ -142,34 +122,10 @@ func (p *PasswordManager) exportItems(ctx context.Context, workspace, vaultID st
 		result = append(result, item)
 		return nil
 	}
-	if p.memory {
-		p.mu.RLock()
-		defer p.mu.RUnlock()
-		for _, record := range p.items {
-			if err := add(record); err != nil {
-				return nil, err
-			}
-		}
-		return result, nil
-	}
-	rows, err := p.db.QueryContext(ctx, `SELECT id,vault_id,item_type,name,username,uri,folder,tags,favorite,trashed,version,encrypted_payload,created_at,updated_at FROM pm_items WHERE workspace_id=$1 AND vault_id=$2 AND trashed=FALSE ORDER BY updated_at DESC LIMIT $3`, workspace, vaultID, maxPortableItems)
-	if err != nil {
+	if err := p.visitActiveRecords(ctx, workspace, vaultID, add); err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var item VaultItem
-		var tags, created, updated, ciphertext string
-		if err := rows.Scan(&item.ID, &item.VaultID, &item.Type, &item.Name, &item.Username, &item.URI, &item.Folder, &tags, &item.Favorite, &item.Trashed, &item.Revision, &ciphertext, &created, &updated); err != nil {
-			return nil, err
-		}
-		_ = json.Unmarshal([]byte(tags), &item.Tags)
-		item.CreatedAt, item.UpdatedAt = parseTime(created), parseTime(updated)
-		if err := add(vaultRecord{Meta: item, Workspace: workspace, Ciphertext: ciphertext}); err != nil {
-			return nil, err
-		}
-	}
-	return result, rows.Err()
+	return result, nil
 }
 
 func (p *PasswordManager) redeemExport(ctx context.Context, workspace, handleID, token string) (portableBundle, error) {
@@ -177,24 +133,7 @@ func (p *PasswordManager) redeemExport(ctx context.Context, workspace, handleID,
 	digestText := base64.RawURLEncoding.EncodeToString(digest[:])
 	var vaultID, encrypted string
 	if p.memory {
-		p.mu.Lock()
-		handle, ok := p.exports[handleID]
-		if !ok || handle.Workspace != workspace || handle.Used || time.Now().After(handle.Expires) || handle.CapabilityDigest != digestText {
-			p.mu.Unlock()
-			return portableBundle{}, errAccessDenied
-		}
-		handle.Used = true
-		p.exports[handleID] = handle
-		p.mu.Unlock()
-		payload, err := base64.RawStdEncoding.DecodeString(handle.EncryptedPayload)
-		if err != nil {
-			return portableBundle{}, errAccessDenied
-		}
-		var bundle portableBundle
-		if err := json.Unmarshal(payload, &bundle); err != nil {
-			return portableBundle{}, errAccessDenied
-		}
-		return bundle, nil
+		return p.redeemMemoryExport(workspace, handleID, digestText)
 	}
 	var expires string
 	if err := p.db.QueryRowContext(ctx, `SELECT vault_id,encrypted_payload,expires_at FROM pm_export_handles WHERE id=$1 AND workspace_id=$2 AND capability_digest=$3 AND used_at IS NULL`, handleID, workspace, digestText).Scan(&vaultID, &encrypted, &expires); err != nil {
@@ -202,6 +141,9 @@ func (p *PasswordManager) redeemExport(ctx context.Context, workspace, handleID,
 	}
 	if time.Now().After(parseTime(expires)) {
 		return portableBundle{}, errAccessDenied
+	}
+	if err := p.checkVaultRead(ctx, workspace, vaultID); err != nil {
+		return portableBundle{}, err
 	}
 	fields, err := p.decrypt(vaultID, "export/"+handleID, encrypted)
 	if err != nil {
@@ -221,24 +163,35 @@ func (p *PasswordManager) redeemExport(ctx context.Context, workspace, handleID,
 	return bundle, nil
 }
 
+func (p *PasswordManager) importedFields(vaultID string, item portableItem) (map[string]string, bool) {
+	fields, err := p.decrypt(vaultID, item.Metadata.ID, item.Ciphertext)
+	if err != nil || fields["username"] != item.Metadata.Username || fields["uri"] != item.Metadata.URI {
+		return nil, false
+	}
+	return fields, validateItemInput(item.Metadata.Type, item.Metadata.Name, fields) == nil
+}
+
 func (p *PasswordManager) previewImport(ctx context.Context, workspace, vaultID string, bundle portableBundle) (map[string]any, error) {
 	if bundle.Version != 1 || bundle.Format != "native" || len(bundle.Items) > maxPortableItems {
 		return nil, errors.New("unsupported or oversized native import")
 	}
+	index, err := p.importIndex(ctx, workspace, vaultID)
+	if err != nil {
+		return nil, err
+	}
 	duplicates := make([]string, 0)
 	unsupported := make([]string, 0)
 	for _, item := range bundle.Items {
-		if item.Metadata.Name == "" || !supportedVaultItemTypes[item.Metadata.Type] || item.Ciphertext == "" {
+		if _, valid := p.importedFields(bundle.VaultID, item); !valid {
 			unsupported = append(unsupported, item.Metadata.ID)
 			continue
 		}
-		items, err := p.listItems(ctx, workspace, vaultID, item.Metadata.Name, false, 1, 100)
-		if err != nil {
-			return nil, err
-		}
+		key := identityFor(item.Metadata)
+		items := index[key]
 		if len(items) > 0 {
 			duplicates = append(duplicates, item.Metadata.Name)
 		}
+		index[key] = append(items, item.Metadata)
 	}
 	return map[string]any{"version": bundle.Version, "format": bundle.Format, "item_count": len(bundle.Items), "duplicate_candidates": duplicates, "unsupported_items": unsupported, "requires_duplicate_policy": len(duplicates) > 0}, nil
 }
@@ -250,138 +203,113 @@ func (p *PasswordManager) importNative(ctx context.Context, workspace, vaultID, 
 	if bundle.Version != 1 || bundle.Format != "native" || len(bundle.Items) > maxPortableItems {
 		return nil, errors.New("unsupported or oversized native import")
 	}
-	created, skipped, renamed := 0, 0, 0
-	for _, imported := range bundle.Items {
-		if imported.Metadata.Name == "" || !supportedVaultItemTypes[imported.Metadata.Type] || imported.Ciphertext == "" {
-			skipped++
-			continue
-		}
-		fields, err := p.decrypt(bundle.VaultID, imported.Metadata.ID, imported.Ciphertext)
-		if err != nil {
-			skipped++
-			continue
-		}
-		name := imported.Metadata.Name
-		items, err := p.listItems(ctx, workspace, vaultID, name, false, 1, 100)
-		if err != nil {
+	index, err := p.importIndex(ctx, workspace, vaultID)
+	if err != nil {
+		return nil, err
+	}
+	if policy == "replace" {
+		if err := bundle.validateReplacement(index); err != nil {
 			return nil, err
 		}
+	}
+	return p.applyImport(ctx, workspace, vaultID, actor, bundle, policy, index)
+}
+
+func (p *PasswordManager) issueExport(ctx context.Context, workspace, vaultID, format string, payload []byte) (exportHandle, string, error) {
+	token, digest, err := randomCapability()
+	if err != nil {
+		return exportHandle{}, "", err
+	}
+	handle := exportHandle{ID: uuid.NewString(), Workspace: workspace, VaultID: vaultID, Format: format, CapabilityDigest: digest, Expires: time.Now().UTC().Add(5 * time.Minute)}
+	if p.memory {
+		handle.EncryptedPayload = base64.RawStdEncoding.EncodeToString(payload)
+		p.mu.Lock()
+		p.exports[handle.ID] = handle
+		p.mu.Unlock()
+		return handle, token, nil
+	}
+	sealed, err := p.encrypt(vaultID, "export/"+handle.ID, map[string]string{"payload": string(payload)})
+	if err != nil {
+		return exportHandle{}, "", err
+	}
+	_, err = p.db.ExecContext(ctx, `INSERT INTO pm_export_handles(id,workspace_id,vault_id,format,capability_digest,encrypted_payload,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7)`, handle.ID, workspace, vaultID, format, digest, sealed, handle.Expires)
+	if err != nil {
+		return exportHandle{}, "", err
+	}
+	return handle, token, nil
+}
+
+func (p *PasswordManager) redeemMemoryExport(workspace, handleID, digestText string) (portableBundle, error) {
+	p.mu.Lock()
+	handle, ok := p.exports[handleID]
+	if !ok || handle.Workspace != workspace || handle.Used || time.Now().After(handle.Expires) || handle.CapabilityDigest != digestText {
+		p.mu.Unlock()
+		return portableBundle{}, errAccessDenied
+	}
+	if p.vaults[handle.VaultID].Status != "unlocked" {
+		p.mu.Unlock()
+		return portableBundle{}, errVaultLocked
+	}
+	handle.Used = true
+	p.exports[handleID] = handle
+	p.mu.Unlock()
+	payload, err := base64.RawStdEncoding.DecodeString(handle.EncryptedPayload)
+	if err != nil {
+		return portableBundle{}, errAccessDenied
+	}
+	var bundle portableBundle
+	if err := json.Unmarshal(payload, &bundle); err != nil {
+		return portableBundle{}, errAccessDenied
+	}
+	return bundle, nil
+}
+
+func (bundle portableBundle) validateReplacement(index map[itemIdentity][]VaultItem) error {
+	seen := map[itemIdentity]bool{}
+	for _, item := range bundle.Items {
+		key := identityFor(item.Metadata)
+		if len(index[key]) > 1 || seen[key] {
+			return errors.New("invalid replacement: multiple items match this account")
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+func (p *PasswordManager) applyImport(ctx context.Context, workspace, vaultID, actor string, bundle portableBundle, policy string, index map[itemIdentity][]VaultItem) (map[string]any, error) {
+	created, skipped, renamed := 0, 0, 0
+	for _, imported := range bundle.Items {
+		fields, valid := p.importedFields(bundle.VaultID, imported)
+		if !valid {
+			skipped++
+			continue
+		}
+		input := createItemInput{Type: imported.Metadata.Type, Name: imported.Metadata.Name, Username: imported.Metadata.Username, URI: imported.Metadata.URI, Folder: imported.Metadata.Folder, Tags: imported.Metadata.Tags, Favorite: imported.Metadata.Favorite, Fields: fields, ActsForYou: imported.Metadata.ActsForYou}
+		key := identityFor(imported.Metadata)
+		items := index[key]
 		if len(items) > 0 && policy == "skip" {
 			skipped++
 			continue
 		}
 		if len(items) > 0 && policy == "replace" {
-			if _, err := p.updateItem(ctx, workspace, vaultID, actor, items[0].ID, items[0].Revision, createItemInput{Type: imported.Metadata.Type, Name: name, Username: imported.Metadata.Username, URI: imported.Metadata.URI, Folder: imported.Metadata.Folder, Tags: imported.Metadata.Tags, Favorite: imported.Metadata.Favorite, Fields: fields}); err != nil {
+			updated, err := p.updateItem(ctx, workspace, vaultID, actor, items[0].ID, items[0].Revision, input)
+			if err != nil {
 				return nil, err
 			}
+			index[key] = []VaultItem{updated}
 			created++
 			continue
 		}
 		if len(items) > 0 {
-			name += " (imported)"
+			input.Name += " (imported)"
 			renamed++
 		}
-		if _, err := p.createItem(ctx, workspace, vaultID, actor, uuid.NewString(), createItemInput{Type: imported.Metadata.Type, Name: name, Username: imported.Metadata.Username, URI: imported.Metadata.URI, Folder: imported.Metadata.Folder, Tags: imported.Metadata.Tags, Favorite: imported.Metadata.Favorite, Fields: fields}); err != nil {
+		added, err := p.createItem(ctx, workspace, vaultID, actor, uuid.NewString(), input)
+		if err != nil {
 			return nil, err
 		}
+		index[identityFor(added)] = append(index[identityFor(added)], added)
 		created++
 	}
 	return map[string]any{"created": created, "skipped": skipped, "renamed": renamed, "source_vault_id": bundle.VaultID}, nil
-}
-
-func (h *passwordManagerHandlers) export(w http.ResponseWriter, r *http.Request) {
-	if err := h.authorize(r); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	if err := requireCapability(r, capabilitySecretReveal); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	var input exportInput
-	if err := decodeJSON(r, &input); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	workspace, actor := requestIdentity(r)
-	handle, token, err := h.manager.exportBundle(r.Context(), workspace, actor, mux.Vars(r)["vault"], input, r.Header.Get("X-Assurance-Token"))
-	if err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]any{"download_handle": handle.ID, "download_token": token, "expires_at": handle.Expires, "format": handle.Format, "secret_bearing": handle.Format == "plaintext"})
-}
-
-func (h *passwordManagerHandlers) redeemExport(w http.ResponseWriter, r *http.Request) {
-	if err := h.authorize(r); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	if err := requireCapability(r, capabilitySecretReveal); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	workspace, _ := requestIdentity(r)
-	bundle, err := h.manager.redeemExport(r.Context(), workspace, mux.Vars(r)["id"], r.Header.Get("X-Download-Token"))
-	if err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, bundle)
-}
-
-func (h *passwordManagerHandlers) previewImport(w http.ResponseWriter, r *http.Request) {
-	if err := h.authorize(r); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	if err := requireCapability(r, capabilityMetadataRead); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	var input importPreviewInput
-	if err := decodeJSON(r, &input); err != nil || len(input.Bundle) > maxPortablePayload {
-		writeVaultError(w, errors.New("bounded import payload is required"))
-		return
-	}
-	var bundle portableBundle
-	if err := json.Unmarshal([]byte(input.Bundle), &bundle); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	workspace, _ := requestIdentity(r)
-	preview, err := h.manager.previewImport(r.Context(), workspace, mux.Vars(r)["vault"], bundle)
-	if err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, preview)
-}
-
-func (h *passwordManagerHandlers) commitImport(w http.ResponseWriter, r *http.Request) {
-	if err := h.authorize(r); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	if err := requireCapability(r, capabilityItemWrite); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	var input importCommitInput
-	if err := decodeJSON(r, &input); err != nil || len(input.Bundle) > maxPortablePayload {
-		writeVaultError(w, errors.New("bounded import payload is required"))
-		return
-	}
-	var bundle portableBundle
-	if err := json.Unmarshal([]byte(input.Bundle), &bundle); err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	workspace, actor := requestIdentity(r)
-	result, err := h.manager.importNative(r.Context(), workspace, mux.Vars(r)["vault"], actor, bundle, input.DuplicatePolicy)
-	if err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, result)
 }

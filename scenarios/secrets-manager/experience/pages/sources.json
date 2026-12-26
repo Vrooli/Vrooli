@@ -8,96 +8,96 @@
     "routes": [
       "/sources"
     ],
-    "purpose": "Review explicit credential provider registrations and health.",
+    "purpose": "Inspect connected providers separately from personal logins.",
     "prd_refs": [
-      "OT-P1-001"
+      "OT-P0-012"
     ]
   },
   "priorities": [
     {
-      "statement": "Provider identity and declared capability remain visible without silently probing or falling back."
+      "statement": "Inspect connected providers separately from personal logins."
+    },
+    {
+      "statement": "When locked, show the lock before any personal details."
     }
   ],
   "states": [
     {
       "id": "default",
-      "description": "The page is ready for its primary task."
+      "description": "Inspect connected providers separately from personal logins."
     },
     {
       "id": "loading",
-      "description": "The page is loading protected metadata."
+      "description": "The app checks whether this vault is locked."
     },
     {
-      "id": "empty",
-      "description": "The page is ready but has no records to show."
-    },
-    {
-      "id": "partial",
-      "description": "The primary task is usable while supporting evidence is unavailable."
+      "id": "locked",
+      "description": "The lock replaces the workspace and its private content."
     },
     {
       "id": "request-error",
-      "description": "The page explains the failed request and offers a recovery path."
-    },
-    {
-      "id": "permission-denied",
-      "description": "The current principal cannot use this destination or action."
+      "description": "A failed request offers a retry without revealing stored values."
     }
   ],
   "elements": [
     {
-      "id": "sources-region",
-      "role": "region",
-      "name": "Credential sources"
+      "id": "primary",
+      "role": "heading",
+      "name": "Sources"
     },
     {
-      "id": "register-source",
-      "role": "button",
-      "name": "Register source"
-    },
-    {
-      "id": "source-list",
-      "role": "list",
-      "name": "Registered authorities"
+      "id": "lock",
+      "role": "heading",
+      "name": "Locked"
     }
   ],
   "claims": [
     {
-      "id": "explicit-provider",
+      "id": "task",
       "type": "element-present",
-      "statement": "Source registration and source health are visible in the same workspace.",
+      "statement": "Inspect connected providers separately from personal logins.",
       "tier": "manual",
       "elements": [
-        "sources-region",
-        "source-list"
-      ],
-      "states": [
-        "default",
-        "empty"
-      ]
-    },
-    {
-      "id": "bootstrap-hidden",
-      "type": "state-covered",
-      "statement": "Bootstrap references remain in a protected input and do not appear in ordinary source rows.",
-      "tier": "manual",
-      "elements": [
-        "sources-region"
+        "primary"
       ],
       "states": [
         "default"
       ]
+    },
+    {
+      "id": "privacy",
+      "type": "state-covered",
+      "statement": "The locked screen keeps names and private records out of view.",
+      "tier": "manual",
+      "elements": [
+        "lock"
+      ],
+      "states": [
+        "locked"
+      ]
     }
   ],
+  "bindings": {
+    "elements": {
+      "primary": {
+        "selector": "[data-experience-surface=\"sources-workspace\"] h2"
+      },
+      "lock": {
+        "selector": "main .locked h1"
+      }
+    },
+    "regions": {
+      "routed-page": {
+        "selector": "main[data-experience-region=\"routed-page\"]"
+      }
+    }
+  },
   "regions": [
     {
-      "id": "sources-workspace",
-      "purpose": "Register and review explicit credential authorities.",
+      "id": "routed-page",
+      "purpose": "Check the lock before rendering private details for this destination.",
       "component": {
-        "library": {
-          "component": "collection-page",
-          "version": "1.7.1"
-        }
+        "local": "password-manager-page"
       },
       "lifecycle": {
         "kind": "async",
@@ -110,23 +110,5 @@
         ]
       }
     }
-  ],
-  "bindings": {
-    "regions": {
-      "sources-workspace": {
-        "selector": "[data-experience-surface=\"sources-workspace\"]"
-      }
-    },
-    "elements": {
-      "sources-region": {
-        "selector": "[data-experience-surface=\"sources-workspace\"]"
-      },
-      "register-source": {
-        "selector": "button.button-primary"
-      },
-      "source-list": {
-        "selector": ".access-layout > .panel-card:last-child"
-      }
-    }
-  }
+  ]
 }

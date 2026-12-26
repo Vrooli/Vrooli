@@ -5,6 +5,7 @@
     "schema_version": "1.0.0"
   },
   "imports": [
-    "01-operational-targets/module.json"
+    "01-operational-targets/module.json",
+    "02-vault-and-agents/module.json"
   ]
 }

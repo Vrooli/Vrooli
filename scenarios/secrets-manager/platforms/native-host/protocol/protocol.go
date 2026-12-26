@@ -71,6 +71,7 @@ type Response struct {
 }
 
 type FillRequest struct {
+	Passphrase  string
 	ExtensionID string
 	SessionID   string
 	WorkspaceID string
@@ -112,6 +113,7 @@ type MetadataRecord struct {
 }
 
 type SaveRequest struct {
+	Kind        string
 	ExtensionID string
 	WorkspaceID string
 	VaultID     string
@@ -167,6 +169,7 @@ func (unavailableAuthority) Fill(context.Context, FillRequest) (string, error) {
 func (unavailableAuthority) Revoke(context.Context, FillRequest) error { return errUnavailable }
 
 type session struct {
+	Used        bool
 	ID          string
 	ExtensionID string
 	WorkspaceID string
@@ -196,12 +199,28 @@ func NewHost(authority Authority) *Host {
 	return &Host{authority: authority, enrolled: map[string]EnrollmentRequest{}, sessions: map[string]session{}, usedNonces: map[string]time.Time{}}
 }
 
+type windowAuthority interface {
+	Control(context.Context, Request) (map[string]string, error)
+}
+
+func windowOperation(op string) bool {
+	switch op {
+	case "after-save", "give-back", "pause", "resume", "pair", "claim", "leave", "exit-all", "window", "login", "owner-use", "lock", "open-vault", "approve", "deny":
+		return true
+	}
+	return false
+}
 func (h *Host) Handle(ctx context.Context, request Request) Response {
 	if err := validateRequest(request); err != nil {
 		return failure(request, codeFor(err), err.Error())
 	}
 	h.mu.Lock()
 	now := time.Now().UTC()
+	for id, s := range h.sessions {
+		if s.ExpiresAt.Before(now) {
+			delete(h.sessions, id)
+		}
+	}
 	for nonce, usedAt := range h.usedNonces {
 		if now.Sub(usedAt) > MaxLifetime {
 			delete(h.usedNonces, nonce)
@@ -214,6 +233,17 @@ func (h *Host) Handle(ctx context.Context, request Request) Response {
 	h.usedNonces[request.Nonce] = now
 	h.mu.Unlock()
 
+	if windowOperation(request.Operation) {
+		a, ok := h.authority.(windowAuthority)
+		if !ok {
+			return failure(request, "unavailable", errUnavailable.Error())
+		}
+		payload, err := a.Control(ctx, request)
+		if err != nil {
+			return failure(request, codeFor(err), err.Error())
+		}
+		return success(request, payload)
+	}
 	switch request.Operation {
 	case "enroll":
 		return h.enroll(ctx, request)
@@ -247,7 +277,7 @@ func (h *Host) write(ctx context.Context, request Request) Response {
 	if workspace == "" || !principalPattern.MatchString(workspace) || enrollment.WorkspaceID != workspace || vaultID == "" || name == "" || uri == "" || password == "" {
 		return failure(request, "invalid_request", "workspace_id, vault_id, name, uri, and password are required")
 	}
-	base := SaveRequest{ExtensionID: request.ExtensionID, WorkspaceID: workspace, VaultID: vaultID, Name: name, Username: request.Payload["username"], URI: uri, Password: password, TOTP: request.Payload["totp"], Scope: request.Scope}
+	base := SaveRequest{Kind: request.Payload["kind"], ExtensionID: request.ExtensionID, WorkspaceID: workspace, VaultID: vaultID, Name: name, Username: request.Payload["username"], URI: uri, Password: password, TOTP: request.Payload["totp"], Scope: request.Scope}
 	var metadata MetadataRecord
 	var err error
 	if request.Operation == "update" {
@@ -292,9 +322,9 @@ func (h *Host) enroll(ctx context.Context, request Request) Response {
 		return failure(request, "unauthorized", errUnauthorized.Error())
 	}
 	h.mu.Lock()
-	_, alreadyEnrolled := h.enrolled[request.ExtensionID]
+	current, alreadyEnrolled := h.enrolled[request.ExtensionID]
 	h.mu.Unlock()
-	if alreadyEnrolled {
+	if alreadyEnrolled && current.Origin == request.Scope.Origin {
 		return failure(request, "unauthorized", "extension is already enrolled")
 	}
 	workspace := request.Payload["workspace_id"]
@@ -305,6 +335,11 @@ func (h *Host) enroll(ctx context.Context, request Request) Response {
 		return failure(request, codeFor(err), err.Error())
 	}
 	h.mu.Lock()
+	for id, s := range h.sessions {
+		if s.ExtensionID == request.ExtensionID {
+			delete(h.sessions, id)
+		}
+	}
 	h.enrolled[request.ExtensionID] = EnrollmentRequest{ExtensionID: request.ExtensionID, WorkspaceID: workspace, Origin: request.Scope.Origin}
 	h.mu.Unlock()
 	return success(request, map[string]string{"enrollment": "accepted"})
@@ -350,7 +385,19 @@ func (h *Host) fill(ctx context.Context, request Request) Response {
 	if field := request.Payload["field"]; field != "" && field != s.Field {
 		return failure(request, "scope_denied", errScope.Error())
 	}
-	value, err := h.authority.Fill(ctx, FillRequest{ExtensionID: request.ExtensionID, SessionID: s.ID, WorkspaceID: s.WorkspaceID, GrantID: s.GrantID, Field: s.Field, Scope: request.Scope})
+	h.mu.Lock()
+	current, live := h.sessions[s.ID]
+	if live && !current.Used {
+		s.Used = true
+		h.sessions[s.ID] = s
+	} else {
+		live = false
+	}
+	h.mu.Unlock()
+	if !live {
+		return failure(request, "unauthorized", errUnauthorized.Error())
+	}
+	value, err := h.authority.Fill(ctx, FillRequest{Passphrase: request.Payload["passphrase"], ExtensionID: request.ExtensionID, SessionID: s.ID, WorkspaceID: s.WorkspaceID, GrantID: s.GrantID, Field: s.Field, Scope: request.Scope})
 	if err != nil {
 		return failure(request, codeFor(err), err.Error())
 	}
@@ -389,9 +436,9 @@ func (h *Host) revoke(ctx context.Context, request Request) Response {
 func (h *Host) authorizedSession(request Request) (session, bool) {
 	h.mu.Lock()
 	s, ok := h.sessions[request.SessionID]
-	_, enrolled := h.enrolled[request.ExtensionID]
+	active, enrolled := h.enrolled[request.ExtensionID]
 	h.mu.Unlock()
-	if !ok || !enrolled || s.ExtensionID != request.ExtensionID || time.Now().UTC().After(s.ExpiresAt) {
+	if !ok || !enrolled || active.Origin != s.Origin || active.WorkspaceID != s.WorkspaceID || s.ExtensionID != request.ExtensionID || time.Now().UTC().After(s.ExpiresAt) {
 		return session{}, false
 	}
 	if s.Origin != request.Scope.Origin || s.TabID != request.Scope.TabID || s.FrameID != request.Scope.FrameID || s.DocumentID != request.Scope.DocumentID || s.ItemID != request.Scope.ItemID || s.Revision != request.Scope.Revision {
@@ -415,7 +462,7 @@ func validateRequest(request Request) error {
 			return errMalformed
 		}
 	}
-	if request.Operation != "enroll" && request.Operation != "metadata" && request.Operation != "save" && request.Operation != "update" && request.Operation != "unlock" && request.Operation != "fill" && request.Operation != "revoke" && request.Operation != "disconnect" {
+	if !windowOperation(request.Operation) && request.Operation != "enroll" && request.Operation != "metadata" && request.Operation != "save" && request.Operation != "update" && request.Operation != "unlock" && request.Operation != "fill" && request.Operation != "revoke" && request.Operation != "disconnect" {
 		return errMalformed
 	}
 	if request.Operation == "enroll" && (request.Payload["workspace_id"] == "" || !principalPattern.MatchString(request.Payload["workspace_id"])) {

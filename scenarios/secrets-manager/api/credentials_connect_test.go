@@ -15,6 +15,7 @@ import (
 	credentialsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/secrets-manager/v1/credentials/credentials_v1connect"
 )
 
+// [REQ:SEC-BROKER-001]
 func TestCredentialBrokerConnectContractUsesAuthorityAndRedactsResults(t *testing.T) {
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
@@ -103,6 +104,7 @@ func TestCredentialBrokerConnectContractUsesAuthorityAndRedactsResults(t *testin
 	}
 }
 
+// [REQ:SEC-BROKER-001]
 func TestCredentialBrokerConnectUsesVerifiedAgentIdentityBoundary(t *testing.T) {
 	runID := uuid.NewString()
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -163,4 +165,137 @@ func TestCredentialBrokerConnectUsesVerifiedAgentIdentityBoundary(t *testing.T) 
 func setTypedIdentity[T any](request *connect.Request[T], principal string) {
 	request.Header().Set("X-Workspace-ID", "local")
 	request.Header().Set("X-Actor-ID", principal)
+}
+
+// [REQ:SEC-JOB-001]
+func TestConnectJobRoundTrip(t *testing.T) {
+	h := newPasswordManagerHandlers(nil)
+	a, b := seedAskingItem(t, h.manager), seedAskingItem(t, h.manager)
+	_, handler := credentialsconnect.NewCredentialBrokerServiceHandler(newCredentialBrokerConnectHandler(h))
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := credentialsconnect.NewCredentialBrokerServiceClient(server.Client(), server.URL)
+	ctx := context.Background()
+	ask := func() *credentials.AccessRequest {
+		t.Helper()
+		request := connect.NewRequest(&credentials.RequestAccessRequest{
+			Places: []*credentials.RequestedPlace{{ItemId: a.ID, Operation: "use"}, {ItemId: b.ID, Operation: "use"}},
+			Reason: "check both accounts", IdempotencyKey: "job-retry", DurationSeconds: 7200,
+		})
+		setTypedIdentity(request, "agent-echo")
+		result, err := client.RequestAccess(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Msg
+	}
+	job := ask()
+	if job.GetId() == "" || ask().GetId() != job.GetId() || len(job.GetPlaces()) != 2 || job.GetReason() != "check both accounts" || job.GetGrantId() != "" {
+		t.Fatal("typed job did not preserve scope and retry identity")
+	}
+	_, err := h.manager.decideAccessRequest(ctx, "local", "owner", job.GetId(), job.GetRequestDigest(), "approved", "both accounts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wait := connect.NewRequest(&credentials.WaitAccessRequestRequest{RequestId: job.GetId(), TimeoutSeconds: 1})
+	setTypedIdentity(wait, "agent-echo")
+	result, err := client.WaitAccessRequest(ctx, wait)
+	if err != nil {
+		t.Fatal(err)
+	}
+	approved := result.Msg.GetRequest()
+	if result.Msg.GetTimedOut() || approved.GetStatus() != "approved" || len(approved.GetGrantIds()) != 2 || approved.GetDecidedAt() == nil || approved.GetDecisionReason() != "both accounts" {
+		t.Fatal("typed job omitted its decision or resulting grants")
+	}
+	for i, place := range approved.GetPlaces() {
+		if place.GetGrantId() == "" || place.GetGrantId() != approved.GetGrantIds()[i] {
+			t.Fatal("missing place-to-grant binding")
+		}
+	}
+}
+
+// [REQ:SEC-JOB-001]
+func TestConnectJobKinds(t *testing.T) {
+	h := newPasswordManagerHandlers(nil)
+	item := seedAskingItem(t, h.manager)
+	_, handler := credentialsconnect.NewCredentialBrokerServiceHandler(newCredentialBrokerConnectHandler(h))
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := credentialsconnect.NewCredentialBrokerServiceClient(server.Client(), server.URL)
+	ctx := t.Context()
+	const actor = "agent-fixture"
+	ask := func(input *credentials.RequestAccessRequest) *credentials.AccessRequest {
+		t.Helper()
+		input.Reason = "test the preview"
+		request := connect.NewRequest(input)
+		setTypedIdentity(request, actor)
+		response, err := client.RequestAccess(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		job := response.Msg
+		if job.GetKind() != input.Kind || job.GetOrigin() != input.Origin || job.GetUsername() != input.Username || job.GetSensitiveAction() != input.SensitiveAction || job.GetRefusedId() != input.RefusedId || job.GetReplacesId() != input.ReplacesId || job.GetStatus() != "pending" {
+			t.Fatalf("lost job metadata %+v", job)
+		}
+		return job
+	}
+	answer := func(job *credentials.AccessRequest, decision string, login jobLoginInput) *credentials.AccessRequest {
+		t.Helper()
+		if _, err := h.manager.answerJob(ctx, "local", "owner", job.GetId(), job.GetRequestDigest(), decision, "", "job", login); err != nil {
+			t.Fatal(err)
+		}
+		wait := connect.NewRequest(&credentials.WaitAccessRequestRequest{RequestId: job.GetId(), TimeoutSeconds: 1})
+		setTypedIdentity(wait, actor)
+		answer, err := client.WaitAccessRequest(ctx, wait)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if answer.Msg.GetTimedOut() != (job.GetKind() == "hands") || answer.Msg.GetRequest().GetKind() != job.GetKind() {
+			t.Fatal("missing typed answer")
+		}
+		return answer.Msg.GetRequest()
+	}
+	tonight := ask(&credentials.RequestAccessRequest{Kind: "tonight", ItemId: item.ID, Operation: "use", DurationSeconds: 3600, SensitiveAction: "send"})
+	if tonight.GetAlwaysAllowed() {
+		t.Fatal("sensitive request offers persistent access")
+	}
+	revised := ask(&credentials.RequestAccessRequest{Kind: "scope_change", ReplacesId: tonight.GetId(), ItemId: item.ID, Operation: "inject"})
+	refused := answer(revised, "denied", jobLoginInput{})
+	if refused.GetStatus() != "denied" {
+		t.Fatal("expected refusal")
+	}
+	proposal := &credentials.MoneyProposal{Amount: "12.50", Currency: "USD", Purpose: "Refund", Counterparty: "Example", Reference: "synthetic-42"}
+	authorized := answer(ask(&credentials.RequestAccessRequest{Kind: "money", SensitiveAction: "money", Proposal: proposal}), "approved", jobLoginInput{})
+	if authorized.GetStatus() != "authorized" || authorized.GetProposal().GetAmount() != "12.50" || len(authorized.GetGrantIds()) > 0 {
+		t.Fatal("lost proposal or issued general grant")
+	}
+	consume := connect.NewRequest(&credentials.ConsumeAccessRequestRequest{RequestId: authorized.Id, RequestDigest: authorized.RequestDigest, Proposal: proposal, Result: "simulated"})
+	setTypedIdentity(consume, actor)
+	result, err := client.ConsumeAccessRequest(ctx, consume)
+	if err != nil || result.Msg.Status != "consumed" || result.Msg.Result != "simulated" {
+		t.Fatal("wrong receipt", err)
+	}
+	hands := answer(ask(&credentials.RequestAccessRequest{Kind: "hands", Origin: "https://example.invalid"}), "approved", jobLoginInput{})
+	if hands.Status != "owner_turn" || len(hands.GrantIds) != 0 {
+		t.Fatal("wrong handoff")
+	}
+	for _, input := range []*credentials.RequestAccessRequest{
+		{Kind: "odd", RefusedId: refused.GetId()},
+	} {
+		got := answer(ask(input), "approved", jobLoginInput{})
+		if got.GetStatus() != "acknowledged" || len(got.GetGrantIds()) != 0 || got.GetGrantId() != "" {
+			t.Fatalf("acknowledgement authorized access %+v", got)
+		}
+	}
+	for _, kind := range []string{"missing_login", "new_account"} {
+		login := jobLoginInput{VaultID: "personal"}
+		if kind == "missing_login" {
+			login.LoginPassword = "invented password"
+		}
+		req := ask(&credentials.RequestAccessRequest{Kind: kind, Origin: "https://example.invalid", Username: kind + "@example.invalid"})
+		got := answer(req, "approved", login)
+		if got.GetStatus() != "approved" || got.GetItemId() == "" || got.GetOperation() != "inject" || len(got.GetGrantIds()) != 1 || got.GetGrantId() == "" || strings.Contains(got.String(), "invented password") {
+			t.Fatal("incorrect signup receipt")
+		}
+	}
 }

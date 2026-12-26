@@ -102,7 +102,7 @@ func TestBrowserRunLoginRequiresUniqueExactGrant(t *testing.T) {
 	request := browserUseInput{RunID: run, Origin: grant.Target}
 	for i := 0; i <= 2; i++ {
 		input := request
-		err := manager.resolveRunLogin(ctx, "workspace-a", actor, &input)
+		err := manager.resolveRunLogin(ctx, "workspace-a", run, actor, &input)
 		if i == 1 {
 			if err != nil || input.Account != item.Username || input.ItemID != item.ID {
 				t.Fatal("unique grant did not select the bound login")
@@ -117,5 +117,46 @@ func TestBrowserRunLoginRequiresUniqueExactGrant(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestCredentialTargetsUseCanonicalHostAndPort(t *testing.T) {
+	for address, expected := range map[string]string{
+		"https://EXAMPLE.test:443/sign-in": "https://example.test",
+		"http://example.test:80/":          "http://example.test",
+		"https://example.test:8443":        "https://example.test:8443",
+		"ssh://EXAMPLE.test":               "example.test:22",
+		"ssh://[::1]:2222":                 "[::1]:2222",
+	} {
+		if got, err := credentialTarget(address); err != nil || got != expected {
+			t.Errorf("%s resolved to %s (%v)", address, got, err)
+		}
+	}
+	for _, address := range []string{"http://:80", "ssh://host:0", "ssh://host:65536", "ssh://host/dir", "https://user@example.test", "file:///etc"} {
+		if _, err := credentialTarget(address); err == nil {
+			t.Errorf("accepted %s", address)
+		}
+	}
+}
+
+func TestEditedLoginInvalidatesBrowserSessionAndPreviousOrigin(t *testing.T) {
+	p, item, grant := credentialUseFixture(t)
+	ctx := context.Background()
+	executor := &recordingBrowserExecutor{}
+	p.SetTrustedBrowserExecutor(executor)
+	input := browserUseInput{GrantID: grant.ID, ItemID: item.ID, Account: item.Username, Origin: grant.Target, DocumentID: "fixture", Allowed: []string{"login"}}
+	session, err := p.createBrowserSession(ctx, "workspace-a", "agent-a", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = p.updateItem(ctx, "workspace-a", item.VaultID, "owner", item.ID, item.Revision, createItemInput{Type: "login", Name: item.Name, Username: item.Username, URI: "https://other.test", Fields: map[string]string{"password": "replacement"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = p.browserAction(ctx, "workspace-a", "agent-a", session.ID, browserActionInput{Action: "fill"}); !errors.Is(err, errAccessDenied) || len(executor.filled) > 0 {
+		t.Fatalf("stale session: %v", err)
+	}
+	if _, err = p.createBrowserSession(ctx, "workspace-a", "agent-a", input); !errors.Is(err, errAccessDenied) {
+		t.Fatalf("mismatched origin: %v", err)
 	}
 }

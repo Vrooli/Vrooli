@@ -1,3 +1,4 @@
+// INTEROP-CRITICAL: retain the host base URL, UI port and /health route supplied by scenarioViteConfig.
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";

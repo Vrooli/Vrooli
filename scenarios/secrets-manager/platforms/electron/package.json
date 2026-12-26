@@ -1,14 +1,16 @@
 {
   "name": "secrets-manager-desktop",
   "version": "1.0.0",
-  "description": "Dark chrome security dashboard for discovering, validating, and provisioning secrets required by Vrooli resources",
+  "description": "Keep logins and keys, approve agent jobs, and review credential use.",
   "main": "dist/main.js",
   "author": "Vrooli Team <noreply@vrooli.com>",
   "homepage": "https://vrooli.com",
   "license": "MIT",
   "private": true,
   "scripts": {
+    "prebuild": "node scripts/materialize-template.mjs",
     "build": "tsc",
+    "verify:sources": "node scripts/materialize-template.mjs --check && tsc --noEmit",
     "build:watch": "tsc -w",
     "start": "electron .",
     "dev": "npm run build && electron .",
@@ -23,7 +25,7 @@
     "dist:all": "node scripts/setup-wine.js && node scripts/fix-rcedit.js && npm run build && electron-builder -mwl",
     "smoke-test": "electron . --smoke-test",
     "setup:wine": "node scripts/setup-wine.js",
-    "postinstall": "electron-builder install-app-deps && node scripts/setup-dmg-license.js"
+    "postinstall": "node scripts/materialize-template.mjs && electron-builder install-app-deps && node scripts/setup-dmg-license.js"
   },
   "dependencies": {
     "electron-updater": "^6.1.0",
@@ -44,7 +46,7 @@
   },
   "build": {
     "appId": "com.vrooli.secrets-manager",
-    "productName": "Secrets Manager",
+    "productName": "Pherkad",
     "copyright": "Copyright © 2026 Vrooli Team",
     "afterPack": "scripts/post-build-windows.js",
     "afterAllArtifactBuild": "scripts/sign-linux-artifacts.js",
@@ -61,8 +63,9 @@
       "!**/tsconfig.json",
       "!**/*.map"
     ],
-    "beforePack": null,
+    "beforePack": "scripts/check-bundle.js",
     "extraResources": [
+  {"from": "../../name.txt", "to": "name.txt"},
   {
     "from": "bundle",
     "to": "bundle",
@@ -126,8 +129,8 @@
       "maintainer": "Vrooli Team <noreply@vrooli.com>",
       "desktop": {
         "entry": {
-          "Name": "Secrets Manager",
-          "Comment": "Dark chrome security dashboard for discovering, validating, and provisioning secrets required by Vrooli resources",
+          "Name": "Pherkad",
+          "Comment": "Keep logins and keys, approve agent jobs, and review credential use.",
           "Categories": "Utility;",
           "StartupNotify": "true"
         }

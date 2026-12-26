@@ -1,12 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -14,19 +10,6 @@ import (
 
 	"github.com/vrooli/api-core/database"
 )
-
-func newJSONFixtureRequest(t *testing.T, method, path string, body any) *http.Request {
-	t.Helper()
-	var payload bytes.Buffer
-	if body != nil {
-		if err := json.NewEncoder(&payload).Encode(body); err != nil {
-			t.Fatal(err)
-		}
-	}
-	request := httptest.NewRequestWithContext(t.Context(), method, path, &payload)
-	request.Header.Set("Content-Type", "application/json")
-	return request
-}
 
 func openDesktopTestDatabase(t *testing.T) *database.RoutedDB {
 	t.Helper()

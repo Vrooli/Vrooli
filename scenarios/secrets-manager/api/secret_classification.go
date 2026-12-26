@@ -1,13 +1,6 @@
-// Package main provides secret classification domain rules.
-//
-// This file consolidates the business logic for determining secret types,
-// required status, and keyword-based classification. Previously this logic
-// was duplicated across scanner.go and credential_coverage.go.
 package main
 
-import (
-	"strings"
-)
+import "strings"
 
 // secretKeywords identifies variable names that likely contain secrets.
 var secretKeywords = []string{
@@ -31,54 +24,39 @@ func ClassifySecretType(varName string) string {
 	upperVar := strings.ToUpper(varName)
 
 	switch {
-	case strings.Contains(upperVar, "PASSWORD") ||
-		strings.Contains(upperVar, "PASS") ||
-		strings.Contains(upperVar, "PWD"):
+	case hasKeyword(upperVar, "PASS", "PWD"):
 		return "password"
 	case strings.Contains(upperVar, "TOKEN"):
 		return "token"
-	case strings.Contains(upperVar, "KEY") &&
-		(strings.Contains(upperVar, "API") || strings.Contains(upperVar, "ACCESS")):
+	case strings.Contains(upperVar, "KEY") && hasKeyword(upperVar, "API", "ACCESS"):
 		return "api_key"
-	case strings.Contains(upperVar, "SECRET") ||
-		strings.Contains(upperVar, "CREDENTIAL"):
+	case hasKeyword(upperVar, "SECRET", "CREDENTIAL"):
 		return "credential"
-	case strings.Contains(upperVar, "CERT") ||
-		strings.Contains(upperVar, "TLS") ||
-		strings.Contains(upperVar, "SSL"):
+	case hasKeyword(upperVar, "CERT", "TLS", "SSL"):
 		return "certificate"
 	default:
 		return "env_var"
 	}
 }
 
-// IsLikelySecret determines if a variable name represents a secret or sensitive config.
-func IsLikelySecret(varName string) bool {
-	upperVar := strings.ToUpper(varName)
-
-	for _, keyword := range secretKeywords {
-		if strings.Contains(upperVar, keyword) {
-			return true
-		}
-	}
-	for _, keyword := range configKeywords {
-		if strings.Contains(upperVar, keyword) {
+func hasKeyword(name string, keywords ...string) bool {
+	for _, keyword := range keywords {
+		if strings.Contains(name, keyword) {
 			return true
 		}
 	}
 	return false
 }
 
+// IsLikelySecret determines if a variable name represents a secret or sensitive config.
+func IsLikelySecret(varName string) bool {
+	upper := strings.ToUpper(varName)
+	return hasKeyword(upper, secretKeywords...) || hasKeyword(upper, configKeywords...)
+}
+
 // IsLikelyRequired determines if a secret is typically required based on its name.
 func IsLikelyRequired(varName string) bool {
-	upperVar := strings.ToUpper(varName)
-
-	for _, keyword := range requiredKeywords {
-		if strings.Contains(upperVar, keyword) {
-			return true
-		}
-	}
-	return false
+	return hasKeyword(strings.ToUpper(varName), requiredKeywords...)
 }
 
 // GetSecretKeywords returns the combined list of keywords used to identify secrets.

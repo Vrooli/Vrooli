@@ -27,13 +27,13 @@ func main() {
 		}
 		request, err := protocol.DecodeRequest(frame)
 		if err != nil {
-			writeFailure(err)
+			writeFailure("", err)
 			continue
 		}
 		response := host.Handle(context.Background(), request)
 		payload, err := protocol.EncodeResponse(response)
 		if err != nil {
-			writeFailure(err)
+			writeFailure(request.RequestID, err)
 			continue
 		}
 		if err := protocol.WriteFrame(os.Stdout, payload); err != nil {
@@ -43,8 +43,8 @@ func main() {
 	}
 }
 
-func writeFailure(err error) {
-	response, marshalErr := json.Marshal(map[string]string{"protocol": protocol.ProtocolName, "ok": "false", "code": "invalid_request", "message": err.Error()})
+func writeFailure(requestID string, err error) {
+	response, marshalErr := json.Marshal(protocol.Response{Protocol: protocol.ProtocolName, RequestID: requestID, OK: false, Code: "invalid_request", Message: err.Error()})
 	if marshalErr != nil {
 		fmt.Fprintln(os.Stderr, "native host response failed:", marshalErr)
 		return

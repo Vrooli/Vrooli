@@ -1,32 +1,37 @@
-# Quickstart — Secrets Manager
+# Try a disposable vault
 
 ## Prerequisites
 
-- A Vrooli checkout with lifecycle tooling available.
-- The credential authority available through the host key service or encrypted authority storage.
-- Postgres configured for the scenario metadata.
-- Node and Go toolchains supplied by the Vrooli environment.
+Use a Vrooli checkout with the lifecycle CLI, Go, Node and PostgreSQL. Keep test keys and logins separate from existing data. The ordinary service uses the project credential authority under its launcher account. For a dedicated service follow [the private account guide](operations/VAULT-ACCOUNT.md) instead.
 
-## 1 — Setup
+## Prepare the installation
 
-Run `make setup` from `scenarios/secrets-manager`.
+From the scenario directory run `make setup`. The service can create an encryption key when the vault has never held sealed data. If the key is unavailable for an existing vault, restore the original credential store from your recovery backup. Never replace that key during setup.
 
-## 2 — Start
+## Start and open
 
-Run `make start`. The lifecycle assigns `API_PORT` and `UI_PORT`.
+```sh
+make start
+vrooli scenario wait secrets-manager
+make open
+```
 
-## 3 — Open
+## Open your personal vault
 
-Run `make open`, or inspect assigned ports with `make status`.
+1. Open Pherkad on your phone or computer. Choose a password or **Skip for now**. Both lead straight to the walkthrough.
+2. Try the practice request. You can finish or skip the walkthrough at any point.
+3. If you skipped the password, add one in Settings before storing real credentials. The app can also ask when you first need it. Trusted local browsers and verified tunnel owners return automatically unless you explicitly locked the vault.
 
-## 4 — Inspect posture
+Skipping leaves access dependent on the trusted device or the managed access gateway. It does not change the agent approval policy. A browser session ends when you lock the vault. Keep your password safe. It cannot be displayed again. An organization-managed workspace can have its own sign-in method.
 
-Run `secrets-manager status` for health, credential-authority coverage, and compliance posture.
+## Check your vault
 
-## 5 — Run the tests
+Save an invented login, search for it and lock the vault. Its name should disappear. Unlock and confirm that the item is still present.
 
-Run `vrooli scenario test secrets-manager`. Test Genie owns the run; use the recorded run evidence rather than launching application processes directly.
+## Try a job
+
+Follow [Approving an agent job](operations/JOBS.md). Confirm that the waiting job gets its answer and that Everyone out stops further use. Open mode is available for isolated testing through Settings. [Read the consequences first](../README.md#authorization-settings).
 
 ## Troubleshooting
 
-See [Troubleshooting](guides/troubleshooting.md) and [Runbook](operations/RUNBOOK.md).
+Check [Troubleshooting](guides/troubleshooting.md) and [the runbook](operations/RUNBOOK.md). Run `make test` for Test Genie validation.

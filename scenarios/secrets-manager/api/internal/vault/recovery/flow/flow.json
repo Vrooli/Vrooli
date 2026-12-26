@@ -31,7 +31,7 @@
   "invariants": [
     {"id": "type_ok", "quint": "TypeOK", "description": "Epoch and explicit command values remain within the declared bounds."},
     {"id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Rejected commands preserve the current epoch."},
-    {"id": "epoch_never_regresses", "quint": "EpochNeverRegresses", "description": "After a successful recovery, subsequent commands cannot restore an earlier epoch.", "expression": "(status != EpochTwo or nextStatus(status, event) != EpochOne) and (status != EpochThree or nextStatus(status, event) == EpochThree)"}
+    {"id": "epoch_never_regresses", "quint": "EpochNeverRegresses", "description": "After a successful recovery, subsequent commands cannot restore an earlier epoch.", "expression": "(status.tag != \"EpochTwo\" or nextStatus(status, event).tag != \"EpochOne\") and (status.tag != \"EpochThree\" or nextStatus(status, event).tag == \"EpochThree\")"}
   ],
   "traces": [
     {"name": "matching_request_advances_once", "initial": "epoch_one", "steps": [

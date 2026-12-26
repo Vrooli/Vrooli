@@ -7,9 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"secrets-manager-api/internal/secrets"
-	"secrets-manager-api/internal/vault"
-
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/storage"
 )
@@ -92,6 +89,16 @@ func migrateLegacyDesktopDatabase(ctx context.Context, legacyPath, destinationPa
 		return fmt.Errorf("inspect legacy desktop database: %w", err)
 	}
 
+	if err := checkpointLegacyDesktopDatabase(ctx, legacyPath); err != nil {
+		return err
+	}
+	if err := os.Rename(legacyPath, destinationPath); err != nil {
+		return fmt.Errorf("migrate legacy desktop database: %w", err)
+	}
+	return nil
+}
+
+func checkpointLegacyDesktopDatabase(ctx context.Context, legacyPath string) error {
 	legacyDB, err := database.Connect(ctx, database.Config{Driver: database.DriverSQLite, DSN: "file:" + legacyPath, MaxOpenConns: 1, MaxIdleConns: 1})
 	if err != nil {
 		return fmt.Errorf("open legacy desktop database: %w", err)
@@ -108,54 +115,55 @@ func migrateLegacyDesktopDatabase(ctx context.Context, legacyPath, destinationPa
 			return fmt.Errorf("remove checkpointed legacy database sidecar: %w", err)
 		}
 	}
-	if err := os.Rename(legacyPath, destinationPath); err != nil {
-		return fmt.Errorf("migrate legacy desktop database: %w", err)
-	}
 	return nil
 }
 
-func initializeDesktopSchema(ctx context.Context, db database.SchemaExecer) error {
-	if _, err := db.ExecContext(ctx, secrets.DesktopSchema()); err != nil {
-		return fmt.Errorf("initialize desktop schema: %w", err)
+func initializeDesktopSchema(ctx context.Context, db database.SQLTxExecutor) error {
+	return initializeVaultStorage(ctx, db, database.DriverSQLite)
+}
+
+// Older desktop vaults required an existing grant on every request.
+// Rebuild only those tables, preserving the agent's reason and job metadata.
+func migrateAccessRequestAsking(ctx context.Context, db database.SQLExecutor) error {
+	var notNull int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('pm_access_requests') WHERE name='grant_id' AND "notnull"=1`).Scan(&notNull); err != nil {
+		return fmt.Errorf("inspect access request grant binding: %w", err)
 	}
-	if _, err := db.ExecContext(ctx, vault.Schema()); err != nil {
-		return fmt.Errorf("initialize password-manager vault schema: %w", err)
-	}
-	if _, err := db.ExecContext(ctx, `ALTER TABLE pm_broker_sessions ADD COLUMN resolved_ips TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
-		return fmt.Errorf("migrate broker session address pinning: %w", err)
-	}
-	if _, err := db.ExecContext(ctx, `ALTER TABLE pm_broker_sessions ADD COLUMN one_use BOOLEAN NOT NULL DEFAULT FALSE`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
-		return fmt.Errorf("migrate broker one-use sessions: %w", err)
-	}
-	if _, err := db.ExecContext(ctx, `ALTER TABLE pm_broker_sessions ADD COLUMN use_count INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
-		return fmt.Errorf("migrate broker session use count: %w", err)
-	}
-	if _, err := db.ExecContext(ctx, `ALTER TABLE pm_broker_sessions ADD COLUMN run_id TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
-		return fmt.Errorf("migrate broker run binding: %w", err)
-	}
-	if _, err := db.ExecContext(ctx, `ALTER TABLE pm_broker_sessions ADD COLUMN recovery_epoch INTEGER NOT NULL DEFAULT 1`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
-		return fmt.Errorf("migrate broker recovery epoch: %w", err)
-	}
-	if _, err := db.ExecContext(ctx, `ALTER TABLE pm_grants ADD COLUMN parent_grant_id TEXT`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
-		return fmt.Errorf("migrate grant parent binding: %w", err)
+	if notNull == 0 {
+		return nil
 	}
 	for _, statement := range []string{
-		`ALTER TABLE pm_audit_events ADD COLUMN correlation_id TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE pm_audit_events ADD COLUMN event_key TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE pm_audit_events ADD COLUMN decision TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE pm_audit_events ADD COLUMN destination TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE pm_audit_events ADD COLUMN integrity_hash TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE pm_audit_events ADD COLUMN integrity_status TEXT NOT NULL DEFAULT 'unknown'`,
+		`CREATE TABLE pm_access_requests_rebuild (
+			id TEXT PRIMARY KEY,
+			workspace_id TEXT NOT NULL,
+			grant_id TEXT REFERENCES pm_grants(id) ON DELETE CASCADE,
+			item_id TEXT NOT NULL,
+			operation TEXT NOT NULL,
+			request_digest TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'pending',
+			requested_by TEXT NOT NULL,
+			kind TEXT NOT NULL DEFAULT 'job',
+			origin TEXT NOT NULL DEFAULT '',
+			username TEXT NOT NULL DEFAULT '',
+			sensitive_action TEXT NOT NULL DEFAULT '',
+			refused_id TEXT NOT NULL DEFAULT '',
+			replaces_id TEXT,
+			reason TEXT,
+			rolling BOOLEAN NOT NULL DEFAULT 0,
+			decided_by TEXT,
+			decision_reason TEXT,
+			expires_at TIMESTAMP NOT NULL,
+			created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			decided_at TIMESTAMP
+		)`,
+		`INSERT INTO pm_access_requests_rebuild (id,workspace_id,grant_id,item_id,operation,request_digest,status,requested_by,kind,origin,username,sensitive_action,refused_id,replaces_id,reason,rolling,decided_by,decision_reason,expires_at,created_at,decided_at)
+			SELECT id,workspace_id,grant_id,item_id,operation,request_digest,status,requested_by,kind,origin,username,sensitive_action,refused_id,replaces_id,reason,rolling,decided_by,decision_reason,expires_at,created_at,decided_at FROM pm_access_requests`,
+		`DROP TABLE pm_access_requests`,
+		`ALTER TABLE pm_access_requests_rebuild RENAME TO pm_access_requests`,
 	} {
-		if _, err := db.ExecContext(ctx, statement); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
-			return fmt.Errorf("migrate audit integrity metadata: %w", err)
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("rebuild access requests for asking: %w", err)
 		}
-	}
-	if _, err := db.ExecContext(ctx, `UPDATE pm_audit_events SET event_key=id WHERE event_key=''`); err != nil {
-		return fmt.Errorf("backfill audit event keys: %w", err)
-	}
-	if _, err := db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS pm_audit_events_workspace_event_key_idx ON pm_audit_events(workspace_id,event_key)`); err != nil {
-		return fmt.Errorf("index audit event keys: %w", err)
 	}
 	return nil
 }

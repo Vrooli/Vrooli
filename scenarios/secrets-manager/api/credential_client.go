@@ -12,6 +12,10 @@ import (
 )
 
 func resolveSecretsManagerCredential(envName, logicalID, field string) (string, error) {
+	return resolveWithAuthority(envName, logicalID, field, credentialauthority.Default)
+}
+
+func resolveWithAuthority(envName, logicalID, field string, open func() (*credentialauthority.Authority, error)) (string, error) {
 	if value := strings.TrimSpace(os.Getenv(envName)); value != "" {
 		return value, nil
 	}
@@ -19,7 +23,7 @@ func resolveSecretsManagerCredential(envName, logicalID, field string) (string, 
 	if err != nil {
 		return "", fmt.Errorf("parse credential identity: %w", err)
 	}
-	authority, err := credentialauthority.Default()
+	authority, err := open()
 	if err != nil {
 		return "", fmt.Errorf("credential authority unavailable: %w", err)
 	}
@@ -32,13 +36,6 @@ func resolveSecretsManagerCredential(envName, logicalID, field string) (string, 
 
 func configuredSecretsManagerOwnerToken() (string, error) {
 	return resolveSecretsManagerCredential("SECRETS_MANAGER_OWNER_TOKEN", "vrooli/secrets-manager/owner", "owner-token")
-}
-
-// configuredSecretsManagerDeploymentToken is intentionally separate from the
-// owner token. Deployment consumers only need to read tier-specific manifest
-// metadata; they must never receive the owner capability used by the vault.
-func configuredSecretsManagerDeploymentToken() (string, error) {
-	return resolveSecretsManagerCredential("SECRETS_MANAGER_DEPLOYMENT_TOKEN", "vrooli/secrets-manager/deployment", "service-token")
 }
 
 func configuredSecretsManagerNativeHostTransport() (string, error) {

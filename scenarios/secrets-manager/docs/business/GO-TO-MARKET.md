@@ -1,29 +1,16 @@
-# Go To Market — Secrets Manager
+# Adoption
 
+The first user is a person who keeps passwords in a browser and gives agents jobs. The first test is whether they can understand a request, narrow it and end access without reading an activity log.
 
-This document records the platform role of the scenario rather than a public product launch plan.
+## Trial
 
-## Audience And Positioning
+1. Start with an isolated vault and invented accounts. Verify the separate computer account on the target platform.
+2. Ask for two sites from an agent without a grant. Check the names, destinations, time and requested actions on a phone. Allow one and decline the other.
+3. Check the actual site effects and the local receipt separately. Lock the vault and send everyone out. Retry an old handle.
+4. After the [isolation checks](../internal/PROBLEMS.md), the owner can choose to start a two-week daily-use trial. Keep the previous password manager recoverable. Track missed saves, wrong matches, failed sign-ins and unexpected prompts without collecting page content.
 
-Platform engineers, scenario maintainers, and CI operators use Secrets Manager to find missing secret configuration and unsafe posture before deployment.
+## Release
 
-## Channels
+Record device, browser and build for each result. An installed Chromium extension on one computer gives no evidence of Safari or mobile support. The operator owns name clearance and release approval.
 
-The scenario is delivered as a permanent Vrooli capability through its UI, CLI, API, and deployment consumers.
-
-## Launch Motion
-
-Adopt it first for resource and scenario secret inventories, then use deployment-manifest integration for tier-specific packaging.
-
-## Messaging
-
-The promise is evidence-backed secret posture without secret-value disclosure.
-
-## Validation Experiments
-
-Measure whether scenarios complete credential-authority-backed workflows with fewer manual configuration failures.
-
-## Cross-References
-
-- [PRD](../../PRD.md)
-- [Monetization](MONETIZATION.md)
+See the [product requirements](../../PRD.md) and [value measures](MONETIZATION.md).

@@ -29,3 +29,14 @@ func TestFetchResourceDetail_EmptyResource(t *testing.T) {
 		t.Fatal("expected error for empty resource name, got nil")
 	}
 }
+
+func TestEmptyManifestDoesNotRetrySeed(t *testing.T) {
+	root := newManifestFixtureRoot(t)
+	t.Setenv("VROOLI_SOURCE_ROOT", root)
+	t.Setenv("VROOLI_ROOT", "")
+	writeResourceManifest(t, root, "fixture-empty", `{"credentials":{"descriptors":[]}}`)
+	detail, err := fetchResourceDetail(t.Context(), openDesktopTestDatabase(t), "fixture-empty")
+	if err != nil || len(detail.Secrets) != 0 {
+		t.Fatalf("empty resource: %+v, %v", detail, err)
+	}
+}

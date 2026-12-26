@@ -8,7 +8,11 @@ API and CLI use Go tests. UI uses Vitest with jsdom, a setup file, `renderWithPr
 
 - `go test ./...` from `api/` and `cli/`
 - `pnpm test`, `pnpm run lint`, and `pnpm run type-check` from `ui/`
-- `vrooli scenario test secrets-manager` for lifecycle and cross-surface evidence
+- `test-genie execute secrets-manager --json` for lifecycle and cross-surface evidence
+
+If the observer exits, run the wait command printed with the run ID. Check the terminal result of each phase. A successful unit phase alone does not qualify the browser or the installed service.
+
+From the scenario directory, run `bash test/storage-parity.sh` for disposable PostgreSQL checks and `node --test test/extension_contract.test.mjs` for extension contracts. In `api/`, use `go test -race . -run TestDailyKeyCapStopsConcurrentBrokerCalls` to exercise competing budget reservations. Use fabricated inputs throughout. Record the [field checks](PROBLEMS.md) separately.
 
 ## Coverage Policy
 

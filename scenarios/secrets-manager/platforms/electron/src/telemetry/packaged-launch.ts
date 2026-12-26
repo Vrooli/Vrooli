@@ -51,6 +51,7 @@ export interface PackagedLaunchConfig {
     tracePath?: string;
     scenario?: string;
     strategy?: string;
+    electronCreatedAt?: number | null;
     optimizationToggles?: { sharedRuntimeReadiness: boolean; secureCustomSchemeUI: boolean; v8SnapshotCodeCache: boolean; electronFuses: boolean };
     condition?: string;
     platform?: string;
@@ -61,7 +62,9 @@ const forbiddenDetailKey = /(token|secret|password|credential|authorization|api[
 const forbiddenDetailValue = /(bearer\s+|-----begin [^-]+ key-----)/i;
 const markMap: Partial<Record<LaunchEventName, string[]>> = {
     demo_spawn: ["process_spawn"], protocol_started: ["process_spawn"], electron_ready: ["shell_ready"],
-    splash_shown: ["first_window"], main_window_shown: ["first_window"], server_ready: ["ui_server_ready"],
+    // A splash is a real first window, but it cannot certify a usable app.
+    splash_first_paint: ["splash_first_paint"], splash_shown: ["first_window"], main_window_shown: ["first_window", "main_window_shown"],
+    app_ready: ["app_ready"], protocol_completed: ["protocol_completed"], server_ready: ["ui_server_ready"],
     runtime_spawned: ["runtime_spawn"], runtime_exec_completed: ["runtime_exec_complete"], runtime_token_available: ["runtime_token_available"],
     runtime_ipc_port_published: ["runtime_ipc_port_published"], runtime_health_ready: ["runtime_health_ready"],
     runtime_ready: ["backend_ready", "runtime_ready"], port_discovered: ["port_discovered"],
@@ -74,10 +77,52 @@ function validateDetails(details: Record<string, string> | undefined): void {
     }
 }
 
+// AppImage extraction can finish seconds before the first line of app JS.
+// Anchor local elapsed time to the launcher, using the shared Linux monotonic
+// clock to detect wall-clock jumps. A missing origin never becomes a zero-cost
+// launch. Independent shell-to-shell segments still have a monotonic clock.
+function launchClock() {
+    const wall = Date.now();
+    const tick = nodePerformance.now();
+    const outer = Date.parse(process.env.S2D_PROCESS_STARTED_AT || "");
+    const monotonic = process.env.S2D_PROCESS_MONOTONIC_NS;
+    const fromLauncher = monotonic === undefined ? wall - outer
+        : /^\d{1,19}$/.test(monotonic) ? Number(process.hrtime.bigint() - BigInt(monotonic)) / 1e6 : NaN;
+    // UTC timestamps have millisecond precision. Reject skew beyond the
+    // sampling allowance rather than pulling invalid events back to zero.
+    const toleranceMs = 20;
+    const stamped = Number.isFinite(outer) && fromLauncher >= 0 && outer <= wall
+        && Math.abs(wall - outer - fromLauncher) <= toleranceMs;
+    const origin = stamped ? outer : Math.floor(nodePerformance.timeOrigin);
+    const offset = stamped ? fromLauncher - tick : 0;
+    const now = () => nodePerformance.now() + offset;
+    function observed(at: number): number | undefined {
+        const elapsed = now();
+        const relative = at - origin;
+        if (!Number.isFinite(relative) || relative < 0 || relative > elapsed + toleranceMs
+            || Math.abs(Date.now() - origin - elapsed) > toleranceMs) return undefined;
+        return Math.round(relative * 1e6);
+    }
+    return { stamped, capturedAt: new Date(origin).toISOString(), observed, elapsedNs: () => Math.round(now() * 1e6) };
+}
+
+function unavailable(name: string, reason: string): LaunchMark {
+    return { name, elapsed_ns: 0, availability: { state: "unavailable", reason } };
+}
+
+function observed(name: string, elapsed_ns: number): LaunchMark {
+    return { name, elapsed_ns, availability: { state: "available", reason: "observed by the launch producer" } };
+}
+
 export function createPackagedLaunchRecorder(config: PackagedLaunchConfig): PackagedLaunchRecorder {
-    const start = nodePerformance.now();
-    const startedAt = new Date().toISOString();
+    const clock = launchClock();
     const marks = new Map<string, LaunchMark>();
+    if (config.electronCreatedAt != null) {
+        const elapsed = clock.observed(config.electronCreatedAt);
+        marks.set("electron_process_start", elapsed === undefined
+            ? unavailable("electron_process_start", "Electron creation time outside the launch clock")
+            : observed("electron_process_start", elapsed));
+    }
     const runId = config.runId?.trim() || process.env.SMOKE_TEST_RUN_ID?.trim() || randomUUID();
     const platform = config.platform || (process.platform === "darwin" ? "macos" : process.platform === "win32" ? "windows" : "linux");
     const sample: PackagedLaunchSample = {
@@ -90,25 +135,41 @@ export function createPackagedLaunchRecorder(config: PackagedLaunchConfig): Pack
             v8_snapshot_code_cache: config.optimizationToggles?.v8SnapshotCodeCache === true,
             electron_fuses: config.optimizationToggles?.electronFuses === true,
         }, platform,
-        captured_at: startedAt, experiment_id: process.env.S2D_EXPERIMENT_ID || "",
+        captured_at: clock.capturedAt, experiment_id: process.env.S2D_EXPERIMENT_ID || "",
         host_fingerprint: "", artifact_digest: process.env.S2D_ARTIFACT_DIGEST || "",
         condition: config.condition || process.env.SMOKE_TEST_CONDITION || "warm",
         display: process.env.DISPLAY || "", profiler_mode: process.env.S2D_PROFILE_MODE || "disabled",
         power_state: "unknown", marks: [], metrics: [], process_roles: [], app_interactive_source: "",
     };
 
-    async function persist(): Promise<void> {
-        if (!config.tracePath?.trim()) return;
+    // Renderer IPC can overlap main-process marks. Serialize publication so
+    // an earlier snapshot can never replace a later one after completion.
+    let published = Promise.resolve();
+    const tracePath = config.tracePath?.trim();
+    function persist(): Promise<void> {
+        if (!tracePath) return Promise.resolve();
         sample.marks = [...marks.values()].sort((a, b) => a.elapsed_ns - b.elapsed_ns);
-        await fs.mkdir(path.dirname(config.tracePath), { recursive: true });
-        const temporaryPath = path.join(path.dirname(config.tracePath), `.${path.basename(config.tracePath)}.${process.pid}.${randomUUID()}.tmp`);
-        try {
-            await fs.writeFile(temporaryPath, `${JSON.stringify(sample, null, 2)}\n`, { mode: 0o600 });
-            await fs.rename(temporaryPath, config.tracePath).catch(async (error: NodeJS.ErrnoException) => {
-                if (error.code !== "EEXIST" && error.code !== "EPERM") throw error;
-                await fs.rm(config.tracePath!, { force: true }); await fs.rename(temporaryPath, config.tracePath!);
-            });
-        } finally { await fs.rm(temporaryPath, { force: true }); }
+        const data = JSON.stringify(sample, null, 2) + "\n";
+        const publication = published.then(async () => {
+            const dir = path.dirname(tracePath);
+            await fs.mkdir(dir, { recursive: true });
+            const temporaryPath = path.join(dir, `.${path.basename(tracePath)}.${process.pid}.${randomUUID()}.tmp`);
+            try {
+                await fs.writeFile(temporaryPath, data, { mode: 0o600 });
+                try {
+                    await fs.rename(temporaryPath, tracePath);
+                } catch (error) {
+                    const code = (error as NodeJS.ErrnoException).code;
+                    if (code !== "EEXIST" && code !== "EPERM") throw error;
+                    await fs.rm(tracePath, { force: true });
+                    await fs.rename(temporaryPath, tracePath);
+                }
+            } finally {
+                await fs.rm(temporaryPath, { force: true });
+            }
+        });
+        published = publication.catch(() => undefined);
+        return publication;
     }
 
     return {
@@ -117,24 +178,44 @@ export function createPackagedLaunchRecorder(config: PackagedLaunchConfig): Pack
             validateDetails(details);
             const mapped = markMap[name] ?? (details.mark_name?.trim() ? [details.mark_name.trim()] : undefined);
             if (mapped) {
-                const observedNs = Number(details.elapsed_ns);
-                const observedAt = Date.parse(details.observed_at || "");
+                let elapsed: number | undefined;
+                let failure: string | undefined;
+                if (details.available === "false") {
+                    failure = "readiness was not observed";
+                } else if (details.availability === "unavailable") {
+                    failure = "not enabled for this launch";
+                } else if (mapped.includes("process_spawn")) {
+                    if (clock.stamped) elapsed = 0;
+                    else failure = "launcher clock unavailable or inconsistent";
+                } else if (details.observed_at !== undefined) {
+                    elapsed = clock.observed(Date.parse(details.observed_at));
+                } else if (details.elapsed_ns !== undefined) {
+                    elapsed = Number(details.elapsed_ns);
+                } else {
+                    elapsed = clock.elapsedNs();
+                }
                 for (const mappedName of mapped) {
-                    const elapsed = mappedName === "process_spawn" ? 0 : Number.isFinite(observedNs) && observedNs >= 0 ? Math.round(observedNs) : Number.isFinite(observedAt) ? Math.max(0, Math.round((observedAt - Date.parse(startedAt)) * 1_000_000)) : Math.max(0, Math.round((nodePerformance.now() - start) * 1_000_000));
+                    const mark = elapsed !== undefined && Number.isSafeInteger(elapsed) && elapsed >= 0
+                        ? observed(mappedName, elapsed)
+                        : unavailable(mappedName, failure ?? "timestamp outside the launch clock");
                     const existing = marks.get(mappedName);
-                    if (mappedName !== "first_window" || !existing || elapsed < existing.elapsed_ns) {
-                        marks.set(mappedName, { name: mappedName, elapsed_ns: elapsed, availability: { state: "available", reason: "observed by the launch producer" } });
+                    if (!existing || existing.availability.state === "unavailable" ||
+                        (mappedName === "first_window" && mark.availability.state === "available" && mark.elapsed_ns < existing.elapsed_ns)) {
+                        marks.set(mappedName, mark);
                     }
                 }
-                if (mapped.includes("app_interactive")) sample.app_interactive_source = details.source || "declared_mark";
+                if (mapped.includes("app_interactive") && !sample.app_interactive_source && marks.get("app_interactive")?.availability.state === "available") sample.app_interactive_source = details.source || "declared_mark";
             }
             await persist();
             await config.record?.(`packaged_launch:${mapped?.join(",") || name}`, { sample_id: sample.sample_id, component, role, ...details }, level);
         },
         async complete() {
             sample.metrics = [];
-            for (const name of ["process_spawn", "shell_ready", "first_window", "backend_ready", "first_contentful_paint", "app_interactive"]) {
-                if (!marks.has(name)) marks.set(name, { name, elapsed_ns: 0, availability: { state: "unavailable", reason: `${name} was not observed during this launch` } });
+            const expected = ["process_spawn", "shell_ready", "first_window", "backend_ready", "first_contentful_paint", "app_interactive"];
+            if (config.runKind === "demo") expected.push("splash_first_paint", "ui_server_ready", "main_window_shown", "app_ready");
+            else expected.push("protocol_completed");
+            for (const name of expected) {
+                if (!marks.has(name)) marks.set(name, unavailable(name, name + " was not observed during this launch"));
             }
             const unavailableMetrics: Array<[string, string]> = [["tree_pss_mb", "MB"], ["tree_uss_mb", "MB"], ["idle_cpu_pct", "%"], ["steady_pss_mb", "MB"], ["artifact_bytes", "bytes"], ["installed_bytes", "bytes"], ["update_bytes", "bytes"]];
             for (const [name, unit] of unavailableMetrics) {

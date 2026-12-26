@@ -66,8 +66,8 @@
   "service": {
     "parent": "vrooli",
     "name": "secrets-manager",
-    "displayName": "Secrets Manager",
-    "description": "Dark chrome security dashboard for discovering, validating, and provisioning secrets required by Vrooli resources",
+    "displayName": "Pherkad",
+    "description": "Keep logins and keys, approve agent jobs, and review credential use.",
     "version": "1.0.0",
     "type": "business-application",
     "category": "general",
@@ -149,17 +149,16 @@
         "logical_id": "vrooli/secrets-manager/vault",
         "field": "encryption-key",
         "env": "SECRETS_MANAGER_VAULT_KEY",
-        "label": "Secrets Manager vault encryption key",
-        "description": "Lifecycle-provided 32-byte key for encrypted password-manager payloads. Missing material requires recovery and never remints a key.",
+        "label": "Pherkad vault encryption key",
+        "description": "32-byte key that seals password-manager payloads. Made when the vault first starts. A vault that already holds sealed items never gets a new one and needs recovery.",
         "required": true,
-        "provisioning": "operator",
-        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/secrets-manager/docs/QUICKSTART.md"
+        "provisioning": "generated"
       },
       {
         "logical_id": "vrooli/secrets-manager/owner",
         "field": "owner-token",
         "env": "SECRETS_MANAGER_OWNER_TOKEN",
-        "label": "Secrets Manager owner authentication token",
+        "label": "Pherkad owner authentication token",
         "description": "Explicit local fallback for development; production deployments should use the Scenario Authenticator JWKS relying-party boundary.",
         "required": false,
         "provisioning": "operator",
@@ -169,21 +168,11 @@
         "logical_id": "vrooli/secrets-manager/native-host",
         "field": "transport-token",
         "env": "SECRETS_MANAGER_NATIVE_HOST_TOKEN",
-        "label": "Secrets Manager native-host transport token",
+        "label": "Pherkad native-host transport token",
         "description": "Installed native-host transport capability. The host remains unavailable until this token and an owner authentication session are configured.",
         "required": false,
         "provisioning": "operator",
         "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/secrets-manager/platforms/native-host/README.md"
-      },
-      {
-        "logical_id": "vrooli/secrets-manager/deployment",
-        "field": "service-token",
-        "env": "SECRETS_MANAGER_DEPLOYMENT_TOKEN",
-        "label": "Secrets Manager deployment service token",
-        "description": "Scoped machine credential accepted only by tier-specific deployment manifest endpoints. It has no vault or owner authority.",
-        "required": false,
-        "provisioning": "operator",
-        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/deployment-manager/docs/workflows/saas-deployment.md"
       }
     ],
     "consumers": [
@@ -200,7 +189,7 @@
   "ports": {
     "api": {
       "env_var": "API_PORT",
-      "description": "Secrets Manager API",
+      "description": "Pherkad API",
       "range": "15000-19999"
     },
     "ui": {
@@ -259,25 +248,18 @@
         "type": "postgres",
         "enabled": true,
         "required": true,
-        "description": "Secrets metadata and scan history",
+        "description": "Vault items, access requests, grants and audit history",
         "config": {
           "database": "vrooli_secrets_manager"
         },
         "startup_policy": "must_start"
-      },
-      "claude-code": {
-        "type": "claude-code",
-        "enabled": true,
-        "required": false,
-        "description": "Launch vulnerability-fixing agents",
-        "startup_policy": "try_start"
       }
     },
     "scenarios": {
       "data-backup-manager": {
         "required": false,
         "version": "1.0.0",
-        "versionRange": "\u003e=1.0.0",
+        "versionRange": ">=1.0.0",
         "runtime_only": true,
         "runtime_only_rationale": "Secrets Manager reaches Data Backup Manager through its discovered Connect boundary for coverage, drill, and restore evidence; recovery remains explicitly degraded when the provider is unavailable.",
         "purpose": "Production backup, restore, and recovery evidence for encrypted vault custody",
@@ -287,7 +269,7 @@
       "scenario-authenticator": {
         "required": false,
         "version": "1.0.0",
-        "versionRange": "\u003e=1.0.0",
+        "versionRange": ">=1.0.0",
         "runtime_only": true,
         "runtime_only_rationale": "Secrets Manager resolves Scenario Authenticator by slug for browser sign-in and verifies its JWTs locally against the published JWKS.",
         "purpose": "Human owner authentication for the same-origin password-manager UI",
@@ -301,6 +283,32 @@
         "required": false,
         "runtime_only": true,
         "runtime_only_rationale": "Protected browser operations use the private Device Control socket and a document-bound lease.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "vrooli-bridge": {
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "The node-delivery command uses the paired Bridge owner session to manage credential delivery to a node.",
+        "description": "Manage delivery of project keys to paired nodes.",
+        "degraded_behavior": "Node delivery is unavailable. Local vault operations remain available.",
+        "startup_policy": "ignore"
+      },
+      "notification-hub": {
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Optional private reminders are sent through the discovered SendScoped endpoint using a dedicated sender principal.",
+        "description": "Tell the operator an agent is waiting for an answer.",
+        "degraded_behavior": "Requests stay in the queue and the reminder failure is recorded.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "vrooli-mail": {
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Built-in verification-code listener calls Mail's bounded code-wait RPC using a declared service principal; vault operations remain available when Mail is stopped.",
+        "description": "Read recent sign-in and confirmation codes under the owner's separate code permission.",
+        "degraded_behavior": "The built-in mail code lookup reports unavailable while Mail or the reader service principal is not ready; saved credential sign-in still works without it.",
         "startup_policy": "ignore",
         "type": "scenario"
       }
