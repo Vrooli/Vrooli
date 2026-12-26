@@ -1,0 +1,5 @@
+{
+  "rule": "input-edge-contrast",
+  "broken": { "input": { "measurement": { "violations": 1, "minimumRatio": 1.36 } }, "expected": "fail" },
+  "clean": { "input": { "measurement": { "violations": 0, "minimumRatio": 4.54 } }, "expected": "pass" }
+}

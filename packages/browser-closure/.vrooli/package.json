@@ -1,0 +1,26 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "browser-closure",
+    "display_name": "github.com/vrooli/vrooli/packages/browser-closure",
+    "description": "Offline browser delivery closure: resolves and verifies the browser payload a scenario bundle must carry to run without network access.",
+    "kind": "go_runtime",
+    "language": "go",
+    "module_identifiers": ["github.com/vrooli/vrooli/packages/browser-closure"],
+    "adoption": {
+      "scenario_adoptable": true,
+      "allowed_consumers": ["scenario_api", "internal_platform"],
+      "adoption_modes": ["go_module_replace"]
+    },
+    "lifecycle": {},
+    "module_boundary": {
+      "status": "intentional_exception",
+      "reason": "Shared by scenario bundle packagers and the control plane while its public module seam is established; it remains covered by the repository Go module."
+    },
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    }
+  }
+}

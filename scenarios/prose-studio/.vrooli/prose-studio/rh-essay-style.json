@@ -1,0 +1,17 @@
+{
+  "schema_version": "1",
+  "kind": "style",
+  "key": "prose-studio/rh-essay",
+  "created_by": "prose-studio",
+  "record": {
+    "directives": [
+      "Write a first-person reflective essay with a clear point of view.",
+      "Open on a concrete scene or question, never on a dictionary definition.",
+      "Vary sentence length deliberately; let a short sentence land the point.",
+      "Reason in the reader's order of questions and say plainly what is still open."
+    ],
+    "anti_patterns": ["hollow claims", "hedging adverbs", "throat-clearing transitions"],
+    "lexicon": ["curious", "argued", "still open"],
+    "targets": {"mattr": 0.5}
+  }
+}

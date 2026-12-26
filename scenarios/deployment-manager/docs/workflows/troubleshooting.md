@@ -37,6 +37,7 @@ deployment-manager analyze <scenario>
    vrooli scenario status deployment-manager
    # If stopped:
    vrooli scenario start deployment-manager
+   vrooli scenario wait deployment-manager
    ```
 
 2. **Wrong API port**
@@ -56,6 +57,7 @@ deployment-manager analyze <scenario>
    # Restart scenario to get new port
    vrooli scenario stop deployment-manager
    vrooli scenario start deployment-manager
+   vrooli scenario wait deployment-manager
    ```
 
 ### "Scenario dependency analyzer not healthy"
@@ -68,6 +70,7 @@ deployment-manager analyze <scenario>
 ```bash
 # Start the dependency analyzer
 vrooli scenario start scenario-dependency-analyzer
+vrooli scenario wait scenario-dependency-analyzer
 
 # Verify it's healthy
 vrooli scenario status scenario-dependency-analyzer
@@ -82,6 +85,7 @@ vrooli scenario status scenario-dependency-analyzer
 **Solution:**
 ```bash
 vrooli scenario start secrets-manager
+vrooli scenario wait secrets-manager
 ```
 
 ---
@@ -157,6 +161,7 @@ deployment-manager swaps apply <profile-id> <from> <to> --show-fitness
    # Restart deployment-manager to reinitialize
    vrooli scenario stop deployment-manager
    vrooli scenario start deployment-manager
+   vrooli scenario wait deployment-manager
    ```
 
 ### "Profile swap failed"
@@ -225,11 +230,13 @@ curl -X POST "http://localhost:${API_PORT}/api/v1/bundles/validate" \
 1. **scenario-dependency-analyzer unavailable**
    ```bash
    vrooli scenario start scenario-dependency-analyzer
+   vrooli scenario wait scenario-dependency-analyzer
    ```
 
 2. **secrets-manager unavailable**
    ```bash
    vrooli scenario start secrets-manager
+   vrooli scenario wait secrets-manager
    ```
 
 3. **Scenario doesn't exist**
@@ -475,7 +482,7 @@ curl https://your-server.example.com/api/v1/health
    // In manifest
    {
      "telemetry": {
-       "upload_to": "https://your-server/api/v1/telemetry/upload"
+      "upload_url": "https://your-server/api/v1/telemetry/upload"
      }
    }
    ```
@@ -507,7 +514,7 @@ If these solutions don't resolve your issue:
 
 3. **Check progress and known issues**
    - `scenarios/deployment-manager/docs/PROGRESS.md`
-   - `scenarios/deployment-manager/docs/PROBLEMS.md`
+   - `scenarios/deployment-manager/docs/internal/PROBLEMS.md`
 
 4. **File an issue**
    - Report issues at https://github.com/anthropics/claude-code/issues

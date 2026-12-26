@@ -1,0 +1,37 @@
+{
+  "_metadata": {
+    "last_validated_at": "2026-12-15T01:23:42-05:00"
+  },
+  "requirements": [
+    {
+      "id": "REQ-P0-007",
+      "title": "Down/stale provider never fails the query",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-003",
+      "category": "core",
+      "description": "When a provider is unreachable or reports stale freshness, its ProviderResultGroup is marked degraded with a human note (e.g. \"unreachable — skipped\" / \"last sync 3h ago\") and the query still returns successfully with the remaining providers' results.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/routing/router_test.go::TestUnreachableProviderDegrades",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "An unreachable provider yields a degraded group + note; the response degraded flag is set; other providers' hits are present."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/routing/telemetry_status_test.go::TestStatusExcludesProviderPastFreshnessBudget",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Status aggregates per-provider freshness from status_endpoint reports."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Exercise a stale provider and a healthy peer through a served query. Verify stale evidence is withheld with a warning, healthy hits survive within budget, and a fresh update restores eligibility."
+        }
+      ]
+    }
+  ]
+}

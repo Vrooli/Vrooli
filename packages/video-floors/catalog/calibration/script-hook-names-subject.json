@@ -1,0 +1,23 @@
+{
+  "rule": "script-hook-names-subject",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "script": {
+        "subject": "chicken",
+        "first_words": "Welcome back everyone, today we are going to talk about building things in a game.",
+        "device": ""
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "script": {
+        "subject": "chicken",
+        "first_words": "I hired a chicken to build a road across the village.",
+        "device": ""
+      }
+    }
+  }
+}

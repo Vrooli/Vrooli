@@ -1,0 +1,85 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "today",
+    "title": "Today",
+    "routes": [
+      "/",
+      "/focus",
+      "/search"
+    ],
+    "purpose": "Answer 'what can I usefully do now?' and 'what needs me?': the engine's fit sentence and day parts, the work in groups (slipped, scheduled, any time today, done), the agenda, the Now card while a focus session runs, and Close the day in the evening. Fully usable before any automation, provider, or model is configured.",
+    "prd_refs": [
+      "OT-P0-005",
+      "OT-P0-004",
+      "OT-P0-006",
+      "OT-P1-005"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "The fit sentence and day parts (meetings, planned, buffer, free) are the server's figures, never recomputed.",
+      "notes": "Plan §7.1, §10; decision R2."
+    },
+    {
+      "statement": "Slipped work offers the gaps the engine says it fits; checking a row off sends the revision it saw and offers Undo.",
+      "notes": "Plan §8.3."
+    },
+    {
+      "statement": "The agenda's time geometry is truthful: block position and height are real time and the now line is accurate.",
+      "notes": "Fixture F14."
+    },
+    {
+      "statement": "The focus scope and Now card centre the objective and a timer rendered from the server timestamp; ending a work interval never completes the task.",
+      "notes": "Plan §13.2, §13.4, INV-03. Focus is a mode over Today (?focus=1), not a page."
+    },
+    {
+      "statement": "The scenery creates a sense of place without competing with the work; it is decorative and never blocks content.",
+      "notes": "DESIGN.md."
+    },
+    {
+      "statement": "The old /focus and /search addresses land on Today: focus and search are modes over a page (?focus=1 and the capture palette), not pages of their own.",
+      "notes": "Routes table; old bookmarks and notifications keep working."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "The frame and cached preferences paint first; the day follows."
+    },
+    {
+      "id": "success",
+      "description": "Fit sentence, day parts, work groups and the agenda are visible."
+    },
+    {
+      "id": "empty",
+      "description": "No work: offer capture, never a fabricated plan."
+    },
+    {
+      "id": "over-capacity",
+      "description": "Demand exceeds the day: the sentence says how far over."
+    },
+    {
+      "id": "nothing-fits",
+      "description": "Slipped work has no gap today: say so and offer another day."
+    },
+    {
+      "id": "running",
+      "description": "A focus session runs: the Now card and mini-bar show it from the server timestamp."
+    },
+    {
+      "id": "partial",
+      "description": "Some work has no estimate: it is listed without inventing a duration, and the fit counts only known time."
+    },
+    {
+      "id": "stale",
+      "description": "A connected calendar is out of date: its last-known busy time still counts."
+    },
+    {
+      "id": "request-error",
+      "description": "A load failed: keep what is known visible with a retry; one source failing never blanks the day."
+    }
+  ]
+}

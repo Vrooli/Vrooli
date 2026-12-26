@@ -1,0 +1,1797 @@
+{
+  "schema": "vrooli.outreach.dashboard-data/v1",
+  "generated_at": "2026-12-15T18:07:44Z",
+  "external_effects": "disabled",
+  "send_credential": "none",
+  "status": {
+    "schema": "vrooli.outreach.store-summary/v1",
+    "generated_at": "2026-12-15T18:07:44Z",
+    "external_effects": "disabled",
+    "send_credential": "none",
+    "campaigns": 5,
+    "leads": 75,
+    "sequences": 10,
+    "sequence_versions": 12,
+    "suppressions": 0,
+    "events": 479,
+    "response_drafts": 0,
+    "outcomes": 0,
+    "experiments": 2,
+    "experiment_assignments": 34,
+    "approvals": {
+      "prepared_not_submitted": 17
+    },
+    "deliveries": {},
+    "conversation_phases": {
+      "held": 41,
+      "packet_prepared": 5,
+      "prepared_not_approved": 29
+    },
+    "prepared_packets": 17,
+    "operator_setup": {
+      "present": false,
+      "ready": false,
+      "missing": [
+        "display_name",
+        "business_name",
+        "postal_address",
+        "sending_address",
+        "mail_account_id",
+        "footer",
+        "operator_confirmed_at"
+      ]
+    },
+    "rules_register_present": true,
+    "qualification": {
+      "aquila-launch-partners": {
+        "qualified": 19,
+        "held": 0,
+        "failed": 1
+      },
+      "o14-content-sample-month": {
+        "qualified": 8,
+        "held": 0,
+        "failed": 0
+      },
+      "o14-market-scan-buyers": {
+        "qualified": 27,
+        "held": 0,
+        "failed": 0
+      },
+      "o2-medical-records-review": {
+        "qualified": 6,
+        "held": 0,
+        "failed": 0
+      },
+      "scryr-fence-south-jersey": {
+        "qualified": 0,
+        "held": 14,
+        "failed": 0
+      }
+    }
+  },
+  "campaigns": [
+    {
+      "id": "aquila-launch-partners",
+      "line": "O15",
+      "project": "vrooli-marketing",
+      "title": "Aquila / Vrooli launch partner and developer-channel outreach pack",
+      "status": "prepared_not_approved",
+      "leads": 20,
+      "qualified": 19,
+      "held": 0,
+      "failed": 1,
+      "required_gates": [
+        "public_business_page",
+        "reachability",
+        "channel_fit",
+        "manual_review"
+      ],
+      "held_lead_ids": [
+        "AQ-020"
+      ],
+      "sequences": [
+        "aquila-launch-partner-email",
+        "aquila-community-launch-post"
+      ],
+      "proof_assets": [
+        {
+          "name": "Aquila launch fact sheet",
+          "path": "scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md",
+          "status": "prepared_proof_claims_require_build_verification"
+        },
+        {
+          "name": "Developer Launch Channels directory (prepared, not published)",
+          "path": "scenarios/content-desk/outreach/proof/developer-launch-directory/index.html",
+          "status": "prepared_directory_proof_not_published"
+        },
+        {
+          "name": "Aquila remote-coding workspaces review-mining report",
+          "path": "scenarios/content-desk/outreach/review-mining/aquila-remote-coding-workspaces/report.md",
+          "status": "prepared_review_mining_public_evidence"
+        },
+        {
+          "name": "Aquila operator decision preview AQ-001 (static)",
+          "path": "scenarios/content-desk/outreach/proof/approval-preview-examples/AQ-001.html",
+          "status": "prepared_operator_decision_preview_not_live"
+        },
+        {
+          "name": "Proposed Aquila launch post (drafted for review)",
+          "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-launch-post.md",
+          "status": "drafted_for_review_not_published"
+        },
+        {
+          "name": "Proposed reconnect-safe dev log (drafted for review)",
+          "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-reconnect-devlog.md",
+          "status": "drafted_for_review_not_published"
+        }
+      ]
+    },
+    {
+      "id": "o14-content-sample-month",
+      "line": "O14",
+      "project": "tool-sites",
+      "title": "O14 sample-first content month for local studios",
+      "status": "prepared_awaiting_offer_release",
+      "leads": 8,
+      "qualified": 8,
+      "held": 0,
+      "failed": 0,
+      "required_gates": [
+        "public_business_page",
+        "reachability",
+        "geography",
+        "studio_fit",
+        "manual_review"
+      ],
+      "held_lead_ids": [],
+      "sequences": [
+        "o14-content-sample-month"
+      ],
+      "proof_assets": [
+        {
+          "name": "Content sample month (fictional studio, prepared proof)",
+          "path": "scenarios/content-desk/outreach/proof/content-sample-month/index.html",
+          "status": "prepared_sample_proof_not_published"
+        },
+        {
+          "name": "Content sample month proof notes",
+          "path": "scenarios/content-desk/outreach/proof/content-sample-month/README.md",
+          "status": "prepared_sample_proof_not_published"
+        },
+        {
+          "name": "Content sample month editable copy",
+          "path": "scenarios/content-desk/outreach/proof/content-sample-month/sample-month.md",
+          "status": "prepared_sample_proof_not_published"
+        },
+        {
+          "name": "Proposed sample-month method article (drafted for review)",
+          "path": "scenarios/content-desk/outreach/proof/proposed-posts/content-sample-month-method.md",
+          "status": "drafted_for_review_not_published"
+        }
+      ]
+    },
+    {
+      "id": "o14-market-scan-buyers",
+      "line": "O14",
+      "project": "tool-sites",
+      "title": "O14 — Sample-first outreach to small agencies for the Company Market Scan reserve",
+      "status": "prepared_awaiting_offer_release",
+      "leads": 27,
+      "qualified": 27,
+      "held": 0,
+      "failed": 0,
+      "required_gates": [
+        "public_business_page",
+        "reachability",
+        "geography",
+        "agency_fit",
+        "manual_review"
+      ],
+      "held_lead_ids": [],
+      "sequences": [
+        "o14-market-scan-buyer"
+      ],
+      "proof_assets": [
+        {
+          "name": "O14 sample public-source Market Scan",
+          "path": "scenarios/content-desk/outreach/proof/o14-market-scan-sample/index.html",
+          "status": "prepared_sample_proof"
+        },
+        {
+          "name": "O14 sample sources receipt",
+          "path": "scenarios/content-desk/outreach/proof/o14-market-scan-sample/sources.json",
+          "status": "prepared_sample_proof"
+        },
+        {
+          "name": "Outreach Readiness Check free browser-only tool (prepared, not published)",
+          "path": "scenarios/content-desk/outreach/proof/outreach-readiness-tool/index.html",
+          "status": "prepared_free_tool_lead_magnet_not_published"
+        },
+        {
+          "name": "Philadelphia & South Jersey Web and Marketing Agencies directory (prepared, not published)",
+          "path": "scenarios/content-desk/outreach/proof/local-agency-directory/index.html",
+          "status": "prepared_directory_proof_not_published"
+        },
+        {
+          "name": "Proposed public-source comparison article (drafted for review)",
+          "path": "scenarios/content-desk/outreach/proof/proposed-posts/o14-public-source-comparison.md",
+          "status": "drafted_for_review_not_published"
+        }
+      ]
+    },
+    {
+      "id": "o2-medical-records-review",
+      "line": "O2",
+      "project": "medical-practice-it-modernization",
+      "title": "O2 — Prepared outreach pack for a replacement medical-practice records review",
+      "status": "prepared_held",
+      "leads": 6,
+      "qualified": 6,
+      "held": 0,
+      "failed": 0,
+      "required_gates": [
+        "public_business_page",
+        "reachability",
+        "practice_type",
+        "manual_review"
+      ],
+      "held_lead_ids": [],
+      "sequences": [
+        "o2-medical-records-review"
+      ],
+      "proof_assets": [
+        {
+          "name": "O2 records review outline and synthetic example",
+          "path": "scenarios/content-desk/outreach/proof/o2-records-review/outline.md",
+          "status": "prepared_proof"
+        },
+        {
+          "name": "Proposed records-review questions article (drafted for review)",
+          "path": "scenarios/content-desk/outreach/proof/proposed-posts/o2-records-review-questions.md",
+          "status": "drafted_for_review_not_published"
+        }
+      ]
+    },
+    {
+      "id": "scryr-fence-south-jersey",
+      "line": "O6",
+      "project": "scryr-campaigns",
+      "title": "SCRYR — South Jersey fence contractor outreach pack",
+      "status": "prepared_not_approved",
+      "leads": 14,
+      "qualified": 0,
+      "held": 14,
+      "failed": 0,
+      "required_gates": [
+        "fence_first",
+        "registration",
+        "service_area",
+        "reachability",
+        "real_business",
+        "exclusions"
+      ],
+      "held_lead_ids": [
+        "SJ-BUR-002",
+        "SJ-BUR-003",
+        "SJ-CAM-001",
+        "SJ-CAM-002",
+        "SJ-CAM-003",
+        "SJ-CAM-004",
+        "SJ-CAM-005",
+        "SJ-CAM-006",
+        "SJ-GLO-001",
+        "SJ-GLO-002",
+        "SJ-GLO-003",
+        "SJ-GLO-004",
+        "SJ-GLO-005",
+        "SJ-GLO-006"
+      ],
+      "sequences": [
+        "scryr-a-diagnostic",
+        "scryr-b-neighbourhood",
+        "scryr-c-capacity-season",
+        "scryr-d-bounded-pilot",
+        "scryr-e-partner-referral"
+      ],
+      "proof_assets": [
+        {
+          "name": "SCRYR sample neighbourhood campaign preview (fictional)",
+          "path": "scenarios/content-desk/outreach/proof/scryr-campaign-preview/index.html",
+          "status": "prepared_sample_proof"
+        },
+        {
+          "name": "SCRYR proof notes",
+          "path": "scenarios/content-desk/outreach/proof/scryr-campaign-preview/README.md",
+          "status": "prepared_sample_proof"
+        },
+        {
+          "name": "SCRYR operator decision preview SJ-CAM-004 (lead-ID-only)",
+          "path": "scenarios/content-desk/outreach/proof/approval-preview-examples/SJ-CAM-004.html",
+          "status": "prepared_operator_decision_preview_not_live"
+        },
+        {
+          "name": "Proposed one-street pilot explainer (fictional preview, not published)",
+          "path": "scenarios/content-desk/outreach/proof/proposed-posts/scryr-one-street-pilot.md",
+          "status": "drafted_for_review_not_published"
+        }
+      ]
+    }
+  ],
+  "next_actions": [
+    "Operator setup incomplete: copy scenario operator-setup.example.json to ~/private/marketing/operator-setup.json (0600), fill sender identity/postal/footer/account, confirm, then re-run setup status.",
+    "Vrooli Mail is the approval/send boundary: no account/draft grant is assumed here; a draft/review request can only be submitted by an authorized caller after operator setup.",
+    "o14-content-sample-month: campaign is prepared_awaiting_offer_release; release/offer gate must open before send.",
+    "o14-market-scan-buyers: campaign is prepared_awaiting_offer_release; release/offer gate must open before send.",
+    "o2-medical-records-review: campaign is prepared_held; release/offer gate must open before send.",
+    "scryr-fence-south-jersey: 0 qualified leads; resolve missing/unknown gates before send."
+  ],
+  "packets": [
+    {
+      "campaign": "aquila-launch-partners",
+      "lead_id": "AQ-001",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/aquila-launch-partners/AQ-001/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-aquila-launch-partners-aq-001-review-v1",
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign": "aquila-launch-partners",
+      "lead_id": "AQ-002",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/aquila-launch-partners/AQ-002/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-aquila-launch-partners-aq-002-review-v1",
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign": "aquila-launch-partners",
+      "lead_id": "AQ-006",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/aquila-launch-partners/AQ-006/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-aquila-launch-partners-aq-006-review-v1",
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "lead_id": "C14-003",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-content-sample-month/C14-003/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-content-sample-month-c14-003-review-v1",
+      "updated_at": "2026-12-15T17:58:09Z"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "lead_id": "C14-005",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-content-sample-month/C14-005/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-content-sample-month-c14-005-review-v1",
+      "updated_at": "2026-12-15T17:58:09Z"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "lead_id": "C14-006",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-content-sample-month/C14-006/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-content-sample-month-c14-006-review-v1",
+      "updated_at": "2026-12-15T17:58:09Z"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "lead_id": "C14-007",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-content-sample-month/C14-007/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-content-sample-month-c14-007-review-v1",
+      "updated_at": "2026-12-15T17:58:09Z"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "lead_id": "C14-008",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-content-sample-month/C14-008/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-content-sample-month-c14-008-review-v1",
+      "updated_at": "2026-12-15T17:58:10Z"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "lead_id": "C14-009",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-content-sample-month/C14-009/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-content-sample-month-c14-009-review-v1",
+      "updated_at": "2026-12-15T17:58:10Z"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "lead_id": "C14-010",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-content-sample-month/C14-010/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-content-sample-month-c14-010-review-v1",
+      "updated_at": "2026-12-15T17:58:10Z"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "lead_id": "C14-012",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-content-sample-month/C14-012/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-content-sample-month-c14-012-review-v1",
+      "updated_at": "2026-12-15T17:58:10Z"
+    },
+    {
+      "campaign": "o14-market-scan-buyers",
+      "lead_id": "O14-001",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-market-scan-buyers/O14-001/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-market-scan-buyers-o14-001-review-v1",
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign": "o14-market-scan-buyers",
+      "lead_id": "O14-003",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-market-scan-buyers/O14-003/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-market-scan-buyers-o14-003-review-v1",
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign": "o14-market-scan-buyers",
+      "lead_id": "O14-004",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o14-market-scan-buyers/O14-004/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o14-market-scan-buyers-o14-004-review-v1",
+      "updated_at": "2026-12-15T08:33:29Z"
+    },
+    {
+      "campaign": "o2-medical-records-review",
+      "lead_id": "O2-001",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/o2-medical-records-review/O2-001/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-o2-medical-records-review-o2-001-review-v1",
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign": "scryr-fence-south-jersey",
+      "lead_id": "SJ-CAM-004",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/scryr-fence-south-jersey/SJ-CAM-004/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-scryr-fence-south-jersey-sj-cam-004-review-v1",
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign": "scryr-fence-south-jersey",
+      "lead_id": "SJ-GLO-002",
+      "path": "/home/matthalloran8/Vrooli/scenarios/content-desk/outreach/prepared/scryr-fence-south-jersey/SJ-GLO-002/packet.md",
+      "approval_state": "prepared_not_submitted",
+      "proposal_id": "outreach-scryr-fence-south-jersey-sj-glo-002-review-v1",
+      "updated_at": "2026-12-15T08:33:28Z"
+    }
+  ],
+  "reply_packets": [],
+  "response_drafts": [],
+  "experiments": [
+    {
+      "id": "aquila-channel-cohorts",
+      "campaign": "aquila-launch-partners",
+      "name": "Aquila channel strategy cohorts",
+      "mode": "observational_strategy",
+      "status": "assigned",
+      "arms": [
+        {
+          "arm": "newsletter",
+          "strategy": "partner-email",
+          "weight": 1
+        },
+        {
+          "arm": "directory",
+          "strategy": "directory-launch",
+          "weight": 1
+        },
+        {
+          "arm": "community",
+          "strategy": "community-post",
+          "weight": 1
+        }
+      ],
+      "assignments": 20,
+      "report": {
+        "schema": "vrooli.outreach.experiment-report/v1",
+        "generated_at": "2026-12-15T18:07:44Z",
+        "experiment": "aquila-channel-cohorts",
+        "campaign": "aquila-launch-partners",
+        "name": "Aquila channel strategy cohorts",
+        "mode": "observational_strategy",
+        "status": "assigned",
+        "arms": [
+          {
+            "arm": "newsletter",
+            "assignment": {
+              "arm": "newsletter",
+              "strategy": "partner-email",
+              "weight": 1
+            },
+            "assigned_leads": 5,
+            "lead_ids": [
+              "AQ-001",
+              "AQ-002",
+              "AQ-003",
+              "AQ-004",
+              "AQ-020"
+            ],
+            "sends": 0,
+            "replies": 0,
+            "engaged_replies": 0,
+            "optouts": 0,
+            "meetings": 0,
+            "proposals": 0,
+            "wins": 0,
+            "operator_minutes": 0.0,
+            "agent_minutes": 0.0,
+            "stop_rule": "no_sends",
+            "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+          },
+          {
+            "arm": "directory",
+            "assignment": {
+              "arm": "directory",
+              "strategy": "directory-launch",
+              "weight": 1
+            },
+            "assigned_leads": 10,
+            "lead_ids": [
+              "AQ-005",
+              "AQ-006",
+              "AQ-007",
+              "AQ-009",
+              "AQ-010",
+              "AQ-011",
+              "AQ-015",
+              "AQ-017",
+              "AQ-018",
+              "AQ-019"
+            ],
+            "sends": 0,
+            "replies": 0,
+            "engaged_replies": 0,
+            "optouts": 0,
+            "meetings": 0,
+            "proposals": 0,
+            "wins": 0,
+            "operator_minutes": 0.0,
+            "agent_minutes": 0.0,
+            "stop_rule": "no_sends",
+            "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+          },
+          {
+            "arm": "community",
+            "assignment": {
+              "arm": "community",
+              "strategy": "community-post",
+              "weight": 1
+            },
+            "assigned_leads": 5,
+            "lead_ids": [
+              "AQ-008",
+              "AQ-012",
+              "AQ-013",
+              "AQ-014",
+              "AQ-016"
+            ],
+            "sends": 0,
+            "replies": 0,
+            "engaged_replies": 0,
+            "optouts": 0,
+            "meetings": 0,
+            "proposals": 0,
+            "wins": 0,
+            "operator_minutes": 0.0,
+            "agent_minutes": 0.0,
+            "stop_rule": "no_sends",
+            "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+          }
+        ],
+        "external_effects": "disabled",
+        "send_credential": "none",
+        "note": "Observational assignments use each lead's existing strategy and do not randomize; randomized_sequence assigns sequence variants deterministically by hash. No arm result is claimed before sends/replies exist."
+      }
+    },
+    {
+      "id": "scryr-strategy-cohorts",
+      "campaign": "scryr-fence-south-jersey",
+      "name": "SCRYR A-E strategy cohorts",
+      "mode": "observational_strategy",
+      "status": "assigned",
+      "arms": [
+        {
+          "arm": "A",
+          "strategy": "A",
+          "weight": 1
+        },
+        {
+          "arm": "B",
+          "strategy": "B",
+          "weight": 1
+        },
+        {
+          "arm": "C",
+          "strategy": "C",
+          "weight": 1
+        },
+        {
+          "arm": "D",
+          "strategy": "D",
+          "weight": 1
+        },
+        {
+          "arm": "E",
+          "strategy": "E",
+          "weight": 1
+        }
+      ],
+      "assignments": 14,
+      "report": {
+        "schema": "vrooli.outreach.experiment-report/v1",
+        "generated_at": "2026-12-15T18:07:44Z",
+        "experiment": "scryr-strategy-cohorts",
+        "campaign": "scryr-fence-south-jersey",
+        "name": "SCRYR A-E strategy cohorts",
+        "mode": "observational_strategy",
+        "status": "assigned",
+        "arms": [
+          {
+            "arm": "A",
+            "assignment": {
+              "arm": "A",
+              "strategy": "A",
+              "weight": 1
+            },
+            "assigned_leads": 3,
+            "lead_ids": [
+              "SJ-BUR-003",
+              "SJ-CAM-004",
+              "SJ-CAM-005"
+            ],
+            "sends": 0,
+            "replies": 0,
+            "engaged_replies": 0,
+            "optouts": 0,
+            "meetings": 0,
+            "proposals": 0,
+            "wins": 0,
+            "operator_minutes": 0.0,
+            "agent_minutes": 0.0,
+            "stop_rule": "no_sends",
+            "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+          },
+          {
+            "arm": "B",
+            "assignment": {
+              "arm": "B",
+              "strategy": "B",
+              "weight": 1
+            },
+            "assigned_leads": 4,
+            "lead_ids": [
+              "SJ-BUR-002",
+              "SJ-CAM-001",
+              "SJ-CAM-002",
+              "SJ-CAM-003"
+            ],
+            "sends": 0,
+            "replies": 0,
+            "engaged_replies": 0,
+            "optouts": 0,
+            "meetings": 0,
+            "proposals": 0,
+            "wins": 0,
+            "operator_minutes": 0.0,
+            "agent_minutes": 0.0,
+            "stop_rule": "no_sends",
+            "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+          },
+          {
+            "arm": "C",
+            "assignment": {
+              "arm": "C",
+              "strategy": "C",
+              "weight": 1
+            },
+            "assigned_leads": 2,
+            "lead_ids": [
+              "SJ-GLO-005",
+              "SJ-GLO-006"
+            ],
+            "sends": 0,
+            "replies": 0,
+            "engaged_replies": 0,
+            "optouts": 0,
+            "meetings": 0,
+            "proposals": 0,
+            "wins": 0,
+            "operator_minutes": 0.0,
+            "agent_minutes": 0.0,
+            "stop_rule": "no_sends",
+            "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+          },
+          {
+            "arm": "D",
+            "assignment": {
+              "arm": "D",
+              "strategy": "D",
+              "weight": 1
+            },
+            "assigned_leads": 4,
+            "lead_ids": [
+              "SJ-CAM-006",
+              "SJ-GLO-001",
+              "SJ-GLO-002",
+              "SJ-GLO-004"
+            ],
+            "sends": 0,
+            "replies": 0,
+            "engaged_replies": 0,
+            "optouts": 0,
+            "meetings": 0,
+            "proposals": 0,
+            "wins": 0,
+            "operator_minutes": 0.0,
+            "agent_minutes": 0.0,
+            "stop_rule": "no_sends",
+            "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+          },
+          {
+            "arm": "E",
+            "assignment": {
+              "arm": "E",
+              "strategy": "E",
+              "weight": 1
+            },
+            "assigned_leads": 1,
+            "lead_ids": [
+              "SJ-GLO-003"
+            ],
+            "sends": 0,
+            "replies": 0,
+            "engaged_replies": 0,
+            "optouts": 0,
+            "meetings": 0,
+            "proposals": 0,
+            "wins": 0,
+            "operator_minutes": 0.0,
+            "agent_minutes": 0.0,
+            "stop_rule": "no_sends",
+            "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+          }
+        ],
+        "external_effects": "disabled",
+        "send_credential": "none",
+        "note": "Observational assignments use each lead's existing strategy and do not randomize; randomized_sequence assigns sequence variants deterministically by hash. No arm result is claimed before sends/replies exist."
+      }
+    }
+  ],
+  "metrics": {
+    "generated_at": "2026-12-15T18:07:44Z",
+    "external_effects": "disabled",
+    "send_credential": "none",
+    "definitions": {
+      "send": "Vrooli Mail delivery receipt with state=delivered",
+      "reply": "a human reply classified by the reply router (holds excluded)",
+      "engaged_reply": "reply in an interested or advancing class",
+      "stop_rule": "a route with fewer than 2 answers in its first 30 sends stops and is reviewed"
+    },
+    "strategies": [
+      {
+        "campaign": "aquila-launch-partners",
+        "line": "O15",
+        "strategy": "community-post",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "aquila-launch-partners",
+        "line": "O15",
+        "strategy": "directory-launch",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "aquila-launch-partners",
+        "line": "O15",
+        "strategy": "partner-email",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "o14-content-sample-month",
+        "line": "O14",
+        "strategy": "sample-first-content",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "o14-market-scan-buyers",
+        "line": "O14",
+        "strategy": "sample-first-diagnostic",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "o2-medical-records-review",
+        "line": "O2",
+        "strategy": "diagnostic",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "scryr-fence-south-jersey",
+        "line": "O6",
+        "strategy": "A",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "scryr-fence-south-jersey",
+        "line": "O6",
+        "strategy": "B",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "scryr-fence-south-jersey",
+        "line": "O6",
+        "strategy": "C",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "scryr-fence-south-jersey",
+        "line": "O6",
+        "strategy": "D",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      },
+      {
+        "campaign": "scryr-fence-south-jersey",
+        "line": "O6",
+        "strategy": "E",
+        "sends": 0,
+        "replies": 0,
+        "engaged_replies": 0,
+        "optouts": 0,
+        "meetings": 0,
+        "proposals": 0,
+        "wins": 0,
+        "operator_minutes": 0.0,
+        "agent_minutes": 0.0,
+        "stop_rule": "no_sends",
+        "stop_rule_note": "No sends recorded; metrics are unavailable, not zero-performance evidence."
+      }
+    ]
+  },
+  "phases": [
+    {
+      "phase": "held",
+      "n": 41
+    },
+    {
+      "phase": "packet_prepared",
+      "n": 5
+    },
+    {
+      "phase": "prepared_not_approved",
+      "n": 29
+    }
+  ],
+  "approvals": [
+    {
+      "campaign_id": "o14-content-sample-month",
+      "lead_id": "C14-008",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T17:58:10Z"
+    },
+    {
+      "campaign_id": "o14-content-sample-month",
+      "lead_id": "C14-009",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T17:58:10Z"
+    },
+    {
+      "campaign_id": "o14-content-sample-month",
+      "lead_id": "C14-010",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T17:58:10Z"
+    },
+    {
+      "campaign_id": "o14-content-sample-month",
+      "lead_id": "C14-012",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T17:58:10Z"
+    },
+    {
+      "campaign_id": "o14-content-sample-month",
+      "lead_id": "C14-003",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T17:58:09Z"
+    },
+    {
+      "campaign_id": "o14-content-sample-month",
+      "lead_id": "C14-005",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T17:58:09Z"
+    },
+    {
+      "campaign_id": "o14-content-sample-month",
+      "lead_id": "C14-006",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T17:58:09Z"
+    },
+    {
+      "campaign_id": "o14-content-sample-month",
+      "lead_id": "C14-007",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T17:58:09Z"
+    },
+    {
+      "campaign_id": "o14-market-scan-buyers",
+      "lead_id": "O14-004",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T08:33:29Z"
+    },
+    {
+      "campaign_id": "scryr-fence-south-jersey",
+      "lead_id": "SJ-CAM-004",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign_id": "scryr-fence-south-jersey",
+      "lead_id": "SJ-GLO-002",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign_id": "aquila-launch-partners",
+      "lead_id": "AQ-001",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign_id": "aquila-launch-partners",
+      "lead_id": "AQ-002",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign_id": "o14-market-scan-buyers",
+      "lead_id": "O14-001",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign_id": "o14-market-scan-buyers",
+      "lead_id": "O14-003",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign_id": "o2-medical-records-review",
+      "lead_id": "O2-001",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T08:33:28Z"
+    },
+    {
+      "campaign_id": "aquila-launch-partners",
+      "lead_id": "AQ-006",
+      "kind": "first_touch",
+      "state": "prepared_not_submitted",
+      "draft_revision": null,
+      "updated_at": "2026-12-15T08:33:28Z"
+    }
+  ],
+  "deliveries": [],
+  "rules_register": {
+    "updated": "2026-12-15",
+    "review_status": "operator_legal_review_required",
+    "jurisdictions": {
+      "US": "allowed_with_conditions",
+      "EU": "blocked",
+      "UK": "blocked",
+      "CA": "blocked",
+      "default": "blocked"
+    },
+    "channels": {
+      "email": "allowed_with_conditions",
+      "public_post": "allowed_with_conditions",
+      "call": "blocked",
+      "sms": "blocked",
+      "direct_mail": "blocked",
+      "community_dm": "blocked"
+    }
+  },
+  "sources_register": {
+    "updated": "2026-12-15",
+    "families": {
+      "public_business_website": "allowed_with_conditions",
+      "public_developer_channel_page": "allowed_with_conditions",
+      "public_directory_or_aggregator": "discovery_only",
+      "government_registry": "allowed_with_conditions",
+      "community_platform": "allowed_with_conditions",
+      "web_search_snippets": "discovery_only",
+      "public_issue_tracker_and_docs": "allowed_with_conditions",
+      "blocked_sources": "blocked"
+    }
+  },
+  "planning": {
+    "summary": {
+      "opportunities": 11,
+      "observed_evidence_opportunities": 0,
+      "assumed_evidence_opportunities": 11,
+      "modeled_30d_revenue_usd": {
+        "low": 33.49,
+        "base": 1360.83,
+        "high": 9190.82
+      },
+      "modeled_30d_net_usd": {
+        "low": 31.84,
+        "base": 1291.02,
+        "high": 8730.58
+      },
+      "modeled_monthly_repeatable_net_usd": {
+        "low": 24.43,
+        "base": 1093.92,
+        "high": 7104.87
+      },
+      "modeled_cash_by_day7_usd": 0.0,
+      "day7_note": "No exact-approved send grant, released paid offer or observed close currently supports a 7-day cash forecast; the modeled 7-day figure stays $0 and first-dollar windows are conditional.",
+      "portfolio_note": "Opportunity ranges are separate alternatives, not additive: the aggregate envelope sums alternatives and ignores shared capacity/operator time. It is an uncertainty view, not a plan forecast.",
+      "current_reality": {
+        "campaigns": 5,
+        "leads": 75,
+        "qualified": 60,
+        "prepared_packets": 17,
+        "approved": 0,
+        "delivered": 0,
+        "sends": 0
+      },
+      "unobserved_inputs": [
+        {
+          "opportunity": "content-sample-month",
+          "grade": "assumed",
+          "inputs": [
+            "sends_per_month",
+            "reply_rate",
+            "meeting_rate_of_replies",
+            "close_rate_of_meetings",
+            "delivery_capacity_per_month"
+          ]
+        },
+        {
+          "opportunity": "ai-receptionist-pilot",
+          "grade": "assumed",
+          "inputs": [
+            "sends_per_month",
+            "reply_rate",
+            "meeting_rate_of_replies",
+            "close_rate_of_meetings",
+            "delivery_capacity_per_month"
+          ]
+        },
+        {
+          "opportunity": "niche-directory-site",
+          "grade": "assumed",
+          "inputs": [
+            "monthly_units",
+            "delivery_capacity_per_month"
+          ]
+        },
+        {
+          "opportunity": "review-mining-report",
+          "grade": "assumed",
+          "inputs": [
+            "sends_per_month",
+            "reply_rate",
+            "meeting_rate_of_replies",
+            "close_rate_of_meetings",
+            "delivery_capacity_per_month"
+          ]
+        },
+        {
+          "opportunity": "free-tool-lead-magnet",
+          "grade": "assumed",
+          "inputs": [
+            "monthly_units",
+            "delivery_capacity_per_month"
+          ]
+        },
+        {
+          "opportunity": "workflow-kit",
+          "grade": "assumed",
+          "inputs": [
+            "monthly_units",
+            "delivery_capacity_per_month"
+          ]
+        },
+        {
+          "opportunity": "micro-tool",
+          "grade": "assumed",
+          "inputs": [
+            "monthly_units",
+            "delivery_capacity_per_month"
+          ]
+        },
+        {
+          "opportunity": "scryr-pilot",
+          "grade": "assumed",
+          "inputs": [
+            "sends_per_month",
+            "reply_rate",
+            "meeting_rate_of_replies",
+            "close_rate_of_meetings",
+            "delivery_capacity_per_month"
+          ]
+        },
+        {
+          "opportunity": "o14-market-scan",
+          "grade": "assumed",
+          "inputs": [
+            "sends_per_month",
+            "reply_rate",
+            "meeting_rate_of_replies",
+            "close_rate_of_meetings",
+            "delivery_capacity_per_month"
+          ]
+        },
+        {
+          "opportunity": "o15-aquila-launch",
+          "grade": "assumed",
+          "inputs": []
+        },
+        {
+          "opportunity": "o2-records-review",
+          "grade": "assumed",
+          "inputs": [
+            "sends_per_month",
+            "reply_rate",
+            "meeting_rate_of_replies",
+            "close_rate_of_meetings",
+            "delivery_capacity_per_month"
+          ]
+        }
+      ],
+      "top_uncertainty_drivers": [
+        {
+          "opportunity": "workflow-kit",
+          "input": "monthly_units",
+          "spread_usd": 960.0,
+          "low_net_usd": 0.0,
+          "high_net_usd": 960.0,
+          "evidence_grade": "assumed"
+        },
+        {
+          "opportunity": "content-sample-month",
+          "input": "sends_per_month",
+          "spread_usd": 877.5,
+          "low_net_usd": 175.5,
+          "high_net_usd": 1053.0,
+          "evidence_grade": "assumed"
+        },
+        {
+          "opportunity": "content-sample-month",
+          "input": "reply_rate",
+          "spread_usd": 658.13,
+          "low_net_usd": 219.37,
+          "high_net_usd": 877.5,
+          "evidence_grade": "assumed"
+        },
+        {
+          "opportunity": "micro-tool",
+          "input": "monthly_units",
+          "spread_usd": 425.0,
+          "low_net_usd": 0.0,
+          "high_net_usd": 425.0,
+          "evidence_grade": "assumed"
+        },
+        {
+          "opportunity": "niche-directory-site",
+          "input": "monthly_units",
+          "spread_usd": 282.0,
+          "low_net_usd": 0.0,
+          "high_net_usd": 282.0,
+          "evidence_grade": "assumed"
+        },
+        {
+          "opportunity": "ai-receptionist-pilot",
+          "input": "sends_per_month",
+          "spread_usd": 233.5,
+          "low_net_usd": 46.7,
+          "high_net_usd": 280.2,
+          "evidence_grade": "assumed"
+        },
+        {
+          "opportunity": "ai-receptionist-pilot",
+          "input": "reply_rate",
+          "spread_usd": 210.15,
+          "low_net_usd": 52.54,
+          "high_net_usd": 262.69,
+          "evidence_grade": "assumed"
+        },
+        {
+          "opportunity": "scryr-pilot",
+          "input": "sends_per_month",
+          "spread_usd": 166.5,
+          "low_net_usd": 33.3,
+          "high_net_usd": 199.8,
+          "evidence_grade": "assumed"
+        }
+      ],
+      "cheapest_measurements": [
+        "After offer release and operator setup, get 10 exact-approved sample-first first touches (or operator-executed equivalents) and record replies, meetings and any deposit; stop if fewer than 2 answers in the first 30 approved sends.",
+        "Before any build: inspect public after-hours call/voicemail routes for 10 businesses in one trade (no calls) and ask 3 warm/consented owners whether missed-call booking is a real problem; stop if the problem or consent route is absent.",
+        "Choose one directory, verify listing terms for all entries, and run a private LPBS preview + 4-week search readback before asking any sponsor; do not claim traffic before it is measured.",
+        "Show the existing public-safe Aquila report to 3 consented founders/agencies and record whether they would pay $79 for a category of their own; stop if 0 of 3 express a funded need.",
+        "Publish privately only after operator approval; measure visits, tool completions and confirmed opt-ins for 14 days, with missing data reported as unknown.",
+        "Publish a factual waitlist/preview only after approval and measure whether 10 qualified people ask for the kit before building it.",
+        "Test a free tool with a clearly stated paid upgrade intent first; do not build accounts until a paid pilot or 10 qualified commitments exist.",
+        "Resolve one fresh invited/consented contractor route or official registration/exclusion evidence before any send; otherwise record no-fit and keep gates closed.",
+        "After offer release and operator setup, run 10 exact-approved sample-first first touches and record replies/meetings; stop if fewer than 2 answers in first 30 approved sends.",
+        "Verify the exact Aquila claims and demo link against the pinned build, then prepare exact approval packets; no launch claim until verified.",
+        "Do not contact while held; if O2 is reactivated, test the synthetic outline with one invited adviser/buyer before any practice outreach."
+      ]
+    },
+    "opportunities": [
+      {
+        "id": "content-sample-month",
+        "line": "O14",
+        "status": "prepared_campaign_awaiting_offer_release",
+        "evidence_grade": "assumed",
+        "price_usd": 1000,
+        "modeled_30d_net_usd": {
+          "low": 18.28,
+          "base": 526.5,
+          "high": 4095.0
+        }
+      },
+      {
+        "id": "ai-receptionist-pilot",
+        "line": "O14",
+        "status": "new_opportunity_candidate",
+        "evidence_grade": "assumed",
+        "price_usd": 497,
+        "modeled_30d_net_usd": {
+          "low": 4.2,
+          "base": 140.1,
+          "high": 1176.84
+        }
+      },
+      {
+        "id": "niche-directory-site",
+        "line": "O14",
+        "status": "new_opportunity_candidate",
+        "evidence_grade": "assumed",
+        "price_usd": 99,
+        "modeled_30d_net_usd": {
+          "low": 0.0,
+          "base": 94.0,
+          "high": 282.0
+        }
+      },
+      {
+        "id": "review-mining-report",
+        "line": "O14",
+        "status": "new_opportunity_candidate",
+        "evidence_grade": "assumed",
+        "price_usd": 79,
+        "modeled_30d_net_usd": {
+          "low": 1.33,
+          "base": 28.76,
+          "high": 186.91
+        }
+      },
+      {
+        "id": "free-tool-lead-magnet",
+        "line": "O14",
+        "status": "new_opportunity_candidate",
+        "evidence_grade": "assumed",
+        "price_usd": 49,
+        "modeled_30d_net_usd": {
+          "low": 0.0,
+          "base": 44.0,
+          "high": 132.0
+        }
+      },
+      {
+        "id": "workflow-kit",
+        "line": "O14",
+        "status": "new_opportunity_candidate",
+        "evidence_grade": "assumed",
+        "price_usd": 99,
+        "modeled_30d_net_usd": {
+          "low": 0.0,
+          "base": 192.0,
+          "high": 960.0
+        }
+      },
+      {
+        "id": "micro-tool",
+        "line": "O14",
+        "status": "new_opportunity_candidate",
+        "evidence_grade": "assumed",
+        "price_usd": 19,
+        "modeled_30d_net_usd": {
+          "low": 0.0,
+          "base": 85.0,
+          "high": 425.0
+        }
+      },
+      {
+        "id": "scryr-pilot",
+        "line": "O6",
+        "status": "existing_campaign_held_on_qualification",
+        "evidence_grade": "assumed",
+        "price_usd": 499,
+        "modeled_30d_net_usd": {
+          "low": 4.0,
+          "base": 99.9,
+          "high": 839.16
+        }
+      },
+      {
+        "id": "o14-market-scan",
+        "line": "O14",
+        "status": "existing_campaign_awaiting_offer_release",
+        "evidence_grade": "assumed",
+        "price_usd": 49,
+        "modeled_30d_net_usd": {
+          "low": 0.82,
+          "base": 23.76,
+          "high": 184.8
+        }
+      },
+      {
+        "id": "o15-aquila-launch",
+        "line": "O15",
+        "status": "existing_campaign_prepared_not_approved",
+        "evidence_grade": "assumed",
+        "price_usd": 0,
+        "modeled_30d_net_usd": {
+          "low": 0.0,
+          "base": 0.0,
+          "high": 0.0
+        }
+      },
+      {
+        "id": "o2-records-review",
+        "line": "O2",
+        "status": "existing_campaign_held",
+        "evidence_grade": "assumed",
+        "price_usd": 500,
+        "modeled_30d_net_usd": {
+          "low": 3.21,
+          "base": 57.0,
+          "high": 448.87
+        }
+      }
+    ],
+    "schedule_items": [
+      {
+        "id": "SCH-001",
+        "date": "2026-12-15",
+        "line": "O14",
+        "title": "Build opportunity economics model, schedule and content-sample campaign",
+        "status": "done",
+        "approval_gate": "none (internal planning and public-page research only)"
+      },
+      {
+        "id": "SCH-002",
+        "date": "2026-12-16",
+        "line": "O14",
+        "title": "Review 8 content-sample packets, rule checks and static decision preview",
+        "status": "planned",
+        "approval_gate": "none for preparation; operator decision still required before submission"
+      },
+      {
+        "id": "SCH-003",
+        "date": "2026-12-16",
+        "line": "O15",
+        "title": "Verify Aquila shipped-vs-target claims on pinned build and update launch post",
+        "status": "planned",
+        "approval_gate": "none for verification; publication requires Content Desk exact approval"
+      },
+      {
+        "id": "SCH-004",
+        "date": "2026-12-17",
+        "line": "O14",
+        "title": "Re-check public-source comparison article claims and stage Content Desk draft if service is reachable",
+        "status": "planned",
+        "approval_gate": "none for drafting; publication requires exact-version approval and release receipt"
+      },
+      {
+        "id": "SCH-005",
+        "date": "2026-12-18",
+        "line": "O6",
+        "title": "Record fresh SCRYR invited-route or no-fit gate review; keep registration/exclusion gates closed",
+        "status": "planned",
+        "approval_gate": "none (no contact authorized)"
+      },
+      {
+        "id": "SCH-006",
+        "date": "2026-12-19",
+        "line": "O14",
+        "title": "Prepare operator decision card for O14 content-sample and Market Scan offer release (not live)",
+        "status": "planned",
+        "approval_gate": "operator decision required in Notification Hub; this item only prepares the card"
+      },
+      {
+        "id": "SCH-007",
+        "date": "2026-12-19",
+        "line": "O14",
+        "title": "Exact-approved outreach wave (blocked)",
+        "status": "blocked",
+        "approval_gate": "operator offer release + operator setup + Vrooli Mail draft/review authority + exact-revision approval + send grant"
+      },
+      {
+        "id": "SCH-008",
+        "date": "2026-12-21",
+        "line": "O14",
+        "title": "Refresh qualified-lead freshness and extend content-sample discovery to 12 qualified studios",
+        "status": "planned",
+        "approval_gate": "none (public source research only)"
+      },
+      {
+        "id": "SCH-009",
+        "date": "2026-12-21",
+        "line": "O14",
+        "title": "Select this week's cheapest uncertainty-reducing measurement from the model",
+        "status": "planned",
+        "approval_gate": "none for planning; any live measurement follows its own approval"
+      },
+      {
+        "id": "SCH-010",
+        "date": "2026-12-22",
+        "line": "portfolio",
+        "title": "Generate weekly marketing brief, dashboard and fresh evidence snapshot",
+        "status": "planned",
+        "approval_gate": "none (read-only reporting)"
+      },
+      {
+        "id": "SCH-011",
+        "date": "2026-12-23",
+        "line": "O15",
+        "title": "Verify developer launch channels freshness and prepare Aquila exact release-decision packet",
+        "status": "planned",
+        "approval_gate": "operator exact approval required before any submission or post"
+      },
+      {
+        "id": "SCH-012",
+        "date": "2026-12-24",
+        "line": "O14",
+        "title": "Low-touch holiday window: draft January sample-month content angle without publishing",
+        "status": "planned",
+        "approval_gate": "none for drafting; publication requires exact approval"
+      },
+      {
+        "id": "SCH-013",
+        "date": "2026-12-28",
+        "line": "O14",
+        "title": "Re-verify lead freshness and prepare next-wave packets for content-sample campaign",
+        "status": "planned",
+        "approval_gate": "none for preparation; exact approval still required for any send"
+      },
+      {
+        "id": "SCH-014",
+        "date": "2026-12-29",
+        "line": "O15",
+        "title": "Recheck Aquila production search readback and release gate",
+        "status": "planned",
+        "approval_gate": "none for readback; release requires operator exact approval"
+      },
+      {
+        "id": "SCH-015",
+        "date": "2026-12-30",
+        "line": "portfolio",
+        "title": "Model and stop/scale review: replace assumptions only with observed evidence; preserve unknowns",
+        "status": "planned",
+        "approval_gate": "none (internal review and reporting)"
+      },
+      {
+        "id": "SCH-016",
+        "date": "2026-12-31",
+        "line": "portfolio",
+        "title": "Month close: evidence, doctor, privacy scan, backup verify and January sprint plan",
+        "status": "planned",
+        "approval_gate": "none (internal operations)"
+      }
+    ],
+    "proposed_posts": [
+      {
+        "id": "post-aquila-launch",
+        "title": "Aquila: a browser workspace for coding-agent work",
+        "line": "O15",
+        "status": "drafted_for_review",
+        "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-launch-post.md"
+      },
+      {
+        "id": "post-aquila-reconnect-devlog",
+        "title": "What \"reconnect-safe\" should mean in a browser terminal",
+        "line": "O15 / O5",
+        "status": "drafted_for_review",
+        "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-reconnect-devlog.md"
+      },
+      {
+        "id": "post-o14-public-source-comparison",
+        "title": "Calendly vs Cal.com for a 3-person agency: what the public pricing pages showed",
+        "line": "O14",
+        "status": "drafted_for_review",
+        "path": "scenarios/content-desk/outreach/proof/proposed-posts/o14-public-source-comparison.md"
+      },
+      {
+        "id": "post-scryr-one-street-pilot",
+        "title": "What a one-street fence campaign actually needs",
+        "line": "O6",
+        "status": "drafted_for_review",
+        "path": "scenarios/content-desk/outreach/proof/proposed-posts/scryr-one-street-pilot.md"
+      },
+      {
+        "id": "post-o2-records-questions",
+        "title": "Five questions before replacing a small practice's records system",
+        "line": "O2",
+        "status": "drafted_for_review",
+        "path": "scenarios/content-desk/outreach/proof/proposed-posts/o2-records-review-questions.md"
+      },
+      {
+        "id": "post-content-sample-method",
+        "title": "How to make a sample content month that does not sound like AI",
+        "line": "O14",
+        "status": "drafted_for_review",
+        "path": "scenarios/content-desk/outreach/proof/proposed-posts/content-sample-month-method.md"
+      }
+    ]
+  },
+  "proof_assets": [
+    {
+      "campaign": "aquila-launch-partners",
+      "name": "Aquila launch fact sheet",
+      "path": "scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md",
+      "status": "prepared_proof_claims_require_build_verification"
+    },
+    {
+      "campaign": "aquila-launch-partners",
+      "name": "Developer Launch Channels directory (prepared, not published)",
+      "path": "scenarios/content-desk/outreach/proof/developer-launch-directory/index.html",
+      "status": "prepared_directory_proof_not_published"
+    },
+    {
+      "campaign": "aquila-launch-partners",
+      "name": "Aquila remote-coding workspaces review-mining report",
+      "path": "scenarios/content-desk/outreach/review-mining/aquila-remote-coding-workspaces/report.md",
+      "status": "prepared_review_mining_public_evidence"
+    },
+    {
+      "campaign": "aquila-launch-partners",
+      "name": "Aquila operator decision preview AQ-001 (static)",
+      "path": "scenarios/content-desk/outreach/proof/approval-preview-examples/AQ-001.html",
+      "status": "prepared_operator_decision_preview_not_live"
+    },
+    {
+      "campaign": "aquila-launch-partners",
+      "name": "Proposed Aquila launch post (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-launch-post.md",
+      "status": "drafted_for_review_not_published"
+    },
+    {
+      "campaign": "aquila-launch-partners",
+      "name": "Proposed reconnect-safe dev log (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-reconnect-devlog.md",
+      "status": "drafted_for_review_not_published"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "name": "Content sample month (fictional studio, prepared proof)",
+      "path": "scenarios/content-desk/outreach/proof/content-sample-month/index.html",
+      "status": "prepared_sample_proof_not_published"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "name": "Content sample month proof notes",
+      "path": "scenarios/content-desk/outreach/proof/content-sample-month/README.md",
+      "status": "prepared_sample_proof_not_published"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "name": "Content sample month editable copy",
+      "path": "scenarios/content-desk/outreach/proof/content-sample-month/sample-month.md",
+      "status": "prepared_sample_proof_not_published"
+    },
+    {
+      "campaign": "o14-content-sample-month",
+      "name": "Proposed sample-month method article (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/content-sample-month-method.md",
+      "status": "drafted_for_review_not_published"
+    },
+    {
+      "campaign": "o14-market-scan-buyers",
+      "name": "O14 sample public-source Market Scan",
+      "path": "scenarios/content-desk/outreach/proof/o14-market-scan-sample/index.html",
+      "status": "prepared_sample_proof"
+    },
+    {
+      "campaign": "o14-market-scan-buyers",
+      "name": "O14 sample sources receipt",
+      "path": "scenarios/content-desk/outreach/proof/o14-market-scan-sample/sources.json",
+      "status": "prepared_sample_proof"
+    },
+    {
+      "campaign": "o14-market-scan-buyers",
+      "name": "Outreach Readiness Check free browser-only tool (prepared, not published)",
+      "path": "scenarios/content-desk/outreach/proof/outreach-readiness-tool/index.html",
+      "status": "prepared_free_tool_lead_magnet_not_published"
+    },
+    {
+      "campaign": "o14-market-scan-buyers",
+      "name": "Philadelphia & South Jersey Web and Marketing Agencies directory (prepared, not published)",
+      "path": "scenarios/content-desk/outreach/proof/local-agency-directory/index.html",
+      "status": "prepared_directory_proof_not_published"
+    },
+    {
+      "campaign": "o14-market-scan-buyers",
+      "name": "Proposed public-source comparison article (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/o14-public-source-comparison.md",
+      "status": "drafted_for_review_not_published"
+    },
+    {
+      "campaign": "o2-medical-records-review",
+      "name": "O2 records review outline and synthetic example",
+      "path": "scenarios/content-desk/outreach/proof/o2-records-review/outline.md",
+      "status": "prepared_proof"
+    },
+    {
+      "campaign": "o2-medical-records-review",
+      "name": "Proposed records-review questions article (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/o2-records-review-questions.md",
+      "status": "drafted_for_review_not_published"
+    },
+    {
+      "campaign": "scryr-fence-south-jersey",
+      "name": "SCRYR sample neighbourhood campaign preview (fictional)",
+      "path": "scenarios/content-desk/outreach/proof/scryr-campaign-preview/index.html",
+      "status": "prepared_sample_proof"
+    },
+    {
+      "campaign": "scryr-fence-south-jersey",
+      "name": "SCRYR proof notes",
+      "path": "scenarios/content-desk/outreach/proof/scryr-campaign-preview/README.md",
+      "status": "prepared_sample_proof"
+    },
+    {
+      "campaign": "scryr-fence-south-jersey",
+      "name": "SCRYR operator decision preview SJ-CAM-004 (lead-ID-only)",
+      "path": "scenarios/content-desk/outreach/proof/approval-preview-examples/SJ-CAM-004.html",
+      "status": "prepared_operator_decision_preview_not_live"
+    },
+    {
+      "campaign": "scryr-fence-south-jersey",
+      "name": "Proposed one-street pilot explainer (fictional preview, not published)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/scryr-one-street-pilot.md",
+      "status": "drafted_for_review_not_published"
+    }
+  ]
+}

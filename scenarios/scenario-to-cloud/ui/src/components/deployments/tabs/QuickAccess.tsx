@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import {
   FileJson,
   Settings,
@@ -54,15 +55,15 @@ const QUICK_ACCESS_FILES = [
 
 export function QuickAccess({ deploymentId, onSelect, selectedPath }: QuickAccessProps) {
   return (
-    <div className="border border-white/10 rounded-lg bg-slate-900/50 p-4">
-      <h3 className="text-sm font-medium text-slate-400 mb-3">Quick Access</h3>
+    <div className="border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/50 p-4">
+      <h3 className="text-sm font-medium text-[color:var(--color-neutral-slate-400)] mb-3">Quick Access</h3>
       <div className="flex flex-wrap gap-2">
         {QUICK_ACCESS_FILES.map((file) => {
           const Icon = file.icon;
           const isSelected = selectedPath === file.path;
 
           return (
-            <button
+            <RclButton
               key={file.id}
               onClick={() => onSelect(file.path)}
               title={file.description}
@@ -70,13 +71,13 @@ export function QuickAccess({ deploymentId, onSelect, selectedPath }: QuickAcces
                 "flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm",
                 "border transition-colors",
                 isSelected
-                  ? "bg-blue-500/20 border-blue-500/30 text-blue-400"
-                  : "border-white/10 text-slate-300 hover:text-white hover:bg-white/5"
+                  ? "bg-[color:var(--color-primary-blue-500)]/20 border-[color:var(--color-primary-blue-500)]/30 text-[color:var(--color-primary-blue-400)]"
+                  : "border-[color:var(--color-contrast-light)]/10 text-[color:var(--color-neutral-slate-300)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-contrast-light)]/5"
               )}
             >
               <Icon className="h-4 w-4" />
               {file.label}
-            </button>
+            </RclButton>
           );
         })}
       </div>

@@ -1,0 +1,351 @@
+package releaseauthority
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/vrooli/binaryfetch"
+	"github.com/vrooli/vrooli/internal/credentialauthority"
+	"github.com/vrooli/vrooli/internal/securestore"
+	"github.com/vrooli/vrooli/internal/testenv"
+	component "github.com/vrooli/vrooli/packages/desktop-component"
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
+)
+
+func newTestAuthority(t *testing.T) (*Authority, string) {
+	t.Helper()
+	credentials, err := credentialauthority.NewAuthority(testenv.NewCredentialStore(securestore.ErrNotFound))
+	if err != nil {
+		t.Fatal(err)
+	}
+	authority, err := New(credentials)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	for path, contents := range map[string]string{
+		"install/install.sh":  "-----BEGIN PUBLIC KEY-----\nold\n-----END PUBLIC KEY-----\n",
+		"install/install.ps1": "$releasePublicModulus = 'old'\n",
+	} {
+		full := filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(contents), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return authority, root
+}
+
+func TestInitializeRetainsPrivateKeyAndProtectsExistingAnchor(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	first, err := authority.Initialize(root, false)
+	if err != nil || !first.Configured || !first.TrustAnchorMatch || first.KeyID == "" {
+		t.Fatalf("first initialization = %#v, %v", first, err)
+	}
+	anchor, err := os.ReadFile(filepath.Join(root, publicPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"install/install.sh", "install/install.ps1"} {
+		contents, readErr := os.ReadFile(filepath.Join(root, path))
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if string(contents) == "" || strings.Contains(string(contents), "old") || (path == "install/install.sh" && !strings.Contains(string(contents), string(anchor))) {
+			t.Fatalf("trust anchor was not synchronized into %s", path)
+		}
+	}
+	second, err := authority.Initialize(root, false)
+	if err != nil || second.KeyID != first.KeyID || !second.TrustAnchorMatch {
+		t.Fatalf("second initialization = %#v, %v", second, err)
+	}
+	if err := os.WriteFile(filepath.Join(root, publicPath), []byte("different"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.Initialize(root, false); err == nil {
+		t.Fatal("Initialize replaced a mismatched trust anchor without explicit authorization")
+	}
+	if _, err := authority.Initialize(root, true); err != nil {
+		t.Fatalf("Initialize with explicit replacement: %v", err)
+	}
+}
+
+func TestSignStageProducesProductionVerifiableEnvelope(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	if _, err := authority.Initialize(root, false); err != nil {
+		t.Fatal(err)
+	}
+	stage := t.TempDir()
+	artifact := []byte("desktop evidence")
+	if err := os.WriteFile(filepath.Join(stage, "evidence.bin"), artifact, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(artifact)
+	manifest := resourcedeployment.ReleaseManifest{SchemaVersion: "v1", Artifacts: []resourcedeployment.ReleaseArtifact{{Name: "evidence.bin", SHA256: hex.EncodeToString(sum[:]), Role: "desktop-recording", UpstreamProvenance: "test"}}}
+	canonical, err := manifest.CanonicalBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, "release-manifest.json"), append(canonical, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.SignStage(root, stage, false); err != nil {
+		t.Fatalf("SignStage: %v", err)
+	}
+	if _, _, err := resourcedeployment.VerifyReleaseDirectory(stage, resourcedeployment.ArtifactTrustProduction, filepath.Join(root, publicPath)); err != nil {
+		t.Fatalf("VerifyReleaseDirectory: %v", err)
+	}
+	if _, err := authority.SignStage(root, stage, false); err == nil {
+		t.Fatal("SignStage overwrote an existing envelope")
+	}
+}
+
+func TestSignComponentVerifiesArchiveBeforeSigningEntry(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	if _, err := authority.Initialize(root, false); err != nil {
+		t.Fatal(err)
+	}
+	stage := t.TempDir()
+	tree := t.TempDir()
+	content := []byte("component payload")
+	if err := os.WriteFile(filepath.Join(tree, "server.bin"), content, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	treeDigest, err := binaryfetch.TreeDigest(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archivePath := filepath.Join(stage, "component.tar.gz")
+	archive, err := os.Create(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := sha256.New()
+	gz := gzip.NewWriter(io.MultiWriter(archive, hash))
+	tarWriter := tar.NewWriter(gz)
+	if err = tarWriter.WriteHeader(&tar.Header{Name: "server.bin", Mode: 0o755, Size: int64(len(content)), Typeflag: tar.TypeReg}); err == nil {
+		_, err = tarWriter.Write(content)
+	}
+	if closeErr := tarWriter.Close(); err == nil {
+		err = closeErr
+	}
+	if closeErr := gz.Close(); err == nil {
+		err = closeErr
+	}
+	if closeErr := archive.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	archiveInfo, err := os.Stat(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := component.Entry{
+		SchemaVersion: 1, ID: "audio-tools", Owner: "audio-tools", Version: "0.0.1", OS: "linux", Arch: "amd64",
+		HostRange: ">=0.0.1 <1.0.0", Provides: []component.Feature{{ID: "audio.processing", Service: "audio-tools--api", Port: "api"}},
+		StateClass: "stateless", License: "Vrooli source license", ArtifactURL: "https://example.invalid/audio-tools.tar.gz",
+		SHA256: hex.EncodeToString(hash.Sum(nil)), TreeSHA256: treeDigest, Size: archiveInfo.Size(),
+		Manifest: json.RawMessage(`{"app":{"scenario":"audio-tools","version":"0.0.1"},"services":[{"id":"audio-tools--api","ports":{"requested":[{"name":"api"}]},"health":{"type":"http","port_name":"api"},"readiness":{"type":"health_success"},"log_dir":"logs"}]}`),
+	}
+	entryBytes, err := json.Marshal(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, "entry.json"), entryBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	signed, err := authority.SignComponent(root, stage, false)
+	if err != nil {
+		t.Fatalf("SignComponent: %v", err)
+	}
+	anchor, err := os.ReadFile(filepath.Join(root, publicPath))
+	if err != nil || signed.Verify(string(anchor)) != nil {
+		t.Fatalf("component entry did not verify against production trust anchor: %v", err)
+	}
+	if _, err := authority.SignComponent(root, stage, false); err == nil {
+		t.Fatal("SignComponent overwrote an existing signature")
+	}
+
+	t.Run("changed archive is refused before writing a signature", func(t *testing.T) {
+		stage := t.TempDir()
+		_ = os.WriteFile(filepath.Join(stage, "entry.json"), entryBytes, 0o600)
+		archiveBytes, _ := os.ReadFile(archivePath)
+		archiveBytes[len(archiveBytes)-1] ^= 0x01
+		_ = os.WriteFile(filepath.Join(stage, "component.tar.gz"), archiveBytes, 0o600)
+		if _, err := authority.SignComponent(root, stage, false); err == nil {
+			t.Fatal("modified component archive was signed")
+		}
+		if _, err := os.Stat(filepath.Join(stage, "entry.signed.json")); !os.IsNotExist(err) {
+			t.Fatal("signature was written for a mismatched archive")
+		}
+	})
+	t.Run("mismatched extracted tree is refused", func(t *testing.T) {
+		stage := t.TempDir()
+		changed := entry
+		changed.TreeSHA256 = strings.Repeat("a", 64)
+		changedBytes, _ := json.Marshal(changed)
+		_ = os.WriteFile(filepath.Join(stage, "entry.json"), changedBytes, 0o600)
+		archiveBytes, _ := os.ReadFile(archivePath)
+		_ = os.WriteFile(filepath.Join(stage, "component.tar.gz"), archiveBytes, 0o600)
+		if _, err := authority.SignComponent(root, stage, false); err == nil {
+			t.Fatal("component with a mismatched extracted tree was signed")
+		}
+		if _, err := os.Stat(filepath.Join(stage, "entry.signed.json")); !os.IsNotExist(err) {
+			t.Fatal("signature was written for a mismatched tree")
+		}
+	})
+
+	if _, err := authority.Regenerate(root); err != nil {
+		t.Fatal(err)
+	}
+	newAnchor, err := os.ReadFile(filepath.Join(root, publicPath))
+	if err != nil || signed.Verify(string(newAnchor)) == nil {
+		t.Fatal("entry signed by rotated key verified against the new trust anchor")
+	}
+}
+
+func TestSignStageAuthenticatesManagedServiceDirectoryTree(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	if _, err := authority.Initialize(root, false); err != nil {
+		t.Fatal(err)
+	}
+	stage := t.TempDir()
+	artifactRoot := filepath.Join(stage, "sherpa-onnx-server_linux_amd64")
+	if err := os.MkdirAll(filepath.Join(artifactRoot, "server"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(artifactRoot, "server", "sherpa-onnx-server"), []byte("native server"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	treeDigest, err := binaryfetch.TreeDigest(artifactRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := resourcedeployment.ReleaseManifest{SchemaVersion: "v1", Artifacts: []resourcedeployment.ReleaseArtifact{{Name: "sherpa-onnx-server_linux_amd64", SHA256: treeDigest, Role: "managed-service", OS: "linux", Arch: "amd64", UpstreamProvenance: "release-signed-vrooli-adapter"}}}
+	canonical, err := manifest.CanonicalBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, "release-manifest.json"), append(canonical, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.SignStage(root, stage, false); err != nil {
+		t.Fatalf("SignStage directory artifact: %v", err)
+	}
+	if _, _, err := resourcedeployment.VerifyReleaseDirectory(stage, resourcedeployment.ArtifactTrustProduction, filepath.Join(root, publicPath)); err != nil {
+		t.Fatalf("VerifyReleaseDirectory directory artifact: %v", err)
+	}
+}
+
+func TestAddEvidenceUpdatesManifestAndInvalidatesPriorSignature(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	if _, err := authority.Initialize(root, false); err != nil {
+		t.Fatal(err)
+	}
+	stage := t.TempDir()
+	initial := []byte("initial evidence")
+	if err := os.WriteFile(filepath.Join(stage, "initial.bin"), initial, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(initial)
+	manifest := resourcedeployment.ReleaseManifest{SchemaVersion: "v1", Artifacts: []resourcedeployment.ReleaseArtifact{{Name: "initial.bin", SHA256: hex.EncodeToString(sum[:]), Role: "smoke-report", UpstreamProvenance: "test"}}}
+	canonical, err := manifest.CanonicalBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, "release-manifest.json"), append(canonical, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.SignStage(root, stage, false); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(t.TempDir(), "timeline.json")
+	if err := os.WriteFile(source, []byte("{\"timeline\":true}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	artifact, err := authority.AddEvidence(stage, source, "console-timeline.json", "bas-run", "linux", "amd64", "BAS run test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if artifact.Role != "bas-run" || artifact.Name != "console-timeline.json" {
+		t.Fatalf("unexpected evidence artifact: %#v", artifact)
+	}
+	if _, err := os.Stat(filepath.Join(stage, "release-manifest.sig.json")); !os.IsNotExist(err) {
+		t.Fatalf("stale signature should be removed, stat error = %v", err)
+	}
+	updated, err := resourcedeployment.LoadReleaseManifest(stage)
+	if err != nil || len(updated.Artifacts) != 2 {
+		t.Fatalf("updated manifest = %#v, %v", updated, err)
+	}
+	if _, err := authority.SignStage(root, stage, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := resourcedeployment.VerifyReleaseDirectory(stage, resourcedeployment.ArtifactTrustProduction, filepath.Join(root, publicPath)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRegenerateReplacesTheTrustRoot(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	first, err := authority.Initialize(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := authority.Regenerate(root)
+	if err != nil || second.KeyID == first.KeyID || !second.TrustAnchorMatch {
+		t.Fatalf("Regenerate = %#v, %v", second, err)
+	}
+}
+
+func TestRegenerateRevokesArtifactsSignedByThePreviousAnchor(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	if _, err := authority.Initialize(root, false); err != nil {
+		t.Fatal(err)
+	}
+	oldAnchor := filepath.Join(t.TempDir(), "old.pub")
+	anchor, err := os.ReadFile(filepath.Join(root, publicPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(oldAnchor, anchor, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stage := t.TempDir()
+	artifact := []byte("signed before rotation")
+	if err := os.WriteFile(filepath.Join(stage, "artifact.bin"), artifact, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(artifact)
+	manifest := resourcedeployment.ReleaseManifest{SchemaVersion: "v1", Artifacts: []resourcedeployment.ReleaseArtifact{{Name: "artifact.bin", SHA256: hex.EncodeToString(sum[:]), Role: "desktop", UpstreamProvenance: "test"}}}
+	canonical, err := manifest.CanonicalBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, "release-manifest.json"), append(canonical, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.SignStage(root, stage, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := resourcedeployment.VerifyReleaseDirectory(stage, resourcedeployment.ArtifactTrustProduction, oldAnchor); err != nil {
+		t.Fatalf("old anchor rejected its own artifact: %v", err)
+	}
+	if _, err := authority.Regenerate(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := resourcedeployment.VerifyReleaseDirectory(stage, resourcedeployment.ArtifactTrustProduction, filepath.Join(root, publicPath)); err == nil {
+		t.Fatal("artifact signed by the previous authority remained trusted after rotation")
+	}
+}

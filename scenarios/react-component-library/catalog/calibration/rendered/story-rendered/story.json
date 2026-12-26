@@ -1,0 +1,10 @@
+{
+  "kind": "component",
+  "stories": [
+    {
+      "id": "default",
+      "name": "Default",
+      "args": {}
+    }
+  ]
+}

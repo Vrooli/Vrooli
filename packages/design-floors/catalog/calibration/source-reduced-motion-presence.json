@@ -1,0 +1,5 @@
+{
+  "rule": "reduced-motion-presence",
+  "broken": { "input": { "measurement": { "violations": 1 }, "sourceText": ".panel { transition: transform 180ms ease; }" }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "violations": 0 }, "sourceText": ".panel { transition: transform 180ms ease; } @media (prefers-reduced-motion: reduce) { .panel { transition: none; } }" }, "expected": "pass" }
+}

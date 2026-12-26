@@ -1,0 +1,25 @@
+{
+  "catalogId": "react-component-library:FileUpload",
+  "category": "uncategorized",
+  "deprecatedVersions": [],
+  "description": "Accessible file-picker action that preserves browser FileList through selection and clears it for same-file reselection.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "File Upload",
+  "draft": "",
+  "entry": "FileUpload.tsx",
+  "evictedVersions": [],
+  "kind": "control",
+  "latest": "0.1.0",
+  "libraryId": "react-component-library:FileUpload",
+  "slot": "ui-primitive",
+  "tags": [
+    "form",
+    "file"
+  ]
+}

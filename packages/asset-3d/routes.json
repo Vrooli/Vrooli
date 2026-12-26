@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "owner": "packages/asset-3d/routes.json",
+  "note": "One declarative answer to how Vrooli turns images, text or programs into 3D assets, which model/route should be used, what its license allows, and what fallback applies. Tools and skills read this registry instead of restating defaults.",
+  "defaults": {
+    "image": ["dust-image-to-code", "triposr-image-to-mesh"],
+    "text": ["dust-text-to-code", "blender-procedural"],
+    "program": ["blender-procedural"],
+    "mesh": ["existing-mesh"]
+  },
+  "routes": [
+    {
+      "id": "dust-image-to-code",
+      "name": "Dust local image-to-3D-code",
+      "produces": ["Sand3D program", "GLB mesh"],
+      "owner": "Sandflow Dust model + Sand3D runtime (local)",
+      "input": "image",
+      "default_priority": 10,
+      "default_when": "A clean single-object image or 1-4 views exist and a locally runnable Dust checkpoint is installed. The 3D-as-code output is editable part by part and exports multiple interchange formats.",
+      "why": "Small open-weights models write a readable Sand3D Python program from one image, up to four views or a drawing sheet; the program records named parts, real dimensions and materials instead of an opaque soup of triangles. Edit the program to make deterministic variants.",
+      "license": {
+        "model_weights": "CC-BY-NC-4.0",
+        "runtime_code": "Apache-2.0",
+        "commercial_use": "restricted",
+        "notes": "Dust research weights are non-commercial. Use them for research, internal evaluation and non-commercial work; pass --license-policy commercial to exclude this route before commercial release unless a commercially cleared Dust checkpoint is separately licensed."
+      },
+      "model_policy": {
+        "family": "Sandflow/dust-research-v1",
+        "sizes": [
+          {
+            "id": "2b",
+            "repo": "Sandflow/dust-research-v1-2b",
+            "parameters_b": 2.7,
+            "approx_bytes": 5100000000,
+            "device_note": "bf16 fits a 16 GB GPU; CPU offload is possible but slow."
+          },
+          {
+            "id": "4b",
+            "repo": "Sandflow/dust-research-v1-4b",
+            "parameters_b": 5.2,
+            "approx_bytes": 9100000000,
+            "device_note": "bf16 on a 16 GB GPU is tight; quantized pack recommended."
+          },
+          {
+            "id": "9b",
+            "repo": "Sandflow/dust-research-v1-9b",
+            "parameters_b": 9.4,
+            "approx_bytes": 18800000000,
+            "device_note": "24 GB+ GPU for bf16; quantized ComfyUI pack available."
+          }
+        ],
+        "default_size": "2b",
+        "requires": ["transformers runtime compatible with qwen3_5", "NVIDIA GPU or patient CPU offload", "cached local weights; set ASSET3D_DUST_MODEL"],
+        "verify_command": "python3 tools/asset-3d/asset3d.py doctor"
+      },
+      "requires": {
+        "tools": ["python 3.13 with sand3d 1.7.0 + bpy for execution", "python 3.12 with torch + transformers for inference", "model weights"],
+        "verify_command": "python3 tools/asset-3d/asset3d.py doctor",
+        "assets": ["ASSET3D_DUST_MODEL (directory containing config.json and model.safetensors)"]
+      },
+      "invocation": {
+        "backend": "dust",
+        "tool": "tools/asset-3d/asset3d.py",
+        "command": "python3 tools/asset-3d/asset3d.py run --batch video-props --assets <asset-id> --route dust-image-to-code",
+        "stage_program": "source/program.py"
+      },
+      "provenance": ["source image sha256", "model repo/checkpoint sha256", "prompt/mode", "generated Sand3D program", "sampling receipt", "GLB sha256", "route license"],
+      "quality_gates": ["whole object visible, centered on a plain light background", "one object per image", "program executes in a confined runner", "inspect exported mesh before physical or commercial use"],
+      "fallback_route": "triposr-image-to-mesh"
+    },
+    {
+      "id": "dust-text-to-code",
+      "name": "Dust local text-to-3D-code",
+      "produces": ["Sand3D program", "GLB mesh"],
+      "owner": "Sandflow Dust model + Sand3D runtime (local)",
+      "input": "text",
+      "default_priority": 10,
+      "default_when": "No reference image is supplied and the object is a hard-surface, everyday, plant, rock or CAD-like form that benefits from named parts and dimensions.",
+      "why": "Same editable Sand3D program contract as the image route, driven by a short structured text description with an optional largest dimension or bounding box.",
+      "license": {
+        "model_weights": "CC-BY-NC-4.0",
+        "runtime_code": "Apache-2.0",
+        "commercial_use": "restricted",
+        "notes": "Dust research weights are non-commercial. Pass --license-policy commercial to exclude this route from commercial output."
+      },
+      "model_policy": {
+        "family": "Sandflow/dust-research-v1",
+        "default_size": "2b",
+        "requires": ["same runtime and cached weights as dust-image-to-code"],
+        "verify_command": "python3 tools/asset-3d/asset3d.py doctor"
+      },
+      "requires": {
+        "tools": ["python 3.13 with sand3d 1.7.0 + bpy", "python 3.12 with torch + transformers", "model weights"],
+        "verify_command": "python3 tools/asset-3d/asset3d.py doctor",
+        "assets": ["ASSET3D_DUST_MODEL"]
+      },
+      "invocation": {
+        "backend": "dust",
+        "tool": "tools/asset-3d/asset3d.py",
+        "command": "python3 tools/asset-3d/asset3d.py run --batch video-props --assets <asset-id> --route dust-text-to-code",
+        "stage_program": "source/program.py"
+      },
+      "provenance": ["text brief", "model repo/checkpoint sha256", "form/joints/largest_dimension", "generated Sand3D program", "sampling receipt", "GLB sha256", "route license"],
+      "quality_gates": ["describe shape, parts and style in short blocks", "state a largest dimension when scale matters", "inspect exported mesh before physical or commercial use"],
+      "fallback_route": "blender-procedural"
+    },
+    {
+      "id": "triposr-image-to-mesh",
+      "name": "TripoSR single-image mesh reconstruction",
+      "produces": ["GLB mesh with vertex colors", "mesh inspection manifest"],
+      "owner": "Image Tools image_to_object / local TripoSR runtime",
+      "input": "image",
+      "default_priority": 20,
+      "default_when": "A commercially cleared single-image mesh route is required, or Dust is unavailable, and a fast opaque/textured triangle mesh is sufficient.",
+      "why": "MIT-licensed feedforward reconstruction runs quickly on a 6 GB GPU and yields a colored GLB. It does not produce editable source parts and cannot verify hidden surfaces or metric scale from one view.",
+      "license": {
+        "model_weights": "MIT",
+        "runtime_code": "MIT",
+        "commercial_use": "yes",
+        "notes": "Stability AI TripoSR checkpoint declares MIT; verify exact checkpoint terms at ingest. Hidden geometry and scale are model estimates."
+      },
+      "model_policy": {
+        "family": "stabilityai/TripoSR",
+        "sizes": [
+          {
+            "id": "default",
+            "repo": "stabilityai/TripoSR",
+            "approx_bytes": 1700000000,
+            "device_note": "6 GB VRAM GPU; CPU execution not qualified."
+          }
+        ],
+        "default_size": "default",
+        "requires": ["image-tools image_to_object backend", "pinned TripoSR source profile", "model.ckpt and config.yaml"],
+        "verify_command": "image-tools ai image-to-object --help"
+      },
+      "requires": {
+        "tools": ["image-tools CLI (image_to_object path) or tools/asset-3d local runner"],
+        "verify_command": "image-tools status",
+        "assets": ["ASSET3D_TRIPOSR_MODEL (directory containing config.yaml and model.ckpt)"]
+      },
+      "invocation": {
+        "backend": "triposr",
+        "tool": "tools/asset-3d/asset3d.py",
+        "command": "python3 tools/asset-3d/asset3d.py run --batch video-props --assets <asset-id> --route triposr-image-to-mesh"
+      },
+      "provenance": ["source image sha256", "checkpoint sha256", "source profile tree sha256", "mesh inspection", "GLB sha256"],
+      "quality_gates": ["foreground mask or alpha supplied when background is busy", "inspect hidden faces and scale", "declare generated geometry before physical use"],
+      "fallback_route": "blender-procedural"
+    },
+    {
+      "id": "blender-procedural",
+      "name": "Blender / Sand3D authored program",
+      "produces": ["GLB mesh", "editable Blender scene"],
+      "owner": "tools/asset-3d + Blender",
+      "input": "program",
+      "default_priority": 5,
+      "default_when": "A deterministic, repeatable, commercially clear asset is required, or an editable source program exists from a user, a previous Dust run, or a parameterised template.",
+      "why": "The source is plain code: exact dimensions, named parts, repeatable geometry, no model license dependency. Same program renders identical geometry across runs.",
+      "license": {
+        "model_weights": "none (no model)",
+        "runtime_code": "Apache-2.0 (Sand3D) / GPL-compatible Blender runtime",
+        "commercial_use": "yes",
+        "notes": "Asset code authored by the project or operator; Sand3D and Blender keep their own licenses."
+      },
+      "model_policy": null,
+      "requires": {
+        "tools": ["Sand3D runtime (python 3.13 + bpy) for program execution or Blender for authored scenes"],
+        "verify_command": "python3 tools/asset-3d/asset3d.py doctor",
+        "assets": ["source/program.py (Sand3D) or source/scene.py (Blender)"]
+      },
+      "invocation": {
+        "backend": "procedural",
+        "tool": "tools/asset-3d/asset3d.py",
+        "command": "python3 tools/asset-3d/asset3d.py run --batch video-props --assets <asset-id> --route blender-procedural",
+        "stage_program": "source/program.py"
+      },
+      "provenance": ["program sha256", "sand3d version", "bpy version", "GLB sha256"],
+      "quality_gates": ["program runs in the confined runner", "source program is retained", "deterministic rebuild matches geometry"],
+      "fallback_route": null
+    },
+    {
+      "id": "existing-mesh",
+      "name": "Existing approved mesh",
+      "produces": ["Canonical GLB after normalization", "target exports"],
+      "owner": "caller / retained asset",
+      "input": "mesh",
+      "default_priority": 1,
+      "default_when": "A rights-recorded GLB, OBJ, STL or FBX already exists and matches the brief.",
+      "why": "Preserves an approved asset exactly and avoids needless regeneration; normalization and cross-technology transfer still apply.",
+      "license": {
+        "model_weights": "none",
+        "runtime_code": "none",
+        "commercial_use": "yes",
+        "notes": "Rights remain with the supplied asset; the brief records the supplied rights label."
+      },
+      "model_policy": null,
+      "requires": {
+        "tools": ["Blender"],
+        "verify_command": "blender --version",
+        "assets": ["source/model.<glb|obj|stl|fbx> or asset.source_mesh path"]
+      },
+      "invocation": {
+        "backend": "existing",
+        "tool": "tools/asset-3d/asset3d.py",
+        "command": "python3 tools/asset-3d/asset3d.py run --batch <path> --assets <asset-id> --skip-images --route existing-mesh"
+      },
+      "provenance": ["source mesh sha256", "supplied rights label", "normalization transform", "GLB sha256"],
+      "quality_gates": ["source mesh hash recorded", "units normalized explicitly", "rights label present"],
+      "fallback_route": null
+    }
+  ]
+}

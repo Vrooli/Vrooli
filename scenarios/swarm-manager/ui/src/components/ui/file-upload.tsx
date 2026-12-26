@@ -15,11 +15,13 @@
  */
 
 import { useCallback, useState, useRef } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useActionMutation } from "../../hooks/useActionMutation";
+import { errorMessageOf } from "../../lib/error-utils";
 import { Upload, X, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { cn, formatFileSize } from "../../lib";
 import { useFileService } from "../../contexts/FileServiceContext";
-import { Button } from "./button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 export interface FileUploadProps {
   /** Optional subdirectory path within the entity folder */
@@ -54,7 +56,7 @@ export function FileUpload({
   const queryClient = useQueryClient();
 
   // Mutation for uploading a single file
-  const uploadMutation = useMutation({
+  const uploadMutation = useActionMutation({
     mutationFn: async ({ file, index }: { file: File; index: number }) => {
       setUploads((prev) =>
         prev.map((u, i) => (i === index ? { ...u, status: "uploading" } : u))
@@ -69,11 +71,16 @@ export function FileUpload({
       queryClient.invalidateQueries({ queryKey: [...fileService.queryKeyPrefix, "files"] });
       onUploadComplete?.();
     },
+    errorMessage: "Couldn't upload that file",
+    // Each row carries its own status and reason, so a toast per failed file
+    // in a multi-file drop would bury the list it duplicates.
+    silentError: true,
+    source: "FileUpload.upload",
     onError: (error, { index }) => {
-      const errorMessage = error instanceof Error ? error.message : "Upload failed";
+      const message = errorMessageOf(error, "Upload failed");
       setUploads((prev) =>
         prev.map((u, i) =>
-          i === index ? { ...u, status: "error", error: errorMessage } : u
+          i === index ? { ...u, status: "error", error: message } : u
         )
       );
     },
@@ -168,7 +175,7 @@ export function FileUpload({
           "relative rounded-lg border-2 border-dashed transition-colors cursor-pointer",
           isDragging
             ? "border-cyan-400 bg-cyan-400/10"
-            : "border-slate-600 hover:border-slate-500 hover:bg-slate-800/30"
+            : "border-slate-600 hover:border-slate-500 hover:bg-app-surface-muted/30"
         )}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -210,7 +217,7 @@ export function FileUpload({
               <button
                 type="button"
                 onClick={clearCompleted}
-                className="text-xs text-slate-500 hover:text-slate-400"
+                className="text-xs text-slate-500 hover:text-app-muted-foreground"
                 data-testid="file-upload-clear"
               >
                 Clear completed
@@ -226,7 +233,7 @@ export function FileUpload({
                 upload.status === "success" && "border-green-500/30 bg-green-500/10",
                 upload.status === "error" && "border-red-500/30 bg-red-500/10",
                 upload.status === "uploading" && "border-cyan-500/30 bg-cyan-500/10",
-                upload.status === "pending" && "border-slate-600 bg-slate-800/30"
+                upload.status === "pending" && "border-slate-600 bg-app-surface-muted/30"
               )}
               data-testid={`file-upload-item-${index}`}
             >
@@ -245,9 +252,12 @@ export function FileUpload({
               )}
 
               {/* File name */}
-              <span className="flex-1 text-sm text-slate-300 truncate">
-                {upload.file.name}
-              </span>
+              <div className="min-w-0 flex-1">
+                <span className="block truncate text-sm text-slate-300">{upload.file.name}</span>
+                {upload.status === "error" && upload.error && (
+                  <p role="alert" className="mt-1 text-xs text-red-300">{upload.error}</p>
+                )}
+              </div>
 
               {/* File size */}
               <span className="text-xs text-slate-500">
@@ -257,7 +267,7 @@ export function FileUpload({
               {/* Actions */}
               {upload.status === "error" && (
                 <Button
-                  variant="outline"
+                  variant="ghost" data-swarm-outline="true"
                   size="sm"
                   onClick={(e) => {
                     e.stopPropagation();

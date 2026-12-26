@@ -3,10 +3,12 @@
     "name": "bar-chart-generation",
     "description": "Validates bar chart generation with sample data in the UI",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
       "reset": "none",
       "requirements_json": "[\"CHART-P0-001-BAR\"]"
     },
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,
@@ -60,9 +62,7 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "wait_for": {
-            "duration_ms": 500
-          }
+          "duration_ms": 500
         },
         "metadata": {
           "label": "Wait for chart to render"

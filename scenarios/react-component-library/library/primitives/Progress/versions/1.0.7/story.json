@@ -1,0 +1,536 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "default": 68,
+        "kind": "number",
+        "label": "Value",
+        "minimum": 0,
+        "path": "value"
+      },
+      {
+        "default": 100,
+        "kind": "number",
+        "label": "Maximum",
+        "minimum": 1,
+        "path": "max"
+      },
+      {
+        "kind": "number",
+        "label": "Buffered value",
+        "minimum": 0,
+        "path": "bufferedValue"
+      },
+      {
+        "default": 5,
+        "kind": "number",
+        "label": "Segments",
+        "minimum": 1,
+        "path": "segments"
+      },
+      {
+        "default": "linear",
+        "kind": "enum",
+        "label": "Shape",
+        "options": [
+          "linear",
+          "circular"
+        ],
+        "path": "shape"
+      },
+      {
+        "default": "determinate",
+        "kind": "enum",
+        "label": "Mode",
+        "options": [
+          "determinate",
+          "indeterminate",
+          "buffered",
+          "segmented"
+        ],
+        "path": "mode"
+      },
+      {
+        "default": "accent",
+        "kind": "enum",
+        "label": "Tone",
+        "options": [
+          "accent",
+          "success",
+          "warning",
+          "danger"
+        ],
+        "path": "tone"
+      },
+      {
+        "default": "md",
+        "kind": "enum",
+        "label": "Size",
+        "options": [
+          "sm",
+          "md",
+          "lg"
+        ],
+        "path": "size"
+      },
+      {
+        "default": "Workspace upload",
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Accessible label",
+        "path": "label"
+      },
+      {
+        "default": true,
+        "kind": "boolean",
+        "label": "Show value",
+        "path": "showValue"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "The label is only the progressbar's accessible name (aria-label) and is never drawn, so there is no visible text that could be empty.",
+    "overflow": "The label is only the progressbar's accessible name (aria-label) and is never drawn, so it cannot overflow; the visible value is a fixed percentage."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Workspace upload",
+        "max": 100,
+        "mode": "determinate",
+        "shape": "linear",
+        "showValue": true,
+        "size": "md",
+        "tone": "accent",
+        "value": 68
+      },
+      "description": "A linear determinate bar at 68 percent.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace upload",
+          "role": "progressbar"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "68"
+        },
+        {
+          "attribute": "data-mode",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "determinate"
+        },
+        {
+          "kind": "text",
+          "value": "68%"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Determinate",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Workspace upload",
+        "max": 100,
+        "mode": "determinate",
+        "shape": "circular",
+        "showValue": true,
+        "size": "md",
+        "tone": "accent",
+        "value": 68
+      },
+      "axis": "shape",
+      "covers": {
+        "shape": [
+          "circular"
+        ]
+      },
+      "description": "The circular presentation reports the same value.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace upload",
+          "role": "progressbar"
+        },
+        {
+          "attribute": "data-shape",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "circular"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "68"
+        }
+      ],
+      "id": "shape-circular",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Circular",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Searching",
+        "max": 100,
+        "mode": "indeterminate",
+        "shape": "linear",
+        "showValue": false,
+        "size": "md",
+        "tone": "accent",
+        "value": 68
+      },
+      "axis": "mode",
+      "covers": {
+        "mode": [
+          "indeterminate"
+        ]
+      },
+      "description": "With no known value the bar sweeps and reports no value.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Searching",
+          "role": "progressbar"
+        },
+        {
+          "attribute": "data-mode",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "indeterminate"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='primitives.progress'][aria-valuenow]",
+          "value": "0"
+        }
+      ],
+      "id": "mode-indeterminate",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Indeterminate",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "bufferedValue": 70,
+        "label": "Playback preparation",
+        "max": 100,
+        "mode": "buffered",
+        "shape": "linear",
+        "showValue": true,
+        "size": "md",
+        "tone": "accent",
+        "value": 40
+      },
+      "axis": "mode",
+      "covers": {
+        "mode": [
+          "buffered"
+        ]
+      },
+      "description": "A buffered layer shows how far ahead the data has loaded.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Playback preparation",
+          "role": "progressbar"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "40"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-progress-buffer]",
+          "value": "1"
+        }
+      ],
+      "id": "mode-buffered",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Buffered",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Setup progress",
+        "max": 100,
+        "mode": "segmented",
+        "segments": 5,
+        "shape": "linear",
+        "showValue": true,
+        "size": "md",
+        "tone": "accent",
+        "value": 60
+      },
+      "axis": "mode",
+      "covers": {
+        "mode": [
+          "segmented"
+        ]
+      },
+      "description": "Discrete steps fill one by one.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Setup progress",
+          "role": "progressbar"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-progress-segment]",
+          "value": "5"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-progress-segment][data-filled='true']",
+          "value": "3"
+        }
+      ],
+      "id": "mode-segmented",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Segmented",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Export complete",
+        "max": 100,
+        "mode": "determinate",
+        "shape": "linear",
+        "showValue": true,
+        "size": "md",
+        "tone": "success",
+        "value": 100
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "success"
+        ]
+      },
+      "description": "The success tone colours the fill.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Export complete",
+          "role": "progressbar"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "100"
+        },
+        {
+          "attribute": "style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "--rcl-progress-fill: var(--color-success);"
+        }
+      ],
+      "id": "tone-success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Success",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Export paused",
+        "max": 100,
+        "mode": "determinate",
+        "shape": "linear",
+        "showValue": true,
+        "size": "md",
+        "tone": "warning",
+        "value": 45
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "warning"
+        ]
+      },
+      "description": "The warning tone colours the fill.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Export paused",
+          "role": "progressbar"
+        },
+        {
+          "attribute": "style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "--rcl-progress-fill: var(--color-warning);"
+        }
+      ],
+      "id": "tone-warning",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Warning",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Sync failed",
+        "max": 100,
+        "mode": "determinate",
+        "shape": "linear",
+        "showValue": true,
+        "size": "md",
+        "tone": "danger",
+        "value": 30
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "description": "The danger tone colours the fill.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Sync failed",
+          "role": "progressbar"
+        },
+        {
+          "attribute": "style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "--rcl-progress-fill: var(--color-danger);"
+        }
+      ],
+      "id": "tone-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Danger",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Workspace upload",
+        "max": 100,
+        "mode": "determinate",
+        "shape": "linear",
+        "showValue": true,
+        "size": "sm",
+        "tone": "accent",
+        "value": 68
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "description": "The thinnest track.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace upload",
+          "role": "progressbar"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Workspace upload",
+        "max": 100,
+        "mode": "determinate",
+        "shape": "linear",
+        "showValue": true,
+        "size": "lg",
+        "tone": "accent",
+        "value": 68
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "description": "The thickest track.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace upload",
+          "role": "progressbar"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progress']",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Large",
+      "role": "axis"
+    }
+  ],
+  "title": "Progress"
+}

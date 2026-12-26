@@ -9,9 +9,9 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { DiffResult, FileChange } from "../lib/api";
-import type { HunkSelection } from "./DiffViewer";
+import { sandboxPatch, type HunkSelection } from "../lib/sandboxPatch";
 
 interface FileTreeProps {
   diff?: DiffResult;
@@ -139,7 +139,9 @@ function FileNodeComponent({ node, depth, onFileClick }: FileNodeComponentProps)
       <div>
         <div
           className="flex items-center gap-2 py-1.5 px-2 text-slate-400 text-xs"
-          style={{ paddingLeft: `${depth * 12 + 8}px` }}
+          style={{
+            paddingLeft: `${depth * 12 + 8}px`,
+          }}
         >
           <FolderOpen className="h-3.5 w-3.5 flex-shrink-0" />
           <span className="truncate">{node.name}</span>
@@ -160,7 +162,9 @@ function FileNodeComponent({ node, depth, onFileClick }: FileNodeComponentProps)
   return (
     <button
       className="w-full flex items-center gap-2 py-1.5 px-2 text-left hover:bg-slate-800/50 transition-colors rounded-sm touch-target"
-      style={{ paddingLeft: `${depth * 12 + 8}px` }}
+      style={{
+        paddingLeft: `${depth * 12 + 8}px`,
+      }}
       onClick={() => onFileClick(file.filePath)}
       title={file.filePath}
     >
@@ -182,25 +186,8 @@ export function FileTree({
   onExitReview,
   hideHeader,
 }: FileTreeProps) {
-  // Count total hunks per file (we need to parse the diff to get this)
-  const hunkCountsByFile = useMemo(() => {
-    const counts = new Map<string, number>();
-    if (!diff?.unifiedDiff) return counts;
-
-    // Simple hunk counting from unified diff
-    const lines = diff.unifiedDiff.split("\n");
-    let currentFile = "";
-    for (const line of lines) {
-      if (line.startsWith("diff --git")) {
-        const match = line.match(/diff --git a\/(.*) b\/(.*)/);
-        currentFile = match ? match[2] : "";
-        counts.set(currentFile, 0);
-      } else if (line.startsWith("@@") && currentFile) {
-        counts.set(currentFile, (counts.get(currentFile) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [diff?.unifiedDiff]);
+  const hunkCountsByFile = useMemo(() =>
+    new Map(sandboxPatch(diff).files.map(file => [file.path, file.ranges.length])), [diff]);
 
   const tree = useMemo(() => {
     if (!diff?.files) return null;
@@ -219,10 +206,10 @@ export function FileTree({
             <h3 className="text-sm font-medium text-slate-200">Review Changes</h3>
             <Button
               variant="ghost"
-              size="sm"
+              size="xs"
               onClick={onExitReview}
               className="h-7 px-2 text-xs"
-            >
+             shape="square">
               <ArrowLeft className="h-3.5 w-3.5 mr-1" />
               Exit
             </Button>

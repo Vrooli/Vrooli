@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent } from "@testing-library/react";
+import { renderWithProviders as render } from "../../test-utils";
 import { Breadcrumb } from "./Breadcrumb";
 
 describe("Breadcrumb", () => {
@@ -30,8 +31,7 @@ describe("Breadcrumb", () => {
       />
     );
 
-    const homeButton = screen.getByText("Home");
-    expect(homeButton.tagName).toBe("BUTTON");
+    expect(screen.getByRole("button", { name: "Home" })).toBeInTheDocument();
 
     const currentItem = screen.getByText("Current");
     expect(currentItem.tagName).toBe("SPAN");
@@ -48,7 +48,7 @@ describe("Breadcrumb", () => {
       />
     );
 
-    fireEvent.click(screen.getByText("Home"));
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 

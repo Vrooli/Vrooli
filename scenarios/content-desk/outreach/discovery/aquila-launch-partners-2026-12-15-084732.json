@@ -1,0 +1,194 @@
+{
+  "schema": "vrooli.outreach.discovery-receipt/v1",
+  "campaign": "aquila-launch-partners",
+  "date": "2026-12-15",
+  "tool": "web-search research answer L0 + direct public-page retrieval",
+  "queries": [
+    {
+      "query": "developer newsletter submit a tool",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 1 accepted candidates"
+    },
+    {
+      "query": "launch directory for developer tools submit",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 0 accepted candidates"
+    },
+    {
+      "query": "indie maker launch platform submit product",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 1 accepted candidates"
+    },
+    {
+      "query": "developer community share side project",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 0 accepted candidates"
+    },
+    {
+      "query": "devtools newsletter directory 2026",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 1 accepted candidates"
+    }
+  ],
+  "accepted": [
+    {
+      "url": "https://devpages.io/submit-a-tool",
+      "source_url": "https://devpages.io/submit-a-tool",
+      "domain": "devpages.io",
+      "title": "Submit a Tool | DevPages",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://www.indieneed.com/submit",
+      "source_url": "https://www.indieneed.com/submit",
+      "domain": "indieneed.com",
+      "title": "Submit your startup or product for free | IndieNeed",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://devtools.directory/newsletters/db-weekly/",
+      "source_url": "https://devtools.directory/newsletters/db-weekly/",
+      "domain": "devtools.directory",
+      "title": "DB Weekly — Newsletter — devtools/",
+      "score": 90,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": false,
+      "status": 200
+    }
+  ],
+  "rejected": [
+    {
+      "url": "https://webtoolsweekly.com/submit",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://www.sequenzy.com/blog/best-email-tools-for-developer-newsletters",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 429: Too Many Requests"
+    },
+    {
+      "url": "https://developers.home.google.com/newsletters/2025/08",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://developer.apple.com/hello/",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://developer.chrome.com/docs/devtools/open",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://learn.microsoft.com/en-us/microsoft-edge/visual-studio-code/microsoft-edge-devtools-extension/open-devtools-and-embedded-browser",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=8ZA9FcpIIHk",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://stackoverflow.com/questions/12212504/automatically-open-chrome-developer-tools-when-new-tab-new-window-is-opened",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=fxplz32rgEQ",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://smollaunch.com/best-of/best-product-launch-platforms",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://indiemakerlist.com/launch/",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://blastra.io/directories/launch/",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://indiemakershub.com/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://www.reddit.com/r/SideProject/",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://www.sideprojectors.com/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://thevaluable.dev/side-project-successful/",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://redditgrow.ai/best-subreddits/side-projects",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://dev.to/",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://tools.cafe/compare/best-directories-for-developer-tools",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://ajlaunch.com/category/dev-tools",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://devtools.directory/newsletters/frontend-focus/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://devrel.directory/directory",
+      "domain": "devrel.directory",
+      "reason": "below_min_score",
+      "score": 55
+    }
+  ],
+  "applied": true,
+  "added_lead_ids": [
+    "AQ-018",
+    "AQ-019",
+    "AQ-020"
+  ],
+  "external_effects": "none",
+  "note": "Discovery only. No contact, send, provider draft or post. Candidates remain prepared and unqualified until manual/public gates and operator approval."
+}

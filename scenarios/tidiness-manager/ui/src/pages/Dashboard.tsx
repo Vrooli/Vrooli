@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpDown, AlertCircle, CheckCircle2, FileWarning, Activity, TrendingUp, HelpCircle, FolderOpen, Info, Terminal, Sparkles } from "lucide-react";
+import { ArrowUpDown, AlertCircle, CheckCircle2, FileWarning, Activity, TrendingUp, FolderOpen, Info, Terminal, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { fetchScenarioStats, type ScenarioStats } from "../lib/api";
-import { PageHeader } from "../components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
-import { Badge } from "../components/ui/badge";
-import { Spinner } from "../components/ui/spinner";
-import { Alert, AlertDescription } from "../components/ui/alert";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Spinner } from "@vrooli/react-component-library/Spinner/1";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { cn } from "../lib/utils";
 
 type SortField = "scenario" | "light_issues" | "ai_issues" | "long_files" | "visit_percent" | "campaign_status";
@@ -79,9 +79,7 @@ export default function Dashboard() {
     return (
       <div>
         <PageHeader title="Dashboard" description="Monitor code tidiness across all scenarios" />
-        <Alert variant="destructive" role="alert" aria-live="assertive">
-          <AlertDescription>Failed to load scenarios: {(error as Error).message}</AlertDescription>
-        </Alert>
+        <Alert tone="danger" title="Failed to load scenarios" description={(error as Error).message} />
       </div>
     );
   }
@@ -97,7 +95,7 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
         <Card data-testid="total-scenarios-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Scenarios</CardTitle>
+            <CardTitle as="h3" className="text-sm font-medium">Total Scenarios</CardTitle>
             <Activity className="h-4 w-4 text-slate-400" aria-hidden="true" />
           </CardHeader>
           <CardContent>
@@ -108,7 +106,7 @@ export default function Dashboard() {
 
         <Card data-testid="total-issues-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Issues</CardTitle>
+            <CardTitle as="h3" className="text-sm font-medium">Total Issues</CardTitle>
             <AlertCircle className="h-4 w-4 text-yellow-500" aria-hidden="true" />
           </CardHeader>
           <CardContent>
@@ -119,7 +117,7 @@ export default function Dashboard() {
 
         <Card data-testid="long-files-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Long Files</CardTitle>
+            <CardTitle as="h3" className="text-sm font-medium">Long Files</CardTitle>
             <FileWarning className="h-4 w-4 text-red-500" aria-hidden="true" />
           </CardHeader>
           <CardContent>
@@ -130,7 +128,7 @@ export default function Dashboard() {
 
         <Card data-testid="active-campaigns-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Campaigns</CardTitle>
+            <CardTitle as="h3" className="text-sm font-medium">Active Campaigns</CardTitle>
             <TrendingUp className="h-4 w-4 text-blue-500" aria-hidden="true" />
           </CardHeader>
           <CardContent>
@@ -143,13 +141,13 @@ export default function Dashboard() {
       {/* Scenarios Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Scenarios</CardTitle>
+          <CardTitle as="h2">Scenarios</CardTitle>
           <CardDescription>Code health status for all monitored scenarios</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
             <div className="flex items-center justify-center p-12" role="status" aria-live="polite" aria-label="Loading scenarios">
-              <Spinner size="lg" />
+              <Spinner className="!h-12 !w-12" />
             </div>
           ) : sortedScenarios.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
@@ -335,7 +333,7 @@ export default function Dashboard() {
                           <div>
                             <div className="font-medium text-sm sm:text-base text-slate-100">{scenario.scenario}</div>
                             <div className="text-xs text-slate-400">
-                              {scenario.total_files} files · {scenario.total_lines.toLocaleString()} lines
+                              {scenario.total_files ?? 0} files · {(scenario.total_lines ?? 0).toLocaleString()} lines
                             </div>
                           </div>
                         </td>

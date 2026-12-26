@@ -1,0 +1,796 @@
+{
+  "schemaVersion": 6,
+  "flowId": "git-control-tower.queue-stage.api",
+  "source": {
+    "contractPath": "api/internal/reviewjobs/worktreeflow/flow/flow.json",
+    "contractSha256": "c9d50ea456ce911453052db34326c818724834bcf14a3b39f65db01a28c5712e",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/reviewjobs/worktreeflow/flow/generated/model.qnt",
+    "modelSha256": "b8865c32f62749f2bd5f9a705225aff62fed02bb488dc1906d5e899b7ef0544f",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/reviewjobs/worktreeflow/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121001",
+      "--max-samples",
+      "8",
+      "--n-traces",
+      "8",
+      "--max-steps",
+      "8",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/reviewjobs/worktreeflow/flow/generated/model.qnt",
+      "--seed",
+      "2026121001"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/reviewjobs/worktreeflow/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/reviewjobs/worktreeflow/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "8"
+    ]
+  },
+  "states": [
+    "queued",
+    "staged",
+    "failed",
+    "stale",
+    "removed"
+  ],
+  "events": [
+    "stage_confirmed",
+    "stage_failed",
+    "selection_mismatch",
+    "remove_selection",
+    "stage_revoked",
+    "retry_stage",
+    "refresh_selection"
+  ],
+  "transitions": [
+    {
+      "from": "queued",
+      "event": "stage_confirmed",
+      "to": "staged",
+      "wantError": false
+    },
+    {
+      "from": "queued",
+      "event": "stage_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "queued",
+      "event": "selection_mismatch",
+      "to": "stale",
+      "wantError": false
+    },
+    {
+      "from": "queued",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": false
+    },
+    {
+      "from": "queued",
+      "event": "stage_revoked",
+      "to": "queued",
+      "wantError": true
+    },
+    {
+      "from": "queued",
+      "event": "retry_stage",
+      "to": "queued",
+      "wantError": true
+    },
+    {
+      "from": "queued",
+      "event": "refresh_selection",
+      "to": "queued",
+      "wantError": true
+    },
+    {
+      "from": "staged",
+      "event": "stage_confirmed",
+      "to": "staged",
+      "wantError": true
+    },
+    {
+      "from": "staged",
+      "event": "stage_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "staged",
+      "event": "selection_mismatch",
+      "to": "stale",
+      "wantError": false
+    },
+    {
+      "from": "staged",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": false
+    },
+    {
+      "from": "staged",
+      "event": "stage_revoked",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "staged",
+      "event": "retry_stage",
+      "to": "staged",
+      "wantError": true
+    },
+    {
+      "from": "staged",
+      "event": "refresh_selection",
+      "to": "staged",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "stage_confirmed",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "stage_failed",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "selection_mismatch",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": false
+    },
+    {
+      "from": "failed",
+      "event": "stage_revoked",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "retry_stage",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "failed",
+      "event": "refresh_selection",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "stage_confirmed",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "stage_failed",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "selection_mismatch",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": false
+    },
+    {
+      "from": "stale",
+      "event": "stage_revoked",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "retry_stage",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "refresh_selection",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "removed",
+      "event": "stage_confirmed",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "stage_failed",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "selection_mismatch",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "stage_revoked",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "retry_stage",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "refresh_selection",
+      "to": "removed",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "stage_revoke_retry_and_remove",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "stage_confirmed",
+          "want": "staged",
+          "wantError": false
+        },
+        {
+          "event": "stage_revoked",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "stage_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "retry_stage",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": false
+        },
+        {
+          "event": "refresh_selection",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "staged_selection_can_be_removed",
+      "initial": "staged",
+      "steps": [
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "stage_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "stage_failed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "refresh_selection",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "stage_failed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "refresh_selection",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "refresh_selection",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "stage_revoked",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "stage_revoked",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": false
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "stage_failed",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "stage_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "retry_stage",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "stage_revoked",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "refresh_selection",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "retry_stage",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "stage_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "refresh_selection",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "stage_failed",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "stage_confirmed",
+          "want": "staged",
+          "wantError": false
+        },
+        {
+          "event": "stage_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "refresh_selection",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "refresh_selection",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "stage_failed",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_007",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "stage_revoked",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": false
+        },
+        {
+          "event": "stage_failed",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "stage_revoked",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_008",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "stage_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "stage_revoked",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "refresh_selection",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "refresh_selection",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "stage_failed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "stage_confirmed",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "queued",
+        "staged",
+        "failed",
+        "stale",
+        "removed"
+      ],
+      "coveredEvents": [
+        "stage_confirmed",
+        "stage_failed",
+        "selection_mismatch",
+        "remove_selection",
+        "stage_revoked",
+        "retry_stage",
+        "refresh_selection"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "queued",
+        "staged",
+        "failed",
+        "stale",
+        "removed"
+      ],
+      "coveredEvents": [
+        "stage_confirmed",
+        "stage_failed",
+        "selection_mismatch",
+        "remove_selection",
+        "stage_revoked",
+        "retry_stage",
+        "refresh_selection"
+      ],
+      "coveredPairs": [
+        "queued/stage_confirmed",
+        "queued/stage_failed",
+        "queued/selection_mismatch",
+        "queued/remove_selection",
+        "queued/stage_revoked",
+        "queued/retry_stage",
+        "queued/refresh_selection",
+        "staged/stage_failed",
+        "failed/stage_confirmed",
+        "failed/stage_failed",
+        "failed/selection_mismatch",
+        "failed/remove_selection",
+        "failed/stage_revoked",
+        "failed/refresh_selection",
+        "stale/stage_confirmed",
+        "stale/stage_failed",
+        "stale/selection_mismatch",
+        "stale/remove_selection",
+        "stale/stage_revoked",
+        "removed/stage_confirmed",
+        "removed/stage_failed",
+        "removed/selection_mismatch",
+        "removed/remove_selection",
+        "removed/stage_revoked",
+        "removed/retry_stage",
+        "removed/refresh_selection"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

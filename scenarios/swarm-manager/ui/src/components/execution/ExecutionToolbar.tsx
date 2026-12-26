@@ -1,8 +1,8 @@
 import type { ChangeEvent } from "react";
 import { Filter, RefreshCw } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SearchBar } from "../ui/search-bar";
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { ExecutionFilters } from "./ExecutionFilters";
 import { selectors } from "../../consts/selectors";
 import { EXECUTION_TAB_CONFIG, isExecutionInTab, type ExecutionTabId } from "../../lib";
@@ -74,26 +74,23 @@ export function ExecutionToolbar({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <Tabs value={activeTab} onValueChange={(value) => onActiveTabChange(value as ExecutionTabId)} className="w-full">
-          <div className="-mx-6 md:mx-0">
-            <TabsList
-              className="w-full flex-nowrap justify-start gap-1 overflow-x-auto no-scrollbar rounded-none bg-transparent p-0 md:w-auto md:flex-wrap md:overflow-visible md:rounded-md md:bg-slate-800/50 md:p-1"
-              data-testid={selectors.execution.tabs}
-            >
-              {EXECUTION_TAB_CONFIG.map((tab) => (
-                <TabsTrigger key={tab.id} value={tab.id} className="gap-2">
-                  {tab.label}
-                  <span className="rounded-full bg-slate-600 px-2 py-0.5 text-xs text-slate-200">
-                    {items.filter((item) => isExecutionInTab(item, tab.id)).length}
-                  </span>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
+        <div className="-mx-6 w-full md:mx-0 md:w-auto">
+          <Tabs
+            items={EXECUTION_TAB_CONFIG.map((tab) => ({
+              id: tab.id,
+              label: tab.label,
+              badge: items.filter((item) => isExecutionInTab(item, tab.id)).length,
+            }))}
+            active={activeTab}
+            onChange={(value) => onActiveTabChange(value as ExecutionTabId)}
+            ariaLabel="Execution filters"
+            testId={selectors.execution.tabs}
+            density="compact"
+          />
+        </div>
 
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="sm"
           onClick={onRefresh}
           disabled={status === "loading" || isRefreshing}
@@ -117,7 +114,7 @@ export function ExecutionToolbar({
 
           <div className="relative">
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               aria-label="Filter executions"
               data-testid={selectors.execution.filter}
@@ -153,7 +150,7 @@ export function ExecutionToolbar({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-400">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-app-muted-foreground">
           <span>{stats.total} run{stats.total !== 1 ? "s" : ""}</span>
           {stats.running > 0 ? <span className="text-cyan-400">{stats.running} running</span> : null}
           {stats.validating > 0 ? <span className="text-indigo-400">{stats.validating} validating</span> : null}

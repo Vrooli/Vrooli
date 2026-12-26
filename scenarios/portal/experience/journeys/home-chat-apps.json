@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "home-chat-apps",
+    "title": "Start a conversation and browse apps",
+    "purpose": "Move through the selected Studio Home, Chat and Apps routes while retaining the current Portal chat session.",
+    "prd_refs": ["OT-P0-001", "OT-P0-003", "OT-P0-005", "OT-P0-007"]
+  },
+  "steps": [
+    { "page": "home", "state": "ready", "intent": "Start a new Portal conversation from the primary Home action.", "via": "Activate the Start chat button." },
+    { "page": "chat", "state": "conversation-empty", "intent": "Use the Portal chat workspace and its existing conversation controls.", "via": "The persistent workspace is mounted on the Chat route." },
+    { "page": "chat", "state": "search-focused", "intent": "Focus the existing ecosystem search control without changing routes or conversation selection.", "via": "Activate Search in the Chat heading or Studio sidebar." },
+    { "page": "apps", "state": "catalog-ready", "intent": "Browse owner-discovered app metadata and open an available owner preview when resolution succeeds.", "via": "Use Browse apps; preview only through the isolated owner viewer." },
+    { "page": "chat", "state": "provider-unavailable", "intent": "Return to the retained conversation if an optional completion provider is unavailable.", "via": "Use Continue chat; retain the selected thread and local controls." }
+  ]
+}

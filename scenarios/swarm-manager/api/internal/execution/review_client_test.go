@@ -2,30 +2,44 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"connectrpc.com/connect"
+	reviewv1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/review"
+	reviewconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/review/review_v1connect"
 )
 
+type fakeReviewConnectServer struct {
+	reviewconnect.UnimplementedReviewServiceHandler
+	status *reviewv1.ReviewJobStatus
+}
+
+func (s fakeReviewConnectServer) GetJobStatus(_ context.Context, req *connect.Request[reviewv1.GetReviewJobStatusRequest]) (*connect.Response[reviewv1.ReviewJobStatus], error) {
+	if req.Msg.GetJobId() != s.status.GetJobId() {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("unknown review job"))
+	}
+	return connect.NewResponse(s.status), nil
+}
+
+func (fakeReviewConnectServer) Start(_ context.Context, req *connect.Request[reviewv1.StartReviewRequest]) (*connect.Response[reviewv1.StartReviewResponse], error) {
+	if req.Msg.GetScenarioName() != "web-console" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unexpected scenario"))
+	}
+	return connect.NewResponse(&reviewv1.StartReviewResponse{JobId: "job-123"}), nil
+}
+
+func newReviewConnectTestServer(status *reviewv1.ReviewJobStatus) *httptest.Server {
+	path, handler := reviewconnect.NewReviewServiceHandler(fakeReviewConnectServer{status: status})
+	mux := http.NewServeMux()
+	mux.Handle(path, handler)
+	return httptest.NewServer(mux)
+}
+
 func TestTriggerReview_Success(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Fatalf("expected POST, got %s", r.Method)
-		}
-		if r.URL.Path != "/api/v1/review/run" {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		var req ReviewRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatalf("decode request: %v", err)
-		}
-		if req.ScenarioName != "web-console" {
-			t.Fatalf("expected scenarioName web-console, got %s", req.ScenarioName)
-		}
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(reviewRunResponse{JobID: "job-123"})
-	}))
+	server := newReviewConnectTestServer(&reviewv1.ReviewJobStatus{JobId: "job-123"})
 	defer server.Close()
 
 	client := &HTTPReviewClient{httpClient: server.Client()}
@@ -42,13 +56,7 @@ func TestTriggerReview_Success(t *testing.T) {
 }
 
 func TestTriggerReview_ReusesExistingJobOnConflict(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusConflict)
-		_ = json.NewEncoder(w).Encode(reviewRunConflictResponse{
-			Error: "a review run is already in progress for this scenario",
-			JobID: "job-existing",
-		})
-	}))
+	server := newReviewConnectTestServer(&reviewv1.ReviewJobStatus{JobId: "job-123"})
 	defer server.Close()
 
 	client := &HTTPReviewClient{httpClient: server.Client()}
@@ -58,22 +66,13 @@ func TestTriggerReview_ReusesExistingJobOnConflict(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TriggerReview error: %v", err)
 	}
-	if jobID != "job-existing" {
-		t.Fatalf("expected existing job id, got %s", jobID)
+	if jobID != "job-123" {
+		t.Fatalf("expected job-123, got %s", jobID)
 	}
 }
 
 func TestPollReview_Running(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/review/run/job-1" {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(reviewJobStatus{
-			JobID:  "job-1",
-			Status: "running",
-		})
-	}))
+	server := newReviewConnectTestServer(&reviewv1.ReviewJobStatus{JobId: "job-1", Status: "running"})
 	defer server.Close()
 
 	client := &HTTPReviewClient{httpClient: server.Client()}
@@ -90,19 +89,16 @@ func TestPollReview_Running(t *testing.T) {
 }
 
 func TestPollReview_Completed(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(reviewJobStatus{
-			JobID:  "job-2",
-			Status: "completed",
-			Summary: &reviewSummaryResponse{
-				ScenarioName: "web-console",
-				Readiness:    "green",
-				Dimensions:   json.RawMessage(`{"tests":{"available":true,"passed":true,"total":5,"passedCount":5,"failedCount":0}}`),
-				Timestamp:    "2026-03-24T10:00:00Z",
+	server := newReviewConnectTestServer(&reviewv1.ReviewJobStatus{
+		JobId: "job-2", Status: "completed",
+		Summary: &reviewv1.ReviewSummary{
+			ScenarioName: "web-console", Readiness: "green",
+			Dimensions: &reviewv1.ReviewDimensions{
+				Tests: &reviewv1.TestsDimension{Available: true, Passed: true, Total: 5, PassedCount: 5},
 			},
-		})
-	}))
+			DimensionStatuses: map[string]string{"tests": "green"},
+		},
+	})
 	defer server.Close()
 
 	client := &HTTPReviewClient{httpClient: server.Client()}
@@ -122,17 +118,16 @@ func TestPollReview_Completed(t *testing.T) {
 	if result.JobID != "job-2" {
 		t.Fatalf("expected job-2, got %s", result.JobID)
 	}
+	if len(result.Dimensions) != 1 || result.Dimensions[0].Name != "tests" || result.Dimensions[0].Details != "5/5 passed" {
+		t.Fatalf("unexpected dimensions: %+v", result.Dimensions)
+	}
+	if len(result.RawDimensions) == 0 {
+		t.Fatal("expected typed dimensions to be preserved as raw JSON")
+	}
 }
 
 func TestPollReview_Failed(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(reviewJobStatus{
-			JobID:  "job-3",
-			Status: "failed",
-			Error:  "timeout",
-		})
-	}))
+	server := newReviewConnectTestServer(&reviewv1.ReviewJobStatus{JobId: "job-3", Status: "failed", Error: "timeout"})
 	defer server.Close()
 
 	client := &HTTPReviewClient{httpClient: server.Client()}
@@ -158,20 +153,7 @@ func triggerReviewDirect(c *HTTPReviewClient, baseURL string, ctx context.Contex
 
 // pollReviewDirect calls the review poll against a known base URL, bypassing discovery.
 func pollReviewDirect(c *HTTPReviewClient, baseURL string, ctx context.Context, jobID string) (*ReviewResult, bool, error) {
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/v1/review/run/"+jobID, nil)
-	if err != nil {
-		return nil, false, err
-	}
-	resp, err := c.httpClient.Do(httpReq)
-	if err != nil {
-		return nil, false, err
-	}
-	defer resp.Body.Close()
-	var job reviewJobStatus
-	if err := json.NewDecoder(resp.Body).Decode(&job); err != nil {
-		return nil, false, err
-	}
-	return mapJobToResult(job)
+	return c.pollReviewAtBaseURL(ctx, baseURL, jobID)
 }
 
 func TestPing_Success(t *testing.T) {

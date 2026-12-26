@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.unstage-handoff.api",
+  "domain": "git-control-tower",
+  "description": "Lifecycle for an immutable queue selection captured from already-staged follow-up files while the operator's active commit remains protected.",
+  "model": {
+    "module": "UnstageHandoffFlow",
+    "seed": "2026121002",
+    "maxSteps": 6,
+    "traceCount": 8,
+    "verify": {
+      "invariants": ["TypeOK", "TerminalClosure", "IllegalTransitionsPreserveState"]
+    }
+  },
+  "states": [
+    { "id": "awaiting_unstage", "quint": "AwaitingUnstage", "initial": true },
+    { "id": "queued", "quint": "Queued" },
+    { "id": "failed", "quint": "Failed" },
+    { "id": "stale", "quint": "Stale" },
+    { "id": "removed", "quint": "Removed", "terminal": true }
+  ],
+  "events": [
+    { "id": "handoff_confirmed", "quint": "HandoffConfirmed" },
+    { "id": "handoff_failed", "quint": "HandoffFailed" },
+    { "id": "selection_mismatch", "quint": "SelectionMismatch" },
+    { "id": "remove_selection", "quint": "RemoveSelection" },
+    { "id": "retry_capture", "quint": "RetryCapture" },
+    { "id": "refresh_capture", "quint": "RefreshCapture" }
+  ],
+  "transitionDefaults": {
+    "invalid": { "to": "self", "wantError": true },
+    "terminal": { "to": "self", "wantError": true }
+  },
+  "transitions": [
+    { "from": "awaiting_unstage", "event": "handoff_confirmed", "to": "queued" },
+    { "from": "awaiting_unstage", "event": "handoff_failed", "to": "failed" },
+    { "from": "awaiting_unstage", "event": "selection_mismatch", "to": "stale" },
+    { "from": "awaiting_unstage", "event": "remove_selection", "to": "removed" },
+    { "from": "queued", "event": "remove_selection", "to": "removed" },
+    { "from": "failed", "event": "retry_capture", "to": "queued" },
+    { "from": "failed", "event": "remove_selection", "to": "removed" },
+    { "from": "stale", "event": "refresh_capture", "to": "queued" },
+    { "from": "stale", "event": "remove_selection", "to": "removed" }
+  ],
+  "invariants": [
+    { "id": "type_ok", "quint": "TypeOK", "description": "Handoff state and event values remain in their declared finite domains." },
+    { "id": "terminal_closure", "quint": "TerminalClosure", "description": "A removed captured selection cannot be reopened." },
+    { "id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Rejected handoff events preserve the captured selection state." }
+  ],
+  "traces": [
+    {
+      "name": "index_capture_handoff_and_retry",
+      "initial": "awaiting_unstage",
+      "steps": [
+        { "event": "handoff_failed", "want": "failed", "wantError": false },
+        { "event": "retry_capture", "want": "queued", "wantError": false },
+        { "event": "remove_selection", "want": "removed", "wantError": false },
+        { "event": "remove_selection", "want": "removed", "wantError": true }
+      ]
+    },
+    {
+      "name": "changed_capture_must_be_refreshed",
+      "initial": "awaiting_unstage",
+      "steps": [
+        { "event": "selection_mismatch", "want": "stale", "wantError": false },
+        { "event": "refresh_capture", "want": "queued", "wantError": false }
+      ]
+    },
+    {
+      "name": "confirmed_handoff_becomes_ordinary_queue_entry",
+      "initial": "awaiting_unstage",
+      "steps": [
+        { "event": "handoff_confirmed", "want": "queued", "wantError": false }
+      ]
+    }
+  ],
+  "runtime": {
+    "go": {
+      "package": "flow",
+      "statusType": "Status",
+      "eventType": "Event",
+      "constantPrefix": "UnstageHandoff"
+    }
+  },
+  "replay": {
+    "transition": {
+      "function": "TransitionUnstageHandoff",
+      "stateType": "State",
+      "statusField": "Status"
+    }
+  }
+}

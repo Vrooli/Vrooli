@@ -1,0 +1,11 @@
+{
+  "id": "overlay-render-before-judging",
+  "title": "Render before judging overlays",
+  "domain": "judgment",
+  "prompt": "Render in-to-out and watch the whole film before judging any entry or overlay; keyframes look different in playback.",
+  "evidenceGrade": "judgment",
+  "source": "video-production-craft/lists/01-caption-styles.md#render-before-judging",
+  "relatedRules": [
+    "overlay-linear-ease"
+  ]
+}

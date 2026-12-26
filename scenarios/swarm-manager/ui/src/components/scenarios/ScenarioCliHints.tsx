@@ -19,15 +19,21 @@ export function ScenarioCliHints({ name, variant = "desktop" }: ScenarioCliHints
   const gridClass = variant === "desktop" ? "grid gap-3 sm:grid-cols-2" : "space-y-2";
 
   return (
-    <DetailSection title="Quick Actions (CLI)" icon={Terminal} data-testid={selectors.scenarioDetails.cliHint}>
+    <DetailSection
+      title="Quick Actions (CLI)"
+      icon={Terminal}
+      storageKey={variant === "mobile" ? "scenario-cli-hints-mobile" : undefined}
+      defaultOpen={variant === "desktop"}
+      data-testid={selectors.scenarioDetails.cliHint}
+    >
       {variant === "desktop" && (
-        <p className="mb-4 text-sm text-slate-400">
+        <p className="mb-4 text-sm text-app-muted-foreground">
           Common operations for this scenario are also available via the command line.
         </p>
       )}
       {variant === "mobile" && (
         <div className="space-y-3">
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-app-muted-foreground">
             Common operations for this scenario are also available via the command line.
           </p>
         </div>
@@ -36,7 +42,7 @@ export function ScenarioCliHints({ name, variant = "desktop" }: ScenarioCliHints
         {CLI_COMMANDS.map(({ label, cmd }) => (
           <div key={label} className="rounded-lg bg-slate-700/30 p-3">
             <span className="text-xs font-medium text-slate-300">{label}</span>
-            <code className="mt-1 block rounded bg-slate-800 px-2 py-1.5 font-mono text-xs text-cyan-400">
+            <code className="mt-1 block rounded bg-app-surface-muted px-2 py-1.5 font-mono text-xs text-cyan-400">
               {cmd} {name}
             </code>
           </div>

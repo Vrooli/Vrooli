@@ -1,14 +1,22 @@
 /**
- * StartChatDialog - Two-phase modal for launching agent chat from skill view.
+ * StartChatDialog - Two-phase modal for launching skill-scoped agent chat.
+ *
+ * This is the skill-context entrypoint, not the persona conversation path.
+ * Persona conversations (agent or agent-as-team-member) use
+ * MemberConversationPanel + useMemberConversation, which own durable identity
+ * and reload recovery. This dialog reuses the same per-turn request identity so
+ * a retried continuation is at most once, but it does not claim the persona
+ * identity contract.
  *
  * Phase 1 (Configure): User writes a message, selects skills for context.
  * Phase 2 (Active): Shows ChatPanel with live conversation.
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Search, Loader2 } from 'lucide-react'
+import { Search } from 'lucide-react'
+import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1'
 import { cn } from '@/lib/utils'
-import { Dialog } from '@/components/shared/Dialog'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
 import { ChatPanel } from './ChatPanel'
 import { getSkill } from '@/services/skillService'
 import {
@@ -17,6 +25,7 @@ import {
   getRunDetails,
   getRunEvents,
   continueRun,
+  newConversationRequestId,
   type RunDetails,
   type RunEvent,
 } from '@/services/heartbeatService'
@@ -43,6 +52,7 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
   const [run, setRun] = useState<RunDetails | null>(null)
   const [events, setEvents] = useState<RunEvent[]>([])
   const maxSequenceRef = useRef(-1)
+  const pendingTurnRequestRef = useRef<string | null>(null)
   const eventPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const runPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -58,6 +68,7 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
       setRun(null)
       setEvents([])
       maxSequenceRef.current = -1
+      pendingTurnRequestRef.current = null
     }
   }, [isOpen, initialSkill.id])
 
@@ -161,7 +172,12 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
 
   const handleContinue = async (msg: string) => {
     if (!run) return
-    await continueRun(run.id, msg)
+    // Reuse one id per logical turn so a retried send is at most once; clear it
+    // only after the owner accepted the turn.
+    const requestId = pendingTurnRequestRef.current ?? newConversationRequestId()
+    pendingTurnRequestRef.current = requestId
+    await continueRun(run.id, msg, { requestId })
+    pendingTurnRequestRef.current = null
   }
 
   const handleClose = () => {
@@ -187,21 +203,25 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
     const lower = skillFilter.toLowerCase()
     return s.name.toLowerCase().includes(lower) || s.description.toLowerCase().includes(lower)
   })
+  const configureActions = [
+    { id: 'start-chat', label: isLaunching ? 'Starting...' : 'Start Chat', onSelect: () => void handleStartChat(), disabled: !message.trim() || isLaunching, primary: true },
+    { id: 'cancel', label: 'Cancel', onSelect: handleClose },
+  ] satisfies OverlayActionList
 
   return (
     <Dialog
-      isOpen={isOpen}
-      onClose={handleClose}
+      open={isOpen}
+      onClose={() => { if (!isLaunching) handleClose() }}
       title={phase === 'configure' ? 'Start Agent Chat' : 'Agent Chat'}
-      maxWidth="max-w-2xl"
-      isLoading={isLaunching}
-      className={phase === 'active' ? 'flex flex-col h-[80vh]' : undefined}
+      panelClassName={`max-w-2xl ${phase === 'active' ? 'flex flex-col h-[80vh]' : ''}`}
+      testId="prompt-manager-dialog"
+      closeLabel="Close dialog"
     >
       {phase === 'configure' ? (
         <div className="space-y-4">
           {/* Message input */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-app-muted-foreground mb-1">
               Message
             </label>
             <textarea
@@ -210,8 +230,8 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
               placeholder="What would you like to discuss?"
               rows={3}
               className={cn(
-                'w-full rounded-lg border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white',
-                'placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary',
+                'w-full rounded-lg border border-white/10 bg-app-surface px-3 py-2 text-sm text-white',
+                'placeholder:text-app-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary',
               )}
               autoFocus
             />
@@ -219,23 +239,23 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
 
           {/* Skill selector */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-app-muted-foreground mb-1">
               Skills for context ({selectedSkillIds.size} selected)
             </label>
             <div className="relative mb-2">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-app-muted-foreground" />
               <input
                 type="text"
                 value={skillFilter}
                 onChange={(e) => setSkillFilter(e.target.value)}
                 placeholder="Filter skills..."
                 className={cn(
-                  'w-full rounded-lg border border-white/10 bg-slate-800 pl-9 pr-3 py-2 text-sm text-white',
-                  'placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary',
+                  'w-full rounded-lg border border-white/10 bg-app-surface pl-9 pr-3 py-2 text-sm text-white',
+                  'placeholder:text-app-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary',
                 )}
               />
             </div>
-            <div className="max-h-48 overflow-y-auto space-y-1 rounded-lg border border-white/10 bg-slate-800/50 p-2">
+            <div className="max-h-48 overflow-y-auto space-y-1 rounded-lg border border-white/10 bg-app-surface/50 p-2">
               {filteredSkills.map((skill) => (
                 <label
                   key={skill.id}
@@ -250,14 +270,14 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
                     onChange={() => toggleSkill(skill.id)}
                     className="rounded border-white/20"
                   />
-                  <span className="text-sm text-slate-200 truncate">{skill.name}</span>
+                  <span className="text-sm text-app-muted-foreground truncate">{skill.name}</span>
                   {skill.id === initialSkill.id && (
                     <span className="text-xs text-primary ml-auto flex-shrink-0">current</span>
                   )}
                 </label>
               ))}
               {filteredSkills.length === 0 && (
-                <p className="text-sm text-slate-500 text-center py-2">No skills match filter</p>
+                <p className="text-sm text-app-muted-foreground text-center py-2">No skills match filter</p>
               )}
             </div>
           </div>
@@ -270,28 +290,7 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
           )}
 
           {/* Actions */}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="px-4 py-2 text-sm rounded-lg border border-white/10 text-slate-300 hover:bg-white/5 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleStartChat()}
-              disabled={!message.trim() || isLaunching}
-              className={cn(
-                'px-4 py-2 text-sm rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors',
-                'flex items-center gap-2',
-                (!message.trim() || isLaunching) && 'opacity-50 cursor-not-allowed',
-              )}
-            >
-              {isLaunching && <Loader2 className="h-4 w-4 animate-spin" />}
-              Start Chat
-            </button>
-          </div>
+          <OverlayActionBar actions={configureActions} className="prompt-overlay-actions--secondary-left" />
         </div>
       ) : (
         <div className="flex-1 overflow-hidden -m-6">

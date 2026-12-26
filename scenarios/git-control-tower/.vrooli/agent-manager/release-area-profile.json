@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "agent-profile/v1",
+  "name": "git-control-tower-release-area",
+  "profileKey": "git-control-tower/release-area",
+  "description": "Summarize one release area from a bounded, numbered evidence packet. Text only: no tools, no network, no repository access, no API scopes.",
+  "roleRef": "code.cheap",
+  "maxTurns": 2,
+  "timeout": "240s",
+  "allowedTools": [],
+  "deniedTools": [
+    "read",
+    "glob",
+    "grep",
+    "write",
+    "edit",
+    "shell",
+    "web_search",
+    "web_fetch"
+  ],
+  "toolRestrictionPolicy": "enforced",
+  "skipPermissionPrompt": false,
+  "networkAccess": "NETWORK_ACCESS_NONE",
+  "sandboxConfig": {
+    "mode": "SANDBOX_MODE_PROTECTED",
+    "writePolicy": {
+      "paths": []
+    },
+    "networkMode": "NETWORK_ACCESS_NONE",
+    "manualReview": false,
+    "autoApply": false,
+    "applyOnFailure": false
+  },
+  "createdBy": "git-control-tower",
+  "declaredScopes": [],
+  "effort": "low"
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/catalog-asset.schema.json",
+  "kind": "catalog-asset",
+  "schemaVersion": "1.0.0",
+  "asset": {
+    "id": "foundations.region-correction-provider",
+    "name": "Region Correction Provider",
+    "kind": "component",
+    "domain": "foundations",
+    "description": "A root-mounted overlay for submitting evidence-bound feedback about a selected interface region.",
+    "targets": [
+      "react-vite"
+    ],
+    "slot": "ui-primitive",
+    "delivery": "adopted",
+    "target": {
+      "priority": "P1",
+      "maturity": "verified"
+    }
+  }
+}

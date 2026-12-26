@@ -1,0 +1,133 @@
+{
+  "version": "2.0.0",
+  "contract": {
+    "kind": "scenario-docs",
+    "template": "web-studio",
+    "schema": "scenario-docs-manifest/v2",
+    "maturityValues": [
+      "missing",
+      "stub",
+      "draft",
+      "active",
+      "not-applicable",
+      "deferred",
+      "retired"
+    ],
+    "stages": [
+      "generated",
+      "oriented",
+      "implemented",
+      "validated",
+      "deployable",
+      "monetizable"
+    ],
+    "extensionRule": "Register durable guides and machine-readable contracts here. Keep personal work folders and temporary evidence outside the documentation tree."
+  },
+  "sections": [
+    {
+      "id": "root",
+      "title": "Scenario Entry Points",
+      "icon": "home",
+      "documents": [
+        {
+          "path": "../README.md",
+          "docType": "scenario-readme",
+          "title": "Web Studio",
+          "description": "Scenario overview and operator entry point",
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "../PRD.md",
+          "docType": "prd",
+          "title": "Product Requirements Document",
+          "description": "Product contract and operational targets for Test Genie",
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "manifest.json",
+          "docType": "documentation-manifest",
+          "title": "Documentation Manifest",
+          "description": "Machine-readable documentation contract",
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required"
+        }
+      ]
+    },
+    {
+      "id": "workflow",
+      "title": "Proposal workflow",
+      "icon": "book",
+      "documents": [
+        {
+          "path": "START-HERE.md",
+          "docType": "start-here",
+          "title": "Start here",
+          "description": "Choose how to produce or review a proposal.",
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "QUICKSTART.md",
+          "docType": "quickstart",
+          "title": "Quickstart",
+          "description": "Register designs, capture evidence and request a decision.",
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "managed-folders.md",
+          "docType": "managed-folders",
+          "title": "Managed proposal folders",
+          "description": "Choose templates, map versions and sync changes.",
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "work.schema.json",
+          "docType": "work-schema",
+          "title": "Work manifest schema",
+          "description": "Check the fields in work.json.",
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "REVISION-FEEDBACK.md",
+          "docType": "revision-feedback",
+          "title": "Reviewing the next revision",
+          "description": "Carry findings forward and verify fixes on the next snapshot.",
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        }
+      ]
+    }
+  ],
+  "title": "Web Studio documentation",
+  "description": "Create, review and revise design proposals.",
+  "defaultDocument": "START-HERE.md"
+}

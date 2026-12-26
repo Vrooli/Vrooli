@@ -1,0 +1,16 @@
+{
+  "id": "tabular-numeric-figures",
+  "kind": "source",
+  "source": "L04.56",
+  "detector": "source-text",
+  "severity": "warning",
+  "pastFailure": "Changing digit widths made adjacent financial and measurement values shift during updates.",
+  "remediation": "Apply tabular-nums to numeric value surfaces so digits keep a consistent width.",
+  "threshold": {
+    "operation": "require-pattern-for-trigger",
+    "triggerPattern": "(?i)(?:\\b(?:stat|metric|amount|price|count|total)[-_\\w]*value\\b|class(?:Name)?\\s*=\\s*['\"][^'\"]*\\b(?:stat|metric|amount|price|count|total)[-_\\w]*)",
+    "requiredPattern": "(?i)(?:tabular-nums|font-variant-numeric\\s*:\\s*tabular-nums)",
+    "extensions": [".css", ".ts", ".tsx"]
+  },
+  "calibration": "source-tabular-numeric-figures.json"
+}

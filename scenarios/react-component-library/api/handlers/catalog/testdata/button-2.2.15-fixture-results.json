@@ -1,0 +1,4627 @@
+[
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "primary",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Save changes"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "b0e7bd6b75f2840e",
+        "drawnHash": "cad9cef4ea1898f0"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 130,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 40,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 130,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 5.17,
+        "label": "Save changes",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(37, 99, 235)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "primary",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "primary",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "primary",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 72
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "primary",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Save\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Save"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-secondary",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Save changes"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "8e3adc4725bf9fcd",
+        "drawnHash": "443f5013950896b4"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 130,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 40,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 130,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 17.85,
+        "label": "Save changes",
+        "foreground": "rgb(15, 23, 42)",
+        "background": "rgb(255, 255, 255)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-secondary",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-secondary",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-secondary",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 72
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-secondary",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Save\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Save"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-ghost",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Save changes"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "04940062bb8777e1",
+        "drawnHash": "7d116b1ec645ac6c"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 130,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 40,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 130,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 17.76,
+        "label": "Save changes",
+        "foreground": "rgb(15, 23, 42)",
+        "background": "rgb(254, 254, 255)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-ghost",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-ghost",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-ghost",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 72
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-ghost",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Save\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Save"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-danger",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Delete project"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "dfcf9de27bc8984d",
+        "drawnHash": "72944f5c695f37c4"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 130,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 40,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 130,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 4.83,
+        "label": "Delete project",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(220, 38, 38)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-danger",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-danger",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-danger",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 72
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "variant-danger",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Delete\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Delete"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xs",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 101,
+      "height": 32
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "12px",
+      "label": "Save changes"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "3ef57b537f78f0c0",
+        "drawnHash": "1e108858119f9574"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 101,
+        "height": 32
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 32,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 101,
+          "height": 32
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 5.17,
+        "label": "Save changes",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(37, 99, 235)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xs",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 101,
+      "height": 32
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xs",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 101,
+      "height": 32
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xs",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 38
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xs",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 1 word(s) split across lines, e.g. \"changes\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 101,
+      "height": 32
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 1,
+        "sample": "changes"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-sm",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 116,
+      "height": 36
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "13px",
+      "label": "Save changes"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "adce8628ba54240f",
+        "drawnHash": "8a4a25c2baf8390b"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 116,
+        "height": 36
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 36,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 116,
+          "height": 36
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 5.17,
+        "label": "Save changes",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(37, 99, 235)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-sm",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 116,
+      "height": 36
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-sm",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 116,
+      "height": 36
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-sm",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 66
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-sm",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Save\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 116,
+      "height": 36
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Save"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-lg",
+  "verdict": "passed",
+  "message": "fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 146,
+      "height": 44
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Save changes"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "29876f1e5c1b07b4",
+        "drawnHash": "4ac50e5b49cb3bbb"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 146,
+        "height": 44
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "pass",
+       "value": {
+        "small": 0,
+        "total": 1,
+        "min": 44,
+        "threshold": 44,
+        "targets": []
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 5.17,
+        "label": "Save changes",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(37, 99, 235)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-lg",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 146,
+      "height": 44
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-lg",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 146,
+      "height": 44
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-lg",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 72
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-lg",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Save\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 146,
+      "height": 44
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Save"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xl",
+  "verdict": "passed",
+  "message": "fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 162,
+      "height": 48
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Save changes"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "a94eb2c1b6fbed87",
+        "drawnHash": "6cbf3bdad5fc023b"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 162,
+        "height": 48
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "pass",
+       "value": {
+        "small": 0,
+        "total": 1,
+        "min": 48,
+        "threshold": 44,
+        "targets": []
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 5.17,
+        "label": "Save changes",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(37, 99, 235)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xl",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 162,
+      "height": 48
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xl",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 162,
+      "height": 48
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xl",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 72
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-xl",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Save\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 162,
+      "height": 48
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Save"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-icon",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 52,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "de50e915ff871f7b",
+        "drawnHash": "ef66383b79b321ba"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 52,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 40,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 52,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-icon",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 52,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-icon",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 52,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-icon",
+  "verdict": "passed",
+  "message": "no text to lengthen (no text node, field value, button caption or placeholder), so the stress reading has nothing to measure",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 52,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "stress-no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "na",
+       "reason": "stress-no-text"
+      }
+     ],
+     "verdict": "na",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "size-icon",
+  "verdict": "passed",
+  "message": "nothing to squeeze: the subject shows no text laid out in a row",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 52,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "na",
+       "reason": "no-text"
+      }
+     ],
+     "verdict": "na",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "density-compact",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 162,
+      "height": 40
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Save changes"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "31513c4b89876257",
+        "drawnHash": "171494fa1327c74f"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 162,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 40,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 162,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 5.17,
+        "label": "Save changes",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(37, 99, 235)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "density-compact",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 162,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "density-compact",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 162,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "density-compact",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 72
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "density-compact",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Save\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 162,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Save"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "shape-square",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Save changes"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "c8eb280fdf7418ad",
+        "drawnHash": "693b9a3464e3c5e4"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 130,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 40,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 130,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 5.17,
+        "label": "Save changes",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(37, 99, 235)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "shape-square",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "shape-square",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "shape-square",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 72
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "shape-square",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Save\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Save"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "start-icon",
+  "verdict": "passed",
+  "message": "fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 149,
+      "height": 44
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Continue"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "c5f71d0cd456509b",
+        "drawnHash": "afed5ee29f62b18d"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 149,
+        "height": 44
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "pass",
+       "value": {
+        "small": 0,
+        "total": 1,
+        "min": 44,
+        "threshold": 44,
+        "targets": []
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 5.17,
+        "label": "Continue",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(37, 99, 235)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 1,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "start-icon",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 149,
+      "height": 44
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "start-icon",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 149,
+      "height": 44
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "start-icon",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 50
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "start-icon",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 1 word(s) split across lines, e.g. \"Continue\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 149,
+      "height": 44
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 1,
+        "split": 1,
+        "sample": "Continue"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "pending",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 140,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "8680ffd59a8f5f2f",
+        "drawnHash": "bb7541257962cb67"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 140,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 40,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 10,
+          "y": 0,
+          "width": 130,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "pending",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 140,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "pending",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 140,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "pending",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 459,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "pending",
+  "verdict": "passed",
+  "message": "in a row that gives it half the width it asks for: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 140,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "disabled",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "833ae395b1825620",
+        "drawnHash": "b59a091f1210b00e"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 130,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 40,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 130,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "na",
+       "reason": "no-text",
+       "value": {
+        "exemptDisabled": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 2,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "disabled",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "disabled",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "disabled",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 72
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "disabled",
+  "verdict": "failed",
+  "message": "in a row that gives it half the width it asks for: 2 word(s) split across lines, e.g. \"Save\"",
+  "remediation": "ordinary text must stay whole when a toolbar, button group or keys bar squeezes the component: do not use overflow-wrap: anywhere or word-break: break-all on labels (they let a box shrink to one character); use overflow-wrap: break-word, or truncate with an ellipsis, and give the label min-inline-size: min-content or a flex-shrink of 0",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 130,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "fail",
+       "reason": "split-word",
+       "value": {
+        "words": 2,
+        "split": 2,
+        "sample": "Save"
+       }
+      }
+     ],
+     "verdict": "fail",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "empty",
+  "verdict": "passed",
+  "message": "fixture checks measured; warnings: 1 of 1 interactive targets under 44px",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 36,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "5449af075f18fe15",
+        "drawnHash": "891d47530d4b8bb8"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 36,
+        "height": 40
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "warn",
+       "value": {
+        "small": 1,
+        "total": 1,
+        "min": 36,
+        "threshold": 44,
+        "targets": [
+         {
+          "x": 0,
+          "y": 0,
+          "width": 36,
+          "height": 40
+         }
+        ]
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "warn",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "empty",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 36,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "empty",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 36,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "empty",
+  "verdict": "passed",
+  "message": "no text to lengthen (no text node, field value, button caption or placeholder), so the stress reading has nothing to measure",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 36,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "na",
+       "reason": "stress-no-text"
+      },
+      {
+       "id": "contain",
+       "verdict": "na",
+       "reason": "stress-no-text"
+      }
+     ],
+     "verdict": "na",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "empty",
+  "verdict": "passed",
+  "message": "nothing to squeeze: the subject shows no text laid out in a row",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 36,
+      "height": 40
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "na",
+       "reason": "no-text"
+      }
+     ],
+     "verdict": "na",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "overflow",
+  "verdict": "passed",
+  "message": "fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 50
+     },
+     "typography": {
+      "fontFamily": "Arial",
+      "fontSize": "14px",
+      "label": "Review and apply all pending…"
+     },
+     "checks": [
+      {
+       "id": "render",
+       "verdict": "pass",
+       "reason": "rendered",
+       "value": {
+        "domHash": "654372b33201fa22",
+        "drawnHash": "d9b125f572e76a21"
+       }
+      },
+      {
+       "id": "size",
+       "verdict": "pass",
+       "value": {
+        "width": 646,
+        "height": 50
+       }
+      },
+      {
+       "id": "touch",
+       "verdict": "pass",
+       "value": {
+        "small": 0,
+        "total": 1,
+        "min": 50,
+        "threshold": 44,
+        "targets": []
+       }
+      },
+      {
+       "id": "contrast",
+       "verdict": "pass",
+       "value": {
+        "ratio": 5.17,
+        "label": "Review and apply all pending…",
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(37, 99, 235)",
+        "pass": 4.5,
+        "warn": 3,
+        "sampled": 1,
+        "total": 1
+       }
+      },
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      },
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 18,
+        "overlong": 0
+       }
+      },
+      {
+       "id": "context",
+       "verdict": "na",
+       "reason": "harness-mounted"
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1
+     },
+     "reading": "natural"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "overflow",
+  "verdict": "passed",
+  "message": "at 320px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 320,
+      "height": 94
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 320
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "overflow",
+  "verdict": "passed",
+  "message": "at 390px: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 390,
+      "height": 94
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0,
+        "viewportX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "width": 390
+     },
+     "reading": "width"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "overflow",
+  "verdict": "passed",
+  "message": "with a 48-character word appended to every text: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 94
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "clip",
+       "verdict": "pass",
+       "value": {
+        "clipped": 0,
+        "sample": ""
+       }
+      },
+      {
+       "id": "contain",
+       "verdict": "pass",
+       "value": {
+        "overflowX": 0
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "stress": true
+     },
+     "reading": "stress"
+    }
+   }
+  ]
+ },
+ {
+  "stage": "fixture_checks",
+  "assetLibraryId": "react-component-library:Button",
+  "version": "2.2.15",
+  "subject": "overflow",
+  "verdict": "passed",
+  "message": "in a row that gives it half the width it asks for: fixture checks measured",
+  "evidence": [
+   {
+    "kind": "fixture-checks",
+    "fixtureChecks": {
+     "schema": "rcl-fixture-checks/v2",
+     "subject": {
+      "width": 646,
+      "height": 50
+     },
+     "typography": null,
+     "checks": [
+      {
+       "id": "words",
+       "verdict": "pass",
+       "value": {
+        "words": 18
+       }
+      }
+     ],
+     "verdict": "pass",
+     "environment": {
+      "theme": "system",
+      "dir": "ltr",
+      "motion": "reduce",
+      "textScale": 1,
+      "squeeze": true
+     },
+     "reading": "squeeze"
+    }
+   }
+  ]
+ }
+]

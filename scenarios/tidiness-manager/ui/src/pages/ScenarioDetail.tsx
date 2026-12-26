@@ -1,29 +1,40 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpDown, Play, FileText, AlertTriangle, Eye, Sparkles, Info, Terminal } from "lucide-react";
 import { useState } from "react";
-import { fetchScenarioDetail, type FileStats } from "../lib/api";
-import { useToast } from "../components/ui/toast";
-import { PageHeader } from "../components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
-import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
-import { Spinner } from "../components/ui/spinner";
-import { Alert, AlertDescription } from "../components/ui/alert";
+import { fetchScenarioDetail, lightScan, type ScanResult } from "../lib/api";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import { PageBackLink } from "../components/layout/PageBackLink";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Spinner } from "@vrooli/react-component-library/Spinner/1";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { cn } from "../lib/utils";
+import { LanguageMetrics } from "../components/LanguageMetrics";
 
 type SortField = "path" | "lines" | "totalIssues" | "visit_count";
 
 export default function ScenarioDetail() {
   const { scenarioName } = useParams<{ scenarioName: string }>();
   const navigate = useNavigate();
-  const { showToast } = useToast();
+  const toast = useToastActions();
+  const queryClient = useQueryClient();
   const [sortField, setSortField] = useState<SortField>("totalIssues");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const [lightScanResult, setLightScanResult] = useState<ScanResult | null>(null);
+  const [lightScanError, setLightScanError] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["scenario-detail", scenarioName],
-    queryFn: () => fetchScenarioDetail(scenarioName!),
+    queryFn: () => {
+      if (!scenarioName) {
+        throw new Error("Scenario name is required");
+      }
+      return fetchScenarioDetail(scenarioName);
+    },
     enabled: !!scenarioName,
   });
 
@@ -36,9 +47,28 @@ export default function ScenarioDetail() {
     }
   };
 
+  const handleLightScan = async () => {
+    if (!scenarioName || isScanning) return;
+    setIsScanning(true);
+    setLightScanError(null);
+    try {
+      const result = await lightScan(scenarioName, 120);
+      setLightScanResult(result);
+      await queryClient.invalidateQueries({ queryKey: ["scenario-detail", scenarioName] });
+      const scope = result.incremental ? "changed" : "scanned";
+      toast.push({ title: `Light scan completed: ${result.total_files} ${scope} files and ${result.total_lines.toLocaleString()} ${result.incremental ? "changed-file " : ""}lines.`, tone: "success" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setLightScanError(message);
+      toast.push({ title: `Light scan failed: ${message}`, tone: "error" });
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
   const filesWithTotals = (data?.files || []).map((file) => ({
     ...file,
-    totalIssues: file.lint_issues + file.type_issues + file.ai_issues,
+    totalIssues: file.totalIssues ?? ((file.lint_issues ?? 0) + (file.type_issues ?? 0) + (file.ai_issues ?? 0)),
   }));
 
   const sortedFiles = [...filesWithTotals].sort((a, b) => {
@@ -53,10 +83,8 @@ export default function ScenarioDetail() {
   if (error) {
     return (
       <div>
-        <PageHeader title="Scenario Detail" backTo="/" />
-        <Alert variant="destructive">
-          <AlertDescription>Failed to load scenario: {(error as Error).message}</AlertDescription>
-        </Alert>
+        <PageHeader title="Scenario Detail" eyebrow={<PageBackLink to="/" />} />
+        <Alert tone="danger" title="Failed to load scenario" description={(error as Error).message} />
       </div>
     );
   }
@@ -64,9 +92,9 @@ export default function ScenarioDetail() {
   if (isLoading) {
     return (
       <div>
-        <PageHeader title="Loading..." backTo="/" />
+        <PageHeader title="Loading..." eyebrow={<PageBackLink to="/" />} />
         <div className="flex items-center justify-center p-12">
-          <Spinner size="lg" />
+          <Spinner className="!h-12 !w-12" />
         </div>
       </div>
     );
@@ -80,7 +108,7 @@ export default function ScenarioDetail() {
       <PageHeader
         title={scenarioName || "Scenario"}
         description={`Code tidiness overview for ${scenarioName}`}
-        backTo="/"
+        eyebrow={<PageBackLink to="/" />}
         actions={
           <div className="flex gap-2 flex-wrap">
             <Button
@@ -97,33 +125,15 @@ export default function ScenarioDetail() {
             <Button
               variant="primary"
               size="sm"
-              onClick={async () => {
-                console.log("Trigger light scan for", scenarioName);
-                // TODO: Wire to API endpoint POST /scan/light when backend ready
-                const cliCommand = `tidiness-manager scan ${scenarioName} --type light --wait`;
-
-                // Copy command to clipboard automatically
-                try {
-                  await navigator.clipboard.writeText(cliCommand);
-                  showToast(
-                    `CLI command copied to clipboard:\n\n${cliCommand}\n\nRun this command to trigger a light scan (completes in 60-120s).\nRefresh this page afterward to see results.\n\nNote: Direct UI triggering requires API wiring (POST /api/v1/scan/light).`,
-                    "info",
-                    8000
-                  );
-                } catch (err) {
-                  showToast(
-                    `To trigger a light scan:\n\n${cliCommand}\n\nAPI integration coming soon for direct UI triggering.`,
-                    "info",
-                    8000
-                  );
-                }
-              }}
-              title="Run make lint and make type, parse outputs into structured issues. Completes in 60-120 seconds for most scenarios. Click to copy CLI command."
+              onClick={handleLightScan}
+              disabled={isScanning}
+              data-testid="run-light-scan-button"
+              title="Run the Light Scan and show current language metrics."
               className="flex-1 sm:flex-none"
             >
-              <Play className="h-4 w-4 sm:mr-2" />
-              <span className="hidden sm:inline">Run Light Scan</span>
-              <span className="sm:hidden ml-2">Scan</span>
+              {isScanning ? <Spinner className="!h-4 !w-4 sm:mr-2" /> : <Play className="h-4 w-4 sm:mr-2" />}
+              <span className="hidden sm:inline">{isScanning ? "Scanning…" : "Run Light Scan"}</span>
+              <span className="sm:hidden ml-2">{isScanning ? "Scanning…" : "Scan"}</span>
             </Button>
           </div>
         }
@@ -133,7 +143,7 @@ export default function ScenarioDetail() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
         <Card data-testid="total-files-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Files</CardTitle>
+            <CardTitle as="h3" className="text-sm font-medium">Total Files</CardTitle>
             <FileText className="h-4 w-4 text-slate-400" aria-hidden="true" />
           </CardHeader>
           <CardContent>
@@ -144,7 +154,7 @@ export default function ScenarioDetail() {
 
         <Card data-testid="total-issues-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Issues</CardTitle>
+            <CardTitle as="h3" className="text-sm font-medium">Total Issues</CardTitle>
             <AlertTriangle className="h-4 w-4 text-yellow-500" aria-hidden="true" />
           </CardHeader>
           <CardContent>
@@ -157,7 +167,7 @@ export default function ScenarioDetail() {
 
         <Card data-testid="long-files-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Long Files</CardTitle>
+            <CardTitle as="h3" className="text-sm font-medium">Long Files</CardTitle>
             <AlertTriangle className="h-4 w-4 text-red-500" aria-hidden="true" />
           </CardHeader>
           <CardContent>
@@ -168,7 +178,7 @@ export default function ScenarioDetail() {
 
         <Card data-testid="visit-coverage-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-1 group cursor-help" title="Percentage of files analyzed by visited-tracker campaigns. Higher coverage ensures comprehensive tidiness analysis without redundant work.">
+            <CardTitle as="h3" className="text-sm font-medium flex items-center gap-1 group cursor-help" title="Percentage of files analyzed by visited-tracker campaigns. Higher coverage ensures comprehensive tidiness analysis without redundant work.">
               Visit Coverage
               <Info className="h-3 w-3 text-slate-500 group-hover:text-slate-300 transition-colors" aria-label="Info: Visit coverage explanation" />
             </CardTitle>
@@ -181,12 +191,35 @@ export default function ScenarioDetail() {
         </Card>
       </div>
 
+      {lightScanError && (
+        <Alert tone="danger" title="Light scan failed" description={lightScanError} className="mb-6" />
+      )}
+
+      {lightScanResult && (
+        <section className="mb-6 space-y-4" data-testid="light-scan-results">
+          <Card>
+            <CardHeader>
+              <CardTitle as="h2">Latest Light Scan</CardTitle>
+              <CardDescription>
+                {lightScanResult.total_files} {lightScanResult.incremental ? "changed files" : "files scanned"} · {lightScanResult.total_lines.toLocaleString()} {lightScanResult.incremental ? "changed-file lines" : "lines"} · {lightScanResult.duration_ms} ms
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-3">
+              <div><span className="text-slate-400">Lint issues</span><div className="font-semibold">{lightScanResult.lint_issues}</div></div>
+              <div><span className="text-slate-400">Type issues</span><div className="font-semibold">{lightScanResult.type_issues}</div></div>
+              <div><span className="text-slate-400">Long files</span><div className="font-semibold">{lightScanResult.long_files_count}</div></div>
+            </CardContent>
+          </Card>
+          <LanguageMetrics metrics={lightScanResult.language_metrics ?? {}} />
+        </section>
+      )}
+
       {/* Files Table */}
       <Card>
         <CardHeader>
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1">
-              <CardTitle>Files</CardTitle>
+              <CardTitle as="h2">Files</CardTitle>
               <CardDescription>
                 Detailed file metrics and issue counts. Click column headers to sort.
               </CardDescription>
@@ -298,7 +331,7 @@ export default function ScenarioDetail() {
                         )}>
                           {file.totalIssues}
                         </span>
-                        {file.totalIssues > 0 && (
+                        {file.totalIssues > 0 && file.lint_issues != null && file.type_issues != null && file.ai_issues != null && (
                           <span className="text-xs text-slate-500">
                             {file.lint_issues}L · {file.type_issues}T · {file.ai_issues}AI
                           </span>

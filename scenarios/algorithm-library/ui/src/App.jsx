@@ -3,9 +3,13 @@ import axios from 'axios'
 import { Light as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { atomOneDark } from 'react-syntax-highlighter/dist/esm/styles/hljs'
 import AlgorithmVisualizer from './AlgorithmVisualizer'
+import { Button } from '@vrooli/react-component-library/Button/2'
 import './App.css'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
-const DEFAULT_API_PORT = (import.meta.env.VITE_API_PORT || '').trim() || '16796'
+const DEFAULT_API_PORT = (globalThis.__VROOLI_CONFIG__?.apiPort || '').trim() || '16796'
 const API_SUFFIX = '/api/v1'
 
 const normalizeBase = (value = '') => value.replace(/\/+$/, '')
@@ -20,7 +24,7 @@ const isLocalHost = (hostname = '') => /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[?:
 const isProxyPath = (pathname = '') => pathname.includes('/apps/') && pathname.includes('/proxy/')
 
 const computeApiBaseUrl = () => {
-  const explicit = (import.meta.env.VITE_API_BASE_URL || '').trim()
+  const explicit = (globalThis.__VROOLI_CONFIG__?.apiUrl || '').trim()
   if (explicit) {
     return ensureSuffix(explicit)
   }
@@ -148,7 +152,7 @@ const App = () => {
         <aside className="sidebar">
           <div className="search-section">
             <div className="search-box">
-              <input
+              <RclInput
                 type="text"
                 placeholder="search algorithms..."
                 value={searchQuery}
@@ -156,23 +160,16 @@ const App = () => {
                 onKeyPress={(e) => e.key === 'Enter' && searchAlgorithms()}
                 className="search-input"
               />
-              <button onClick={searchAlgorithms} className="search-btn">
+              <Button onClick={searchAlgorithms} className="search-btn" size="sm">
                 SEARCH
-              </button>
+              </Button>
             </div>
             
-            <select 
+            <RclSelect options={[{ value: "", label: "All Categories" }, ...categories.map((cat) => ({ value: String(cat.name), label: String(cat.name) + "(" + String(cat.count) + ")" }))]} 
               value={selectedCategory} 
-              onChange={(e) => setSelectedCategory(e.target.value)}
+              onValueChange={(selectedValue) => setSelectedCategory(selectedValue)}
               className="category-select"
-            >
-              <option value="">All Categories</option>
-              {categories.map(cat => (
-                <option key={cat.name} value={cat.name}>
-                  {cat.name} ({cat.count})
-                </option>
-              ))}
-            </select>
+            ></RclSelect>
           </div>
 
           <div className="algorithm-list">
@@ -211,12 +208,12 @@ const App = () => {
                 </div>
                 {(selectedAlgorithm.category === 'sorting' || 
                   selectedAlgorithm.name?.includes('sort')) && (
-                  <button 
+                  <RclButton type="submit" 
                     className="visualize-btn"
                     onClick={() => setShowVisualizer(true)}
                   >
                     ▶ VISUALIZE
-                  </button>
+                  </RclButton>
                 )}
               </div>
 
@@ -237,7 +234,7 @@ const App = () => {
                 <h3>&gt; IMPLEMENTATIONS</h3>
                 <div className="language-tabs">
                   {implementations.map(impl => (
-                    <button
+                    <RclButton type="submit"
                       key={impl.id}
                       className={`language-tab ${selectedLanguage === impl.language ? 'active' : ''}`}
                       onClick={() => setSelectedLanguage(impl.language)}
@@ -245,7 +242,7 @@ const App = () => {
                       {impl.language}
                       {impl.is_primary && <span className="primary">★</span>}
                       {impl.validated && <span className="validated">✓</span>}
-                    </button>
+                    </RclButton>
                   ))}
                 </div>
 
@@ -290,7 +287,7 @@ const App = () => {
     
     > Ground truth for algorithm implementations
     > Multi-language support
-    > Judge0 validated
+    > Locally validated
     > Performance benchmarked
     
     SELECT AN ALGORITHM TO BEGIN...`}

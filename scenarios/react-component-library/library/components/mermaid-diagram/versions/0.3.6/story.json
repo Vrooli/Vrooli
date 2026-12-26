@@ -1,0 +1,209 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "code": "graph TD; A[Start]--\u003eB[Done];"
+      },
+      "description": "A valid definition renders as an SVG under the diagram and source tabs.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Diagram",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Source",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Copy",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "button[aria-pressed='true']",
+          "value": "true"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "waitFor"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Rendered diagram",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "code": "graph TD; A[Start]--\u003eB[Done];"
+      },
+      "description": "The source tab shows the definition verbatim.",
+      "expect": [
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "button[aria-pressed='true']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "graph TD; A[Start]--\u003eB[Done];"
+        }
+      ],
+      "id": "source",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Source",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Source view",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "code": "graph TD; A[Start]--\u003eB[Done];"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Openable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A host that handles opening gets an Open action beside Copy.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Open",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Copy",
+          "role": "button"
+        }
+      ],
+      "id": "open",
+      "interactions": [
+        {
+          "kind": "waitFor"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "With an open action",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "code": "graph TD; A--"
+      },
+      "description": "A definition that does not parse reports the error and keeps the source visible.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "graph TD; A--"
+        }
+      ],
+      "id": "invalid",
+      "interactions": [
+        {
+          "kind": "waitFor"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Invalid definition",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "code": ""
+      },
+      "description": "An empty definition has nothing to render and says so.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No diagram to show."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-mermaid] .rcl-mermaid__body svg",
+          "value": "0"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='alert']",
+          "value": "0"
+        }
+      ],
+      "id": "no-definition",
+      "interactions": [
+        {
+          "kind": "waitFor"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No definition",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "code": "graph TD; A[Start]--\u003eB[An intentionally long diagram node label that must remain readable inside the frame without widening it req_7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15];"
+      },
+      "description": "A long label scales inside the diagram instead of widening the frame.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-mermaid]"
+        }
+      ],
+      "id": "long-node-label",
+      "interactions": [
+        {
+          "kind": "waitFor"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long node label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Mermaid Diagram"
+}

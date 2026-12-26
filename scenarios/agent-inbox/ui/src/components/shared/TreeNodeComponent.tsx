@@ -35,7 +35,6 @@ export function TreeNodeComponent<T extends BaseItem>({
   renderItemIcon,
 }: TreeNodeComponentProps<T>) {
   const isExpanded = expandedNodes.has(node.id);
-  const paddingLeft = `${node.depth * 12 + 8}px`;
 
   if (node.isCategory) {
     // Count dirty children for this category
@@ -53,7 +52,6 @@ export function TreeNodeComponent<T extends BaseItem>({
           type="button"
           onClick={() => onToggleNode(node.id)}
           className="w-full flex items-center gap-2 py-1.5 px-2 text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors text-xs"
-          style={{ paddingLeft }}
         >
           {isExpanded ? (
             <ChevronDown className="h-3.5 w-3.5 flex-shrink-0" />
@@ -67,7 +65,7 @@ export function TreeNodeComponent<T extends BaseItem>({
           )}
         </button>
         {isExpanded && (
-          <div>
+          <div className="relative left-3">
             {node.children.map((child) => (
               <TreeNodeComponent
                 key={child.id}
@@ -98,10 +96,9 @@ export function TreeNodeComponent<T extends BaseItem>({
       onClick={() => node.itemId && onSelectItem(node.itemId)}
       className={`w-full flex items-center gap-2 py-1.5 px-2 text-left transition-colors text-xs relative ${
         isSelected
-          ? "bg-indigo-600/30 text-white"
+          ? "bg-app-primary/30 text-white"
           : "text-slate-300 hover:bg-white/5 hover:text-white"
       }`}
-      style={{ paddingLeft }}
     >
       {renderItemIcon && item ? (
         renderItemIcon(item)

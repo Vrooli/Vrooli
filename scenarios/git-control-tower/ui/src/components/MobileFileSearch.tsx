@@ -15,6 +15,7 @@ import {
   ChevronRight
 } from "lucide-react";
 import { BottomSheet } from "./ui/bottom-sheet";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { useFileSearch, useContentSearch } from "../lib/hooks";
 import type { FileInfo, ContentSearchMatch, ContentSearchRequest } from "../lib/api";
 import {
@@ -23,8 +24,7 @@ import {
   addToFileHistory,
   getSavedSearchMode,
   saveSearchMode,
-  fuzzyMatch,
-  fuzzyScore,
+  rankFileSearch,
   getFileIconColor,
   groupMatchesByFile,
   highlightContent,
@@ -107,17 +107,7 @@ export function MobileFileSearch({
   const filteredFiles = useMemo(() => {
     if (searchMode !== "files" || !fileData?.files) return [];
 
-    const matched = fileData.files
-      .filter((file) => fuzzyMatch(file.path, debouncedQuery))
-      .map((file) => ({
-        file,
-        score: fuzzyScore(file.path, debouncedQuery)
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 100)
-      .map((item) => item.file);
-
-    return matched;
+    return rankFileSearch(fileData.files, debouncedQuery);
   }, [fileData?.files, debouncedQuery, searchMode]);
 
   // Group content search results
@@ -218,37 +208,23 @@ export function MobileFileSearch({
       height="full"
     >
       {/* Sticky header */}
-      <div className="sticky top-0 -mx-4 -mt-4 px-4 pt-4 pb-3 bg-slate-950 border-b border-slate-800 z-10">
+      <div className="sticky top-0 -mx-4 -mt-4 px-4 pt-4 pb-3 bg-app-background border-b border-slate-800 z-10">
         {/* Tabs */}
-        <div className="flex mb-3 bg-slate-900 rounded-lg p-1">
-          <button
-            type="button"
-            onClick={() => handleModeSwitch("files")}
-            className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-              searchMode === "files"
-                ? "bg-slate-800 text-slate-100"
-                : "text-slate-400"
-            }`}
-          >
-            <FileCode className="h-4 w-4" />
-            Files
-          </button>
-          <button
-            type="button"
-            onClick={() => handleModeSwitch("content")}
-            className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-              searchMode === "content"
-                ? "bg-slate-800 text-slate-100"
-                : "text-slate-400"
-            }`}
-          >
-            <FileText className="h-4 w-4" />
-            Content
-          </button>
+        <div className="mb-3 rounded-lg bg-app-surface px-2">
+          <Tabs
+            density="compact"
+            items={[
+              { id: "files", label: "Files", icon: <FileCode aria-hidden="true" /> },
+              { id: "content", label: "Content", icon: <FileText aria-hidden="true" /> },
+            ]}
+            active={searchMode}
+            onChange={(next) => handleModeSwitch(next as SearchMode)}
+            ariaLabel="Search mode"
+          />
         </div>
 
         {/* Search Input */}
-        <div className="flex items-center gap-3 bg-slate-900 rounded-xl px-4 py-3 border border-slate-800 focus-within:border-slate-700">
+        <div className="flex items-center gap-3 bg-app-surface rounded-xl px-4 py-3 border border-slate-800 focus-within:border-app-border">
           <Search className="h-5 w-5 text-slate-500 flex-shrink-0" />
           <input
             ref={inputRef}
@@ -290,7 +266,7 @@ export function MobileFileSearch({
                   className={`p-2 rounded-lg transition-colors ${
                     caseSensitive
                       ? "bg-blue-600/20 text-blue-400 border border-blue-600/30"
-                      : "bg-slate-800 text-slate-500 border border-slate-700"
+                      : "bg-app-surface-muted text-slate-500 border border-app-border"
                   }`}
                 >
                   <CaseSensitive className="h-4 w-4" />
@@ -302,7 +278,7 @@ export function MobileFileSearch({
                   className={`p-2 rounded-lg transition-colors ${
                     wholeWord
                       ? "bg-blue-600/20 text-blue-400 border border-blue-600/30"
-                      : "bg-slate-800 text-slate-500 border border-slate-700"
+                      : "bg-app-surface-muted text-slate-500 border border-app-border"
                   }`}
                 >
                   <WholeWord className="h-4 w-4" />
@@ -314,7 +290,7 @@ export function MobileFileSearch({
                   className={`p-2 rounded-lg transition-colors ${
                     regex
                       ? "bg-blue-600/20 text-blue-400 border border-blue-600/30"
-                      : "bg-slate-800 text-slate-500 border border-slate-700"
+                      : "bg-app-surface-muted text-slate-500 border border-app-border"
                   }`}
                 >
                   <Regex className="h-4 w-4" />
@@ -324,8 +300,8 @@ export function MobileFileSearch({
                   onClick={() => setShowAdvanced(!showAdvanced)}
                   className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm transition-colors ${
                     showAdvanced
-                      ? "bg-slate-800 text-slate-300"
-                      : "bg-slate-800 text-slate-500"
+                      ? "bg-app-surface-muted text-slate-300"
+                      : "bg-app-surface-muted text-slate-500"
                   }`}
                 >
                   {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -346,7 +322,7 @@ export function MobileFileSearch({
                     value={include}
                     onChange={(e) => setInclude(e.target.value)}
                     placeholder="*.go, *.ts"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-300 placeholder-slate-500 outline-none focus:border-slate-600"
+                    className="w-full px-3 py-2 bg-app-surface-muted border border-app-border rounded-lg text-sm text-slate-300 placeholder-slate-500 outline-none focus:border-slate-600"
                   />
                 </div>
                 <div className="flex-1">
@@ -356,7 +332,7 @@ export function MobileFileSearch({
                     value={exclude}
                     onChange={(e) => setExclude(e.target.value)}
                     placeholder="*.test.ts"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-300 placeholder-slate-500 outline-none focus:border-slate-600"
+                    className="w-full px-3 py-2 bg-app-surface-muted border border-app-border rounded-lg text-sm text-slate-300 placeholder-slate-500 outline-none focus:border-slate-600"
                   />
                 </div>
               </div>
@@ -373,7 +349,7 @@ export function MobileFileSearch({
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm transition-colors ${
                 isDeepSearch
                   ? "bg-amber-600/20 text-amber-400 border border-amber-600/30"
-                  : "bg-slate-800 text-slate-400 border border-slate-700 active:bg-slate-700"
+                  : "bg-app-surface-muted text-app-muted-foreground border border-app-border active:bg-slate-700"
               }`}
             >
               {isDeepSearch ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -387,7 +363,7 @@ export function MobileFileSearch({
           </div>
         )}
         {searchMode === "files" && isDeepSearch && (
-          <p className="text-xs text-amber-500 mt-2">
+          <p className="text-xs text-app-warning mt-2">
             Includes all files (may be slow)
           </p>
         )}
@@ -396,7 +372,7 @@ export function MobileFileSearch({
       {/* Results */}
       <div className="pt-4">
         {error && (
-          <div className="flex items-center gap-2 py-6 text-red-400">
+          <div className="flex items-center gap-2 py-6 text-app-danger">
             <AlertCircle className="h-5 w-5" />
             <span className="text-sm">
               {searchMode === "files" ? "Failed to load files" : "Search failed"}: {error.message}
@@ -420,7 +396,7 @@ export function MobileFileSearch({
                       key={`recent-${path}`}
                       type="button"
                       onClick={() => handleSelectRecentFile(path)}
-                      className="w-full flex items-center gap-3 px-3 py-3 text-left rounded-xl transition-colors text-slate-300 hover:bg-slate-800/50 active:bg-slate-800"
+                      className="w-full flex items-center gap-3 px-3 py-3 text-left rounded-xl transition-colors text-slate-300 hover:bg-app-surface-muted/50 active:bg-app-surface-muted"
                     >
                       <Clock className="h-4 w-4 flex-shrink-0 text-slate-500" />
                       <div className="flex-1 min-w-0">
@@ -470,7 +446,7 @@ export function MobileFileSearch({
                       key={file.path}
                       type="button"
                       onClick={() => handleSelectFile(file)}
-                      className="w-full flex items-center gap-3 px-3 py-3 text-left rounded-xl transition-colors text-slate-300 hover:bg-slate-800/50 active:bg-slate-800"
+                      className="w-full flex items-center gap-3 px-3 py-3 text-left rounded-xl transition-colors text-slate-300 hover:bg-app-surface-muted/50 active:bg-app-surface-muted"
                     >
                       <FileCode className={`h-4 w-4 flex-shrink-0 ${getFileIconColor(file.language)}`} />
                       <div className="flex-1 min-w-0">
@@ -519,12 +495,12 @@ export function MobileFileSearch({
                   const isExpanded = expandedFiles.has(group.path) || groupedContentResults.length <= 5;
 
                   return (
-                    <div key={group.path} className="bg-slate-900/50 rounded-xl overflow-hidden">
+                    <div key={group.path} className="bg-app-surface/50 rounded-xl overflow-hidden">
                       {/* File header */}
                       <button
                         type="button"
                         onClick={() => toggleFileExpansion(group.path)}
-                        className="w-full flex items-center gap-2 px-4 py-3 text-left transition-colors text-slate-300 active:bg-slate-800"
+                        className="w-full flex items-center gap-2 px-4 py-3 text-left transition-colors text-slate-300 active:bg-app-surface-muted"
                       >
                         <ChevronRight
                           className={`h-4 w-4 text-slate-500 transition-transform ${
@@ -546,7 +522,7 @@ export function MobileFileSearch({
                               key={`${match.path}:${match.line_number}`}
                               type="button"
                               onClick={() => handleSelectMatch(match)}
-                              className="w-full flex items-start gap-3 px-4 py-2.5 text-left transition-colors text-slate-400 active:bg-slate-800 border-b border-slate-800/50 last:border-b-0"
+                              className="w-full flex items-start gap-3 px-4 py-2.5 text-left transition-colors text-app-muted-foreground active:bg-app-surface-muted border-b border-slate-800/50 last:border-b-0"
                             >
                               <span className="text-xs text-slate-500 font-mono min-w-[2.5rem] text-right pt-0.5">
                                 {match.line_number}

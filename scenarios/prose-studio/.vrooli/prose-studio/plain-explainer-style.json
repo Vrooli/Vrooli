@@ -1,0 +1,28 @@
+{
+  "schema_version": "1",
+  "kind": "style",
+  "key": "prose-studio/plain-explainer",
+  "created_by": "prose-studio",
+  "record": {
+    "directives": [
+      "Explain plainly to a smart reader who is new to the field: one idea per paragraph, in the reader's order of questions.",
+      "Prefer short sentences and concrete verbs; define each term the first time it appears.",
+      "Say exactly what has been proved, what is still a conjecture, and why the difference matters for the reader.",
+      "Give dates, names and figures exactly as the source states them; label anything still unconfirmed.",
+      "End on the reader's next step or the specific question that is still open, not a motivational summary."
+    ],
+    "anti_patterns": [
+      "ai register",
+      "corporate filler",
+      "hype drift",
+      "unbounded superlatives",
+      "restating the previous sentence"
+    ],
+    "targets": {
+      "mattr": 0.44
+    },
+    "lexicon": [
+      "plainly"
+    ]
+  }
+}

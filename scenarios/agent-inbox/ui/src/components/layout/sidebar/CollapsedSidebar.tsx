@@ -5,7 +5,7 @@ import {
   Keyboard,
   PanelLeft,
 } from "lucide-react";
-import { Tooltip } from "../../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import { navItems } from "./types";
 import type { SidebarProps } from "./types";
 
@@ -38,7 +38,7 @@ export function CollapsedSidebar({
     >
       {/* Expand button */}
       <div className="p-2 border-b border-white/10 shrink-0">
-        <Tooltip content="Expand sidebar" side="right">
+        <Tooltip placement="end" delay={300}><TooltipTrigger asChild>
           <button
             onClick={onToggleCollapsed}
             className="w-full p-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
@@ -46,16 +46,16 @@ export function CollapsedSidebar({
           >
             <PanelLeft className="h-5 w-5" />
           </button>
-        </Tooltip>
+        </TooltipTrigger><TooltipContent>Expand sidebar</TooltipContent></Tooltip>
       </div>
 
       {/* New Chat button */}
       <div className="p-2 border-b border-white/10 shrink-0">
-        <Tooltip content="New Chat" side="right">
+        <Tooltip placement="end" delay={300}><TooltipTrigger asChild>
           <button
             onClick={onNewChat}
             disabled={isCreatingChat}
-            className="w-full p-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 transition-colors flex items-center justify-center"
+            className="w-full p-2.5 rounded-lg bg-app-primary hover:bg-indigo-500 disabled:opacity-50 transition-colors flex items-center justify-center"
             data-testid="new-chat-button-collapsed"
           >
             {isCreatingChat ? (
@@ -64,7 +64,7 @@ export function CollapsedSidebar({
               <Plus className="h-5 w-5 text-white" />
             )}
           </button>
-        </Tooltip>
+        </TooltipTrigger><TooltipContent>New Chat</TooltipContent></Tooltip>
       </div>
 
       {/* Navigation Icons */}
@@ -74,7 +74,7 @@ export function CollapsedSidebar({
           const isActive = currentView === id;
 
           return (
-            <Tooltip key={id} content={`${label}${count ? ` (${count})` : ""}`} side="right">
+            <Tooltip placement="end" delay={300}><TooltipTrigger asChild>
               <button
                 onClick={() => onViewChange(id)}
                 className={`relative w-full p-2.5 rounded-lg transition-colors flex items-center justify-center ${
@@ -91,7 +91,7 @@ export function CollapsedSidebar({
                   </span>
                 )}
               </button>
-            </Tooltip>
+            </TooltipTrigger><TooltipContent>{`${label}${count ? ` (${count})` : ""}`}</TooltipContent></Tooltip>
           );
         })}
       </div>
@@ -101,7 +101,7 @@ export function CollapsedSidebar({
 
       {/* Footer Icons */}
       <div className="p-2 border-t border-white/10 shrink-0 flex flex-col gap-1">
-        <Tooltip content="Keyboard shortcuts" side="right">
+        <Tooltip placement="end" delay={300}><TooltipTrigger asChild>
           <button
             onClick={onShowKeyboardShortcuts}
             className="w-full p-2.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
@@ -109,8 +109,8 @@ export function CollapsedSidebar({
           >
             <Keyboard className="h-5 w-5" />
           </button>
-        </Tooltip>
-        <Tooltip content="Settings" side="right">
+        </TooltipTrigger><TooltipContent>Keyboard shortcuts</TooltipContent></Tooltip>
+        <Tooltip placement="end" delay={300}><TooltipTrigger asChild>
           <button
             onClick={onOpenSettings}
             className="w-full p-2.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
@@ -118,7 +118,7 @@ export function CollapsedSidebar({
           >
             <Settings className="h-5 w-5" />
           </button>
-        </Tooltip>
+        </TooltipTrigger><TooltipContent>Settings</TooltipContent></Tooltip>
       </div>
     </aside>
   );

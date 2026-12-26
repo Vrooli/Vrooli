@@ -1,4 +1,5 @@
 import { X, Keyboard } from "lucide-react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface Shortcut {
   keys: string[];
@@ -39,13 +40,13 @@ export function KeyboardShortcutHelp({ open, onClose }: Props) {
             <Keyboard className="h-4 w-4 text-slate-400" aria-hidden="true" />
             <h2 className="text-sm font-medium text-white">Keyboard Shortcuts</h2>
           </div>
-          <button
+          <RclButton type="submit"
             onClick={onClose}
             className="p-0.5 rounded text-slate-400 hover:text-white"
             aria-label="Close shortcuts help"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </RclButton>
         </div>
         <dl className="space-y-1.5">
           {CANVAS_SHORTCUTS.map((shortcut) => (

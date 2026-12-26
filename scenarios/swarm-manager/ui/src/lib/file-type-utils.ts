@@ -56,7 +56,7 @@ export function getFileTypeIconClass(type: FileType): string {
   switch (type) {
     case "markdown":
     case "text":
-      return "h-5 w-5 text-slate-400";
+      return "h-5 w-5 text-app-muted-foreground";
     case "code":
       return "h-5 w-5 text-cyan-400";
     case "image":

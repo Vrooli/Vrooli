@@ -1,0 +1,343 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Drag by pointer or use the keyboard",
+        "defaultPosition": {
+          "x": 24,
+          "y": 24
+        },
+        "disabled": false,
+        "id": "brief-card",
+        "label": "Project brief",
+        "step": 8
+      },
+      "description": "The draggable sits at its default position, focusable as a named group.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Project brief",
+          "role": "group"
+        },
+        {
+          "kind": "text",
+          "value": "Drag by pointer or use the keyboard"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-draggable][style*='--rcl-drag-x: 24px'][style*='--rcl-drag-y: 24px']",
+          "value": "1"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "At rest",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Drag by pointer or use the keyboard",
+        "defaultPosition": {
+          "x": 24,
+          "y": 24
+        },
+        "disabled": false,
+        "id": "brief-card",
+        "label": "Project brief",
+        "step": 8
+      },
+      "description": "Space picks it up, an arrow moves it by one step, Enter drops it.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Project brief",
+          "role": "group"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-draggable][style*='--rcl-drag-x: 32px'][style*='--rcl-drag-y: 24px']",
+          "value": "1"
+        }
+      ],
+      "id": "keyboard-move",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Project brief",
+            "role": "group"
+          },
+          "text": "Space"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Project brief",
+            "role": "group"
+          },
+          "text": "ArrowRight"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Project brief",
+            "role": "group"
+          },
+          "text": "Enter"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Keyboard move",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "bounds": {
+          "bottom": 170,
+          "left": 8,
+          "right": 170,
+          "top": 8
+        },
+        "children": "Drag by pointer or use the keyboard",
+        "defaultPosition": {
+          "x": 80,
+          "y": 80
+        },
+        "disabled": false,
+        "id": "brief-card",
+        "label": "Project brief",
+        "step": 100
+      },
+      "description": "A move past the bounds stops at the edge.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Project brief",
+          "role": "group"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-draggable][style*='--rcl-drag-x: 170px'][style*='--rcl-drag-y: 80px']",
+          "value": "1"
+        }
+      ],
+      "id": "bounds-clamp",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Project brief",
+            "role": "group"
+          },
+          "text": "Space"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Project brief",
+            "role": "group"
+          },
+          "text": "ArrowRight"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Project brief",
+            "role": "group"
+          },
+          "text": "Enter"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Clamped to bounds",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Drag by pointer or use the keyboard",
+        "defaultPosition": {
+          "x": 24,
+          "y": 24
+        },
+        "disabled": false,
+        "id": "brief-card",
+        "label": "Project brief",
+        "step": 8
+      },
+      "description": "Escape returns the draggable to where it started.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Project brief",
+          "role": "group"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-draggable][style*='--rcl-drag-x: 24px'][style*='--rcl-drag-y: 24px']",
+          "value": "1"
+        }
+      ],
+      "id": "cancel",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Project brief",
+            "role": "group"
+          },
+          "text": "Space"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Project brief",
+            "role": "group"
+          },
+          "text": "ArrowRight"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Project brief",
+            "role": "group"
+          },
+          "text": "Escape"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Escape cancels the move",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Drag by pointer or use the keyboard",
+        "defaultPosition": {
+          "x": 24,
+          "y": 24
+        },
+        "disabled": true,
+        "id": "brief-card",
+        "label": "Project brief",
+        "step": 8
+      },
+      "description": "A disabled draggable is not focusable and shows the not-allowed state.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Project brief",
+          "role": "group"
+        },
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.draggable']",
+          "value": "true"
+        },
+        {
+          "attribute": "tabindex",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.draggable']",
+          "value": "-1"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "children": "",
+        "defaultPosition": {
+          "x": 24,
+          "y": 24
+        },
+        "disabled": false,
+        "id": "brief-card",
+        "label": "Project brief",
+        "step": 8
+      },
+      "description": "With no children the group still exposes its name.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Project brief",
+          "role": "group"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No content",
+      "reason": "A draggable with no children is an empty group: it keeps its accessible name but has no box to paint or measure.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "A deliberately long description that must wrap cleanly across several lines inside the draggable without widening it.",
+        "defaultPosition": {
+          "x": 0,
+          "y": 0
+        },
+        "disabled": false,
+        "id": "brief-card",
+        "label": "Project brief with a deliberately long title that must remain readable while it is moved",
+        "step": 8
+      },
+      "description": "A long label and content wrap inside the draggable instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='manipulation.draggable']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and content",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Draggable"
+}

@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package vrooli.prompt_manager.v1.profile;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/profile;profile_v1";
+
+// ProfileService describes the caller of this installation. It grants no access.
+service ProfileService {
+  rpc GetLocalProfile(GetLocalProfileRequest) returns (GetLocalProfileResponse);
+}
+
+message GetLocalProfileRequest {}
+
+enum LocalProfileKind {
+  LOCAL_PROFILE_KIND_UNSPECIFIED = 0;
+  LOCAL_PROFILE_KIND_DEVICE = 1;
+  LOCAL_PROFILE_KIND_OPERATOR = 2;
+}
+
+message GetLocalProfileResponse {
+  LocalProfileKind kind = 1;
+  // Per-installation local storage namespace. Never a credential or a customer ID.
+  string storage_scope = 2;
+  // Zero means the local identity provider did not supply an expiry.
+  int64 expires_at_unix = 3;
+}

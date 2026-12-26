@@ -14,7 +14,7 @@ describe('Asset Detection and SPA Fallback', () => {
   let ctx: TestContext
 
   beforeAll(async () => {
-    ctx = await setupTestEnvironment(1000) // Use port offset to avoid conflicts
+    ctx = await setupTestEnvironment()
   }, 60000)
 
   afterAll(async () => {

@@ -1,0 +1,43 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "bookshelf",
+    "title": "Bookshelf",
+    "routes": [
+      "/bookshelf",
+      "/bookshelf/:key"
+    ],
+    "purpose": "See finished books standing on shelves under a chosen arrangement, and for one book record where it stands, where it is published and what it has sold.",
+    "prd_refs": [
+      "OT-P0-001"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "Books stand on boards grouped by the chosen arrangement; changing the arrangement flies every book to its new place. Concepts still in proof may be shown as their own group."
+    },
+    {
+      "id": "empty",
+      "description": "No concept has been marked complete and proofs are hidden; the shelf explains how a book gets here."
+    },
+    {
+      "id": "saving",
+      "description": "A lifecycle change, a listing, an analytics source or a recorded sale is being saved."
+    },
+    {
+      "id": "partial",
+      "description": "Sales figures exist only as entries recorded by hand; the page says so and names the import kinds that are not available yet."
+    },
+    {
+      "id": "loading",
+      "description": "The list or the selected item is loading; skeletons hold the layout."
+    },
+    {
+      "id": "request-error",
+      "description": "A request failed; the pane says what could not load and offers Try again."
+    }
+  ]
+}

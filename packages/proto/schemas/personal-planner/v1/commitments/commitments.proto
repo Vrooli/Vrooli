@@ -1,0 +1,146 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.commitments;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/commitments;commitments_v1";
+
+message Commitment {
+  string id = 1;
+  string result = 2;
+  string definition_of_done = 3;
+  string promised_boundary = 4;
+  string timezone = 5;
+  string beneficiary = 6;
+  string assumptions = 7;
+  string scope_exclusions = 8;
+  string state = 9;
+  string risk = 10;
+  string acknowledgment_status = 11;
+  int64 created_at_unix_seconds = 12;
+  int64 updated_at_unix_seconds = 13;
+  int64 revision = 14;
+  // The goal this promise serves; '' when none.
+  string goal_id = 15;
+  // Canonical Portfolio ref the promise follows (step:O10:M3 or line:O10); '' when none.
+  string portfolio_ref = 16;
+  // Set when Portfolio now disagrees with this promise and the owner has not
+  // decided yet ("Source changed").
+  UpstreamChange upstream = 17;
+}
+
+// UpstreamChange is Portfolio's newer fact for a linked promise.
+message UpstreamChange {
+  string portfolio_ref = 1;
+  // changed, withdrawn, or omitted.
+  string kind = 2;
+  // Portfolio's current target date (YYYY-MM-DD); '' when withdrawn or omitted.
+  string boundary = 3;
+  string title = 4;
+}
+
+message CommitmentRevision {
+  string id = 1;
+  string commitment_id = 2;
+  string promised_boundary = 3;
+  string assumptions = 4;
+  string scope_exclusions = 5;
+  string reason = 6;
+  string acknowledgment_status = 7;
+  int64 created_at_unix_seconds = 8;
+  int64 revision = 9;
+}
+
+message ListCommitmentsRequest {}
+message ListCommitmentsResponse { repeated Commitment commitments = 1; }
+message ListCommitmentRevisionsRequest { string commitment_id = 1; }
+message ListCommitmentRevisionsResponse { repeated CommitmentRevision revisions = 1; }
+
+message CreateCommitmentRequest {
+  string result = 1;
+  string definition_of_done = 2;
+  string promised_boundary = 3;
+  string timezone = 4;
+  string beneficiary = 5;
+  string assumptions = 6;
+  string scope_exclusions = 7;
+  string state = 8;
+  string goal_id = 9;
+  string portfolio_ref = 10;
+}
+message CreateCommitmentResponse { Commitment commitment = 1; }
+
+message UpdateCommitmentStateRequest {
+  string id = 1;
+  string state = 2;
+  int64 expected_revision = 3;
+}
+message UpdateCommitmentStateResponse { Commitment commitment = 1; }
+
+message ReviseCommitmentRequest {
+  string id = 1;
+  string promised_boundary = 2;
+  string assumptions = 3;
+  string scope_exclusions = 4;
+  string reason = 5;
+  string acknowledgment_status = 6;
+  int64 expected_revision = 7;
+}
+message ReviseCommitmentResponse { Commitment commitment = 1; CommitmentRevision revision = 2; }
+
+// CommitmentWorkLinks is the revisioned association between a promise and
+// existing Work items. Work remains authoritative for each item's details.
+message CommitmentWorkLinks { string commitment_id = 1; repeated string work_item_ids = 2; int64 revision = 3; }
+message GetCommitmentWorkLinksRequest { string commitment_id = 1; }
+message GetCommitmentWorkLinksResponse { CommitmentWorkLinks links = 1; }
+message ReplaceCommitmentWorkLinksRequest {
+  string commitment_id = 1;
+  repeated string work_item_ids = 2;
+  int64 expected_revision = 3;
+}
+message ReplaceCommitmentWorkLinksResponse { CommitmentWorkLinks links = 1; }
+
+// LinkCommitment sets the promise's goal and Portfolio ref (empty clears).
+message LinkCommitmentRequest {
+  string id = 1;
+  string goal_id = 2;
+  string portfolio_ref = 3;
+  int64 expected_revision = 4;
+}
+message LinkCommitmentResponse { Commitment commitment = 1; }
+
+// ResolveUpstreamChange answers "Source changed": accept revises the promise
+// to Portfolio's date; keep records that the owner keeps their date. Both
+// accept the Portfolio facts into the local planning baseline.
+message ResolveUpstreamChangeRequest {
+  string id = 1;
+  // accept or keep.
+  string choice = 2;
+  int64 expected_revision = 3;
+}
+message ResolveUpstreamChangeResponse {
+  Commitment commitment = 1;
+  // Present when choice was accept.
+  CommitmentRevision revision = 2;
+}
+
+message ListCommitmentsForWorkRequest { string work_item_id = 1; }
+message ListCommitmentsForWorkResponse { repeated Commitment commitments = 1; }
+
+service CommitmentsService {
+  rpc ListCommitments(ListCommitmentsRequest) returns (ListCommitmentsResponse);
+  rpc ListCommitmentRevisions(ListCommitmentRevisionsRequest) returns (ListCommitmentRevisionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateCommitment(CreateCommitmentRequest) returns (CreateCommitmentResponse);
+  rpc UpdateCommitmentState(UpdateCommitmentStateRequest) returns (UpdateCommitmentStateResponse);
+  rpc ReviseCommitment(ReviseCommitmentRequest) returns (ReviseCommitmentResponse);
+  rpc GetCommitmentWorkLinks(GetCommitmentWorkLinksRequest) returns (GetCommitmentWorkLinksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ReplaceCommitmentWorkLinks(ReplaceCommitmentWorkLinksRequest) returns (ReplaceCommitmentWorkLinksResponse);
+  rpc LinkCommitment(LinkCommitmentRequest) returns (LinkCommitmentResponse);
+  rpc ResolveUpstreamChange(ResolveUpstreamChangeRequest) returns (ResolveUpstreamChangeResponse);
+  rpc ListCommitmentsForWork(ListCommitmentsForWorkRequest) returns (ListCommitmentsForWorkResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}

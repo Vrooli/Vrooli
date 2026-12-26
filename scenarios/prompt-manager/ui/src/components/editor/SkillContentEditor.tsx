@@ -12,13 +12,13 @@
  * - Preview toggle renders split view on desktop, preview-only on mobile
  */
 
-import { useCallback, useRef, useState, useEffect, useMemo, type ReactNode } from 'react'
+import { useCallback, useRef, useState, useEffect, useMemo, type CSSProperties, type ReactNode } from 'react'
 import Editor, { DiffEditor, useMonaco, type OnMount, type OnChange } from '@monaco-editor/react'
 import { AlertTriangle, Code, Diff, Eye, Files, PanelLeftOpen, Redo2, RotateCcw, Save, Type, Undo2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { MarkdownRenderer } from '@/components/markdown'
 import { useResizableSplitPanel } from '@/hooks/useResizableSplitPanel'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import { useResolvedTheme } from '@/hooks/use-theme'
 import { selectors } from '@/constants/selectors'
 import { useEditorPreferencesStore } from '@/stores/editorPreferencesStore'
@@ -30,6 +30,8 @@ import {
   type RoundTripResult,
 } from '@/services/content/validation'
 import type { ContentSearchMatch } from '@/lib/schemas'
+
+const splitWidthStyle = (width: number): CSSProperties => ({ '--editor-split-width': `${width}px` } as CSSProperties)
 
 export type EditorType = 'code' | 'wysiwyg'
 export type ViewMode = 'edit' | 'preview'
@@ -214,7 +216,7 @@ export function EditorActionButtons({
           onClick={onSave}
           disabled={!canSaveBtn}
           className={cn(
-            'h-8 w-8 flex items-center justify-center rounded-md transition-colors',
+            'relative h-8 w-8 flex items-center justify-center rounded-md transition-colors',
             canSaveBtn
               ? 'bg-primary text-primary-foreground hover:bg-primary/90'
               : variant === 'dark'
@@ -222,10 +224,17 @@ export function EditorActionButtons({
                 : 'bg-muted text-muted-foreground cursor-not-allowed'
           )}
           title={isDirty ? 'Save changes (Ctrl+S)' : 'No changes to save'}
-          aria-label="Save"
+          aria-label={isDirty ? 'Save (unsaved changes)' : 'Save'}
           data-testid={selectors.editor.saveButton}
         >
           <Save className="h-4 w-4" />
+          {isDirty && (
+            <span
+              aria-hidden="true"
+              data-testid={selectors.editor.unsavedIndicator}
+              className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-app-warning ring-2 ring-background"
+            />
+          )}
         </button>
       )}
       {canShowDiff && (
@@ -259,8 +268,8 @@ export function EditorActionButtons({
             'h-8 w-8 flex items-center justify-center rounded-md transition-colors',
             canDiscard
               ? variant === 'dark'
-                ? 'text-rose-300 hover:text-white hover:bg-rose-500/20'
-                : 'text-rose-600 hover:text-rose-700 hover:bg-rose-50'
+                ? 'text-app-danger hover:text-white hover:bg-app-danger/20'
+                : 'text-app-danger hover:text-app-danger hover:bg-app-danger'
               : disabledClass
           )}
           title="Discard changes"
@@ -278,7 +287,7 @@ export function EditorActionButtons({
           className={cn(
             'h-8 w-8 flex items-center justify-center rounded-md transition-colors',
             canSaveAll
-              ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+              ? 'bg-app-success hover:bg-app-success text-white'
               : variant === 'dark'
                 ? 'bg-muted/50 text-muted-foreground/50 cursor-not-allowed'
                 : 'bg-muted text-muted-foreground cursor-not-allowed'
@@ -340,7 +349,7 @@ export function SkillContentEditor({
   const searchDecorationsRef = useRef<ReturnType<Parameters<OnMount>[0]['createDecorationsCollection']> | null>(null)
   const [editorReady, setEditorReady] = useState(false)
   const monaco = useMonaco()
-  const isMobile = useIsMobile()
+  const isMobile = useMediaQuery("(max-width: 768px)")
   const resolvedTheme = useResolvedTheme()
   const showCodeLineNumbers = useEditorPreferencesStore((state) => state.showCodeLineNumbers)
   const monacoLineNumbers: 'on' | 'off' = showCodeLineNumbers ? 'on' : 'off'
@@ -450,14 +459,6 @@ export function SkillContentEditor({
   // Apply search match decorations to Monaco editor
   // Also depends on `value` to re-apply after content changes (e.g., switching skills)
   useEffect(() => {
-    console.log('[SearchHighlight] Effect running:', {
-      hasMonaco: !!monaco,
-      hasEditor: !!editorRef.current,
-      editorReady,
-      editorType,
-      matchCount: searchMatches.length,
-    })
-
     if (!monaco || !editorRef.current || !editorReady) return
     // Only apply when in code mode (not wysiwyg)
     if (editorType !== 'code') return
@@ -492,8 +493,6 @@ export function SkillContentEditor({
           })
         }
       }
-
-      console.log('[SearchHighlight] Applying decorations:', decorations.length)
 
       // Apply decorations using createDecorationsCollection
       if (searchDecorationsRef.current) {
@@ -697,7 +696,7 @@ export function SkillContentEditor({
     <div className={cn('flex flex-col', className)}>
       {/* Round-trip warning banner - BLOCKS switching to rich mode when content would be corrupted */}
       {showRoundTripWarning && roundTripResult && !roundTripResult.isStable && (
-        <div className="flex items-center gap-2 bg-red-900/30 border-l-4 border-red-500 px-3 py-2 text-sm text-red-200">
+        <div className="flex items-center gap-2 bg-app-danger/30 border-l-4 border-app-danger px-3 py-2 text-sm text-app-danger">
           <AlertTriangle className="h-4 w-4 flex-shrink-0" />
           <span className="flex-1">
             <strong>Rich mode blocked:</strong> Content would be corrupted during conversion.
@@ -706,14 +705,14 @@ export function SkillContentEditor({
           <button
             type="button"
             onClick={handleForceRichMode}
-            className="px-2 py-0.5 text-xs bg-red-800/50 hover:bg-red-700/50 rounded transition-colors"
+            className="px-2 py-0.5 text-xs bg-app-danger/50 hover:bg-app-danger/50 rounded transition-colors"
           >
             Show anyway
           </button>
           <button
             type="button"
             onClick={() => setShowRoundTripWarning(false)}
-            className="p-0.5 hover:bg-red-800/50 rounded"
+            className="p-0.5 hover:bg-app-danger/50 rounded"
             aria-label="Dismiss warning"
           >
             <X className="h-4 w-4" />
@@ -722,7 +721,7 @@ export function SkillContentEditor({
       )}
       {/* Validation warning banner - shown when switching to rich mode with issues */}
       {showValidationWarning && validationIssues.length > 0 && (
-        <div className="flex items-center gap-2 bg-yellow-900/30 border-l-4 border-yellow-500 px-3 py-2 text-sm text-yellow-200">
+        <div className="flex items-center gap-2 bg-app-warning/30 border-l-4 border-app-warning px-3 py-2 text-sm text-app-warning">
           <AlertTriangle className="h-4 w-4 flex-shrink-0" />
           <span className="flex-1">
             {validationIssues.length} markdown issue
@@ -732,7 +731,7 @@ export function SkillContentEditor({
           <button
             type="button"
             onClick={() => setShowValidationWarning(false)}
-            className="p-0.5 hover:bg-yellow-800/50 rounded"
+            className="p-0.5 hover:bg-app-warning/50 rounded"
             aria-label="Dismiss warning"
           >
             <X className="h-4 w-4" />
@@ -743,7 +742,7 @@ export function SkillContentEditor({
       <div
         className={cn(
           'flex-1 flex flex-col overflow-hidden',
-          error && 'ring-1 ring-red-500'
+          error && 'ring-1 ring-app-danger'
         )}
       >
         {isDiffMode && originalValue !== null && originalValue !== undefined ? (
@@ -799,7 +798,7 @@ export function SkillContentEditor({
             ref={splitContainerRef}
             className={cn('flex h-full', isSplitResizing && 'select-none')}
           >
-            <div className="flex-shrink-0 flex flex-col h-full" style={{ width: splitWidth }}>
+            <div className="w-[var(--editor-split-width)] flex-shrink-0 flex flex-col h-full" style={splitWidthStyle(splitWidth)}>
               {editorType === 'code' ? (
                 <div className="flex flex-col h-full">
                   {renderHeader(headerVariant)}
@@ -811,7 +810,7 @@ export function SkillContentEditor({
                       onChange={handleMonacoChange}
                       onMount={handleEditorMount}
                       theme={resolvedTheme === 'dark' ? 'vs-dark' : 'vs-light'}
-                      loading={<div className="flex-1 flex items-center justify-center h-full bg-card"><div className="w-6 h-6 border-2 border-slate-600 border-t-slate-300 rounded-full animate-spin" /></div>}
+                      loading={<div className="flex-1 flex items-center justify-center h-full bg-card"><div className="w-6 h-6 border-2 border-app-border border-t-slate-300 rounded-full animate-spin" /></div>}
                       options={{
                         minimap: { enabled: false },
                         wordWrap: 'on',
@@ -876,7 +875,7 @@ export function SkillContentEditor({
                 onChange={handleMonacoChange}
                 onMount={handleEditorMount}
                 theme={resolvedTheme === 'dark' ? 'vs-dark' : 'vs-light'}
-                loading={<div className="flex-1 flex items-center justify-center h-full bg-card"><div className="w-6 h-6 border-2 border-slate-600 border-t-slate-300 rounded-full animate-spin" /></div>}
+                loading={<div className="flex-1 flex items-center justify-center h-full bg-card"><div className="w-6 h-6 border-2 border-app-border border-t-slate-300 rounded-full animate-spin" /></div>}
                 options={{
                   minimap: { enabled: false },
                   wordWrap: 'on',
@@ -918,7 +917,7 @@ export function SkillContentEditor({
           />
         )}
       </div>
-      {error && <p className="mt-1 text-xs text-red-400">{error}</p>}
+      {error && <p className="mt-1 text-xs text-app-danger">{error}</p>}
     </div>
   )
 }

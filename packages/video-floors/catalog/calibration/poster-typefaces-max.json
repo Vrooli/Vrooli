@@ -1,0 +1,79 @@
+{
+  "rule": "poster-typefaces-max",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "poster": {
+        "headline_relation": "overprint",
+        "elements": [
+          {
+            "id": "headline",
+            "role": "headline",
+            "text": "Headline",
+            "words": 1,
+            "size_share": 0.12,
+            "typeface": "archivo"
+          },
+          {
+            "id": "endline",
+            "role": "endline",
+            "text": "Endline",
+            "words": 1,
+            "size_share": 0.02,
+            "typeface": "literata"
+          },
+          {
+            "id": "brand",
+            "role": "brand",
+            "text": "Brand",
+            "words": 1,
+            "size_share": 0.02,
+            "typeface": "andika"
+          },
+          {
+            "id": "credit",
+            "role": "credit",
+            "text": "Credit",
+            "words": 1,
+            "size_share": 0.01,
+            "typeface": "mono"
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "poster": {
+        "headline_relation": "overprint",
+        "elements": [
+          {
+            "id": "headline",
+            "role": "headline",
+            "text": "One bold promise",
+            "words": 4,
+            "size_share": 0.12,
+            "typeface": "archivo"
+          },
+          {
+            "id": "endline",
+            "role": "endline",
+            "text": "One supporting fact",
+            "words": 3,
+            "size_share": 0.022,
+            "typeface": "literata"
+          },
+          {
+            "id": "logo",
+            "role": "brand",
+            "text": "BRAND",
+            "words": 1,
+            "size_share": 0.02,
+            "typeface": "archivo"
+          }
+        ]
+      }
+    }
+  }
+}

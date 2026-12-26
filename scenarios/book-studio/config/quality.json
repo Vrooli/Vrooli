@@ -1,0 +1,336 @@
+{
+  "schema_version": 1,
+  "owner": "scenarios/book-studio/config/quality.json",
+  "note": "Data-driven vocabulary and policy for book review, production snapshots, propagation/risk checks, trust states and agent guidance posture. Skills, Python workers, the API and the UI read these definitions instead of duplicating enums or rules.",
+  "default_posture": "adaptive",
+  "facets": [
+    {
+      "id": "cover",
+      "short_label": "Cover",
+      "label": "Cover",
+      "description": "Cover art direction, title/author typography, wrap, thumbnail legibility and series fit."
+    },
+    {
+      "id": "illustration",
+      "short_label": "Illustrations",
+      "label": "Illustrations",
+      "description": "Interior illustration quality, consistency, placement, quiet zones and reproduction."
+    },
+    {
+      "id": "interior",
+      "short_label": "Layout",
+      "label": "Interior layout",
+      "description": "Page system, sequence, spreads, furniture, white space and print geometry."
+    },
+    {
+      "id": "typography",
+      "short_label": "Type",
+      "label": "Typography",
+      "description": "Type hierarchy, measure, leading, line breaks, folios and reading comfort."
+    },
+    {
+      "id": "prose",
+      "short_label": "Prose",
+      "label": "Prose",
+      "description": "Voice, clarity, rhythm, structure, exercise design and editorial quality."
+    },
+    {
+      "id": "content",
+      "short_label": "Content",
+      "label": "Content and accuracy",
+      "description": "Factual support, source honesty, curriculum correctness and completeness."
+    },
+    {
+      "id": "interactive",
+      "short_label": "Interactive",
+      "label": "Interactive edition",
+      "description": "Web-first navigation, exercises, feedback, answer separation and responsive behaviour."
+    },
+    {
+      "id": "print",
+      "short_label": "Print",
+      "label": "Print and export",
+      "description": "PDF/EPUB integrity, bleed, trim, DPI, fonts, preflight and physical proofing."
+    },
+    {
+      "id": "metadata",
+      "short_label": "Metadata",
+      "label": "Metadata and byline",
+      "description": "Title, subtitle, author, imprint, ISBN/barcode, rights and catalog metadata."
+    },
+    {
+      "id": "other",
+      "short_label": "Other",
+      "label": "Other",
+      "description": "Anything that does not fit the named facets yet."
+    }
+  ],
+  "finding_kinds": [
+    {"id": "defect", "label": "Defect"},
+    {"id": "preference", "label": "Preference"},
+    {"id": "decision", "label": "Decision"},
+    {"id": "idea", "label": "Idea"}
+  ],
+  "severities": [
+    {"id": "blocker", "label": "Blocker"},
+    {"id": "high", "label": "High"},
+    {"id": "medium", "label": "Medium"},
+    {"id": "low", "label": "Low"},
+    {"id": "note", "label": "Note"}
+  ],
+  "decisions": [
+    {"id": "keep", "label": "Keep", "description": "Good as it is. Recorded as settled.", "defaults": {"kind": "decision", "severity": "note", "status": "accepted"}},
+    {"id": "revise", "label": "Revise", "description": "Needs changes. Books made the same way are flagged to check.", "defaults": {"kind": "defect", "severity": "medium", "status": "open"}},
+    {"id": "reject", "label": "Reject", "description": "Not this direction. Books made the same way are flagged to check.", "defaults": {"kind": "defect", "severity": "medium", "status": "open"}},
+    {"id": "discuss", "label": "Needs discussion", "description": "Undecided. Stays open until settled.", "defaults": {"kind": "decision", "severity": "medium", "status": "open"}}
+  ],
+  "finding_defaults": {"kind": "defect", "severity": "medium", "status": "open"},
+  "rating_aspects": {
+    "note": "Ratings are integers 0-10 keyed by aspect. The aspects are overall plus every facet id; facets reuse their own labels.",
+    "overall": {"id": "overall", "label": "Overall"},
+    "min": 0,
+    "max": 10
+  },
+  "mark_types": [
+    {"id": "cover", "label": "Cover", "requires": ["cover"]},
+    {"id": "spread", "label": "Spread", "requires": ["spread"]},
+    {"id": "page", "label": "Page", "requires": ["page"]},
+    {"id": "asset", "label": "Image", "requires": ["asset"]}
+  ],
+  "mark_facets": {"cover": "cover"},
+  "feedback": {
+    "note": "Limits for one feedback message (a finding). Attachments are uploaded separately and referenced by id.",
+    "max_statement": 6000,
+    "max_marks": 24,
+    "max_attachments": 12,
+    "max_mark_note": 200,
+    "operator_actors": ["local", "operator", "operator-import"]
+  },
+  "shared_record": {
+    "note": "How a finding is written to the owner .deliverables record that tools/assessment and research climbs read. `decisions` maps a Book Studio verdict to the shared decision; one that approves is recorded only for a message with no marks, and only the operator approves or asks for a revision. `aspects` renames a facet where the shared vocabulary (tools/assessment/aspects.json) uses another id; a facet not listed keeps its own id. `source` is the shared writer's label for a verdict given in a review surface, `critic_source` for an agent's.",
+    "source": "hub",
+    "critic_source": "critic-file",
+    "decisions": {"keep": "approve", "revise": "revise", "reject": "revise", "discuss": "feedback_only"},
+    "aspects": {"typography": "type"}
+  },
+  "attachments": {
+    "note": "Files attached to feedback live under <quality root>/attachments/<id>/. Media types are sniffed from the bytes; only the types below are served inline, everything else is a download. HTML, SVG and other script-capable types are never inline.",
+    "max_bytes": 26214400,
+    "max_name_length": 200,
+    "orphan_retention_days": 7,
+    "inline_media_types": ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "text/plain"],
+    "inline_media_prefixes": ["audio/", "video/"],
+    "text_media_types": ["text/plain", "text/markdown", "text/csv", "application/json"]
+  },
+  "statuses": [
+    {"id": "open", "label": "Open"},
+    {"id": "investigating", "label": "Investigating"},
+    {"id": "fixed", "label": "Fixed"},
+    {"id": "verified", "label": "Verified"},
+    {"id": "accepted", "label": "Accepted"},
+    {"id": "wontfix", "label": "Won't fix"},
+    {"id": "duplicate", "label": "Duplicate"}
+  ],
+  "root_cause_classes": [
+    {"id": "generator", "label": "Generator or template defect", "owner": "book-studio engine/template"},
+    {"id": "style-data", "label": "Style data or default", "owner": "packages/asset-generation · packages/book-interiors"},
+    {"id": "skill-guidance", "label": "Skill or guidance", "owner": "book-studio skills"},
+    {"id": "tool-route", "label": "Tool, model or route", "owner": "image-tools · prose-studio · graphics-studio"},
+    {"id": "checker", "label": "Missing or miscalibrated check", "owner": "book-studio checks · proof_audit"},
+    {"id": "content", "label": "Specific book content", "owner": "book source author"},
+    {"id": "preference", "label": "Operator preference", "owner": "operator"},
+    {"id": "unknown", "label": "Unknown", "owner": "triage"}
+  ],
+  "shared_entity_prefixes": {
+    "cover-style": "cover_styles",
+    "illustration-style": "illustration_styles",
+    "template": "template_id",
+    "book-type": "book_type",
+    "skill": "skills",
+    "route": "routes",
+    "model": "models",
+    "posture": "posture",
+    "font": "fonts"
+  },
+  "propagation": {
+    "min_score": 2.5,
+    "note": "Candidates are derived from shared production-snapshot features and confirmed shared entities. Confirm before regenerating or linking; precision matters more than recall.",
+    "common": [
+      {"feature": "skills", "label": "shared skill guidance", "weight": 2.0},
+      {"feature": "template_id", "label": "same template", "weight": 3.0},
+      {"feature": "book_type", "label": "same book type", "weight": 1.5},
+      {"feature": "engine_package_version", "label": "same engine version", "weight": 1.0},
+      {"feature": "posture", "label": "same guidance posture", "weight": 0.5}
+    ],
+    "groups": [
+      {
+        "id": "cover",
+        "facets": ["cover"],
+        "anchors": ["cover_styles"],
+        "include_common": true,
+        "rules": [
+          {"feature": "cover_styles", "label": "shared cover style", "weight": 4.0},
+          {"feature": "fonts", "label": "shared fonts", "weight": 2.0},
+          {"feature": "routes", "label": "shared art route", "weight": 1.0},
+          {"feature": "models", "label": "shared model", "weight": 1.0}
+        ]
+      },
+      {
+        "id": "illustration",
+        "facets": ["illustration"],
+        "anchors": ["illustration_styles"],
+        "include_common": true,
+        "rules": [
+          {"feature": "illustration_styles", "label": "shared illustration style", "weight": 4.0},
+          {"feature": "models", "label": "shared model", "weight": 2.0},
+          {"feature": "routes", "label": "shared art route", "weight": 2.0},
+          {"feature": "fonts", "label": "shared fonts", "weight": 1.0}
+        ]
+      },
+      {
+        "id": "layout",
+        "facets": ["interior", "typography", "print"],
+        "anchors": ["fonts", "template_id", "forms"],
+        "include_common": true,
+        "rules": [
+          {"feature": "fonts", "label": "shared typography", "weight": 3.0},
+          {"feature": "template_id", "label": "same template", "weight": 3.0},
+          {"feature": "forms", "label": "shared resolved form choices", "weight": 1.0},
+          {"feature": "trim", "label": "same trim", "weight": 1.0}
+        ]
+      },
+      {
+        "id": "editorial",
+        "facets": ["prose", "content", "interactive"],
+        "anchors": ["template_id", "book_type", "skills"],
+        "include_common": false,
+        "rules": [
+          {"feature": "template_id", "label": "same template", "weight": 2.5},
+          {"feature": "book_type", "label": "same book type", "weight": 2.0},
+          {"feature": "skills", "label": "shared skill guidance", "weight": 2.0},
+          {"feature": "engine_package_version", "label": "same engine version", "weight": 1.5}
+        ]
+      },
+      {
+        "id": "metadata",
+        "facets": ["metadata"],
+        "anchors": ["fonts", "template_id"],
+        "include_common": true,
+        "rules": [
+          {"feature": "fonts", "label": "shared typography", "weight": 1.0},
+          {"feature": "template_id", "label": "same template", "weight": 1.0}
+        ]
+      },
+      {
+        "id": "other",
+        "facets": ["other"],
+        "anchors": ["cover_styles", "illustration_styles", "models", "routes", "template_id", "skills"],
+        "include_common": false,
+        "rules": [
+          {"feature": "cover_styles", "label": "shared cover style", "weight": 2.0},
+          {"feature": "illustration_styles", "label": "shared illustration style", "weight": 2.0},
+          {"feature": "models", "label": "shared model", "weight": 1.5},
+          {"feature": "routes", "label": "shared art route", "weight": 1.5},
+          {"feature": "fonts", "label": "shared fonts", "weight": 1.0},
+          {"feature": "template_id", "label": "same template", "weight": 1.5},
+          {"feature": "skills", "label": "shared skill guidance", "weight": 1.5}
+        ]
+      }
+    ]
+  },
+  "facet_inference": [
+    {"facet": "cover", "keywords": ["cover", "title band", "spine", "back cover", "byline"]},
+    {"facet": "illustration", "keywords": ["illustration", "scene", "drawing", "art ", "figure", "image"]},
+    {"facet": "typography", "keywords": ["typography", "font", "leading", "line length", "measure", "text size", "type "]},
+    {"facet": "interior", "keywords": ["interior", "spread", "page", "margin", "layout", "white page", "gutter"]},
+    {"facet": "interactive", "keywords": ["interactive", "web edition", "quiz", "answer key", "lesson", "html"]},
+    {"facet": "prose", "keywords": ["prose", "writing", "wording", "sentence", "tone", "copy", "text"]},
+    {"facet": "content", "keywords": ["fact", "accuracy", "source", "curriculum", "claim", "misinformation"]},
+    {"facet": "print", "keywords": ["print", "pdf", "epub", "bleed", "trim", "dpi", "colour", "color"]}
+  ],
+  "guidance_defaults": {
+    "note": "Default launchpad skills recorded for new builds that do not declare an explicit guidance block. Skills are launchpads; deviations belong in the guidance block.",
+    "skills_by_template": {
+      "default": ["book-studio-book-design", "book-studio-cover-design", "book-studio-illustration-design"],
+      "interactive-lesson": ["book-studio-interactive-design"]
+    }
+  },
+  "trust_policy": {
+    "closed_statuses": ["fixed", "verified", "accepted", "wontfix", "duplicate"],
+    "high_severities": ["blocker", "high"],
+    "calibrated_scales": ["operator-0-10"],
+    "min_verified_editions": 2,
+    "min_verified_ratings": 1,
+    "verified_min_average": 7.0,
+    "require_all_audits_passed": true
+  },
+  "check_policy": {
+    "blocked_severities": ["blocker"],
+    "warn_on_unknowns": true,
+    "warn_on_unrecorded_guidance": true,
+    "warn_on_audit_failure": true
+  },
+  "flag_statuses": [
+    {"id": "open", "label": "Open"},
+    {"id": "acknowledged", "label": "Acknowledged"},
+    {"id": "investigating", "label": "Investigating"},
+    {"id": "resolved", "label": "Resolved", "closed": true},
+    {"id": "dismissed", "label": "Dismissed", "closed": true}
+  ],
+  "auto_flag": {
+    "enabled": true,
+    "min_severities": ["blocker", "high"],
+    "blocking_severities": ["blocker", "high"],
+    "flag_decisions": ["revise", "reject"],
+    "min_score": 2.5,
+    "clear_rating": 7,
+    "note": "Blocker/high findings and revise/reject decisions automatically create investigation flags on related retained editions that share an anchor production feature or confirmed shared entity. Related books are found with the rules of every facet the finding is filed under, except facets the operator rated at or above clear_rating. Flags stay until acknowledged, resolved or dismissed, so repeated feedback is not duplicated across books."
+  },
+  "postures": {
+    "strict": {
+      "label": "Strict recipe",
+      "summary": "Follow the selected skills, styles and tool recipes closely, working around friction without changing the outcome.",
+      "use_when": "Lower-powered agents, reproducibility checks, or a route already proven on this brief.",
+      "directive": "Follow the selected book type, styles, cover/illustration recipes and tool routes closely. Work around operational friction to reach a complete edition; do not substitute the route or drop recorded steps without saying so. Record every unavoidable deviation, and still meet the hard invariants and edition checks.",
+      "prompt_template": "Use the selected book type, styles and skills as the required recipe and execute it closely, working around friction rather than replacing the route. The destination is still an edition that looks professionally made: do not use strict as permission to ship placeholder art, dull layouts or broken typography. Keep every hard invariant and record every unavoidable deviation.",
+      "allow_route_override": false
+    },
+    "adaptive": {
+      "label": "Adaptive",
+      "summary": "Use the skills and defaults as the starting route, then adapt or replace a step when evidence shows something better.",
+      "use_when": "The default for capable agents: keep the shared invariants and checks, but optimize for the actual book.",
+      "directive": "Treat the selected book type, style catalog and skills as a strong starting route, not a ceiling. Measure the result against the reader's job and the best real books in this category. Replace or combine steps when evidence shows something materially better; record each departure from the selected guidance and the stronger alternative you chose. Keep all hard invariants and exact-edition evidence.",
+      "prompt_template": "Start from the selected book type, styles and skill guidance, then act like a working book designer and editor: keep what serves the book, replace what caps it, and record every departure and why. The destination is an edition that beats matched professional peers in this category, with all hard invariants and exact-edition receipts intact.",
+      "allow_route_override": true
+    },
+    "open": {
+      "label": "Open / surpass",
+      "summary": "Treat skills and styles as reference material; compose the best result you can and record every departure and improvement.",
+      "use_when": "Ambitious new directions, exceptional craft goals, or when the standard route is visibly capping quality.",
+      "directive": "Treat the selected skills, book types, style cards and default recipes as reference material and a launchpad, never a ceiling. Aim for an exceptional, memorable edition whose cover, interior, illustrations and prose would hold up next to the best real books in its category. Reinterpret, replace or discard guidance that limits quality while preserving the hard invariants: rights, truth/accuracy, no generated lettering in art, technical/print floors, exact-edition evidence and operator review authority. Write down the stronger alternatives, references and departures you chose so the production snapshot stays honest.",
+      "prompt_template": "Do not let the skill, template or style card cap the work. Use them only as reference and raw material, then design the strongest possible book for this brief and reader. Make deliberate, ambitious choices in concept, structure, art direction, typography, illustration and packaging; reject any default that makes the result look generic or like a template. Keep only the non-negotiable invariants: rights, truth and accuracy, no generated art lettering, print/export floors, exact-edition evidence and operator review authority. Record every departure, reference and craft decision so the exact result is reproducible and reviewable.",
+      "allow_route_override": true
+    },
+    "unrecorded": {
+      "label": "Unrecorded",
+      "summary": "This historical edition was captured before guidance posture was recorded; provenance is partial.",
+      "use_when": "Backfilled historical editions only.",
+      "directive": "This historical edition did not record a guidance posture. Inspect the retained production snapshot, stage/art evidence and review history; do not invent a posture. Rebuild through a fresh edition with an explicit posture when full supply-chain evidence is required.",
+      "prompt_template": "This historical edition has no recorded guidance posture. Treat missing guidance as unknown provenance and rebuild through a fresh edition with an explicit posture when you need a defensible recipe.",
+      "allow_route_override": true
+    }
+  },
+  "invariants": [
+    "Generated art never contains lettering, titles, author names, logos or watermarks; live type is composed separately.",
+    "Every output is an exact immutable edition with hashes, rights and provenance.",
+    "Print/export checks (trim, bleed, DPI, embedded fonts, page integrity) remain hard gates in every posture.",
+    "No unsupported factual claims or fabricated sources; content accuracy checks remain blocking.",
+    "Operator ratings bind to exact editions and outrank agent scores."
+  ],
+  "trust_states": [
+    {"id": "verified", "label": "Verified", "meaning": "Passed current checks on multiple briefs with operator or calibrated critic evidence and no open blocker."},
+    {"id": "audit-passed", "label": "Audit passed", "meaning": "Automated checks pass; no operator or calibrated critic judgement recorded yet."},
+    {"id": "experimental", "label": "Experimental", "meaning": "Used in retained editions, but evidence is thin, uncalibrated or limited to one brief."},
+    {"id": "unrecorded", "label": "Unrecorded", "meaning": "Historical provenance did not capture enough information to judge."}
+  ]
+}

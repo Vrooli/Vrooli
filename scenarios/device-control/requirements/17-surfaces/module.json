@@ -1,0 +1,474 @@
+{
+  "_metadata": {
+    "module": "surfaces",
+    "description": "Acceptance criteria spanning browsers, devices, reusable journeys and independent verification.",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "DVC-P0-019",
+      "title": "Private inventory",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-019",
+      "criticality": "P0",
+      "description": "Only an independent human with the correct scope may start discovery. A readiness check may not start a device scan.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/discovery_test.go::TestPrivateInventoryRequiresAnExplicitAuthorizedScan",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/discovery_test.go::TestPrivateInventoryHeadChecksOnlyAccess",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/operator/operator_test.go::TestOnlyIndependentHumanWithRequiredScope",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-020",
+      "title": "Browser access for ordinary agents",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-020",
+      "criticality": "P0",
+      "description": "Exercise navigation, observation, action, frame permissions and revocation through the installed CLI using an ordinary workspace.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/browser/automation/agentaccess/workspace_integration_test.go::TestWorkspaceAgentUsesOrdinaryBrowserCLI",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/browser/automation/agentaccess/program_runtime_test.go::TestProgramRuntimeManagedDefaultEnforcesTransferAtSession",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-021",
+      "title": "Supervised handoff",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-021",
+      "criticality": "P0",
+      "description": "An expired or superseded turn cannot send another action. Releasing a human turn requires a fresh check of agent rights.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/module_test.go::TestAgentHandoffRequiresCurrentGrantAndFencesOldTurn",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/browser/automation/agentaccess/pane_stream_receipts_test.go::TestHumanPaneExcludesAgentUntilReturnOrExpiry",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-022",
+      "title": "Durable sessions",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-022",
+      "criticality": "P0",
+      "description": "An eight-hour viewer interruption retains the synthetic page and identity while authority is checked again on return.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/acceptance/surface_test.go::TestPageSurvivesViewerSleep",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-023",
+      "title": "Live interaction",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-023",
+      "criticality": "P0",
+      "description": "On a healthy local fixture measure a changed, decoded frame after real input with a slow spectator. Target p95 under 150 ms and first frame under one second. Permit viewless remote control where no video exists.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/acceptance/surface_test.go::TestBrowserStreamLatency",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/browser_integration_test.go::TestStudioAgainstIsolatedDriver",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/remote_test.go::TestRemoteOnlyTVUsesTheObservedActionsAndSameLease",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-024",
+      "title": "Private demonstrations",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-024",
+      "criticality": "P0",
+      "description": "Retain observed actions once, reject sensitive values and stop at expiry even if the viewer stays connected.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/module_test.go::TestNativeViewerControlAndRedactedRecording",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/module_test.go::TestRecordingRejectsSecretsAndIgnoresRetriedReceipts",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/module_test.go::TestRecordingExpiresWithoutClientDisconnect",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-025",
+      "title": "Journey library",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-025",
+      "criticality": "P0",
+      "description": "Keep external references read-only and reject stale edits, unbound environments and cross-owner access.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/workbench_test.go::TestIndexedSourcesAreReadOnlyAndBoundToScan",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/workbench_test.go::TestOwnerIsolationRevisionConflictAndHistory",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/browser_run_test.go::TestBrowserEnvironmentBindsOnlyReviewedRevision",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-026",
+      "title": "Repeatable execution",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-026",
+      "criticality": "P0",
+      "description": "Bind browser and device actions to a shared revision and receipt. A lost response may not duplicate the mutation.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/browser_run_test.go::TestBrowserAndGuestUseExactRevisionAndOneReceipt",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/workbench_test.go::TestConcurrentConfirmationDispatchesOnlyOnce",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/browser_run_test.go::TestBrowserCannotAuthorizePhysicalOrUnreviewedActions",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-027",
+      "title": "Configurable checks",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-027",
+      "criticality": "P0",
+      "description": "Preserve the reviewed version of each check profile, apply findings according to policy and keep unsupported guest evidence explicit.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/checks_test.go::TestBrowserChecksBindApprovalAndProtectGuest",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/checks_test.go::TestBrowserCheckProfilesAreOwnerScopedVersionedAndPortable",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-028",
+      "title": "Bounded schedules",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-028",
+      "criticality": "P0",
+      "description": "Check fresh authority at dispatch, bind suite members to the reviewed versions and require independent evidence of goal completion.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/jobs_test.go::TestScheduledActionRequiresFreshOwnerAndOneClaim",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/job_suite_test.go::TestScheduledSuiteUsesPinnedSelectionAndVerifiedVerdict",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/jobs_test.go::TestScheduledGoalRequiresIndependentObservedOutcome",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/jobs_test.go::TestScheduledFailureExpiryOfflineAndFinalAllowance",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-029",
+      "title": "Pay per verification",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-029",
+      "criticality": "P0",
+      "description": "Isolate buyer and owner workspaces, reject a missing runtime as a service failure and verify an admitted browser job against controlled good and broken pages.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/verification/admission_test.go::TestOwnerSocketAndCommerceAreDifferentWorkspaces",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/verification/admission_test.go::TestMissingBrowserIsNotAWebsiteFailure",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/verification/journey_test.go::TestChromiumVerification",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-030",
+      "title": "Worker isolation and erasure",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-030",
+      "criticality": "P0",
+      "description": "Constrain requests by origin and method, reject invalid leases and erase expired buyer evidence.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/verification/broker_test.go::TestBrokerOnlySendsApprovedAnonymousGET",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/verification/lease_test.go::TestWorkerLeaseBoundaries",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/verification/store_test.go::TestBuyerErasureAndExpiry",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-031",
+      "title": "Portable browser",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-031",
+      "criticality": "P0",
+      "description": "Reject a missing or incomplete runtime. Qualify the installed application separately on each advertised operating system with fresh browser, input and visible launch evidence.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/verification/installed_test.go::TestDesktopVerificationRequiresPackagedRuntime",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-HOSTED",
+      "title": "Hosted providers",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-010",
+      "criticality": "P1",
+      "description": "Check the requested identity, explicit bounds and one-use allocation. Qualify each provider separately before listing it as available.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/browser/automation/browsertargets/providers_test.go::TestHostedAllocationIsExplicitBoundedAndSingleUse",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-ANALYSIS",
+      "title": "Optional analysis",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-011",
+      "criticality": "P1",
+      "description": "A changed report, approval, or excessive quote cannot use the previous reservation.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/browser/handlers/ai/analysis_test.go::TestRunAnalysisReservesOnlyTheApprovedSummary",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-032",
+      "title": "Open by default",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-032",
+      "criticality": "P0",
+      "description": "Opening the interface makes the person the local operator with no sign-in and no terminal launcher. Verified agent and service principals keep their own bounded identity, and a cross-site browser request never receives operator access.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/operator/local_test.go::TestOpenInterfaceNeedsNoSignIn",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/operator/local_test.go::TestOpenInterfaceRefusesOtherWebsites",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/operator/local_test.go::TestOpenInterfaceKeepsVerifiedCallersBounded",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-033",
+      "title": "Saved devices stay connected",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-033",
+      "criticality": "P0",
+      "description": "A presence keeper reconnects retained phones, TVs and Cast devices over their saved routes after a restart or drop, each verified against its stored hardware claim. It never browses for new devices, pairs or sends input, and leaves a device that needs USB authorization alone. Retired observations (misfiled DNS-SD services, wiped emulator installs) stay addressable by ID but leave the device list. DEVICE_CONTROL_KEEP_CONNECTED=false turns the keeper off.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/control/presence_test.go::TestSavedDeviceReturnsAfterRestartWithoutAScan",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/control/presence_test.go::TestPresenceLeavesDevicesThatNeedTheirOwner",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/control/presence_test.go::TestRetiredObservationsLeaveTheDeviceList",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-034",
+      "title": "Wake and unlock from Studio",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-034",
+      "criticality": "P0",
+      "description": "The device frame shows whether the screen is asleep or locked. On a free physical Android device the operator can wake it and use the saved method or try a swipe if none is saved. A human owner can sign in to an eligible linked Mac through Apple Screen Sharing. The viewer keeps the Mac session until a live native frame, cancellation, revocation or expiry. Bridge never stores a Mac password or retries a refused sign-in.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/module_test.go::TestReadyIsOfferedToTheOperatorAndRefusedWhereItCannotApply",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/control/device_target_prepare_test.go::TestDeviceTargetPrepareUsesExistingVerifiedWorkspaceWriterAndSavedProfile",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/live/LockScreen.test.tsx",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-035",
+      "title": "Choose how a device unlocks",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-035",
+      "criticality": "P0",
+      "description": "The workspace operator chooses how each physical Android device unlocks from one list of methods: swipe, PIN, password or pattern. The list is defined once in the API and drives validation, entry on the device and the setup form. The code is written to the credential store and is never returned. A lock that a swipe does not open, or a code the device refused, opens the setup form instead of failing, and a refused code is never entered again.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/control/device_unlock_test.go::TestOwnerSavesChangesAndRemovesHowADeviceUnlocks",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/module_test.go::TestUnlockSetupIsOwnerOnlyAndNamesWhyALockedDeviceStayedLocked",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/auth/methods_test.go::TestUnlockMethodsAcceptOnlyWhatTheirLockScreenTakes",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/strategy/androidadb/unlock_entry_test.go::TestUnlockDrawsASavedPatternThroughTheDotsOnTheDevice",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/strategy/androidadb/unlock_entry_test.go::TestUnlockTypesASavedPasswordOneCharacterAtATime",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/live/LockScreen.test.tsx",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DVC-P0-036",
+      "title": "Lock a device and lock it again on leave",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-036",
+      "criticality": "P0",
+      "description": "The workspace operator can turn the screen of a physical Android device off from Studio, which locks a device that has a lock. A device that was found locked and opened from this workspace is locked again when its page is left, and otherwise once no picture of it is watched and no control turn holds it for the grace period. A device that was found unlocked is never locked by leaving.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/control/device_relock_test.go::TestDeviceFoundLockedIsLockedAgainOnceNobodyUsesIt",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/surfaces/module_test.go::TestLockIsOwnerOnlyAndRefusedWhereItCannotApply",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/pages/DeviceDetailPage.test.tsx",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

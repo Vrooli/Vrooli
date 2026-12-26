@@ -1,3 +1,8 @@
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { AgentInfo, FixPromptPreview, StandardsScanStatus, StandardsViolation } from '@/types/api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
@@ -22,15 +27,15 @@ import {
   Target,
   TestTube,
   X,
-  Wrench,
   XCircle,
   Zap
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiService } from '../services/api'
-import { Badge } from './common/Badge'
-import { Card } from './common/Card'
-import { Dialog } from './common/Dialog'
+import { Badge } from './common/BadgeAdapter'
+import { Card } from "@vrooli/react-component-library/Card/1"
+import { Dialog } from "@vrooli/react-component-library/Dialog/1"
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2"
 import { VirtualizedList } from './common/VirtualizedList'
 
 interface CompletedAgentStatus {
@@ -84,6 +89,7 @@ export default function StandardsCompliance() {
   const [severityFilter, setSeverityFilter] = useState<string | null>(null)
   const [completedAgents, setCompletedAgents] = useState<Map<string, CompletedAgentStatus>>(new Map())
   const [launchingScenario, setLaunchingScenario] = useState<string | null>(null)
+  const [pendingFix, setPendingFix] = useState<{ scenario: string; issueIds: string[] } | null>(null)
   const [bulkFixOpen, setBulkFixOpen] = useState(false)
   const [bulkFixCount, setBulkFixCount] = useState(1)
   const [agentSliderValue, setAgentSliderValue] = useState(1)
@@ -105,8 +111,6 @@ export default function StandardsCompliance() {
     setBulkFixPreviewMeta(null)
     setBulkFixPreviewLoading(false)
   }, [])
-  const [quickFixLoading, setQuickFixLoading] = useState<string | null>(null)
-  const [quickFixMessage, setQuickFixMessage] = useState<{ key: string; type: 'success' | 'error'; text: string } | null>(null)
   const prevAgentsRef = useRef<Map<string, string>>(new Map())
   const queryClient = useQueryClient()
   const { data: activeAgentsData } = useQuery({
@@ -412,41 +416,6 @@ export default function StandardsCompliance() {
     const identifiers = bulkSelection.map((item, index) => item.id || `${item.scenario_name || 'unknown'}:${item.file_path}:${item.line_number}:${index}`)
     return `${identifiers.length}:${identifiers.join('|')}`
   }, [bulkSelection])
-
-  const QUICK_FIXABLE_RULES = useMemo(() => new Set([
-    'MAKEFILE_STRUCTURE',
-    'MAKEFILE_LIFECYCLE',
-    'MAKEFILE_QUALITY',
-  ]), [])
-
-  const isQuickFixable = useCallback((violation: StandardsViolation) => {
-    return violation.source === 'scenario-stack-governor' && QUICK_FIXABLE_RULES.has(violation.type)
-  }, [QUICK_FIXABLE_RULES])
-
-  const handleQuickFix = useCallback(async (violation: StandardsViolation) => {
-    const key = `${violation.scenario_name}:${violation.type}`
-    setQuickFixLoading(key)
-    setQuickFixMessage(null)
-    try {
-      const result = await apiService.triggerDeterministicFix(
-        [violation.scenario_name],
-        [violation.type],
-        false,
-      )
-      const fixedCount = result.results?.filter(r => r.fixed).length ?? 0
-      if (fixedCount > 0) {
-        setQuickFixMessage({ key, type: 'success', text: `Fixed ${fixedCount} issue(s)` })
-        void refetch()
-      } else {
-        const firstError = result.results?.find(r => r.error)?.error
-        setQuickFixMessage({ key, type: 'error', text: firstError || 'No fixes applied' })
-      }
-    } catch (err: any) {
-      setQuickFixMessage({ key, type: 'error', text: err.message || 'Fix request failed' })
-    } finally {
-      setQuickFixLoading(null)
-    }
-  }, [refetch])
 
   const formatSourceLabel = useCallback((source?: string | null) => {
     if (!source || source === 'scenario-auditor') {
@@ -754,40 +723,41 @@ export default function StandardsCompliance() {
       </div>
 
       {/* Check Controls */}
-      <Card>
+      <Card padding="spacious">
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
             <label className="block text-sm font-medium text-dark-700 mb-2">
               Select Scenario
             </label>
-            <select
+            <RclSelect
               value={selectedScenario}
               onChange={(e) => setSelectedScenario(e.target.value)}
-              className="w-full rounded-lg border border-dark-300 bg-white px-4 py-2 text-dark-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-            >
-              <option value="">All Scenarios</option>
-              {scenarios?.map((scenario) => (
-                <option key={scenario.name} value={scenario.name}>
-                  {scenario.name}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "All Scenarios" },
+                ...(scenarios?.map((scenario) => ({
+                  value: scenario.name,
+                  label: scenario.name,
+                })) ?? []),
+              ]}
+              aria-label="Select scenario"
+              className="w-full"
+            />
           </div>
 
           <div>
             <label className="flex items-center gap-2 text-sm font-medium text-dark-700 mb-2">
               Check Type
-              <button
+              <RclButton
                 onClick={() => setShowCheckTypeInfo(true)}
                 className="text-dark-400 hover:text-primary-600 transition-colors"
                 aria-label="Learn about check types"
               >
                 <Info className="h-4 w-4" />
-              </button>
+              </RclButton>
             </label>
             <div className="flex gap-2">
               {(['quick', 'full', 'targeted'] as const).map((type) => (
-                <button
+                <RclButton
                   key={type}
                   onClick={() => setCheckType(type)}
                   className={clsx(
@@ -798,7 +768,7 @@ export default function StandardsCompliance() {
                   )}
                 >
                   {type}
-                </button>
+                </RclButton>
               ))}
             </div>
           </div>
@@ -809,7 +779,7 @@ export default function StandardsCompliance() {
               onMouseEnter={() => setShowDisabledTooltip(true)}
               onMouseLeave={() => setShowDisabledTooltip(false)}
             >
-              <button
+              <RclButton
                 onClick={() => {
                   // For targeted checks, require a specific scenario
                   // For quick/full checks, allow "all scenarios" (empty string)
@@ -837,7 +807,7 @@ export default function StandardsCompliance() {
                     Start Check
                   </>
                 )}
-              </button>
+              </RclButton>
 
               {/* Tooltip for disabled state (only for targeted checks without selection) */}
               {showDisabledTooltip && checkType === 'targeted' && !selectedScenario && !checkMutation.isPending && !activeScan && (
@@ -856,13 +826,13 @@ export default function StandardsCompliance() {
               )}
             </div>
 
-            <button
+            <RclButton
               onClick={() => refetch()}
               className="flex items-center justify-center rounded-lg bg-dark-100 p-2 text-dark-700 hover:bg-dark-200 transition-colors"
               title="Refresh violations"
             >
               <RefreshCw className="h-4 w-4" />
-            </button>
+            </RclButton>
           </div>
         </div>
 
@@ -891,7 +861,7 @@ export default function StandardsCompliance() {
                     {activeScanStatus?.message || 'Analyzing scenarios for standards compliance'}
                   </p>
                 </div>
-                <button
+                <RclButton
                   onClick={() => activeScan && cancelScanMutation.mutate(activeScan.id)}
                   disabled={cancelScanMutation.isPending || activeScanStatus?.status === 'cancelling'}
                   className="flex items-center gap-1 rounded-md border border-primary-300 px-3 py-1 text-xs font-medium text-primary-700 hover:bg-primary-100/70 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -907,7 +877,7 @@ export default function StandardsCompliance() {
                       Cancel Scan
                     </>
                   )}
-                </button>
+                </RclButton>
               </div>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-3 text-sm text-primary-800">
@@ -993,7 +963,7 @@ export default function StandardsCompliance() {
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-5">
-        <button
+        <RclButton
           onClick={() => setSeverityFilter(null)}
           className={clsx(
             "text-center p-4 rounded-lg border-2 transition-all",
@@ -1004,9 +974,9 @@ export default function StandardsCompliance() {
         >
           <p className="text-2xl font-bold text-dark-900">{stats.total}</p>
           <p className="text-sm text-dark-500">Total</p>
-        </button>
+        </RclButton>
 
-        <button
+        <RclButton
           onClick={() => setSeverityFilter(severityFilter === 'critical' ? null : 'critical')}
           className={clsx(
             "text-center p-4 rounded-lg border-2 transition-all",
@@ -1017,9 +987,9 @@ export default function StandardsCompliance() {
         >
           <p className="text-2xl font-bold text-danger-700">{stats.critical}</p>
           <p className="text-sm text-danger-600">Critical</p>
-        </button>
+        </RclButton>
 
-        <button
+        <RclButton
           onClick={() => setSeverityFilter(severityFilter === 'high' ? null : 'high')}
           className={clsx(
             "text-center p-4 rounded-lg border-2 transition-all",
@@ -1030,9 +1000,9 @@ export default function StandardsCompliance() {
         >
           <p className="text-2xl font-bold text-warning-700">{stats.high}</p>
           <p className="text-sm text-warning-600">High</p>
-        </button>
+        </RclButton>
 
-        <button
+        <RclButton
           onClick={() => setSeverityFilter(severityFilter === 'medium' ? null : 'medium')}
           className={clsx(
             "text-center p-4 rounded-lg border-2 transition-all",
@@ -1043,9 +1013,9 @@ export default function StandardsCompliance() {
         >
           <p className="text-2xl font-bold text-yellow-700">{stats.medium}</p>
           <p className="text-sm text-yellow-600">Medium</p>
-        </button>
+        </RclButton>
 
-        <button
+        <RclButton
           onClick={() => setSeverityFilter(severityFilter === 'low' ? null : 'low')}
           className={clsx(
             "text-center p-4 rounded-lg border-2 transition-all",
@@ -1056,17 +1026,17 @@ export default function StandardsCompliance() {
         >
           <p className="text-2xl font-bold text-blue-700">{stats.low}</p>
           <p className="text-sm text-blue-600">Low</p>
-        </button>
+        </RclButton>
       </div>
 
       {/* Violations List */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card padding="spacious" className="lg:col-span-2">
           <div className="mb-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
               <h2 className="text-lg font-semibold text-dark-900">Standards Violations</h2>
               <div className="flex flex-wrap items-center gap-2 justify-end">
-                <button
+                <RclButton
                   onClick={openBulkFixDialog}
                   disabled={filteredViolations.length === 0 || maxBulkSelectable === 0}
                   className="flex items-center gap-1 px-3 py-1 rounded-lg bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-sm"
@@ -1074,15 +1044,15 @@ export default function StandardsCompliance() {
                 >
                   <Bot className="h-4 w-4" />
                   Fix filtered with AI
-                </button>
+                </RclButton>
                 {severityFilter && (
-                  <button
+                  <RclButton
                     onClick={() => setSeverityFilter(null)}
                     className="flex items-center gap-1 px-3 py-1 rounded-full bg-primary-100 text-primary-700 hover:bg-primary-200 transition-colors text-sm"
                   >
                     <span>Filtering: {severityFilter}</span>
                     <X className="h-3 w-3" />
-                  </button>
+                  </RclButton>
                 )}
               </div>
             </div>
@@ -1091,7 +1061,7 @@ export default function StandardsCompliance() {
             {allViolations.length > 0 && (
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-dark-400" />
-                <input
+                <RclInput
                   type="text"
                   placeholder="Search violations by title, type, severity, file path, standard..."
                   value={searchInput}
@@ -1099,7 +1069,7 @@ export default function StandardsCompliance() {
                   className="w-full pl-10 pr-10 py-2 rounded-lg border border-dark-300 bg-white text-dark-900 placeholder-dark-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                 />
                 {searchInput && (
-                  <button
+                  <RclButton
                     onClick={() => {
                       setSearchInput('')
                       setDebouncedSearch('')
@@ -1108,7 +1078,7 @@ export default function StandardsCompliance() {
                     aria-label="Clear search"
                   >
                     <X className="h-4 w-4" />
-                  </button>
+                  </RclButton>
                 )}
               </div>
             )}
@@ -1152,16 +1122,8 @@ export default function StandardsCompliance() {
                           <span className="text-xs text-dark-500">
                             {scenarioViolations.length} violation{scenarioViolations.length !== 1 ? 's' : ''}
                           </span>
-                          <button
-                            onClick={async () => {
-                              if (!confirm(`Start automated fixes for ${scenarioViolations.length} violation${scenarioViolations.length !== 1 ? 's' : ''} in ${scenario}?`)) {
-                                return
-                              }
-                              void triggerStandardsFix(
-                                scenario,
-                                scenarioViolations.map(v => v.id)
-                              )
-                            }}
+                          <RclButton
+                            onClick={() => setPendingFix({ scenario, issueIds: scenarioViolations.map(v => v.id) })}
                             disabled={hasActiveAgent || isLaunching}
                             className="flex items-center gap-1 px-3 py-1 rounded-lg bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-xs font-medium"
                             title="Fix violations with AI agent"
@@ -1182,7 +1144,7 @@ export default function StandardsCompliance() {
                                 Fix with AI
                               </>
                             )}
-                          </button>
+                          </RclButton>
                         </div>
                       </div>
                       {completedAgents.get(scenario) && (
@@ -1206,7 +1168,7 @@ export default function StandardsCompliance() {
                         {scenarioViolations.map((violation, idx) => {
                           const sourceLabel = formatSourceLabel(violation.source)
                           return (
-                            <button
+                            <RclButton
                               key={`${violation.id}-${violation.scenario_name}-${violation.line_number}-${idx}`}
                               onClick={() => {
                                 setSelectedViolation(violation)
@@ -1240,55 +1202,13 @@ export default function StandardsCompliance() {
                                         {sourceLabel && (
                                           <span className="text-xs text-dark-500">via {sourceLabel}</span>
                                         )}
-                                        {isQuickFixable(violation) && (() => {
-                                          const fixKey = `${violation.scenario_name}:${violation.type}`
-                                          const isFixing = quickFixLoading === fixKey
-                                          const msg = quickFixMessage?.key === fixKey ? quickFixMessage : null
-                                          return (
-                                            <span className="inline-flex items-center gap-1">
-                                              <span
-                                                role="button"
-                                                tabIndex={0}
-                                                onClick={(e) => {
-                                                  e.stopPropagation()
-                                                  if (!isFixing) void handleQuickFix(violation)
-                                                }}
-                                                onKeyDown={(e) => {
-                                                  if (e.key === 'Enter' || e.key === ' ') {
-                                                    e.stopPropagation()
-                                                    if (!isFixing) void handleQuickFix(violation)
-                                                  }
-                                                }}
-                                                className={clsx(
-                                                  'inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer',
-                                                  isFixing
-                                                    ? 'bg-dark-100 text-dark-400 cursor-wait'
-                                                    : 'bg-success-50 text-success-700 hover:bg-success-100',
-                                                )}
-                                                title="Apply deterministic fix"
-                                              >
-                                                {isFixing ? (
-                                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                                ) : (
-                                                  <Wrench className="h-3 w-3" />
-                                                )}
-                                                Quick Fix
-                                              </span>
-                                              {msg && (
-                                                <span className={clsx('text-xs', msg.type === 'success' ? 'text-success-600' : 'text-danger-600')}>
-                                                  {msg.text}
-                                                </span>
-                                              )}
-                                            </span>
-                                          )
-                                        })()}
                                       </div>
                                     </div>
                                     <ChevronRight className="h-4 w-4 text-dark-400 flex-shrink-0" />
                                   </div>
                                 </div>
                               </div>
-                            </button>
+                            </RclButton>
                           )
                         })}
                       </div>
@@ -1306,7 +1226,7 @@ export default function StandardsCompliance() {
                   <p className="text-sm text-dark-500 mt-1">
                     Try adjusting your {searchInput ? 'search terms' : 'filters'} or clear them to see all violations
                   </p>
-                  <button
+                  <RclButton
                     onClick={() => {
                       setSearchInput('')
                       setDebouncedSearch('')
@@ -1315,7 +1235,7 @@ export default function StandardsCompliance() {
                     className="mt-3 px-4 py-2 text-sm bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
                   >
                     Clear Filters
-                  </button>
+                  </RclButton>
                 </>
               ) : (
                 <>
@@ -1331,7 +1251,7 @@ export default function StandardsCompliance() {
         </Card>
 
         {/* Violation Details - Hidden on mobile, shown as sidebar on desktop */}
-        <Card className="hidden lg:block">
+        <Card padding="spacious" className="hidden lg:block">
           <h2 className="text-lg font-semibold text-dark-900 mb-4">Violation Details</h2>
 
           {selectedViolation ? (
@@ -1410,7 +1330,8 @@ export default function StandardsCompliance() {
         open={showViolationDialog}
         onClose={() => setShowViolationDialog(false)}
         title="Violation Details"
-        size="lg"
+        closeLabel="Close dialog"
+        panelClassName="!max-w-2xl"
       >
         {selectedViolation && (
           <div className="space-y-4">
@@ -1481,7 +1402,8 @@ export default function StandardsCompliance() {
         open={bulkFixOpen}
         onClose={closeBulkFixDialog}
         title="Fix Filtered Standards Violations"
-        size="xl"
+        closeLabel="Close dialog"
+        panelClassName="!w-full !max-w-4xl"
       >
         <div className="space-y-6">
           <p className="text-sm text-dark-600">
@@ -1496,13 +1418,12 @@ export default function StandardsCompliance() {
                   <span>Select number of violations</span>
                   <span className="text-dark-500">{bulkSelection.length} selected</span>
                 </label>
-                <input
+                <RclSlider
                   id="standards-bulk-count"
-                  type="range"
                   min={1}
                   max={Math.max(1, maxBulkSelectable)}
                   value={Math.min(bulkFixCount, Math.max(1, maxBulkSelectable))}
-                  onChange={(event) => setBulkFixCount(Number(event.target.value))}
+                  onChange={(value) => setBulkFixCount(value)}
                   className="mt-2 w-full"
                   disabled={bulkFixSubmitting || maxBulkSelectable <= 1}
                 />
@@ -1513,13 +1434,12 @@ export default function StandardsCompliance() {
                   <span>Select number of agents</span>
                   <span className="text-dark-500">{effectiveAgentCount} active</span>
                 </label>
-                <input
+                <RclSlider
                   id="standards-agent-count"
-                  type="range"
                   min={1}
                   max={Math.max(1, maxBulkAgents)}
                   value={agentSliderValue}
-                  onChange={(event) => handleAgentSliderChange(Number(event.target.value))}
+                  onChange={handleAgentSliderChange}
                   className="mt-2 w-full"
                   disabled={bulkFixSubmitting || maxBulkAgents <= 1}
                 />
@@ -1532,19 +1452,14 @@ export default function StandardsCompliance() {
                 <label htmlFor="standards-model" className="block text-sm font-medium text-dark-700">
                   AI model
                 </label>
-                <select
+                <RclSelect
                   id="standards-model"
                   value={bulkFixModel}
                   onChange={(event) => setBulkFixModel(event.target.value)}
-                  className="mt-2 w-full rounded-md border border-dark-300 bg-white px-3 py-2 text-sm text-dark-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                  className="mt-2 w-full text-sm"
                   disabled={bulkFixSubmitting}
-                >
-                  {BULK_FIX_MODEL_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  options={BULK_FIX_MODEL_OPTIONS}
+                />
                 <p className="mt-2 text-xs text-dark-500">
                   Determines which OpenRouter model each fix agent will use.
                 </p>
@@ -1554,7 +1469,7 @@ export default function StandardsCompliance() {
                 <label htmlFor="standards-bulk-notes" className="block text-sm font-medium text-dark-700">
                   Additional guidance (optional)
                 </label>
-                <textarea
+                <RclTextarea
                   id="standards-bulk-notes"
                   value={bulkFixNotes}
                   onChange={(event) => setBulkFixNotes(event.target.value)}
@@ -1605,14 +1520,14 @@ export default function StandardsCompliance() {
                       <p className="text-xs text-dark-400">Model: {bulkFixPreviewMeta.model}</p>
                     )}
                   </div>
-                  <button
+                  <RclButton
                     type="button"
                     onClick={() => void handleBulkFixPreview()}
                     className="text-sm font-medium text-primary-600 hover:text-primary-700 disabled:opacity-50"
                     disabled={bulkFixSubmitting || bulkFixPreviewLoading}
                   >
                     {bulkFixPreviewLoading ? 'Generating…' : 'Preview prompt'}
-                  </button>
+                  </RclButton>
                 </div>
                 {bulkFixPreviewError && (
                   <p className="mt-2 text-xs text-danger-600">{bulkFixPreviewError}</p>
@@ -1661,15 +1576,15 @@ export default function StandardsCompliance() {
           )}
 
           <div className="flex justify-end gap-2">
-            <button
+            <RclButton
               type="button"
               onClick={closeBulkFixDialog}
               className="px-4 py-2 text-sm rounded-md border border-dark-200 text-dark-600 hover:bg-dark-100 disabled:opacity-50"
               disabled={bulkFixSubmitting}
             >
               Cancel
-            </button>
-            <button
+            </RclButton>
+            <RclButton
               type="button"
               onClick={() => void handleBulkFixConfirm()}
               className="px-4 py-2 text-sm rounded-md bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-40"
@@ -1686,7 +1601,7 @@ export default function StandardsCompliance() {
                   Start AI Fix
                 </span>
               )}
-            </button>
+            </RclButton>
           </div>
         </div>
 
@@ -1697,7 +1612,8 @@ export default function StandardsCompliance() {
         open={showCheckTypeInfo}
         onClose={() => setShowCheckTypeInfo(false)}
         title="Standards Check Types"
-        size="lg"
+        closeLabel="Close dialog"
+        panelClassName="!max-w-2xl"
       >
         <div className="space-y-6">
           <p className="text-dark-600">
@@ -1800,6 +1716,17 @@ export default function StandardsCompliance() {
           </div>
         </div>
       </Dialog>
+      <AlertDialog
+        open={pendingFix !== null}
+        title="Start automated fixes?"
+        description={pendingFix ? `Start automated fixes for ${pendingFix.issueIds.length} violation${pendingFix.issueIds.length === 1 ? '' : 's'} in ${pendingFix.scenario}?` : ''}
+        confirmLabel="Start fixes"
+        onCancel={() => setPendingFix(null)}
+        onConfirm={async () => {
+          if (pendingFix) await triggerStandardsFix(pendingFix.scenario, pendingFix.issueIds)
+          setPendingFix(null)
+        }}
+      />
     </div>
   )
 }

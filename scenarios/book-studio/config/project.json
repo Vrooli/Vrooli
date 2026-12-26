@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "note": "Project-wide publishing defaults for Book Studio. Book sources and cover specs may override these values when a specific edition genuinely needs a different author or publisher; otherwise every cover, title page, colophon, interactive edition and EPUB uses these defaults.",
+  "author": "Matt Halloran",
+  "publisher": "Matt Halloran",
+  "imprint": "",
+  "language": "en",
+  "copyright_year": 2026,
+  "cover_byline_style": "by"
+}

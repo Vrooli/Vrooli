@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"git-control-tower/internal/dbschema"
 )
 
 // AuditLogger abstracts audit logging operations to enable testing.
@@ -23,7 +25,7 @@ type AuditLogger interface {
 	Log(ctx context.Context, entry AuditEntry) error
 
 	// Query retrieves audit entries matching the request.
-	Query(ctx context.Context, req AuditQueryRequest) (*AuditQueryResponse, error)
+	ListAuditEntries(ctx context.Context, req AuditQueryRequest) (*AuditQueryResponse, error)
 
 	// IsConfigured returns true if audit logging is available.
 	IsConfigured() bool
@@ -31,12 +33,12 @@ type AuditLogger interface {
 
 // SQLiteAuditLogger implements AuditLogger using SQLite.
 type SQLiteAuditLogger struct {
-	db *sql.DB
+	db dbschema.DB
 }
 
 // NewSQLiteAuditLogger creates a new SQLite audit logger.
 // Returns nil if db is nil (graceful degradation).
-func NewSQLiteAuditLogger(db *sql.DB) *SQLiteAuditLogger {
+func NewSQLiteAuditLogger(db dbschema.DB) *SQLiteAuditLogger {
 	if db == nil {
 		return nil
 	}
@@ -176,7 +178,7 @@ func scanAuditEntry(rows *sql.Rows) (AuditEntry, error) {
 	return entry, nil
 }
 
-func (l *SQLiteAuditLogger) Query(ctx context.Context, req AuditQueryRequest) (*AuditQueryResponse, error) {
+func (l *SQLiteAuditLogger) ListAuditEntries(ctx context.Context, req AuditQueryRequest) (*AuditQueryResponse, error) {
 	if !l.IsConfigured() {
 		return &AuditQueryResponse{
 			Entries:   []AuditEntry{},
@@ -240,7 +242,7 @@ func (l *NoOpAuditLogger) Log(_ context.Context, _ AuditEntry) error {
 	return nil
 }
 
-func (l *NoOpAuditLogger) Query(_ context.Context, _ AuditQueryRequest) (*AuditQueryResponse, error) {
+func (l *NoOpAuditLogger) ListAuditEntries(_ context.Context, _ AuditQueryRequest) (*AuditQueryResponse, error) {
 	return &AuditQueryResponse{
 		Entries:   []AuditEntry{},
 		Timestamp: time.Now().UTC(),

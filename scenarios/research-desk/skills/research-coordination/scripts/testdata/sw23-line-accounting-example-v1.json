@@ -1,0 +1,30 @@
+{
+  "schema": "vrooli.sw23.line-accounting/1",
+  "evidence_kind": "synthetic",
+  "evidence_note": "Synthetic contract example only. It demonstrates movement accounting; it is not a measurement of Vrooli changes.",
+  "before_revision": "synthetic-before",
+  "after_revision": "synthetic-after",
+  "boundaries": [
+    {
+      "name": "example-source-boundary",
+      "paths": [
+        {"path": "example/source/old.go", "added": 2, "deleted": 5},
+        {"path": "example/source/retained.go", "added": 1, "deleted": 0}
+      ]
+    },
+    {
+      "name": "example-destination-boundary",
+      "paths": [
+        {"path": "example/destination/new.go", "added": 3, "deleted": 0}
+      ]
+    }
+  ],
+  "moves": [
+    {
+      "from_path": "example/source/old.go",
+      "to_path": "example/destination/new.go",
+      "lines": 4,
+      "evidence": "synthetic-example-only"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { Loader2, CheckCircle2, XCircle, StopCircle, Bot } from "lucide-react";
-import { Card, CardContent } from "../ui/card";
-import { Button } from "../ui/button";
-import { Tooltip } from "../ui/tooltip";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
+import { Button } from "../ui/button-adapter";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import type { Investigation, InvestigationStatus } from "../../types/investigation";
 
 interface InvestigationProgressProps {
@@ -16,15 +16,15 @@ interface InvestigationProgressProps {
 function StatusIcon({ status }: { status: InvestigationStatus }) {
   switch (status) {
     case "completed":
-      return <CheckCircle2 className="h-5 w-5 text-emerald-400" />;
+      return <CheckCircle2 className="h-5 w-5 text-[color:var(--color-success-emerald-400)]" />;
     case "failed":
-      return <XCircle className="h-5 w-5 text-red-400" />;
+      return <XCircle className="h-5 w-5 text-[color:var(--color-danger-red-400)]" />;
     case "cancelled":
-      return <StopCircle className="h-5 w-5 text-slate-400" />;
+      return <StopCircle className="h-5 w-5 text-[color:var(--color-neutral-slate-400)]" />;
     case "running":
     case "pending":
     default:
-      return <Loader2 className="h-5 w-5 text-blue-400 animate-spin" />;
+      return <Loader2 className="h-5 w-5 text-[color:var(--color-primary-blue-400)] animate-spin" />;
   }
 }
 
@@ -87,45 +87,47 @@ export function InvestigationProgress({
 
   // Determine card styling based on status
   const cardClassName = isFailed
-    ? "border-red-500/30 bg-red-500/5"
+    ? "border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/5"
     : isSuccess
-      ? "border-emerald-500/30 bg-emerald-500/5"
-      : "border-blue-500/30 bg-blue-500/5";
+      ? "border-[color:var(--color-success-emerald-500)]/30 bg-[color:var(--color-success-emerald-500)]/5"
+      : "border-[color:var(--color-primary-blue-500)]/30 bg-[color:var(--color-primary-blue-500)]/5";
+  const progressStyle = { width: `${Math.min(displayProgress, 100)}%` };
 
   return (
     <Card className={cardClassName}>
       <CardContent className="py-4">
         <div className="flex items-center gap-3 mb-4">
-          <Bot className={`h-5 w-5 ${isFailed ? "text-red-400" : isSuccess ? "text-emerald-400" : "text-blue-400"}`} />
-          <span className="font-medium text-slate-200">
+          <Bot className={`h-5 w-5 ${isFailed ? "text-[color:var(--color-danger-red-400)]" : isSuccess ? "text-[color:var(--color-success-emerald-400)]" : "text-[color:var(--color-primary-blue-400)]"}`} />
+          <span className="font-medium text-[color:var(--color-neutral-slate-200)]">
             {isFixApplication ? "Fix Application" : "Deployment Investigation"}
           </span>
           {isOutdated && (
-            <Tooltip content="From a previous deployment run, not the current one." side="top">
-              <span className="text-[10px] uppercase tracking-wide text-amber-300 border border-amber-500/40 rounded-full px-2 py-0.5">
+            <Tooltip placement="top">
+              <TooltipTrigger asChild><button type="button" aria-label="Outdated deployment run" className="text-[10px] uppercase tracking-wide text-[color:var(--color-warning-amber-300)] border border-[color:var(--color-warning-amber-500)]/40 rounded-full px-2 py-0.5">
                 Outdated
-              </span>
+              </button></TooltipTrigger>
+              <TooltipContent>From a previous deployment run, not the current one.</TooltipContent>
             </Tooltip>
           )}
-          <span className="text-xs text-slate-500 font-mono ml-auto">
+          <span className="text-xs text-[color:var(--color-neutral-slate-500)] font-mono ml-auto">
             {inv.id.slice(0, 8)}
           </span>
         </div>
 
         {/* Progress bar */}
         <div className="mb-3">
-          <div className="w-full bg-slate-700 rounded-full h-2 overflow-hidden">
+          <div className="w-full bg-[color:var(--color-neutral-slate-700)] rounded-full h-2 overflow-hidden">
             <div
               className={`h-2 rounded-full transition-all duration-500 ease-out ${
                 status === "failed"
-                  ? "bg-gradient-to-r from-red-600 to-red-500"
+                  ? "bg-gradient-to-r from-[color:var(--color-danger-red-600)] to-[color:var(--color-danger-red-500)]"
                   : status === "cancelled"
-                    ? "bg-slate-500"
+                    ? "bg-[color:var(--color-neutral-slate-500)]"
                     : status === "completed"
-                      ? "bg-gradient-to-r from-blue-500 to-emerald-500"
-                      : "bg-gradient-to-r from-blue-500 to-blue-400"
+                      ? "bg-gradient-to-r from-[color:var(--color-primary-blue-500)] to-[color:var(--color-success-emerald-500)]"
+                      : "bg-gradient-to-r from-[color:var(--color-primary-blue-500)] to-[color:var(--color-primary-blue-400)]"
               }`}
-              style={{ width: `${Math.min(displayProgress, 100)}%` }}
+              style={progressStyle}
             />
           </div>
         </div>
@@ -134,23 +136,23 @@ export function InvestigationProgress({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <StatusIcon status={status} />
-            <span className={`text-sm ${isFailed ? "text-red-300" : "text-slate-300"}`}>
+            <span className={`text-sm ${isFailed ? "text-[color:var(--color-danger-red-300)]" : "text-[color:var(--color-neutral-slate-300)]"}`}>
               {statusLabel(status, isFixApplication)}
             </span>
           </div>
-          <span className="text-sm text-slate-400 font-mono">{displayProgress}%</span>
+          <span className="text-sm text-[color:var(--color-neutral-slate-400)] font-mono">{displayProgress}%</span>
         </div>
 
         {/* Error message */}
         {inv.error_message && (
-          <div className="mt-3 text-sm text-red-400 bg-red-500/10 rounded-md p-2 border border-red-500/20">
+          <div className="mt-3 text-sm text-[color:var(--color-danger-red-400)] bg-[color:var(--color-danger-red-500)]/10 rounded-md p-2 border border-[color:var(--color-danger-red-500)]/20">
             {inv.error_message}
           </div>
         )}
 
         {/* No findings message for failed investigations/fixes */}
         {isFailed && !inv.error_message && !inv.findings && (
-          <div className="mt-3 text-sm text-amber-400 bg-amber-500/10 rounded-md p-2 border border-amber-500/20">
+          <div className="mt-3 text-sm text-[color:var(--color-warning-amber-400)] bg-[color:var(--color-warning-amber-500)]/10 rounded-md p-2 border border-[color:var(--color-warning-amber-500)]/20">
             {isFixApplication
               ? "Fix application failed without details. The agent may have encountered an error."
               : "Investigation failed without details. The agent may have encountered an error."}

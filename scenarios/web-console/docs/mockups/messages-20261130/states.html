@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en" data-view="phone" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aquila · Messages · state atlas</title>
+<script>
+  const params = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = params.get("theme") || "dark";
+</script>
+<link rel="stylesheet" href="mockup.css">
+<style>
+  body { overflow: auto; }
+  .board { min-height: 100dvh; padding: 26px 24px 40px; background: var(--bg); }
+  .board-head { max-width: 900px; margin: 0 auto 22px; }
+  .board-head .eyebrow { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+  .board-head h1 { margin: 7px 0 6px; font-size: 24px; line-height: 1.15; letter-spacing: -0.03em; }
+  .board-head p { margin: 0; max-width: 70ch; color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .panels { display: grid; grid-template-columns: repeat(2, 390px); gap: 26px 22px; justify-content: center; align-items: start; }
+  .panel { width: 390px; }
+  .panel-label { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; }
+  .panel-label b { font-size: 12px; color: var(--fg2); font-weight: 680; }
+  .panel-label span { font-size: 11px; color: var(--faint); }
+  .phone-frame.phoneapp {
+    position: relative;
+    width: 390px; height: 844px;
+    border: 1px solid var(--line-strong);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .phone-frame .transcript { padding-bottom: 10px; }
+  .phone-frame .status-strip { min-height: 32px; }
+  .phone-frame .dock-wrap { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+
+  /* Sheets */
+  .overlay { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end; }
+  .scrim { position: absolute; inset: 0; background: color-mix(in srgb, #020617 62%, transparent); backdrop-filter: blur(3px); }
+  .sheet {
+    position: relative;
+    display: flex; flex-direction: column;
+    max-height: 82%;
+    margin: 0 7px 7px;
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--panel) 97%, transparent);
+    box-shadow: 0 -18px 60px rgba(0, 0, 0, 0.42);
+    overflow: hidden;
+  }
+  .sheet-grabber { width: 36px; height: 3px; margin: 7px auto 2px; border-radius: 999px; background: var(--line-strong); }
+  .sheet-head { display: flex; align-items: center; gap: 10px; padding: 9px 14px 8px; }
+  .sheet-head strong { font-size: 13px; font-weight: 680; }
+  .sheet-head .close { margin-inline-start: auto; width: 34px; height: 34px; }
+  .sheet-body { overflow-y: auto; padding: 0 12px 12px; }
+  .sheet-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--faint); font-size: 10.5px; }
+  .sheet-foot .spacer { flex: 1; }
+  .search-sheet .search { height: 40px; margin: 0 12px 10px; }
+  .result { display: flex; gap: 9px; padding: 9px 8px; border-radius: 10px; }
+  .result + .result { border-top: 1px solid var(--line); border-radius: 0; }
+  .result:hover { background: var(--raised); }
+  .result-icon { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--agent-soft); color: var(--agent); border: 1px solid color-mix(in srgb, var(--agent) 24%, var(--line)); }
+  .result-icon.work { background: var(--raised); color: var(--muted); border-color: var(--line); }
+  .result-copy { min-width: 0; flex: 1; }
+  .result-top { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 10px; }
+  .result-top strong { color: var(--fg2); font-size: 11px; font-weight: 640; }
+  .result-top .seq { margin-inline-start: auto; font: 9.5px var(--mono); }
+  .result-text { margin-top: 2px; color: var(--muted); font-size: 11.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .result-text mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--fg); border-radius: 3px; padding: 0 1px; }
+  .section-label { margin: 12px 4px 6px; color: var(--faint); font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    min-height: 30px; padding: 0 10px;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: transparent; color: var(--muted);
+    font-size: 11px; font-weight: 560;
+  }
+  .chip[data-on] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+  .action-row { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 0 9px; border-radius: 9px; color: var(--fg2); font-size: 12.5px; }
+  .action-row + .action-row { border-top: 1px solid var(--line); border-radius: 0; }
+  .action-row:hover { background: var(--raised); }
+  .action-row .icon { color: var(--muted); }
+  .action-row.primary { color: var(--accent); }
+  .action-row.primary .icon { color: var(--accent); }
+  .action-row .kbd { margin-inline-start: auto; font: 9.5px var(--mono); color: var(--faint); }
+  .action-row.danger { color: var(--danger); }
+  .action-row.danger .icon { color: var(--danger); }
+
+  /* Waiting card + selection */
+  #waiting-panel .transcript { min-height: 100%; display: flex; flex-direction: column; }
+  #waiting-panel .waiting-entry { margin-top: auto; }
+  .waiting-card { margin: 0; }
+  .waiting-card .waiting-actions .btn { min-height: 44px; }
+  .selection-bar {
+    position: absolute; z-index: 15; inset-inline: 8px; bottom: max(8px, env(safe-area-inset-bottom));
+    display: flex; align-items: center; gap: 4px;
+    padding: 6px;
+    border: 1px solid var(--line-strong); border-radius: 14px;
+    background: color-mix(in srgb, var(--raised) 96%, transparent);
+    box-shadow: var(--shadow);
+  }
+  .selection-bar .count { padding: 0 7px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .selection-bar .count b { color: var(--fg); }
+  .selection-bar .btn { min-height: 34px; padding: 0 8px; font-size: 10.5px; }
+  .selection-bar .spacer { flex: 1; }
+  .check {
+    width: 20px; height: 20px; flex: none;
+    display: grid; place-items: center;
+    border: 1px solid var(--line-strong); border-radius: 5px;
+    color: transparent; background: var(--bg);
+  }
+  .entry.selected .check { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .entry.selected .body { opacity: 0.82; }
+
+
+  /* Reader and selection */
+  .reader-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); border-top: 1px solid var(--line); }
+  .reader-head { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .reader-head .search { flex: 1; height: 38px; margin: 0; }
+  .reader-head .icon-btn { width: 44px; height: 44px; }
+  .reader-head .icon-btn.small { width: 44px; height: 44px; }
+  .reader-head .search .scope { display: inline; }
+  .reader-body { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
+  .reader-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; color: var(--faint); font-size: 10.5px; }
+  .reader-meta strong { color: var(--fg2); font-size: 11px; }
+  .reader-body h3 { margin: 0 0 8px; font-size: 16px; letter-spacing: -0.02em; }
+  .reader-body p { margin: 0 0 10px; color: var(--fg2); font-size: 13.5px; line-height: 1.6; }
+  .reader-body pre { margin: 10px 0 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: color-mix(in srgb, var(--input) 44%, transparent); color: var(--muted); font: 10.5px/1.55 var(--mono); overflow: auto; white-space: pre-wrap; }
+  .reader-pending { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px dashed var(--line-strong); color: var(--muted); font-size: 10.5px; }
+  .reader-pending .btn { margin-inline-start: auto; min-height: 32px; padding: 0 9px; font-size: 10.5px; }
+  .reader-foot { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-top: 1px solid var(--line); }
+  .reader-foot .btn { flex: 1; min-height: 38px; }
+  .selection-bar-static { margin: 0 10px 8px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 14px; background: color-mix(in srgb, var(--raised) 96%, transparent); box-shadow: var(--shadow); }
+  .selection-top { color: var(--muted); font-size: 10.5px; }
+  .selection-top b { color: var(--fg); }
+  .selection-actions { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+  .selection-actions .btn { min-height: 44px; padding: 0 8px; font-size: 10.5px; }
+  .selection-actions .spacer { flex: 1; }
+  .entry .meta .check { margin-inline-end: 2px; }
+
+  @media (max-width: 860px) {
+    .panels { grid-template-columns: 390px; }
+  }
+</style>
+</head>
+<body>
+<!-- icon sprite -->
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.09A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.16.38.38.72.66 1 .3.28.67.42 1.1.42H21v4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 7.6-8 9-4.6-1.4-8-4.5-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4M16 10v4M10 16v4"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-check-square" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.4 3.6 5.4 3.6 9S14.4 18.6 12 21M12 3c-2.4 2.4-3.6 5.4-3.6 9S9.6 18.6 12 21"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 5l-7 15-2.4-6.6L4 12Z"/></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m20.5 11.5-8.9 8.9a6 6 0 0 1-8.5-8.5l9.6-9.6a4 4 0 0 1 5.7 5.7l-9.6 9.6a2 2 0 0 1-2.8-2.8l8.9-8.9"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11v18H5.5A2.5 2.5 0 0 0 3 23V5.5ZM21 5.5A2.5 2.5 0 0 0 18.5 3H13v18h5.5A2.5 2.5 0 0 1 21 23V5.5Z"/></symbol>
+  <symbol id="i-snippet" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3Z"/><path d="M12 8v6M9 11h6"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><path d="m14 5 7 7-7 7"/><path d="M3 12h18"/></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+  <symbol id="i-rewind" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-file-code" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3Z"/><path d="m10 12-2 2 2 2M14 12l2 2-2 2"/></symbol>
+  <symbol id="i-list-music" viewBox="0 0 24 24"><path d="M4 6h10M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/><path d="M21 16V7l-3 1"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+</svg>
+
+<div class="board">
+  <header class="board-head">
+    <div class="eyebrow">Flight Log · state atlas</div>
+    <h1>Every message state keeps its place and its action.</h1>
+    <p>The default captures show the reading state. These panels show the states that used to compete with it: a blocking prompt, whole-session search, the full action list, the complete filter set, the reader, and selection/export. Search, actions, and filters are sheets on phone, so the transcript never loses its position.</p>
+  </header>
+
+  <div class="panels">
+    <!-- 1. WAITING -->
+    <section class="panel">
+      <p class="panel-label"><b>Waiting for you</b><span>answerable prompt, level 3</span></p>
+      <div class="app phoneapp phone-frame" id="waiting-panel">
+        <header class="topbar">
+          <button class="icon-btn" aria-label="Open sessions"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <div class="topbar-title"><strong>Investigate low GPU usage…</strong><small><span class="live-dot" style="background:var(--warning);box-shadow:0 0 0 3px rgba(251,191,36,.12)"></span>Codex · 5,376 messages</small></div>
+          <button class="icon-btn" aria-label="New session"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button class="icon-btn" aria-label="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
+          <span class="icon-wrap"><button class="icon-btn" aria-label="Approvals, 2 pending"><svg class="icon"><use href="#i-shield"/></svg><span class="badge">2</span></button></span>
+        </header>
+        <div class="toolbar">
+          <label class="search"><svg class="icon icon-sm"><use href="#i-search"/></svg><input value="" placeholder="Search messages" aria-label="Search this session"></label>
+          <button class="icon-btn" aria-label="Filters, 2 active" style="position:relative"><svg class="icon"><use href="#i-sliders"/></svg><span class="badge" style="transform:none;position:absolute;top:4px;right:4px">2</span></button>
+          <button class="icon-btn" aria-label="Switch to terminal"><svg class="icon"><use href="#i-terminal"/></svg></button>
+          <button class="icon-btn" aria-label="More session actions"><svg class="icon"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="transcript-scroll">
+          <div class="transcript">
+            <div class="entry agent">
+              <div class="rail"><span class="node"></span></div>
+              <div class="body">
+                <div class="meta"><span class="agent-mark">CX</span><span class="speaker">Codex</span><span class="inline-time">9:16 AM</span></div>
+                <div class="agent-text"><p>I paused the background benchmark and freed 6.2 GiB. The retest needs permission to stop the resident Ollama process before it can claim 11 GiB.</p></div>
+              </div>
+            </div>
+            <div class="entry work"><div class="rail"><span class="node"></span></div><div class="body"><button class="workline"><svg class="icon chev icon-sm"><use href="#i-chevron-right"/></svg><span class="worked">Worked for 1m 8s</span><span class="sep">·</span><span class="detail">2 tool calls</span></button></div></div>
+            <div class="entry waiting-entry" style="display:block; padding-bottom:0">
+              <div class="waiting-card">
+                <div class="waiting-head"><svg class="icon icon-sm"><use href="#i-alert"/></svg> Codex is asking you something</div>
+                <p>Stop the resident Ollama process (pid 4812) to free 6.2 GiB for the 11 GiB dry run?</p>
+                <div class="waiting-actions">
+                  <button class="btn primary" type="button">Allow once</button>
+                  <button class="btn" type="button">Always allow</button>
+                  <button class="btn ghost" type="button">Deny</button>
+                  <button class="btn ghost" type="button">Open terminal</button>
+                </div>
+                <div class="message-foot" style="margin-top:8px"><span class="hint">Detected 12s ago · screen prompt</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="status-strip"><span class="pulse" style="background:var(--warning);animation:none;box-shadow:0 0 0 3px rgba(251,191,36,.12)"></span><strong style="color:var(--warning)">Waiting for you</strong><span class="sep">·</span><span>12s</span><span class="sep">·</span><span>Codex</span></div>
+        <div class="dock-wrap"><div class="dock"><div class="dock-input"><textarea rows="1" placeholder="Type a command…" aria-label="Command"></textarea><button class="send" aria-label="Send command"><svg class="icon"><use href="#i-send"/></svg></button></div><div class="dock-tools"><button class="icon-btn" aria-label="Attach file"><svg class="icon"><use href="#i-paperclip"/></svg></button><button class="icon-btn" aria-label="Dictate"><svg class="icon"><use href="#i-mic"/></svg></button><button class="icon-btn" aria-label="More composer tools"><svg class="icon"><use href="#i-more"/></svg></button><span class="spacer"></span><button class="icon-btn" aria-label="Expand composer"><svg class="icon"><use href="#i-expand"/></svg></button></div></div></div>
+      </div>
+    </section>
+
+    <!-- 2. SEARCH -->
+    <section class="panel">
+      <p class="panel-label"><b>Search the whole session</b><span>server hits, filters narrow the list</span></p>
+      <div class="app phoneapp phone-frame">
+        <header class="topbar">
+          <button class="icon-btn" aria-label="Open sessions"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <div class="topbar-title"><strong>Investigate low GPU usage…</strong><small><span class="live-dot"></span>Codex · 5,376 messages</small></div>
+          <button class="icon-btn" aria-label="New session"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button class="icon-btn" aria-label="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
+          <span class="icon-wrap"><button class="icon-btn" aria-label="Approvals, 2 pending"><svg class="icon"><use href="#i-shield"/></svg><span class="badge">2</span></button></span>
+        </header>
+        <div class="toolbar">
+          <label class="search"><svg class="icon icon-sm"><use href="#i-search"/></svg><input value="" placeholder="Search messages" aria-label="Search this session"></label>
+          <button class="icon-btn" aria-label="Filters, 2 active" style="position:relative"><svg class="icon"><use href="#i-sliders"/></svg><span class="badge" style="transform:none;position:absolute;top:4px;right:4px">2</span></button>
+          <button class="icon-btn" aria-label="Switch to terminal"><svg class="icon"><use href="#i-terminal"/></svg></button>
+          <button class="icon-btn" aria-label="More session actions"><svg class="icon"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="transcript-scroll"><div class="transcript">
+          <div class="entry agent"><div class="rail"><span class="node"></span></div><div class="body"><div class="meta"><span class="agent-mark">CX</span><span class="speaker">Codex</span><span class="inline-time">9:05 AM</span></div><div class="agent-text"><p>I traced the posts to Wan 2.2 A14B and the Vulkan MiniMax H3 runtime. The broker refused an 11 GiB dry run.</p></div></div></div>
+        </div></div>
+        <div class="status-strip"><span class="pulse"></span><strong>Working</strong><span class="sep">·</span><span>6h 44m</span></div>
+        <div class="dock-wrap"><div class="dock"><div class="dock-input"><textarea rows="1" placeholder="Type a command…" aria-label="Command"></textarea><button class="send" aria-label="Send command"><svg class="icon"><use href="#i-send"/></svg></button></div><div class="dock-tools"><button class="icon-btn" aria-label="Attach file"><svg class="icon"><use href="#i-paperclip"/></svg></button><button class="icon-btn" aria-label="Dictate"><svg class="icon"><use href="#i-mic"/></svg></button><button class="icon-btn" aria-label="More composer tools"><svg class="icon"><use href="#i-more"/></svg></button><span class="spacer"></span><button class="icon-btn" aria-label="Expand composer"><svg class="icon"><use href="#i-expand"/></svg></button></div></div></div>
+
+        <div class="overlay">
+          <div class="scrim"></div>
+          <div class="sheet search-sheet" style="max-height:78%">
+            <div class="sheet-grabber"></div>
+            <div class="sheet-head"><strong>Search</strong><span style="font-size:10.5px;color:var(--faint)">5,376 messages</span><button class="icon-btn close" aria-label="Close search"><svg class="icon"><use href="#i-close"/></svg></button></div>
+            <label class="search" style="margin:0 12px 8px;flex:none"><svg class="icon icon-sm"><use href="#i-search"/></svg><input value="broker" aria-label="Search"><span class="scope">3 results</span></label>
+            <div class="chip-row" style="padding:0 14px 8px"><button class="chip" data-on>Text</button><button class="chip">Regex</button><button class="chip">Fuzzy</button><button class="chip">Aa</button><button class="chip">Whole word</button><button class="chip">Tool calls</button></div>
+            <div class="sheet-body">
+              <div class="result">
+                <span class="result-icon"><svg class="icon icon-sm"><use href="#i-book"/></svg></span>
+                <div class="result-copy"><div class="result-top"><strong>Codex</strong> · Message <span class="seq">#48812</span></div><div class="result-text">On this host, the <mark>broker</mark> also refused an 11 GiB dry run while a resident Ollama process held roughly 6 GiB.</div></div>
+              </div>
+              <div class="result">
+                <span class="result-icon work"><svg class="icon icon-sm"><use href="#i-terminal"/></svg></span>
+                <div class="result-copy"><div class="result-top"><strong>Tool call</strong> · run_command <span class="seq">#48810</span></div><div class="result-text">docker run --rm --gpus all … <mark>broker</mark> exited 11: memory claim denied</div></div>
+              </div>
+              <div class="result">
+                <span class="result-icon"><svg class="icon icon-sm"><use href="#i-book"/></svg></span>
+                <div class="result-copy"><div class="result-top"><strong>Codex</strong> · Message <span class="seq">#48798</span></div><div class="result-text">I’ll check the product page, compare the mobile layout, and keep the <mark>broker</mark> session ready for you to review.</div></div>
+              </div>
+            </div>
+            <div class="sheet-foot"><span>Searching the full conversation</span><span class="spacer"></span><button class="btn ghost" type="button">Load more</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ACTIONS -->
+    <section class="panel">
+      <p class="panel-label"><b>Message actions</b><span>one registry, sheet on touch</span></p>
+      <div class="app phoneapp phone-frame">
+        <header class="topbar">
+          <button class="icon-btn" aria-label="Open sessions"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <div class="topbar-title"><strong>Investigate low GPU usage…</strong><small><span class="live-dot"></span>Codex · 5,376 messages</small></div>
+          <button class="icon-btn" aria-label="New session"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button class="icon-btn" aria-label="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
+          <span class="icon-wrap"><button class="icon-btn" aria-label="Approvals, 2 pending"><svg class="icon"><use href="#i-shield"/></svg><span class="badge">2</span></button></span>
+        </header>
+        <div class="toolbar">
+          <label class="search"><svg class="icon icon-sm"><use href="#i-search"/></svg><input value="" placeholder="Search messages" aria-label="Search this session"></label>
+          <button class="icon-btn" aria-label="Filters, 2 active" style="position:relative"><svg class="icon"><use href="#i-sliders"/></svg><span class="badge" style="transform:none;position:absolute;top:4px;right:4px">2</span></button>
+          <button class="icon-btn" aria-label="Switch to terminal"><svg class="icon"><use href="#i-terminal"/></svg></button>
+          <button class="icon-btn" aria-label="More session actions"><svg class="icon"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="transcript-scroll"><div class="transcript">
+          <div class="entry agent"><div class="rail"><span class="node"></span></div><div class="body"><div class="meta"><span class="agent-mark">CX</span><span class="speaker">Codex</span><span class="inline-time">9:05 AM</span></div><div class="agent-text"><p>I traced the posts to Wan 2.2 A14B and the Vulkan MiniMax H3 runtime. The broker refused an 11 GiB dry run.</p></div></div></div>
+        </div></div>
+        <div class="status-strip"><span class="pulse"></span><strong>Working</strong><span class="sep">·</span><span>6h 44m</span></div>
+        <div class="dock-wrap"><div class="dock"><div class="dock-input"><textarea rows="1" placeholder="Type a command…" aria-label="Command"></textarea><button class="send" aria-label="Send command"><svg class="icon"><use href="#i-send"/></svg></button></div><div class="dock-tools"><button class="icon-btn" aria-label="Attach file"><svg class="icon"><use href="#i-paperclip"/></svg></button><button class="icon-btn" aria-label="Dictate"><svg class="icon"><use href="#i-mic"/></svg></button><button class="icon-btn" aria-label="More composer tools"><svg class="icon"><use href="#i-more"/></svg></button><span class="spacer"></span><button class="icon-btn" aria-label="Expand composer"><svg class="icon"><use href="#i-expand"/></svg></button></div></div></div>
+
+        <div class="overlay">
+          <div class="scrim"></div>
+          <div class="sheet" style="max-height:70%">
+            <div class="sheet-grabber"></div>
+            <div class="sheet-head"><strong>Message actions</strong><span style="font-size:10.5px;color:var(--faint)">Codex · 9:05 AM</span><button class="icon-btn close" aria-label="Close actions"><svg class="icon"><use href="#i-close"/></svg></button></div>
+            <div class="sheet-body">
+              <div class="action-row primary"><svg class="icon"><use href="#i-copy"/></svg>Copy</div>
+              <div class="action-row primary"><svg class="icon"><use href="#i-play"/></svg>Read from here</div>
+              <div class="action-row primary"><svg class="icon"><use href="#i-book"/></svg>Open in reader</div>
+              <div class="section-label">Move</div>
+              <div class="action-row"><svg class="icon"><use href="#i-snippet"/></svg>Save as snippet</div>
+              <div class="action-row"><svg class="icon"><use href="#i-forward"/></svg>Hand off to another session</div>
+              <div class="action-row"><svg class="icon"><use href="#i-arrow-up-right"/></svg>Send to composer</div>
+              <div class="action-row"><svg class="icon"><use href="#i-rewind"/></svg>Rewind to this message</div>
+              <div class="section-label">Display</div>
+              <div class="action-row"><svg class="icon"><use href="#i-file-code"/></svg>View as plain text</div>
+              <div class="action-row"><svg class="icon"><use href="#i-list-music"/></svg>Playback mode</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FILTERS -->
+    <section class="panel">
+      <p class="panel-label"><b>Filters &amp; search scope</b><span>same list, narrower</span></p>
+      <div class="app phoneapp phone-frame">
+        <header class="topbar">
+          <button class="icon-btn" aria-label="Open sessions"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <div class="topbar-title"><strong>Investigate low GPU usage…</strong><small><span class="live-dot"></span>Codex · 5,376 messages</small></div>
+          <button class="icon-btn" aria-label="New session"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button class="icon-btn" aria-label="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
+          <span class="icon-wrap"><button class="icon-btn" aria-label="Approvals, 2 pending"><svg class="icon"><use href="#i-shield"/></svg><span class="badge">2</span></button></span>
+        </header>
+        <div class="toolbar">
+          <label class="search"><svg class="icon icon-sm"><use href="#i-search"/></svg><input value="" placeholder="Search messages" aria-label="Search this session"></label>
+          <button class="icon-btn" aria-label="Filters, 2 active" style="position:relative"><svg class="icon"><use href="#i-sliders"/></svg><span class="badge" style="transform:none;position:absolute;top:4px;right:4px">2</span></button>
+          <button class="icon-btn" aria-label="Switch to terminal"><svg class="icon"><use href="#i-terminal"/></svg></button>
+          <button class="icon-btn" aria-label="More session actions"><svg class="icon"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="transcript-scroll"><div class="transcript">
+          <div class="entry agent"><div class="rail"><span class="node"></span></div><div class="body"><div class="meta"><span class="agent-mark">CX</span><span class="speaker">Codex</span><span class="inline-time">9:05 AM</span></div><div class="agent-text"><p>I traced the posts to Wan 2.2 A14B and the Vulkan MiniMax H3 runtime. The broker refused an 11 GiB dry run.</p></div></div></div>
+        </div></div>
+        <div class="status-strip"><span class="pulse"></span><strong>Working</strong><span class="sep">·</span><span>6h 44m</span></div>
+        <div class="dock-wrap"><div class="dock"><div class="dock-input"><textarea rows="1" placeholder="Type a command…" aria-label="Command"></textarea><button class="send" aria-label="Send command"><svg class="icon"><use href="#i-send"/></svg></button></div><div class="dock-tools"><button class="icon-btn" aria-label="Attach file"><svg class="icon"><use href="#i-paperclip"/></svg></button><button class="icon-btn" aria-label="Dictate"><svg class="icon"><use href="#i-mic"/></svg></button><button class="icon-btn" aria-label="More composer tools"><svg class="icon"><use href="#i-more"/></svg></button><span class="spacer"></span><button class="icon-btn" aria-label="Expand composer"><svg class="icon"><use href="#i-expand"/></svg></button></div></div></div>
+
+        <div class="overlay">
+          <div class="scrim"></div>
+          <div class="sheet" style="max-height:84%">
+            <div class="sheet-grabber"></div>
+            <div class="sheet-head"><strong>Filters</strong><span style="font-size:10.5px;color:var(--accent)">2 active</span><button class="btn ghost" type="button" style="margin-inline-start:auto;min-height:30px;padding:0 6px;font-size:10.5px">Reset all</button><button class="icon-btn close" aria-label="Close filters"><svg class="icon"><use href="#i-close"/></svg></button></div>
+            <div class="sheet-body">
+              <div class="section-label">Search mode</div>
+              <div class="chip-row"><button class="chip" data-on>Text</button><button class="chip">Regex</button><button class="chip">Fuzzy</button><button class="chip">Aa</button><button class="chip" data-on>Whole word</button><button class="chip">Tool calls &amp; context</button></div>
+              <div class="section-label">Sort</div>
+              <div class="chip-row"><button class="chip">Oldest first</button><button class="chip" data-on>Newest first</button></div>
+              <div class="section-label">Show</div>
+              <div class="chip-row"><button class="chip" data-on>All</button><button class="chip">You</button><button class="chip">Agent</button><button class="chip">Codex</button><button class="chip">Claude</button><button class="chip">OpenCode</button></div>
+              <div class="section-label">Status</div>
+              <div class="chip-row"><button class="chip">All</button><button class="chip">Unheard</button><button class="chip">Played</button><button class="chip">Failed</button><button class="chip">Summarized</button></div>
+              <div class="section-label">Content</div>
+              <div class="chip-row"><button class="chip">All</button><button class="chip">Code</button><button class="chip">File reference</button><button class="chip">Long</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. READER -->
+    <section class="panel">
+      <p class="panel-label"><b>Reader</b><span>one reply in full; composer stays</span></p>
+      <div class="app phoneapp phone-frame">
+        <header class="topbar">
+          <button class="icon-btn" aria-label="Open sessions"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <div class="topbar-title"><strong>Investigate low GPU usage…</strong><small><span class="live-dot"></span>Codex · 5,376 messages</small></div>
+          <button class="icon-btn" aria-label="New session"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button class="icon-btn" aria-label="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
+          <span class="icon-wrap"><button class="icon-btn" aria-label="Approvals, 2 pending"><svg class="icon"><use href="#i-shield"/></svg><span class="badge">2</span></button></span>
+        </header>
+        <div class="reader-pane">
+          <header class="reader-head">
+            <button class="icon-btn" aria-label="Back to messages"><svg class="icon"><use href="#i-arrow-left"/></svg></button>
+            <label class="search"><svg class="icon icon-sm"><use href="#i-search"/></svg><input value="broker" aria-label="Find in message"><span class="scope">2 / 5</span></label>
+            <button class="icon-btn small" aria-label="Previous match"><svg class="icon icon-sm"><use href="#i-chevron-up"/></svg></button>
+            <button class="icon-btn small" aria-label="Next match"><svg class="icon icon-sm"><use href="#i-chevron-down"/></svg></button>
+            <button class="icon-btn" aria-label="Copy message"><svg class="icon"><use href="#i-copy"/></svg></button>
+            <button class="icon-btn" aria-label="More actions"><svg class="icon"><use href="#i-more"/></svg></button>
+          </header>
+          <div class="reader-body">
+            <div class="reader-meta"><strong>Codex</strong><span>· 9:05 AM</span><span>· #48812</span><span>· Message</span></div>
+            <h3>The broker and the 11 GiB claim</h3>
+            <p>I traced the posts to <strong>Wan 2.2 A14B</strong> and the <strong>Vulkan MiniMax H3</strong> runtime. Our earlier Wan test used Q4 weights. MiniMax’s community license excludes U.S. use.</p>
+            <p>On this host, the <mark style="background:color-mix(in srgb,var(--accent) 26%,transparent);color:var(--fg);border-radius:3px;padding:0 1px">broker</mark> also refused an 11 GiB dry run while a resident Ollama process held roughly 6 GiB without a matching claim.</p>
+            <pre>docker run --rm --gpus all   -v /mnt/bench:/bench wan22:q4   --dry-run --memory 11Gi
+
+broker: memory claim denied (exit 11)</pre>
+            <p>There’s a second volume with 1.1 TiB free, which gives us room to move benchmark weights off the system disk.</p>
+          </div>
+          <div class="reader-pending"><span>Staged · typed into terminal, not submitted</span><button class="btn" type="button">Press Enter ↵</button></div>
+          <footer class="reader-foot">
+            <button class="icon-btn" aria-label="Previous reply"><svg class="icon"><use href="#i-chevron-right" style="transform:rotate(180deg)"/></svg></button>
+            <button class="btn" type="button">Return to messages</button>
+            <button class="icon-btn" aria-label="Next reply"><svg class="icon"><use href="#i-chevron-right"/></svg></button>
+          </footer>
+        </div>
+        <div class="dock-wrap"><div class="dock"><div class="dock-input"><textarea rows="1" placeholder="Type a command…" aria-label="Command"></textarea><button class="send" aria-label="Send command"><svg class="icon"><use href="#i-send"/></svg></button></div><div class="dock-tools"><button class="icon-btn" aria-label="Attach file"><svg class="icon"><use href="#i-paperclip"/></svg></button><button class="icon-btn" aria-label="Dictate"><svg class="icon"><use href="#i-mic"/></svg></button><button class="icon-btn" aria-label="More composer tools"><svg class="icon"><use href="#i-more"/></svg></button><span class="spacer"></span><button class="icon-btn" aria-label="Expand composer"><svg class="icon"><use href="#i-expand"/></svg></button></div></div></div>
+      </div>
+    </section>
+
+    <!-- 6. SELECTION -->
+    <section class="panel">
+      <p class="panel-label"><b>Select &amp; export</b><span>same range and token estimate</span></p>
+      <div class="app phoneapp phone-frame">
+        <header class="topbar">
+          <button class="icon-btn" aria-label="Open sessions"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <div class="topbar-title"><strong>Investigate low GPU usage…</strong><small><span class="live-dot"></span>Codex · 5,376 messages</small></div>
+          <button class="icon-btn" aria-label="New session"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button class="icon-btn" aria-label="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
+          <span class="icon-wrap"><button class="icon-btn" aria-label="Approvals, 2 pending"><svg class="icon"><use href="#i-shield"/></svg><span class="badge">2</span></button></span>
+        </header>
+        <div class="toolbar">
+          <label class="search"><svg class="icon icon-sm"><use href="#i-search"/></svg><input value="" placeholder="Search messages" aria-label="Search this session"></label>
+          <button class="icon-btn" aria-label="Filters, 2 active" style="position:relative"><svg class="icon"><use href="#i-sliders"/></svg><span class="badge" style="transform:none;position:absolute;top:4px;right:4px">2</span></button>
+          <button class="icon-btn" aria-label="Cancel selection"><svg class="icon"><use href="#i-check-square"/></svg></button>
+          <button class="icon-btn" aria-label="More session actions"><svg class="icon"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="transcript-scroll"><div class="transcript">
+          <div class="entry agent selected"><div class="rail"><span class="node"></span></div><div class="body"><div class="meta"><span class="check"><svg class="icon icon-xs"><use href="#i-check"/></svg></span><span class="agent-mark">CX</span><span class="speaker">Codex</span><span class="inline-time">9:05 AM</span></div><div class="agent-text"><p>I traced the posts to Wan 2.2 A14B and the Vulkan MiniMax H3 runtime. The broker refused an 11 GiB dry run.</p></div></div></div>
+          <div class="entry user selected"><div class="rail"><span class="node"></span></div><div class="body"><div class="meta"><span class="check"><svg class="icon icon-xs"><use href="#i-check"/></svg></span><span class="speaker">You</span><span class="inline-time">9:12 AM</span></div><div class="user-bubble">Pause new background work, then retest the 11 GiB dry run. Don’t move weights yet.</div></div></div>
+          <div class="entry agent selected"><div class="rail"><span class="node"></span></div><div class="body"><div class="meta"><span class="check"><svg class="icon icon-xs"><use href="#i-check"/></svg></span><span class="agent-mark">CX</span><span class="speaker">Codex</span><span class="inline-time">9:14 AM</span></div><div class="agent-text"><p>Retest is running. I will report the broker’s exit code.</p></div></div></div>
+        </div></div>
+        <div class="selection-bar-static">
+          <div class="selection-top"><b>3</b> selected <span style="color:var(--faint)">· ~1,240 tokens</span></div>
+          <div class="selection-actions"><button class="btn ghost" type="button">Select all</button><button class="btn ghost" type="button">Clear</button><span class="spacer"></span><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Export</button></div>
+        </div>
+        <div class="dock-wrap"><div class="dock"><div class="dock-input"><textarea rows="1" placeholder="Type a command…" aria-label="Command"></textarea><button class="send" aria-label="Send command"><svg class="icon"><use href="#i-send"/></svg></button></div><div class="dock-tools"><button class="icon-btn" aria-label="Attach file"><svg class="icon"><use href="#i-paperclip"/></svg></button><button class="icon-btn" aria-label="Dictate"><svg class="icon"><use href="#i-mic"/></svg></button><button class="icon-btn" aria-label="More composer tools"><svg class="icon"><use href="#i-more"/></svg></button><span class="spacer"></span><button class="icon-btn" aria-label="Expand composer"><svg class="icon"><use href="#i-expand"/></svg></button></div></div></div>
+      </div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

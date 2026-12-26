@@ -55,7 +55,7 @@ func (l *FakeAuditLogger) Log(_ context.Context, entry AuditEntry) error {
 	return nil
 }
 
-func (l *FakeAuditLogger) Query(_ context.Context, req AuditQueryRequest) (*AuditQueryResponse, error) {
+func (l *FakeAuditLogger) ListAuditEntries(_ context.Context, req AuditQueryRequest) (*AuditQueryResponse, error) {
 	if l.QueryError != nil {
 		return nil, l.QueryError
 	}

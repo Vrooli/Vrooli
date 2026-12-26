@@ -1,0 +1,367 @@
+[
+  {
+    "id": "WF-387EF036",
+    "family": "test_evidence",
+    "query": "Retrieve validation evidence for one scenario run and save a selected file.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-6AFEF44F",
+    "family": "test_evidence",
+    "query": "Run the relevant scenario checks and wait for their final result.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.iterate"
+    ],
+    "coverage": "partial",
+    "gap": "The program submits a validation intent and returns one durable wait command; the observed direct suite-test plus owner wait sequence is not one exact contract."
+  },
+  {
+    "id": "WF-27B5AE03",
+    "family": "scenario_operations",
+    "query": "Restart one service and then confirm its current health.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.supervision-sweep"
+    ],
+    "coverage": "partial",
+    "gap": "The status read is covered; restart remains the owner lifecycle route."
+  },
+  {
+    "id": "WF-2212C672",
+    "family": "scenario_operations",
+    "query": "Restore a service and verify its status afterward.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.supervision-sweep"
+    ],
+    "coverage": "partial",
+    "gap": "The status read is covered; restart remains the owner lifecycle route."
+  },
+  {
+    "id": "WF-5836EBB2",
+    "family": "test_evidence",
+    "query": "Wait for one validation run to finish and inspect its findings.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "partial",
+    "gap": "Findings are covered; the wait step has no exact program route and remains an owner CLI operation."
+  },
+  {
+    "id": "WF-6ABC9F1D",
+    "family": "test_evidence",
+    "query": "Review a validation run's findings and evidence catalog.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-AA32EEDA",
+    "family": "test_evidence",
+    "query": "Review a run's artifact catalog and save two selected files.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-EE2D18A9",
+    "family": "cross_owner",
+    "query": "Find the planning owner procedure, then list current plans.",
+    "task_skill": "plan-manager",
+    "task_skill_path": "scenarios/plan-manager/skills/plan-manager/SKILL.md",
+    "programs": [
+      "program-runtime.prepare-operation",
+      "plan-manager.plan-inventory"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-F6EDD6D6",
+    "family": "test_evidence",
+    "query": "Run scenario checks, wait for completion, and review the result findings.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.iterate",
+      "test-genie.run-evidence"
+    ],
+    "coverage": "partial",
+    "gap": "Validation intent and findings have routes; the observed suite execution and wait sequence is not one exact contract."
+  },
+  {
+    "id": "WF-43C7B2A7",
+    "family": "scenario_operations",
+    "query": "Restart a service and wait until its lifecycle settles.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.scenario-wait"
+    ],
+    "coverage": "partial",
+    "gap": "Bounded wait is covered; restart remains the owner lifecycle route."
+  },
+  {
+    "id": "WF-3D625466",
+    "family": "test_evidence",
+    "query": "Review a run's evidence and its execution logs.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "partial",
+    "gap": "Evidence is covered; raw run logs have no exact Program Runtime route."
+  },
+  {
+    "id": "WF-F72EC593",
+    "family": "scenario_operations",
+    "query": "Check a service's health and inspect its recent log output.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.scenario-triage"
+    ],
+    "coverage": "partial",
+    "gap": "Triage reads bounded logs but returns only category hypotheses, not log text; raw log inspection stays on the owner CLI."
+  },
+  {
+    "id": "WF-7F86ACD4",
+    "family": "scenario_operations",
+    "query": "Wait for a service operation and then confirm its resulting health.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.scenario-wait",
+      "program-runtime.supervision-sweep"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-15D788FC",
+    "family": "test_evidence",
+    "query": "Save a selected artifact from a run and review its evidence catalog.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-79F06924",
+    "family": "test_evidence",
+    "query": "Wait for validation, then inspect findings and the evidence list.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "partial",
+    "gap": "Findings and artifact catalog are covered; the wait step has no exact program route."
+  },
+  {
+    "id": "WF-5C14740F",
+    "family": "scenario_operations",
+    "query": "Check service health twice and then restart the service.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.supervision-sweep"
+    ],
+    "coverage": "partial",
+    "gap": "Status reads are covered; restart remains the owner lifecycle route."
+  },
+  {
+    "id": "WF-471111AA",
+    "family": "scenario_operations",
+    "query": "Restart a service and review its recent logs.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.scenario-triage"
+    ],
+    "coverage": "partial",
+    "gap": "Triage returns category hypotheses rather than log text, and restart remains the owner lifecycle route."
+  },
+  {
+    "id": "WF-032F74DC",
+    "family": "scenario_operations",
+    "query": "Check service health, restart it if needed, and wait for readiness.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.supervision-sweep",
+      "program-runtime.scenario-wait"
+    ],
+    "coverage": "partial",
+    "gap": "Status and wait are covered; restart remains the owner lifecycle route."
+  },
+  {
+    "id": "WF-92455EF5",
+    "family": "test_evidence",
+    "query": "Review a run's logs and save one selected evidence file.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "partial",
+    "gap": "Artifact download is covered; raw run logs have no exact Program Runtime route."
+  },
+  {
+    "id": "WF-3CB8F113",
+    "family": "scenario_operations",
+    "query": "Review recent service logs and restart the service if required.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.scenario-triage"
+    ],
+    "coverage": "partial",
+    "gap": "Triage returns category hypotheses rather than log text, and restart remains the owner lifecycle route."
+  },
+  {
+    "id": "WF-BDA2CC57",
+    "family": "cross_owner",
+    "query": "Check a service's health, then find the skill that owns its workflow.",
+    "task_skill": "program-discovery",
+    "task_skill_path": "scenarios/prompt-manager/store/skills/packs/core/program-discovery/SKILL.md",
+    "programs": [
+      "program-runtime.supervision-sweep",
+      "program-runtime.prepare-operation"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-C538CE6C",
+    "family": "research_media",
+    "query": "View an active terminal and summarize current research topics.",
+    "task_skill": "research-desk",
+    "task_skill_path": "scenarios/research-desk/skills/research-desk/SKILL.md",
+    "programs": [
+      "research-desk.operator-overview"
+    ],
+    "coverage": "partial",
+    "gap": "The bounded research summary is covered; active terminal display has no exact Program Runtime route."
+  },
+  {
+    "id": "WF-784C4BB5",
+    "family": "test_evidence",
+    "query": "Save one evidence file, review the catalog, then save another file.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-5865B040",
+    "family": "scenario_operations",
+    "query": "Check service health, restart the service, and check its health again.",
+    "task_skill": "program-runtime",
+    "task_skill_path": "scenarios/program-runtime/skills/program-runtime/SKILL.md",
+    "programs": [
+      "program-runtime.supervision-sweep"
+    ],
+    "coverage": "partial",
+    "gap": "Status reads are covered; restart remains the owner lifecycle route."
+  },
+  {
+    "id": "WF-AE8EA03F",
+    "family": "test_evidence",
+    "query": "Check a test run's current state and review its logs.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [],
+    "coverage": "partial",
+    "gap": "Neither the run-state nor raw-log step has an exact Program Runtime route; keep the documented owner CLI path."
+  },
+  {
+    "id": "WF-9F5E70B5",
+    "family": "test_evidence",
+    "query": "Review test findings, list available artifacts, and save a selected file.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-52D59525",
+    "family": "test_evidence",
+    "query": "Review the evidence catalog twice and download one selected artifact.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-F738A086",
+    "family": "cross_owner",
+    "query": "Find the service owner procedure, then check current service health.",
+    "task_skill": "program-discovery",
+    "task_skill_path": "scenarios/prompt-manager/store/skills/packs/core/program-discovery/SKILL.md",
+    "programs": [
+      "program-runtime.prepare-operation",
+      "program-runtime.supervision-sweep"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  },
+  {
+    "id": "WF-9CDC06E7",
+    "family": "plans",
+    "query": "List active plans and read one plan's status and phase headings.",
+    "task_skill": "plan-manager",
+    "task_skill_path": "scenarios/plan-manager/skills/plan-manager/SKILL.md",
+    "programs": [
+      "plan-manager.plan-inventory",
+      "plan-manager.plan-read"
+    ],
+    "coverage": "partial",
+    "gap": "Bounded metadata and phase headings are covered; authored purpose, approach, and validation bodies still require the owner CLI."
+  },
+  {
+    "id": "WF-16F07A50",
+    "family": "test_evidence",
+    "query": "Review a test run summary and then inspect its findings.",
+    "task_skill": "test-genie",
+    "task_skill_path": "scenarios/test-genie/skills/test-genie/SKILL.md",
+    "programs": [
+      "test-genie.run-evidence"
+    ],
+    "coverage": "exact",
+    "gap": ""
+  }
+]

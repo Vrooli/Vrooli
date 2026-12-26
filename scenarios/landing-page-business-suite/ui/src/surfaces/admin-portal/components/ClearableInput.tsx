@@ -73,7 +73,7 @@ export function ClearableInput({
         <button
           type="button"
           onClick={onClear}
-          className="mt-1 p-2 text-slate-400 hover:text-rose-400"
+          className="mt-1 p-2 text-app-muted-foreground hover:text-app-danger"
           title={clearTitle}
           disabled={disabled}
         >

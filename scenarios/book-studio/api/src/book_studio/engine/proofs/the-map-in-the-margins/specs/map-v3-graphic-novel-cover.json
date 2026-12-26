@@ -1,0 +1,25 @@
+{
+  "style_id": "graphic-novel-cover",
+  "title": "The Map in the Margins",
+  "subtitle": "A short mystery in two chapters",
+  "kicker": "A short illustrated mystery",
+  "promise": "A rain-slicked square, a stopped clock and a name written faintly in the margin of an old map.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/graphic-novel-cover.png",
+  "art_sha256": "cb85ac602cb922bb8cb41de6c2a4dc9dad36d093997501595b6cab22f8bbc40a",
+  "reading_level": "chapter-book",
+  "trim_width_in": 5.5,
+  "trim_height_in": 8.5,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A quiet illustrated mystery about maps, memory and the streets that survive in their margins.",
+    "bullets": [
+      "Two short chapters with chapter-opening illustrations",
+      "A double-spread centre image and tinted reading spreads",
+      "Original watercolor-and-ink interior art"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style graphic-novel-cover; upscaled 4x with Real-ESRGAN and print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

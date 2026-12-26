@@ -1,5 +1,6 @@
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child';
 import { bootstrap } from './bootstrap';
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 import './styles.css';
 
 declare global {
@@ -23,6 +24,9 @@ if (typeof window !== 'undefined' && window.parent !== window && !window.__vrool
 }
 
 const rootElement = document.getElementById('root');
+// Enable the shared D-pad/gamepad focus path before UI mount.
+initSpatialNav();
+
 if (rootElement) {
   bootstrap(rootElement);
 } else {

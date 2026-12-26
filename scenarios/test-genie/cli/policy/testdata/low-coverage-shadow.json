@@ -1,0 +1,12 @@
+{
+  "revision": "web-console-low-coverage-shadow-20261209",
+  "ruleGroups": [
+    {
+      "name": "unit-low-coverage-warning",
+      "ruleIds": ["LOW_COVERAGE"],
+      "reason": "Measure the exact warning group's effect while retaining the failing unit run and all blocking findings",
+      "owner": "test-genie-ux-fleet",
+      "expiresAt": "2026-12-16T00:00:00Z"
+    }
+  ]
+}

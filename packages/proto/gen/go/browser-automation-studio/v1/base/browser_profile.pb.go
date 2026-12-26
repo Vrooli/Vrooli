@@ -21,22 +21,93 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// BrowserProfile contains anti-detection and human-like behavior settings.
+type BrowserNetworkMode int32
+
+const (
+	BrowserNetworkMode_BROWSER_NETWORK_MODE_UNSPECIFIED BrowserNetworkMode = 0
+	BrowserNetworkMode_BROWSER_NETWORK_MODE_ONLINE      BrowserNetworkMode = 1
+	// 400 ms latency, 400 kbit/s download and upload.
+	BrowserNetworkMode_BROWSER_NETWORK_MODE_SLOW_3G BrowserNetworkMode = 2
+	// 800 ms latency, unthrottled bandwidth.
+	BrowserNetworkMode_BROWSER_NETWORK_MODE_HIGH_LATENCY BrowserNetworkMode = 3
+	BrowserNetworkMode_BROWSER_NETWORK_MODE_OFFLINE      BrowserNetworkMode = 4
+	BrowserNetworkMode_BROWSER_NETWORK_MODE_INTERRUPT    BrowserNetworkMode = 5
+)
+
+// Enum value maps for BrowserNetworkMode.
+var (
+	BrowserNetworkMode_name = map[int32]string{
+		0: "BROWSER_NETWORK_MODE_UNSPECIFIED",
+		1: "BROWSER_NETWORK_MODE_ONLINE",
+		2: "BROWSER_NETWORK_MODE_SLOW_3G",
+		3: "BROWSER_NETWORK_MODE_HIGH_LATENCY",
+		4: "BROWSER_NETWORK_MODE_OFFLINE",
+		5: "BROWSER_NETWORK_MODE_INTERRUPT",
+	}
+	BrowserNetworkMode_value = map[string]int32{
+		"BROWSER_NETWORK_MODE_UNSPECIFIED":  0,
+		"BROWSER_NETWORK_MODE_ONLINE":       1,
+		"BROWSER_NETWORK_MODE_SLOW_3G":      2,
+		"BROWSER_NETWORK_MODE_HIGH_LATENCY": 3,
+		"BROWSER_NETWORK_MODE_OFFLINE":      4,
+		"BROWSER_NETWORK_MODE_INTERRUPT":    5,
+	}
+)
+
+func (x BrowserNetworkMode) Enum() *BrowserNetworkMode {
+	p := new(BrowserNetworkMode)
+	*p = x
+	return p
+}
+
+func (x BrowserNetworkMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BrowserNetworkMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_browser_automation_studio_v1_base_browser_profile_proto_enumTypes[0].Descriptor()
+}
+
+func (BrowserNetworkMode) Type() protoreflect.EnumType {
+	return &file_browser_automation_studio_v1_base_browser_profile_proto_enumTypes[0]
+}
+
+func (x BrowserNetworkMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BrowserNetworkMode.Descriptor instead.
+func (BrowserNetworkMode) EnumDescriptor() ([]byte, []int) {
+	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{0}
+}
+
+// BrowserProfile contains rendering, interaction and connection preferences.
 type BrowserProfile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Preset name: "stealth", "balanced", "fast", "none", or empty for custom.
+	// Optional input behavior preset.
 	Preset *string `protobuf:"bytes,1,opt,name=preset,proto3,oneof" json:"preset,omitempty"`
 	// Browser identity and device characteristic settings.
 	Fingerprint *FingerprintSettings `protobuf:"bytes,2,opt,name=fingerprint,proto3,oneof" json:"fingerprint,omitempty"`
 	// Human-like interaction pattern settings.
 	Behavior *BehaviorSettings `protobuf:"bytes,3,opt,name=behavior,proto3,oneof" json:"behavior,omitempty"`
-	// Bot detection bypass settings.
+	// Content filtering settings. Deprecated patches are inert.
 	AntiDetection *AntiDetectionSettings `protobuf:"bytes,4,opt,name=anti_detection,json=antiDetection,proto3,oneof" json:"anti_detection,omitempty"`
 	// Proxy configuration.
 	Proxy *ProxySettings `protobuf:"bytes,5,opt,name=proxy,proto3,oneof" json:"proxy,omitempty"`
-	// Custom HTTP headers sent with every request.
+	// Custom HTTP headers restricted to header_origins.
 	// Keys like "Host", "Content-Length", and "Cookie" are blocked.
-	ExtraHeaders  map[string]string `protobuf:"bytes,6,rep,name=extra_headers,json=extraHeaders,proto3" json:"extra_headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	ExtraHeaders map[string]string `protobuf:"bytes,6,rep,name=extra_headers,json=extraHeaders,proto3" json:"extra_headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Requested prefers-reduced-motion value for captures and isolated tests.
+	MotionPreference *string `protobuf:"bytes,7,opt,name=motion_preference,json=motionPreference,proto3,oneof" json:"motion_preference,omitempty"` // no-preference, reduce
+	// Capture-only interaction state label. The capture orchestrator may pair
+	// this with an interaction flow before the final snapshot.
+	InteractionState *string `protobuf:"bytes,8,opt,name=interaction_state,json=interactionState,proto3,oneof" json:"interaction_state,omitempty"` // rest, hover, focus-visible, pressed, disabled
+	// A fresh execution's test conditions. Never applies to personal sessions.
+	Simulation *BrowserSimulation `protobuf:"bytes,9,opt,name=simulation,proto3,oneof" json:"simulation,omitempty"`
+	// Exact HTTP(S) origins authorized to receive extra_headers. Origins must
+	// have no userinfo, path, query, fragment or wildcard. Required whenever
+	// extra_headers is set. A redirect never extends this authority.
+	HeaderOrigins []string `protobuf:"bytes,10,rep,name=header_origins,json=headerOrigins,proto3" json:"header_origins,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -113,6 +184,108 @@ func (x *BrowserProfile) GetExtraHeaders() map[string]string {
 	return nil
 }
 
+func (x *BrowserProfile) GetMotionPreference() string {
+	if x != nil && x.MotionPreference != nil {
+		return *x.MotionPreference
+	}
+	return ""
+}
+
+func (x *BrowserProfile) GetInteractionState() string {
+	if x != nil && x.InteractionState != nil {
+		return *x.InteractionState
+	}
+	return ""
+}
+
+func (x *BrowserProfile) GetSimulation() *BrowserSimulation {
+	if x != nil {
+		return x.Simulation
+	}
+	return nil
+}
+
+func (x *BrowserProfile) GetHeaderOrigins() []string {
+	if x != nil {
+		return x.HeaderOrigins
+	}
+	return nil
+}
+
+// BrowserSimulation affects only the isolated context under test. Requested
+// conditions are retained alongside the execution. A driver without support
+// must reject the request before running instructions.
+type BrowserSimulation struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Network BrowserNetworkMode     `protobuf:"varint,1,opt,name=network,proto3,enum=browser_automation_studio.v1.BrowserNetworkMode" json:"network,omitempty"`
+	// For INTERRUPT only. Apply offline before the first named instruction and
+	// restore online before the second. Both nodes must run in order.
+	OfflineNodeId string `protobuf:"bytes,2,opt,name=offline_node_id,json=offlineNodeId,proto3" json:"offline_node_id,omitempty"`
+	OnlineNodeId  string `protobuf:"bytes,3,opt,name=online_node_id,json=onlineNodeId,proto3" json:"online_node_id,omitempty"`
+	// 0 or 1 for native speed, 4 or 6 for Chromium renderer CPU throttling.
+	CpuSlowdown   uint32 `protobuf:"varint,4,opt,name=cpu_slowdown,json=cpuSlowdown,proto3" json:"cpu_slowdown,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BrowserSimulation) Reset() {
+	*x = BrowserSimulation{}
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BrowserSimulation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BrowserSimulation) ProtoMessage() {}
+
+func (x *BrowserSimulation) ProtoReflect() protoreflect.Message {
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BrowserSimulation.ProtoReflect.Descriptor instead.
+func (*BrowserSimulation) Descriptor() ([]byte, []int) {
+	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *BrowserSimulation) GetNetwork() BrowserNetworkMode {
+	if x != nil {
+		return x.Network
+	}
+	return BrowserNetworkMode_BROWSER_NETWORK_MODE_UNSPECIFIED
+}
+
+func (x *BrowserSimulation) GetOfflineNodeId() string {
+	if x != nil {
+		return x.OfflineNodeId
+	}
+	return ""
+}
+
+func (x *BrowserSimulation) GetOnlineNodeId() string {
+	if x != nil {
+		return x.OnlineNodeId
+	}
+	return ""
+}
+
+func (x *BrowserSimulation) GetCpuSlowdown() uint32 {
+	if x != nil {
+		return x.CpuSlowdown
+	}
+	return 0
+}
+
 // FingerprintSettings controls browser identity and device characteristics.
 type FingerprintSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -120,12 +293,15 @@ type FingerprintSettings struct {
 	ViewportWidth  *int32 `protobuf:"varint,1,opt,name=viewport_width,json=viewportWidth,proto3,oneof" json:"viewport_width,omitempty"`
 	ViewportHeight *int32 `protobuf:"varint,2,opt,name=viewport_height,json=viewportHeight,proto3,oneof" json:"viewport_height,omitempty"`
 	// Device characteristics
-	DeviceScaleFactor   *float64 `protobuf:"fixed64,3,opt,name=device_scale_factor,json=deviceScaleFactor,proto3,oneof" json:"device_scale_factor,omitempty"`    // Display scaling (1.0 = 100%)
-	HardwareConcurrency *int32   `protobuf:"varint,4,opt,name=hardware_concurrency,json=hardwareConcurrency,proto3,oneof" json:"hardware_concurrency,omitempty"` // CPU cores to report
-	DeviceMemory        *int32   `protobuf:"varint,5,opt,name=device_memory,json=deviceMemory,proto3,oneof" json:"device_memory,omitempty"`                      // GB of RAM to report
+	DeviceScaleFactor *float64 `protobuf:"fixed64,3,opt,name=device_scale_factor,json=deviceScaleFactor,proto3,oneof" json:"device_scale_factor,omitempty"` // Display scaling (1.0 = 100%)
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	HardwareConcurrency *int32 `protobuf:"varint,4,opt,name=hardware_concurrency,json=hardwareConcurrency,proto3,oneof" json:"hardware_concurrency,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	DeviceMemory *int32 `protobuf:"varint,5,opt,name=device_memory,json=deviceMemory,proto3,oneof" json:"device_memory,omitempty"`
 	// Browser identity
-	UserAgent       *string `protobuf:"bytes,6,opt,name=user_agent,json=userAgent,proto3,oneof" json:"user_agent,omitempty"`                     // Custom user agent string
-	UserAgentPreset *string `protobuf:"bytes,7,opt,name=user_agent_preset,json=userAgentPreset,proto3,oneof" json:"user_agent_preset,omitempty"` // chrome-win, chrome-mac, firefox-linux, etc.
+	UserAgent *string `protobuf:"bytes,6,opt,name=user_agent,json=userAgent,proto3,oneof" json:"user_agent,omitempty"` // Custom user agent string
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	UserAgentPreset *string `protobuf:"bytes,7,opt,name=user_agent_preset,json=userAgentPreset,proto3,oneof" json:"user_agent_preset,omitempty"`
 	// Locale and timezone
 	Locale     *string `protobuf:"bytes,8,opt,name=locale,proto3,oneof" json:"locale,omitempty"`                           // e.g., "en-US"
 	TimezoneId *string `protobuf:"bytes,9,opt,name=timezone_id,json=timezoneId,proto3,oneof" json:"timezone_id,omitempty"` // e.g., "America/New_York"
@@ -142,7 +318,7 @@ type FingerprintSettings struct {
 
 func (x *FingerprintSettings) Reset() {
 	*x = FingerprintSettings{}
-	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[1]
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -154,7 +330,7 @@ func (x *FingerprintSettings) String() string {
 func (*FingerprintSettings) ProtoMessage() {}
 
 func (x *FingerprintSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[1]
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -167,7 +343,7 @@ func (x *FingerprintSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FingerprintSettings.ProtoReflect.Descriptor instead.
 func (*FingerprintSettings) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{1}
+	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *FingerprintSettings) GetViewportWidth() int32 {
@@ -191,6 +367,7 @@ func (x *FingerprintSettings) GetDeviceScaleFactor() float64 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *FingerprintSettings) GetHardwareConcurrency() int32 {
 	if x != nil && x.HardwareConcurrency != nil {
 		return *x.HardwareConcurrency
@@ -198,6 +375,7 @@ func (x *FingerprintSettings) GetHardwareConcurrency() int32 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *FingerprintSettings) GetDeviceMemory() int32 {
 	if x != nil && x.DeviceMemory != nil {
 		return *x.DeviceMemory
@@ -212,6 +390,7 @@ func (x *FingerprintSettings) GetUserAgent() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *FingerprintSettings) GetUserAgentPreset() string {
 	if x != nil && x.UserAgentPreset != nil {
 		return *x.UserAgentPreset
@@ -304,7 +483,7 @@ type BehaviorSettings struct {
 
 func (x *BehaviorSettings) Reset() {
 	*x = BehaviorSettings{}
-	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[2]
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +495,7 @@ func (x *BehaviorSettings) String() string {
 func (*BehaviorSettings) ProtoMessage() {}
 
 func (x *BehaviorSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[2]
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +508,7 @@ func (x *BehaviorSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BehaviorSettings.ProtoReflect.Descriptor instead.
 func (*BehaviorSettings) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{2}
+	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *BehaviorSettings) GetTypingDelayMin() int32 {
@@ -451,25 +630,37 @@ func (x *BehaviorSettings) GetMicroPauseFrequency() float64 {
 	return 0
 }
 
-// AntiDetectionSettings controls bot detection bypass techniques.
+// Legacy filtering and browser identity fields. Retired patches keep their wire IDs.
 type AntiDetectionSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Browser launch modifications
-	DisableAutomationControlled *bool `protobuf:"varint,1,opt,name=disable_automation_controlled,json=disableAutomationControlled,proto3,oneof" json:"disable_automation_controlled,omitempty"` // --disable-blink-features=AutomationControlled
-	DisableWebrtc               *bool `protobuf:"varint,2,opt,name=disable_webrtc,json=disableWebrtc,proto3,oneof" json:"disable_webrtc,omitempty"`                                             // Prevent IP leak via WebRTC
-	// Navigator property patches
-	PatchNavigatorWebdriver *bool `protobuf:"varint,3,opt,name=patch_navigator_webdriver,json=patchNavigatorWebdriver,proto3,oneof" json:"patch_navigator_webdriver,omitempty"` // Remove navigator.webdriver
-	PatchNavigatorPlugins   *bool `protobuf:"varint,4,opt,name=patch_navigator_plugins,json=patchNavigatorPlugins,proto3,oneof" json:"patch_navigator_plugins,omitempty"`       // Spoof plugins array
-	PatchNavigatorLanguages *bool `protobuf:"varint,5,opt,name=patch_navigator_languages,json=patchNavigatorLanguages,proto3,oneof" json:"patch_navigator_languages,omitempty"` // Ensure consistent languages
-	PatchWebgl              *bool `protobuf:"varint,6,opt,name=patch_webgl,json=patchWebgl,proto3,oneof" json:"patch_webgl,omitempty"`                                          // Spoof WebGL renderer/vendor
-	PatchCanvas             *bool `protobuf:"varint,7,opt,name=patch_canvas,json=patchCanvas,proto3,oneof" json:"patch_canvas,omitempty"`                                       // Add noise to canvas fingerprint
-	PatchAudioContext       *bool `protobuf:"varint,10,opt,name=patch_audio_context,json=patchAudioContext,proto3,oneof" json:"patch_audio_context,omitempty"`                  // Add noise to AudioContext to prevent audio fingerprinting
-	HeadlessDetectionBypass *bool `protobuf:"varint,8,opt,name=headless_detection_bypass,json=headlessDetectionBypass,proto3,oneof" json:"headless_detection_bypass,omitempty"` // Bypass headless detection
-	// Additional fingerprinting protection
-	PatchFonts            *bool `protobuf:"varint,11,opt,name=patch_fonts,json=patchFonts,proto3,oneof" json:"patch_fonts,omitempty"`                                    // Spoof font enumeration to return common fonts only
-	PatchScreenProperties *bool `protobuf:"varint,12,opt,name=patch_screen_properties,json=patchScreenProperties,proto3,oneof" json:"patch_screen_properties,omitempty"` // Spoof screen dimensions to match viewport
-	PatchBatteryApi       *bool `protobuf:"varint,13,opt,name=patch_battery_api,json=patchBatteryApi,proto3,oneof" json:"patch_battery_api,omitempty"`                   // Return consistent battery status
-	PatchConnectionApi    *bool `protobuf:"varint,14,opt,name=patch_connection_api,json=patchConnectionApi,proto3,oneof" json:"patch_connection_api,omitempty"`          // Spoof network connection type
+	// Deprecated identity patches. These tags must not be reassigned.
+	//
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	DisableAutomationControlled *bool `protobuf:"varint,1,opt,name=disable_automation_controlled,json=disableAutomationControlled,proto3,oneof" json:"disable_automation_controlled,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	DisableWebrtc *bool `protobuf:"varint,2,opt,name=disable_webrtc,json=disableWebrtc,proto3,oneof" json:"disable_webrtc,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchNavigatorWebdriver *bool `protobuf:"varint,3,opt,name=patch_navigator_webdriver,json=patchNavigatorWebdriver,proto3,oneof" json:"patch_navigator_webdriver,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchNavigatorPlugins *bool `protobuf:"varint,4,opt,name=patch_navigator_plugins,json=patchNavigatorPlugins,proto3,oneof" json:"patch_navigator_plugins,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchNavigatorLanguages *bool `protobuf:"varint,5,opt,name=patch_navigator_languages,json=patchNavigatorLanguages,proto3,oneof" json:"patch_navigator_languages,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchWebgl *bool `protobuf:"varint,6,opt,name=patch_webgl,json=patchWebgl,proto3,oneof" json:"patch_webgl,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchCanvas *bool `protobuf:"varint,7,opt,name=patch_canvas,json=patchCanvas,proto3,oneof" json:"patch_canvas,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchAudioContext *bool `protobuf:"varint,10,opt,name=patch_audio_context,json=patchAudioContext,proto3,oneof" json:"patch_audio_context,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	HeadlessDetectionBypass *bool `protobuf:"varint,8,opt,name=headless_detection_bypass,json=headlessDetectionBypass,proto3,oneof" json:"headless_detection_bypass,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchFonts *bool `protobuf:"varint,11,opt,name=patch_fonts,json=patchFonts,proto3,oneof" json:"patch_fonts,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchScreenProperties *bool `protobuf:"varint,12,opt,name=patch_screen_properties,json=patchScreenProperties,proto3,oneof" json:"patch_screen_properties,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchBatteryApi *bool `protobuf:"varint,13,opt,name=patch_battery_api,json=patchBatteryApi,proto3,oneof" json:"patch_battery_api,omitempty"`
+	// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
+	PatchConnectionApi *bool `protobuf:"varint,14,opt,name=patch_connection_api,json=patchConnectionApi,proto3,oneof" json:"patch_connection_api,omitempty"`
 	// Ad blocking mode: "none", "ads_only", or "ads_and_tracking"
 	// - none: No ad blocking
 	// - ads_only: Block advertisements only (EasyList + uBlock filters)
@@ -484,7 +675,7 @@ type AntiDetectionSettings struct {
 
 func (x *AntiDetectionSettings) Reset() {
 	*x = AntiDetectionSettings{}
-	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[3]
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -496,7 +687,7 @@ func (x *AntiDetectionSettings) String() string {
 func (*AntiDetectionSettings) ProtoMessage() {}
 
 func (x *AntiDetectionSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[3]
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -509,9 +700,10 @@ func (x *AntiDetectionSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AntiDetectionSettings.ProtoReflect.Descriptor instead.
 func (*AntiDetectionSettings) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{3}
+	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{4}
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetDisableAutomationControlled() bool {
 	if x != nil && x.DisableAutomationControlled != nil {
 		return *x.DisableAutomationControlled
@@ -519,6 +711,7 @@ func (x *AntiDetectionSettings) GetDisableAutomationControlled() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetDisableWebrtc() bool {
 	if x != nil && x.DisableWebrtc != nil {
 		return *x.DisableWebrtc
@@ -526,6 +719,7 @@ func (x *AntiDetectionSettings) GetDisableWebrtc() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchNavigatorWebdriver() bool {
 	if x != nil && x.PatchNavigatorWebdriver != nil {
 		return *x.PatchNavigatorWebdriver
@@ -533,6 +727,7 @@ func (x *AntiDetectionSettings) GetPatchNavigatorWebdriver() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchNavigatorPlugins() bool {
 	if x != nil && x.PatchNavigatorPlugins != nil {
 		return *x.PatchNavigatorPlugins
@@ -540,6 +735,7 @@ func (x *AntiDetectionSettings) GetPatchNavigatorPlugins() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchNavigatorLanguages() bool {
 	if x != nil && x.PatchNavigatorLanguages != nil {
 		return *x.PatchNavigatorLanguages
@@ -547,6 +743,7 @@ func (x *AntiDetectionSettings) GetPatchNavigatorLanguages() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchWebgl() bool {
 	if x != nil && x.PatchWebgl != nil {
 		return *x.PatchWebgl
@@ -554,6 +751,7 @@ func (x *AntiDetectionSettings) GetPatchWebgl() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchCanvas() bool {
 	if x != nil && x.PatchCanvas != nil {
 		return *x.PatchCanvas
@@ -561,6 +759,7 @@ func (x *AntiDetectionSettings) GetPatchCanvas() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchAudioContext() bool {
 	if x != nil && x.PatchAudioContext != nil {
 		return *x.PatchAudioContext
@@ -568,6 +767,7 @@ func (x *AntiDetectionSettings) GetPatchAudioContext() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetHeadlessDetectionBypass() bool {
 	if x != nil && x.HeadlessDetectionBypass != nil {
 		return *x.HeadlessDetectionBypass
@@ -575,6 +775,7 @@ func (x *AntiDetectionSettings) GetHeadlessDetectionBypass() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchFonts() bool {
 	if x != nil && x.PatchFonts != nil {
 		return *x.PatchFonts
@@ -582,6 +783,7 @@ func (x *AntiDetectionSettings) GetPatchFonts() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchScreenProperties() bool {
 	if x != nil && x.PatchScreenProperties != nil {
 		return *x.PatchScreenProperties
@@ -589,6 +791,7 @@ func (x *AntiDetectionSettings) GetPatchScreenProperties() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchBatteryApi() bool {
 	if x != nil && x.PatchBatteryApi != nil {
 		return *x.PatchBatteryApi
@@ -596,6 +799,7 @@ func (x *AntiDetectionSettings) GetPatchBatteryApi() bool {
 	return false
 }
 
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/browser_profile.proto.
 func (x *AntiDetectionSettings) GetPatchConnectionApi() bool {
 	if x != nil && x.PatchConnectionApi != nil {
 		return *x.PatchConnectionApi
@@ -637,7 +841,7 @@ type ProxySettings struct {
 
 func (x *ProxySettings) Reset() {
 	*x = ProxySettings{}
-	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[4]
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -649,7 +853,7 @@ func (x *ProxySettings) String() string {
 func (*ProxySettings) ProtoMessage() {}
 
 func (x *ProxySettings) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[4]
+	mi := &file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -662,7 +866,7 @@ func (x *ProxySettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProxySettings.ProtoReflect.Descriptor instead.
 func (*ProxySettings) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{4}
+	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ProxySettings) GetEnabled() bool {
@@ -704,14 +908,21 @@ var File_browser_automation_studio_v1_base_browser_profile_proto protoreflect.Fi
 
 const file_browser_automation_studio_v1_base_browser_profile_proto_rawDesc = "" +
 	"\n" +
-	"7browser-automation-studio/v1/base/browser_profile.proto\x12\x1cbrowser_automation_studio.v1\"\xec\x04\n" +
+	"7browser-automation-studio/v1/base/browser_profile.proto\x12\x1cbrowser_automation_studio.v1\"\x88\a\n" +
 	"\x0eBrowserProfile\x12\x1b\n" +
 	"\x06preset\x18\x01 \x01(\tH\x00R\x06preset\x88\x01\x01\x12X\n" +
 	"\vfingerprint\x18\x02 \x01(\v21.browser_automation_studio.v1.FingerprintSettingsH\x01R\vfingerprint\x88\x01\x01\x12O\n" +
 	"\bbehavior\x18\x03 \x01(\v2..browser_automation_studio.v1.BehaviorSettingsH\x02R\bbehavior\x88\x01\x01\x12_\n" +
 	"\x0eanti_detection\x18\x04 \x01(\v23.browser_automation_studio.v1.AntiDetectionSettingsH\x03R\rantiDetection\x88\x01\x01\x12F\n" +
 	"\x05proxy\x18\x05 \x01(\v2+.browser_automation_studio.v1.ProxySettingsH\x04R\x05proxy\x88\x01\x01\x12c\n" +
-	"\rextra_headers\x18\x06 \x03(\v2>.browser_automation_studio.v1.BrowserProfile.ExtraHeadersEntryR\fextraHeaders\x1a?\n" +
+	"\rextra_headers\x18\x06 \x03(\v2>.browser_automation_studio.v1.BrowserProfile.ExtraHeadersEntryR\fextraHeaders\x120\n" +
+	"\x11motion_preference\x18\a \x01(\tH\x05R\x10motionPreference\x88\x01\x01\x120\n" +
+	"\x11interaction_state\x18\b \x01(\tH\x06R\x10interactionState\x88\x01\x01\x12T\n" +
+	"\n" +
+	"simulation\x18\t \x01(\v2/.browser_automation_studio.v1.BrowserSimulationH\aR\n" +
+	"simulation\x88\x01\x01\x12%\n" +
+	"\x0eheader_origins\x18\n" +
+	" \x03(\tR\rheaderOrigins\x1a?\n" +
 	"\x11ExtraHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\t\n" +
@@ -719,16 +930,24 @@ const file_browser_automation_studio_v1_base_browser_profile_proto_rawDesc = "" 
 	"\f_fingerprintB\v\n" +
 	"\t_behaviorB\x11\n" +
 	"\x0f_anti_detectionB\b\n" +
-	"\x06_proxy\"\xdc\x06\n" +
+	"\x06_proxyB\x14\n" +
+	"\x12_motion_preferenceB\x14\n" +
+	"\x12_interaction_stateB\r\n" +
+	"\v_simulation\"\xd0\x01\n" +
+	"\x11BrowserSimulation\x12J\n" +
+	"\anetwork\x18\x01 \x01(\x0e20.browser_automation_studio.v1.BrowserNetworkModeR\anetwork\x12&\n" +
+	"\x0foffline_node_id\x18\x02 \x01(\tR\rofflineNodeId\x12$\n" +
+	"\x0eonline_node_id\x18\x03 \x01(\tR\fonlineNodeId\x12!\n" +
+	"\fcpu_slowdown\x18\x04 \x01(\rR\vcpuSlowdown\"\xe8\x06\n" +
 	"\x13FingerprintSettings\x12*\n" +
 	"\x0eviewport_width\x18\x01 \x01(\x05H\x00R\rviewportWidth\x88\x01\x01\x12,\n" +
 	"\x0fviewport_height\x18\x02 \x01(\x05H\x01R\x0eviewportHeight\x88\x01\x01\x123\n" +
-	"\x13device_scale_factor\x18\x03 \x01(\x01H\x02R\x11deviceScaleFactor\x88\x01\x01\x126\n" +
-	"\x14hardware_concurrency\x18\x04 \x01(\x05H\x03R\x13hardwareConcurrency\x88\x01\x01\x12(\n" +
-	"\rdevice_memory\x18\x05 \x01(\x05H\x04R\fdeviceMemory\x88\x01\x01\x12\"\n" +
+	"\x13device_scale_factor\x18\x03 \x01(\x01H\x02R\x11deviceScaleFactor\x88\x01\x01\x12:\n" +
+	"\x14hardware_concurrency\x18\x04 \x01(\x05B\x02\x18\x01H\x03R\x13hardwareConcurrency\x88\x01\x01\x12,\n" +
+	"\rdevice_memory\x18\x05 \x01(\x05B\x02\x18\x01H\x04R\fdeviceMemory\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"user_agent\x18\x06 \x01(\tH\x05R\tuserAgent\x88\x01\x01\x12/\n" +
-	"\x11user_agent_preset\x18\a \x01(\tH\x06R\x0fuserAgentPreset\x88\x01\x01\x12\x1b\n" +
+	"user_agent\x18\x06 \x01(\tH\x05R\tuserAgent\x88\x01\x01\x123\n" +
+	"\x11user_agent_preset\x18\a \x01(\tB\x02\x18\x01H\x06R\x0fuserAgentPreset\x88\x01\x01\x12\x1b\n" +
 	"\x06locale\x18\b \x01(\tH\aR\x06locale\x88\x01\x01\x12$\n" +
 	"\vtimezone_id\x18\t \x01(\tH\bR\n" +
 	"timezoneId\x88\x01\x01\x124\n" +
@@ -791,25 +1010,25 @@ const file_browser_automation_studio_v1_base_browser_profile_proto_rawDesc = "" 
 	"\x14_micro_pause_enabledB\x15\n" +
 	"\x13_micro_pause_min_msB\x15\n" +
 	"\x13_micro_pause_max_msB\x18\n" +
-	"\x16_micro_pause_frequency\"\x91\t\n" +
-	"\x15AntiDetectionSettings\x12G\n" +
-	"\x1ddisable_automation_controlled\x18\x01 \x01(\bH\x00R\x1bdisableAutomationControlled\x88\x01\x01\x12*\n" +
-	"\x0edisable_webrtc\x18\x02 \x01(\bH\x01R\rdisableWebrtc\x88\x01\x01\x12?\n" +
-	"\x19patch_navigator_webdriver\x18\x03 \x01(\bH\x02R\x17patchNavigatorWebdriver\x88\x01\x01\x12;\n" +
-	"\x17patch_navigator_plugins\x18\x04 \x01(\bH\x03R\x15patchNavigatorPlugins\x88\x01\x01\x12?\n" +
-	"\x19patch_navigator_languages\x18\x05 \x01(\bH\x04R\x17patchNavigatorLanguages\x88\x01\x01\x12$\n" +
-	"\vpatch_webgl\x18\x06 \x01(\bH\x05R\n" +
-	"patchWebgl\x88\x01\x01\x12&\n" +
-	"\fpatch_canvas\x18\a \x01(\bH\x06R\vpatchCanvas\x88\x01\x01\x123\n" +
+	"\x16_micro_pause_frequency\"\xc5\t\n" +
+	"\x15AntiDetectionSettings\x12K\n" +
+	"\x1ddisable_automation_controlled\x18\x01 \x01(\bB\x02\x18\x01H\x00R\x1bdisableAutomationControlled\x88\x01\x01\x12.\n" +
+	"\x0edisable_webrtc\x18\x02 \x01(\bB\x02\x18\x01H\x01R\rdisableWebrtc\x88\x01\x01\x12C\n" +
+	"\x19patch_navigator_webdriver\x18\x03 \x01(\bB\x02\x18\x01H\x02R\x17patchNavigatorWebdriver\x88\x01\x01\x12?\n" +
+	"\x17patch_navigator_plugins\x18\x04 \x01(\bB\x02\x18\x01H\x03R\x15patchNavigatorPlugins\x88\x01\x01\x12C\n" +
+	"\x19patch_navigator_languages\x18\x05 \x01(\bB\x02\x18\x01H\x04R\x17patchNavigatorLanguages\x88\x01\x01\x12(\n" +
+	"\vpatch_webgl\x18\x06 \x01(\bB\x02\x18\x01H\x05R\n" +
+	"patchWebgl\x88\x01\x01\x12*\n" +
+	"\fpatch_canvas\x18\a \x01(\bB\x02\x18\x01H\x06R\vpatchCanvas\x88\x01\x01\x127\n" +
 	"\x13patch_audio_context\x18\n" +
-	" \x01(\bH\aR\x11patchAudioContext\x88\x01\x01\x12?\n" +
-	"\x19headless_detection_bypass\x18\b \x01(\bH\bR\x17headlessDetectionBypass\x88\x01\x01\x12$\n" +
-	"\vpatch_fonts\x18\v \x01(\bH\tR\n" +
-	"patchFonts\x88\x01\x01\x12;\n" +
-	"\x17patch_screen_properties\x18\f \x01(\bH\n" +
-	"R\x15patchScreenProperties\x88\x01\x01\x12/\n" +
-	"\x11patch_battery_api\x18\r \x01(\bH\vR\x0fpatchBatteryApi\x88\x01\x01\x125\n" +
-	"\x14patch_connection_api\x18\x0e \x01(\bH\fR\x12patchConnectionApi\x88\x01\x01\x12-\n" +
+	" \x01(\bB\x02\x18\x01H\aR\x11patchAudioContext\x88\x01\x01\x12C\n" +
+	"\x19headless_detection_bypass\x18\b \x01(\bB\x02\x18\x01H\bR\x17headlessDetectionBypass\x88\x01\x01\x12(\n" +
+	"\vpatch_fonts\x18\v \x01(\bB\x02\x18\x01H\tR\n" +
+	"patchFonts\x88\x01\x01\x12?\n" +
+	"\x17patch_screen_properties\x18\f \x01(\bB\x02\x18\x01H\n" +
+	"R\x15patchScreenProperties\x88\x01\x01\x123\n" +
+	"\x11patch_battery_api\x18\r \x01(\bB\x02\x18\x01H\vR\x0fpatchBatteryApi\x88\x01\x01\x129\n" +
+	"\x14patch_connection_api\x18\x0e \x01(\bB\x02\x18\x01H\fR\x12patchConnectionApi\x88\x01\x01\x12-\n" +
 	"\x10ad_blocking_mode\x18\t \x01(\tH\rR\x0eadBlockingMode\x88\x01\x01\x122\n" +
 	"\x15ad_blocking_whitelist\x18\x0f \x03(\tR\x13adBlockingWhitelistB \n" +
 	"\x1e_disable_automation_controlledB\x11\n" +
@@ -837,7 +1056,14 @@ const file_browser_automation_studio_v1_base_browser_profile_proto_rawDesc = "" 
 	"\a_serverB\t\n" +
 	"\a_bypassB\v\n" +
 	"\t_usernameB\v\n" +
-	"\t_passwordBWZUgithub.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base;baseb\x06proto3"
+	"\t_password*\xea\x01\n" +
+	"\x12BrowserNetworkMode\x12$\n" +
+	" BROWSER_NETWORK_MODE_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bBROWSER_NETWORK_MODE_ONLINE\x10\x01\x12 \n" +
+	"\x1cBROWSER_NETWORK_MODE_SLOW_3G\x10\x02\x12%\n" +
+	"!BROWSER_NETWORK_MODE_HIGH_LATENCY\x10\x03\x12 \n" +
+	"\x1cBROWSER_NETWORK_MODE_OFFLINE\x10\x04\x12\"\n" +
+	"\x1eBROWSER_NETWORK_MODE_INTERRUPT\x10\x05BWZUgithub.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base;baseb\x06proto3"
 
 var (
 	file_browser_automation_studio_v1_base_browser_profile_proto_rawDescOnce sync.Once
@@ -851,26 +1077,31 @@ func file_browser_automation_studio_v1_base_browser_profile_proto_rawDescGZIP() 
 	return file_browser_automation_studio_v1_base_browser_profile_proto_rawDescData
 }
 
-var file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_browser_automation_studio_v1_base_browser_profile_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_browser_automation_studio_v1_base_browser_profile_proto_goTypes = []any{
-	(*BrowserProfile)(nil),        // 0: browser_automation_studio.v1.BrowserProfile
-	(*FingerprintSettings)(nil),   // 1: browser_automation_studio.v1.FingerprintSettings
-	(*BehaviorSettings)(nil),      // 2: browser_automation_studio.v1.BehaviorSettings
-	(*AntiDetectionSettings)(nil), // 3: browser_automation_studio.v1.AntiDetectionSettings
-	(*ProxySettings)(nil),         // 4: browser_automation_studio.v1.ProxySettings
-	nil,                           // 5: browser_automation_studio.v1.BrowserProfile.ExtraHeadersEntry
+	(BrowserNetworkMode)(0),       // 0: browser_automation_studio.v1.BrowserNetworkMode
+	(*BrowserProfile)(nil),        // 1: browser_automation_studio.v1.BrowserProfile
+	(*BrowserSimulation)(nil),     // 2: browser_automation_studio.v1.BrowserSimulation
+	(*FingerprintSettings)(nil),   // 3: browser_automation_studio.v1.FingerprintSettings
+	(*BehaviorSettings)(nil),      // 4: browser_automation_studio.v1.BehaviorSettings
+	(*AntiDetectionSettings)(nil), // 5: browser_automation_studio.v1.AntiDetectionSettings
+	(*ProxySettings)(nil),         // 6: browser_automation_studio.v1.ProxySettings
+	nil,                           // 7: browser_automation_studio.v1.BrowserProfile.ExtraHeadersEntry
 }
 var file_browser_automation_studio_v1_base_browser_profile_proto_depIdxs = []int32{
-	1, // 0: browser_automation_studio.v1.BrowserProfile.fingerprint:type_name -> browser_automation_studio.v1.FingerprintSettings
-	2, // 1: browser_automation_studio.v1.BrowserProfile.behavior:type_name -> browser_automation_studio.v1.BehaviorSettings
-	3, // 2: browser_automation_studio.v1.BrowserProfile.anti_detection:type_name -> browser_automation_studio.v1.AntiDetectionSettings
-	4, // 3: browser_automation_studio.v1.BrowserProfile.proxy:type_name -> browser_automation_studio.v1.ProxySettings
-	5, // 4: browser_automation_studio.v1.BrowserProfile.extra_headers:type_name -> browser_automation_studio.v1.BrowserProfile.ExtraHeadersEntry
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	3, // 0: browser_automation_studio.v1.BrowserProfile.fingerprint:type_name -> browser_automation_studio.v1.FingerprintSettings
+	4, // 1: browser_automation_studio.v1.BrowserProfile.behavior:type_name -> browser_automation_studio.v1.BehaviorSettings
+	5, // 2: browser_automation_studio.v1.BrowserProfile.anti_detection:type_name -> browser_automation_studio.v1.AntiDetectionSettings
+	6, // 3: browser_automation_studio.v1.BrowserProfile.proxy:type_name -> browser_automation_studio.v1.ProxySettings
+	7, // 4: browser_automation_studio.v1.BrowserProfile.extra_headers:type_name -> browser_automation_studio.v1.BrowserProfile.ExtraHeadersEntry
+	2, // 5: browser_automation_studio.v1.BrowserProfile.simulation:type_name -> browser_automation_studio.v1.BrowserSimulation
+	0, // 6: browser_automation_studio.v1.BrowserSimulation.network:type_name -> browser_automation_studio.v1.BrowserNetworkMode
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_browser_automation_studio_v1_base_browser_profile_proto_init() }
@@ -879,22 +1110,23 @@ func file_browser_automation_studio_v1_base_browser_profile_proto_init() {
 		return
 	}
 	file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[0].OneofWrappers = []any{}
-	file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[1].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[2].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[3].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[4].OneofWrappers = []any{}
+	file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_browser_automation_studio_v1_base_browser_profile_proto_rawDesc), len(file_browser_automation_studio_v1_base_browser_profile_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   6,
+			NumEnums:      1,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_browser_automation_studio_v1_base_browser_profile_proto_goTypes,
 		DependencyIndexes: file_browser_automation_studio_v1_base_browser_profile_proto_depIdxs,
+		EnumInfos:         file_browser_automation_studio_v1_base_browser_profile_proto_enumTypes,
 		MessageInfos:      file_browser_automation_studio_v1_base_browser_profile_proto_msgTypes,
 	}.Build()
 	File_browser_automation_studio_v1_base_browser_profile_proto = out.File

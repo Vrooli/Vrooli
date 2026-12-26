@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { Clock, Play, Save, X, Loader2, ExternalLink } from 'lucide-react'
+import { AlertTriangle, Clock, Play, Save, X, Loader2, ExternalLink } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { HeartbeatConfig } from '@/services/heartbeatService'
+import type { HeartbeatConfig, HeartbeatControlStatus } from '@/services/heartbeatService'
 import {
   type ScheduleMode,
   type IntervalUnit,
@@ -28,6 +28,8 @@ interface MemberScheduleSectionProps {
   runningRunId?: string | null
   /** Open the run view for a run ID */
   onOpenRun?: (runId: string) => void
+  heartbeatControlStatus?: HeartbeatControlStatus | null
+  teamEnabled?: boolean
 }
 
 function formatTimestamp(value?: string): string | null {
@@ -48,6 +50,8 @@ export function MemberScheduleSection({
   runDuration,
   runningRunId = null,
   onOpenRun,
+  heartbeatControlStatus,
+  teamEnabled = true,
 }: MemberScheduleSectionProps) {
   const [isScheduleEditing, setIsScheduleEditing] = useState(false)
   const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('custom')
@@ -67,6 +71,21 @@ export function MemberScheduleSection({
     () => formatTimestamp(heartbeatConfig?.lastExecution?.startedAt),
     [heartbeatConfig?.lastExecution?.startedAt]
   )
+  const isHeartbeatPaused = heartbeatControlStatus?.status === 'paused-auto-idle' || heartbeatControlStatus?.status === 'paused-manual'
+  const effectiveState = heartbeatConfig?.effectiveState
+  const effectiveLabel = effectiveState === 'team-disabled'
+    ? 'Paused by team'
+    : effectiveState === 'paused'
+      ? 'Paused by heartbeat control'
+      : effectiveState === 'scheduled'
+        ? 'Scheduled'
+        : effectiveState === 'not-scheduled'
+          ? 'Configured, not scheduled'
+          : effectiveState === 'disabled'
+            ? 'Disabled'
+            : heartbeatConfig
+              ? 'State unavailable'
+              : 'Not configured'
 
   const loadScheduleEditorState = useCallback((value: string) => {
     const parsed = parseSchedule(value)
@@ -177,10 +196,10 @@ export function MemberScheduleSection({
       </div>
 
       {isRunning && (
-        <div className="flex items-center justify-between gap-2 px-2 py-1.5 bg-purple-500/10 border border-purple-500/20 rounded-md">
+        <div className="flex items-center justify-between gap-2 px-2 py-1.5 bg-app-accent/10 border border-app-accent/20 rounded-md">
           <div className="flex items-center gap-2">
-            <Loader2 className="h-3.5 w-3.5 text-purple-500 animate-spin" />
-            <span className="text-xs font-medium text-purple-500">
+            <Loader2 className="h-3.5 w-3.5 text-app-accent animate-spin" />
+            <span className="text-xs font-medium text-app-accent">
               Currently running{runDuration ? ` (${runDuration})` : ''}
             </span>
           </div>
@@ -190,7 +209,7 @@ export function MemberScheduleSection({
               onClick={() => onOpenRun(runningRunId)}
               className={cn(
                 'inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-md',
-                'bg-purple-500/20 hover:bg-purple-500/30 text-purple-400 transition-colors'
+                'bg-app-accent/20 hover:bg-app-accent/30 text-app-accent transition-colors'
               )}
               aria-label="Open run view"
               title="Open run view"
@@ -199,6 +218,20 @@ export function MemberScheduleSection({
               <span>Open Run</span>
             </button>
           )}
+        </div>
+      )}
+
+      {isHeartbeatPaused && (
+        <div className="flex items-start gap-2 px-2.5 py-2 bg-app-danger/10 border border-app-danger/20 rounded-md">
+          <AlertTriangle className="h-4 w-4 text-app-danger mt-0.5 flex-shrink-0" />
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-app-danger">
+              Heartbeats are paused{heartbeatControlStatus.scope === 'global' ? ' globally' : ''}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {heartbeatControlStatus.pausedReason || heartbeatControlStatus.resumeHint || 'Resume heartbeat control to run this member.'}
+            </p>
+          </div>
         </div>
       )}
 
@@ -218,15 +251,15 @@ export function MemberScheduleSection({
               <button
                 type="button"
                 onClick={onTriggerHeartbeat}
-                disabled={!heartbeatConfig || isSaving}
+                disabled={!heartbeatConfig || isSaving || !teamEnabled || isHeartbeatPaused}
                 className={cn(
                   'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors',
-                  heartbeatConfig
+                  heartbeatConfig && teamEnabled && !isHeartbeatPaused
                     ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                     : 'bg-muted text-muted-foreground cursor-not-allowed'
                 )}
                 aria-label="Run now"
-                title="Run now"
+                title={!teamEnabled ? 'Turn the team on before running this heartbeat' : isHeartbeatPaused ? 'Resume heartbeat control before running this heartbeat' : 'Run now'}
               >
                 <Play className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Run now</span>
@@ -239,7 +272,7 @@ export function MemberScheduleSection({
                 className={cn(
                   'px-2 py-0.5 text-[11px] font-medium rounded-full border transition-colors',
                   heartbeatConfig?.enabled
-                    ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/25'
+                    ? 'bg-app-success/15 text-app-success border-app-success/30 hover:bg-app-success/25'
                     : 'bg-muted text-muted-foreground border-border hover:bg-muted/80'
                 )}
                 title={heartbeatConfig?.enabled ? 'Disable heartbeat' : 'Enable heartbeat'}
@@ -247,6 +280,17 @@ export function MemberScheduleSection({
                 {heartbeatConfig ? (heartbeatConfig.enabled ? 'Enabled' : 'Disabled') : 'Not configured'}
               </button>
             </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className={cn(
+              'rounded-full border px-2 py-0.5 font-medium',
+              effectiveState === 'scheduled' ? 'border-app-success/30 bg-app-success/10 text-app-success' : 'border-app-warning/30 bg-app-warning/10 text-app-warning'
+            )}>
+              {effectiveLabel}
+            </span>
+            {heartbeatConfig?.effectiveReason && effectiveState !== 'scheduled' && (
+              <span className="text-muted-foreground">{heartbeatConfig.effectiveReason}</span>
+            )}
           </div>
           {lastExecutionLabel && heartbeatConfig?.lastExecution && (
             <div className="text-xs text-muted-foreground">

@@ -1,0 +1,1069 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "floor",
+        "testId": "navigation.bottom-navigation",
+        "variant": "bar",
+        "labelVisibility": "always"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Primary navigation",
+          "role": "navigation"
+        },
+        {
+          "kind": "role",
+          "name": "Home",
+          "role": "link"
+        },
+        {
+          "kind": "count",
+          "selector": "[aria-current='page']",
+          "value": "1"
+        },
+        {
+          "attribute": "data-rcl-bottom-nav-presentation",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "value": "fixed"
+        },
+        {
+          "attribute": "data-rcl-bottom-nav-safe-area",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "value": "floor"
+        },
+        {
+          "attribute": "data-rcl-bottom-nav-indicator",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "value": "slide"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav-label]",
+          "value": "3"
+        }
+      ],
+      "id": "mobile-primary",
+      "name": "Three destinations, one current",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "activeIndicator": "static",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "floor",
+        "testId": "navigation.bottom-navigation"
+      },
+      "axis": "activeIndicator",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "activeIndicator": [
+          "static"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-bottom-nav-indicator",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "value": "static"
+        },
+        {
+          "kind": "role",
+          "name": "Primary navigation",
+          "role": "navigation"
+        }
+      ],
+      "id": "active-indicator-static",
+      "name": "Static current marker",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "activeIndicator": "none",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "floor",
+        "testId": "navigation.bottom-navigation"
+      },
+      "axis": "activeIndicator",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "activeIndicator": [
+          "none"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-bottom-nav-indicator",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "value": "none"
+        },
+        {
+          "kind": "role",
+          "name": "Primary navigation",
+          "role": "navigation"
+        }
+      ],
+      "id": "active-indicator-none",
+      "name": "No current marker",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "flow",
+        "safeArea": "floor",
+        "testId": "navigation.bottom-navigation"
+      },
+      "axis": "presentation",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "presentation": [
+          "flow"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-bottom-nav-presentation",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "value": "flow"
+        },
+        {
+          "kind": "role",
+          "name": "Primary navigation",
+          "role": "navigation"
+        }
+      ],
+      "id": "presentation",
+      "name": "In flow instead of fixed",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "inset",
+        "testId": "navigation.bottom-navigation"
+      },
+      "axis": "safeArea",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "safeArea": [
+          "inset"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-bottom-nav-safe-area",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "value": "inset"
+        },
+        {
+          "kind": "role",
+          "name": "Primary navigation",
+          "role": "navigation"
+        }
+      ],
+      "id": "safe-area-inset",
+      "name": "Safe area inset",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "none",
+        "testId": "navigation.bottom-navigation"
+      },
+      "axis": "safeArea",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "safeArea": [
+          "none"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-bottom-nav-safe-area",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "value": "none"
+        },
+        {
+          "kind": "role",
+          "name": "Primary navigation",
+          "role": "navigation"
+        }
+      ],
+      "id": "safe-area-none",
+      "name": "No safe-area padding",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "floor",
+        "testId": "navigation.bottom-navigation"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Primary navigation",
+          "role": "navigation"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav-item]",
+          "value": "0"
+        },
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "attribute": "data-rcl-bottom-nav-count-status",
+          "value": "too-few"
+        }
+      ],
+      "id": "empty",
+      "name": "Invalid · Zero destinations",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "floor",
+        "testId": "navigation.bottom-navigation"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav-item]",
+          "value": "1"
+        },
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "attribute": "data-rcl-bottom-nav-count-status",
+          "value": "valid"
+        }
+      ],
+      "id": "one",
+      "name": "One destination · Supported minimum",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          },
+          {
+            "href": "#activity",
+            "id": "activity",
+            "label": "Activity"
+          },
+          {
+            "href": "#team",
+            "id": "team",
+            "label": "Team"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "inset",
+        "testId": "navigation.bottom-navigation",
+        "fixtureSafeArea": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav-item]",
+          "value": "5"
+        },
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "attribute": "data-rcl-bottom-nav-count-status",
+          "value": "valid"
+        }
+      ],
+      "id": "many",
+      "name": "Five destinations · Supported maximum",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          },
+          {
+            "href": "#activity",
+            "id": "activity",
+            "label": "Activity"
+          },
+          {
+            "href": "#team",
+            "id": "team",
+            "label": "Team"
+          },
+          {
+            "id": "integrations",
+            "href": "#integrations",
+            "label": "Integrations"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "inset",
+        "testId": "navigation.bottom-navigation",
+        "fixtureSafeArea": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav-item]",
+          "value": "6"
+        },
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "attribute": "data-rcl-bottom-nav-count-status",
+          "value": "too-many"
+        }
+      ],
+      "id": "too-many",
+      "name": "Invalid · Six destinations",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#integrations",
+            "id": "integrations",
+            "label": "Integrations and every automation that runs on a schedule, including the ones nobody has reviewed lately"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "floor",
+        "testId": "navigation.bottom-navigation"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Integrations and every automation that runs on a schedule, including the ones nobody has reviewed lately"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-bottom-nav]"
+        }
+      ],
+      "id": "long-labels",
+      "name": "Long label truncates in its tab",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "disabled": true,
+            "href": "#billing",
+            "id": "billing",
+            "label": "Billing"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "floor",
+        "testId": "navigation.bottom-navigation"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-disabled",
+          "kind": "attribute",
+          "selector": "[aria-disabled='true']",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "Home",
+          "role": "link"
+        }
+      ],
+      "id": "disabled-item",
+      "name": "A disabled destination stays inert",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "badge": {
+              "label": "4 open",
+              "value": 4
+            },
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "badge": {
+              "dot": true,
+              "label": "Needs attention"
+            },
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "inset",
+        "testId": "navigation.bottom-navigation",
+        "fixtureSafeArea": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "4"
+        },
+        {
+          "kind": "role",
+          "role": "link",
+          "name": "Tasks, 4 open"
+        },
+        {
+          "kind": "role",
+          "role": "link",
+          "name": "Settings, Needs attention"
+        }
+      ],
+      "id": "badges",
+      "name": "Counts and a dot on destinations",
+      "role": "boundary"
+    },
+    {
+      "id": "edge-to-edge-safe",
+      "name": "Edge-to-edge over the home indicator",
+      "role": "boundary",
+      "args": {
+        "activeIndicator": "slide",
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "inset",
+        "testId": "navigation.bottom-navigation",
+        "variant": "bar",
+        "fixtureSafeArea": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "attribute": "data-rcl-bottom-nav-variant",
+          "value": "bar"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav] [aria-current=\"page\"]",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-bottom-nav]",
+          "noOverflow": true
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-bottom-nav] [aria-current=\"page\"]",
+          "minHeight": 44,
+          "minWidth": 44
+        }
+      ]
+    },
+    {
+      "id": "floating-safe",
+      "name": "Floating pill above the home indicator",
+      "role": "axis",
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "floating"
+        ]
+      },
+      "args": {
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "inset",
+        "testId": "navigation.bottom-navigation",
+        "variant": "floating",
+        "fixtureSafeArea": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "attribute": "data-rcl-bottom-nav-variant",
+          "value": "floating"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav] [aria-current=\"page\"]",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-bottom-nav]",
+          "noOverflow": true
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-bottom-nav] [aria-current=\"page\"]",
+          "minHeight": 44,
+          "minWidth": 44
+        }
+      ]
+    },
+    {
+      "id": "floating-flow",
+      "name": "Floating pill in a shell footer",
+      "role": "boundary",
+      "args": {
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "flow",
+        "safeArea": "inset",
+        "testId": "navigation.bottom-navigation",
+        "variant": "floating",
+        "fixtureSafeArea": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "attribute": "data-rcl-bottom-nav-variant",
+          "value": "floating"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav] [aria-current=\"page\"]",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-bottom-nav]",
+          "noOverflow": true
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-bottom-nav] [aria-current=\"page\"]",
+          "minHeight": 44,
+          "minWidth": 44
+        }
+      ]
+    },
+    {
+      "id": "icon-only-bar",
+      "name": "Icon-only bar · Five destinations",
+      "role": "boundary",
+      "args": {
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          },
+          {
+            "href": "#activity",
+            "id": "activity",
+            "label": "Activity"
+          },
+          {
+            "href": "#team",
+            "id": "team",
+            "label": "Team"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "inset",
+        "testId": "navigation.bottom-navigation",
+        "fixtureSafeArea": true,
+        "variant": "bar",
+        "labelVisibility": "hidden"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "attribute": "data-rcl-bottom-nav-label-visibility",
+          "value": "hidden"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav-label]",
+          "value": "0"
+        },
+        {
+          "kind": "role",
+          "role": "link",
+          "name": "Home"
+        }
+      ]
+    },
+    {
+      "id": "icon-only-floating",
+      "name": "Icon-only pill · Unread count",
+      "role": "boundary",
+      "args": {
+        "items": [
+          {
+            "active": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#tasks",
+            "id": "tasks",
+            "label": "Tasks",
+            "badge": {
+              "value": 4,
+              "label": "4 open tasks"
+            }
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings"
+          }
+        ],
+        "label": "Primary navigation",
+        "presentation": "fixed",
+        "safeArea": "inset",
+        "testId": "navigation.bottom-navigation",
+        "variant": "floating",
+        "fixtureSafeArea": true,
+        "labelVisibility": "hidden"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-nav]",
+          "attribute": "data-rcl-bottom-nav-label-visibility",
+          "value": "hidden"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-bottom-nav-label]",
+          "value": "0"
+        },
+        {
+          "kind": "role",
+          "role": "link",
+          "name": "Home"
+        },
+        {
+          "kind": "role",
+          "role": "link",
+          "name": "Tasks, 4 open tasks"
+        },
+        {
+          "kind": "text",
+          "value": "4"
+        }
+      ]
+    }
+  ],
+  "title": "BottomNav"
+}

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:ResourceCollection",
+  "version": "1.0.16-draft.1",
+  "resolvedAt": "2026-12-04T04:11:39.054Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:ClassMerge",
+      "major": 1,
+      "observed": "1.0.6",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:DataTable",
+      "major": 1,
+      "observed": "1.4.10",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:DataToolbar",
+      "major": 1,
+      "observed": "1.0.16",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:StyleSheet",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:useLocale",
+      "major": 1,
+      "observed": "1.1.2",
+      "rank": 2
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+# PP9 replay acceptance audit — 2026-12-11
+
+## Outcome
+
+Audited the G4/G5 replay acceptance cases against the current Planner owner tests, G5's approved Planner disposition, and the six `pp9-replay` target rows in the PP9 model. The existing synthetic cases cover every requested replay behavior. No additional test or source change is justified, and no owner decision is missing for these cases.
+
+## Acceptance coverage
+
+| Acceptance case | Existing evidence |
+|---|---|
+| Same revision has no duplicate item or effect; changed content under the same revision is incompatible | `TestReconcilePreservesAcceptedWorkAndProducesReviewDeltas` repeats the same v1 revision and checks `unchanged` plus accepted-state preservation (`api/internal/portfolioread/contract_test.go`). The persisted store's child-process restart case repeats the corrected revision and verifies the review delta is not duplicated or cleared (`api/internal/portfolioread/store_test.go`). The v2 aggregate tests allow observation-time-only replay and reject changed source/event/owner-work content under a reused revision (`api/internal/portfolioread/schedule_test.go`). |
+| Duplicate identity | `TestDecodeRequiresFreshCompleteVersionedTypedProjection` rejects two items with the same typed ref and rejects duplicate JSON keys (`api/internal/portfolioread/contract_test.go`). |
+| Out-of-order older revision | `TestReconcilePreservesAcceptedWorkAndProducesReviewDeltas` asserts `ErrOutOfOrder`; `TestStorePersistsSnapshotAndPreservesAcceptedWorkAcrossRefreshes` reads back r2 after attempting r1 (`api/internal/portfolioread/contract_test.go`, `store_test.go`). G5's `TestContentDeskWorkIntentUsesPlannerEstimateAndExistingAllocationLifecycle` submits an older Content Desk item revision after revision 2 and verifies revision 2 and the allocation remain (`api/source_intake_runtime_test.go`). |
+| Partial, stale, unavailable, and incompatible input | The v1 contract/store tests reject partial and stale snapshots without replacing accepted state. The v2 `TestScheduleConsumerRetainsCompleteSnapshotAcrossPartialAndUnavailableReads` retains last-good across partial, out-of-order, and unavailable observations. The route outage test verifies stale last-good during transport failure and a fresh recovered observation (`api/internal/portfolioread/contract_test.go`, `store_test.go`, `schedule_test.go`; `api/handlers/portfolioread/module_test.go`). |
+| Explicit withdrawal differs from omission | `TestReconcileDistinguishesOmissionFromWithdrawal` preserves accepted work when omitted, reports `omitted`, restores it when it reappears, and reports a later explicit `withdrawn` with `review_required` (`api/internal/portfolioread/contract_test.go`). `TestStoreCannotAcceptWithdrawnOrOmittedPortfolioFacts` independently refuses Planner acceptance for either state (`api/internal/portfolioread/store_test.go`). G5's source-intake lifecycle keeps a withdrawn source intent in review with its accepted allocation until an explicit Planner release (`api/source_intake_runtime_test.go`). |
+| Corrected source recovery | `TestStoreSurvivesForcedChildProcessKillWithAcceptedSchedule` recovers an accepted baseline after forced process loss, then applies a corrected source revision as a review while preserving acceptance. `TestLiveSchedulePreservesOwnerWorkAcrossOutageAndRecovery` resumes from a synthetic transport outage with a newer source revision and retains the independent Planner allocation (`api/internal/portfolioread/store_test.go`, `api/handlers/portfolioread/module_test.go`). |
+| Accepted Planner allocation preservation | The v2 outage/recovery handler test asserts the separate allocation's ID, work identity, date, start, duration, state, and lock before outage, during outage, and after source recovery. The PP6 source-intake test separately verifies update/withdrawal does not move or erase its accepted allocation before explicit release (`api/handlers/portfolioread/module_test.go`, `api/source_intake_runtime_test.go`). |
+
+G5 semantics are authorized by the current [Planner G5 disposition](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G5-PLANNER-DISPOSITION-20261211.md): source identity/revision remain distinct from Planner work/allocation identity; source effort remains unknown absent a separate Planner estimate; wanted-by stays non-reserving; older revisions do not replace newer; explicit withdrawal requests review and does not release accepted time; only deliberate Planner acceptance/release changes time allocation state.
+
+## Verification and model boundary
+
+This was a static acceptance audit of test source and existing retained run receipts; no tests were started or duplicated by this audit. The retained 2026-12-10 replay package run is recorded in [PP9 replay evidence](PP9-REPLAY-EVIDENCE.md#replay-contract-qualification--2026-12-10).
+
+Separate current-tree owner verification: Planner Test Genie unit run `20261211-091446-33ba72d1` completed PASS. Findings SHA-256: `34611b3edb1ff89b7332fd7af05902c56192517881a5ea5580c109640d6f6423`; unit phase JSON SHA-256: `f45ae86c021fc17bca5effc4e254ed84c5110505d5148111de338315e25642ae`. This full owner run is recorded separately from the static replay acceptance mapping and does not itself qualify the live PP9 source/recovery or decision targets.
+
+The current model records all six `pp9-replay` target rows as pass. This receipt changes no model data and closes no PP9 check. Synthetic tests do not establish a live Portfolio/source outage, configured production reader identity, current source-row binding, human weekly decision, or service/deployment recovery.
+
+No Planner code, test, source record, calendar entry, credential/grant, service/deployment, provider, external write, or owner scope was changed.

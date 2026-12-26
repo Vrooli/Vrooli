@@ -16,8 +16,7 @@ export function HistoryTab() {
     setExecutionForm({
       scenarioName: execution.scenarioName,
       preset: execution.preset ?? "quick",
-      failFast: true,
-      suiteRequestId: execution.suiteRequestId ?? ""
+      failFast: true
     });
     navigateToScenarioDetail(execution.scenarioName);
   };
@@ -27,15 +26,7 @@ export function HistoryTab() {
   };
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
-      <div className="mb-6">
-        <p className="text-xs uppercase tracking-[0.25em] text-slate-400">Test Runs</p>
-        <h2 className="mt-2 text-2xl font-semibold">Run history</h2>
-        <p className="mt-2 text-sm text-slate-300">
-          View all test runs across scenarios. Filter by status or search by name.
-        </p>
-      </div>
-
+    <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-6">
       <HistoryTable
         executions={executions}
         onRerunClick={handleRerunClick}

@@ -1,0 +1,148 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Small Weather Book",
+  "subject": "a luminous drop of water falling through a sunlit sky above a blue ocean, with layered clouds, a small distant island and fine mist rising from the water",
+  "style_id": "science-field-guide-cover",
+  "style_name": "Science Field-Guide Cover",
+  "summary": "Modern illustrated field-guide cover: one clearly observed specimen or natural system with crisp scientific confidence and open title space.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "poster-looks-tested-recipes#botanical",
+    "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "mineral-teal-cream",
+      "prompt": "mineral teal, slate ink and warm cream paper",
+      "source": "random"
+    },
+    "composition": {
+      "option": "single-plate",
+      "prompt": "one centered vertical plate with a disciplined margin of untouched paper",
+      "source": "random"
+    },
+    "surface": {
+      "option": "cut-paper-depth",
+      "prompt": "soft layered cut-paper shadows with clean edges",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a luminous drop of water falling through a sunlit sky above a blue ocean, with layered clouds, a small distant island and fine mist rising from the water. One exquisitely observed central specimen or natural system with accurate scientific detail and quiet editorial clarity, layered like a museum plate but contemporary, generous paper margin and a calm open area. mineral teal, slate ink and warm cream paper one centered vertical plate with a disciplined margin of untouched paper soft layered cut-paper shadows with clean edges Leave one clean low-detail calm open area and one strong focal subject; no typography, labels, numbers or letter-like symbols. Design like a contemporary science/nature field guide: single specimen or system, crisp detail at the focal point, calm paper field for calm open space and subtitle, strong silhouette at 100 px tall. No fake labels, arrows, captions or specimen tags with lettering. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "messy scrapbook, multiple competing specimens, fake labels, tiny text, neon colour, plastic 3d render, stock photo collage, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a luminous drop of water falling through a sunlit sky above a blue ocean, with layered clouds, a small distant island and fine mist rising from the water. One exquisitely observed central specimen or natural system with accurate scientific detail and quiet editorial clarity, layered like a museum plate but contemporary, generous paper margin and a calm open area. mineral teal, slate ink and warm cream paper one centered vertical plate with a disciplined margin of untouched paper soft layered cut-paper shadows with clean edges Leave one clean low-detail calm open area and one strong focal subject; no typography, labels, numbers or letter-like symbols. Design like a contemporary science/nature field guide: single specimen or system, crisp detail at the focal point, calm paper field for calm open space and subtitle, strong silhouette at 100 px tall. No fake labels, arrows, captions or specimen tags with lettering. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "messy scrapbook, multiple competing specimens, fake labels, tiny text, neon colour, plastic 3d render, stock photo collage, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "1184",
+      "--height",
+      "1536",
+      "--seed",
+      "894736538",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/science-field-guide-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a luminous drop of water falling through a sunlit sky above a blue ocean, with layered clouds, a small distant island and fine mist rising from the water. One exquisitely observed central specimen or natural system with accurate scientific detail and quiet editorial clarity, layered like a museum plate but contemporary, generous paper margin and a calm open area. mineral teal, slate ink and warm cream paper one centered vertical plate with a disciplined margin of untouched paper soft layered cut-paper shadows with clean edges Leave one clean low-detail calm open area and one strong focal subject; no typography, labels, numbers or letter-like symbols. Design like a contemporary science/nature field guide: single specimen or system, crisp detail at the focal point, calm paper field for calm open space and subtitle, strong silhouette at 100 px tall. No fake labels, arrows, captions or specimen tags with lettering. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"messy scrapbook, multiple competing specimens, fake labels, tiny text, neon colour, plastic 3d render, stock photo collage, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 1184 --height 1536 --seed 894736538 --width-in 8.5 --height-in 11 --wait --out out/science-field-guide-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "eefd42585070f2cd692d343c8e4978749c696b48fc38dad455e8d06b4c5256b0",
+    "negative_sha256": "563342747ca7077cd375704ab4d23d4bfc31fcf3d8d9d6b28bb268b05a4b711b",
+    "seed": 894736538,
+    "aesthetic_refs": [
+      "poster-looks-tested-recipes#botanical",
+      "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "single-focal-point",
+    "no-lettering-in-art",
+    "title-contrast-on-art"
+  ],
+  "evidence": [
+    "book-interiors 08/three-weights-of-illustration",
+    "design-intelligence L12 poster-looks-tested-recipes#botanical",
+    "design-intelligence L14 calm-zone cover design"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "kind": "cover",
+  "group": "weather",
+  "job_name": "weather-cover-1-science-field-guide-cover",
+  "dest": "assets/covers/weather/science-field-guide-cover.png",
+  "print_box_in": {
+    "width": 8.5,
+    "height": 11.0
+  },
+  "upscale_scale": 3
+}

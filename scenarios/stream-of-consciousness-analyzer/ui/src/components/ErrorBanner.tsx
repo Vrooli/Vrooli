@@ -1,6 +1,7 @@
 // DOC: docs/concepts/ARCHITECTURE.md#ui-layer
 import { AlertTriangle, RefreshCw, X } from "lucide-react";
 import { ApiRequestError } from "../lib/api";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface Props {
   error: Error | null;
@@ -28,23 +29,23 @@ export function ErrorBanner({ error, onRetry, onDismiss }: Props) {
       <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="flex-1">{message}</span>
       {canRetry && onRetry && (
-        <button
+        <RclButton type="submit"
           data-testid="error-retry-btn"
           onClick={onRetry}
           className="p-1 rounded hover:bg-white/10 text-red-300 hover:text-white"
           aria-label="Retry"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        </RclButton>
       )}
       {onDismiss && (
-        <button
+        <RclButton type="submit"
           onClick={onDismiss}
           className="p-1 rounded hover:bg-white/10 text-red-300 hover:text-white"
           aria-label="Dismiss error"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        </RclButton>
       )}
     </div>
   );

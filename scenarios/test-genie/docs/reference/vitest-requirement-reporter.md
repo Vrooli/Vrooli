@@ -21,7 +21,7 @@ Without this reporter, Vitest tests wouldn't integrate with Vrooli's requirement
 ## Installation
 
 ```bash
-pnpm add @vrooli/vitest-requirement-reporter@workspace:*
+pnpm add @vrooli/vitest-requirement-reporter@file:../../../packages/vitest-requirement-reporter
 ```
 
 ## Basic Setup
@@ -52,16 +52,16 @@ Tag tests with `[REQ:ID]` in describe/it names:
 
 ```typescript
 // Suite-level (all tests inherit)
-describe('projectStore [REQ:BAS-WORKFLOW-PERSIST-CRUD]', () => {
+describe('projectStore [REQ:DEMO-WORKFLOW-PERSIST-CRUD]', () => {
   it('fetches projects', async () => { ... });
   it('creates project', async () => { ... });
 });
 
 // Test-level
-it('validates names [REQ:BAS-PROJECT-VALIDATION]', async () => { ... });
+it('validates names [REQ:DEMO-PROJECT-VALIDATION]', async () => { ... });
 
 // Multiple requirements
-describe('CRUD [REQ:BAS-WORKFLOW-PERSIST-CRUD, BAS-PROJECT-API]', () => {
+describe('CRUD [REQ:DEMO-WORKFLOW-PERSIST-CRUD, DEMO-PROJECT-API]', () => {
   it('handles operations', async () => { ... });
 });
 ```
@@ -73,7 +73,7 @@ describe('CRUD [REQ:BAS-WORKFLOW-PERSIST-CRUD, BAS-PROJECT-API]', () => {
 ```json
 {
   "generated_at": "2025-11-04T18:32:15.234Z",
-  "scenario": "browser-automation-studio",
+  "scenario": "device-control",
   "phase": "unit",
   "test_framework": "vitest",
   "total_tests": 24,
@@ -83,7 +83,7 @@ describe('CRUD [REQ:BAS-WORKFLOW-PERSIST-CRUD, BAS-PROJECT-API]', () => {
   "duration_ms": 3421,
   "requirements": [
     {
-      "id": "BAS-WORKFLOW-PERSIST-CRUD",
+      "id": "DEMO-WORKFLOW-PERSIST-CRUD",
       "status": "passed",
       "evidence": "ui/src/stores/__tests__/projectStore.test.ts:projectStore > fetches; ...",
       "duration_ms": 187,
@@ -178,14 +178,14 @@ Tags in `describe` blocks apply to **all child tests**:
 
 ```typescript
 // All 3 tests inherit the tag
-describe('projectStore [REQ:BAS-WORKFLOW-PERSIST-CRUD]', () => {
+describe('projectStore [REQ:DEMO-WORKFLOW-PERSIST-CRUD]', () => {
   it('fetches projects', () => { ... });  // Inherits REQ tag
   it('creates project', () => { ... });   // Inherits REQ tag
   it('updates project', () => { ... });   // Inherits REQ tag
 });
 
 // Nested suites inherit too
-describe('CRUD operations [REQ:BAS-WORKFLOW-PERSIST-CRUD]', () => {
+describe('CRUD operations [REQ:DEMO-WORKFLOW-PERSIST-CRUD]', () => {
   describe('create', () => {
     it('validates input', () => { ... });    // Inherits tag
     it('persists to DB', () => { ... });     // Inherits tag
@@ -193,8 +193,8 @@ describe('CRUD operations [REQ:BAS-WORKFLOW-PERSIST-CRUD]', () => {
 });
 
 // Test-level tags ADD to suite tags (both tags apply)
-describe('projectStore [REQ:BAS-WORKFLOW-PERSIST-CRUD]', () => {
-  it('validates names [REQ:BAS-PROJECT-VALIDATION]', () => { ... });  // Has BOTH tags
+describe('projectStore [REQ:DEMO-WORKFLOW-PERSIST-CRUD]', () => {
+  it('validates names [REQ:DEMO-PROJECT-VALIDATION]', () => { ... });  // Has BOTH tags
 });
 ```
 
@@ -222,7 +222,7 @@ Vitest runs
 After modifying this reporter inside the monorepo, run the refresh helper so dependent scenarios reinstall and rebuild with the new code:
 
 ```bash
-./scripts/scenarios/tools/refresh-shared-package.sh vitest-requirement-reporter <scenario|all> [--no-restart]
+vrooli package refresh vitest-requirement-reporter all --no-restart
 ```
 
 ## Troubleshooting
@@ -254,9 +254,9 @@ After modifying this reporter inside the monorepo, run the refresh helper so dep
 3. **Tag pattern doesn't match**
    ```typescript
    // Test uses:
-   it('test [REQ:BAS-WORKFLOW-CRUD]', () => { ... })
+   it('test [REQ:DEMO-WORKFLOW-CRUD]', () => { ... })
    // But requirement registry has:
-   { "id": "BAS-WORKFLOW-PERSIST-CRUD", ... }  // Different ID!
+   { "id": "DEMO-WORKFLOW-PERSIST-CRUD", ... }  // Different ID!
    ```
 
 4. **Requirement not in registry**
@@ -272,10 +272,10 @@ After modifying this reporter inside the monorepo, run the refresh helper so dep
 
 ```typescript
 // Skipped tests are ignored
-it.skip('test [REQ:BAS-WORKFLOW-CRUD]', () => { ... })  // Won't track
+it.skip('test [REQ:DEMO-WORKFLOW-CRUD]', () => { ... })  // Won't track
 
 // Only executed tests tracked
-it('test [REQ:BAS-WORKFLOW-CRUD]', () => { ... })
+it('test [REQ:DEMO-WORKFLOW-CRUD]', () => { ... })
 ```
 
 ### Output File Not Generated
@@ -290,18 +290,18 @@ it('test [REQ:BAS-WORKFLOW-CRUD]', () => { ... })
 **Check format:**
 ```typescript
 // Correct - comma with optional space
-describe('CRUD [REQ:BAS-WORKFLOW-CRUD, BAS-PROJECT-API]', () => { ... })
+describe('CRUD [REQ:DEMO-WORKFLOW-CRUD, DEMO-PROJECT-API]', () => { ... })
 
 // Also correct
-describe('CRUD [REQ:BAS-WORKFLOW-CRUD,BAS-PROJECT-API]', () => { ... })
+describe('CRUD [REQ:DEMO-WORKFLOW-CRUD,DEMO-PROJECT-API]', () => { ... })
 
 // Wrong - semicolon separator
-describe('CRUD [REQ:BAS-WORKFLOW-CRUD; BAS-PROJECT-API]', () => { ... })
+describe('CRUD [REQ:DEMO-WORKFLOW-CRUD; DEMO-PROJECT-API]', () => { ... })
 ```
 
 ## See Also
 
 - [Requirements Sync Guide](../phases/business/requirements-sync.md) - Complete auto-sync system
-- [Scenario Unit Testing](../phases/unit/scenario-unit-testing.md) - Writing tagged unit tests
+- [Test Authoring Guide](/docs/testing/UNIT-TEST-AUTHORING.md) - Writing tagged unit tests
 - [Requirement Schema](requirement-schema.md) - Registry structure
-- [Test Runners](../phases/unit/test-runners.md) - Language-specific runners
+- [Testing Guide](/docs/TESTING.md) - Scenario and package test commands

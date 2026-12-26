@@ -4,8 +4,12 @@ import axios from 'axios'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { Search, Book, Code, Filter, Download, Zap, Menu, X } from 'lucide-react'
+import { Card } from '@vrooli/react-component-library/Card/1'
 import { resolveApiBase, buildApiUrl } from '@vrooli/api-base'
 import './App.css'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const normalizeBasePath = (basePath) => {
   if (!basePath || basePath === '/') {
@@ -120,7 +124,7 @@ function CookbookLayout({ children }) {
         <h1>Service Unavailable</h1>
         <p>Cannot connect to Scalable App Cookbook API</p>
         <p className="error-detail">{error}</p>
-        <button onClick={() => window.location.reload()}>Retry</button>
+        <RclButton type="submit" onClick={() => window.location.reload()}>Retry</RclButton>
       </div>
     )
   }
@@ -264,7 +268,7 @@ function Sidebar({ chapters, stats }) {
       <div className="sidebar-header">
         <div className="sidebar-header-top">
           {isMobile && (
-            <button
+            <RclButton
               type="button"
               className="mobile-nav-toggle mobile-nav-toggle--icon-only"
               onClick={() => setIsMobileQuickAccessOpen((open) => !open)}
@@ -277,7 +281,7 @@ function Sidebar({ chapters, stats }) {
               <span className="sr-only">
                 {isMobileQuickAccessOpen ? 'Close menu' : 'Open menu'}
               </span>
-            </button>
+            </RclButton>
           )}
           <Link to="/" className="sidebar-title">
             <Book className="sidebar-icon" />
@@ -294,7 +298,7 @@ function Sidebar({ chapters, stats }) {
       <div className="search-container">
         <div className="search-box">
           <Search className="search-icon" />
-          <input
+          <RclInput
             type="text"
             placeholder="Search patterns..."
             className="search-input"
@@ -339,14 +343,14 @@ function Sidebar({ chapters, stats }) {
             >
               <div className="quick-access-drawer-header">
                 <div id="quick-access-drawer-title" className="quick-access-drawer-title">Quick Access</div>
-                <button
+                <RclButton
                   type="button"
                   className="quick-access-drawer-close"
                   onClick={() => setIsMobileQuickAccessOpen(false)}
                 >
                   <X className="quick-access-drawer-close-icon" aria-hidden="true" />
                   <span className="sr-only">Close quick access</span>
-                </button>
+                </RclButton>
               </div>
               {renderQuickAccessLinks('mobile')}
             </div>
@@ -427,22 +431,22 @@ function HomePage() {
         <div className="home-section">
           <h2>🎯 What's Inside</h2>
           <div className="feature-grid">
-            <div className="feature-card">
+            <Card className="feature-card">
               <h3>38 Comprehensive Chapters</h3>
               <p>From architectural foundations to AI/ML patterns, covering every aspect of scalable application design.</p>
-            </div>
-            <div className="feature-card">
+            </Card>
+            <Card className="feature-card">
               <h3>Machine-Actionable Recipes</h3>
               <p>JSON-structured recipes that agents can execute automatically, with validation and rollback instructions.</p>
-            </div>
-            <div className="feature-card">
+            </Card>
+            <Card className="feature-card">
               <h3>Maturity Progression</h3>
               <p>L0 (Prototype) → L4 (Enterprise) - patterns that grow with your application's needs.</p>
-            </div>
-            <div className="feature-card">
+            </Card>
+            <Card className="feature-card">
               <h3>Multi-Language Support</h3>
               <p>Reference implementations in Go, JavaScript/TypeScript, Python, Java, and more.</p>
-            </div>
+            </Card>
           </div>
         </div>
 
@@ -652,7 +656,7 @@ function RecipeModal({ recipe, onClose }) {
       <div className="modal" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <h2>{recipe.title}</h2>
-          <button className="modal-close" onClick={onClose}>×</button>
+          <RclButton type="submit" className="modal-close" onClick={onClose}>×</RclButton>
         </div>
         
         <div className="modal-content">
@@ -681,13 +685,13 @@ function RecipeModal({ recipe, onClose }) {
                 <h3>Reference Implementations</h3>
                 <div className="language-tabs">
                   {implementations.map(impl => (
-                    <button
+                    <RclButton type="submit"
                       key={impl.language}
                       className={`language-tab ${selectedLanguage === impl.language ? 'active' : ''}`}
                       onClick={() => setSelectedLanguage(impl.language)}
                     >
                       {impl.language}
-                    </button>
+                    </RclButton>
                   ))}
                 </div>
                 
@@ -726,11 +730,11 @@ function RecipeModal({ recipe, onClose }) {
         </div>
         
         <div className="modal-actions">
-          <button className="btn" onClick={onClose}>Close</button>
-          <button className="btn primary">
+          <RclButton type="submit" className="btn" onClick={onClose}>Close</RclButton>
+          <RclButton type="submit" className="btn primary">
             <Download className="btn-icon" />
             Generate Code
-          </button>
+          </RclButton>
         </div>
       </div>
     </div>
@@ -790,44 +794,31 @@ function SearchPage() {
 
       <form onSubmit={handleSearch} className="search-form">
         <div className="search-fields">
-          <input
+          <RclInput
             type="text"
             placeholder="Search patterns, descriptions..."
             className="search-input large"
             value={filters.query}
             onChange={(e) => setFilters(prev => ({ ...prev, query: e.target.value }))}
           />
-          <button type="submit" className="btn primary">
+          <RclButton type="submit" className="btn primary">
             <Search className="btn-icon" />
             Search
-          </button>
+          </RclButton>
         </div>
         
         <div className="filter-row">
-          <select
+          <RclSelect options={[{ value: "", label: "All Chapters" }, { value: "Part A - Architectural Foundations", label: "Part A - Architectural Foundations" }, { value: "Part B - Resiliency & Scale", label: "Part B - Resiliency & Scale" }, { value: "Part C - Platform & Operations", label: "Part C - Platform & Operations" }, { value: "Part D - Security, Privacy, Compliance", label: "Part D - Security, Privacy, Compliance" }]}
             className="filter-select"
             value={filters.chapter}
-            onChange={(e) => setFilters(prev => ({ ...prev, chapter: e.target.value }))}
-          >
-            <option value="">All Chapters</option>
-            <option value="Part A - Architectural Foundations">Part A - Architectural Foundations</option>
-            <option value="Part B - Resiliency & Scale">Part B - Resiliency & Scale</option>
-            <option value="Part C - Platform & Operations">Part C - Platform & Operations</option>
-            <option value="Part D - Security, Privacy, Compliance">Part D - Security, Privacy, Compliance</option>
-          </select>
+            onValueChange={(selectedValue) => setFilters(prev => ({ ...prev, chapter: selectedValue }))}
+          ></RclSelect>
           
-          <select
+          <RclSelect options={[{ value: "", label: "All Levels" }, { value: "L0", label: "L0 - Prototype" }, { value: "L1", label: "L1 - Single-node" }, { value: "L2", label: "L2 - HA/Multi-AZ" }, { value: "L3", label: "L3 - Global" }, { value: "L4", label: "L4 - Enterprise" }]}
             className="filter-select"
             value={filters.maturity_level}
-            onChange={(e) => setFilters(prev => ({ ...prev, maturity_level: e.target.value }))}
-          >
-            <option value="">All Levels</option>
-            <option value="L0">L0 - Prototype</option>
-            <option value="L1">L1 - Single-node</option>
-            <option value="L2">L2 - HA/Multi-AZ</option>
-            <option value="L3">L3 - Global</option>
-            <option value="L4">L4 - Enterprise</option>
-          </select>
+            onValueChange={(selectedValue) => setFilters(prev => ({ ...prev, maturity_level: selectedValue }))}
+          ></RclSelect>
         </div>
       </form>
 

@@ -1,0 +1,235 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.requests;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/requests;requests_v1";
+
+// TimeRequestService is the one way any app asks for some of the owner's
+// time: "N minutes for this, by this day, ideally in these hours". Planner
+// decides where it goes; the app never picks a clock time and Planner never
+// calls the app back. The app reads where its requests stand with
+// GetTimeRequest or ListTimeRequests.
+//
+// App calls (Upsert, Withdraw, Get, List) take the app id from the caller's
+// authenticated service principal, never from the body. The owner calls
+// ListTimeRequests (all apps, or one app_id), ListRequestApps and
+// SetRequestAppPolicy; waiting requests are decided in the Inbox.
+service TimeRequestService {
+  // Creates or updates the app's request external_id. Retrying the same
+  // (external_id, source_revision) returns the current view and changes
+  // nothing; a new source_revision replaces the request's facts.
+  rpc UpsertTimeRequest(UpsertTimeRequestRequest) returns (UpsertTimeRequestResponse);
+  // The app no longer needs the time; any placed block is freed.
+  rpc WithdrawTimeRequest(WithdrawTimeRequestRequest) returns (WithdrawTimeRequestResponse);
+  rpc GetTimeRequest(GetTimeRequestRequest) returns (GetTimeRequestResponse);
+  // The app's sync pull: requests whose view changed after since_revision.
+  rpc ListTimeRequests(ListTimeRequestsRequest) returns (ListTimeRequestsResponse);
+  // Owner: every registered app with its kinds and the owner's policy.
+  rpc ListRequestApps(ListRequestAppsRequest) returns (ListRequestAppsResponse);
+  // Owner: place an app's requests automatically, ask first, or turn it off.
+  rpc SetRequestAppPolicy(SetRequestAppPolicyRequest) returns (SetRequestAppPolicyResponse);
+}
+
+// PlacementHint is what the app would like; the owner's app policy wins.
+enum PlacementHint {
+  // The app's registered default.
+  PLACEMENT_HINT_UNSPECIFIED = 0;
+  // Fit it in without asking.
+  PLACEMENT_HINT_AUTO = 1;
+  // Wait in the Inbox until the owner says yes.
+  PLACEMENT_HINT_ASK = 2;
+}
+
+// PreferredWindow is a soft time-of-day preference. The planner favours
+// slots inside it by strength but places outside it when nothing fits.
+message PreferredWindow {
+  // ISO weekdays, Monday = 1 through Sunday = 7. Empty means every day.
+  repeated int32 weekdays = 1;
+  // Minutes after local midnight; start < end <= 1440.
+  int32 start_minute = 2;
+  int32 end_minute = 3;
+  // 0 (barely) to 1 (strongly). 0 is read as 0.5.
+  double strength = 4;
+}
+
+message UpsertTimeRequestRequest {
+  // The app's own stable id for the thing that needs time (1-128 of
+  // [A-Za-z0-9._:-]).
+  string external_id = 1;
+  // Opaque version of the app's facts; a new value replaces the request.
+  string source_revision = 2;
+  // 1-140 printable characters, shown on the owner's calendar.
+  string title = 3;
+  // Optional detail line (at most 500 characters).
+  string note = 4;
+  // Where the owner continues in the app: a path inside the app ("/meals/42")
+  // or an absolute http(s) address.
+  string open_url = 5;
+  // One of the app's registered kinds; empty uses the app's first kind.
+  string kind = 6;
+  // How long it takes (1-480). 0 uses the kind's default length.
+  int32 minutes = 7;
+  // YYYY-MM-DD in the owner's timezone; not placed before this day. Empty
+  // means from now.
+  string earliest_local_date = 8;
+  // YYYY-MM-DD in the owner's timezone; placed on or before this day when
+  // possible. Empty means no due day.
+  string due_local_date = 9;
+  repeated PreferredWindow preferred = 10;
+  // Whether the block takes the owner's attention (counts as busy). Absent
+  // uses the app's registered default.
+  optional bool needs_me = 11;
+  PlacementHint placement_hint = 12;
+  // Optional hard time-of-day bounds, minutes after local midnight. Both 0
+  // means none.
+  int32 not_before_minute = 13;
+  int32 not_after_minute = 14;
+}
+
+message UpsertTimeRequestResponse {
+  TimeRequestView request = 1;
+}
+
+message WithdrawTimeRequestRequest {
+  string external_id = 1;
+}
+message WithdrawTimeRequestResponse {
+  TimeRequestView request = 1;
+}
+
+message GetTimeRequestRequest {
+  string external_id = 1;
+  // Owner calls only: the app whose request to read.
+  string app_id = 2;
+}
+message GetTimeRequestResponse {
+  TimeRequestView request = 1;
+}
+
+message ListTimeRequestsRequest {
+  // Only requests whose revision is greater. 0 lists everything.
+  int64 since_revision = 1;
+  // Owner calls only: one app's requests; empty lists every app. Ignored for
+  // app callers, who only ever see their own.
+  string app_id = 2;
+}
+message ListTimeRequestsResponse {
+  repeated TimeRequestView requests = 1;
+  // The highest revision returned or already seen; pass it back as
+  // since_revision on the next pull.
+  int64 revision = 2;
+}
+
+enum TimeRequestState {
+  TIME_REQUEST_STATE_UNSPECIFIED = 0;
+  // On the owner's calendar; see placements.
+  TIME_REQUEST_STATE_PLACED = 1;
+  // Waiting in the owner's Inbox ("Ask me first").
+  TIME_REQUEST_STATE_WAITING_FOR_OWNER = 2;
+  // Accepted but no free time fits within the planning horizon.
+  TIME_REQUEST_STATE_UNPLACEABLE = 3;
+  // The owner said no, or turned the app off.
+  TIME_REQUEST_STATE_DECLINED = 4;
+  // The owner finished it.
+  TIME_REQUEST_STATE_DONE = 5;
+  // The app withdrew it.
+  TIME_REQUEST_STATE_WITHDRAWN = 6;
+}
+
+// TimeRequestPlacement is one block of a placed request in the owner's
+// timezone. Long requests may be split into several blocks.
+message TimeRequestPlacement {
+  string local_date = 1;
+  int32 start_minute = 2;
+  int32 minutes = 3;
+  // The owner put this block there by hand; the planner will not move it.
+  bool pinned = 4;
+}
+
+message TimeRequestView {
+  // Planner's id for the request.
+  string id = 1;
+  string app_id = 2;
+  string external_id = 3;
+  string source_revision = 4;
+  string title = 5;
+  string kind = 6;
+  // The length used: the request's minutes, else the kind default.
+  int32 minutes = 7;
+  TimeRequestState state = 8;
+  // Placed blocks, earliest first. Empty unless state is PLACED.
+  repeated TimeRequestPlacement placements = 9;
+  // True when Planner will remind the owner at the placed time. When false
+  // (Planner did not place it, or the block does not need the owner) the
+  // app sends its own reminder if it wants one.
+  bool planner_reminds = 10;
+  // Advances whenever anything in this view changes.
+  int64 revision = 11;
+  string due_local_date = 12;
+  // Set when the request is placed after its due day, or cannot be placed:
+  // the owner-facing reason ("Won't fit by Dec 22").
+  string unfit_reason = 13;
+  bool needs_me = 14;
+  google.protobuf.Timestamp updated_at = 15;
+  // Planner's work item for the request; empty while it waits or when it
+  // does not need the owner.
+  string work_item_id = 16;
+  // The absolute address of open_url for the browser asking; empty when it
+  // cannot be resolved.
+  string open_url = 17;
+  string note = 18;
+}
+
+// AppPolicy is the owner's choice for one app's requests.
+enum AppPolicy {
+  // No owner choice: the request's hint, else the app's default.
+  APP_POLICY_UNSPECIFIED = 0;
+  // Place automatically.
+  APP_POLICY_AUTO = 1;
+  // Ask me first.
+  APP_POLICY_ASK = 2;
+  // Ignore this app's requests.
+  APP_POLICY_OFF = 3;
+}
+
+message RequestKind {
+  string id = 1;
+  string label = 2;
+  int32 default_minutes = 3;
+}
+
+// RequestApp is one registered app (api/internal/apps/apps.json).
+message RequestApp {
+  string id = 1;
+  string display_name = 2;
+  // Design colour token for the app's calendar source.
+  string color_token = 3;
+  // The app's registered default (AUTO or ASK).
+  AppPolicy default_policy = 4;
+  // The owner's choice; UNSPECIFIED when the owner has not chosen.
+  AppPolicy policy = 5;
+  // What applies now: the owner's choice, else the default.
+  AppPolicy effective_policy = 6;
+  repeated RequestKind kinds = 7;
+  bool needs_me_default = 8;
+  // Whether the app can send time requests (some apps only report activity).
+  bool requests_time = 9;
+  // Open requests (placed, waiting or unplaceable).
+  int32 open_requests = 10;
+}
+
+message ListRequestAppsRequest {}
+message ListRequestAppsResponse {
+  repeated RequestApp apps = 1;
+}
+
+message SetRequestAppPolicyRequest {
+  string app_id = 1;
+  // UNSPECIFIED returns the app to its default.
+  AppPolicy policy = 2;
+}
+message SetRequestAppPolicyResponse {
+  RequestApp app = 1;
+}

@@ -1,0 +1,24 @@
+{
+  "coverage": "NOW",
+  "description": "Live-mode subscription cohorts. This view measures checkout completion. Payment and refund totals belong to the separately qualified live revenue read.",
+  "format": "integer",
+  "id": "bundle_checkout_live",
+  "kind": "funnel",
+  "label": "Business Suite · Live checkout",
+  "shape": "series",
+  "source": {
+    "binding": "scenario:landing-page-business-suite",
+    "contractVersion": "business-digest.v1",
+    "expectedUnit": "count",
+    "featureId": "commerce_funnel/live/business-suite",
+    "integrationId": "landing-page-business-suite",
+    "origin": "production",
+    "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+    "select": "commerce_funnel/live/business-suite",
+    "selector": "commerce_funnel/live/business-suite",
+    "sourceTimePolicy": "producer_required",
+    "team": "monetization",
+    "ttlSeconds": 300
+  },
+  "unit": "count"
+}

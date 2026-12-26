@@ -1,0 +1,29 @@
+/* Screen size and zoom controls, shared by the review canvas and the full-window preview. */
+.viewport-controls { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.viewport-controls .vp-select { min-width: 0; }
+.viewport-controls select,
+.viewport-controls .vp-btn { height: 30px; border: 1px solid var(--border, #33425e); border-radius: 7px; background: var(--surface, #121a29); color: var(--fg, #e8eefb); font: 550 12px/1 var(--font-sans, Inter, system-ui, sans-serif); }
+.viewport-controls select { max-width: 100%; padding: 0 6px; text-overflow: ellipsis; }
+.viewport-controls .vp-btn { min-width: 30px; padding: 0 8px; cursor: pointer; }
+.viewport-controls .vp-btn:hover { background: var(--surface-muted, #1b2740); }
+.viewport-controls .vp-btn[aria-pressed="true"] { background: var(--primary-soft, #223266); border-color: var(--primary, #7d92ff); }
+.viewport-controls .vp-btn[hidden] { display: none; }
+.viewport-controls :is(select, .vp-btn):focus-visible { outline: 2px solid var(--primary, #7d92ff); outline-offset: 1px; }
+.viewport-controls .vp-zoom { display: inline-flex; }
+.viewport-controls .vp-zoom .vp-btn { border-radius: 0; margin-left: -1px; font-variant-numeric: tabular-nums; }
+.viewport-controls .vp-zoom .vp-btn:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+.viewport-controls .vp-zoom .vp-btn:last-child { border-radius: 0 7px 7px 0; }
+.viewport-controls .vp-level { min-width: 50px; }
+.vp-host { justify-content: center; align-items: center; }
+@media (pointer: coarse), (max-width: 720px) {
+  .viewport-controls { flex: 1; gap: 6px; }
+  .viewport-controls .vp-select { flex: 1; }
+  .viewport-controls select { width: 100%; height: 44px; font-size: 16px; }
+  .viewport-controls .vp-btn { height: 44px; min-width: 44px; font-size: 14px; }
+}
+/* On a phone the size name needs the room. Reload stays available from the full preview. */
+@media (max-width: 640px) { .viewport-controls ~ [data-action="preview-reload"] { display: none; } }
+/* The frame is the size of the chosen screen, not of the panel it is shown in. */
+#box > iframe,
+.preview-stage .preview-frame:not(.preview-frame-image) > iframe { max-width: none; }
+.preview-stage .preview-frame:not(.preview-frame-image) > .canvas-overlay { right: auto; bottom: auto; max-width: none; }

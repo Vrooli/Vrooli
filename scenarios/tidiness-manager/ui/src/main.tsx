@@ -2,7 +2,9 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge/child";
-import { ToastProvider } from "./components/ui/toast";
+import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
+import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
 import App from "./App";
 import "./styles.css";
 
@@ -47,12 +49,19 @@ if (
   (window as unknown as Record<string, unknown>)[BRIDGE_FLAG] = true;
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root");
+if (!rootElement) {
+  throw new Error("Root element #root was not found");
+}
+
+initSpatialNav();
+ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>
+      <ToastManagerProvider>
         <App />
-      </ToastProvider>
+        <Toast />
+      </ToastManagerProvider>
     </QueryClientProvider>
   </React.StrictMode>
 );

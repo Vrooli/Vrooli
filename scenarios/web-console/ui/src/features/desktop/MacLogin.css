@@ -1,0 +1,121 @@
+.mac-login {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: clamp(19rem, 54dvh, 30rem);
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+  background: var(--color-background);
+  container-type: inline-size;
+}
+
+.mac-login-content,
+.mac-login-form {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  gap: 1rem;
+}
+
+.mac-login-content {
+  padding: clamp(1rem, 6cqi, 3rem);
+  text-align: center;
+}
+
+.mac-login-content > svg { color: var(--color-primary); }
+.mac-login h3 { font-size: 1.3rem; font-weight: 650; letter-spacing: -.025em; }
+.mac-login p { max-width: 39ch; text-wrap: pretty; font-size: .96rem; line-height: 1.55; color: var(--color-muted-foreground); }
+.mac-login .desktop-control-actions { justify-content: center; }
+.mac-login-form { max-width: 20rem; }
+.mac-login-form label { display: grid; width: 100%; gap: .3rem; text-align: start; color: var(--color-muted-foreground); font-size: .88rem; }
+.mac-login input {
+  width: 100%;
+  min-width: 0;
+  padding: .65rem .8rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: .65rem;
+  color: var(--color-foreground);
+  background: var(--color-surface-raised);
+  font-size: 1rem;
+}
+.mac-password-hint { font-size: .88rem; font-weight: 600; }
+.mac-login .mac-paired-account { text-align: center; }
+.mac-login .mac-paired-account input {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  text-align: center;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.mac-login input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.mac-login[data-screen] {
+  min-height: 0;
+  align-items: stretch;
+  grid-template-rows: minmax(10rem, min(65dvh, 65cqi)) auto;
+}
+.mac-login-display { min-height: 0; min-width: 0; overflow: hidden; touch-action: none; }
+.mac-login-display canvas { max-width: none; }
+.mac-login-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .5rem .65rem;
+  font-size: .84rem;
+  background: var(--color-surface);
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.mac-login-bar span:first-child { flex: 1 1 11rem; }
+.mac-login-keys {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  flex-basis: 100%;
+  order: 1;
+}
+.mac-login-keys button { flex-shrink: 0; }
+.desktop-control-pane[data-fullscreen] .mac-login[data-screen] {
+  grid-row: 3 / -1;
+  grid-template-rows: minmax(5rem, 1fr) auto;
+}
+@container (max-width: 26rem) {
+  .mac-login-content { padding: 1.3rem 1rem; }
+  .mac-login .desktop-control-actions { width: 100%; }
+  .mac-login-form button, .mac-login-start { width: 100%; }
+  .mac-login-options { column-gap: .25rem; }
+  .mac-login-options button:not(.mac-login-start) { padding-inline: .6rem; }
+  .mac-login-bar span:first-child { flex-basis: 100%; }
+  .mac-login-bar span:nth-child(2) { margin-inline-end: auto; }
+}
+
+.mac-login-permissions {
+  width: min(100%, 24rem);
+  font-size: .9rem;
+  line-height: 1.5;
+  text-align: start;
+}
+.mac-login-permissions summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  min-height: 2.75rem;
+  color: var(--color-primary);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+.mac-login-permissions summary::-webkit-details-marker { display: none; }
+.mac-login-permissions summary:focus-visible { outline: 2px solid var(--color-focus); }
+.mac-login-permissions[open] svg { transform: rotate(90deg); }
+.mac-login-permissions ol {
+  padding: .85rem 1rem .85rem 2rem;
+  margin-top: .5rem;
+  background: var(--color-surface-raised);
+  border-radius: .75rem;
+  list-style: decimal;
+}
+.mac-login-permissions li + li { margin-top: .6rem; }
+.mac-login-permissions li::marker { color: var(--color-primary); }

@@ -8,9 +8,18 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent } from '@/test-utils/renderWithProviders'
 import { SettingsDialog } from './SettingsDialog'
 import { ThemeProvider } from '@/hooks/use-theme'
+
+const pendingAIStatusRequest = new Promise<never>(() => {})
+
+vi.mock('@/services/skillService', () => ({
+  getAISearchStatus: vi.fn(() => pendingAIStatusRequest),
+  getAISearchReindexStatus: vi.fn(() => pendingAIStatusRequest),
+  reindexAISearch: vi.fn(() => pendingAIStatusRequest),
+  cancelAISearchReindex: vi.fn(() => pendingAIStatusRequest),
+}))
 
 // Wrapper component that provides theme context
 function renderWithTheme(ui: React.ReactElement) {
@@ -32,7 +41,8 @@ describe('SettingsDialog', () => {
         <SettingsDialog isOpen={true} onClose={vi.fn()} />
       )
 
-      expect(screen.getByText('Settings')).toBeInTheDocument()
+      expect(screen.getAllByText('Settings')).toHaveLength(2)
+      expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument()
     })
   })
 
@@ -43,7 +53,7 @@ describe('SettingsDialog', () => {
         <SettingsDialog isOpen={true} onClose={onClose} />
       )
 
-      const closeButton = screen.getByLabelText('Close dialog')
+      const closeButton = screen.getByTestId('settings-dialog.close')
       fireEvent.click(closeButton)
 
       expect(onClose).toHaveBeenCalledTimes(1)

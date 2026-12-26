@@ -1,0 +1,487 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "app.title": {
+      "testId": "app-title",
+      "selector": "[data-testid=\"app-title\"]"
+    },
+    "health.card": {
+      "testId": "health-card",
+      "selector": "[data-testid=\"health-card\"]"
+    },
+    "health.loading": {
+      "testId": "health-loading",
+      "selector": "[data-testid=\"health-loading\"]"
+    },
+    "health.error": {
+      "testId": "health-error",
+      "selector": "[data-testid=\"health-error\"]"
+    },
+    "health.statusValue": {
+      "testId": "health-status-value",
+      "selector": "[data-testid=\"health-status-value\"]"
+    },
+    "health.serviceValue": {
+      "testId": "health-service-value",
+      "selector": "[data-testid=\"health-service-value\"]"
+    },
+    "health.timestampValue": {
+      "testId": "health-timestamp-value",
+      "selector": "[data-testid=\"health-timestamp-value\"]"
+    },
+    "health.refreshButton": {
+      "testId": "health-refresh-button",
+      "selector": "[data-testid=\"health-refresh-button\"]"
+    },
+    "health.refreshCount": {
+      "testId": "health-refresh-count",
+      "selector": "[data-testid=\"health-refresh-count\"]"
+    },
+    "notifications.summary": {
+      "testId": "notifications-summary",
+      "selector": "[data-testid=\"notifications-summary\"]"
+    },
+    "notes.surface": {
+      "testId": "notes-surface",
+      "selector": "[data-testid=\"notes-surface\"]"
+    },
+    "notes.card": {
+      "testId": "notes-card",
+      "selector": "[data-testid=\"notes-card\"]"
+    },
+    "notes.list": {
+      "testId": "notes-list",
+      "selector": "[data-testid=\"notes-list\"]"
+    },
+    "notes.loading": {
+      "testId": "notes-loading",
+      "selector": "[data-testid=\"notes-loading\"]"
+    },
+    "notes.empty": {
+      "testId": "notes-empty",
+      "selector": "[data-testid=\"notes-empty\"]"
+    },
+    "notes.error": {
+      "testId": "notes-error",
+      "selector": "[data-testid=\"notes-error\"]"
+    },
+    "notes.createButton": {
+      "testId": "notes-create-button",
+      "selector": "[data-testid=\"notes-create-button\"]"
+    },
+    "notes.createdAt": {
+      "testId": "notes-created-at",
+      "selector": "[data-testid=\"notes-created-at\"]"
+    },
+    "notes.attachmentCount": {
+      "testId": "notes-attachment-count",
+      "selector": "[data-testid=\"notes-attachment-count\"]"
+    },
+    "notes.attachmentUpload": {
+      "testId": "notes-attachment-upload",
+      "selector": "[data-testid=\"notes-attachment-upload\"]"
+    },
+    "notes.attachmentFile": {
+      "testId": "notes-attachment-file",
+      "selector": "[data-testid=\"notes-attachment-file\"]"
+    },
+    "notes.attachmentButton": {
+      "testId": "notes-attachment-button",
+      "selector": "[data-testid=\"notes-attachment-button\"]"
+    },
+    "notes.attachmentStatus": {
+      "testId": "notes-attachment-status",
+      "selector": "[data-testid=\"notes-attachment-status\"]"
+    },
+    "notes.measure.card": {
+      "testId": "notes-measure-card",
+      "selector": "[data-testid=\"notes-measure-card\"]"
+    },
+    "notes.measure.value": {
+      "testId": "notes-measure-value",
+      "selector": "[data-testid=\"notes-measure-value\"]"
+    },
+    "notes.measure.loading": {
+      "testId": "notes-measure-loading",
+      "selector": "[data-testid=\"notes-measure-loading\"]"
+    },
+    "notes.measure.error": {
+      "testId": "notes-measure-error",
+      "selector": "[data-testid=\"notes-measure-error\"]"
+    },
+    "studio.shell": {
+      "testId": "studio-shell",
+      "selector": "[data-testid=\"studio-shell\"]"
+    },
+    "studio.skip": {
+      "testId": "studio-skip",
+      "selector": "[data-testid=\"studio-skip\"]"
+    },
+    "studio.sidebar": {
+      "testId": "studio-sidebar",
+      "selector": "[data-testid=\"studio-sidebar\"]"
+    },
+    "studio.main": {
+      "testId": "studio-main",
+      "selector": "[data-testid=\"studio-main\"]"
+    },
+    "studio.settingsLink": {
+      "testId": "studio-settings-link",
+      "selector": "[data-testid=\"studio-settings-link\"]"
+    },
+    "settingsPage.themeSelect": {
+      "testId": "page-settings-theme",
+      "selector": "[data-testid=\"page-settings-theme\"]"
+    },
+    "settingsPage.localeSelect": {
+      "testId": "page-settings-locale",
+      "selector": "[data-testid=\"page-settings-locale\"]"
+    },
+    "settingsPage.motionSelect": {
+      "testId": "page-settings-motion",
+      "selector": "[data-testid=\"page-settings-motion\"]"
+    },
+    "pages.concepts": {
+      "testId": "page-concepts",
+      "selector": "[data-testid=\"page-concepts\"]"
+    },
+    "pages.review": {
+      "testId": "page-review",
+      "selector": "[data-testid=\"page-review\"]"
+    },
+    "pages.bookshelf": {
+      "testId": "page-bookshelf",
+      "selector": "[data-testid=\"page-bookshelf\"]"
+    },
+    "pages.revisions": {
+      "testId": "page-revisions",
+      "selector": "[data-testid=\"page-revisions\"]"
+    },
+    "pages.notes": {
+      "testId": "page-notes",
+      "selector": "[data-testid=\"page-notes\"]"
+    },
+    "pages.settings": {
+      "testId": "page-settings",
+      "selector": "[data-testid=\"page-settings\"]"
+    },
+    "concepts.list": {
+      "testId": "concepts-list",
+      "selector": "[data-testid=\"concepts-list\"]"
+    },
+    "concepts.row": {
+      "testId": "concepts-row",
+      "selector": "[data-testid=\"concepts-row\"]"
+    },
+    "concepts.wall": {
+      "testId": "concepts-wall",
+      "selector": "[data-testid=\"concepts-wall\"]"
+    },
+    "concepts.detail": {
+      "testId": "concepts-detail",
+      "selector": "[data-testid=\"concepts-detail\"]"
+    },
+    "concepts.versions": {
+      "testId": "concepts-versions",
+      "selector": "[data-testid=\"concepts-versions\"]"
+    },
+    "concepts.covers": {
+      "testId": "concepts-covers",
+      "selector": "[data-testid=\"concepts-covers\"]"
+    },
+    "concepts.cover": {
+      "testId": "concepts-cover",
+      "selector": "[data-testid=\"concepts-cover\"]"
+    },
+    "concepts.coverPrefer": {
+      "testId": "concepts-cover-prefer",
+      "selector": "[data-testid=\"concepts-cover-prefer\"]"
+    },
+    "concepts.reader": {
+      "testId": "concepts-reader",
+      "selector": "[data-testid=\"concepts-reader\"]"
+    },
+    "concepts.coverMark": {
+      "testId": "concepts-cover-mark",
+      "selector": "[data-testid=\"concepts-cover-mark\"]"
+    },
+    "concepts.completeButton": {
+      "testId": "concepts-complete-button",
+      "selector": "[data-testid=\"concepts-complete-button\"]"
+    },
+    "concepts.completeConfirm": {
+      "testId": "concepts-complete-confirm",
+      "selector": "[data-testid=\"concepts-complete-confirm\"]"
+    },
+    "feedback.section": {
+      "testId": "feedback-section",
+      "selector": "[data-testid=\"feedback-section\"]"
+    },
+    "feedback.sheet": {
+      "testId": "feedback-sheet",
+      "selector": "[data-testid=\"feedback-sheet\"]"
+    },
+    "feedback.tabs": {
+      "testId": "feedback-tabs",
+      "selector": "[data-testid=\"feedback-tabs\"]"
+    },
+    "feedback.dock": {
+      "testId": "feedback-dock",
+      "selector": "[data-testid=\"feedback-dock\"]"
+    },
+    "feedback.dockMark": {
+      "testId": "feedback-dock-mark",
+      "selector": "[data-testid=\"feedback-dock-mark\"]"
+    },
+    "feedback.dockOpen": {
+      "testId": "feedback-dock-open",
+      "selector": "[data-testid=\"feedback-dock-open\"]"
+    },
+    "feedback.facets": {
+      "testId": "feedback-facets",
+      "selector": "[data-testid=\"feedback-facets\"]"
+    },
+    "feedback.composer": {
+      "testId": "feedback-composer",
+      "selector": "[data-testid=\"feedback-composer\"]"
+    },
+    "feedback.text": {
+      "testId": "feedback-text",
+      "selector": "[data-testid=\"feedback-text\"]"
+    },
+    "feedback.tray": {
+      "testId": "feedback-tray",
+      "selector": "[data-testid=\"feedback-tray\"]"
+    },
+    "feedback.trayMark": {
+      "testId": "feedback-tray-mark",
+      "selector": "[data-testid=\"feedback-tray-mark\"]"
+    },
+    "feedback.composerMark": {
+      "testId": "feedback-composer-mark",
+      "selector": "[data-testid=\"feedback-composer-mark\"]"
+    },
+    "feedback.filePicker": {
+      "testId": "feedback-file-picker",
+      "selector": "[data-testid=\"feedback-file-picker\"]"
+    },
+    "feedback.verdict": {
+      "testId": "feedback-verdict",
+      "selector": "[data-testid=\"feedback-verdict\"]"
+    },
+    "feedback.ratingsToggle": {
+      "testId": "feedback-ratings-toggle",
+      "selector": "[data-testid=\"feedback-ratings-toggle\"]"
+    },
+    "feedback.ratingsPanel": {
+      "testId": "feedback-ratings-panel",
+      "selector": "[data-testid=\"feedback-ratings-panel\"]"
+    },
+    "feedback.send": {
+      "testId": "feedback-send",
+      "selector": "[data-testid=\"feedback-send\"]"
+    },
+    "feedback.status": {
+      "testId": "feedback-status",
+      "selector": "[data-testid=\"feedback-status\"]"
+    },
+    "feedback.markToggle": {
+      "testId": "feedback-mark-toggle",
+      "selector": "[data-testid=\"feedback-mark-toggle\"]"
+    },
+    "feedback.attachLeaf": {
+      "testId": "feedback-attach-leaf",
+      "selector": "[data-testid=\"feedback-attach-leaf\"]"
+    },
+    "feedback.thread": {
+      "testId": "feedback-thread",
+      "selector": "[data-testid=\"feedback-thread\"]"
+    },
+    "feedback.finding": {
+      "testId": "feedback-finding",
+      "selector": "[data-testid=\"feedback-finding\"]"
+    },
+    "feedback.flag": {
+      "testId": "feedback-flag",
+      "selector": "[data-testid=\"feedback-flag\"]"
+    },
+    "feedback.flags": {
+      "testId": "feedback-flags",
+      "selector": "[data-testid=\"feedback-flags\"]"
+    },
+    "feedback.related": {
+      "testId": "feedback-related",
+      "selector": "[data-testid=\"feedback-related\"]"
+    },
+    "production.record": {
+      "testId": "production-record",
+      "selector": "[data-testid=\"production-record\"]"
+    },
+    "production.check": {
+      "testId": "production-check",
+      "selector": "[data-testid=\"production-check\"]"
+    },
+    "ledger.surface": {
+      "testId": "ledger-surface",
+      "selector": "[data-testid=\"ledger-surface\"]"
+    },
+    "ledger.flags": {
+      "testId": "ledger-flags",
+      "selector": "[data-testid=\"ledger-flags\"]"
+    },
+    "ledger.causes": {
+      "testId": "ledger-causes",
+      "selector": "[data-testid=\"ledger-causes\"]"
+    },
+    "ledger.cause": {
+      "testId": "ledger-cause",
+      "selector": "[data-testid=\"ledger-cause\"]"
+    },
+    "ledger.trust": {
+      "testId": "ledger-trust",
+      "selector": "[data-testid=\"ledger-trust\"]"
+    },
+    "shelf.surface": {
+      "testId": "shelf-surface",
+      "selector": "[data-testid=\"shelf-surface\"]"
+    },
+    "shelf.index": {
+      "testId": "shelf-index",
+      "selector": "[data-testid=\"shelf-index\"]"
+    },
+    "shelf.shelf": {
+      "testId": "shelf-shelf",
+      "selector": "[data-testid=\"shelf-shelf\"]"
+    },
+    "shelf.group": {
+      "testId": "shelf-group",
+      "selector": "[data-testid=\"shelf-group\"]"
+    },
+    "shelf.book": {
+      "testId": "shelf-book",
+      "selector": "[data-testid=\"shelf-book\"]"
+    },
+    "book.detail": {
+      "testId": "book-detail",
+      "selector": "[data-testid=\"book-detail\"]"
+    },
+    "book.listings": {
+      "testId": "book-listings",
+      "selector": "[data-testid=\"book-listings\"]"
+    },
+    "book.analytics": {
+      "testId": "book-analytics",
+      "selector": "[data-testid=\"book-analytics\"]"
+    },
+    "book.events": {
+      "testId": "book-events",
+      "selector": "[data-testid=\"book-events\"]"
+    },
+    "book.reopen": {
+      "testId": "book-reopen",
+      "selector": "[data-testid=\"book-reopen\"]"
+    },
+    "errorBoundary.root": {
+      "testId": "error-boundary-root",
+      "selector": "[data-testid=\"error-boundary-root\"]"
+    },
+    "errorBoundary.retryButton": {
+      "testId": "error-boundary-retry",
+      "selector": "[data-testid=\"error-boundary-retry\"]"
+    }
+  },
+  "dynamicSelectors": {
+    "studio.sectionTab": {
+      "description": "Sidebar section tab by section id",
+      "selectorPattern": "[data-testid=\"studio-section-${section}\"]",
+      "testIdPattern": "studio-section-${section}",
+      "params": [
+        {
+          "name": "section",
+          "type": "enum",
+          "values": [
+            "concepts",
+            "review",
+            "bookshelf"
+          ]
+        }
+      ]
+    },
+    "studio.phoneTab": {
+      "description": "Phone tab-bar item by destination",
+      "selectorPattern": "[data-testid=\"studio-phone-${section}\"]",
+      "testIdPattern": "studio-phone-${section}",
+      "params": [
+        {
+          "name": "section",
+          "type": "enum",
+          "values": [
+            "concepts",
+            "review",
+            "bookshelf",
+            "settings"
+          ]
+        }
+      ]
+    },
+    "feedback.tab": {
+      "description": "Review panel tab by id",
+      "selectorPattern": "[data-testid=\"feedback-tab-${tab}\"]",
+      "testIdPattern": "feedback-tab-${tab}",
+      "params": [
+        {
+          "name": "tab",
+          "type": "string"
+        }
+      ]
+    },
+    "feedback.ratingSlider": {
+      "description": "Rating slider by aspect id (overall or a facet id from config/quality.json)",
+      "selectorPattern": "[data-testid=\"feedback-rating-${aspect}\"]",
+      "testIdPattern": "feedback-rating-${aspect}",
+      "params": [
+        {
+          "name": "aspect",
+          "type": "string"
+        }
+      ]
+    },
+    "feedback.ratingReference": {
+      "description": "What an aspect scored on the earlier version, shown under its rating slider",
+      "selectorPattern": "[data-testid=\"feedback-rating-reference-${aspect}\"]",
+      "testIdPattern": "feedback-rating-reference-${aspect}",
+      "params": [
+        {
+          "name": "aspect",
+          "type": "string"
+        }
+      ]
+    },
+    "shelf.grouping": {
+      "description": "Bookshelf arrangement choice by grouping id from config/portfolio.json",
+      "selectorPattern": "[data-testid=\"shelf-grouping-${id}\"]",
+      "testIdPattern": "shelf-grouping-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "book.lifecycle": {
+      "description": "Book lifecycle choice by lifecycle id from config/portfolio.json",
+      "selectorPattern": "[data-testid=\"book-lifecycle-${id}\"]",
+      "testIdPattern": "book-lifecycle-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
+    "ui/src/consts/selectors.ts": "ccf860cbfbad3521349b32a6d4bf7990033b942ac29cd79445844ccfb336fefc"
+  }
+}

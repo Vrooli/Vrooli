@@ -1,0 +1,982 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "aliases": [
+    {
+      "options": [
+        "default",
+        "pipeline"
+      ],
+      "prop": "pressedVariant",
+      "reason": "ControlBase gives default and pipeline the primary style table entry",
+      "sameAs": "primary"
+    },
+    {
+      "options": [
+        "outline"
+      ],
+      "prop": "pressedVariant",
+      "reason": "ControlBase gives outline the secondary style table entry",
+      "sameAs": "secondary"
+    },
+    {
+      "options": [
+        "destructive",
+        "error"
+      ],
+      "prop": "pressedVariant",
+      "reason": "ControlBase gives destructive and error the danger style table entry",
+      "sameAs": "danger"
+    },
+    {
+      "options": [
+        "default",
+        "pipeline"
+      ],
+      "prop": "unpressedVariant",
+      "reason": "ControlBase gives default and pipeline the primary style table entry",
+      "sameAs": "primary"
+    },
+    {
+      "options": [
+        "outline"
+      ],
+      "prop": "unpressedVariant",
+      "reason": "ControlBase gives outline the secondary style table entry",
+      "sameAs": "secondary"
+    },
+    {
+      "options": [
+        "destructive",
+        "error"
+      ],
+      "prop": "unpressedVariant",
+      "reason": "ControlBase gives destructive and error the danger style table entry",
+      "sameAs": "danger"
+    },
+    {
+      "options": [
+        "default"
+      ],
+      "prop": "size",
+      "reason": "ControlBase gives the default size the md size table entry",
+      "sameAs": "md"
+    }
+  ],
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "controlled",
+      "reason": "A controlled toggle that is never driven draws and answers exactly like the default one; the controlled mode is a prop contract, not a distinct drawing."
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "description": "An unpressed toggle at rest.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pin to dashboard",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "false"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "off"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pin to dashboard",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Show grid",
+        "defaultPressed": true,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "description": "A toggle that starts pressed reports aria-pressed and the on state.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Show grid",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "on"
+        }
+      ],
+      "id": "pressed",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressed",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "description": "A press flips the toggle from off to on.",
+      "expect": [
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "on"
+        }
+      ],
+      "id": "toggle-press",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Pin to dashboard",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressing the toggle",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": true,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "description": "A disabled toggle keeps its label and cannot change.",
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Pin to dashboard",
+        "children": "",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "description": "With no visible label the toggle still has its accessible name and its pressed state.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pin to dashboard",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "false"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Pin this report to the shared dashboard so every member of the workspace sees it first: /workspace/reports/2026/quarterly-review/usage-final-v3",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "description": "A label longer than the control, ending in an unbroken path, is cut with an ellipsis instead of spilling.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pin this report to the shared dashboard so every member of the workspace sees it first: /workspace/reports/2026/quarterly-review/usage-final-v3",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-toggle]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "compact",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "density",
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "description": "Compact density tightens the gap between a toggle's children.",
+      "expect": [
+        {
+          "attribute": "data-control-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "compact"
+        }
+      ],
+      "id": "density-compact",
+      "inert": {
+        "reason": "Density only changes the gap between a toggle's children; a plain text label has no gap to tighten.",
+        "sameAs": "default"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Compact density",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "pill",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "shape",
+      "covers": {
+        "shape": [
+          "pill"
+        ]
+      },
+      "description": "The pill shape rounds the toggle into a stadium.",
+      "expect": [
+        {
+          "attribute": "data-control-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "pill"
+        }
+      ],
+      "id": "shape-pill",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pill",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Pin to dashboard",
+        "children": "★",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "icon",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "icon"
+        ]
+      },
+      "description": "The icon rung is a square target named by aria-label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pin to dashboard",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "icon"
+        }
+      ],
+      "id": "size-icon",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon only",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "xs",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "xs"
+        ]
+      },
+      "description": "The xs size rung.",
+      "expect": [
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "xs"
+        }
+      ],
+      "id": "size-xs",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size xs",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "sm",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "description": "The sm size rung.",
+      "expect": [
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size sm",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "lg",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "description": "The lg size rung.",
+      "expect": [
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size lg",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "xl",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "xl"
+        ]
+      },
+      "description": "The xl size rung.",
+      "expect": [
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "xl"
+        }
+      ],
+      "id": "size-xl",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size xl",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": true,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "secondary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "pressedVariant",
+      "covers": {
+        "pressedVariant": [
+          "secondary"
+        ]
+      },
+      "description": "The pressed toggle takes the secondary variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "secondary"
+        }
+      ],
+      "id": "pressed-variant-secondary",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressed secondary",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": true,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "ghost",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "pressedVariant",
+      "covers": {
+        "pressedVariant": [
+          "ghost"
+        ]
+      },
+      "description": "The pressed toggle takes the ghost variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "ghost"
+        }
+      ],
+      "id": "pressed-variant-ghost",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressed ghost",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Delete after export",
+        "defaultPressed": true,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "danger",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "pressedVariant",
+      "covers": {
+        "pressedVariant": [
+          "danger"
+        ]
+      },
+      "description": "The pressed toggle takes the danger variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "danger"
+        }
+      ],
+      "id": "pressed-variant-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressed danger",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": true,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "info",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "pressedVariant",
+      "covers": {
+        "pressedVariant": [
+          "info"
+        ]
+      },
+      "description": "The pressed toggle takes the info variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "info"
+        }
+      ],
+      "id": "pressed-variant-info",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressed info",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": true,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "success",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "pressedVariant",
+      "covers": {
+        "pressedVariant": [
+          "success"
+        ]
+      },
+      "description": "The pressed toggle takes the success variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "success"
+        }
+      ],
+      "id": "pressed-variant-success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressed success",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": true,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "warning",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "secondary"
+      },
+      "axis": "pressedVariant",
+      "covers": {
+        "pressedVariant": [
+          "warning"
+        ]
+      },
+      "description": "The pressed toggle takes the warning variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "warning"
+        }
+      ],
+      "id": "pressed-variant-warning",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressed warning",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "primary"
+      },
+      "axis": "unpressedVariant",
+      "covers": {
+        "unpressedVariant": [
+          "primary"
+        ]
+      },
+      "description": "The unpressed toggle takes the primary variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "primary"
+        }
+      ],
+      "id": "unpressed-variant-primary",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unpressed primary",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "ghost"
+      },
+      "axis": "unpressedVariant",
+      "covers": {
+        "unpressedVariant": [
+          "ghost"
+        ]
+      },
+      "description": "The unpressed toggle takes the ghost variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "ghost"
+        }
+      ],
+      "id": "unpressed-variant-ghost",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unpressed ghost",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "danger"
+      },
+      "axis": "unpressedVariant",
+      "covers": {
+        "unpressedVariant": [
+          "danger"
+        ]
+      },
+      "description": "The unpressed toggle takes the danger variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "danger"
+        }
+      ],
+      "id": "unpressed-variant-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unpressed danger",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "info"
+      },
+      "axis": "unpressedVariant",
+      "covers": {
+        "unpressedVariant": [
+          "info"
+        ]
+      },
+      "description": "The unpressed toggle takes the info variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "info"
+        }
+      ],
+      "id": "unpressed-variant-info",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unpressed info",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "success"
+      },
+      "axis": "unpressedVariant",
+      "covers": {
+        "unpressedVariant": [
+          "success"
+        ]
+      },
+      "description": "The unpressed toggle takes the success variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "success"
+        }
+      ],
+      "id": "unpressed-variant-success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unpressed success",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "density": "comfortable",
+        "disabled": false,
+        "pressedVariant": "primary",
+        "shape": "square",
+        "size": "md",
+        "unpressedVariant": "warning"
+      },
+      "axis": "unpressedVariant",
+      "covers": {
+        "unpressedVariant": [
+          "warning"
+        ]
+      },
+      "description": "The unpressed toggle takes the warning variant.",
+      "expect": [
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "warning"
+        }
+      ],
+      "id": "unpressed-variant-warning",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unpressed warning",
+      "role": "axis"
+    }
+  ],
+  "title": "Toggle"
+}

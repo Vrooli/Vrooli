@@ -1,0 +1,442 @@
+{
+  "schema": "vrooli.video.poster-layouts/v1",
+  "source": "docs/research/video/corpora/marketing-creative/lists/07-static-ads-and-posters.md#layout-grids",
+  "note": "Slot-based layout templates for the poster compiler. All text slots sit inside the surface safe margin; art slots are deliberately allowed to bleed. Templates are composed with real art when requires_art is true; procedural fallback art is limited to the templates and archetypes that declare a fallback.",
+  "surfaces": {
+    "poster.feed": {
+      "width": 1080,
+      "height": 1350,
+      "safe_margin": 0.055
+    },
+    "poster.tall": {
+      "width": 1080,
+      "height": 1920,
+      "safe_margin": 0.05
+    },
+    "poster.cover": {
+      "width": 1600,
+      "height": 2000,
+      "safe_margin": 0.055
+    },
+    "social.square": {
+      "width": 1080,
+      "height": 1080,
+      "safe_margin": 0.05
+    }
+  },
+  "type_scale": {
+    "min_endline_share": 0.017,
+    "min_brand_share": 0.018,
+    "min_headline_share": 0.047,
+    "peak_ratio": 2.6,
+    "max_lines": 4
+  },
+  "templates": {
+    "image-bottom-caption": {
+      "label": "Full-bleed art with a grounded caption block",
+      "art_mode": "image-full-bleed",
+      "requires_art": true,
+      "slots": {
+        "headline": {
+          "x": 0.07,
+          "y": 0.52,
+          "w": 0.72,
+          "h": 0.26,
+          "max_lines": 4,
+          "valign": "bottom",
+          "role": "headline"
+        },
+        "endline": {
+          "x": 0.07,
+          "y": 0.81,
+          "w": 0.58,
+          "h": 0.09,
+          "max_lines": 2,
+          "valign": "top",
+          "role": "endline"
+        },
+        "brand": {
+          "x": 0.07,
+          "y": 0.062,
+          "w": 0.34,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand"
+        }
+      },
+      "scrim": {
+        "type": "bottom",
+        "start": 0.36,
+        "strength": 0.96
+      },
+      "text_color_role": "ink",
+      "notes": "Art is full bleed. The lower scrim uses the palette ground colour so ink text always reads; no separate headline band above the picture."
+    },
+    "image-lower-left-title": {
+      "label": "Full-bleed atmospheric still with lower-left title lockup",
+      "art_mode": "image-full-bleed",
+      "requires_art": false,
+      "fallback_art": "atmospheric",
+      "slots": {
+        "headline": {
+          "x": 0.07,
+          "y": 0.55,
+          "w": 0.78,
+          "h": 0.24,
+          "max_lines": 3,
+          "valign": "bottom",
+          "role": "headline"
+        },
+        "endline": {
+          "x": 0.07,
+          "y": 0.82,
+          "w": 0.58,
+          "h": 0.08,
+          "max_lines": 2,
+          "valign": "top",
+          "role": "endline"
+        },
+        "brand": {
+          "x": 0.07,
+          "y": 0.062,
+          "w": 0.34,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand"
+        }
+      },
+      "scrim": {
+        "type": "bottom",
+        "start": 0.42,
+        "strength": 0.88
+      },
+      "text_color_role": "ink",
+      "accent_rule": {
+        "x": 0.07,
+        "y": 0.52,
+        "w": 0.14,
+        "h": 0.008
+      },
+      "notes": "The title lockup sits over the lower third with a quiet gradient and one accent rule; art may be supplied or generated as an atmospheric ground, never as a fake product."
+    },
+    "image-overprint-center": {
+      "label": "Art full bleed with type printed over the picture world",
+      "art_mode": "image-full-bleed",
+      "requires_art": false,
+      "fallback_art": "atmospheric",
+      "slots": {
+        "headline": {
+          "x": 0.08,
+          "y": 0.16,
+          "w": 0.84,
+          "h": 0.3,
+          "max_lines": 3,
+          "valign": "center",
+          "role": "headline",
+          "align": "center"
+        },
+        "endline": {
+          "x": 0.1,
+          "y": 0.8,
+          "w": 0.8,
+          "h": 0.09,
+          "max_lines": 2,
+          "valign": "top",
+          "role": "endline",
+          "align": "center"
+        },
+        "brand": {
+          "x": 0.4,
+          "y": 0.062,
+          "w": 0.2,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand",
+          "align": "center"
+        }
+      },
+      "text_color_role": "auto-contrast",
+      "notes": "Type shares the picture plane. Contrast is measured against the art under each slot; a solid palette scrim backs the text only when the sampled contrast is below target."
+    },
+    "editorial-split": {
+      "label": "Editorial split: grounded type column and full-height art",
+      "art_mode": "image-split",
+      "requires_art": true,
+      "art_slot": {
+        "x": 0.5,
+        "y": 0.0,
+        "w": 0.5,
+        "h": 1.0
+      },
+      "slots": {
+        "headline": {
+          "x": 0.06,
+          "y": 0.19,
+          "w": 0.39,
+          "h": 0.34,
+          "max_lines": 4,
+          "valign": "bottom",
+          "role": "headline"
+        },
+        "endline": {
+          "x": 0.06,
+          "y": 0.67,
+          "w": 0.32,
+          "h": 0.12,
+          "max_lines": 3,
+          "valign": "top",
+          "role": "endline"
+        },
+        "brand": {
+          "x": 0.06,
+          "y": 0.062,
+          "w": 0.28,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand"
+        }
+      },
+      "text_color_role": "ink",
+      "accent_rule": {
+        "x": 0.06,
+        "y": 0.155,
+        "w": 0.1,
+        "h": 0.008
+      },
+      "notes": "Type column and art share the sheet edge to edge; a small accent rule anchors the headline. Never place the headline alone above the picture."
+    },
+    "giant-type-crop": {
+      "label": "Typographic poster: the headline is the picture",
+      "art_mode": "none",
+      "requires_art": false,
+      "slots": {
+        "headline": {
+          "x": 0.055,
+          "y": 0.14,
+          "w": 0.89,
+          "h": 0.62,
+          "max_lines": 4,
+          "valign": "center",
+          "role": "headline"
+        },
+        "endline": {
+          "x": 0.07,
+          "y": 0.82,
+          "w": 0.5,
+          "h": 0.08,
+          "max_lines": 2,
+          "valign": "top",
+          "role": "endline"
+        },
+        "brand": {
+          "x": 0.07,
+          "y": 0.062,
+          "w": 0.34,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand"
+        }
+      },
+      "text_color_role": "ink",
+      "accent_rule": {
+        "x": 0.7,
+        "y": 0.84,
+        "w": 0.22,
+        "h": 0.01
+      },
+      "notes": "Measured type fills the sheet with deliberate line breaks; small furniture sits on the grid edge."
+    },
+    "made-of-type": {
+      "label": "Pattern-filled display type as the picture",
+      "art_mode": "none",
+      "requires_art": false,
+      "slots": {
+        "headline": {
+          "x": 0.055,
+          "y": 0.22,
+          "w": 0.89,
+          "h": 0.44,
+          "max_lines": 3,
+          "valign": "center",
+          "role": "headline",
+          "align": "center"
+        },
+        "endline": {
+          "x": 0.14,
+          "y": 0.78,
+          "w": 0.72,
+          "h": 0.08,
+          "max_lines": 2,
+          "valign": "top",
+          "role": "endline",
+          "align": "center"
+        },
+        "brand": {
+          "x": 0.4,
+          "y": 0.062,
+          "w": 0.2,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand",
+          "align": "center"
+        }
+      },
+      "text_color_role": "ink",
+      "notes": "Headline glyphs carry a seeded pattern clipped to the text; no stock illustration is substituted for the idea."
+    },
+    "ui-window": {
+      "label": "Interface parody: the ad is a software surface",
+      "art_mode": "optional-screenshot",
+      "requires_art": false,
+      "slots": {
+        "headline": {
+          "x": 0.145,
+          "y": 0.3,
+          "w": 0.44,
+          "h": 0.25,
+          "max_lines": 3,
+          "valign": "center",
+          "role": "headline",
+          "align": "left"
+        },
+        "endline": {
+          "x": 0.145,
+          "y": 0.65,
+          "w": 0.44,
+          "h": 0.08,
+          "max_lines": 2,
+          "valign": "top",
+          "role": "endline",
+          "align": "left"
+        },
+        "brand": {
+          "x": 0.07,
+          "y": 0.062,
+          "w": 0.34,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand"
+        }
+      },
+      "text_color_role": "ink",
+      "notes": "Headline and endline live inside a real application surface with navigation, toolbars and result cards; no fake feature claims, only neutral interface labels."
+    },
+    "tile-grid": {
+      "label": "Modular event system with type as art",
+      "art_mode": "none",
+      "requires_art": false,
+      "slots": {
+        "headline": {
+          "x": 0.06,
+          "y": 0.14,
+          "w": 0.63,
+          "h": 0.44,
+          "max_lines": 4,
+          "valign": "center",
+          "role": "headline"
+        },
+        "endline": {
+          "x": 0.065,
+          "y": 0.8,
+          "w": 0.5,
+          "h": 0.09,
+          "max_lines": 2,
+          "valign": "top",
+          "role": "endline"
+        },
+        "brand": {
+          "x": 0.71,
+          "y": 0.82,
+          "w": 0.23,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand",
+          "align": "right"
+        }
+      },
+      "text_color_role": "ink",
+      "notes": "A repeating tile field carries the sheet; the headline sits in a deliberate clear panel on the grid."
+    },
+    "cutup-collage": {
+      "label": "Cut-up collage with pasted typographic fragments",
+      "art_mode": "none",
+      "requires_art": false,
+      "slots": {
+        "headline": {
+          "x": 0.06,
+          "y": 0.16,
+          "w": 0.88,
+          "h": 0.52,
+          "max_lines": 4,
+          "valign": "center",
+          "role": "headline"
+        },
+        "endline": {
+          "x": 0.065,
+          "y": 0.82,
+          "w": 0.52,
+          "h": 0.08,
+          "max_lines": 2,
+          "valign": "top",
+          "role": "endline"
+        },
+        "brand": {
+          "x": 0.72,
+          "y": 0.83,
+          "w": 0.22,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand",
+          "align": "right"
+        }
+      },
+      "text_color_role": "ink",
+      "notes": "Paper scraps and clipped type blocks stay on a measured grid; each word is a deliberate fragment, not random rotation."
+    },
+    "app-device": {
+      "label": "App hero with a clean device mock-up on a solid field",
+      "art_mode": "optional-screenshot",
+      "requires_art": false,
+      "slots": {
+        "headline": {
+          "x": 0.06,
+          "y": 0.19,
+          "w": 0.44,
+          "h": 0.3,
+          "max_lines": 3,
+          "valign": "bottom",
+          "role": "headline"
+        },
+        "endline": {
+          "x": 0.06,
+          "y": 0.56,
+          "w": 0.38,
+          "h": 0.12,
+          "max_lines": 3,
+          "valign": "top",
+          "role": "endline"
+        },
+        "brand": {
+          "x": 0.06,
+          "y": 0.062,
+          "w": 0.3,
+          "h": 0.05,
+          "max_lines": 1,
+          "valign": "top",
+          "role": "brand"
+        }
+      },
+      "text_color_role": "ink",
+      "notes": "Device lives right of the type column with a crisp screen; a supplied screenshot replaces the neutral UI sketch, never a fake product claim."
+    }
+  }
+}

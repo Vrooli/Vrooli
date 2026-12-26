@@ -1,0 +1,42 @@
+{
+  "source": "scenarios/*/.vrooli/monetization.json",
+  "meters": [
+    {
+      "limit_key": "ai_credits",
+      "class": "A",
+      "declared_by": [
+        "agent-manager",
+        "ai-gateway",
+        "audio-tools",
+        "device-control",
+        "landing-page-business-suite",
+        "switchboard",
+        "web-console"
+      ],
+      "bundle_keys": [
+        "business_suite"
+      ],
+      "byok": true
+    },
+    {
+      "limit_key": "compute_minutes",
+      "class": "A",
+      "declared_by": [
+        "compute-manager"
+      ],
+      "bundle_keys": [
+        "business_suite"
+      ]
+    },
+    {
+      "limit_key": "workflow_executions",
+      "class": "B",
+      "declared_by": [
+        "vrooli-bridge"
+      ],
+      "bundle_keys": [
+        "business_suite"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package vrooli.system_monitor.v1.forensics;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/forensics;forensics";
+
+// ForensicsService exposes the crash-forensics readers as a governed Connect
+// surface so a remote machine can render the same Forensics page through
+// Bridge. It is read-only.
+service ForensicsService {
+  // GetForensicsSummary aggregates pstore, boot history, MCE and autoheal.
+  rpc GetForensicsSummary(GetForensicsSummaryRequest) returns (GetForensicsSummaryResponse);
+  // GetPstore returns the pstore report envelope.
+  rpc GetPstore(GetPstoreRequest) returns (GetPstoreResponse);
+  // GetBootHistory returns the boot history report envelope.
+  rpc GetBootHistory(GetBootHistoryRequest) returns (GetBootHistoryResponse);
+  // GetMCE returns the machine-check exception report envelope.
+  rpc GetMCE(GetMCERequest) returns (GetMCEResponse);
+}
+
+message PstoreEntry {
+  string name = 1;
+  string kind = 2;
+  int64 size = 3;
+  string modified = 4;
+}
+
+message PstoreReport {
+  string path = 1;
+  repeated PstoreEntry entries = 2;
+}
+
+message BootEntry {
+  int32 index = 1;
+  string boot_id = 2;
+  string first_entry = 3;
+  string last_entry = 4;
+  bool clean = 5;
+  string reason = 6;
+}
+
+message BootHistoryReport {
+  repeated BootEntry boots = 1;
+}
+
+message MCEReport {
+  string window = 1;
+  int64 uncorrected = 2;
+  int64 corrected = 3;
+  string raw_summary = 4;
+}
+
+message GetPstoreRequest {}
+
+message GetPstoreResponse {
+  bool available = 1;
+  string reason = 2;
+  google.protobuf.Timestamp generated_at = 3;
+  PstoreReport data = 4;
+}
+
+message GetBootHistoryRequest {}
+
+message GetBootHistoryResponse {
+  bool available = 1;
+  string reason = 2;
+  google.protobuf.Timestamp generated_at = 3;
+  BootHistoryReport data = 4;
+}
+
+message GetMCERequest {}
+
+message GetMCEResponse {
+  bool available = 1;
+  string reason = 2;
+  google.protobuf.Timestamp generated_at = 3;
+  MCEReport data = 4;
+}
+
+message AutohealCheck {
+  string check_id = 1;
+  string status = 2;
+  string message = 3;
+  string category = 4;
+  google.protobuf.Struct details = 5;
+  string last_run_at = 6;
+}
+
+message AutohealEnvelope {
+  bool available = 1;
+  string reason = 2;
+  repeated AutohealCheck checks = 3;
+}
+
+message GetForensicsSummaryRequest {}
+
+message GetForensicsSummaryResponse {
+  google.protobuf.Timestamp generated_at = 1;
+  GetPstoreResponse pstore = 2;
+  GetBootHistoryResponse boot_history = 3;
+  GetMCEResponse mce = 4;
+  AutohealEnvelope autoheal = 5;
+}

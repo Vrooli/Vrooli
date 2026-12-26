@@ -1,48 +1,6 @@
 import path from "node:path";
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 
-export default defineConfig({
-  base: './',  // Required for tunnel/proxy contexts
-  resolve: {
-    alias: {
-      "@proto-lprv": path.resolve(__dirname, "../../../packages/proto/gen/typescript/landing-page-react-vite/v1"),
-    },
-    // Ensure modules imported from proto files resolve from UI's node_modules
-    dedupe: ["@bufbuild/protobuf"],
-  },
-  server: {
-    fs: {
-      allow: [path.resolve(__dirname, "../../../packages")],
-    },
-  },
-  plugins: [react()],
-  optimizeDeps: {
-    include: ["@bufbuild/protobuf"],
-  },
-  build: {
-    commonjsOptions: {
-      include: [/node_modules/],
-    },
-    rollupOptions: {
-      // Force resolution of @bufbuild/protobuf from UI's node_modules
-      external: [],
-    },
-  },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test-setup.ts'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['json-summary', 'json', 'text'],
-      reportOnFailure: true,
-      thresholds: {
-        lines: 0,
-        functions: 0,
-        branches: 0,
-        statements: 0
-      }
-    }
-  }
-});
+export default scenarioViteConfig([react()], {server:{fs:{allow:[path.resolve(__dirname,"../../../packages")]}},optimizeDeps:{include:["@bufbuild/protobuf"]},build:{commonjsOptions:{include:[/node_modules/]},rollupOptions:{external:[],output:{manualChunks(id: string){if(id.includes("/node_modules/monaco-editor/")||id.includes("/node_modules/@monaco-editor/")){return"monaco-editor"}if(id.includes("/node_modules/react/")||id.includes("/node_modules/react-dom/")||id.includes("/node_modules/react-router/")||id.includes("/node_modules/react-router-dom/")){return"react-framework"}}}}},test:{include:["src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],coverage:{reporter:["json-summary","json","text"]}},sourceLibraryPosition:1});

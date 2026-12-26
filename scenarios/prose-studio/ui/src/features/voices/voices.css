@@ -1,0 +1,7 @@
+.voice-library { display: grid; min-width: 0; gap: .65rem; font-size: 13px; line-height: 1.5; margin-block: 10px; overflow-wrap: anywhere; }
+.voice-library fieldset, .voice-library label { display: grid; min-width: 0; gap: 8px; }
+.voice-library :is(input,textarea,select) { display: block; margin: 0; width: 100%; min-width: 0; border: 1px solid #98a99f; border-radius: 6px; padding: 8px; color: #233c32; background: white; font: inherit; }
+.voice-library .voice-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.voice-library button { border-radius: 6px; padding: 8px 12px; background: #e3f1e8; color: #174534; font-weight: 600; }
+.voice-library button:hover { background: #d1e7da; }
+.voice-library [role=alert] { color: #a43825; }

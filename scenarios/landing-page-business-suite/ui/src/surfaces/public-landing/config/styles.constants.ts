@@ -13,32 +13,32 @@ export const PUBLIC_CARD_STYLES = {
   /**
    * Default card style for standard sections
    */
-  default: 'rounded-2xl border border-white/10 bg-white/5',
+  default: 'rounded-2xl border border-app-foreground/10 bg-app-foreground/5',
 
   /**
    * Elevated card with shadow for prominent elements
    */
-  elevated: 'rounded-2xl border border-white/10 bg-white/5 shadow-lg',
+  elevated: 'rounded-2xl border border-app-foreground/10 bg-app-foreground/5 shadow-lg',
 
   /**
    * Interactive card that responds to hover
    */
-  interactive: 'rounded-2xl border border-white/10 bg-white/5 hover:border-white/20 transition-colors',
+  interactive: 'rounded-2xl border border-app-foreground/10 bg-app-foreground/5 hover:border-app-foreground/20 transition-colors',
 
   /**
    * Large section container with softer borders
    */
-  section: 'rounded-3xl border border-white/5 bg-white/5',
+  section: 'rounded-3xl border border-app-foreground/5 bg-app-foreground/5',
 
   /**
    * Gradient card for hero sections
    */
-  gradient: 'rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.02]',
+  gradient: 'rounded-2xl border border-app-foreground/10 bg-gradient-to-b from-app-foreground/[0.08] to-app-foreground/[0.02]',
 
   /**
    * Subtle card for secondary content
    */
-  subtle: 'rounded-xl border border-white/5 bg-white/[0.02]',
+  subtle: 'rounded-xl border border-app-foreground/5 bg-app-foreground/[0.02]',
 } as const;
 
 /**
@@ -56,20 +56,20 @@ export const PUBLIC_BORDER_RADIUS = {
  * Border opacity presets.
  */
 export const PUBLIC_BORDER_OPACITY = {
-  subtle: 'border-white/5',
-  light: 'border-white/8',
-  default: 'border-white/10',
-  prominent: 'border-white/20',
+  subtle: 'border-app-foreground/5',
+  light: 'border-app-foreground/8',
+  default: 'border-app-foreground/10',
+  prominent: 'border-app-foreground/20',
 } as const;
 
 /**
  * Background opacity presets.
  */
 export const PUBLIC_BACKGROUND_OPACITY = {
-  subtle: 'bg-white/[0.02]',
-  light: 'bg-white/5',
-  default: 'bg-white/[0.08]',
-  prominent: 'bg-white/10',
+  subtle: 'bg-app-foreground/[0.02]',
+  light: 'bg-app-foreground/5',
+  default: 'bg-app-foreground/[0.08]',
+  prominent: 'bg-app-foreground/10',
 } as const;
 
 /**

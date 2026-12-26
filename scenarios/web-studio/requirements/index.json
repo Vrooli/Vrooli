@@ -1,0 +1,12 @@
+{
+  "_metadata": {
+    "module": "web-studio.requirements",
+    "schema_version": "1.0.0",
+    "description": "Requirements registry for Web Studio exact-version design review workspace"
+  },
+  "imports": [
+    "workspace/module.json",
+    "workflow/module.json",
+    "learning/module.json"
+  ]
+}

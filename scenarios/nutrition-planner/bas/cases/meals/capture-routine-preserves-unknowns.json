@@ -1,0 +1,183 @@
+{
+  "metadata": {
+    "name": "nooch-routine-capture-preserves-unknowns",
+    "description": "Capture a daily meal and supplement note, keep amounts and dose unknown, then reopen the saved meal draft.",
+    "requirement": "CAP-002",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "purpose": "routed-routine-capture-and-reopen",
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
+      "capture_console": "true",
+      "capture_network": "true",
+      "seed": "bas/seeds/seed.sh"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 844
+  },
+  "nodes": [
+    {
+      "id": "open-routine-capture",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "nutrition-planner",
+          "scenario_path": "/meals?routine=1",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": { "label": "Open Meals routine capture in the isolated test database" }
+      }
+    },
+    {
+      "id": "enter-routine-source",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/routineCapture.source",
+          "value": "Breakfast (daily): oatmeal with a handful of berries\nVitamin B12 tablet; dose unknown",
+          "clear_first": true
+        },
+        "metadata": { "label": "Enter a realistic note with an unknown food amount and supplement dose" }
+      }
+    },
+    {
+      "id": "review-routine",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/routineCapture.review" },
+        "metadata": { "label": "Review the captured routine without inventing quantities" }
+      }
+    },
+    {
+      "id": "source-preserved",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/routineCapture.sourcePreserved",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "timeout_ms": 10000,
+          "failure_message": "The review must preserve the original routine text verbatim.",
+          "expected": { "stringValue": "Breakfast (daily): oatmeal with a handful of berries" },
+          "case_sensitive": true
+        },
+        "metadata": { "label": "The review preserves the source line" }
+      }
+    },
+    {
+      "id": "quantity-remains-unknown",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/routineCapture.quantityQuestion",
+          "mode": "ASSERTION_MODE_ATTRIBUTE_EQUALS",
+          "attribute_name": "data-question-slot",
+          "timeout_ms": 10000,
+          "failure_message": "The breakfast amount must remain an explicit question.",
+          "expected": { "stringValue": "breakfast" },
+          "case_sensitive": true
+        },
+        "metadata": { "label": "The meal amount remains unknown" }
+      }
+    },
+    {
+      "id": "supplement-dose-remains-unknown",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/routineCapture.supplementDoseUnknown",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The captured supplement must be shown with its dose still unknown."
+        },
+        "metadata": { "label": "The supplement remains unquantified" }
+      }
+    },
+    {
+      "id": "save-draft",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/routineCapture.save" },
+        "metadata": { "label": "Save the captured meal as a draft" }
+      }
+    },
+    {
+      "id": "save-confirmed",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/routineCapture.saved",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "The routine capture must confirm the saved draft."
+        },
+        "metadata": { "label": "The save returns a durable draft result" }
+      }
+    },
+    {
+      "id": "open-saved-draft",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/routineCapture.savedDraft" },
+        "metadata": { "label": "Open the saved draft from the persisted capture result" }
+      }
+    },
+    {
+      "id": "draft-has-no-invented-yield",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.recipe",
+          "mode": "ASSERTION_MODE_ATTRIBUTE_EQUALS",
+          "attribute_name": "data-yield-known",
+          "timeout_ms": 15000,
+          "failure_message": "The persisted draft must keep its serving yield unknown.",
+          "expected": { "stringValue": "false" },
+          "case_sensitive": true
+        },
+        "metadata": { "label": "The saved draft does not invent a serving yield" }
+      }
+    },
+    {
+      "id": "open-source-notes",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/recipeEvidence.notesTab" },
+        "metadata": { "label": "Open the saved draft notes and source evidence" }
+      }
+    },
+    {
+      "id": "source-survives-open",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/recipeEvidence.originalText",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "timeout_ms": 15000,
+          "failure_message": "The full captured routine must remain visible on the reopened saved draft.",
+          "expected": { "stringValue": "Vitamin B12 tablet; dose unknown" },
+          "case_sensitive": true
+        },
+        "metadata": { "label": "The saved draft retains its original source text" }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "open-enter", "source": "open-routine-capture", "target": "enter-routine-source", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "enter-review", "source": "enter-routine-source", "target": "review-routine", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "review-source", "source": "review-routine", "target": "source-preserved", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "source-quantity", "source": "source-preserved", "target": "quantity-remains-unknown", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "quantity-supplement", "source": "quantity-remains-unknown", "target": "supplement-dose-remains-unknown", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "supplement-save", "source": "supplement-dose-remains-unknown", "target": "save-draft", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "save-confirm", "source": "save-draft", "target": "save-confirmed", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "confirm-open-draft", "source": "save-confirmed", "target": "open-saved-draft", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "draft-yield", "source": "open-saved-draft", "target": "draft-has-no-invented-yield", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "yield-open-notes", "source": "draft-has-no-invented-yield", "target": "open-source-notes", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "notes-source", "source": "open-source-notes", "target": "source-survives-open", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" }
+  ]
+}

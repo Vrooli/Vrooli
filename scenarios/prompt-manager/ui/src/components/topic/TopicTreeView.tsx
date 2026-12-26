@@ -5,7 +5,7 @@
  * Clicking a topic selects it for editing. Supports selection mode with checkboxes.
  */
 
-import { useMemo, useState, useCallback } from 'react'
+import { useMemo, useState, useCallback, type CSSProperties } from 'react'
 import { ChevronRight, ChevronDown, Layers, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Topic } from '@/lib/schemas'
@@ -15,6 +15,8 @@ interface TopicTreeNode {
   topic: Topic
   children: TopicTreeNode[]
 }
+
+const treeDepthStyle = (depth: number): CSSProperties => ({ '--tree-indent': `${depth * 16 + 8}px` } as CSSProperties)
 
 interface TopicTreeViewProps {
   topics: Topic[]
@@ -106,26 +108,24 @@ function TreeNodeRow({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={handleClick}
+      <div
         className={cn(
-          'w-full flex items-center gap-1.5 py-1.5 pr-3 text-left text-sm',
+          'w-full flex items-center gap-1.5 py-1.5 pr-3 pl-[var(--tree-indent)] text-left text-sm',
           'hover:bg-muted/50 transition-colors',
           !isSelectMode && isSelected && 'bg-primary/10 text-primary',
           isCombineSelected && 'bg-primary/10'
         )}
-        style={{ paddingLeft: `${depth * 16 + 8}px` }}
+        style={treeDepthStyle(depth)}
+        data-depth={depth}
         data-topic-id={node.topic.id}
       >
         {/* Expand/collapse toggle */}
         {hasChildren ? (
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onToggleExpand(node.topic.id)
-            }}
+            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${node.topic.name}`}
+            aria-expanded={isExpanded}
+            onClick={() => onToggleExpand(node.topic.id)}
             className="p-0.5 rounded hover:bg-muted transition-colors flex-shrink-0"
           >
             {isExpanded ? (
@@ -138,6 +138,7 @@ function TreeNodeRow({
           <span className="w-[18px] flex-shrink-0" />
         )}
 
+        <button type="button" onClick={handleClick} data-topic-id={node.topic.id} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm">
         {/* Selection checkbox */}
         {isSelectMode && (
           <span className={cn(
@@ -171,7 +172,8 @@ function TreeNodeRow({
             {node.topic.skills.length}
           </span>
         )}
-      </button>
+        </button>
+      </div>
 
       {/* Children */}
       {hasChildren && isExpanded && (

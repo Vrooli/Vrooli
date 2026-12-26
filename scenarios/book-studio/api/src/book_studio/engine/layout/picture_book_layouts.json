@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "picture-book-layouts-v1",
+  "layouts": [
+    {
+      "id": "full-bleed",
+      "art_area_fraction": 1.0,
+      "zones": {
+        "top": {
+          "x": 0.54,
+          "y": 0.04,
+          "width": 0.42,
+          "height": 0.42
+        },
+        "bottom": {
+          "x": 0.54,
+          "y": 0.54,
+          "width": 0.42,
+          "height": 0.42
+        },
+        "side": {
+          "x": 0.06,
+          "y": 0.3,
+          "width": 0.36,
+          "height": 0.4
+        }
+      }
+    },
+    {
+      "id": "art-left-text-right",
+      "art_area_fraction": 0.5,
+      "zones": {
+        "right": {
+          "x": 0.56,
+          "y": 0.1,
+          "width": 0.38,
+          "height": 0.8
+        }
+      }
+    },
+    {
+      "id": "spot-vignette",
+      "art_area_fraction": 0.5,
+      "zones": {
+        "top": {
+          "x": 0.54,
+          "y": 0.04,
+          "width": 0.42,
+          "height": 0.42
+        },
+        "bottom": {
+          "x": 0.54,
+          "y": 0.54,
+          "width": 0.42,
+          "height": 0.42
+        },
+        "side": {
+          "x": 0.56,
+          "y": 0.3,
+          "width": 0.36,
+          "height": 0.4
+        }
+      }
+    },
+    {
+      "id": "text-only",
+      "art_area_fraction": 0.0,
+      "zones": {
+        "page": {
+          "x": 0.12,
+          "y": 0.12,
+          "width": 0.76,
+          "height": 0.76
+        }
+      }
+    }
+  ]
+}

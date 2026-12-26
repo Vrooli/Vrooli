@@ -1,0 +1,398 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Meaning and visual scale stay independent.",
+        "level": 2,
+        "textStyle": "heading"
+      },
+      "description": "A level-two heading in the heading text style.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Meaning and visual scale stay independent.",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-heading-level",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "2"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "heading"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Semantic heading",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Meaning and visual scale stay independent.",
+        "level": 1,
+        "textStyle": "heading"
+      },
+      "description": "The document level changes the element; the style stays put.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Meaning and visual scale stay independent.",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-heading-level",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "1"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "heading"
+        }
+      ],
+      "id": "level-1",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Level one",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Meaning and visual scale stay independent.",
+        "level": 2,
+        "textStyle": "display"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "display"
+        ]
+      },
+      "description": "The display text style on a level-two heading.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Meaning and visual scale stay independent.",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-heading-level",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "2"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "display"
+        }
+      ],
+      "id": "display",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Display style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Meaning and visual scale stay independent.",
+        "level": 2,
+        "textStyle": "title"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "title"
+        ]
+      },
+      "description": "The title text style on a level-two heading.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Meaning and visual scale stay independent.",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-heading-level",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "2"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "title"
+        }
+      ],
+      "id": "title",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Title style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Meaning and visual scale stay independent.",
+        "level": 2,
+        "textStyle": "body"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "body"
+        ]
+      },
+      "description": "The body text style on a level-two heading.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Meaning and visual scale stay independent.",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-heading-level",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "2"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "body"
+        }
+      ],
+      "id": "body",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Body style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Meaning and visual scale stay independent.",
+        "level": 2,
+        "textStyle": "label"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "label"
+        ]
+      },
+      "description": "The label text style on a level-two heading.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Meaning and visual scale stay independent.",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-heading-level",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "2"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "label"
+        }
+      ],
+      "id": "label",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Label style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Meaning and visual scale stay independent.",
+        "level": 2,
+        "textStyle": "caption"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "caption"
+        ]
+      },
+      "description": "The caption text style on a level-two heading.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Meaning and visual scale stay independent.",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-heading-level",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "2"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "caption"
+        }
+      ],
+      "id": "caption",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Caption style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Meaning and visual scale stay independent.",
+        "level": 2,
+        "textStyle": "code"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "code"
+        ]
+      },
+      "description": "The code text style on a level-two heading.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Meaning and visual scale stay independent.",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-heading-level",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "2"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "code"
+        }
+      ],
+      "id": "code",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Code style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Meaning and visual scale stay independent.",
+        "level": 2,
+        "textStyle": "overline"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "overline"
+        ]
+      },
+      "description": "The overline text style on a level-two heading.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Meaning and visual scale stay independent.",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-heading-level",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "2"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.heading']",
+          "value": "overline"
+        }
+      ],
+      "id": "overline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Overline style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A deliberately long heading that must wrap across several lines without widening its container or clipping",
+        "level": 2,
+        "textStyle": "heading"
+      },
+      "description": "A long heading wraps instead of widening its container.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap across several lines"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='primitives.heading']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long heading",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Heading"
+}

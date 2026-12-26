@@ -1,0 +1,62 @@
+{
+  "createdAt": "2026-12-15T07:28:44.493635316Z",
+  "drafts": [
+    "Slide 1: Support ticket volume increased significantly since April.\n- April: 80 tickets\n- May: 120 tickets\nSpeaker Notes: We have observed a steady increase in the number of support tickets received month-over-month.\n\nSlide 2: The root cause of this trend is currently unknown.\n- Status: Undetermined\n- Action: Investigation required\nSpeaker Notes: Because we haven't identified why volume is rising, we must first conduct a formal investigation into the cause.\\n\nSlide 3: Authorize an investigation instead of a new hire.\n- Recommendation: Fund investigation\n- Note: No headcount requested\nSpeaker Notes: I am seeking authorization [redacted] begin an internal investigation into our support workflows rather than immediately opening a new position."
+  ],
+  "error": "the draft contains a redaction. Review the saved text before using it",
+  "guidance": [
+    "Start from the audience, purpose, presentation length, and decision or understanding the audience should leave with. Build one through-line with a clear opening, ordered claims, evidence, implications, and a close. Give each slide one job and a claim-led title; keep on-slide text short enough to scan and place explanation, transitions, caveats, and citations in speaker notes where appropriate. Use examples, data, and quotations only when supplied and preserve their scope and attribution. Do not invent chart values, sources, visuals, or results. Indicate where evidence or a visual is needed instead of fabricating it. Respect the requested format and time; do not claim to render a deck. Use accessible wording and explain necessary acronyms.",
+    "Example briefs for this format. Do not answer these examples or reuse their facts.\nTurn this approved project report into a 7-slide decision briefing with one claim-led title, minimal slide text, source notes, and speaker notes per slide.\nOutline a 5-minute teaching presentation from these supplied facts; mark the slide where the audience should compare the two cases.",
+    "writing-standards\n### 3. The shared core (when no specific standard applies)\n\nFor any agent-facing procedural text without a named owner above:\n\n- Follow the STE-100 procedural-prose rules in\n  `docs/agent-system/SKILL_AUTHORING.md` §\"Universal quality bars\" — cite\n  them, do not restate them.\n- Replace decision-hiding words with the specific behavior meant. The\n  canonical word list lives in `docs/agent-system/SKILL_AUTHORING.md`\n  §\"Universal quality bars\" — cite it, do not copy it.\n- Prohibitions are claims about observable responses, not absences.\n\n---",
+    "creative-pairs\n### Design the comparison\n\nRead the brief and previous feedback. Name the viewer, the decision and what they should remember after one pass. Hold the facts, audience, format, length budget and intended action steady. Predict how one change will affect recall or action. Use the closest template below or derive one from the work.\n\n| Work | A | B | Test after one pass |\n|---|---|---|---|\n| Client proposal | Demonstrate the result | Resolve the main risk | Can the buyer describe what they would receive and check? Read `prompt-manager skill read proposal-writing`. |\n| Video | Open on the finished output, rewind to the decisive action, replay the change | Start with the obstacle, follow the action, reveal the same output | Can a viewer watching muted identify what changed and how? Use `launch-video` for launch production. |\n| Picture book | Let the picture reveal a secret before the character discovers it | Conceal the same secret until the page turn | Where can a child predict the discovery? Read aloud and inspect the facing pages with `book-studio-book-design`. |\n| Nonfiction chapter or article | Work through a case, then extract the rule | Teach the rule, then test it on the same case | Can the reader apply it to a fresh case? |\n| Deck or visual | Lead with the decision and annotate the evidence | Lead with a close-up of the evidence and reveal the decision | Can the viewer point to the detail that supports the decision? |\n| Email or landing page | Start with a recognizable incident | Start with the reader's desired outcome | Can the reader identify when to act and what happens next? |\n\n### Review the actual work\n\nUse the research in `~/.vrooli/research/library/design-intelligence/lists/08-ai-slop-tells-and-unslop.md` for worked redesigns. Apply these checks even when the library is offline.\n\n1. Swap the subject or recipient. If the work still fits, rebuild the opening around a verified detail that changes the story or decision.\n2. Inspect the whole piece at delivery size. Find defaults that repeat together, such as a slogan, identical cards and decorative badges. Replace that structure with the subject's own material. For example, show the disputed line of a receipt where the reader needs to check a total.\n3. For video, inspect the poster, every shot and transitions in the export. Never add small top or bottom demo text or equivalent sample, draft, concept or production labels anywhere in frame. Remove baked-in labels at source and render again. Keep accessible captions legible. Place necessary context in accompanying copy.\n4. Run the same test on both versions. If both fail, revisit the premise. If only one fails, repair it before comparison. If the difference disappears in a plain outline, check that the intended visual or audio change still affects the test."
+  ],
+  "id": "e77e2681-98f5-46e5-98b7-ebfe6d094aab",
+  "model": "gemma4:12b",
+  "request": {
+    "count": 1,
+    "localOnly": true,
+    "message": "Create exactly 3 slides for a board decision, each with a title, at most two short on-slide bullets, and one sentence of speaker notes. Facts: Support tickets rose from 80 in April to 120 in May. The team has not determined why. Decision requested: authorize investigation, not a new hire. Do not invent causes or costs.",
+    "mode": "completion",
+    "situation": "slides"
+  },
+  "situation": {
+    "description": "Write a clear narrative for a slide deck, including concise on-slide text and useful spoken notes.",
+    "examples": [
+      "Turn this approved project report into a 7-slide decision briefing with one claim-led title, minimal slide text, source notes, and speaker notes per slide.",
+      "Outline a 5-minute teaching presentation from these supplied facts; mark the slide where the audience should compare the two cases."
+    ],
+    "id": "slides",
+    "instructions": "Start from the audience, purpose, presentation length, and decision or understanding the audience should leave with. Build one through-line with a clear opening, ordered claims, evidence, implications, and a close. Give each slide one job and a claim-led title; keep on-slide text short enough to scan and place explanation, transitions, caveats, and citations in speaker notes where appropriate. Use examples, data, and quotations only when supplied and preserve their scope and attribution. Do not invent chart values, sources, visuals, or results. Indicate where evidence or a visual is needed instead of fabricating it. Respect the requested format and time; do not claim to render a deck. Use accessible wording and explain necessary acronyms.",
+    "skills": [
+      "writing-standards",
+      "creative-pairs"
+    ],
+    "sources": [
+      "scenarios/prose-studio/PRD.md"
+    ],
+    "title": "Slide copy and speaker notes"
+  },
+  "status": "failed",
+  "steps": [
+    {
+      "costMicros": 0,
+      "inputTokens": 1223,
+      "model": "gemma4:12b",
+      "name": "draft",
+      "outputTokens": 179,
+      "promptHash": "980fee387a1a538e2eff0bc55a31b44a8d5e5ff579b08b9827d64d9f9e4da65a",
+      "provider": "ollama",
+      "role": "write.default"
+    },
+    {
+      "costMicros": 0,
+      "inputTokens": 1463,
+      "model": "gemma4:12b",
+      "name": "review",
+      "outputTokens": 171,
+      "promptHash": "369b74df26f720c805eb648f0022019b9c0f23df3a09562fe97cc71e5b86dc0b",
+      "provider": "ollama",
+      "role": "write.default"
+    }
+  ]
+}

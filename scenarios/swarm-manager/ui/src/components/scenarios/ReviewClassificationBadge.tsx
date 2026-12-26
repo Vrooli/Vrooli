@@ -18,7 +18,7 @@ export function ReviewClassificationBadge({
   showTimestamp = false,
 }: ReviewClassificationBadgeProps) {
   const isKnown = validClassifications.has(classification);
-  const colors = isKnown ? REVIEW_CLASSIFICATION_COLORS[classification] : "bg-slate-500/20 text-slate-400";
+  const colors = isKnown ? REVIEW_CLASSIFICATION_COLORS[classification] : "bg-slate-500/20 text-app-muted-foreground";
   const label = isKnown ? REVIEW_CLASSIFICATION_LABELS[classification] : "Unknown";
 
   return (

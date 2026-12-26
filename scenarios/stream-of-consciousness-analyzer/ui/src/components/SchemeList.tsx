@@ -5,6 +5,7 @@ import { listSchemes, createScheme, deleteScheme } from "../lib/api";
 import { useMutationErrors } from "../hooks/useMutationErrors";
 import { ErrorBanner } from "./ErrorBanner";
 import type { Scheme } from "../lib/types";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface Props {
   activeSchemeId: string | null;
@@ -35,7 +36,7 @@ export function SchemeList({ activeSchemeId, onSelect }: Props) {
     <div data-testid="scheme-list" className="w-56 border-r border-white/10 bg-slate-900 flex flex-col h-full">
       <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
         <span className="text-xs uppercase tracking-widest text-slate-400">Schemes</span>
-        <button
+        <RclButton type="submit"
           data-testid="create-scheme-btn"
           onClick={() => createMut.mutate()}
           disabled={createMut.isPending}
@@ -43,7 +44,7 @@ export function SchemeList({ activeSchemeId, onSelect }: Props) {
           aria-label="New scheme"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-        </button>
+        </RclButton>
       </div>
       {activeError && (
         <div className="px-2 pt-2">
@@ -74,7 +75,7 @@ export function SchemeList({ activeSchemeId, onSelect }: Props) {
             }`}
           >
             <span className="truncate">{s.name}</span>
-            <button
+            <RclButton type="submit"
               onClick={(e) => {
                 e.stopPropagation();
                 deleteMut.mutate(s.id);
@@ -84,7 +85,7 @@ export function SchemeList({ activeSchemeId, onSelect }: Props) {
               aria-label={`Delete scheme: ${s.name}`}
             >
               <Trash2 className="h-3 w-3" aria-hidden="true" />
-            </button>
+            </RclButton>
           </div>
         ))}
       </div>

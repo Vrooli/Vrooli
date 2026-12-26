@@ -1,16 +1,22 @@
 // REQ-UI-008: Circuit breaker dashboard
+// DOC: docs/reference/api-endpoints.md#circuit-breaker-override
+// DOC: docs/guides/managing-policies.md
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Zap, RefreshCw } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ErrorAlert } from "../components/ErrorAlert";
-import { Spinner } from "../components/Spinner";
-import { PageHeader } from "../components/PageHeader";
+import { EventLoadingIndicator } from "../components/EventLoadingIndicator";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { Panel } from "../components/Panel";
-import { StatusBadge } from "../components/StatusBadge";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { fetchPolicies, overrideCircuitBreaker, type PolicyRule } from "../lib/api";
 import { HEALTH_POLL_INTERVAL_MS, INPUT_CLASS } from "../lib/constants";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 export function CircuitBreakerPage() {
   const queryClient = useQueryClient();
@@ -43,51 +49,47 @@ export function CircuitBreakerPage() {
   return (
     <div className="space-y-4" data-testid="circuit-breakers-page">
       <PageHeader
-        icon={Zap}
+        leading={<Zap className="h-5 w-5 text-[var(--color-primary)]" />} level={2}
         title="Circuit Breakers"
         actions={
-          <Button size="sm" variant="outline" onClick={() => refetch()}>
+          <Button size="sm" variant="outline" onClick={() => refetch()} shape="pill">
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
             Refresh
           </Button>
         }
       />
 
-      {isLoading && <Spinner label="Loading circuit breakers..." />}
+      {isLoading && <EventLoadingIndicator label="Loading circuit breakers..." />}
       {error && <ErrorAlert error={error} onRetry={() => refetch()} compact />}
       {overrideMutation.error && <ErrorAlert error={overrideMutation.error} compact />}
 
       {overrideTarget !== null && (
         <Panel data-testid="cb-override-form">
-          <h3 className="mb-3 text-sm font-medium text-[var(--text-secondary)]">
+          <h3 className="mb-3 text-sm font-medium text-[var(--color-muted-foreground)]">
             Override Breaker #{overrideTarget}
           </h3>
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="mb-1 block text-xs text-[var(--text-faint)]">State</label>
-              <select
+              <label className="mb-1 block text-xs text-[var(--color-muted-foreground)]">State</label>
+              <RclSelect options={[{ value: "open", label: "Open" }, { value: "closed", label: "Closed" }, { value: "half_open", label: "Half Open" }]}
                 value={overrideState}
-                onChange={(e) => setOverrideState(e.target.value)}
+                onValueChange={(selectedValue) => setOverrideState(selectedValue)}
                 className={INPUT_CLASS}
-              >
-                <option value="open">Open</option>
-                <option value="closed">Closed</option>
-                <option value="half_open">Half Open</option>
-              </select>
+              ></RclSelect>
             </div>
             <div>
-              <label className="mb-1 block text-xs text-[var(--text-faint)]">TTL (seconds)</label>
-              <input
+              <label className="mb-1 block text-xs text-[var(--color-muted-foreground)]">TTL (seconds)</label>
+              <RclInput
                 type="number"
                 value={overrideTtl}
                 onChange={(e) => setOverrideTtl(Number(e.target.value))}
                 className={`w-28 ${INPUT_CLASS}`}
               />
             </div>
-            <Button size="sm" onClick={handleOverride} disabled={overrideMutation.isPending}>
+            <Button size="sm" onClick={handleOverride} disabled={overrideMutation.isPending} variant="primary" shape="pill">
               {overrideMutation.isPending ? "Applying..." : "Apply Override"}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setOverrideTarget(null)}>
+            <Button size="sm" variant="outline" onClick={() => setOverrideTarget(null)} shape="pill">
               Cancel
             </Button>
           </div>
@@ -97,9 +99,9 @@ export function CircuitBreakerPage() {
       {data && data.length > 0 && (
         <Panel>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="circuit-breakers-table">
+            <Table mode="semantic" className="w-full text-sm" data-testid="circuit-breakers-table">
               <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-left text-xs text-[var(--text-faint)]">
+                <tr className="border-b border-[var(--color-border)] text-left text-xs text-[var(--color-muted-foreground)]">
                   <th className="px-3 py-2">ID</th>
                   <th className="px-3 py-2">Source</th>
                   <th className="px-3 py-2">Target</th>
@@ -115,53 +117,53 @@ export function CircuitBreakerPage() {
                 {data.map((rule) => (
                   <tr
                     key={rule.id}
-                    className="border-b border-[var(--border-subtle)] hover:bg-white/5"
+                    className="border-b border-[var(--color-border)] hover:bg-white/5"
                   >
-                    <td className="px-3 py-2 font-mono text-xs text-[var(--text-accent)]">{rule.id}</td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)]">{rule.source_scenario}</td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)]">{rule.target_scenario}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-[var(--text-secondary)]">
+                    <td className="px-3 py-2 font-mono text-xs text-[var(--color-primary)]">{rule.id}</td>
+                    <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{rule.source_scenario}</td>
+                    <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{rule.target_scenario}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-[var(--color-muted-foreground)]">
                       {rule.endpoint_pattern ?? "-"}
                     </td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)]">{rule.failure_threshold ?? 0}</td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)]">{rule.cooldown_seconds ?? 0}</td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)]">{rule.success_threshold ?? 0}</td>
+                    <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{rule.failure_threshold ?? 0}</td>
+                    <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{rule.cooldown_seconds ?? 0}</td>
+                    <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{rule.success_threshold ?? 0}</td>
                     <td className="px-3 py-2">
-                      <StatusBadge active={rule.enabled} />
+                      <StatusBadge tone={rule.enabled ? "success" : "neutral"}>{rule.enabled ? "On" : "Off"}</StatusBadge>
                     </td>
                     <td className="px-3 py-2">
-                      <button
+                      <RclButton type="submit"
                         onClick={() => {
                           setOverrideTarget(rule.id);
                           setOverrideState("closed");
                           setOverrideTtl(60);
                         }}
-                        className="text-xs text-[var(--text-accent)] hover:underline"
+                        className="text-xs text-[var(--color-primary)] hover:underline"
                       >
                         Override
-                      </button>
+                      </RclButton>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </Panel>
       )}
 
       {data && data.length === 0 && (
         <Panel>
-          <div className="py-8 text-center text-sm text-[var(--text-muted)]">
-            <Zap className="mx-auto mb-3 h-8 w-8 text-[var(--text-faint)]" />
+          <div className="py-8 text-center text-sm text-[var(--color-muted-foreground)]">
+            <Zap className="mx-auto mb-3 h-8 w-8 text-[var(--color-muted-foreground)]" />
             <p>No circuit breaker policies defined yet.</p>
-            <p className="mt-1 text-xs text-[var(--text-faint)]">
+            <p className="mt-1 text-xs text-[var(--color-muted-foreground)]">
               Create a policy rule with type "circuit_breaker" on the{" "}
-              <button
+              <RclButton type="submit"
                 onClick={() => navigate("/policies")}
-                className="text-[var(--text-accent)] hover:underline"
+                className="text-[var(--color-primary)] hover:underline"
               >
                 Policies page
-              </button>.
+              </RclButton>.
             </p>
           </div>
         </Panel>

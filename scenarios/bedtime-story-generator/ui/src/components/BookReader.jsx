@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
+import { Progress } from "@vrooli/react-component-library/Progress/1";
 
 const overlayVariants = {
   hidden: { opacity: 0 },
@@ -155,12 +156,7 @@ const BookReader = ({ story, onClose }) => {
             <span>
               Page {pages.length ? currentPage + 1 : 0} of {pages.length || 0}
             </span>
-            <div className="progress-track">
-              <div
-                className="progress-thumb"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
+            <Progress className="story-progress" value={progress} label="Story reading progress" showValue={false} />
           </div>
         </header>
 

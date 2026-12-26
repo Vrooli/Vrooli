@@ -1,0 +1,1076 @@
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Clipboard,
+  Download,
+  Fingerprint,
+  FileAudio,
+  Loader2,
+  MessagesSquare,
+  Mic,
+  RefreshCw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Square,
+  Upload,
+  Volume2,
+} from "lucide-react";
+import { transcribe } from "../../services/diagnostics";
+import { synthesize } from "../../services/tts";
+import { useTranslation } from "../../i18n";
+import { strings } from "../../consts/strings";
+import { getConversationAvailability } from "../conversation/api";
+import { deleteStudioFile, getStudioFile, putStudioFile } from "./studioFileStore";
+import {
+  DICTATE_NOTES_KEY,
+  DIRECT_SCRIPT_KEY,
+  SPEAK_TEXT_KEY,
+  TRANSCRIBE_LAST_KEY,
+  formatBytes,
+  usePersistentText,
+} from "./studioState";
+
+const JOB_META = {
+  dictate: { nameKey: strings.studio.jobMeta.dictate.name, descKey: strings.studio.jobMeta.dictate.desc, icon: Mic },
+  transcribe: { nameKey: strings.studio.jobMeta.transcribe.name, descKey: strings.studio.jobMeta.transcribe.desc, icon: FileAudio },
+  speak: { nameKey: strings.studio.jobMeta.speak.name, descKey: strings.studio.jobMeta.speak.desc, icon: Volume2 },
+  direct: { nameKey: strings.studio.jobMeta.direct.name, descKey: strings.studio.jobMeta.direct.desc, icon: SlidersHorizontal },
+  clone: { nameKey: strings.studio.jobMeta.clone.name, descKey: strings.studio.jobMeta.clone.desc, icon: Fingerprint },
+  converse: { nameKey: strings.studio.jobMeta.converse.name, descKey: strings.studio.jobMeta.converse.desc, icon: MessagesSquare },
+} as const;
+
+type JobId = keyof typeof JOB_META;
+
+const VOICES = [
+  { id: "voice.feminine.warm", labelKey: strings.studio.speak.voices.feminineWarm },
+  { id: "voice.feminine.neutral", labelKey: strings.studio.speak.voices.feminineNeutral },
+  { id: "voice.masculine.warm", labelKey: strings.studio.speak.voices.masculineWarm },
+  { id: "voice.masculine.neutral", labelKey: strings.studio.speak.voices.masculineNeutral },
+  { id: "voice.neutral.default", labelKey: strings.studio.speak.voices.neutralDefault },
+] as const;
+
+function humanError(error: unknown, fallback: string): string {
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    const message = error.message.trim();
+    const generic = !message || /^unknown$/i.test(message) || /\[unknown\]/i.test(message) || /^unknown:/i.test(message);
+    if (!generic) return message;
+  }
+  return fallback;
+}
+
+function cleanFiller(text: string): string {
+  return text
+    .replace(/\b(?:um+|uh+|you know)\b[ ,]*/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/* ---------------------------------- Dictate --------------------------------- */
+
+function DictateWorkspace() {
+  const { t } = useTranslation();
+  const [notes, setNotes] = usePersistentText(DICTATE_NOTES_KEY);
+  const [recording, setRecording] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+  const [transcribing, setTranscribing] = useState(false);
+  const [tidy, setTidy] = useState(true);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const urlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getStudioFile("dictate-last").then((found) => {
+      if (cancelled || !found) return;
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      const url = URL.createObjectURL(found);
+      urlRef.current = url;
+      setAudioUrl(url);
+    });
+    return () => {
+      cancelled = true;
+      if (timerRef.current) window.clearInterval(timerRef.current);
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!recording && !transcribing) return;
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      // Browsers still require returnValue to show the leave confirmation.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [recording, transcribing]);
+
+  const micFailureMessage = (err: unknown): string => {
+    const name = err && typeof err === "object" && "name" in err ? String(err.name) : "";
+    if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
+      return t(strings.studio.dictate.micDenied);
+    }
+    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      return t(strings.studio.dictate.micNotFound);
+    }
+    return t(strings.studio.dictate.micFailed);
+  };
+
+  const start = async () => {
+    setError(null);
+    setStatus("");
+    try {
+      if (typeof navigator.mediaDevices === "undefined" || typeof navigator.mediaDevices.getUserMedia !== "function" || typeof MediaRecorder === "undefined") {
+        throw new Error(t(strings.studio.dictate.unavailable));
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const chunks: Blob[] = [];
+      const recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunks.push(event.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+        const url = URL.createObjectURL(blob);
+        urlRef.current = url;
+        setAudioUrl(url);
+        const sizeLabel = formatBytes(blob.size);
+        const recordingFile = new File([blob], "dictation.webm", { type: blob.type || "audio/webm" });
+        void putStudioFile("dictate-last", recordingFile);
+        setStatus(t(strings.studio.dictate.transcribing));
+        setTranscribing(true);
+        void transcribe(recordingFile).then((result) => {
+          setTranscribing(false);
+          if (!result.ok) {
+            setError(t(strings.studio.dictate.transcribeFailed));
+            setStatus(t(strings.studio.dictate.saved, { size: sizeLabel }));
+            return;
+          }
+          let words = result.data.text.trim();
+          if (tidy) words = cleanFiller(words);
+          if (words) {
+            setNotes((prev) => (prev.trim() ? `${prev.trim()} ${words}` : words));
+            const trace = `${result.data.trace.providerTier || "local"} · ${result.data.trace.providerId || "stt"}`;
+            setStatus(`${t(strings.studio.dictate.transcribed, { size: sizeLabel })} ${t(strings.studio.dictate.routeLine, { route: trace })}`);
+            setError(null);
+          } else {
+            setStatus(t(strings.studio.dictate.noSpeech));
+          }
+        });
+        stream.getTracks().forEach((track) => track.stop());
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+      setSeconds(0);
+      timerRef.current = window.setInterval(() => setSeconds((value) => value + 1), 1000);
+    } catch (err: unknown) {
+      setRecording(false);
+      setError(micFailureMessage(err));
+    }
+  };
+
+  const stop = () => {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setRecording(false);
+    recorderRef.current?.stop();
+  };
+
+  const tidyText = () => {
+    if (!notes.trim()) {
+      setStatus(t(strings.studio.dictate.nothingToTidy));
+      return;
+    }
+    if (!tidy) {
+      setStatus(t(strings.studio.dictate.tidyOff));
+      return;
+    }
+    setNotes(cleanFiller(notes));
+    setStatus(t(strings.studio.dictate.tidied));
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(notes);
+      setStatus(t(strings.studio.dictate.copied));
+    } catch {
+      setStatus(t(strings.studio.dictate.clipFail));
+    }
+  };
+
+  return (
+    <div className="st-workspace" data-testid="workspace-dictate">
+      <div className="st-workspace-head">
+        <h2 className="st-section-title">{t(strings.studio.dictate.heading)}</h2>
+        <span className="st-trust-line"><ShieldCheck size={14} aria-hidden="true" /> {t(strings.studio.dictate.trust)}</span>
+      </div>
+      <div className="st-record-wrap">
+        <button
+          type="button"
+          className="st-record-btn"
+          data-recording={recording}
+          data-testid="dictate-record"
+          onClick={recording ? stop : () => void start()}
+          disabled={transcribing}
+          aria-pressed={recording}
+          aria-label={recording ? t(strings.studio.dictate.stopAria) : t(strings.studio.dictate.recordAria)}
+        >
+          {recording ? <Square size={22} aria-hidden="true" /> : <Mic size={24} aria-hidden="true" />}
+          <span>{recording ? t(strings.studio.dictate.stop) : t(strings.studio.dictate.record)}</span>
+        </button>
+        <div className="st-stack-sm">
+          <span className="st-timer" aria-live="off">
+            {String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}
+          </span>
+          <span className="st-hint">{recording ? t(strings.studio.dictate.hintRecording) : t(strings.studio.dictate.hintIdle)}</span>
+        </div>
+      </div>
+      {audioUrl ? (
+        <audio className="st-audio" controls preload="none" src={audioUrl} aria-label={t(strings.studio.dictate.audioAria)}>
+          <track kind="captions" srcLang="en" />
+        </audio>
+      ) : null}
+      {error ? <p className="st-note st-note--danger" role="alert">{error}</p> : null}
+      <label className="st-label" htmlFor="dictate-notes">
+        {t(strings.studio.dictate.yourWords)}
+        <textarea
+          id="dictate-notes"
+          className="st-textarea"
+          data-testid="dictate-notes"
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          placeholder={t(strings.studio.dictate.placeholder)}
+        />
+      </label>
+      <div className="st-row">
+        <button type="button" className="st-btn st-btn--secondary" onClick={() => void copy()} disabled={!notes.trim()}>
+          <Clipboard size={16} aria-hidden="true" /> {t(strings.studio.dictate.copy)}
+        </button>
+        <button type="button" className="st-btn st-btn--secondary" onClick={tidyText} disabled={!notes.trim() || !tidy}>
+          {t(strings.studio.dictate.tidy)}
+        </button>
+        <label className="st-row st-check-inline" style={{ gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={tidy}
+            onChange={(event) => setTidy(event.target.checked)}
+            style={{ width: 18, height: 18, accentColor: "var(--st-accent)" }}
+          />
+          <span className="st-hint">{t(strings.studio.dictate.keepTidy)}</span>
+        </label>
+      </div>
+      <p role="status" aria-live="polite" className="st-hint">{status}</p>
+      {tidy ? <p className="st-legal">{t(strings.studio.dictate.tidyNote)}</p> : null}
+    </div>
+  );
+}
+
+/* -------------------------------- Transcribe -------------------------------- */
+
+function TranscribeWorkspace() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const itemId = params.get("item");
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [text, setText] = useState<string | null>(null);
+  const [trace, setTrace] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const raw = window.localStorage.getItem(TRANSCRIBE_LAST_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as { text?: unknown; trace?: unknown };
+        if (typeof saved.text === "string") {
+          setText(saved.text);
+          if (typeof saved.trace === "string") setTrace(saved.trace);
+          setRestored(true);
+        }
+      }
+    } catch {
+      /* ignore unreadable draft */
+    }
+    const id = itemId ?? "transcribe-last";
+    void getStudioFile(id).then((found) => {
+      if (cancelled || !found) return;
+      setFile(found);
+      if (itemId) void putStudioFile("transcribe-last", found);
+    });
+    return () => { cancelled = true; };
+  }, [itemId]);
+
+  const choose = (next: File | undefined) => {
+    if (!next) return;
+    setFile(next);
+    setText(null);
+    setError(null);
+    setTrace(null);
+    setRestored(false);
+    void putStudioFile("transcribe-last", next);
+  };
+
+  const run = async () => {
+    if (!file || busy) return;
+    setBusy(true);
+    setError(null);
+    const result = await transcribe(file);
+    setBusy(false);
+    if (!result.ok) {
+      setError(`${t(strings.studio.transcribe.failed)} ${humanError(result.error, "")}`.trim());
+      return;
+    }
+    const nextTrace = `${result.data.trace.providerTier || "local"} · ${result.data.trace.providerId || "stt"} · ${Math.round(result.data.trace.latencyMs)} ms`;
+    setText(result.data.text);
+    setTrace(nextTrace);
+    setRestored(false);
+    try {
+      window.localStorage.setItem(TRANSCRIBE_LAST_KEY, JSON.stringify({ fileName: file.name, text: result.data.text, trace: nextTrace }));
+    } catch {
+      /* ignore storage limits */
+    }
+  };
+
+  const clear = () => {
+    setFile(null);
+    setText(null);
+    setError(null);
+    setTrace(null);
+    setRestored(false);
+    void deleteStudioFile("transcribe-last");
+    try { window.localStorage.removeItem(TRANSCRIBE_LAST_KEY); } catch { /* ignore */ }
+  };
+
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    choose(event.dataTransfer.files[0]);
+  };
+
+  return (
+    <div className="st-workspace" data-testid="workspace-transcribe">
+      <div className="st-workspace-head">
+        <h2 className="st-section-title">{t(strings.studio.transcribe.heading)}</h2>
+        <span className="st-trust-line"><ShieldCheck size={14} aria-hidden="true" /> {t(strings.studio.transcribe.trust)}</span>
+      </div>
+      {/* Drag/drop is a pointer enhancement; the adjacent Choose file button is the keyboard path. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      <div
+        className="st-drop"
+        role="group"
+        aria-labelledby="transcribe-drop-title"
+        data-dragging={dragging}
+        onDragEnter={(event) => { event.preventDefault(); setDragging(true); }}
+        onDragOver={(event) => event.preventDefault()}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+      >
+        <div className="st-drop-icon"><FileAudio size={22} aria-hidden="true" /></div>
+        <div className="st-drop-copy">
+          <h3 id="transcribe-drop-title" style={{ margin: "0 0 4px", fontFamily: "var(--st-display)", fontSize: 20 }}>
+            {file ? file.name : t(strings.studio.transcribe.dropTitle)}
+          </h3>
+          <p>{file ? t(strings.studio.transcribe.selected, { size: formatBytes(file.size) }) : t(strings.studio.transcribe.dropFormats)}</p>
+        </div>
+        <div className="st-drop-actions">
+          <input
+            ref={inputRef}
+            id="transcribe-file"
+            type="file"
+            accept="audio/*,video/*"
+            className="st-sr"
+            onChange={(event) => choose(event.currentTarget.files?.[0])}
+            aria-label={t(strings.studio.transcribe.fileAria)}
+          />
+          <button type="button" className="st-btn st-btn--secondary" onClick={() => inputRef.current?.click()}>
+            <Upload size={16} aria-hidden="true" /> {t(strings.studio.transcribe.choose)}
+          </button>
+        </div>
+      </div>
+      <div className="st-row">
+        <button type="button" className="st-btn" onClick={() => void run()} disabled={!file || busy} data-testid="transcribe-run">
+          {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <FileAudio size={16} aria-hidden="true" />}
+          {busy ? t(strings.studio.transcribe.busy) : t(strings.studio.transcribe.run)}
+        </button>
+        {file || text !== null ? (
+          <button type="button" className="st-btn st-btn--ghost" onClick={clear}>
+            {t(strings.studio.common.clear)}
+          </button>
+        ) : null}
+      </div>
+      {busy ? <p className="st-note" role="status">{t(strings.studio.transcribe.working)}</p> : null}
+      {error ? (
+        <div className="st-note st-note--danger" role="alert">
+          <p style={{ margin: "0 0 8px" }}>{error}</p>
+          <button type="button" className="st-btn st-btn--secondary st-btn--sm" onClick={() => void run()}>
+            <RefreshCw size={14} aria-hidden="true" /> {t(strings.studio.common.tryAgain)}
+          </button>
+        </div>
+      ) : null}
+      {restored ? <p className="st-hint">{t(strings.studio.transcribe.restored)}</p> : null}
+      {text !== null ? (
+        <div className="st-result" data-testid="transcribe-result">
+          <h3 className="st-result-title">{t(strings.studio.transcribe.resultTitle)}</h3>
+          <p className="st-result-text">{text || t(strings.studio.transcribe.noSpeech)}</p>
+          {trace ? <p className="st-hint">{trace}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------------------------- Speak ----------------------------------- */
+
+function useSynthesisPreview(fallbackKey: typeof strings.studio.speak.failed | typeof strings.studio.direct.failed) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [trace, setTrace] = useState<string | null>(null);
+  const urlRef = useRef<string | null>(null);
+
+  useEffect(() => () => {
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+  }, []);
+
+  const run = useCallback(async (input: { text: string; voice: string; speed: number }) => {
+    if (!input.text.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    const result = await synthesize(input.text, input.voice, input.speed, "wav");
+    setBusy(false);
+    if (!result.ok) {
+      setError(`${t(fallbackKey)} ${humanError(result.error, "")}`.trim());
+      return;
+    }
+    const blob = new Blob([result.data.audio as Uint8Array<ArrayBuffer>], {
+      type: result.data.contentType || "audio/wav",
+    });
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    const next = URL.createObjectURL(blob);
+    urlRef.current = next;
+    setUrl(next);
+    setTrace(`${result.data.providerTier || "local"} · ${result.data.providerId || "tts"} · ${Math.round(result.data.latencyMs)} ms`);
+  }, [busy, fallbackKey, t]);
+
+  return { run, busy, error, url, trace };
+}
+
+function SpeakWorkspace() {
+  const { t } = useTranslation();
+  const [text, setText] = usePersistentText(SPEAK_TEXT_KEY);
+  const [voice, setVoice] = useState("voice.feminine.warm");
+  const [style, setStyle] = useState<"natural" | "warm" | "deep">("warm");
+  const [speed, setSpeed] = useState(1);
+  const preview = useSynthesisPreview(strings.studio.speak.failed);
+
+  const applyStyle = (next: "natural" | "warm" | "deep") => {
+    setStyle(next);
+    if (next === "natural") { setVoice("voice.feminine.neutral"); setSpeed(1); }
+    if (next === "warm") { setVoice("voice.feminine.warm"); setSpeed(0.95); }
+    if (next === "deep") { setVoice("voice.masculine.warm"); setSpeed(0.95); }
+  };
+
+  return (
+    <div className="st-workspace" data-testid="workspace-speak">
+      <div className="st-workspace-head">
+        <h2 className="st-section-title">{t(strings.studio.speak.heading)}</h2>
+        <span className="st-trust-line"><ShieldCheck size={14} aria-hidden="true" /> {t(strings.studio.speak.trust)}</span>
+      </div>
+      <label className="st-label" htmlFor="speak-text">
+        {t(strings.studio.speak.textLabel)}
+        <textarea
+          id="speak-text"
+          className="st-textarea"
+          data-testid="speak-text"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={t(strings.studio.speak.placeholder)}
+        />
+      </label>
+      <div className="st-stack-sm">
+        <span className="st-legend">{t(strings.studio.speak.style)}</span>
+        <div className="st-chips" role="group" aria-label={t(strings.studio.speak.style)}>
+          {(["natural", "warm", "deep"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              className="st-chip-btn"
+              aria-pressed={style === id}
+              onClick={() => applyStyle(id)}
+            >
+              {t(strings.studio.speak.styles[id])}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="st-grid-2">
+        <label className="st-label" htmlFor="speak-voice">
+          {t(strings.studio.speak.voice)}
+          <select id="speak-voice" className="st-select" value={voice} onChange={(event) => setVoice(event.target.value)}>
+            {VOICES.map((item) => <option key={item.id} value={item.id}>{t(item.labelKey)}</option>)}
+          </select>
+        </label>
+        <label className="st-label" htmlFor="speak-speed">
+          {t(strings.studio.speak.speed)}
+          <select id="speak-speed" className="st-select" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+            <option value={0.9}>{t(strings.studio.speak.speeds.relaxed)}</option>
+            <option value={1}>{t(strings.studio.speak.speeds.normal)}</option>
+            <option value={1.15}>{t(strings.studio.speak.speeds.brisk)}</option>
+          </select>
+        </label>
+      </div>
+      <div className="st-row">
+        <button
+          type="button"
+          className="st-btn st-btn--lg"
+          onClick={() => void preview.run({ text, voice, speed })}
+          disabled={!text.trim() || preview.busy}
+          data-testid="speak-run"
+        >
+          {preview.busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+          {preview.busy ? t(strings.studio.speak.busy) : t(strings.studio.speak.run)}
+        </button>
+        <span className="st-hint">{t(strings.studio.speak.hint)}</span>
+      </div>
+      {preview.error ? (
+        <div className="st-note st-note--danger" role="alert">
+          <p style={{ margin: "0 0 8px" }}>{preview.error}</p>
+          <button type="button" className="st-btn st-btn--secondary st-btn--sm" onClick={() => void preview.run({ text, voice, speed })}>
+            <RefreshCw size={14} aria-hidden="true" /> {t(strings.studio.common.tryAgain)}
+          </button>
+        </div>
+      ) : null}
+      {preview.url ? (
+        <div className="st-result" data-testid="speak-result">
+          <h3 className="st-result-title">{t(strings.studio.speak.resultTitle)}</h3>
+          <audio className="st-audio" controls preload="none" src={preview.url} aria-label={t(strings.studio.speak.audioAria)}>
+            <track kind="captions" srcLang="en" />
+          </audio>
+          <p className="st-hint">{t(strings.studio.speak.resultHint)}</p>
+          {preview.trace ? <p className="st-hint">{preview.trace}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------------------------- Direct ---------------------------------- */
+
+const EMOTIONS = [
+  { id: "neutral", labelKey: strings.studio.direct.emotions.neutral },
+  { id: "warm", labelKey: strings.studio.direct.emotions.warm },
+  { id: "excited", labelKey: strings.studio.direct.emotions.excited },
+  { id: "calm", labelKey: strings.studio.direct.emotions.calm },
+] as const;
+type EmotionId = (typeof EMOTIONS)[number]["id"];
+type PauseId = "natural" | "short" | "dramatic";
+const PAUSE_SUMMARY_KEYS = {
+  natural: strings.studio.direct.pauseSummary.natural,
+  short: strings.studio.direct.pauseSummary.short,
+  dramatic: strings.studio.direct.pauseSummary.dramatic,
+} as const;
+const EMOTION_SPEED_FACTOR: Record<EmotionId, number> = { neutral: 1, warm: 0.97, excited: 1.1, calm: 0.9 };
+
+function applyPauseStyle(text: string, pauses: PauseId): string {
+  const trimmed = text.trim();
+  if (!trimmed || pauses === "natural") return trimmed;
+  if (pauses === "short") {
+    return trimmed
+      .replace(/\s*[—–]\s*/g, " ")
+      .replace(/([,;:])\s+/g, "$1 ")
+      .replace(/\s{2,}/g, " ");
+  }
+  return trimmed
+    .replace(/([.!?])\s*/g, "$1… ")
+    .replace(/([,;:])\s*/g, "$1… ")
+    .replace(/…\s*…/g, "…")
+    .trim();
+}
+
+function DirectWorkspace() {
+  const { t } = useTranslation();
+  const [voice, setVoice] = useState("voice.feminine.warm");
+  const [emotion, setEmotion] = useState<EmotionId>("warm");
+  const [energy, setEnergy] = useState(50);
+  const [pace, setPace] = useState(50);
+  const [pauses, setPauses] = useState<PauseId>("natural");
+  const [script, setScript] = usePersistentText(DIRECT_SCRIPT_KEY);
+  const preview = useSynthesisPreview(strings.studio.direct.failed);
+
+  const energyKey = energy < 34 ? strings.studio.direct.levels.gentle : energy < 67 ? strings.studio.direct.levels.balanced : strings.studio.direct.levels.high;
+  const paceKey = pace < 34 ? strings.studio.direct.levels.slow : pace < 67 ? strings.studio.direct.levels.steady : strings.studio.direct.levels.quick;
+  const speed = Math.min(
+    2,
+    Math.max(
+      0.5,
+      Number(((0.8 + (pace / 100) * 0.35) * (0.88 + (energy / 100) * 0.24) * EMOTION_SPEED_FACTOR[emotion]).toFixed(2)),
+    ),
+  );
+  const directedScript = applyPauseStyle(script, pauses);
+  const emotionLabelKey = EMOTIONS.find((item) => item.id === emotion)?.labelKey ?? strings.studio.direct.emotions.warm;
+
+  return (
+    <div className="st-workspace" data-testid="workspace-direct">
+      <div className="st-workspace-head">
+        <h2 className="st-section-title">{t(strings.studio.direct.heading)}</h2>
+        <span className="st-trust-line">{t(strings.studio.direct.trust)}</span>
+      </div>
+      <label className="st-label" htmlFor="direct-script">
+        {t(strings.studio.direct.script)}
+        <textarea
+          id="direct-script"
+          className="st-textarea"
+          value={script}
+          onChange={(event) => setScript(event.target.value)}
+          placeholder={t(strings.studio.direct.placeholder)}
+        />
+      </label>
+      <div className="st-grid-2">
+        <label className="st-label" htmlFor="direct-voice">
+          {t(strings.studio.direct.voice)}
+          <select id="direct-voice" className="st-select" value={voice} onChange={(event) => setVoice(event.target.value)}>
+            {VOICES.map((item) => <option key={item.id} value={item.id}>{t(item.labelKey)}</option>)}
+          </select>
+        </label>
+        <label className="st-label" htmlFor="direct-pauses">
+          {t(strings.studio.direct.pauses)}
+          <select id="direct-pauses" className="st-select" value={pauses} onChange={(event) => setPauses(event.target.value as PauseId)}>
+            <option value="natural">{t(strings.studio.direct.pauseOptions.natural)}</option>
+            <option value="short">{t(strings.studio.direct.pauseOptions.short)}</option>
+            <option value="dramatic">{t(strings.studio.direct.pauseOptions.dramatic)}</option>
+          </select>
+        </label>
+      </div>
+      <fieldset className="st-fieldset">
+        <legend className="st-legend">{t(strings.studio.direct.emotion)}</legend>
+        <div className="st-chips" role="group" aria-label={t(strings.studio.direct.emotion)}>
+          {EMOTIONS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="st-chip-btn"
+              aria-pressed={emotion === item.id}
+              onClick={() => setEmotion(item.id)}
+            >
+              {t(item.labelKey)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="st-grid-2">
+        <label className="st-label" htmlFor="direct-energy">
+          {t(strings.studio.direct.energyLabel, { label: t(energyKey) })}
+          <span className="st-slider-row">
+            <input id="direct-energy" type="range" min={0} max={100} value={energy} onChange={(event) => setEnergy(Number(event.target.value))} />
+            <span className="st-slider-value">{energy}</span>
+          </span>
+        </label>
+        <label className="st-label" htmlFor="direct-pace">
+          {t(strings.studio.direct.paceLabel, { label: t(paceKey) })}
+          <span className="st-slider-row">
+            <input id="direct-pace" type="range" min={0} max={100} value={pace} onChange={(event) => setPace(Number(event.target.value))} />
+            <span className="st-slider-value">{pace}</span>
+          </span>
+        </label>
+      </div>
+      <p className="st-note">
+        {t(strings.studio.direct.summary, {
+          emotion: t(emotionLabelKey),
+          energy: t(energyKey),
+          pace: t(paceKey),
+          pauses: t(PAUSE_SUMMARY_KEYS[pauses]),
+        })}
+      </p>
+      <p className="st-legal">{t(strings.studio.direct.honestNote)}</p>
+      <div className="st-row">
+        <button
+          type="button"
+          className="st-btn"
+          onClick={() => void preview.run({ text: directedScript, voice, speed })}
+          disabled={!script.trim() || preview.busy}
+          data-testid="direct-run"
+        >
+          {preview.busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <SlidersHorizontal size={16} aria-hidden="true" />}
+          {preview.busy ? t(strings.studio.direct.busy) : t(strings.studio.direct.run)}
+        </button>
+      </div>
+      {preview.error ? (
+        <div className="st-note st-note--danger" role="alert">
+          <p style={{ margin: "0 0 8px" }}>{preview.error}</p>
+          <button type="button" className="st-btn st-btn--secondary st-btn--sm" onClick={() => void preview.run({ text: directedScript, voice, speed })}>
+            <RefreshCw size={14} aria-hidden="true" /> {t(strings.studio.common.tryAgain)}
+          </button>
+        </div>
+      ) : null}
+      {preview.url ? (
+        <div className="st-result" data-testid="direct-result">
+          <h3 className="st-result-title">{t(strings.studio.direct.resultTitle)}</h3>
+          <audio className="st-audio" controls preload="none" src={preview.url} aria-label={t(strings.studio.direct.audioAria)}>
+            <track kind="captions" srcLang="en" />
+          </audio>
+          {preview.trace ? <p className="st-hint">{preview.trace}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------------------------- Clone ----------------------------------- */
+
+const CLONE_CONSENT_KEY = "audio-tools.studio.clone-consent.v1";
+
+interface SavedConsent {
+  saved: boolean;
+  name: string;
+  sampleName: string;
+  sampleSize: number;
+  savedAt: string;
+}
+
+function readCloneConsent(): SavedConsent {
+  try {
+    const raw = window.localStorage.getItem(CLONE_CONSENT_KEY);
+    if (!raw) return { saved: false, name: "", sampleName: "", sampleSize: 0, savedAt: "" };
+    const parsed = JSON.parse(raw) as Partial<SavedConsent>;
+    return {
+      saved: parsed.saved === true,
+      name: typeof parsed.name === "string" ? parsed.name : "",
+      sampleName: typeof parsed.sampleName === "string" ? parsed.sampleName : "",
+      sampleSize: typeof parsed.sampleSize === "number" ? parsed.sampleSize : 0,
+      savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : "",
+    };
+  } catch {
+    return { saved: false, name: "", sampleName: "", sampleSize: 0, savedAt: "" };
+  }
+}
+
+function CloneWorkspace() {
+  const { t } = useTranslation();
+  const initial = readCloneConsent();
+  const [permission, setPermission] = useState(false);
+  const [adult, setAdult] = useState(false);
+  const [revocable, setRevocable] = useState(false);
+  const [name, setName] = useState(initial.name);
+  const [sample, setSample] = useState<File | null>(null);
+  const [saved, setSaved] = useState(initial.saved);
+  const [sampleName, setSampleName] = useState(initial.sampleName);
+  const [sampleSize, setSampleSize] = useState(initial.sampleSize);
+  const [savedAt, setSavedAt] = useState(initial.savedAt);
+  const sampleRef = useRef<HTMLInputElement>(null);
+
+  const ready = permission && adult && revocable && name.trim().length > 0 && sample !== null;
+
+  const saveConsent = () => {
+    const record: SavedConsent = {
+      saved: true,
+      name: name.trim(),
+      sampleName: sample?.name ?? sampleName,
+      sampleSize: sample?.size ?? sampleSize,
+      savedAt: new Date().toISOString(),
+    };
+    try {
+      window.localStorage.setItem(CLONE_CONSENT_KEY, JSON.stringify({
+        ...record,
+        permission: true,
+        adult: true,
+        revocable: true,
+        disclosure: true,
+      }));
+    } catch {
+      /* storage unavailable; consent still holds for this visit */
+    }
+    setSampleName(record.sampleName);
+    setSampleSize(record.sampleSize);
+    setSavedAt(record.savedAt);
+    setSaved(true);
+  };
+
+  const deleteConsent = () => {
+    try {
+      window.localStorage.removeItem(CLONE_CONSENT_KEY);
+    } catch {
+      /* ignore */
+    }
+    setSaved(false);
+    setPermission(false);
+    setAdult(false);
+    setRevocable(false);
+    setName("");
+    setSample(null);
+    setSampleName("");
+    setSampleSize(0);
+    setSavedAt("");
+  };
+
+  const downloadConsent = () => {
+    const record = {
+      voiceName: name.trim(),
+      referenceRecording: sampleName,
+      referenceBytes: sampleSize,
+      permission: true,
+      adultOnly: true,
+      revocable: true,
+      disclosure: "AI-generated voice",
+      savedAt,
+    };
+    const blob = new Blob([JSON.stringify(record, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `consent-${name.trim().replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "voice"}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="st-workspace" data-testid="workspace-clone">
+      <div className="st-workspace-head">
+        <h2 className="st-section-title">{t(strings.studio.clone.heading)}</h2>
+        <span className="st-trust-line"><ShieldCheck size={14} aria-hidden="true" /> {t(strings.studio.clone.trust)}</span>
+      </div>
+      {!saved ? (
+        <>
+          <label className="st-label" htmlFor="clone-name">
+            {t(strings.studio.clone.nameLabel)}
+            <input
+              id="clone-name"
+              className="st-input"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t(strings.studio.clone.namePlaceholder)}
+            />
+          </label>
+          <div className="st-stack-sm">
+            <span className="st-label">{t(strings.studio.clone.sampleLabel)}</span>
+            <input
+              ref={sampleRef}
+              id="clone-sample"
+              className="st-sr"
+              type="file"
+              accept="audio/*"
+              aria-label={t(strings.studio.clone.sampleLabel)}
+              onChange={(event) => setSample(event.currentTarget.files?.[0] ?? null)}
+            />
+            <div className="st-row">
+              <button type="button" className="st-btn st-btn--secondary" onClick={() => sampleRef.current?.click()}>
+                <Upload size={16} aria-hidden="true" /> {t(strings.studio.clone.chooseRecording)}
+              </button>
+              {sample ? (
+                <span className="st-hint">{t(strings.studio.clone.sampleChosen, { name: sample.name, size: formatBytes(sample.size) })}</span>
+              ) : null}
+            </div>
+          </div>
+          <ul className="st-consent-list">
+            <li>
+              <label className="st-check">
+                <input type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} />
+                <span>{t(strings.studio.clone.consentPermission)}</span>
+              </label>
+            </li>
+            <li>
+              <label className="st-check">
+                <input type="checkbox" checked={adult} onChange={(event) => setAdult(event.target.checked)} />
+                <span>{t(strings.studio.clone.consentAdult)}</span>
+              </label>
+            </li>
+            <li>
+              <label className="st-check">
+                <input type="checkbox" checked={revocable} onChange={(event) => setRevocable(event.target.checked)} />
+                <span>{t(strings.studio.clone.consentRevocable)}</span>
+              </label>
+            </li>
+          </ul>
+          <p className="st-legal">{t(strings.studio.clone.disclosure)}</p>
+          <div className="st-row">
+            <button
+              type="button"
+              className="st-btn"
+              disabled={!ready}
+              onClick={saveConsent}
+              data-testid="clone-save-consent"
+            >
+              <ShieldCheck size={16} aria-hidden="true" /> {t(strings.studio.clone.save)}
+            </button>
+            <span className="st-hint">{ready ? t(strings.studio.clone.hint) : t(strings.studio.clone.needSample)}</span>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="st-note st-note--success" role="status" data-testid="clone-consent-saved">
+            <CheckCircle2 size={16} aria-hidden="true" style={{ verticalAlign: "middle", marginRight: 6 }} />
+            {name.trim() ? t(strings.studio.clone.savedName, { name: name.trim() }) : t(strings.studio.clone.saved)}
+          </div>
+          {savedAt ? (
+            <p className="st-hint">
+              {t(strings.studio.clone.consentRecorded, { at: new Date(savedAt).toLocaleString() })}
+              {sampleName ? ` · ${sampleName}${sampleSize ? ` (${formatBytes(sampleSize)})` : ""}` : ""}
+            </p>
+          ) : null}
+          <p className="st-legal">{t(strings.studio.clone.disclosure)}</p>
+          <p className="st-note">{t(strings.studio.clone.needProvider)}</p>
+          <div className="st-row">
+            <a href="/configuration" className="st-btn">{t(strings.studio.clone.openProvider)}</a>
+            <button type="button" className="st-btn st-btn--secondary" onClick={downloadConsent}>
+              <Download size={16} aria-hidden="true" /> {t(strings.studio.clone.downloadConsent)}
+            </button>
+            <button type="button" className="st-btn st-btn--ghost" onClick={deleteConsent}>
+              {t(strings.studio.clone.deleteConsent)}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* --------------------------------- Converse --------------------------------- */
+
+type AvailabilityState =
+  | { state: "checking" }
+  | { state: "available"; provider: string; model: string }
+  | { state: "unavailable" | "sign-in" | "unsupported-browser" }
+  | { state: "error"; message: string };
+
+function ConverseWorkspace() {
+  const { t } = useTranslation();
+  const [availability, setAvailability] = useState<AvailabilityState>({ state: "checking" });
+  const [nonce, setNonce] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setAvailability({ state: "checking" });
+    getConversationAvailability(controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        if (result.status === "available") {
+          setAvailability({ state: "available", provider: result.provider, model: result.model });
+        } else {
+          setAvailability({ state: result.status });
+        }
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setAvailability({ state: "error", message: humanError(error, t(strings.studio.common.unknownError)) });
+      });
+    return () => controller.abort();
+  }, [nonce, t]);
+
+  return (
+    <div className="st-workspace" data-testid="workspace-converse">
+      <div className="st-workspace-head">
+        <h2 className="st-section-title">{t(strings.studio.converse.heading)}</h2>
+        <span className="st-trust-line"><ShieldCheck size={14} aria-hidden="true" /> {t(strings.studio.converse.trust)}</span>
+      </div>
+      {availability.state === "checking" ? (
+        <p className="st-note" role="status">
+          <Loader2 size={16} className="animate-spin" aria-hidden="true" style={{ verticalAlign: "middle", marginRight: 6 }} />
+          {t(strings.studio.converse.checking)}
+        </p>
+      ) : null}
+      {availability.state === "available" ? (
+        <>
+          <div className="st-note st-note--success" role="status" data-testid="converse-status">
+            <CheckCircle2 size={16} aria-hidden="true" style={{ verticalAlign: "middle", marginRight: 6 }} />
+            {t(strings.studio.converse.ready, { provider: availability.provider, model: availability.model })}
+          </div>
+          <p className="st-hint">{t(strings.studio.converse.capHint)}</p>
+          <div className="st-row">
+            <Link to="/conversation" className="st-btn">{t(strings.studio.converse.start)}</Link>
+          </div>
+        </>
+      ) : null}
+      {availability.state === "unavailable" || availability.state === "sign-in" || availability.state === "unsupported-browser" ? (
+        <>
+          <div className="st-note st-note--warn" role="status" data-testid="converse-status">
+            <AlertCircle size={16} aria-hidden="true" style={{ verticalAlign: "middle", marginRight: 6 }} />
+            {availability.state === "unsupported-browser"
+              ? t(strings.studio.converse.unsupported)
+              : t(strings.studio.converse.unavailable)}
+          </div>
+          <p className="st-hint">{t(strings.studio.converse.fallbackHint)}</p>
+        </>
+      ) : null}
+      {availability.state === "error" ? (
+        <div className="st-note st-note--danger" role="alert">
+          {t(strings.studio.converse.errorPrefix)} {availability.message}
+        </div>
+      ) : null}
+      {availability.state !== "checking" && availability.state !== "available" ? (
+        <div className="st-row">
+          <button type="button" className="st-btn st-btn--secondary" onClick={() => setNonce((value) => value + 1)}>
+            <RefreshCw size={16} aria-hidden="true" /> {t(strings.studio.converse.checkAgain)}
+          </button>
+          <Link to="/" className="st-btn st-btn--ghost">{t(strings.studio.converse.reviewRoute)}</Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ----------------------------------- Page ----------------------------------- */
+
+export function StudioJobPage() {
+  const { t } = useTranslation();
+  const params = useParams<{ job: string }>();
+  const job = params.job as JobId | undefined;
+
+  if (!job || !(job in JOB_META)) {
+    return (
+      <div className="st-job-page">
+        <div className="st-workspace">
+          <h1 className="st-title">{t(strings.studio.jobMeta.notFoundHeading)}</h1>
+          <p className="st-subtitle">{t(strings.studio.jobMeta.notFoundBody)}</p>
+          <div><Link to="/" className="st-btn">{t(strings.studio.common.allJobs)}</Link></div>
+        </div>
+      </div>
+    );
+  }
+
+  const meta = JOB_META[job];
+
+  return (
+    <div className="st-job-page">
+      <div>
+        <Link to="/" className="st-nav-link" style={{ paddingLeft: 0, marginLeft: -4 }}>
+          <ArrowLeft size={16} aria-hidden="true" /> {t(strings.studio.common.allJobs)}
+        </Link>
+        <p className="st-eyebrow" style={{ marginTop: 12 }}>{t(strings.studio.jobMeta.eyebrow)}</p>
+        <h1 className="st-title">{t(meta.nameKey)}</h1>
+        <p className="st-subtitle">{t(meta.descKey)}</p>
+      </div>
+      {job === "dictate" ? <DictateWorkspace /> : null}
+      {job === "transcribe" ? <TranscribeWorkspace /> : null}
+      {job === "speak" ? <SpeakWorkspace /> : null}
+      {job === "direct" ? <DirectWorkspace /> : null}
+      {job === "clone" ? <CloneWorkspace /> : null}
+      {job === "converse" ? <ConverseWorkspace /> : null}
+      <div className="st-foot">
+        <span>
+          {t(strings.studio.jobMeta.advancedPrefix)}
+          <a href="/diagnostics" className="st-link">{t(strings.studio.jobMeta.advancedLink)}</a>
+          {t(strings.studio.jobMeta.advancedSuffix)}
+        </span>
+        <Link to="/" className="st-link">{t(strings.studio.common.allJobs)}</Link>
+      </div>
+    </div>
+  );
+}

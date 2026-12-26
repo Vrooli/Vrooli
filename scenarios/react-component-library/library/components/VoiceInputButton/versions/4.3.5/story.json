@@ -1,0 +1,410 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "density": "comfortable",
+        "mode": "always-on",
+        "size": "sm",
+        "state": "idle"
+      },
+      "description": "The control is ready to begin capture.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Start voice input",
+          "role": "button"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "idle"
+        }
+      ],
+      "id": "idle",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Idle",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "mode": "always-on",
+        "size": "sm",
+        "state": "preparing"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "preparing"
+        ]
+      },
+      "description": "The microphone is being prepared.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Preparing microphone",
+          "role": "button"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "preparing"
+        }
+      ],
+      "id": "preparing",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Preparing",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "level": 0.65,
+        "mode": "always-on",
+        "size": "sm",
+        "state": "recording"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "recording"
+        ]
+      },
+      "description": "Active recording with a live level.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Stop voice input",
+          "role": "button"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "recording"
+        }
+      ],
+      "id": "recording",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Recording",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "level": 0.35,
+        "mode": "always-on",
+        "size": "sm",
+        "state": "recovering"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "recovering"
+        ]
+      },
+      "description": "Capture is recovering and still listening.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Listening for voice input",
+          "role": "button"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "recovering"
+        }
+      ],
+      "id": "recovering",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Recovering",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "mode": "always-on",
+        "size": "sm",
+        "state": "transcribing"
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "Cancellable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "transcribing"
+        ]
+      },
+      "description": "Captured input is being converted to text; the control cancels it.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Cancel transcription",
+          "role": "button"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "transcribing"
+        }
+      ],
+      "id": "transcribing",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Transcribing",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "mode": "always-on",
+        "size": "sm",
+        "state": "unavailable"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "unavailable"
+        ]
+      },
+      "description": "Voice input cannot be used here.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Voice input unavailable",
+          "role": "button"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "unavailable"
+        }
+      ],
+      "id": "unavailable",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unavailable",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "mode": "always-on",
+        "size": "sm",
+        "state": "error"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "error"
+        ]
+      },
+      "description": "Capture failed; the control says so without relying on colour alone.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Voice input error",
+          "role": "button"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "error"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "level": 0.4,
+        "mode": "timeout",
+        "size": "sm",
+        "state": "recording",
+        "timeoutProgress": 0.5
+      },
+      "axis": "mode",
+      "covers": {
+        "mode": [
+          "timeout"
+        ]
+      },
+      "description": "In timeout mode the recording shows its remaining time as a ring.",
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-voice-timeout-ring]"
+        },
+        {
+          "attribute": "data-mode",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "timeout"
+        }
+      ],
+      "id": "mode-timeout",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Timeout mode",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "mode": "always-on",
+        "size": "md",
+        "state": "idle"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "md"
+        ]
+      },
+      "description": "The medium size rung.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Start voice input",
+          "role": "button"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "md"
+        }
+      ],
+      "id": "size-md",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Medium",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "mode": "always-on",
+        "size": "lg",
+        "state": "idle"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "description": "The large size rung.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Start voice input",
+          "role": "button"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "compact",
+        "mode": "always-on",
+        "size": "sm",
+        "state": "idle"
+      },
+      "axis": "density",
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "description": "The compact density.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Start voice input",
+          "role": "button"
+        },
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-voice-input]",
+          "value": "compact"
+        }
+      ],
+      "id": "density-compact",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Compact",
+      "role": "axis"
+    }
+  ],
+  "title": "VoiceInputButton"
+}

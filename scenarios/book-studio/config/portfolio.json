@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "owner": "scenarios/book-studio/config/portfolio.json",
+  "note": "Data-driven vocabulary for concepts and books: book lifecycle, publishing channels, analytics source kinds, release-ledger event kinds, bookshelf groupings and review-queue priority. The portfolio worker, the release ledger, the API and the UI read these definitions; nothing else enumerates them.",
+  "lifecycle": [
+    {
+      "id": "ready",
+      "label": "Ready to publish",
+      "description": "Completed at an exact edition; the operator approval makes that edition production ready.",
+      "initial": true,
+      "operator_settable": true,
+      "on_shelf": true,
+      "requires_listing": false
+    },
+    {
+      "id": "published",
+      "label": "Published",
+      "description": "On sale or freely available through at least one listing with a URL.",
+      "initial": false,
+      "operator_settable": true,
+      "on_shelf": true,
+      "requires_listing": true
+    },
+    {
+      "id": "archived",
+      "label": "Archived",
+      "description": "Kept on the shelf for the record but no longer promoted or sold.",
+      "initial": false,
+      "operator_settable": true,
+      "on_shelf": true,
+      "requires_listing": false
+    },
+    {
+      "id": "withdrawn",
+      "label": "Withdrawn",
+      "description": "Reopened as a concept; the completion approval is withdrawn and the book leaves the shelf. Set only by reopen.",
+      "initial": false,
+      "operator_settable": false,
+      "on_shelf": false,
+      "requires_listing": false,
+      "set_by_reopen": true
+    }
+  ],
+  "channels": [
+    {"id": "kdp", "label": "Amazon KDP", "description": "Kindle Direct Publishing ebook and print listings."},
+    {"id": "ingramspark", "label": "IngramSpark", "description": "Print and ebook distribution through Ingram."},
+    {"id": "gumroad", "label": "Gumroad", "description": "Direct digital sales."},
+    {"id": "own-site", "label": "Own site", "description": "A page on the author's or publisher's own website."},
+    {"id": "other", "label": "Other", "description": "Any other store, library or distribution channel."}
+  ],
+  "source_kinds": [
+    {
+      "id": "manual",
+      "label": "Manual entry",
+      "description": "The operator records sales, royalties and reviews by hand; events are labelled as recorded.",
+      "implemented": true,
+      "status": "manual"
+    },
+    {
+      "id": "report-file",
+      "label": "Report file import",
+      "description": "Import a channel's downloaded sales or royalty report. Not implemented yet.",
+      "implemented": false,
+      "status": "not_implemented"
+    },
+    {
+      "id": "api",
+      "label": "Channel API",
+      "description": "Pull sales and royalties from a channel's reporting API. Not implemented yet.",
+      "implemented": false,
+      "status": "not_implemented"
+    }
+  ],
+  "event_kinds": [
+    {"id": "note", "label": "Note", "requires_evidence": false, "counts": []},
+    {"id": "review", "label": "Reader review", "requires_evidence": false, "counts": [{"metric": "reviews", "from": "one"}]},
+    {"id": "marketing_post", "label": "Marketing post", "requires_evidence": false, "counts": []},
+    {"id": "listing_opened", "label": "Listing opened", "requires_evidence": true, "counts": []},
+    {
+      "id": "sale",
+      "label": "Sale",
+      "requires_evidence": true,
+      "default_quantity": 1,
+      "counts": [{"metric": "units", "from": "quantity"}, {"metric": "revenue", "from": "amount"}]
+    },
+    {"id": "royalty", "label": "Royalty", "requires_evidence": true, "counts": [{"metric": "royalties", "from": "amount"}]}
+  ],
+  "event_origins": [
+    {"id": "agent", "label": "Agent", "evidence_label": "recorded", "evidence_optional": false},
+    {"id": "operator", "label": "Operator", "evidence_label": "recorded", "evidence_optional": true},
+    {"id": "import", "label": "Import", "evidence_label": "imported", "evidence_optional": false}
+  ],
+  "groupings": [
+    {"id": "lifecycle", "label": "Status", "field": "lifecycle", "values_from": "lifecycle"},
+    {"id": "book_type", "label": "Book type", "field": "book_type", "values_from": "book_types"},
+    {"id": "category", "label": "Category", "field": "category", "values_from": "book_categories"},
+    {"id": "year_completed", "label": "Year completed", "field": "completed_year", "values_from": "completed_years"}
+  ],
+  "default_grouping": "lifecycle",
+  "review": {
+    "priority": {
+      "requested": 100,
+      "audit_failed": 40,
+      "open_blocker": 50,
+      "open_finding": 10,
+      "open_flag": 20
+    }
+  },
+  "limits": {
+    "note_chars": 4000,
+    "label_chars": 120,
+    "category_chars": 80,
+    "url_chars": 2048,
+    "listings": 50,
+    "analytics_sources": 50
+  }
+}

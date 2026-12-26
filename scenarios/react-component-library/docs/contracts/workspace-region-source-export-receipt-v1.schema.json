@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/rcl/workspace-region-source-export-receipt-v1.schema.json",
+  "title": "RCL workspace region source export receipt v1",
+  "description": "Local deterministic record binding a received workspace snapshot and selected identities to generated source bytes, with optional upstream page source provenance. It does not authenticate the caller or prove rights.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "workspace", "selection", "region", "source", "workspace_snapshot", "theme", "snapshot_sha256"],
+  "properties": {
+    "schema": { "const": "rcl.region-source-export-receipt/v1" },
+    "workspace": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "revision", "provenance"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "revision": { "type": "integer", "minimum": 1 },
+        "provenance": { "type": "string", "minLength": 1 },
+        "origin_workspace_id": { "type": "string" }
+      }
+    },
+    "selection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["page_id", "display_id", "state_id"],
+      "properties": {
+        "page_id": { "type": "string", "minLength": 1 },
+        "display_id": { "type": "string", "minLength": 1 },
+        "state_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "region": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "version": { "const": 1 } }
+    },
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256", "byte_length"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "byte_length": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "source_identity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "kind", "source_uri", "source_digest_sha256", "capture_id", "capture_manifest_sha256", "captured_at"],
+      "properties": {
+        "schema_version": { "const": "rcl.workspace-page-source/v1" },
+        "kind": { "const": "external_url" },
+        "source_uri": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "source_revision": { "type": "string" },
+        "source_digest_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
+        "mapped_page_digest_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
+        "capture_id": { "type": "string", "format": "uuid" },
+        "capture_manifest_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
+        "captured_at": { "type": "string", "format": "date-time" },
+        "source_build_id": { "type": "string" }
+      }
+    },
+    "workspace_snapshot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256", "byte_length"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "byte_length": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "theme": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["present", "unavailable"] },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "snapshot_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

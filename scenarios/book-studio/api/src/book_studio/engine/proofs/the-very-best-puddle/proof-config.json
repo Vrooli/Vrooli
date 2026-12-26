@@ -1,0 +1,79 @@
+{
+  "book_key": "the-very-best-puddle",
+  "title": "The Very Best Puddle",
+  "version": "0.1.0",
+  "store_version": "0.1.0-generated-proof",
+  "template_id": "early-reader",
+  "book_type": "early-reader",
+  "source": "../../source/the-very-best-puddle.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/the-very-best-puddle-010",
+  "covers": [
+    {
+      "name": "puddle-v1-midcentury-modern-cover",
+      "spec": "specs/puddle-v1-midcentury-modern-cover.json"
+    },
+    {
+      "name": "puddle-v2-bright-activity-cover",
+      "spec": "specs/puddle-v2-bright-activity-cover.json"
+    },
+    {
+      "name": "puddle-v3-gouache-storybook-cover",
+      "spec": "specs/puddle-v3-gouache-storybook-cover.json"
+    }
+  ],
+  "art_directions": [
+    "art-directions/scene-01.json",
+    "art-directions/scene-02.json",
+    "art-directions/scene-03.json",
+    "art-directions/scene-04.json",
+    "art-directions/scene-05.json",
+    "art-directions/scene-06.json",
+    "art-directions/scene-07.json",
+    "art-directions/scene-08.json",
+    "art-directions/scene-09.json",
+    "art-directions/scene-10.json",
+    "art-directions/scene-11.json",
+    "art-directions/scene-12.json"
+  ],
+  "cover_directions": [
+    "cover-directions/puddle-cover-1-midcentury-modern-cover.json",
+    "cover-directions/puddle-cover-2-bright-activity-cover.json",
+    "cover-directions/puddle-cover-3-gouache-storybook-cover.json"
+  ],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "deliverable_at": "2026-12-16",
+  "review_requested": true,
+  "notes": "Open-posture new-category early-reader proof v0.1.0: original 12-spread decodable sharing story, twelve unique local image-tools gouache scenes with a consistent Mango/Pip cast, dedicated early-reader page typography and oval balloon wash, read-together/word-list/talking-points matter, three generated cover directions with licensed live type, PDF+EPUB/EPUBCheck, proof audit, retention and catalog refresh.",
+  "guidance": {
+    "posture": "open",
+    "ambition": "Create a genuinely delightful first early reader: large clear type that belongs to the page design, a consistent gouache picture-book world, a warm complete sharing arc and three distinct cover directions.",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [
+      {
+        "note": "Added a dedicated early-reader page treatment in template_book (warm paper text pages, 40pt story type with accent rule, centred oval balloon wash for BP pages).",
+        "owner": "book-studio renderer",
+        "why": "The early-reader geometry existed without dedicated type/balloon styling; operator feedback asks for text presentation to be designed with the illustration system."
+      },
+      {
+        "note": "Authored a fresh decodable early-reader story and full read-together matter instead of reusing picture-book prose; generated twelve unique gouache scenes with a locked palette and cast.",
+        "owner": "book source + asset-generation route",
+        "why": "New early-reader category proof with type-appropriate language, one sentence per S1 spread and a complete sharing arc."
+      },
+      {
+        "note": "Submitted image-tools book-art recipes through the local owner HTTP socket because the recipe API is owner-protected while the CLI TCP path currently returns a human-session 401.",
+        "owner": "image-tools CLI/API",
+        "why": "Keeps local GPU generation real and reproducible from an operator shell; recorded as tooling debt with recipe/job/seed/hash provenance retained."
+      }
+    ],
+    "note": "Open guidance posture recorded for the new early-reader proof; deliberate template departures and tooling friction are recorded."
+  }
+}

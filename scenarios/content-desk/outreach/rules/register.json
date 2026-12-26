@@ -1,0 +1,240 @@
+{
+  "schema": "vrooli.outreach.rule-register/v1",
+  "updated": "2026-12-15",
+  "review_status": "operator_legal_review_required",
+  "scope_note": "Operational policy for this outreach system on 2026-12-15. It is not legal advice. Any new jurisdiction, channel or regulated vertical fails closed until the operator and appropriate legal review update this register. Vrooli Mail / Notification Hub owns exact-revision approval and the send grant; this register only lets agents and the local store check readiness.",
+  "allowed_origins": [
+    "public_business"
+  ],
+  "jurisdictions": {
+    "US": {
+      "status": "allowed_with_conditions",
+      "channels": [
+        "email",
+        "public_post"
+      ],
+      "conditions": [
+        "CAN-SPAM: accurate header/from information, honest subject line, commercial identification, physical postal address and a working opt-out in every commercial email",
+        "Honor opt-out promptly and permanently; a suppression hit stops every strategy",
+        "No calls, SMS, direct mail or automated dialing in this slice",
+        "Marketplace-originated leads stay on their original platform; uncertain origin fails closed"
+      ],
+      "references": [
+        {
+          "label": "FTC — CAN-SPAM Act: A Compliance Guide for Business",
+          "url": "https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business",
+          "review": "reference only; re-read before first live send"
+        }
+      ]
+    },
+    "EU": {
+      "status": "blocked",
+      "channels": [],
+      "conditions": [
+        "GDPR/ePrivacy not reviewed; do not process or contact EU recipients"
+      ],
+      "references": [
+        {
+          "label": "European Commission — Data protection",
+          "url": "https://commission.europa.eu/law/law-topic/data-protection_en",
+          "review": "reference only"
+        }
+      ]
+    },
+    "UK": {
+      "status": "blocked",
+      "channels": [],
+      "conditions": [
+        "UK GDPR/PECR not reviewed; do not contact UK recipients"
+      ],
+      "references": [
+        {
+          "label": "ICO — UK GDPR guidance",
+          "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/",
+          "review": "reference only"
+        }
+      ]
+    },
+    "CA": {
+      "status": "blocked",
+      "channels": [],
+      "conditions": [
+        "CASL not reviewed; do not contact Canadian recipients"
+      ],
+      "references": [
+        {
+          "label": "Government of Canada — Canada's anti-spam legislation",
+          "url": "https://ised-isde.canada.ca/site/canada-anti-spam-legislation/en",
+          "review": "reference only"
+        }
+      ]
+    },
+    "default": {
+      "status": "blocked",
+      "channels": [],
+      "conditions": [
+        "Unregistered jurisdiction fails closed"
+      ]
+    }
+  },
+  "channels": {
+    "email": {
+      "status": "allowed_with_conditions",
+      "operator_review_required": true,
+      "requires": [
+        "operator_setup_ready",
+        "footer_and_opt_out",
+        "public_recipient_route",
+        "lead_qualified",
+        "exact_revision_approval"
+      ],
+      "max_followups": 3,
+      "max_active_threads_per_domain": 1
+    },
+    "public_post": {
+      "status": "allowed_with_conditions",
+      "operator_review_required": true,
+      "operator_executes": true,
+      "requires": [
+        "operator_reads_platform_rules",
+        "no_automated_posting",
+        "exact_version_operator_approval"
+      ],
+      "note": "The agent may prepare public-post copy only. The operator reads the current platform/community rules and submits the post."
+    },
+    "call": {
+      "status": "blocked",
+      "reason": "No call grant or consent workflow; automated or agent calling is not supported in this slice."
+    },
+    "sms": {
+      "status": "blocked",
+      "reason": "TCPA consent and opt-in workflow not implemented."
+    },
+    "direct_mail": {
+      "status": "blocked",
+      "reason": "No print, postcard or mailing workflow approved in this slice."
+    },
+    "community_dm": {
+      "status": "blocked",
+      "reason": "No platform-DM automation or automation of private messages; use a permitted public post route only."
+    }
+  },
+  "rules": [
+    {
+      "id": "R-EXACT",
+      "name": "Exact-revision operator approval",
+      "status": "enforced",
+      "statement": "Only the operator can approve the exact draft revision in Vrooli Mail / Notification Hub. Agents never approve and never hold a send credential."
+    },
+    {
+      "id": "R-SUPPRESS",
+      "name": "Permanent suppression precedence",
+      "status": "enforced",
+      "statement": "An opt-out, no-mail request, complaint or operator suppression stops every strategy for that email/domain/lead/campaign. Root suppression never overrides."
+    },
+    {
+      "id": "R-ORIGIN",
+      "name": "Public business origin only",
+      "status": "enforced",
+      "statement": "Only public business information from permitted sources is used. No purchased lists, data brokers, guessed emails, mailbox probing, login-walled scraping, LinkedIn automation or personal profile data. Marketplace-originated leads stay on-platform."
+    },
+    {
+      "id": "R-AUTH",
+      "name": "Authenticated sender and footing",
+      "status": "enforced",
+      "statement": "Email requires a bound Vrooli Mail account, operator-approved sender identity and postal address, commercial disclosure and working opt-out. Missing operator setup blocks send readiness."
+    },
+    {
+      "id": "R-TOKENS",
+      "name": "No unverified personalization",
+      "status": "enforced",
+      "statement": "Every personalization token must be filled from verified public business information or the operator setup card. A missing token blocks send; generic fallbacks are forbidden."
+    },
+    {
+      "id": "R-CLAIMS",
+      "name": "No unsupported claims",
+      "status": "enforced",
+      "statement": "No client results, revenue, lead counts, case studies or comparisons without registered, dated evidence. 'I am testing' and 'I do not know yet' are allowed. SCRYR claims map to the SC1 claims register."
+    },
+    {
+      "id": "R-FRESH",
+      "name": "Fact freshness within 14 days",
+      "status": "enforced",
+      "statement": "Every fact used in a message is re-checked within 14 days of any send; stale facts are removed, not guessed."
+    },
+    {
+      "id": "R-FREQ",
+      "name": "One active thread and bounded follow-up",
+      "status": "enforced",
+      "statement": "One active thread per company/domain unless the operator assigns separate people; at most the sequence's follow-up count; no automatic follow-up and one no closes the thread permanently."
+    },
+    {
+      "id": "R-CHANNEL",
+      "name": "Channel and jurisdiction fail closed",
+      "status": "enforced",
+      "statement": "Only US English B2B email and operator-executed public posts are enabled. Calls, SMS, direct mail, DMs and other jurisdictions are blocked until the register clears them."
+    },
+    {
+      "id": "R-PRIVACY",
+      "name": "SCRYR private-data separation",
+      "status": "enforced",
+      "statement": "Repository campaign, proof, packet, store and response-draft data contain lead IDs only for SCRYR. Business names, addresses, public emails/phones and exact identity-bearing URLs stay in the private store."
+    }
+  ],
+  "claims_policy": {
+    "unsupported_claims_allowed": false,
+    "allowed_uncertainty_language": [
+      "I am testing this",
+      "I do not know yet",
+      "No leads are promised",
+      "The campaign has not been demonstrated"
+    ],
+    "require_registered_claim_for": [
+      "client results",
+      "revenue",
+      "lead counts",
+      "case studies",
+      "comparative performance claims",
+      "guarantees"
+    ]
+  },
+  "frequency": {
+    "max_active_threads_per_company": 1,
+    "max_followups_without_new_reply": 3,
+    "max_emails_per_contact_per_14_days": 4,
+    "followup_requires_separate_exact_revision": true
+  },
+  "privacy": {
+    "scryr": "lead IDs only in repository; identity-bearing data in private store",
+    "raw_reply_bodies_in_repo_store": false,
+    "operator_setup_path": "~/private/marketing/operator-setup.json (mode 0600)"
+  },
+  "references": [
+    {
+      "label": "FTC — CAN-SPAM Act: A Compliance Guide for Business",
+      "url": "https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business",
+      "review": "reference only; re-read before first live send"
+    },
+    {
+      "label": "European Commission — Data protection",
+      "url": "https://commission.europa.eu/law/law-topic/data-protection_en",
+      "review": "reference only; EU remains blocked"
+    },
+    {
+      "label": "ICO — UK GDPR guidance",
+      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/",
+      "review": "reference only; UK remains blocked"
+    },
+    {
+      "label": "Government of Canada — Canada's anti-spam legislation",
+      "url": "https://ised-isde.canada.ca/site/canada-anti-spam-legislation/en",
+      "review": "reference only; Canada remains blocked"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-12-15",
+      "change": "Initial dated register: US English B2B email and operator-executed public posts only; all other jurisdictions and channels fail closed."
+    }
+  ]
+}

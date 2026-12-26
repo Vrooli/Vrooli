@@ -1,49 +1,41 @@
 import { CheckCircle, XCircle, Clock, Terminal } from 'lucide-react';
-import { Modal, ModalHeader } from '../../../shared/components/Modal';
+import { DialogBody, DialogContent, DialogHeader, DialogRoot, DialogTitle } from '@vrooli/react-component-library/Dialog/1';
 import type { ScriptExecution } from '../../../types';
 import { ScriptExecutionStatus } from '../../../types';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { formatDurationSeconds } from '../../../shared/utils/formatters';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import './ScriptModal.css';
 
 interface ScriptResultsModalProps {
   isOpen: boolean;
   execution?: ScriptExecution;
   onClose: () => void;
+  outcomeUnknown?: boolean;
+  onAcknowledgeOutcome?: () => void;
 }
 
-export const ScriptResultsModal = ({ isOpen, execution, onClose }: ScriptResultsModalProps) => {
+export const ScriptResultsModal = ({ isOpen, execution, onClose, outcomeUnknown = false, onAcknowledgeOutcome }: ScriptResultsModalProps) => {
   if (!execution) return null;
 
-  const stdoutContent = execution.stdout ?? execution.output ?? '';
-  const stderrContent = execution.stderr ?? execution.error ?? '';
+  const stdoutContent = execution.stdout || execution.output || '';
+  const stderrContent = outcomeUnknown ? '' : execution.stderr || execution.error || '';
 
-  const getStatusIcon = () => {
+  const statusPresentation = () => {
     switch (execution.status) {
       case ScriptExecutionStatus.COMPLETED:
-        return execution.exitCode === 0 && !execution.timedOut ?
-          <CheckCircle size={20} style={{ color: 'var(--color-success)' }} /> :
-          <XCircle size={20} style={{ color: 'var(--color-error)' }} />;
+        return execution.exitCode === 0 && !execution.timedOut
+          ? { icon: <CheckCircle size={20} />, className: 'text-success' }
+          : { icon: <XCircle size={20} />, className: 'text-error' };
       case ScriptExecutionStatus.FAILED:
-        return <XCircle size={20} style={{ color: 'var(--color-error)' }} />;
+        return { icon: <XCircle size={20} />, className: 'text-error' };
       case ScriptExecutionStatus.RUNNING:
-        return <Clock size={20} style={{ color: 'var(--color-warning)' }} />;
+        return { icon: <Clock size={20} />, className: 'text-warning' };
       default:
-        return <Terminal size={20} style={{ color: 'var(--color-info)' }} />;
+        return { icon: <Terminal size={20} />, className: 'script-modal__info' };
     }
   };
-
-  const getStatusColor = () => {
-    switch (execution.status) {
-      case ScriptExecutionStatus.COMPLETED:
-        return execution.exitCode === 0 && !execution.timedOut ? 'var(--color-success)' : 'var(--color-error)';
-      case ScriptExecutionStatus.FAILED:
-        return 'var(--color-error)';
-      case ScriptExecutionStatus.RUNNING:
-        return 'var(--color-warning)';
-      default:
-        return 'var(--color-info)';
-    }
-  };
+  const status = statusPresentation();
 
   const formatDuration = () => {
     if (typeof execution.durationSeconds === 'number') {
@@ -59,53 +51,41 @@ export const ScriptResultsModal = ({ isOpen, execution, onClose }: ScriptResults
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} className="modal-md" ariaLabel="Script execution results">
-      <ModalHeader onClose={onClose}>
-        <div className="icon-text" style={{ gap: 'var(--spacing-md)' }}>
-          {getStatusIcon()}
+    <DialogRoot open={isOpen} onOpenChange={open => { if (!open) onClose(); }} fullScreenMobile contentClassName="system-monitor-modal system-monitor-modal--md">
+      <DialogContent>
+      <DialogTitle className="rcl-visually-hidden">Script execution results</DialogTitle>
+      <DialogHeader onClose={onClose}>
+        <div className="icon-text gap-md">
+          <span className={status.className}>{status.icon}</span>
           <div>
-            <h3 style={{
-              margin: '0 0 var(--spacing-xs) 0',
-              color: 'var(--color-text-heading)',
-              fontSize: 'var(--text-xl)'
-            }}>
+            <h3 className="script-modal__title">
               Script Execution Results
             </h3>
-            <p style={{
-              margin: 0,
-              color: 'var(--color-text-secondary)',
-              fontSize: 'var(--text-sm)'
-            }}>
-              Script: {execution.scriptId} | Execution ID: {execution.executionId}
+            <p className="m-0 text-dim-sm">
+              Script: {execution.scriptId} | {outcomeUnknown ? 'Execution ID not confirmed' : `Execution ID: ${execution.executionId}`}
             </p>
+            {execution.executionMode && (
+              <p className="text-dim-xs">Execution path: {execution.executionMode}{execution.skipReason ? ` — ${execution.skipReason}` : ''}</p>
+            )}
           </div>
         </div>
-      </ModalHeader>
+      </DialogHeader>
 
+      <DialogBody>
       {/* Execution Summary */}
-      <div className="execution-summary" style={{
-        padding: 'var(--spacing-lg)',
-        borderBottom: '1px solid var(--color-primary-muted)',
-        background: 'var(--overlay-medium)'
-      }}>
-        <div className="detail-grid detail-grid-md" style={{ gap: 'var(--spacing-lg)' }}>
+      <div className="execution-summary script-modal__summary">
+        <div className="detail-grid detail-grid-md gap-lg">
           <div className="summary-stat">
             <span className="summary-stat-label">Status:</span>
-            <span className="summary-stat-value" style={{
-              color: getStatusColor(),
-              textTransform: 'uppercase'
-            }}>
-              {execution.status}
+            <span className={`summary-stat-value script-modal__status ${status.className}`}>
+              {outcomeUnknown ? 'Outcome unknown' : execution.status}
             </span>
           </div>
 
           {execution.exitCode !== undefined && (
             <div className="summary-stat">
               <span className="summary-stat-label">Exit Code:</span>
-              <span className="summary-stat-value" style={{
-                color: execution.exitCode === 0 ? 'var(--color-success)' : 'var(--color-error)',
-                fontFamily: 'var(--font-mono)'
-              }}>
+              <span className={`summary-stat-value script-modal__code ${execution.exitCode === 0 ? 'text-success' : 'text-error'}`}>
                 {execution.exitCode}
               </span>
             </div>
@@ -113,10 +93,7 @@ export const ScriptResultsModal = ({ isOpen, execution, onClose }: ScriptResults
 
           <div className="summary-stat">
             <span className="summary-stat-label">Duration:</span>
-            <span className="summary-stat-value" style={{
-              color: 'var(--color-text-heading)',
-              fontFamily: 'var(--font-mono)'
-            }}>
+            <span className="summary-stat-value script-modal__duration">
               {formatDuration()}
             </span>
           </div>
@@ -124,9 +101,7 @@ export const ScriptResultsModal = ({ isOpen, execution, onClose }: ScriptResults
           {execution.timedOut !== undefined && (
             <div className="summary-stat">
               <span className="summary-stat-label">Timed Out:</span>
-              <span className="summary-stat-value" style={{
-                color: execution.timedOut ? 'var(--color-error)' : 'var(--color-text-heading)'
-              }}>
+              <span className={`summary-stat-value ${execution.timedOut ? 'text-error' : 'text-bright'}`}>
                 {execution.timedOut ? 'Yes' : 'No'}
               </span>
             </div>
@@ -134,58 +109,37 @@ export const ScriptResultsModal = ({ isOpen, execution, onClose }: ScriptResults
 
           <div className="summary-stat">
             <span className="summary-stat-label">Started:</span>
-            <span style={{
-              color: 'var(--color-text)',
-              fontSize: 'var(--text-sm)'
-            }}>
+            <span className="script-modal__started">
               {execution.startedAt ? timestampDate(execution.startedAt).toLocaleString() : 'Unknown'}
             </span>
           </div>
         </div>
       </div>
-
+      {outcomeUnknown && (
+        <div className="error-banner" role="alert">
+          <p>The service did not confirm this run. Check recent runs before starting another.</p>
+          {onAcknowledgeOutcome && (
+            <ActionButton type="button" onClick={onAcknowledgeOutcome}>
+              I checked run history; allow another run
+            </ActionButton>
+          )}
+        </div>
+      )}
       {/* Modal Body - Output */}
-      <div className="modal-body" style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        padding: 0
-      }}>
+      <div className="modal-body__fill">
 
         {/* Output Section */}
         {stdoutContent && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <div className="output-header icon-text" style={{
-              padding: 'var(--spacing-sm) var(--spacing-md)',
-              background: 'var(--color-primary-muted)',
-              borderBottom: '1px solid var(--color-primary-muted)',
-              fontSize: 'var(--text-sm)',
-              color: 'var(--color-text-heading)'
-            }}>
+          <div className="script-modal__output">
+            <div className="output-header icon-text script-modal__output-header">
               <Terminal size={16} />
               <span>Script Output</span>
-              <span style={{
-                marginLeft: 'auto',
-                color: 'var(--color-text-secondary)',
-                fontSize: 'var(--text-xs)'
-              }}>
+              <span className="script-modal__line-count">
                 {stdoutContent.split('\n').length} lines
               </span>
             </div>
 
-            <div className="output-content" style={{
-              flex: 1,
-              padding: 'var(--spacing-md)',
-              background: 'var(--overlay-backdrop)',
-              overflowY: 'auto',
-              maxHeight: '60vh',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 'var(--text-sm)',
-              lineHeight: '1.4',
-              whiteSpace: 'pre-wrap',
-              color: 'var(--color-text)'
-            }}>
+            <div className="output-content script-modal__output-content">
               {stdoutContent}
             </div>
           </div>
@@ -193,50 +147,25 @@ export const ScriptResultsModal = ({ isOpen, execution, onClose }: ScriptResults
 
         {/* Error Section */}
         {stderrContent && (
-          <div style={{
-            borderTop: stdoutContent ? `1px solid var(--color-error)` : 'none',
-            background: 'var(--color-error-muted)'
-          }}>
-            <div className="error-header icon-text" style={{
-              padding: 'var(--spacing-sm) var(--spacing-md)',
-              borderBottom: '1px solid var(--color-error)',
-              fontSize: 'var(--text-sm)',
-              color: 'var(--color-error)'
-            }}>
+          <div className={`script-modal__stderr ${stdoutContent ? 'script-modal__stderr--separated' : ''}`}>
+            <div className="error-header icon-text script-modal__stderr-header">
               <XCircle size={16} />
               <span>Error Output</span>
             </div>
 
-            <div className="error-content" style={{
-              padding: 'var(--spacing-md)',
-              background: 'var(--color-error-muted)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 'var(--text-sm)',
-              lineHeight: '1.4',
-              whiteSpace: 'pre-wrap',
-              color: 'var(--color-error)',
-              maxHeight: '200px',
-              overflow: 'auto'
-            }}>
+            <div className="error-content script-modal__stderr-content">
               {stderrContent}
             </div>
           </div>
         )}
 
         {/* No Output Message */}
-        {!stdoutContent && !stderrContent && execution.status === ScriptExecutionStatus.RUNNING && (
-          <div style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--color-text-secondary)',
-            fontSize: 'var(--text-lg)'
-          }}>
-            <div style={{ textAlign: 'center' }}>
-              <Clock size={48} style={{ marginBottom: 'var(--spacing-md)' }} />
+        {!outcomeUnknown && !stdoutContent && !stderrContent && execution.status === ScriptExecutionStatus.RUNNING && (
+          <div className="script-modal__empty">
+            <div className="text-center">
+              <Clock size={48} className="mb-md" />
               <div>Script is still running...</div>
-              <div style={{ fontSize: 'var(--text-sm)', marginTop: 'var(--spacing-sm)' }}>
+              <div className="script-modal__elapsed">
                 Started {formatDuration()} ago
               </div>
             </div>
@@ -244,18 +173,13 @@ export const ScriptResultsModal = ({ isOpen, execution, onClose }: ScriptResults
         )}
 
         {!stdoutContent && !stderrContent && execution.status !== ScriptExecutionStatus.RUNNING && (
-          <div style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--color-text-secondary)',
-            fontSize: 'var(--text-lg)'
-          }}>
+          <div className="script-modal__empty">
             No output available
           </div>
         )}
       </div>
-    </Modal>
+      </DialogBody>
+      </DialogContent>
+    </DialogRoot>
   );
 };

@@ -1,0 +1,22 @@
+{
+  "catalogId": "react-component-library:HomeScreenGuide",
+  "category": "uncategorized",
+  "deprecatedVersions": [],
+  "description": "Visual iPhone and Android instructions for installing a web app without browser controls.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "Home Screen Guide",
+  "draft": "",
+  "entry": "HomeScreenGuide.tsx",
+  "kind": "control",
+  "latest": "1.0.4",
+  "libraryId": "react-component-library:HomeScreenGuide",
+  "slot": "ui-pattern",
+  "tags": [],
+  "versionEntries": {}
+}

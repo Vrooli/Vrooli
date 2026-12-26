@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { ErrorBoundary } from "./AppErrorBoundary";
 import { ScenarioViewer, useScenarioViewerRoute } from "./scenarios/ScenarioViewer";
 
 /** Scenario viewer wrapper component */

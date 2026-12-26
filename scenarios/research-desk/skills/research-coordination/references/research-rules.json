@@ -1,0 +1,270 @@
+{
+  "schema": "research-desk.research-rules/v1",
+  "about": "The research model's vocabulary and constants, owned here once (docs/concepts/MODEL.md is the standard). scripts/rules_gen.py generates research_model/rules.py, verification/Research/Generated.lean and the enums of references/model.schema.json from it. Each vocabulary names its Python tuple (`py`), Lean type (`lean`), schema enums (`schema`) and per-value tables (`tables`); a value's `lean` names its constructor when the id is not one.",
+  "vocabulary": {
+    "shape": {
+      "about": "What finishing means for a workstream. A workstream whose instruments do not exist yet is any shape on rung 1.",
+      "py": "SHAPES",
+      "lean": "Shape",
+      "schema": ["/$defs/shape"],
+      "tables": [
+        {"field": "roles", "py": "ROLES", "lean": "Shape.role", "type": "Kind → Role", "about": "The roles table: what each reading is for in each shape."},
+        {"field": "limits_need_naming", "py": "LIMITS_NEED_NAMING", "lean": "Shape.limitsNeedNaming", "type": "Bool", "default": "false", "about": "A shape whose limit readings are required only when the workstream names the limit."},
+        {"field": "push", "py": "PUSH_LABEL"}
+      ],
+      "values": [
+        {"id": "climb", "push": "push quality", "roles": {"good": "goal", "cheap": "limit", "fast": "limit", "sound": "floor"}},
+        {"id": "reach", "push": "pass the next check", "limits_need_naming": true, "roles": {"good": "goal", "cheap": "limit", "fast": "limit", "sound": "floor"}},
+        {"id": "answer", "push": "measure the biggest swing", "roles": {"good": "goal", "cheap": "stop", "fast": "light", "sound": "light"}},
+        {"id": "run", "push": "push the rate", "roles": {"good": "floor", "cheap": "goal", "fast": "goal", "sound": "floor"}},
+        {"id": "checklist", "push": "advance the lowest ready phase", "roles": {"good": "light", "cheap": "light", "fast": "light", "sound": "light"}}
+      ]
+    },
+    "decided": {
+      "about": "A workstream's decided state, stored in MODEL.json `state`; `open` is Lean's `live`. Active, finished and behind are computed. A terminal state comes only from the operator's decision.",
+      "py": "DECIDED",
+      "lean": "Decided",
+      "schema": ["/$defs/workstream/properties/state", "/$defs/closureStatus/properties/decided"],
+      "tables": [
+        {"field": "terminal", "py": "TERMINAL", "lean": "Decided.terminal", "type": "Bool", "default": "false", "about": "A terminal decided state: only the operator's decision reaches one."}
+      ],
+      "values": [
+        {"id": "proposed"},
+        {"id": "open", "lean": "live"},
+        {"id": "paused"},
+        {"id": "landed", "terminal": true},
+        {"id": "handed-over", "terminal": true},
+        {"id": "retired", "terminal": true},
+        {"id": "declined", "terminal": true}
+      ]
+    },
+    "kind": {
+      "about": "The four readings every workstream has.",
+      "py": "KINDS",
+      "lean": "Kind",
+      "schema": ["/$defs/reading"],
+      "tables": [],
+      "values": [
+        {"id": "good"},
+        {"id": "cheap"},
+        {"id": "fast"},
+        {"id": "sound"}
+      ]
+    },
+    "role": {
+      "about": "What a reading is for in a shape. goal, limit and floor readings are required; a shape with `limits_need_naming` requires a limit only when the workstream names it.",
+      "py": "ROLE_NAMES",
+      "lean": "Role",
+      "schema": ["/$defs/status/properties/workstreams/items/properties/readings/properties/good/properties/role", "/$defs/status/properties/workstreams/items/properties/readings/properties/cheap/properties/role", "/$defs/status/properties/workstreams/items/properties/readings/properties/fast/properties/role", "/$defs/status/properties/workstreams/items/properties/readings/properties/sound/properties/role"],
+      "tables": [
+        {"field": "required", "py": "ROLE_REQUIRED", "lean": "Role.required", "type": "Bool", "about": "Whether a reading in this role is required."}
+      ],
+      "values": [
+        {"id": "goal", "required": true},
+        {"id": "limit", "required": true},
+        {"id": "floor", "required": true},
+        {"id": "stop", "required": false},
+        {"id": "light", "required": false}
+      ]
+    },
+    "finish": {
+      "about": "A workstream's computed finish state; `open` is Lean's `going`, `n/a` (retired or declined) is `na`.",
+      "py": "FINISH",
+      "lean": "Finish",
+      "schema": ["/$defs/status/properties/workstreams/items/properties/finish/properties/state"],
+      "tables": [],
+      "values": [
+        {"id": "open", "lean": "going"},
+        {"id": "finished"},
+        {"id": "watching"},
+        {"id": "handed-over"},
+        {"id": "n/a", "lean": "na"}
+      ]
+    },
+    "move": {
+      "about": "Every move the rule or an owner can name, with its rung. None of them waits. `prove` serves closure only; `other` is an owner's move the rule never says.",
+      "py": "MOVES",
+      "lean": "Move",
+      "schema": ["/$defs/move", {"at": "/$defs/status/properties/workstreams/items/properties/next/properties/move", "only": "rule", "null": true}],
+      "tables": [
+        {"field": "rung", "py": "MOVE_RUNG", "lean": "Move.rung", "type": "Option Nat", "default": "none", "about": "A move's rung; watch, prove and other have none."},
+        {"field": "rule", "lean": "Move.byRule", "type": "Bool", "default": "true", "about": "Whether the rule can say a move (an owner's `other` it never says)."},
+        {"field": "label", "py": "MOVE_LABEL"}
+      ],
+      "values": [
+        {"id": "measure", "rung": 1, "label": "gather check evidence"},
+        {"id": "fix", "rung": 2, "label": "fix what fails"},
+        {"id": "clean", "rung": 3, "label": "clean up"},
+        {"id": "cheapen", "rung": 4, "label": "make it cheaper or faster"},
+        {"id": "route", "rung": 5, "label": "try a new route"},
+        {"id": "push", "rung": 6},
+        {"id": "raise-bar", "rung": 6, "label": "raise the bar"},
+        {"id": "watch", "label": "watch for regressions"},
+        {"id": "prove", "label": "build the proof packet"},
+        {"id": "other", "label": "other", "rule": false}
+      ]
+    },
+    "currency": {
+      "about": "Currencies a cost is kept in; they never add.",
+      "py": "CURRENCIES",
+      "lean": "Currency",
+      "schema": ["/$defs/currency"],
+      "tables": [],
+      "values": [
+        {"id": "cash_usd"},
+        {"id": "quota_pct"},
+        {"id": "gpu_s"},
+        {"id": "operator_min"},
+        {"id": "tokens"}
+      ]
+    },
+    "closure": {
+      "about": "A workstream's computed closure state: going, proving (an entry condition holds), asking (a fresh proof packet is with the operator).",
+      "py": "CLOSURE",
+      "lean": "Closure",
+      "schema": [
+        {"at": "/$defs/closure", "about": true},
+        {"at": "/$defs/closureStatus/properties/state", "null": true}
+      ],
+      "tables": [],
+      "values": [
+        {"id": "going"},
+        {"id": "proving"},
+        {"id": "asking"}
+      ]
+    },
+    "decide_choice": {
+      "about": "Closure (lane L7): the operator's answer to a closure ask, recorded as a `decide` event. Only a decide on a fresh proof packet makes a Decided state terminal; `continue` with a new target returns the workstream to going.",
+      "py": "DECIDE_CHOICES",
+      "lean": "DecideChoice",
+      "schema": [
+        {"at": "/$defs/decideChoice", "about": true}
+      ],
+      "tables": [
+        {"field": "decided", "py": "DECIDE_DECIDED", "lean": "DecideChoice.decided", "type": "Decided", "default": ".live", "about": "The Decided state a choice makes: land lands, handover hands over, abandon retires (declines a proposal); continue keeps the workstream live."}
+      ],
+      "values": [
+        {"id": "land", "decided": "landed"},
+        {"id": "continue"},
+        {"id": "handover", "decided": "handed-over"},
+        {"id": "abandon", "decided": "retired"}
+      ]
+    },
+    "item_size": {
+      "about": "An item's size and the weight it adds to a workstream's total.",
+      "py": "ITEM_SIZES",
+      "lean": "ItemSize",
+      "schema": [
+        {"at": "/$defs/itemSize", "about": true}
+      ],
+      "tables": [
+        {"field": "weight", "py": "ITEM_WEIGHT", "lean": "ItemSize.weight", "type": "Nat", "about": "The weight an item of each size adds to its workstream's total."}
+      ],
+      "values": [
+        {"id": "S", "weight": 1},
+        {"id": "M", "weight": 4},
+        {"id": "L", "weight": 12}
+      ]
+    },
+    "operator_event": {
+      "owner": "L6",
+      "about": "What the operator's words can do, recorded verbatim in model/operator.jsonl by `model operator <kind>`; `needs` names the payload each kind must carry.",
+      "py": "OPERATOR_EVENTS",
+      "lean": "OperatorEvent",
+      "schema": [
+        {"at": "/$defs/operatorEvent", "about": true}
+      ],
+      "tables": [
+        {"field": "needs", "py": "OPERATOR_NEEDS", "about": "payload fields an event of this kind must carry"}
+      ],
+      "values": [
+        {"id": "rate", "needs": ["ws", "version", "score", "scale"]},
+        {"id": "veto", "needs": ["ws", "version"]},
+        {"id": "anchor", "needs": ["side", "path"]},
+        {"id": "redirect", "needs": ["stance"]},
+        {"id": "decide", "needs": ["ws", "ask", "packet_hash", "choice"]},
+        {"id": "prioritise", "needs": ["ws"]}
+      ]
+    },
+    "operator_source": {
+      "owner": "L6",
+      "about": "Where the operator's words were received; needs-you is written needs-you:<decision id>.",
+      "py": "OPERATOR_SOURCES",
+      "lean": "OperatorSource",
+      "schema": [],
+      "tables": [],
+      "values": [
+        {"id": "chat"},
+        {"id": "web-console"},
+        {"id": "needs-you"},
+        {"id": "inbox"}
+      ]
+    },
+    "anchor_side": {
+      "owner": "L6",
+      "about": "above: professional or market work a craft critic must score above every below-anchor; below: known-bad work, vetoed versions included.",
+      "py": "ANCHOR_SIDES",
+      "lean": "AnchorSide",
+      "schema": [
+        {"at": "/$defs/anchorSide", "about": true}
+      ],
+      "tables": [],
+      "values": [
+        {"id": "above"},
+        {"id": "below"}
+      ]
+    },
+    "calibration_basis": {
+      "owner": "L6",
+      "about": "What a critic is calibrated on, in this order: the operator's strictly ordered pairs; else at least anchors_min scored anchors on each side; else seeded defects, which suffice only for a sound judge. null when none exists.",
+      "py": "CALIBRATION_BASES",
+      "lean": "CalibrationBasis",
+      "schema": [
+        {"at": "/$defs/status/properties/workstreams/items/properties/judge/properties/calibration_basis", "about": true, "null": true}
+      ],
+      "tables": [],
+      "values": [
+        {"id": "operator"},
+        {"id": "anchors"},
+        {"id": "seeded"}
+      ]
+    },
+    "scope": {
+      "about": "What an intervention rule is about; the first matching rule per scope wins.",
+      "py": "SCOPES",
+      "lean": "Scope",
+      "schema": [],
+      "tables": [],
+      "values": [
+        {"id": "item"},
+        {"id": "ws"},
+        {"id": "effort"},
+        {"id": "any"}
+      ]
+    }
+  },
+  "constants": {
+    "about": "Thresholds. A whole number is a count; a decimal or an \"a/b\" text is an exact rational (Python keeps a decimal as a float and \"a/b\" as a Fraction). `default_rule` is MODEL.md's per-workstream rule, overridable in MODEL.json `rule`.",
+    "values": {
+      "default_rule": {"value": {"fail_window": 10, "fail_max": 3, "interest_share": 0.25, "cost_ratio": 1.0, "flat_tries": 5, "stale_days": 30}, "about": "the move rule's thresholds"},
+      "bar_default": {"value": 0.5, "about": "climb: the win rate against the current tier that meets the bar"},
+      "min_comparisons": {"value": 3, "about": "climb: comparisons needed before the bar can be met"},
+      "tie_width": {"value": "1/2", "about": "operator scores this close are a tie"},
+      "wilson_z": {"value": 1.96, "about": "the 95% interval on a win rate"},
+      "pace_points": {"value": 5, "about": "measure points the pace rate is taken over"},
+      "hours_days": {"value": 28, "about": "hours per week are agent hours over this many days, divided by 4"},
+      "debt_days": {"value": 7, "about": "debt interest is taken over this many days of work"},
+      "override_reason_min": {"value": 8, "about": "characters an override reason needs"},
+      "recent_moves": {"value": 5, "about": "recorded moves shown, and the window override_budget counts over"},
+      "seeded_min": {"value": 3, "about": "seeded defects a critic must face before seeded calibration counts"},
+      "seeded_rate": {"value": "4/5", "about": "the share of seeded defects a critic must find"},
+      "corpus_stale_days": {"value": 90, "about": "a reference corpus older than this, unless the topic sets its own limit, is stale"},
+      "anchors_min": {"value": 3, "owner": "L6", "about": "anchors a good critic needs on each side (above and below) per lane"},
+      "max_attempts": {"value": 3, "about": "attempts at an item before it is diagnosed"},
+      "window_h": {"value": 2, "about": "hours in one window"},
+      "override_budget": {"value": 2, "owner": "L6", "about": "overrides allowed in the last recent_moves recorded moves"},
+      "ask_default_days": {"value": 7, "about": "days an ask waits before its default (continue) applies"},
+      "ask_push_share": {"value": "1/4", "about": "the share of a climb's work that keeps pushing while it asks"}
+    }
+  }
+}

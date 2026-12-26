@@ -6,7 +6,7 @@ export interface ScrollAreaProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
-  ({ className, maxHeight = "100%", style, ...props }, ref) => {
+  ({ className, maxHeight, style, ...props }, ref) => {
     return (
       <div
         ref={ref}
@@ -14,7 +14,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
           "overflow-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent",
           className
         )}
-        style={{ maxHeight, ...style }}
+        style={{ ...(maxHeight ? { maxHeight } : {}), ...style }}
         {...props}
       />
     );

@@ -1,0 +1,11 @@
+{
+  "id": "decorative-gradient-background",
+  "kind": "source",
+  "source": "L05.73",
+  "detector": "source-rule/decorative-gradient-background",
+  "severity": "warning",
+  "pastFailure": "An atmospheric gradient was used as the default interface identity without a product role.",
+  "remediation": "Remove the decorative gradient or tie it to a documented product role.",
+  "threshold": { "maximumDefaultGradients": 0 },
+  "calibration": "source-decorative-gradient-background.json"
+}

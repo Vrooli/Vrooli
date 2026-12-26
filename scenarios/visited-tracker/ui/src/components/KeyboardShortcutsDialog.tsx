@@ -1,11 +1,5 @@
 import { Keyboard } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle
-} from "./ui/dialog";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 
 interface KeyboardShortcutsDialogProps {
   open: boolean;
@@ -32,17 +26,15 @@ export function KeyboardShortcutsDialog({
   onOpenChange
 }: KeyboardShortcutsDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Keyboard className="h-5 w-5 text-blue-400" aria-hidden="true" />
-            Keyboard Shortcuts
-          </DialogTitle>
-          <DialogDescription>
-            Navigate faster with keyboard shortcuts. Works when not typing in input fields.
-          </DialogDescription>
-        </DialogHeader>
+    <Dialog
+      open={open}
+      title={<><Keyboard className="h-5 w-5 text-blue-400" aria-hidden="true" /> Keyboard Shortcuts</>}
+      description="Navigate faster with keyboard shortcuts. Works when not typing in input fields."
+      closeLabel="Close keyboard shortcuts"
+      onClose={() => onOpenChange(false)}
+      onOpenChange={onOpenChange}
+      panelClassName="max-w-2xl"
+    >
 
         <div className="mt-4 space-y-3">
           {shortcuts.map((shortcut, i) => (
@@ -87,7 +79,6 @@ export function KeyboardShortcutsDialog({
             </div>
           </div>
         </div>
-      </DialogContent>
     </Dialog>
   );
 }

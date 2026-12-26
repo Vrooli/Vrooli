@@ -1,0 +1,11 @@
+{
+  "$comment": "Plan-limit continuation policy. Route kinds lead in kind_rank order when their owner reports them ready; unverified routes never lead. Money amounts are in the catalog currency's minor unit and are converted to credits with the live LPBS bundle rate, never a local multiplier.",
+  "kind_rank": ["local", "credits", "handoff", "own_key", "hosted", "wait"],
+  "consent_hours": 24,
+  "cap_cents": [200, 500, 1000, 2500],
+  "default_cap_cents": 500,
+  "sufficient_balance_cents": 200,
+  "automatic_default": true,
+  "funding_ttl_minutes": 90,
+  "probe_timeout_ms": 900
+}

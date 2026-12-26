@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Preview · Web Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232c46e0'/%3E%3C/svg%3E" />
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0e1420; color: #e8eefb; font: 13px/1.5 Inter, system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #263248; background: #121a29; font-size: 12px; }
+    header b { font-weight: 650; }
+    header code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9fb0c9; font: 11px ui-monospace, monospace; }
+    header span { border: 1px solid #33425e; border-radius: 99px; padding: 2px 8px; color: #9fb0c9; font: 600 10px ui-monospace, monospace; }
+    main { position: relative; flex: 1; min-height: 0; }
+    #stage { position: absolute; inset: 0; overflow: auto; display: flex; }
+    #box { position: relative; flex: none; margin: auto; overflow: hidden; background: #fff; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; background: #ffffff; }
+    .state { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: #0e1420; color: #c8d4e8; }
+    .state[hidden] { display: none; }
+    .state b { display: block; margin-bottom: 4px; }
+    .state p { margin: 0; color: #9fb0c9; max-width: 52ch; }
+    header .viewport-controls { flex: none; }
+    @media (max-width: 720px) { header { padding: 6px 8px; } header b, header code, header > span { display: none; } header .viewport-controls { flex: 1; } }
+    @media (max-height: 480px) { header { padding: 3px 8px; } .viewport-controls select, .viewport-controls .vp-btn { height: 40px; } }
+  </style>
+  <link rel="stylesheet" href="preview-viewport.css" />
+</head>
+<body>
+  <header>
+    <b>Web Studio preview</b>
+    <code id="pathLabel"></code>
+    <span>Sandboxed · scripts + WASM</span>
+    <div id="controls"></div>
+  </header>
+  <main>
+    <div id="stage"><div id="box">
+      <iframe id="frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Exact-version preview"></iframe>
+    </div></div>
+    <div class="state" id="state"><div><b id="stateTitle">Loading preview…</b><p id="stateDetail">Fetching the exact-version snapshot.</p></div></div>
+  </main>
+  <script src="preview-doc.js"></script>
+  <script type="module" src="preview-view.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+{
+  "kind": "skill",
+  "schemaVersion": 1,
+  "id": "experiential-ui-design",
+  "name": "experiential-ui-design",
+  "description": "Design distinctive scenario UIs around real tasks. Use rendered references to diagnose generic mockups, rebuild hierarchy, and prove the result on desktop and mobile. Preserve capabilities and share assets where their contracts fit.",
+  "modes": [
+    "steer",
+    "ux"
+  ],
+  "tags": [
+    "ui",
+    "ux",
+    "visual",
+    "mobile",
+    "responsive",
+    "design",
+    "mockup",
+    "layout"
+  ],
+  "icon": "sparkles",
+  "status": "active",
+  "entry": "SKILL.md",
+  "targetDimensions": [
+    "visual",
+    "ui",
+    "accessibility"
+  ],
+  "requires": {
+    "scenarios": [
+      "prompt-manager"
+    ],
+    "commands": [
+      "prompt-manager skill read"
+    ]
+  },
+  "origin": {
+    "kind": "authored",
+    "sourceUrl": "",
+    "commit": "",
+    "license": "",
+    "checksum": "",
+    "importedBy": "",
+    "importedAt": "",
+    "review": {
+      "verdict": ""
+    }
+  },
+  "revision": 15,
+  "createdAt": "2026-09-21T00:00:00Z",
+  "updatedAt": "2026-12-14T15:23:58Z"
+}

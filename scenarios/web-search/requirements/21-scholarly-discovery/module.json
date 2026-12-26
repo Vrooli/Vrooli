@@ -1,0 +1,48 @@
+{
+  "_metadata": {
+    "last_validated_at": "2026-11-30T10:10:28-05:00"
+  },
+  "requirements": [
+    {
+      "id": "REQ-P1-014",
+      "title": "Scholarly discovery with source coverage",
+      "status": "complete",
+      "prd_ref": "OT-P1-014",
+      "category": "quality",
+      "description": "When asked to search public research, Web Search should return bounded paper and theorem candidates, preserve source versions where available, and distinguish a completed empty search from an unavailable provider.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/scholarly/service_test.go::TestScholarlyLookupExactVersionAndDOI",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/scholarly/service_test.go::TestScholarlyCoverageDistinguishesFailureFromEmpty",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/scholarly/service_test.go::TestScholarlySearchMergesOnlyExactIdentityAndPreservesProvenance",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/scholarly/service_test.go::TestScholarlyLemmasKeepNativeEvidenceAndProviderChoice",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "manual",
+          "ref": "docs/operations/LIVE_VALIDATION.md",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Compare direct and federated discovery against known exact and related results and a withdrawn version."
+        }
+      ]
+    }
+  ]
+}

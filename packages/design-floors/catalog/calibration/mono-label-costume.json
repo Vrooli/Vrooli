@@ -1,0 +1,23 @@
+{
+  "rule": "mono-label-costume",
+  "broken": {
+    "kit": "vrooli-conversion-landing",
+    "input": {
+      "measurement": {
+        "violations": 1,
+        "sample": "Account"
+      }
+    },
+    "expected": "fail"
+  },
+  "clean": {
+    "kit": "vrooli-default",
+    "input": {
+      "measurement": {
+        "violations": 1,
+        "sample": "Account"
+      }
+    },
+    "expected": "pass"
+  }
+}

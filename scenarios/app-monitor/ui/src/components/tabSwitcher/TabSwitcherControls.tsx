@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { Search, X } from 'lucide-react';
-import clsx from 'clsx';
+import { Tabs } from '@vrooli/react-component-library/Tabs/1';
 import type { ShortcutState } from '@/utils/tabSwitcherShortcut';
 import { SEGMENTS, type SegmentId } from './tabSwitcherConstants';
 
@@ -145,26 +145,15 @@ function SegmentSelector({
   onSelect: (segmentId: SegmentId) => void;
 }) {
   return (
-    <div className="tab-switcher__segment" role="tablist" aria-label="Tab segments">
-      {SEGMENTS.map((segment) => {
-        const Icon = segment.icon;
-        const isActive = segment.id === activeSegment;
-        return (
-          <button
-            key={segment.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            tabIndex={isActive ? 0 : -1}
-            className={clsx('tab-switcher__segment-btn', isActive && 'active')}
-            onClick={() => onSelect(segment.id)}
-            aria-label={segment.label}
-          >
-            <Icon size={16} aria-hidden />
-            <span className="tab-switcher__segment-label">{segment.label}</span>
-          </button>
-        );
-      })}
-    </div>
+    <Tabs
+      items={SEGMENTS.map(({ id, label, icon: Icon }) => ({ id, label, icon: <Icon size={16} /> }))}
+      active={activeSegment}
+      onChange={(id) => onSelect(id as SegmentId)}
+      ariaLabel="Tab segments"
+      density="compact"
+      variant="segmented"
+      testId="tab-switcher-segments"
+      className="tab-switcher__segment"
+    />
   );
 }

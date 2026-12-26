@@ -2,8 +2,66 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The voice control keeps a short amplitude history in the host component and
+ * paints it as button background layers. The icon and the control chrome stay
+ * in the component library; this only supplies the mobile-friendly activity
+ * treatment. */
+.voice-waveform-host {
+  position: relative;
+}
+
+.voice-waveform-host [data-voice-waveform] {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  inline-size: 100%;
+  block-size: 100%;
+  color: rgb(34 211 238 / 72%);
+  opacity: 0;
+  pointer-events: none;
+  /* Match the rounded microphone, including the trace’s end caps. */
+  clip-path: inset(0 round var(--radius-control, 0.375rem));
+  transition: opacity 120ms ease;
+}
+
+.voice-waveform-host[data-voice-waveform-active="true"] [data-voice-waveform] {
+  opacity: 1;
+}
+
+.voice-waveform-control [data-rcl-voice-level] {
+  /* The rolling waveform replaces the old single rising level fill. */
+  opacity: 0;
+}
+
+/* The message navigator's sheet header is its search field: let the title
+ * slot the sheet puts it in take the row beside the Export action. */
+.wc-nav-sheet .rcl-bottom-sheet__header > :first-child {
+  flex: 1 1 auto;
+}
+
+.wc-horizontal-rail-edge-fade {
+  --edge-fade-width: 2.5rem;
+  --edge-fade: linear-gradient(to left, rgb(var(--wc-surface-raised)) 35%, rgb(var(--wc-surface-raised) / 0) 100%);
+  inset-block-end: 0.5rem;
+}
+
+/* The terminal grid must be measured against the same face on every host.
+ * The font is bundled by @fontsource and emitted by Vite from this origin;
+ * `block` prevents xterm's first fit from observing a fallback face. */
+@font-face {
+  font-family: "Web Console JetBrains Mono";
+  src: url("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
 :root {
   color-scheme: dark;
+
+  /* The Messages reader's footer height; the playback pill rises by it while
+   * a reader is open so the two never overlap. */
+  --wc-reader-footer-h: 3.25rem;
 
   /* ── Design Tokens ──
    * Semantic palette used throughout the app.
@@ -12,24 +70,37 @@
    */
 
   /* Surfaces */
-  --wc-surface-base: 2 6 23;           /* slate-950 */
-  --wc-surface-raised: 15 23 42;       /* slate-900 */
-  --wc-surface-input: 30 41 59;        /* slate-800 */
-
-  /* Text */
-  --wc-text-primary: 248 250 252;      /* slate-50 */
-  --wc-text-secondary: 226 232 240;    /* slate-200 */
-  --wc-text-muted: 148 163 184;        /* slate-400 */
-  --wc-text-faint: 100 116 139;        /* slate-500 */
-
-  /* Borders */
-  --wc-border-default: 255 255 255 / 0.1;
-  --wc-border-hover: 255 255 255 / 0.3;
-
-  /* Accent */
-  --wc-accent: 34 211 238;             /* cyan-400 */
-  --wc-accent-border: 6 182 212 / 0.4; /* cyan-500/40 */
-  --wc-accent-active: 14 116 144 / 0.4; /* cyan-700/40 */
+  /* design-tokens.css owns the dark identity values. The generated channel
+   * tokens below preserve Tailwind's alpha-capable RGB contract. */
+  /* aquila:brand-rgb-projection:start */
+  --wc-brand-background: 11 26 46;
+  --wc-brand-surface: 16 32 57;
+  --wc-brand-surface-input: 26 48 76;
+  --wc-brand-foreground: 237 243 253;
+  --wc-brand-text-secondary: 203 217 236;
+  --wc-brand-text-faint: 180 198 222;
+  --wc-brand-primary: 217 255 86;
+  --wc-brand-primary-foreground: 23 33 4;
+  --wc-brand-border-default: 53 72 97 / 1;
+  --wc-brand-border-hover: 96 120 149 / 1;
+  --wc-brand-accent-border: 217 255 86 / 0.4;
+  --wc-brand-accent-active: 57 80 49 / 0.4;
+  /* aquila:brand-rgb-projection:end */
+  /* aquila:brand-aliases:start */
+  --wc-surface-base: var(--wc-brand-background);
+  --wc-surface-raised: var(--wc-brand-surface);
+  --wc-surface-input: var(--wc-brand-surface-input);
+  --wc-text-primary: var(--wc-brand-foreground);
+  --wc-text-secondary: var(--wc-brand-text-secondary);
+  --wc-text-muted: var(--wc-brand-text-faint);
+  --wc-text-faint: var(--wc-brand-text-faint);
+  --wc-border-default: var(--wc-brand-border-default);
+  --wc-border-hover: var(--wc-brand-border-hover);
+  --wc-accent: var(--wc-brand-primary);
+  --wc-accent-fg: var(--wc-brand-primary-foreground);
+  --wc-accent-border: var(--wc-brand-accent-border);
+  --wc-accent-active: var(--wc-brand-accent-active);
+  /* aquila:brand-aliases:end */
 
   /* Semantic: error */
   --wc-error-text: 252 165 165;        /* red-300 */
@@ -37,15 +108,54 @@
   --wc-error-border: 239 68 68 / 0.3;  /* red-500/30 */
   --wc-error-surface: 69 10 10 / 0.5;  /* red-950/50 */
 
+  /* Semantic: success and warning.
+   *
+   * These sit alongside error so state can be read as a set. They are
+   * deliberately not the accent hue: the accent means "chosen", and a card
+   * that borrowed it to say "installed" would read as selected. Every state
+   * surface derives from these with a Tailwind alpha, so a theme that
+   * restates them restates the whole vocabulary. */
+  --wc-success: 74 222 128;            /* green-400 */
+  --wc-warning: 245 178 63;            /* amber-400, warmed */
+
   /* Header surface */
   --wc-surface-header: var(--wc-surface-raised);
 
   /* Splitter hover */
-  --wc-splitter-hover: 34 211 238 / 0.2;
+  --wc-splitter-hover: var(--wc-accent-active);
 
   /* Overlay */
   --wc-backdrop: 0 0 0 / 0.4;
   --wc-backdrop-heavy: 0 0 0 / 0.6;
+
+  /* Safe-area insets. These CSS defaults make env(safe-area-inset-*) available
+   * before/independent of JS (avoids a pre-hydration flash of un-inset chrome
+   * on notched devices). useAppViewport.ts overrides them imperatively at
+   * runtime (e.g. forcing --wc-safe-bottom to 0 while the keyboard is open). */
+  --wc-safe-top: env(safe-area-inset-top, 0px);
+  --wc-safe-right: env(safe-area-inset-right, 0px);
+  --wc-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --wc-safe-left: env(safe-area-inset-left, 0px);
+
+  /* The shared file viewer (@vrooli/file-viewer) is themed through --fv-*
+   * variables. Map each one to the console token it stands for, so the viewer
+   * follows the same palette as the rest of the app. */
+  --fv-surface-base: var(--wc-surface-base);
+  --fv-surface-raised: var(--wc-surface-raised);
+  --fv-surface-input: var(--wc-surface-input);
+  --fv-text-primary: var(--wc-text-primary);
+  --fv-text-secondary: var(--wc-text-secondary);
+  --fv-text-muted: var(--wc-text-muted);
+  --fv-text-faint: var(--wc-text-faint);
+  --fv-border-default: var(--wc-border-default);
+  --fv-border-hover: var(--wc-border-hover);
+  --fv-accent: var(--wc-accent);
+  --fv-accent-fg: var(--wc-accent-fg);
+  --fv-accent-border: var(--wc-accent-border);
+  --fv-error-text: var(--wc-error-text);
+  --fv-error-detail: var(--wc-error-detail);
+  --fv-success: var(--wc-success);
+  --fv-z-chrome: var(--layer-sticky);
 }
 
 /* ── Viewport locking ──
@@ -67,13 +177,27 @@
  *    position: fixed + scrollTo(0,0) in the hook prevents this.
  *
  * DO NOT remove these without also updating useAppViewport.ts. */
+/* Size the document canvas as well as its fixed body. The shared drawable
+ * frame can exceed innerHeight in an installed translucent iOS app; leaving
+ * html auto-sized gives it zero height and a different overflow boundary from
+ * the workspace and the library's portaled drawers. */
+html,
+body,
+#root {
+  height: var(--wc-app-height, 100dvh);
+  min-height: 0;
+}
+
 html {
   overflow: hidden;
   overscroll-behavior: none;
 }
 
 body {
-  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* Keep the installed app status region on the brand surface. */
+  background: var(--wc-chrome-color, rgb(var(--wc-surface-header)));
+  transition: background-color 200ms ease;
+  font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
@@ -81,92 +205,123 @@ body {
   inset: 0;
 }
 
-/* ── Tab bar: prevent text selection ──
- * On mobile, long-pressing a tab triggers the context menu (rename,
- * customize, etc.).  Without this rule the browser's native long-press
- * behaviour also begins a text selection, causing an unwanted blue
- * highlight over the tab label or even the whole page.  Disabling
- * user-select on every element inside the tab bar prevents that while
- * still allowing selection in other parts of the UI (e.g. the terminal,
- * rename inputs – the <input> elements reset this via Tailwind's
- * `select-text` / browser defaults).
- * -webkit-user-select is required for Safari / older WebKit browsers.
- */
-[data-testid="tab-bar"] {
-  -webkit-user-select: none;
-  user-select: none;
+/* One quiet scrollbar treatment for workspace chrome and pane content. The
+ * transparent track and rounded padding-box thumb keep the marine palette
+ * visible through the scrollbar instead of painting an OS-colored strip. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--wc-border-hover)) transparent;
 }
-
-/* Drag-and-drop pane reorder: dashed border on the drop target */
-[data-drop-target]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 2px dashed rgba(122, 160, 255, 0.94);
-  pointer-events: none;
-  z-index: 8;
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
-
-/* Hide native scrollbar when minimap is active */
-.wc-hide-scrollbar {
-  scrollbar-width: none;          /* Firefox */
-  -ms-overflow-style: none;       /* IE/Edge */
-}
-.wc-hide-scrollbar::-webkit-scrollbar {
-  display: none;                  /* Chrome/Safari/Opera */
-}
-
-/* ── Minimap ── */
-.wc-minimap {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 26px;
-  border: 1px solid rgb(var(--wc-accent-border));
-  background: rgb(var(--wc-surface-base) / 0.94);
-  z-index: 20;
-}
-
-.wc-minimap-rail {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-  outline: none;
-}
-
-.wc-minimap-rail:focus-visible {
-  outline: 2px solid rgb(var(--wc-accent));
-  outline-offset: -2px;
-}
-
-.wc-minimap-markers {
-  position: absolute;
-  inset: 0;
-}
-
-.wc-minimap-marker {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1px solid rgb(var(--wc-accent) / 0.32);
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
-
-.wc-minimap-marker--active {
-  background: rgb(var(--wc-accent) / 0.26);
-  border-top-color: rgb(var(--wc-text-secondary) / 0.82);
-  box-shadow: inset 0 0 0 1px rgb(var(--wc-text-secondary) / 0.54);
+::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--wc-border-hover));
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--wc-accent) / 0.55);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
-.wc-minimap-viewport {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border: 1px solid rgb(var(--wc-text-secondary) / 0.9);
-  background: rgb(var(--wc-accent) / 0.08);
-  pointer-events: none;
+
+[data-surface-owner="file-preview"] [data-fv-chrome-row="header"] {
+  height: 2.75rem;
+  color: var(--wc-chrome-fg, inherit);
+}
+[data-surface-owner="file-preview"] [data-fv-chrome-row="header"],
+.wc-chrome-surface {
+  background-color: var(--wc-chrome-color, rgb(var(--wc-surface-header)));
+  transition: background-color 200ms ease;
+}
+.wc-chrome-surface-raised {
+  background-color: var(--wc-chrome-color, rgb(var(--wc-surface-raised)));
+  transition: background-color 200ms ease;
+}
+/* Contrast-correct foreground for inherited text on a tinted surface. Children
+ * with their own explicit text-* token keep it; this only adapts inheritors. */
+.wc-chrome-fg {
+  color: var(--wc-chrome-fg, inherit);
+}
+
+/* WebKit samples above sheets and ignores pointer-events. An empty text
+ * clip supplies the colour without painting over controls. The sampling
+ * threshold is strictly greater than 10 CSS pixels. */
+.wc-ios-status-sample { display: none; }
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) and (-webkit-background-clip: text) {
+    .wc-ios-status-sample {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      height: 11px;
+      z-index: 2147483647;
+      pointer-events: none;
+      background-color: var(--wc-chrome-color, rgb(var(--wc-surface-header)));
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+  }
+}
+
+.wc-stable-theme {
+  color-scheme: dark;
+  /* aquila:stable-theme-brand-aliases:start */
+  --wc-surface-base: var(--wc-brand-background);
+  --wc-surface-raised: var(--wc-brand-surface);
+  --wc-surface-input: var(--wc-brand-surface-input);
+  --wc-text-primary: var(--wc-brand-foreground);
+  --wc-text-secondary: var(--wc-brand-text-secondary);
+  --wc-text-muted: var(--wc-brand-text-faint);
+  --wc-text-faint: var(--wc-brand-text-faint);
+  --wc-border-default: var(--wc-brand-border-default);
+  --wc-border-hover: var(--wc-brand-border-hover);
+  --wc-accent: var(--wc-brand-primary);
+  --wc-accent-fg: var(--wc-brand-primary-foreground);
+  --wc-accent-border: var(--wc-brand-accent-border);
+  --wc-accent-active: var(--wc-brand-accent-active);
+  /* aquila:stable-theme-brand-aliases:end */
+  --wc-surface-header: var(--wc-surface-raised);
+}
+
+[data-wc-view-mode="messages"] {
+  --wc-chrome-color: rgb(var(--wc-brand-surface));
+  --wc-chrome-fg: rgb(var(--wc-text-secondary));
+  --color-background: rgb(var(--wc-surface-base));
+  --color-foreground: rgb(var(--wc-text-primary));
+  --color-surface: rgb(var(--wc-surface-input));
+  --color-surface-raised: rgb(var(--wc-surface-raised));
+  --color-surface-muted: rgb(var(--wc-surface-base));
+  --color-border: rgb(var(--wc-border-default));
+  --color-field: rgb(var(--wc-surface-input));
+  --color-muted-foreground: rgb(var(--wc-text-muted));
+  --color-primary: rgb(var(--wc-accent));
+  --color-primary-foreground: rgb(var(--wc-accent-fg));
+  --color-focus: rgb(var(--wc-accent));
+}
+
+/* Top-chrome banners are the library's — react-component-library:Banner owns
+ * the visual base, the tone palettes, and the safe-area strip's tint. Nothing
+ * here emits `data-wc-banner*` any more, so the local copies of those rules
+ * were removed rather than left to rot alongside rules that do apply.
+ *
+ * `.wc-stable-theme` below is still ours: it is the token pin the region is
+ * rendered under, not banner styling. */
+
+/* Keep the terminal's real mobile keyboard surface comfortable. */
+@media (max-width: 767px) {
+  [data-testid="terminal-pane"] .xterm-helper-textarea {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
 }
 
 /* ── Passive wake word breathing animation ── */
@@ -175,7 +330,246 @@ body {
   50% { opacity: 0.7; }
 }
 
+/* ── Machine status lamp ──
+ * A dispatchable machine's lamp halo breathes, which is the one moving part of
+ * the fleet drawer. Reachability is the only fact about a machine that changes
+ * without the operator doing anything, so it is the only one that animates.
+ * The reduced-motion block below neutralizes it. */
+@keyframes wcMachineLampBreathe {
+  0%, 100% { opacity: 0.32; }
+  50% { opacity: 0.68; }
+}
+
+.wc-machine-lamp-halo {
+  animation: wcMachineLampBreathe 3.4s ease-in-out infinite;
+}
+
 /* ── Floating toolbar dock/undock animation ── */
 .wc-dock-transition {
   transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Chromium's touch compatibility click in an isolated HTML frame can subtract
+ * the frame offset twice, so the tap lands at the wrong point. That only
+ * affects Blink: WebKit and Gecko deliver the tap to the touched control even
+ * when the frame is offset. `lib/touchHtmlFrameOrigin.ts` sets this flag on
+ * coarse-pointer Blink, where the preview frame has to stay flush with the
+ * viewport origin. There, the drawer chrome moves below the preview — a
+ * deliberate bottom tray, not the shared viewer's normal chrome-on-top.
+ *
+ * Every other engine keeps the viewer layout: location row, HTML tool row and
+ * limitation note above the preview. */
+@media (pointer: coarse) {
+  html[data-wc-touch-html-frame-origin] .rcl-full-page-drawer__panel:has([data-testid="file-preview-html"] iframe) {
+    top: 0;
+    inset-inline: 0;
+    bottom: var(--overlay-drawer-top-gap);
+    border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
+  }
+
+  html[data-wc-touch-html-frame-origin] .rcl-full-page-drawer__panel:has([data-testid="file-preview-html"] iframe) > .rcl-full-page-drawer__grabber {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  html[data-wc-touch-html-frame-origin] .rcl-full-page-drawer__panel:has([data-testid="file-preview-html"] iframe) > .rcl-full-page-drawer__content,
+  html[data-wc-touch-html-frame-origin] .rcl-full-page-drawer__content [data-testid="file-preview-html"] > :has(iframe) {
+    order: -1;
+  }
+
+  html[data-wc-touch-html-frame-origin] .rcl-full-page-drawer__content [data-wc-html-inspection-scale] {
+    margin-left: 0;
+  }
+
+  /* The tray sits under the page: its divider belongs above the tool row, and
+     the header's own border separates the tray from the document. */
+  html[data-wc-touch-html-frame-origin] .rcl-full-page-drawer__content [data-testid="file-preview-html"] > [role="toolbar"] {
+    border-block: 0;
+    border-block-start: 1px solid rgb(var(--fv-border-default));
+  }
+  html[data-wc-touch-html-frame-origin] .rcl-full-page-drawer__panel:has([data-testid="file-preview-html"] iframe) > header {
+    border-block-start: 1px solid rgb(var(--fv-border-default));
+  }
+}
+
+/* ── Messages · Flight Log timeline ──
+ * The rail is a fixed gutter outside the row content. It carries no time;
+ * the timestamp stays in the row header. The node is the event type.
+ * The virtual item is absolutely positioned, so the pseudo-elements ride
+ * with each measured row and the line stays continuous between them. */
+.wc-message-scroll {
+  container: messages / inline-size;
+}
+.wc-timeline-row {
+  --rail-center: 9.5px;
+  --node-size: 9px;
+  --node-top: 0.85rem;
+  padding-inline-start: 22px;
+}
+.wc-timeline-row::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--rail-center) - 0.5px);
+  width: 1px;
+  background: rgb(var(--wc-text-faint) / 0.55);
+  pointer-events: none;
+}
+.wc-timeline-row::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(var(--rail-center) - var(--node-size) / 2);
+  top: var(--node-top);
+  width: var(--node-size);
+  height: var(--node-size);
+  border: 2px solid rgb(var(--wc-text-faint));
+  border-radius: 999px;
+  background: rgb(var(--wc-surface-base));
+  box-shadow: 0 0 0 3px rgb(var(--wc-surface-base));
+  pointer-events: none;
+}
+.wc-timeline-row[data-timeline-first]::before {
+  top: calc(var(--node-top) + var(--node-size) / 2);
+}
+.wc-timeline-row[data-timeline-kind="user"]::before {
+  background: rgb(var(--wc-accent));
+}
+.wc-timeline-row[data-timeline-kind="user"]::after {
+  border-color: rgb(var(--wc-accent));
+  background: rgb(var(--wc-accent));
+}
+.wc-timeline-row[data-timeline-kind="assistant"]::after {
+  border-color: rgb(var(--wc-text-secondary));
+  background: rgb(var(--wc-surface-base));
+}
+.wc-timeline-row[data-timeline-kind="work"] {
+  --node-top: 0.8rem;
+  --node-size: 6px;
+}
+.wc-timeline-row[data-timeline-kind="work"]::after {
+  border: 0;
+  background: rgb(var(--wc-text-faint) / 0.85);
+}
+.wc-timeline-row[data-timeline-kind="notice"] {
+  --node-top: 0.7rem;
+  --node-size: 7px;
+}
+.wc-timeline-row[data-timeline-kind="notice"]::after {
+  border: 1px solid rgb(var(--wc-text-faint));
+  border-radius: 2px;
+  background: rgb(var(--wc-surface-base));
+}
+.wc-timeline-row[data-timeline-kind="echo"]::after {
+  border-color: rgb(var(--wc-accent));
+  background: rgb(var(--wc-surface-base));
+}
+@container messages (min-width: 768px) {
+  .wc-timeline-row {
+    --rail-center: 12.5px;
+    padding-inline-start: 28px;
+  }
+}
+
+/* ── Reduced motion ──
+ * Users who request reduced motion (often for vestibular sensitivity) should
+ * not receive non-essential animation/transition. We neutralize durations
+ * globally rather than per-component so new motion is covered by default; the
+ * breathing wake-word indicator and dock slide degrade to an instant state
+ * change. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Keep both RCL resize hit areas over the adjacent pane at the shared seam. */
+[data-testid="workspace-sidebar-resize-handle"][data-rcl-resize-handle],
+[data-testid="file-preview-resize"][data-rcl-resize-handle] {
+  --rcl-resize-handle-size: 12px;
+  z-index: calc(var(--layer-sticky) + 1);
+}
+
+/* RCL's text badge reserves padding around its anchor. For toolbar glyphs
+   let the icon define the box and keep the count clear of its strokes. */
+[data-rcl-notification-badge][data-wc-icon-badge] { padding: 0; line-height: 0; }
+[data-wc-icon-badge] > [data-rcl-notification-badge-anchor] { min-block-size: 0; }
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-tone] {
+  inset-inline-end: auto;
+  inset-inline-start: 70%;
+  inset-block-start: 0;
+  transform: translateY(-40%);
+  background: rgb(var(--wc-accent));
+  color: rgb(var(--wc-accent-fg));
+  font-size: 10px;
+}
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-dot="false"] {
+  min-inline-size: 16px;
+  block-size: 16px;
+  padding-inline: 3px;
+  max-inline-size: none;
+}
+/* Multi-count pills keep the same single-bubble language as a one-number
+   badge: one accent pill with the counts separated by a quiet dot. Center the
+   wider pill over the glyph so it never clips at the control edge. */
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-multi="true"] {
+  inset-inline-end: auto;
+  inset-inline-start: 50%;
+  inset-block-start: 0;
+  transform: translate(-50%, -45%);
+  gap: 0;
+  min-inline-size: 0;
+  block-size: 16px;
+  padding-inline: 5px;
+  max-inline-size: none;
+  background: rgb(var(--wc-accent));
+  border-color: rgb(var(--wc-accent));
+  color: rgb(var(--wc-accent-fg));
+  font-size: 10px;
+  overflow: hidden;
+}
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-multi="true"] [data-rcl-notification-badge-segment] {
+  block-size: auto;
+  min-inline-size: 0;
+  padding-inline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+}
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-multi="true"] [data-rcl-notification-badge-separator] {
+  padding-inline: 2px;
+  color: rgb(var(--wc-accent-fg) / 0.65);
+  font: inherit;
+  line-height: 1;
+}
+
+/* The button's nested icon slot and button both clip the 99+ overhang.
+   Keep clipping on other buttons and on text labels. */
+[data-rcl-button]:has([data-wc-icon-badge]),
+[data-rcl-button] span:has([data-wc-icon-badge]) {
+  overflow: visible;
+}
+
+@keyframes browser-control-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+textarea[data-portal-voice="selected"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+/* Google registers these identifiers verbatim. Keep them in reading order
+   even when the surrounding setup instructions run right to left. */
+[data-rcl-google-connect] input[name="clientId"],
+[data-rcl-google-callback] code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
 }

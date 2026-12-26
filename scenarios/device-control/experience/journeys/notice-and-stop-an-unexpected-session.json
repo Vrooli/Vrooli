@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "notice-and-stop-an-unexpected-session",
+    "title": "Review and stop an active session",
+    "purpose": "Identify the actor and target before revoking a disposable session.",
+    "prd_refs": [
+      "OT-P0-004",
+      "OT-P0-009"
+    ]
+  },
+  "steps": [
+    {
+      "page": "devices",
+      "state": "default",
+      "intent": "Identify the busy target and open Activity."
+    },
+    {
+      "page": "settings",
+      "state": "access",
+      "intent": "Review the active actor, target and expiry in the same session list available under Access.",
+      "via": "Activity or Settings"
+    },
+    {
+      "page": "settings",
+      "state": "access",
+      "intent": "Select Stop control, verify the target, then confirm on a dedicated test session.",
+      "via": "Stop control"
+    },
+    {
+      "page": "live",
+      "state": "default",
+      "intent": "Return to the target and confirm the updated controller state.",
+      "via": "Live"
+    }
+  ],
+  "claims": [
+    {
+      "id": "specific-stop",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Cancel once and confirm the session remains active. Confirm once and verify that only the chosen session is stopped.",
+      "rationale": "A device name or row position alone cannot identify a control grant."
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package vrooli.performance_health.v1.lighthouse;
+
+import "common/v1/metrics.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/lighthouse;lighthouse_v1";
+
+// =============================================================================
+// LIGHTHOUSE SERVICE
+// =============================================================================
+//
+// @layer 0
+// @domain performance-health
+// @stability beta
+//
+// Performance Health launches sandboxed Chrome for the pages declared in
+// .vrooli/lighthouse.json. It reports non-accessibility threshold violations
+// and an explicit outcome when a page cannot be measured.
+// =============================================================================
+
+service LighthouseService {
+  // RunLighthouse measures configured pages or a single reviewed local route.
+  rpc RunLighthouse(RunLighthouseRequest) returns (RunLighthouseResponse);
+}
+
+message RunLighthouseRequest {
+  string scenario = 1;
+  // Optional scenario directory for configured-page measurements only.
+  string path = 2;
+  // A canonical route declared exactly once in the scenario's Lighthouse config.
+  // This mode requires the private owner socket and a fresh, anonymous browser.
+  string route_path = 3;
+  // Supply 1 or 3 with route_path. Three loads produce category medians.
+  uint32 cold_loads = 4;
+  // For a single approved cold load, supply this exact loopback HTTP URL and
+  // cold_loads=1. Omit path and route_path. The private owner checks the
+  // discovered UI origin and the declared page before loading anything.
+  string reviewed_url = 5;
+}
+
+enum LighthouseOutcome {
+  LIGHTHOUSE_OUTCOME_UNSPECIFIED = 0;
+  LIGHTHOUSE_OUTCOME_SCORED = 1;
+  LIGHTHOUSE_OUTCOME_SKIPPED = 2;
+  LIGHTHOUSE_OUTCOME_FAILED = 3;
+}
+
+// A cold landing measurement describes a fresh, signed-out page shell.
+// Authenticated application journeys are separate performance captures.
+enum LighthouseScope {
+  LIGHTHOUSE_SCOPE_UNSPECIFIED = 0;
+  LIGHTHOUSE_SCOPE_CONFIGURED_PAGES = 1;
+  LIGHTHOUSE_SCOPE_ANONYMOUS_LANDING = 2;
+}
+
+message RunLighthouseResponse {
+  string scenario = 1;
+  LighthouseOutcome outcome = 2;
+  repeated PageScore pages = 3;
+  // Human-readable reason when skipped/failed.
+  string reason = 4;
+  common.v1.ExecutionMetrics metrics = 5;
+  string route_path = 6;
+  // Completed, verified measurements of route_path. No partial score is returned.
+  uint32 cold_loads = 7;
+  LighthouseScope scope = 8;
+}
+
+// LighthouseAccessibilityStatus classifies Lighthouse accessibility evidence.
+enum LighthouseAccessibilityStatus {
+  LIGHTHOUSE_ACCESSIBILITY_STATUS_UNSPECIFIED = 0;
+  // Lighthouse reports a score as evidence; the unified experience phase owns
+  // accessibility pass/fail decisions.
+  LIGHTHOUSE_ACCESSIBILITY_STATUS_OBSERVED_NON_GATING = 1;
+}
+
+// PageScore is the result of a single load or the median of three cold loads.
+message PageScore {
+  string url = 1;
+  // 0..1 category scores (performance, accessibility, best-practices, seo).
+  double performance = 2;
+  // Observed Lighthouse score; consult accessibility_status for its non-gating meaning.
+  double accessibility = 3;
+  double best_practices = 4;
+  double seo = 5;
+  // Threshold violations triggered for this page.
+  repeated string violations = 6;
+  // Explicitly classifies the accessibility score as evidence, not a judge.
+  LighthouseAccessibilityStatus accessibility_status = 7;
+  // Blocking subset of violations, evaluated against the reported scores.
+  repeated string error_violations = 8;
+  // Largest contentful paint when every measured load supplied it.
+  optional int64 lcp_ms = 9;
+}

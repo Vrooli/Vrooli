@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useState } from "react";
 import {
   Power,
@@ -104,7 +105,8 @@ export function VPSManagement({ deploymentId, deploymentName }: VPSManagementPro
 
   const openCleanupDialog = (level: CleanupLevel) => {
     setResult(null);
-    const levelInfo = CLEANUP_LEVELS.find((l) => l.level === level)!;
+    const levelInfo = CLEANUP_LEVELS.find((l) => l.level === level);
+    if (!levelInfo) return;
     let confirmText = deploymentName;
     if (level === 3) {
       confirmText = "DOCKER-RESET";
@@ -129,8 +131,8 @@ export function VPSManagement({ deploymentId, deploymentName }: VPSManagementPro
           className={cn(
             "flex items-center gap-3 p-4 rounded-lg border",
             result.ok
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-              : "border-red-500/30 bg-red-500/10 text-red-400"
+              ? "border-[color:var(--color-success-emerald-500)]/30 bg-[color:var(--color-success-emerald-500)]/10 text-[color:var(--color-success-emerald-400)]"
+              : "border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-400)]"
           )}
         >
           {result.ok ? (
@@ -143,11 +145,11 @@ export function VPSManagement({ deploymentId, deploymentName }: VPSManagementPro
       )}
 
       {/* Warning Banner */}
-      <div className="flex items-start gap-3 p-4 rounded-lg border border-amber-500/30 bg-amber-500/5">
-        <AlertTriangle className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" />
+      <div className="flex items-start gap-3 p-4 rounded-lg border border-[color:var(--color-warning-amber-500)]/30 bg-[color:var(--color-warning-amber-500)]/5">
+        <AlertTriangle className="h-5 w-5 text-[color:var(--color-warning-amber-400)] flex-shrink-0 mt-0.5" />
         <div>
-          <h4 className="font-medium text-amber-400">Destructive Operations</h4>
-          <p className="text-sm text-slate-400 mt-1">
+          <h4 className="font-medium text-[color:var(--color-warning-amber-400)]">Destructive Operations</h4>
+          <p className="text-sm text-[color:var(--color-neutral-slate-400)] mt-1">
             These actions can affect your deployment. Make sure you understand the consequences before proceeding.
           </p>
         </div>
@@ -178,7 +180,7 @@ export function VPSManagement({ deploymentId, deploymentName }: VPSManagementPro
 
       {/* Cleanup Levels */}
       <div>
-        <h3 className="text-sm font-medium text-slate-400 mb-3 flex items-center gap-2">
+        <h3 className="text-sm font-medium text-[color:var(--color-neutral-slate-400)] mb-3 flex items-center gap-2">
           <Trash2 className="h-4 w-4" />
           Cleanup Options
         </h3>
@@ -186,46 +188,46 @@ export function VPSManagement({ deploymentId, deploymentName }: VPSManagementPro
           {CLEANUP_LEVELS.map(({ level, title, description }) => {
             const isHighRisk = level >= 3;
             return (
-              <button
+              <RclButton
                 key={level}
                 onClick={() => openCleanupDialog(level)}
                 disabled={vpsAction.isPending}
                 className={cn(
                   "flex items-start gap-4 p-4 rounded-lg border text-left transition-colors",
-                  "border-white/10 hover:border-red-500/30 hover:bg-red-500/5",
+                  "border-[color:var(--color-contrast-light)]/10 hover:border-[color:var(--color-danger-red-500)]/30 hover:bg-[color:var(--color-danger-red-500)]/5",
                   vpsAction.isPending && "opacity-50 cursor-not-allowed"
                 )}
               >
                 <div
                   className={cn(
                     "p-2 rounded-lg",
-                    isHighRisk ? "bg-red-500/20" : "bg-amber-500/20"
+                    isHighRisk ? "bg-[color:var(--color-danger-red-500)]/20" : "bg-[color:var(--color-warning-amber-500)]/20"
                   )}
                 >
                   <Trash2
                     className={cn(
                       "h-5 w-5",
-                      isHighRisk ? "text-red-400" : "text-amber-400"
+                      isHighRisk ? "text-[color:var(--color-danger-red-400)]" : "text-[color:var(--color-warning-amber-400)]"
                     )}
                   />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <h4 className="font-medium text-white">{title}</h4>
+                    <h4 className="font-medium text-[color:var(--color-contrast-light)]">{title}</h4>
                     <span
                       className={cn(
                         "px-1.5 py-0.5 rounded text-xs font-medium",
                         isHighRisk
-                          ? "bg-red-500/20 text-red-400"
-                          : "bg-amber-500/20 text-amber-400"
+                          ? "bg-[color:var(--color-danger-red-500)]/20 text-[color:var(--color-danger-red-400)]"
+                          : "bg-[color:var(--color-warning-amber-500)]/20 text-[color:var(--color-warning-amber-400)]"
                       )}
                     >
                       Level {level}
                     </span>
                   </div>
-                  <p className="text-sm text-slate-400 mt-1">{description}</p>
+                  <p className="text-sm text-[color:var(--color-neutral-slate-400)] mt-1">{description}</p>
                 </div>
-              </button>
+              </RclButton>
             );
           })}
         </div>
@@ -271,28 +273,28 @@ function ActionCard({
 }: ActionCardProps) {
   const colorClasses = {
     amber: {
-      border: "border-amber-500/30",
-      bg: "bg-amber-500/20",
-      text: "text-amber-400",
-      hover: "hover:bg-amber-500/5",
+      border: "border-[color:var(--color-warning-amber-500)]/30",
+      bg: "bg-[color:var(--color-warning-amber-500)]/20",
+      text: "text-[color:var(--color-warning-amber-400)]",
+      hover: "hover:bg-[color:var(--color-warning-amber-500)]/5",
     },
     red: {
-      border: "border-red-500/30",
-      bg: "bg-red-500/20",
-      text: "text-red-400",
-      hover: "hover:bg-red-500/5",
+      border: "border-[color:var(--color-danger-red-500)]/30",
+      bg: "bg-[color:var(--color-danger-red-500)]/20",
+      text: "text-[color:var(--color-danger-red-400)]",
+      hover: "hover:bg-[color:var(--color-danger-red-500)]/5",
     },
   };
 
   const colors = colorClasses[color];
 
   return (
-    <button
+    <RclButton
       onClick={onClick}
       disabled={disabled}
       className={cn(
         "flex items-start gap-4 p-4 rounded-lg border text-left transition-colors",
-        "border-white/10",
+        "border-[color:var(--color-contrast-light)]/10",
         colors.hover,
         `hover:${colors.border}`,
         disabled && "opacity-50 cursor-not-allowed"
@@ -302,9 +304,9 @@ function ActionCard({
         <Icon className={cn("h-5 w-5", colors.text)} />
       </div>
       <div>
-        <h4 className="font-medium text-white">{title}</h4>
-        <p className="text-sm text-slate-400 mt-1">{description}</p>
+        <h4 className="font-medium text-[color:var(--color-contrast-light)]">{title}</h4>
+        <p className="text-sm text-[color:var(--color-neutral-slate-400)] mt-1">{description}</p>
       </div>
-    </button>
+    </RclButton>
   );
 }

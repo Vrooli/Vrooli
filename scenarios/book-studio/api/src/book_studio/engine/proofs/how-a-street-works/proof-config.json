@@ -1,0 +1,52 @@
+{
+  "book_key": "how-a-street-works",
+  "title": "How a Street Works",
+  "version": "0.1.0",
+  "store_version": "0.1.0-generated-proof",
+  "template_id": "illustrated-nonfiction",
+  "book_type": "illustrated-nonfiction",
+  "source": "../../source/how-a-street-works.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/how-a-street-works-010",
+  "covers": [
+    {
+      "name": "street-v1-engraved-classic-cover",
+      "spec": "specs/street-v1-engraved-classic-cover.json"
+    },
+    {
+      "name": "street-v2-dark-deco-cover",
+      "spec": "specs/street-v2-dark-deco-cover.json"
+    },
+    {
+      "name": "street-v3-midcentury-modern-cover",
+      "spec": "specs/street-v3-midcentury-modern-cover.json"
+    }
+  ],
+  "art_directions": [
+    "art-directions/street-scene-1-corner.json",
+    "art-directions/street-scene-2-section.json",
+    "art-directions/street-scene-3-plan.json",
+    "art-directions/street-scene-4-fieldkit.json"
+  ],
+  "cover_directions": [
+    "cover-directions/street-cover-1-engraved-classic-cover.json",
+    "cover-directions/street-cover-2-dark-deco-cover.json",
+    "cover-directions/street-cover-3-midcentury-modern-cover.json"
+  ],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "notes": "Generated illustrated-nonfiction proof v0.1.0 through the Book Studio proof builder: original source, 300 dpi local image-tools art, three distinct generated cover directions with live type, PDF+EPUB/EPUBCheck, proof audit, edition-store retention, deliverable registration and catalog refresh.",
+  "guidance": {
+    "posture": "adaptive",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [],
+    "note": "Explicit proof-config guidance recorded for reproducible builds; deviations reflect decisions recorded in the edition notes."
+  }
+}

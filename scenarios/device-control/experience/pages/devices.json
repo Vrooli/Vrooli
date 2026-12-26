@@ -1,0 +1,171 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "devices",
+    "title": "Devices",
+    "routes": [
+      "/",
+      "/devices",
+      "/example"
+    ],
+    "purpose": "Explore a local recording example or choose an authorized browser, screen or remote by name and availability.",
+    "prd_refs": [
+      "OT-P0-003",
+      "OT-P0-001",
+      "OT-P1-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Distinguish an empty inventory from a denied request or a host that is still discovering devices."
+    },
+    {
+      "statement": "Keep input, paid capacity and actual screen capture behind separate explicit actions."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Read the current host inventory, access guidance or first connection choices.",
+      "setup": {
+        "route": "/"
+      }
+    },
+    {
+      "id": "browsers",
+      "description": "Show browser profiles in the local inventory.",
+      "setup": {
+        "route": "/",
+        "query": {
+          "kind": "browser"
+        }
+      }
+    },
+    {
+      "id": "example",
+      "description": "Explore a gallery in the current page without any access to a device or workspace.",
+      "setup": {
+        "route": "/example"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "devices",
+      "name": "Devices",
+      "description": "The Devices route displays its inventory, loading state, connection guidance or recovery path.",
+      "role": "generic"
+    },
+    {
+      "id": "connect",
+      "name": "Connect a device",
+      "description": "An authorized operator can open the device chooser.",
+      "role": "button"
+    },
+    {
+      "id": "access",
+      "name": "Welcome",
+      "description": "A visitor can explore a local example, check signed-in access, open the desktop application or copy the local launch command.",
+      "role": "region"
+    },
+    {
+      "id": "inventory",
+      "name": "Available devices",
+      "description": "Cards and rows identify each target and describe connectivity in text.",
+      "role": "generic"
+    },
+    {
+      "id": "example",
+      "name": "Local example",
+      "description": "The interactive gallery can be opened directly without an account or connected device.",
+      "role": "region"
+    },
+    {
+      "id": "replay",
+      "name": "Replay actions",
+      "description": "Replay only the visitor’s actions in this gallery.",
+      "role": "button"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "devices": {
+        "testid": "page-devices"
+      },
+      "connect": {
+        "testid": "connect-device"
+      },
+      "access": {
+        "testid": "studio-access"
+      },
+      "inventory": {
+        "testid": "device-inventory"
+      },
+      "example": {
+        "testid": "local-example"
+      },
+      "replay": {
+        "testid": "example-play"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "devices-visible",
+      "type": "element-present",
+      "statement": "The Devices route displays its inventory, loading state, connection guidance or recovery path.",
+      "elements": [
+        "devices"
+      ],
+      "states": [
+        "default"
+      ],
+      "tier": "machine",
+      "rationale": "A denied request must still leave a usable destination."
+    },
+    {
+      "id": "owned-connection",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "In an authorized empty inventory, open Connect, choose Browser and compare the managed default with a named profile. The choice alone cannot allocate a browser.",
+      "rationale": "Separate the decision to create capacity from exploring the available providers."
+    },
+    {
+      "id": "cover-privacy",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Check covers and compact rows on a phone. Live pixels only appear after the operator explicitly saves a frame and the cover carries a timestamp. Hiding the tab or choosing private covers removes it.",
+      "rationale": "A decorative picture or a saved frame cannot assert a live state."
+    },
+    {
+      "id": "temporary-android",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Open Android emulator and inspect this host’s time limits or setup instructions. A temporary device starts only on request. Closing the panel during boot and reopening it should return the same pending device.",
+      "rationale": "Trying Android must leave saved emulator profiles untouched."
+    },
+    {
+      "id": "local-example",
+      "type": "element-present",
+      "statement": "The local example opens directly and offers a replay control.",
+      "elements": [
+        "example",
+        "replay"
+      ],
+      "states": [
+        "example"
+      ],
+      "tier": "machine",
+      "rationale": "A visitor can experience recording without a session or device."
+    },
+    {
+      "id": "isolated-example",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Visit /example directly, switch scenes, mark a favorite and replay. Pause, resume, reset and refresh. Check that the gallery resets and that no workspace, device or recording API was contacted.",
+      "rationale": "An isolated example cannot exercise a private connection or leave a run."
+    }
+  ]
+}

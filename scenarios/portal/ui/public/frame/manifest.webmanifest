@@ -1,0 +1,10 @@
+{
+  "name": "Vrooli Frame",
+  "short_name": "Frame",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#10171d",
+  "theme_color": "#10171d"
+}

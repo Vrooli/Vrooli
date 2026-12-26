@@ -1,0 +1,14 @@
+{
+  "description": "One table of cases for 'which release does an <Asset>/<major> import resolve to for a draft (anything not frozen by a released ledger)'. The newest exact x.y.z directory on that major that is neither deprecated nor evicted; drafts (prerelease directories) are never targets; the order is numeric, not lexical. Read by api/internal/components/dependency_resolution_test.go (ActiveReleaseOnMajor) and packages/react-component-library/tooling/generate-locks.test.mjs (activeReleaseOnMajor), so the preview bundler, the revision fold and the lock generator cannot drift.",
+  "cases": [
+    { "name": "newest release on the major", "directories": ["1.0.8", "1.0.12", "2.0.0"], "major": 1, "want": "1.0.12" },
+    { "name": "numeric not lexical order", "directories": ["1.0.9", "1.0.10", "1.0.100"], "major": 1, "want": "1.0.100" },
+    { "name": "a draft is never the target", "directories": ["1.0.12", "1.0.13-draft.1"], "major": 1, "want": "1.0.12" },
+    { "name": "only a draft on the major", "directories": ["1.0.13-draft.1", "2.0.0"], "major": 1, "want": null },
+    { "name": "deprecated is skipped", "directories": ["1.0.11", "1.0.12"], "deprecated": ["1.0.12"], "major": 1, "want": "1.0.11" },
+    { "name": "evicted is skipped", "directories": ["1.0.11", "1.0.12"], "evicted": ["1.0.12"], "major": 1, "want": "1.0.11" },
+    { "name": "another major is never chosen", "directories": ["2.0.0", "3.1.0"], "major": 1, "want": null },
+    { "name": "major 1 does not match 10.x", "directories": ["10.0.0", "1.2.0"], "major": 1, "want": "1.2.0" },
+    { "name": "no directories", "directories": [], "major": 1, "want": null }
+  ]
+}

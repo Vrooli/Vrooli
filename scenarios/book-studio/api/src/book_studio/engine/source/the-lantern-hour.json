@@ -1,0 +1,468 @@
+{
+  "schema_version": 1,
+  "template_id": "prompt-journal",
+  "title": "The Lantern Hour",
+  "subtitle": "A five-minute evening journal for noticing what stayed with you",
+  "reader_promise": "A gentle evening practice: short prompts, generous space to write, and one small true observation to carry into tomorrow.",
+  "language": "en",
+  "design": {
+    "paper": "#FCFAF4",
+    "accent": "#8B5E3C"
+  },
+  "copyright": "First edition, 2026. Published by Matt Halloran.",
+  "front_matter": [
+    {
+      "title": "How to use this book",
+      "text": "This is a short evening journal for noticing what stayed with you. Each prompt takes about five minutes. Read the left page, then write on the lined page beside it. The prompts are not assignments. Skip a day when you need to, and return when you want to.\n\nKeep the book somewhere you will see it at the end of the day. A pencil is enough."
+    }
+  ],
+  "back_matter": [
+    {
+      "title": "A note on keeping",
+      "text": "A journal works best when it is easy to pick up. You do not need to fill every line, write in order, or catch up on missed days. A turned corner or a single word counts as a kept evening. If you miss a week, open the book at the next blank page and begin again."
+    },
+    {
+      "title": "If you want to go further",
+      "text": "Try reading one entry aloud a week later. Try writing one prompt from memory before you look at the page. Try leaving a blank spread between finished entries so the book has room to breathe. When a prompt does not fit your day, change it."
+    },
+    {
+      "title": "About this edition, text and illustrations",
+      "text": "The Lantern Hour is an original journal written and designed for this edition. The interior spot illustrations were generated locally with image-tools (flux-2-klein-4b) from editorial ink-line directions and print-prepped to 300 dpi; they contain no lettering. No text or exercises are reproduced from another book. © 2026 Matt Halloran."
+    },
+    {
+      "title": "Sources and inspiration",
+      "text": "This journal is an original practice built around short daily noticing. It draws on the simple habit of keeping a brief written record; no text or exercises are reproduced from any existing book. Any resemblance to a particular method or course is unintended."
+    }
+  ],
+  "provenance": {
+    "content_origin": "Generated adult prompt-journal proof v0.1.0: original 8-spread evening journal with prompts, a resting page, writing space and clean front/back matter, authored by Matt Halloran; local image-tools illustrations in an editorial ink-line style; template plan and composition checks from packages/book-interiors.",
+    "generated_with_ai": true,
+    "external_assets": [],
+    "generation_runs": [
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "editorial-ink-line-illustration",
+        "seed": 202612411,
+        "prompt_sha256": "d5e0c86bd774c3bc61a8500406e3116b4f4ee9d21fa882bcbd1d73224b41b303",
+        "output_asset": "assets/illustrations/lantern-hour/scene-1.jpg",
+        "output_sha256": "46b1b9fb5740b0eef42c5e6c8a55d738e31473f594da96f71867e54855ea2d02",
+        "dimensions_px": [
+          1290,
+          561
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for The Lantern Hour; upscaled with Real-ESRGAN (0x) and print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "editorial-ink-line-illustration",
+        "seed": 202612412,
+        "prompt_sha256": "59a4ccec7a645f9bbdc3ebb6b7c092841a26391e5f771747000b6fc6998cd40c",
+        "output_asset": "assets/illustrations/lantern-hour/scene-2.jpg",
+        "output_sha256": "1c3583ed47647b2ab9c7d89bfb18ec83fe21ecbbb7f61c7d7aad6387eaaec5c0",
+        "dimensions_px": [
+          1290,
+          561
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for The Lantern Hour; upscaled with Real-ESRGAN (0x) and print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "editorial-ink-line-illustration",
+        "seed": 202612413,
+        "prompt_sha256": "2c8e4b6d41d8350b237cc92d07e60dbbaa4c08ec9ec7a62710e07ed1bbbbce7e",
+        "output_asset": "assets/illustrations/lantern-hour/scene-3.jpg",
+        "output_sha256": "90676a1528bd8ecb4372a28029c7eb1faf5dbeac13df2f5ae1cff83de369651c",
+        "dimensions_px": [
+          1290,
+          561
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for The Lantern Hour; upscaled with Real-ESRGAN (0x) and print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "editorial-ink-line-illustration",
+        "seed": 202612414,
+        "prompt_sha256": "72b0110f184d6e98fd155aa09713b74103a1065f38f96ccbbb808bc563180eb2",
+        "output_asset": "assets/illustrations/lantern-hour/scene-4.jpg",
+        "output_sha256": "d53e9009a930dd78dc5eb523a933f5d3cfc1c96026be445e74b16dc16afaa19c",
+        "dimensions_px": [
+          1290,
+          561
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for The Lantern Hour; upscaled with Real-ESRGAN (0x) and print-prepped to 300 dpi."
+      }
+    ]
+  },
+  "spreads": [
+    {
+      "id": "lantern-01",
+      "page_type": "prompt",
+      "art_reference": {
+        "asset_id": "jart1",
+        "path": "assets/illustrations/lantern-hour/scene-1.jpg",
+        "sha256": "46b1b9fb5740b0eef42c5e6c8a55d738e31473f594da96f71867e54855ea2d02",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style editorial-ink-line-illustration; upscaled 0x with Real-ESRGAN and print-prepped to 1290x561 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A small brass lantern glowing beside an open blank notebook on a quiet wooden table at dusk.",
+        "prompt": "Interior book line illustration for a subject/place about a small brass lantern glowing beside an open blank notebook on a quiet wooden table at dusk. Refined monochrome pen-and-ink line drawing, confident contour hierarchy, open paper, delicate crosshatching only in shadow, isolated readable silhouette, deliberate negative space and sophisticated hand-drawn mark-making. expressive variable-weight brush ink line cross-contour hatching following form clean finished line art suitable for 1-bit print Preserve the requested subject only; no text, labels, borders or signatures. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612411,
+        "source_style_id": "editorial-ink-line-illustration",
+        "source_style_name": "Editorial Ink Line Illustration",
+        "dimensions_px": [
+          1290,
+          561
+        ],
+        "print_box_in": {
+          "width": 4.3,
+          "height": 1.87
+        }
+      },
+      "pages": {
+        "left": {
+          "heading": "Begin where you are",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "You do not need a full hour or a clean desk. Five quiet minutes are enough to notice what your day has been made of. Read the prompt, then write whatever comes without correcting it. The page is not a performance."
+            },
+            {
+              "kind": "quote",
+              "text": "A small true sentence is worth more than a large false one."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "lines",
+              "count": 14,
+              "label": "Tonight, I noticed..."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lantern-02",
+      "page_type": "trick",
+      "pages": {
+        "left": {
+          "heading": "The corner mark",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Turn down the top corner of this page each time you finish an entry. Later, flip through the book and look only at the turned corners. They make a small map of the evenings you kept."
+            },
+            {
+              "kind": "lines",
+              "count": 8,
+              "label": "Three things that went right today"
+            }
+          ]
+        },
+        "right": {
+          "heading": "One line to tomorrow",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Before you close this book, write one sentence to the person who will open it tomorrow. It can be practical, kind, or simply true."
+            },
+            {
+              "kind": "lines",
+              "count": 10,
+              "label": "A note to tomorrow"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lantern-03",
+      "page_type": "prompt",
+      "art_reference": {
+        "asset_id": "jart2",
+        "path": "assets/illustrations/lantern-hour/scene-2.jpg",
+        "sha256": "1c3583ed47647b2ab9c7d89bfb18ec83fe21ecbbb7f61c7d7aad6387eaaec5c0",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style editorial-ink-line-illustration; upscaled 0x with Real-ESRGAN and print-prepped to 1290x561 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A worn green front door seen from the pavement in soft evening light, with a stone step and a small hanging plant.",
+        "prompt": "Interior book line illustration for a subject/place about a worn green front door seen from the pavement in soft evening light, one stone step and a small hanging plant beside it. Refined monochrome pen-and-ink line drawing, confident contour hierarchy, open paper, delicate crosshatching only in shadow, isolated readable silhouette, deliberate negative space and sophisticated hand-drawn mark-making. expressive variable-weight brush ink line sparse controlled hatching only in deep shadow open line art with generous blank paper for hand colouring Preserve the requested subject only; no text, labels, borders or signatures. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612412,
+        "source_style_id": "editorial-ink-line-illustration",
+        "source_style_name": "Editorial Ink Line Illustration",
+        "dimensions_px": [
+          1290,
+          561
+        ],
+        "print_box_in": {
+          "width": 4.3,
+          "height": 1.87
+        }
+      },
+      "pages": {
+        "left": {
+          "heading": "A door you passed",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Think of a door you walked past today. It might belong to a house, a shop, a bus, or a room you have never entered. What did it look like? What did it promise or refuse?"
+            },
+            {
+              "kind": "bullets",
+              "items": [
+                "What colour was it?",
+                "What was beside it?",
+                "Where did it lead?",
+                "What did you imagine behind it?"
+              ]
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "lines",
+              "count": 13,
+              "label": "The door, and what I imagined behind it"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lantern-04",
+      "page_type": "refusal",
+      "pages": {
+        "left": {
+          "heading": "Permission to skip a day",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Some evenings will be too full or too heavy. Skipping a page is part of the practice, not a failure. This spread is here so you can leave it blank on purpose."
+            },
+            {
+              "kind": "quote",
+              "text": "The journal is a place to return to, not another thing to owe."
+            }
+          ]
+        },
+        "right": {
+          "heading": "If you wish to mark it",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Write one line about why you are resting tonight. Or close the book and let the blank page do its work."
+            },
+            {
+              "kind": "lines",
+              "count": 9,
+              "label": "Tonight I am leaving this page because..."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lantern-05",
+      "page_type": "prompt",
+      "art_reference": {
+        "asset_id": "jart3",
+        "path": "assets/illustrations/lantern-hour/scene-3.jpg",
+        "sha256": "90676a1528bd8ecb4372a28029c7eb1faf5dbeac13df2f5ae1cff83de369651c",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style editorial-ink-line-illustration; upscaled 0x with Real-ESRGAN and print-prepped to 1290x561 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A clear glass of water on a windowsill catching late evening light, with a curtain edge and a long soft shadow.",
+        "prompt": "Interior book line illustration for a subject/place about a clear glass of water on a windowsill catching late evening light, curtain edge and a long soft shadow. Refined monochrome pen-and-ink line drawing, confident contour hierarchy, open paper, delicate crosshatching only in shadow, isolated readable silhouette, deliberate negative space and sophisticated hand-drawn mark-making. fine confident contour line with occasional heavier accent strokes fine stipple texture in shadow areas black open line with optional one-colour flat accent wash Preserve the requested subject only; no text, labels, borders or signatures. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612413,
+        "source_style_id": "editorial-ink-line-illustration",
+        "source_style_name": "Editorial Ink Line Illustration",
+        "dimensions_px": [
+          1290,
+          561
+        ],
+        "print_box_in": {
+          "width": 4.3,
+          "height": 1.87
+        }
+      },
+      "pages": {
+        "left": {
+          "heading": "What the light did",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Look for one small change in the light today: a reflection on glass, a shadow moving across a wall, a lamp turned on before dark. Describe it in plain words, as if you were telling someone who was not there."
+            },
+            {
+              "kind": "bullets",
+              "items": [
+                "Where was it?",
+                "What colour was it?",
+                "What did it touch?"
+              ]
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "lines",
+              "count": 13,
+              "label": "One small change in the light"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lantern-06",
+      "page_type": "trick",
+      "pages": {
+        "left": {
+          "heading": "A pocket prompt",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Choose one sentence from tonight’s writing. Copy it onto a small slip of paper and keep it in a pocket, wallet or coat pocket. Let it be a message you find again later."
+            },
+            {
+              "kind": "lines",
+              "count": 6,
+              "label": "A sentence worth carrying"
+            }
+          ]
+        },
+        "right": {
+          "heading": "Two words for tonight",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Write one word that names the sound of this room. Then write one word that names how your shoulders feel. That is enough for tonight."
+            },
+            {
+              "kind": "lines",
+              "count": 8,
+              "label": "Sound of the room · how my shoulders feel"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lantern-07",
+      "page_type": "prompt",
+      "art_reference": {
+        "asset_id": "jart4",
+        "path": "assets/illustrations/lantern-hour/scene-4.jpg",
+        "sha256": "d53e9009a930dd78dc5eb523a933f5d3cfc1c96026be445e74b16dc16afaa19c",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style editorial-ink-line-illustration; upscaled 0x with Real-ESRGAN and print-prepped to 1290x561 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A plain kitchen table after breakfast: a ceramic cup, a folded linen cloth and a small vase holding one leafy stem.",
+        "prompt": "Interior book line illustration for a subject/place about a plain kitchen table after breakfast: a ceramic cup, a folded linen cloth and a small vase holding one leafy stem. Refined monochrome pen-and-ink line drawing, confident contour hierarchy, open paper, delicate crosshatching only in shadow, isolated readable silhouette, deliberate negative space and sophisticated hand-drawn mark-making. precise even technical-pen linework fine stipple texture in shadow areas open line art with generous blank paper for hand colouring Preserve the requested subject only; no text, labels, borders or signatures. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612414,
+        "source_style_id": "editorial-ink-line-illustration",
+        "source_style_name": "Editorial Ink Line Illustration",
+        "dimensions_px": [
+          1290,
+          561
+        ],
+        "print_box_in": {
+          "width": 4.3,
+          "height": 1.87
+        }
+      },
+      "pages": {
+        "left": {
+          "heading": "Three ordinary things",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Name three ordinary things within reach: a cup, a chair, a leaf outside the window. Choose the least interesting one and look at it for a full minute. Write down two details you would not have noticed from across the room."
+            },
+            {
+              "kind": "bullets",
+              "items": [
+                "Texture and edge",
+                "Weight and balance",
+                "The way it catches light"
+              ]
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "lines",
+              "count": 13,
+              "label": "Three things, closely noticed"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lantern-08",
+      "page_type": "trick",
+      "pages": {
+        "left": {
+          "heading": "Close the week",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Count the turned corners. Count the pages you left blank. Both are part of the week. Choose one sentence from any page and read it as if someone else wrote it."
+            },
+            {
+              "kind": "lines",
+              "count": 7,
+              "label": "One sentence to keep"
+            }
+          ]
+        },
+        "right": {
+          "heading": "A small rule for next week",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Write one rule for your next week of noticing. Keep it narrow enough to keep. For example: one line before I turn off the lamp."
+            },
+            {
+              "kind": "box",
+              "tone": "prompt",
+              "title": "Carry forward",
+              "text": "Keep the journal where your hand falls at the end of the day, not where it looks neatest."
+            },
+            {
+              "kind": "lines",
+              "count": 7,
+              "label": "My rule for next week"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

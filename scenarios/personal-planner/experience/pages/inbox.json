@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "inbox",
+    "title": "Inbox",
+    "routes": [
+      "/inbox",
+      "/plan/source-intents"
+    ],
+    "purpose": "Hold everything waiting for a decision, composed by the server: new work, app requests (Nooch, Content Desk, Agent Manager), reservation reviews and Portfolio changes. Decide one at a time: Today, Schedule, Goal, Someday, Drop, or the answer an app's change allows.",
+    "prd_refs": [
+      "OT-P0-007",
+      "OT-P1-002",
+      "OT-P1-007"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Every decision is undoable while the server's undo token lives; a lapsed token says so.",
+      "notes": "Decision R3: Someday is durable."
+    },
+    {
+      "statement": "An app handoff link never writes until the owner accepts, and accepting twice is harmless.",
+      "notes": "Nooch handoff card."
+    },
+    {
+      "statement": "An app's change to booked time (moved, withdrawn) asks keep or release; it never moves accepted time by itself.",
+      "notes": "D01."
+    },
+    {
+      "statement": "The old /plan/source-intents address lands on Inbox, where app requests now wait with the decisions each allows.",
+      "notes": "Routes table."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "The composed list loads."
+    },
+    {
+      "id": "success",
+      "description": "Items with their source and the decisions each allows."
+    },
+    {
+      "id": "empty",
+      "description": "Inbox zero, with capture."
+    },
+    {
+      "id": "partial",
+      "description": "An app request has no estimate yet: it asks for the owner's estimate before it can be scheduled."
+    },
+    {
+      "id": "stale",
+      "description": "A handoff link is older than what Planner holds: the card says a newer version is already here and changes nothing."
+    },
+    {
+      "id": "request-error",
+      "description": "The list failed to load: retry; nothing is dropped."
+    }
+  ]
+}

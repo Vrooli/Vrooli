@@ -1,0 +1,17 @@
+{
+  "id": "caption-gap",
+  "title": "Caption gaps are two frames or at least half a second",
+  "domain": "text",
+  "detector": "captionGapCheck",
+  "severity": "error",
+  "threshold": {
+    "fps": 24,
+    "smallGapMaxFrames": 2,
+    "largeGapMinFrames": 12
+  },
+  "description": "Between separate captions a 3-to-11-frame gap is closed to two frames; overlaps are rejected.",
+  "fix": "Extend the previous caption or re-segment so the gap is 2 frames or at least 12 frames.",
+  "evidenceGrade": "spec",
+  "source": "video-production-craft/lists/03-safe-zones-and-legibility.md#gap-rule-2f-or-half-second",
+  "calibration": "caption-gap.json"
+}

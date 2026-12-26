@@ -16,7 +16,7 @@ import { useTopics } from '@/hooks/useTopicData'
 import { getAccumulatedSkills } from '@/services/topicService'
 import { api } from '@/lib/api'
 import { copyToClipboard } from '@/lib/clipboard'
-import { toast } from '@/hooks/use-toast'
+import { useNotifications } from '@/lib/notifications'
 import type { Topic } from '@/lib/schemas/topic.schema'
 import type { CombineFormat } from '@/stores/combineStore'
 import { getSavedFormat, saveFormat } from '@/lib/formatPreference'
@@ -46,6 +46,7 @@ const COMPLEXITY_OPTIONS: Array<{ value: Complexity; label: string }> = [
 const MAX_DRILLDOWN_DEPTH = 3
 
 export function TopicSelectionWizard({ onClose, className }: TopicSelectionWizardProps) {
+  const toast = useNotifications()
   const { topics } = useTopics()
 
   // Wizard state
@@ -356,7 +357,7 @@ export function TopicSelectionWizard({ onClose, className }: TopicSelectionWizar
       .finally(() => {
         setIsCopying(false)
       })
-  }, [getSelectedSkillIds, format, prefetchedContent])
+  }, [getSelectedSkillIds, format, prefetchedContent, toast])
 
   const copyableCount = step === 'review' ? effectiveSkillCount : getSelectedSkillIds().length
 
@@ -476,7 +477,7 @@ export function TopicSelectionWizard({ onClose, className }: TopicSelectionWizar
           className={cn(
             'w-full flex items-center justify-center gap-2 px-3 py-2 text-sm rounded-lg transition-colors',
             copySuccess
-              ? 'bg-green-600 text-white'
+              ? 'bg-app-success text-white'
               : 'bg-primary text-primary-foreground hover:bg-primary/90',
             (copyableCount === 0 || isCopying) && 'opacity-50 cursor-not-allowed',
           )}

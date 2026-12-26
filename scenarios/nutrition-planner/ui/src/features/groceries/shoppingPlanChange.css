@@ -1,0 +1,54 @@
+.groceries-plan-change p {
+  margin: 4px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+}
+
+.groceries-plan-change summary {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--color-primary);
+  cursor: pointer;
+  list-style: none;
+
+}
+
+.groceries-plan-change summary::-webkit-details-marker {
+  display: none;
+}
+
+.groceries-plan-change details[open] svg {
+  transform: rotate(180deg);
+}
+
+.groceries-plan-change dl {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+
+.groceries-plan-change dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.groceries-plan-change dd {
+  text-align: end;
+  margin: 0;
+  color: var(--color-primary);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.groceries-plan-change summary span:nth-child(3) { margin-inline-start: auto; color: var(--ink2); }
+.groceries-plan-change svg { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .groceries-plan-change svg { transition: transform .3s var(--out); }
+  .groceries-plan-change dl { animation: nooch-rise .3s var(--out); }
+}

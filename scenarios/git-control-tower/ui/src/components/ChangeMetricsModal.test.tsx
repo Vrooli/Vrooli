@@ -1,14 +1,12 @@
-import "@testing-library/jest-dom";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent } from "@testing-library/react";
 import { ChangeMetricsModal } from "./ChangeMetricsModal";
+import { renderWithProviders } from "../test-utils/renderWithProviders";
 import type { DiffStats, RepoFileStats } from "../lib/api";
 
-// Mock useIsMobile to test both modes
+// Mock the shared media query to test both modes
 let mockIsMobile = false;
-vi.mock("../hooks", () => ({
-  useIsMobile: () => mockIsMobile,
-}));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => mockIsMobile, useBreakpoint: () => true }));
 
 const fileStats: DiffStats = {
   additions: 42,
@@ -61,7 +59,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("does not render when isOpen is false", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={false}
         onClose={() => {}}
@@ -73,7 +71,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders file-level metrics", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -92,7 +90,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("shows rename info when applicable", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -107,7 +105,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("shows binary indicator when applicable", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -119,7 +117,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders aggregate metrics with breakdown", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -137,7 +135,7 @@ describe("ChangeMetricsModal", () => {
 
   it("closes on escape key", () => {
     const onClose = vi.fn();
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={onClose}
@@ -151,7 +149,7 @@ describe("ChangeMetricsModal", () => {
 
   it("closes on backdrop click (desktop)", () => {
     const onClose = vi.fn();
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={onClose}
@@ -159,15 +157,13 @@ describe("ChangeMetricsModal", () => {
         stats={fileStats}
       />,
     );
-    // Click the backdrop (outermost div with role=dialog)
-    const dialog = screen.getByRole("dialog");
-    fireEvent.click(dialog);
+    fireEvent.click(screen.getByTestId("overlays.full-page-drawer.backdrop"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("renders mobile layout when on mobile", () => {
     mockIsMobile = true;
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -176,13 +172,13 @@ describe("ChangeMetricsModal", () => {
         filePath="src/api.ts"
       />,
     );
-    // Mobile layout has the slide-in class
+    // The library drawer owns mobile positioning, animation and safe areas.
     const dialog = screen.getByRole("dialog");
-    expect(dialog.className).toContain("slide-in-from-bottom");
+    expect(dialog).toHaveClass("rcl-full-page-drawer__panel");
   });
 
   it("renders custom title when provided", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -195,7 +191,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("does not show density bar when density is zero", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -207,7 +203,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders file type breakdown in aggregate mode", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -222,7 +218,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders test file count when > 0 in aggregate mode", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -237,7 +233,7 @@ describe("ChangeMetricsModal", () => {
     const noTests: RepoFileStats = {
       staged: { "a.ts": { additions: 10, deletions: 3, files: 1 } },
     };
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -249,7 +245,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders churn ratio when > 0 in aggregate mode", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -262,7 +258,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders concentration when 3+ files in aggregate mode", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -276,7 +272,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders comment lines in file mode when present", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -290,7 +286,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("does not render comment lines when absent", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -303,7 +299,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders test file badge for test files in file mode", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -316,7 +312,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("does not render test file badge for non-test files", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -329,7 +325,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("shows loading spinner when enhancedLoading is true", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -356,7 +352,7 @@ describe("ChangeMetricsModal", () => {
       comment_additions: 3,
       comment_deletions: 1,
     };
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -373,7 +369,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("hides enhanced metrics section for untracked files", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -392,7 +388,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("shows basic stats immediately without enhanced stats", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -413,7 +409,7 @@ describe("ChangeMetricsModal", () => {
       is_rename: true,
       old_path: "old-name.ts",
     };
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -429,7 +425,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("toggles density help text on info icon click", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -450,7 +446,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders per-file churn ratio when > 0", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -465,7 +461,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("hides per-file churn ratio when 0", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -478,7 +474,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders avg lines per hunk when hunks > 0", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -491,7 +487,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders risk score when hunks > 0", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -506,7 +502,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders hotspot count when > 1", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -521,7 +517,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("hides hotspot when count is 1", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -535,7 +531,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders new file badge", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -548,7 +544,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders new file badge for untracked files", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -562,7 +558,7 @@ describe("ChangeMetricsModal", () => {
   });
 
   it("renders deleted file badge", () => {
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -581,7 +577,7 @@ describe("ChangeMetricsModal", () => {
         "app_test.go": { additions: 30, deletions: 5, files: 1 },
       },
     };
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -599,7 +595,7 @@ describe("ChangeMetricsModal", () => {
         "mod.go": { additions: 5, deletions: 2, files: 1 },
       },
     };
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -617,7 +613,7 @@ describe("ChangeMetricsModal", () => {
         "mod.go": { additions: 5, deletions: 2, files: 1 },
       },
     };
-    render(
+    renderWithProviders(
       <ChangeMetricsModal
         isOpen={true}
         onClose={() => {}}
@@ -626,5 +622,39 @@ describe("ChangeMetricsModal", () => {
       />,
     );
     expect(screen.getByTestId("metric-deleted-file-count")).toHaveTextContent("1");
+  });
+
+  it("renders the Flight Deck hierarchy in aggregate mode", () => {
+    renderWithProviders(
+      <ChangeMetricsModal
+        isOpen={true}
+        onClose={() => {}}
+        mode="aggregate"
+        fileStats={aggregateFileStats}
+      />,
+    );
+    expect(screen.getByText("By state")).toBeInTheDocument();
+    expect(screen.getByText("By file type")).toBeInTheDocument();
+    expect(screen.getByText("Review signal")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy summary" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /copy top/i })).toBeInTheDocument();
+    // The full metric list stays available in the disclosure.
+    expect(screen.getByText("All metrics")).toBeInTheDocument();
+  });
+
+  it("renders the Flight Deck hierarchy in file mode", () => {
+    renderWithProviders(
+      <ChangeMetricsModal
+        isOpen={true}
+        onClose={() => {}}
+        mode="file"
+        stats={fileStats}
+        filePath="src/api.ts"
+      />,
+    );
+    expect(screen.getByText("Risk weight")).toBeInTheDocument();
+    expect(screen.getByText("Change shape")).toBeInTheDocument();
+    expect(screen.getByText("Review signal")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy path" })).toBeInTheDocument();
   });
 });

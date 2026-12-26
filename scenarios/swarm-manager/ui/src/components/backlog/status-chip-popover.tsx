@@ -60,16 +60,27 @@ export function StatusChipPopover({
         ref={buttonRef}
         type="button"
         onClick={handleOpen}
-        className="inline-flex items-center gap-2 rounded-md px-1.5 py-0.5 -mx-1.5 -my-0.5 transition-colors hover:bg-slate-800 cursor-pointer"
+        className="inline-flex items-center gap-2 rounded-md px-1.5 py-0.5 -mx-1.5 -my-0.5 transition-colors hover:bg-app-surface-muted cursor-pointer"
         data-testid="status-chip-trigger"
       >
-        <span
-          className={`inline-block h-2 w-2 rounded-full ${BACKLOG_STATUS_COLORS[currentStatus] ?? "bg-slate-500"}`}
-        />
+        {currentStatus === "in_review" ? (
+          <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
+            <span
+              className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${BACKLOG_STATUS_COLORS[currentStatus] ?? "bg-slate-500"}`}
+            />
+            <span
+              className={`relative inline-flex h-2 w-2 rounded-full ${BACKLOG_STATUS_COLORS[currentStatus] ?? "bg-slate-500"}`}
+            />
+          </span>
+        ) : (
+          <span
+            className={`inline-block h-2 w-2 rounded-full ${BACKLOG_STATUS_COLORS[currentStatus] ?? "bg-slate-500"}`}
+          />
+        )}
         {pending ? (
-          <Loader2 className="h-3 w-3 animate-spin text-slate-400" />
+          <Loader2 className="h-3 w-3 animate-spin text-app-muted-foreground" />
         ) : null}
-        <span className="text-xs uppercase tracking-wider text-slate-400">
+        <span className="text-xs uppercase tracking-wider text-app-muted-foreground">
           {formatBacklogStatus(currentStatus)}
         </span>
       </button>
@@ -87,7 +98,7 @@ export function StatusChipPopover({
             key={status}
             type="button"
             onClick={(e) => handleSelect(status, e)}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs uppercase tracking-wider text-slate-300 transition-colors hover:bg-slate-800"
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs uppercase tracking-wider text-slate-300 transition-colors hover:bg-app-surface-muted"
             data-testid={`status-option-${status}`}
           >
             <span
@@ -95,7 +106,7 @@ export function StatusChipPopover({
             />
             <span className="flex-1">{formatBacklogStatus(status)}</span>
             {status === currentStatus ? (
-              <Check className="h-3 w-3 text-slate-400" />
+              <Check className="h-3 w-3 text-app-muted-foreground" />
             ) : null}
           </button>
         ))}

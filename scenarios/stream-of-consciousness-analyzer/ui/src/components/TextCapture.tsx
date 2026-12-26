@@ -6,6 +6,8 @@ import { createInformation } from "../lib/api";
 import { ErrorBanner } from "./ErrorBanner";
 import { INFO_PLACEMENT_WIDTH, INFO_PLACEMENT_HEIGHT, TEXT_CAPTURE_ROWS } from "../lib/config";
 import { randomCanvasPosition } from "../lib/utils";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 
 interface Props {
   schemeId: string;
@@ -61,7 +63,7 @@ export function TextCapture({ schemeId }: Props) {
         </div>
       )}
       <div className="flex items-end gap-2">
-        <textarea
+        <RclTextarea
           ref={inputRef}
           data-testid="text-capture-input"
           aria-label="Capture a thought"
@@ -72,7 +74,7 @@ export function TextCapture({ schemeId }: Props) {
           rows={TEXT_CAPTURE_ROWS}
           className="flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder-slate-500 resize-none focus:outline-none focus:ring-1 focus:ring-white/30"
         />
-        <button
+        <RclButton type="submit"
           data-testid="text-capture-send"
           onClick={handleSubmit}
           disabled={!text.trim() || createMut.isPending}
@@ -80,7 +82,7 @@ export function TextCapture({ schemeId }: Props) {
           className="p-2 rounded-lg bg-white/10 text-white hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
-        </button>
+        </RclButton>
       </div>
     </div>
   );

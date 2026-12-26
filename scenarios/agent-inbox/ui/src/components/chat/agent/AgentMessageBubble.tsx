@@ -3,8 +3,8 @@ import { useCallback, useState } from "react";
 import type { AgentEvent } from "../../../lib/api";
 import type { ViewMode } from "../../settings/Settings";
 import { MarkdownRenderer } from "../../markdown/MarkdownRenderer";
-import { Tooltip } from "../../ui/tooltip";
-import { useToast } from "../../ui/toast";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 
 interface AgentMessageBubbleProps {
   event: AgentEvent;
@@ -18,7 +18,7 @@ export function AgentMessageBubble({ event, viewMode = "bubble" }: AgentMessageB
   const isUser = event.role === "user";
   const isSystem = event.role === "system";
   const isCompact = viewMode === "compact";
-  const { addToast } = useToast();
+  const toast = useToastActions();
   const [copied, setCopied] = useState(false);
 
   const roleLabel = isUser ? "You" : isSystem ? "System" : "Agent";
@@ -27,12 +27,12 @@ export function AgentMessageBubble({ event, viewMode = "bubble" }: AgentMessageB
     try {
       await navigator.clipboard.writeText(event.content || "");
       setCopied(true);
-      addToast("Copied to clipboard", "success");
+      toast.push({ title: "Copied to clipboard", tone: "success" });
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      addToast("Failed to copy", "error");
+      toast.push({ title: "Failed to copy", tone: "error" });
     }
-  }, [event.content, addToast]);
+  }, [event.content, toast]);
 
   if (isCompact) {
     const borderColor = isUser ? "border-l-blue-500" : isSystem ? "border-l-zinc-500" : "border-l-emerald-500";
@@ -44,16 +44,16 @@ export function AgentMessageBubble({ event, viewMode = "bubble" }: AgentMessageB
           <span className={`text-xs font-medium ${roleColor}`}>{roleLabel}</span>
           <span className="text-xs text-zinc-500">{new Date(event.timestamp).toLocaleTimeString()}</span>
           <div className="flex-1" />
-          <Tooltip content={copied ? "Copied" : "Copy message"} side="top">
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <button
-              onClick={handleCopy}
+              onClick={() => { void handleCopy(); }}
               className="p-1 rounded text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/70 transition-colors"
               aria-label="Copy message"
               data-testid={`agent-message-copy-${event.id}`}
             >
               {copied ? <Check className="h-3 w-3 text-green-400" /> : <Copy className="h-3 w-3" />}
             </button>
-          </Tooltip>
+          </TooltipTrigger><TooltipContent>{copied ? "Copied" : "Copy message"}</TooltipContent></Tooltip>
         </div>
 
         {isSystem ? (
@@ -100,9 +100,9 @@ export function AgentMessageBubble({ event, viewMode = "bubble" }: AgentMessageB
             {roleLabel}
           </span>
           <div className="flex-1" />
-          <Tooltip content={copied ? "Copied" : "Copy message"} side="top">
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <button
-              onClick={handleCopy}
+              onClick={() => { void handleCopy(); }}
               className={`p-1 rounded transition-colors ${
                 isUser
                   ? "text-blue-200 hover:text-white hover:bg-blue-500/50"
@@ -113,7 +113,7 @@ export function AgentMessageBubble({ event, viewMode = "bubble" }: AgentMessageB
             >
               {copied ? <Check className="h-3 w-3 text-green-400" /> : <Copy className="h-3 w-3" />}
             </button>
-          </Tooltip>
+          </TooltipTrigger><TooltipContent>{copied ? "Copied" : "Copy message"}</TooltipContent></Tooltip>
         </div>
 
         {isSystem ? (

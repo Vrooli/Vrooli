@@ -1,0 +1,7 @@
+{
+  "id": "toast-as-only-error-record",
+  "kind": "judgment",
+  "source": "L02.104",
+  "rationale": "A toast can be temporary confirmation, but a blocking failure needs a durable, readable record and a next action.",
+  "skill": "ux"
+}

@@ -1,0 +1,53 @@
+{
+  "id": "drawer-width",
+  "order": 23,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": {
+    "maxViolations": 0,
+    "minimumWidthPx": 320,
+    "maximumViewportRatio": 0.4,
+    "selector": "[data-rcl-side-drawer], [data-overlay='drawer'][data-placement='right']"
+  },
+  "fixTemplate": "Keep desktop side drawers between 320 px and 40% of the viewport width.",
+  "pastFailure": "A side drawer was too narrow to use or wide enough to cover its source context.",
+  "source": "L02.80",
+  "calibration": "drawer-width.json",
+  "reportProfiles": [
+    "page-detector/v1"
+  ],
+  "copy": {
+    "labelKey": "workbench.component.fitLabelDrawerWidth",
+    "label": "Side drawers stay bounded",
+    "detailKey": "workbench.component.fitDetailDrawerWidthFail",
+    "detail": "A desktop drawer must be at least 320 px and at most 40% of the viewport.",
+    "report": {
+      "probes": [
+        "{\"violations\":1,\"sample\":\"600px drawer\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailDrawerWidthFail",
+        "fallback": "A desktop drawer is outside its 320 px to 40% width range."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailDrawerWidthPass",
+        "fallback": "Every measured drawer stays within its width range."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  }
+}

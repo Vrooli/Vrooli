@@ -1,0 +1,56 @@
+{
+  "metadata": {
+    "name": "experience-live-spec-smoke",
+    "description": "Open the Live destination directly and check its route container.",
+    "requirement": "DVC-P1-008",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "experience-live",
+      "spec_entry_id": "live"
+    },
+    "execution_mode": "EXECUTION_MODE_OBSERVER"
+  },
+  "settings": {
+    "viewport_width": 1440,
+    "viewport_height": 900
+  },
+  "nodes": [
+    {
+      "id": "open-route",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/live",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Live"
+        }
+      }
+    },
+    {
+      "id": "wait-live",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.live",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 25000
+        },
+        "metadata": {
+          "label": "Show Live"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "open-route",
+      "target": "wait-live"
+    }
+  ]
+}

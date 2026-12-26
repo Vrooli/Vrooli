@@ -1,0 +1,69 @@
+{
+  "behavior": {
+    "accessibility": "diff is a named figure; changes are a named scrollable region; hunk position is announced",
+    "comments": "anchor plain-text comments to one-based before/after source origins; selecting a comment calls onCommentSelect",
+    "files": "patch mode preserves file paths and header lines; binary files have an explicit binary row and empty patches expose data-state=no-change",
+    "hunks": "patch mode preserves and displays each original hunk header; previous/next moves to the first changed row in each hunk",
+    "largeFiles": {
+      "diffWork": "before/after line comparison uses Myers through edit distance 400; larger edit distances render the middle as one replacement block",
+      "lineHeightPx": 24,
+      "patchInput": "patch rows are parsed once and rendered through the same bounded window",
+      "rendering": "fixed-height window with six-row overscan; at most 34 rows are mounted",
+      "viewportRows": 22
+    },
+    "split": "show previous and current line-numbered columns; additions and removals leave the opposite side empty",
+    "unified": "show each context, removed, and added line once in source order with its original old/new origin"
+  },
+  "componentId": "react-component-library:DiffViewer",
+  "inputs": {
+    "after": "current file contents, split into LF or CRLF lines; used when patch is omitted",
+    "before": "previous file contents, split into LF or CRLF lines; used when patch is omitted",
+    "comments": {
+      "activation": "onCommentSelect(comment) when provided; patch comments use oldLine for before and newLine for after",
+      "shape": {
+        "body": "plain text",
+        "id": "stable string",
+        "line": "one-based original line number",
+        "side": "before | after"
+      }
+    },
+    "mode": {
+      "default": "split",
+      "values": [
+        "split",
+        "unified"
+      ]
+    },
+    "patch": {
+      "parser": "parseUnifiedPatch(text) retains file and hunk headers, computes original one-based line origins, validates declared hunk counts, marks binary files explicitly, and reports an empty patch as no-change.",
+      "precedence": "When supplied, structured patch rows are rendered instead of before/after values.",
+      "shape": {
+        "file": {
+          "headers": "original file header lines",
+          "hunks": "UnifiedPatchHunk[]",
+          "newPath": "string | null",
+          "oldPath": "string | null",
+          "status": "changed | binary"
+        },
+        "files": "UnifiedPatchFile[]; empty source text parses to {state:no-change,files:[]}",
+        "hunk": {
+          "header": "original @@ header",
+          "lines": "UnifiedPatchLine[] with source origins",
+          "metadata": "preserved hunk metadata such as no-newline markers",
+          "newCount": "new-side row count",
+          "newStart": "one-based new-side start",
+          "oldCount": "old-side row count",
+          "oldStart": "one-based old-side start"
+        },
+        "lineVariants": {
+          "added": "{kind:added,text,newLine}",
+          "context": "{kind:context,text,oldLine,newLine}",
+          "removed": "{kind:removed,text,oldLine}"
+        },
+        "state": "changes | no-change"
+      },
+      "type": "UnifiedPatch"
+    }
+  },
+  "version": "1.0.9"
+}

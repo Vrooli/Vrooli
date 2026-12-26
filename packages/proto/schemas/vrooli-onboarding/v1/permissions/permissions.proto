@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.permissions;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/permissions;permissionsv1";
+
+// PermissionRegistryService is the shared onboarding transport for owner-
+// defined permission providers. The authenticated principal is derived by the
+// server and is never accepted from these requests.
+service PermissionRegistryService {
+  rpc ListPermissions(ListPermissionsRequest) returns (ListPermissionsResponse);
+  rpc ReadPermission(ReadPermissionRequest) returns (ReadPermissionResponse);
+  rpc WritePermission(WritePermissionRequest) returns (WritePermissionResponse);
+}
+
+message PermissionTarget {
+  string machine_id = 1;
+  string node_id = 2;
+  uint64 enrollment_generation = 3;
+}
+
+message PermissionDescriptor {
+  string version = 1;
+  string id = 2;
+  string owner = 3;
+  string principal_kind = 4;
+  string principal_id = 5;
+  string scope = 6;
+  string subject_kind = 7;
+  string subject_id = 8;
+  bool target_bound = 9;
+  PermissionTarget target = 10;
+  string source = 11;
+  string schema_version = 12;
+  bool can_read = 13;
+  bool can_write = 14;
+  string sensitivity = 15;
+}
+
+message ListPermissionsRequest {
+  PermissionTarget target = 1;
+  // Optional owner filter. An empty value requests the complete owner inventory
+  // and fails closed if any registered owner is unavailable.
+  string owner = 2;
+}
+message ListPermissionsResponse { repeated PermissionDescriptor permissions = 1; }
+
+message ReadPermissionRequest {
+  string permission_id = 1;
+  string owner = 2;
+  PermissionTarget target = 3;
+}
+message ReadPermissionResponse {
+  string permission_id = 1;
+  string owner = 2;
+  PermissionTarget target = 3;
+  string revision = 4;
+  bytes value_json = 5;
+  string value_digest = 6;
+  google.protobuf.Timestamp observed_at = 7;
+}
+
+message WritePermissionRequest {
+  string permission_id = 1;
+  string owner = 2;
+  PermissionTarget target = 3;
+  string expected_revision = 4;
+  string idempotency_key = 5;
+  bytes value_json = 6;
+}
+message WritePermissionResponse { PermissionReceipt receipt = 1; }
+
+message PermissionReceipt {
+  string id = 1;
+  string permission_id = 2;
+  string owner = 3;
+  string actor_id = 4;
+  PermissionTarget target = 5;
+  string expected_revision = 6;
+  string result_revision = 7;
+  string idempotency_key = 8;
+  string request_digest = 9;
+  string decision_ref = 10;
+  string outcome = 11;
+  google.protobuf.Timestamp at = 12;
+  // Optional owner-specific execution state. A durable mutation can be
+  // accepted while its target effect remains pending; this preserves that
+  // distinction without redefining the mutation outcome.
+  string owner_state = 13;
+}

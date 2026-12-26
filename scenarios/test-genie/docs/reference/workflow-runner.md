@@ -1,353 +1,38 @@
-# Workflow Runner Reference
+# Run a browser workflow
 
-> **⚠️ DEPRECATED**: This document describes the legacy bash-based workflow runner. BAS workflows are now executed through the Go-native test-genie orchestrator during the business phase. See [UI Automation with BAS](../phases/playbooks/ui-automation-with-bas.md) for the current approach.
+Test Genie delegates its `workflow` phase to Workflow Health. Workflow Health checks the target's catalog and controls isolation, seeds and evidence. Device Control runs browser actions and supplies a timeline. A scenario keeps its authored files and registry under `bas/`.
 
-**Status**: Deprecated (Legacy Reference)
-**Last Updated**: 2025-12-02
-**Superseded By**: Go-native orchestrator in `api/orchestrator/phases/business.go`
+## Check one case
 
----
-
-This document describes the legacy workflow runner infrastructure. For new development, use the test-genie API or CLI to execute BAS workflows.
-
-## Overview (Legacy)
-
-The deprecated `workflow-runner.sh` script provided a universal interface for running BAS workflows. This functionality is now handled by:
-
-- Workflow execution via browser-automation-studio API
-- Runtime workflow validation (schema, structure, selectors)
-- Scenario runtime management (auto-start/stop)
-- Result tracking and requirement evidence recording
-- Both file-based and database-persisted workflow execution
-
-**Note:** Workflow validation happens at runtime during execution, not as a separate linting step.
-
-## Location
-
-```
-scripts/scenarios/testing/playbooks/workflow-runner.sh
-```
-
-## Usage
-
-### From Test Phase Scripts (Recommended)
-
-Use the phase helper wrapper for automatic discovery and execution:
+Start with the scenario's source and a static check. The [Library case](../../../device-control/bas/cases/experience-spec/library.json) opens a local route and waits for the Library.
 
 ```bash
-#!/bin/bash
-source "${APP_ROOT}/scripts/scenarios/testing/shell/phase-helpers.sh"
-
-testing::phase::init --target-time "240s" --require-runtime
-
-# Run all workflow validations for this scenario
-testing::phase::run_workflow_validations \
-  --scenario "${TESTING_PHASE_SCENARIO_NAME}" \
-  --manage-runtime auto
+workflow-health validate scenario device-control --json
+workflow-health workflows search "library" --scenario device-control --type workflow.test
 ```
 
-### Direct Usage
-
-For custom scenarios or manual execution:
+Run the selected observer only after both owners and the target UI are ready. Use a new key for a new request. Reusing a key recovers the same request.
 
 ```bash
-source "${APP_ROOT}/scripts/scenarios/testing/playbooks/workflow-runner.sh"
-
-testing::playbooks::run_workflow \
-  --file bas/cases/my-test.json \
-  --scenario my-scenario \
-  --manage-runtime auto
+workflow-health validate start-selected device-control \
+  --case-paths bas/cases/experience-spec/library.json \
+  --idempotency-key "library-review-$(date +%s)" --json
+workflow-health validate wait <run-id> --timeout 5m --json
 ```
 
-## Command Options
+For a named instance, use `scenario@instance` and supply the matching scenario directory with `--path`. To run all applicable cases through Test Genie, use `test-genie execute <scenario> --phases workflow` and follow the wait command it reports.
 
-### `testing::phase::run_workflow_validations`
+## Author a case
 
-| Option | Default | Description |
-|--------|---------|-------------|
-| `--scenario NAME` | browser-automation-studio | Target scenario to test |
-| `--manage-runtime MODE` | auto | Runtime management: `auto`, `start`, `skip` |
-| `--disallow-missing` | - | Treat missing workflow files as failures instead of skips |
+1. Put validation cases under `bas/cases/`. Keep reusable flows and actions under `bas/flows/` and `bas/actions/`.
+2. Give each node a unique ID and a typed action. An ordered list may omit `edges` for a simple sequence. An explicit edge list defines the whole graph. Branches and loops require explicit transitions. A disconnected graph cannot run.
+3. Use `metadata.execution_mode` to declare intent. For mutations, declare the reset strategy, confirmation and routed isolation. A declaration alone cannot supply an active lease. Keep human consent and credential entry with the operator.
+4. Link the case from the target requirement using an `automation` validation reference. Rebuild `bas/registry.json` from the target scenario directory with `test-genie registry build`. Recheck the catalog and inspect the exact actions before executing.
 
-### `testing::playbooks::run_workflow`
+The [Workflow Health observer](../../../workflow-health/bas/cases/routed-database/proves-test-pool-routing.json) demonstrates typed navigation, selector resolution, a wait and an assertion. The [project creation example](../guides/end-to-end-example.md) shows a mutating case.
 
-| Option | Default | Description |
-|--------|---------|-------------|
-| `--file PATH` | (required) | JSON workflow definition |
-| `--scenario NAME` | browser-automation-studio | Scenario to execute against |
-| `--manage-runtime MODE` | auto | Auto start/stop: `auto`, `start` (1/true), `skip` (0/false) |
-| `--timeout SECONDS` | 120 | Max wait for scenario readiness |
-| `--allow-missing` | - | Return exit code 210 when workflow file missing (for optional tests) |
+## Read the result
 
-## Execution Flow
+Read the terminal validation verdict separately from the run state. Keep the validation run ID, browser execution ID and artifact references. Workflow Health verifies that the timeline belongs to the execution and records the required steps in order, including successful assertion results. A missing step or unrelated timeline cannot prove a pass. After an interrupted wait, retrieve the same run with `workflow-health validate get <run-id>`.
 
-```
-1. Workflow Discovery
-   Phase helper discovers playbooks from scenario's requirements
-   metadata or playbook registry
-
-2. Seed Application
-   Applies test seed data (__seeds/seed.go or seed.sh) if present, once at phase start
-
-3. Runtime Management
-   Automatically starts target scenario if not running (when --manage-runtime auto)
-
-4. Workflow Resolution
-   Inlines fixture references and resolves @seed/ tokens from seed-state.json
-
-5. Workflow Execution
-   Imports resolved workflow JSON and executes via BAS API (validation happens here)
-
-6. Result Recording
-   Records pass/fail status and requirement evidence
-
-7. Cleanup
-   Optionally deletes test workflows and stops scenario
-```
-
-## Architecture
-
-```
-Any Scenario
-  bas/                    # BAS workflow JSON files
-    ui/
-      page-loads.json
-    api/
-      endpoints.json
-  coverage/phases/
-    test-integration.sh   # Calls run_workflow_validations()
-            |
-            v
-scripts/scenarios/testing/playbooks/workflow-runner.sh
-            |
-            v
-    browser-automation-studio API
-            |
-            v
-    Target Scenario UI/API (any scenario!)
-```
-
-## Seed Data Management
-
-BAS integration tests apply seed data before workflow execution:
-
-```
-bas/
-  __seeds/
-    seed.go         # Generates seed-state.json with dynamic IDs (or seed.sh)
-coverage/
-  runtime/
-    seed-state.json # Contains project/workflow IDs for @seed/ tokens
-```
-
-**Usage in workflows:**
-- Use `@seed/<key>` tokens (e.g., `@seed/projectId`) for literal string resolution
-- These are resolved from `coverage/runtime/seed-state.json`
-- Remove `seed-state.json` or run `cleanup.sh` to regenerate identifiers
-
-## Fixture Parameters
-
-Subflows in `bas/actions/` can expose typed parameters:
-
-```json
-{
-  "metadata": {
-    "fixture_id": "open-workflow",
-    "description": "Load a workflow inside the demo project",
-    "parameters": [
-      {"name": "project", "type": "string", "required": true},
-      {"name": "workflow", "type": "string", "required": true},
-      {"name": "mode", "type": "enum", "enumValues": ["builder", "readonly"], "default": "builder"}
-    ],
-    "requirements": ["BAS-WORKFLOW-DEMO-SEED"]
-  },
-  "nodes": [...]
-}
-```
-
-**Calling fixtures with arguments:**
-```json
-{
-  "workflowId": "@fixture/open-workflow(project=\"Demo\", workflow=@store/seed.workflowName)"
-}
-```
-
-**Parameter rules:**
-- Strings with spaces/punctuation must be wrapped in quotes
-- Escape quotes with `\"`
-- Use `@store/<key>` to forward runtime values captured earlier
-- Number/boolean parameters reject store references (types enforced)
-
-**Requirement propagation:**
-When a fixture declares `metadata.requirements`, the resolver automatically propagates those IDs to the parent workflow under `metadata.requirementsFromFixtures`. The phase helper records pass/fail evidence for those requirement IDs whenever the parent workflow runs.
-
-## Cross-Scenario Testing
-
-The workflow runner is truly generic - any scenario can test any other scenario:
-
-```json
-{
-  "metadata": {
-    "description": "Scenario A testing Scenario B",
-    "requirement": "SCENARIO-A-INTEGRATION-B"
-  },
-  "nodes": [
-    {
-      "id": "navigate",
-      "type": "navigate",
-      "data": {
-        "scenario": "scenario-b",
-        "scenarioPath": "/api/health"
-      }
-    }
-  ]
-}
-```
-
-## Adhoc Execution
-
-The runner automatically attempts adhoc execution first (no DB pollution):
-
-```bash
-testing::playbooks::run_workflow \
-  --file my-workflow.json \
-  --scenario browser-automation-studio
-# Attempting adhoc workflow execution (no DB pollution)
-# Falls back to import+execute if adhoc endpoint unavailable
-```
-
-## Backward Compatibility
-
-The old function name `testing::phase::run_bas_automation_validations` is maintained as an alias to `testing::phase::run_workflow_validations`. Both work identically.
-
-## Example: Adding BAS Tests to a New Scenario
-
-### 1. Create Workflow Directory
-
-```bash
-mkdir -p scenarios/my-scenario/bas/cases/01-foundation/ui
-```
-
-### 2. Define Workflow JSON
-
-```json
-// scenarios/my-scenario/bas/cases/01-foundation/ui/homepage-loads.json
-{
-  "metadata": {
-    "description": "Verify homepage loads successfully",
-    "requirement": "MY-SCENARIO-UI-LOADS",
-    "version": 1
-  },
-  "nodes": [
-    {
-      "id": "navigate-home",
-      "type": "navigate",
-      "data": {
-        "label": "Navigate to homepage",
-        "destinationType": "scenario",
-        "scenario": "my-scenario",
-        "scenarioPath": "/",
-        "waitUntil": "networkidle0"
-      }
-    },
-    {
-      "id": "assert-title",
-      "type": "assert",
-      "data": {
-        "label": "Verify page title",
-        "selector": "h1",
-        "assertMode": "text_contains",
-        "expectedValue": "My Scenario"
-      }
-    }
-  ],
-  "edges": [
-    {"source": "navigate-home", "target": "assert-title"}
-  ]
-}
-```
-
-### 3. Add to Requirements
-
-```json
-// scenarios/my-scenario/requirements/ui/rendering.json
-{
-  "requirements": [
-    {
-      "id": "MY-SCENARIO-UI-LOADS",
-      "category": "ui",
-      "title": "Homepage renders successfully",
-      "status": "in_progress",
-      "validation": [
-        {
-          "type": "automation",
-          "ref": "bas/cases/01-foundation/ui/homepage-loads.json",
-          "phase": "integration",
-          "status": "implemented"
-        }
-      ]
-    }
-  ]
-}
-```
-
-### 4. Update Integration Test Phase
-
-```bash
-#!/bin/bash
-# scenarios/my-scenario/coverage/phases/test-integration.sh
-
-APP_ROOT="${APP_ROOT:-$(cd "${BASH_SOURCE[0]%/*}/../../../.." && pwd)}"
-source "${APP_ROOT}/scripts/scenarios/testing/shell/phase-helpers.sh"
-
-testing::phase::init --target-time "240s" --require-runtime
-
-# This single call runs ALL workflow validations defined in requirements
-if ! testing::phase::run_workflow_validations \
-    --scenario "${TESTING_PHASE_SCENARIO_NAME}" \
-    --manage-runtime skip; then
-  rc=$?
-  if [ "$rc" -ne 0 ] && [ "$rc" -ne 200 ]; then
-    testing::phase::add_error "Workflow validations failed"
-  fi
-fi
-
-testing::phase::end_with_summary "Integration tests completed"
-```
-
-### 5. Run Tests
-
-```bash
-cd scenarios/my-scenario
-./coverage/phases/test-integration.sh
-```
-
-## Troubleshooting
-
-### "workflow runner not available"
-
-Make sure your phase script sources `phase-helpers.sh`:
-```bash
-source "${APP_ROOT}/scripts/scenarios/testing/shell/phase-helpers.sh"
-```
-
-### "Unable to resolve API_PORT"
-
-Ensure the target scenario is running:
-```bash
-vrooli scenario status my-scenario
-vrooli scenario start my-scenario
-```
-
-### Workflows not discovered
-
-Check that:
-1. Workflow paths in requirements match actual file locations
-2. Workflow JSON is valid and not empty
-3. Requirements use `type: "automation"` and `ref: "bas/..."` format
-
-## See Also
-
-- [UI Automation with BAS](../phases/playbooks/ui-automation-with-bas.md) - Authoring workflows
-- [UI Testability](../guides/ui-testability.md) - Design UIs for automation
-- [Phases Overview](../phases/README.md) - Phase specifications
+See the [workflow phase](../phases/workflow/README.md) for maturity and finding codes, and [Workflow Health's quickstart](../../../workflow-health/docs/QUICKSTART.md) for prerequisites.

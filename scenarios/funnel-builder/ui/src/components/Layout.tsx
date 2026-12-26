@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const Layout = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -26,14 +27,14 @@ const Layout = () => {
     <div className="min-h-screen bg-gray-50">
       <header className="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-4 md:hidden">
         <h1 className="text-xl font-semibold text-primary-600">Funnel Builder</h1>
-        <button
+        <RclButton
           type="button"
           onClick={() => setIsMobileMenuOpen((open) => !open)}
           className="inline-flex items-center justify-center rounded-md border border-gray-200 p-2 text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
           aria-label={isMobileMenuOpen ? 'Close navigation' : 'Open navigation'}
         >
           {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        </RclButton>
       </header>
 
       {isMobileMenuOpen && (
@@ -89,7 +90,7 @@ const Layout = () => {
             ) : (
               <h1 className="text-2xl font-bold text-primary-600">Funnel Builder</h1>
             )}
-            <button
+            <RclButton
               type="button"
               onClick={() => setIsDesktopMenuCollapsed((prev) => !prev)}
               className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 text-gray-600 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -102,7 +103,7 @@ const Layout = () => {
               ) : (
                 <ChevronLeft className="h-4 w-4" />
               )}
-            </button>
+            </RclButton>
           </div>
           <nav className={`px-3 pb-4 ${isDesktopMenuCollapsed ? 'space-y-1' : ''}`}>
             {navItems.map((item) => (

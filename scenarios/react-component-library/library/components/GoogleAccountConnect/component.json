@@ -1,0 +1,28 @@
+{
+  "catalogId": "react-component-library:GoogleAccountConnect",
+  "category": "uncategorized",
+  "deprecatedVersions": [],
+  "description": "Guided Google OAuth browser-app connection flow: collect the Google client credentials, choose Gmail permissions, continue through Google consent, and choose the verified account to connect.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "Google account connect",
+  "draft": "1.0.1-draft.1",
+  "entry": "GoogleAccountConnect.tsx",
+  "kind": "control",
+  "latest": "1.0.0",
+  "libraryId": "react-component-library:GoogleAccountConnect",
+  "slot": "ui-pattern",
+  "tags": [
+    "google",
+    "gmail",
+    "accounts",
+    "oauth",
+    "onboarding"
+  ],
+  "versionEntries": {}
+}

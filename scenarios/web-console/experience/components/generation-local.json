@@ -1,0 +1,19 @@
+{
+  "kind": "experience-component",
+  "schemaVersion": "1.1.0",
+  "component": {
+    "id": "generation-local",
+    "title": "Local generation provenance",
+    "purpose": "Draft coverage contract for the AI resolution order and local-provider provenance surfaced by the local generation BAS case."
+  },
+  "states": [{ "id": "response", "description": "A generated command identifies Ollama as its provider." }],
+  "elements": [
+    { "id": "resolution-strip", "role": "status", "description": "Ordered provider resolution strip." },
+    { "id": "provider-provenance", "role": "status", "description": "Provider used for the generated response." }
+  ],
+  "claims": [],
+  "bindings": { "elements": {
+    "resolution-strip": { "testid": "ai-resolution-strip" },
+    "provider-provenance": { "testid": "ai-provider-provenance" }
+  } }
+}

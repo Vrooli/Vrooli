@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.activity;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/activity;activity_v1";
+
+// ActivityService is the append-only mutation log. Actor attribution is durable
+// here rather than derived from unrelated catalog timestamps.
+service ActivityService {
+  // ListActivity returns events newest-first with optional subject filters.
+  rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
+  // GetActivitySummary returns bounded counts for the Stats activity view.
+  rpc GetActivitySummary(GetActivitySummaryRequest) returns (GetActivitySummaryResponse);
+}
+
+message ActivityEvent {
+  string id = 1;
+  string actor = 2;
+  // Stable verb such as workspace.save or asset.publish.
+  string action = 3;
+  string subject_kind = 4;
+  string subject_id = 5;
+  string summary = 6;
+  string before_json = 7;
+  string after_json = 8;
+  string at = 9;
+  string trace_id = 10;
+}
+
+message ListActivityRequest {
+  string subject_kind = 1;
+  string subject_id = 2;
+  string actor = 3;
+  int32 limit = 4;
+  // RFC3339 lower bound, inclusive.
+  string since = 5;
+}
+
+message ListActivityResponse {
+  repeated ActivityEvent events = 1;
+}
+
+message GetActivitySummaryRequest {
+  // Bounded window in days; 0 means the server default.
+  int32 days = 1;
+}
+
+message ActivityDay {
+  string date = 1;
+  int32 count = 2;
+}
+
+message ActivityActor {
+  string actor = 1;
+  int32 count = 2;
+}
+
+message ActivityAction {
+  string action = 1;
+  int32 count = 2;
+}
+
+message GetActivitySummaryResponse {
+  int32 total = 1;
+  repeated ActivityDay by_day = 2;
+  repeated ActivityActor by_actor = 3;
+  repeated ActivityAction by_action = 4;
+  // True when the log has no events; this is measured zero, not unavailable.
+  bool empty = 5;
+}

@@ -1,0 +1,1 @@
+import{j as t,aE as i}from"./main-BADpHxXS.js";import"./mfcc-CUctHBX6.js";import{A as r,a as e}from"./useVoiceConfigStore-rENvAHrY.js";import"./index-LvK3QOgC.js";import"./shortcutIntent-FcTbzD7U.js";import"./stt_admin_pb-x1n5t16p.js";const s=e({baseUrl:i});function d({children:o}){return t.jsx(r,{client:s,children:o})}export{d as AudioIntegrationRoute,d as default};

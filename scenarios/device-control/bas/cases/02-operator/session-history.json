@@ -1,0 +1,99 @@
+{
+  "metadata": {
+    "name": "device-control-session-history",
+    "description": "Reach active session and audit review while leaving the decision to stop any particular session to its operator.",
+    "requirement": "DVC-P1-008",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "Settings"
+    },
+    "execution_mode": "EXECUTION_MODE_OBSERVER"
+  },
+  "id": "5fa0f2cb-e28e-407e-9dfd-965f42ae0bb8",
+  "project_id": "device-control",
+  "name": "device-control-session-history",
+  "folder_path": "/bas/cases/02-operator",
+  "description": "Reach active session and audit review while leaving the decision to stop any particular session to its operator.",
+  "version": 1,
+  "flow_definition": {
+    "settings": {
+      "viewport_width": 1440,
+      "viewport_height": 900
+    },
+    "nodes": [
+      {
+        "id": "open-route",
+        "action": {
+          "type": "ACTION_TYPE_NAVIGATE",
+          "navigate": {
+            "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+            "scenario": "@scenario/self",
+            "scenario_path": "/settings?section=access",
+            "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+            "timeout_ms": 30000
+          },
+          "metadata": {
+            "label": "Open Settings"
+          }
+        }
+      },
+      {
+        "id": "wait-settings",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.settings",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Open Access & privacy"
+          }
+        }
+      },
+      {
+        "id": "wait-devicesessionhistory",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.deviceSessionHistory",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Read active session state"
+          }
+        }
+      },
+      {
+        "id": "wait-audit",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.audit",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Show activity or its recovery path"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "open-route",
+        "target": "wait-settings"
+      },
+      {
+        "source": "wait-settings",
+        "target": "wait-devicesessionhistory"
+      },
+      {
+        "source": "wait-devicesessionhistory",
+        "target": "wait-audit"
+      }
+    ]
+  }
+}

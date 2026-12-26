@@ -1,0 +1,608 @@
+{
+  "method": "For each frozen qualified workflow, searched the local declared Program Runtime contract catalog with a neutral query and limit 20. Results retain only candidate IDs/ranks; purposes, source paths and execution IDs omitted.",
+  "query_count": 30,
+  "results": [
+    {
+      "workflow_id": "WF-387EF036",
+      "query": "Retrieve validation evidence for one scenario run and save a selected file.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "program-runtime.validation-sweep",
+        "performance-health.packaged-experiment",
+        "program-runtime.improvement-evidence",
+        "program-runtime.learning-maintain",
+        "program-runtime.research-attention-delivery",
+        "program-runtime.research-supervision-read"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": null
+      }
+    },
+    {
+      "workflow_id": "WF-6AFEF44F",
+      "query": "Run the relevant scenario checks and wait for their final result.",
+      "expected_programs": [
+        "test-genie.iterate"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "performance-health.packaged-experiment",
+        "portal.do-task",
+        "browser-automation-studio.smoke-flow",
+        "program-runtime.optimize",
+        "program-runtime.scenario-wait",
+        "program-runtime.validation-sweep"
+      ],
+      "expected_ranks": {
+        "test-genie.iterate": 17
+      }
+    },
+    {
+      "workflow_id": "WF-27B5AE03",
+      "query": "Restart one service and then confirm its current health.",
+      "expected_programs": [
+        "program-runtime.supervision-sweep"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "browser-automation-studio.author-flow",
+        "device-control.check-app",
+        "performance-health.packaged-experiment",
+        "program-runtime.scenario-wait",
+        "scenario-to-desktop.pipeline-inspect",
+        "agent-manager.investigate"
+      ],
+      "expected_ranks": {
+        "program-runtime.supervision-sweep": null
+      }
+    },
+    {
+      "workflow_id": "WF-2212C672",
+      "query": "Restore a service and verify its status afterward.",
+      "expected_programs": [
+        "program-runtime.supervision-sweep"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "browser-automation-studio.do-task",
+        "browser-automation-studio.navigate-intent",
+        "device-control.check-app",
+        "plan-manager.plan-read",
+        "program-runtime.scenario-wait",
+        "scenario-to-desktop.pipeline-inspect"
+      ],
+      "expected_ranks": {
+        "program-runtime.supervision-sweep": null
+      }
+    },
+    {
+      "workflow_id": "WF-5836EBB2",
+      "query": "Wait for one validation run to finish and inspect its findings.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "program-runtime.optimize",
+        "browser-automation-studio.smoke-flow",
+        "performance-health.packaged-experiment",
+        "portal.do-task",
+        "program-runtime.scenario-wait",
+        "test-genie.iterate"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": null
+      }
+    },
+    {
+      "workflow_id": "WF-6ABC9F1D",
+      "query": "Review a validation run's findings and evidence catalog.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "deployment-manager.release-observe",
+        "knowledge-observatory.setpoint-read",
+        "plan-manager.execution-board",
+        "program-runtime.bounty-replay",
+        "program-runtime.improvement-evidence",
+        "program-runtime.learning-maintain"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": null
+      }
+    },
+    {
+      "workflow_id": "WF-AA32EEDA",
+      "query": "Review a run's artifact catalog and save two selected files.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "device-control.do-task",
+        "knowledge-observatory.candidate-inventory",
+        "knowledge-observatory.prepare-change",
+        "program-runtime.improvement-evidence",
+        "test-genie.run-evidence",
+        "audio-tools.setpoint-read"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": 5
+      }
+    },
+    {
+      "workflow_id": "WF-EE2D18A9",
+      "query": "Find the planning owner procedure, then list current plans.",
+      "expected_programs": [
+        "plan-manager.plan-inventory"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "image-tools.scene-preparation-stage",
+        "content-desk.board-read",
+        "data-backup-manager.catalog-read",
+        "deployment-manager.setpoint-read",
+        "offer-desk.attention-triage",
+        "program-runtime.learning-maintain"
+      ],
+      "expected_ranks": {
+        "plan-manager.plan-inventory": null
+      }
+    },
+    {
+      "workflow_id": "WF-F6EDD6D6",
+      "query": "Run scenario checks, wait for completion, and review the result findings.",
+      "expected_programs": [
+        "test-genie.iterate",
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "performance-health.packaged-experiment",
+        "browser-automation-studio.smoke-flow",
+        "portal.do-task",
+        "program-runtime.improvement-evidence",
+        "program-runtime.optimize",
+        "program-runtime.research-tools-review"
+      ],
+      "expected_ranks": {
+        "test-genie.iterate": null,
+        "test-genie.run-evidence": null
+      }
+    },
+    {
+      "workflow_id": "WF-43C7B2A7",
+      "query": "Restart a service and wait until its lifecycle settles.",
+      "expected_programs": [
+        "program-runtime.scenario-wait"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "program-runtime.scenario-wait",
+        "browser-automation-studio.navigate-intent",
+        "performance-health.packaged-experiment",
+        "program-runtime.optimize",
+        "scenario-to-cloud.cloud-real-vps-qualification",
+        "scenario-to-desktop.pipeline-inspect"
+      ],
+      "expected_ranks": {
+        "program-runtime.scenario-wait": 1
+      }
+    },
+    {
+      "workflow_id": "WF-3D625466",
+      "query": "Review a run's evidence and its execution logs.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "browser-automation-studio.author-flow",
+        "deployment-manager.readiness-review",
+        "deployment-manager.release-observe",
+        "performance-health.packaged-experiment",
+        "plan-manager.execution-board",
+        "program-runtime.improvement-evidence"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": null
+      }
+    },
+    {
+      "workflow_id": "WF-F72EC593",
+      "query": "Check a service's health and inspect its recent log output.",
+      "expected_programs": [
+        "program-runtime.scenario-triage"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "browser-automation-studio.find-flows",
+        "command-center.vision-walk-prep",
+        "device-control.check-app",
+        "device-studio.launch-video-shot",
+        "knowledge-observatory.verify-change",
+        "performance-health.packaged-experiment"
+      ],
+      "expected_ranks": {
+        "program-runtime.scenario-triage": null
+      }
+    },
+    {
+      "workflow_id": "WF-7F86ACD4",
+      "query": "Wait for a service operation and then confirm its resulting health.",
+      "expected_programs": [
+        "program-runtime.scenario-wait"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "performance-health.packaged-experiment",
+        "program-runtime.scenario-wait",
+        "device-control.check-app",
+        "program-runtime.optimize",
+        "agent-manager.investigate",
+        "browser-automation-studio.author-flow"
+      ],
+      "expected_ranks": {
+        "program-runtime.scenario-wait": 2
+      }
+    },
+    {
+      "workflow_id": "WF-15D788FC",
+      "query": "Save a selected artifact from a run and review its evidence catalog.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "program-runtime.improvement-evidence",
+        "device-control.do-task",
+        "knowledge-observatory.setpoint-read",
+        "performance-health.packaged-experiment",
+        "program-runtime.batch-inference",
+        "program-runtime.research-supervision-read"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": 9
+      }
+    },
+    {
+      "workflow_id": "WF-79F06924",
+      "query": "Wait for validation, then inspect findings and the evidence list.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "performance-health.packaged-experiment",
+        "test-genie.iterate",
+        "browser-automation-studio.smoke-flow",
+        "device-control.check-app",
+        "image-tools.scene-preparation-stage",
+        "portal.do-task"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": null
+      }
+    },
+    {
+      "workflow_id": "WF-5C14740F",
+      "query": "Check service health twice and then restart the service.",
+      "expected_programs": [
+        "program-runtime.supervision-sweep"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "device-control.check-app",
+        "performance-health.packaged-experiment",
+        "program-runtime.delegated-run",
+        "program-runtime.research-tools-review",
+        "agent-manager.conversation-recall",
+        "browser-automation-studio.author-flow"
+      ],
+      "expected_ranks": {
+        "program-runtime.supervision-sweep": null
+      }
+    },
+    {
+      "workflow_id": "WF-471111AA",
+      "query": "Restart a service and review its recent logs.",
+      "expected_programs": [
+        "program-runtime.scenario-triage"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "deployment-manager.readiness-review",
+        "scenario-to-desktop.pipeline-inspect",
+        "visited-tracker.attention-select",
+        "agent-manager.friction-digest",
+        "agent-manager.investigate",
+        "browser-automation-studio.author-flow"
+      ],
+      "expected_ranks": {
+        "program-runtime.scenario-triage": null
+      }
+    },
+    {
+      "workflow_id": "WF-032F74DC",
+      "query": "Check service health, restart it if needed, and wait for readiness.",
+      "expected_programs": [
+        "program-runtime.supervision-sweep",
+        "program-runtime.scenario-wait"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "browser-automation-studio.smoke-flow",
+        "device-control.check-app",
+        "portal.do-task",
+        "test-genie.iterate",
+        "browser-automation-studio.navigate-intent",
+        "content-desk.board-read"
+      ],
+      "expected_ranks": {
+        "program-runtime.supervision-sweep": null,
+        "program-runtime.scenario-wait": 13
+      }
+    },
+    {
+      "workflow_id": "WF-92455EF5",
+      "query": "Review a run's logs and save one selected evidence file.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "deployment-manager.release-observe",
+        "program-runtime.research-tools-review",
+        "agent-manager.supervision-case-read",
+        "ai-gateway.setpoint-read",
+        "audio-tools.setpoint-read",
+        "deployment-manager.readiness-review"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": null
+      }
+    },
+    {
+      "workflow_id": "WF-3CB8F113",
+      "query": "Review recent service logs and restart the service if required.",
+      "expected_programs": [
+        "program-runtime.scenario-triage"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "program-runtime.scenario-triage",
+        "agent-manager.friction-digest",
+        "browser-automation-studio.smoke-flow",
+        "content-desk.board-read",
+        "deployment-manager.release-recover",
+        "deployment-manager.setpoint-read"
+      ],
+      "expected_ranks": {
+        "program-runtime.scenario-triage": 1
+      }
+    },
+    {
+      "workflow_id": "WF-BDA2CC57",
+      "query": "Check a service's health, then find the skill that owns its workflow.",
+      "expected_programs": [
+        "program-runtime.supervision-sweep"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "device-control.check-app",
+        "browser-automation-studio.author-flow",
+        "offer-desk.attention-triage",
+        "performance-health.packaged-experiment",
+        "program-runtime.improve-cycle",
+        "program-runtime.scenario-wait"
+      ],
+      "expected_ranks": {
+        "program-runtime.supervision-sweep": null
+      }
+    },
+    {
+      "workflow_id": "WF-C538CE6C",
+      "query": "View an active terminal and summarize current research topics.",
+      "expected_programs": [
+        "research-desk.operator-overview"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "plan-manager.execution-board",
+        "program-runtime.research-workspace-review",
+        "content-desk.board-read",
+        "deployment-manager.setpoint-read",
+        "program-runtime.research-tools-review",
+        "research/run-freshness"
+      ],
+      "expected_ranks": {
+        "research-desk.operator-overview": null
+      }
+    },
+    {
+      "workflow_id": "WF-784C4BB5",
+      "query": "Save one evidence file, review the catalog, then save another file.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "program-runtime.research-tools-review",
+        "device-studio.launch-video-shot",
+        "test-genie.iterate",
+        "ai-gateway.setpoint-read",
+        "browser-automation-studio.author-flow",
+        "deployment-manager.release-observe"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": 20
+      }
+    },
+    {
+      "workflow_id": "WF-5865B040",
+      "query": "Check service health, restart the service, and check its health again.",
+      "expected_programs": [
+        "program-runtime.supervision-sweep"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "device-control.check-app",
+        "deployment-manager.setpoint-read",
+        "performance-health.packaged-experiment",
+        "program-runtime.learn-verbs-example",
+        "research/run-freshness",
+        "audio-tools.setpoint-read"
+      ],
+      "expected_ranks": {
+        "program-runtime.supervision-sweep": null
+      }
+    },
+    {
+      "workflow_id": "WF-AE8EA03F",
+      "query": "Check a test run's current state and review its logs.",
+      "expected_programs": [],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "deployment-manager.setpoint-read",
+        "plan-manager.execution-board",
+        "program-runtime.research-workspace-review",
+        "command-center.vision-walk-prep",
+        "deployment-manager.readiness-review",
+        "deployment-manager.release-observe"
+      ],
+      "expected_ranks": {}
+    },
+    {
+      "workflow_id": "WF-9F5E70B5",
+      "query": "Review test findings, list available artifacts, and save a selected file.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "deployment-manager.setpoint-read",
+        "device-control.do-task",
+        "plan-manager.execution-board",
+        "agent-manager.setpoint-read",
+        "ai-gateway.setpoint-read",
+        "audio-tools.setpoint-read"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": null
+      }
+    },
+    {
+      "workflow_id": "WF-52D59525",
+      "query": "Review the evidence catalog twice and download one selected artifact.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "program-runtime.research-tools-review",
+        "test-genie.run-evidence",
+        "ai-gateway.setpoint-read",
+        "deployment-manager.release-observe",
+        "deployment-manager.release-recover",
+        "program-runtime.delegated-run"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": 2
+      }
+    },
+    {
+      "workflow_id": "WF-F738A086",
+      "query": "Find the service owner procedure, then check current service health.",
+      "expected_programs": [
+        "program-runtime.supervision-sweep"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "deployment-manager.setpoint-read",
+        "device-control.check-app",
+        "image-tools.scene-preparation-stage",
+        "performance-health.packaged-experiment",
+        "program-runtime.learning-maintain",
+        "research/run-freshness"
+      ],
+      "expected_ranks": {
+        "program-runtime.supervision-sweep": null
+      }
+    },
+    {
+      "workflow_id": "WF-9CDC06E7",
+      "query": "List active plans and read one plan's status and phase headings.",
+      "expected_programs": [
+        "plan-manager.plan-inventory",
+        "plan-manager.plan-read"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "plan-manager.plan-read",
+        "program-runtime.supervision-sweep",
+        "search-hub.provider-quality-read",
+        "search-hub.setpoint-read",
+        "agent-manager.setpoint-read",
+        "ai-gateway.setpoint-read"
+      ],
+      "expected_ranks": {
+        "plan-manager.plan-inventory": 14,
+        "plan-manager.plan-read": 1
+      }
+    },
+    {
+      "workflow_id": "WF-16F07A50",
+      "query": "Review a test run summary and then inspect its findings.",
+      "expected_programs": [
+        "test-genie.run-evidence"
+      ],
+      "status": "ok",
+      "candidate_count": 20,
+      "top_ids": [
+        "agent-manager.supervision-evaluate",
+        "image-tools.scene-preparation-stage",
+        "performance-health.packaged-experiment",
+        "program-runtime.bounty-replay",
+        "program-runtime.research-tools-review",
+        "program-runtime.research-workspace-review"
+      ],
+      "expected_ranks": {
+        "test-genie.run-evidence": null
+      }
+    }
+  ]
+}

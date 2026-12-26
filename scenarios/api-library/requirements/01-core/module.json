@@ -1,0 +1,472 @@
+{
+  "_metadata": {
+    "last_validated_at": "2026-12-13T10:19:31-05:00"
+  },
+  "requirements": [
+    {
+      "id": "API-LIB-P0-001",
+      "title": "Structured API metadata store",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "category": "catalog-core",
+      "description": "Persist provider, endpoint, pricing, rate-limit, and auth metadata for every tracked API.",
+      "tags": [
+        "postgres",
+        "metadata"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/comprehensive_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Catalog handlers persist and retrieve API metadata."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P0-002",
+      "title": "Searchable API inventory",
+      "status": "complete",
+      "prd_ref": "OT-P0-002",
+      "category": "discovery",
+      "description": "Search local records with PostgreSQL keyword search; use Qdrant semantic search as an optional accelerator.",
+      "tags": [
+        "postgres",
+        "keyword-search",
+        "optional-qdrant"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/discovery/catalog_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Search behavior, source attribution and trust boundaries are covered; the federated integration search corpus is exercised separately by Search Hub."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/discovery/repository_search_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Explicit GitHub repository discovery is bounded, attributed and kept unreviewed and non-executable."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P0-003",
+      "title": "Local configuration inventory",
+      "status": "complete",
+      "prd_ref": "OT-P0-003",
+      "category": "operations",
+      "description": "Record operator-declared configuration metadata without storing secrets or claiming provider acceptance; use Integration Hub for connections and checks.",
+      "tags": [
+        "configuration-metadata",
+        "integration-hub"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/comprehensive_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Configured-state metadata can be written and queried without storing credentials."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P0-004",
+      "title": "Integration notes registry",
+      "status": "complete",
+      "prd_ref": "OT-P0-004",
+      "category": "knowledge",
+      "description": "Store notes, gotchas, and learnings per API with history for future operators.",
+      "tags": [
+        "notes",
+        "history"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/comprehensive_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Integration notes can be created and retrieved."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P0-005",
+      "title": "Research-assistant ingestion",
+      "status": "complete",
+      "prd_ref": "OT-P0-005",
+      "category": "intake",
+      "description": "Ingest discoveries from research-assistant workflows and normalize them into the catalog.",
+      "tags": [
+        "integration",
+        "automation"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/main_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Research assistant URL resolution and deployment base paths are covered."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P0-006",
+      "title": "Metadata lineage tracking",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "category": "metadata",
+      "description": "Capture creation/update timestamps plus source URLs for every API entry.",
+      "tags": [
+        "lineage",
+        "audit"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/comprehensive_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Create and update flows cover source URL and record timestamps."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P0-007",
+      "title": "Scenario-facing REST API",
+      "status": "complete",
+      "prd_ref": "OT-P0-007",
+      "category": "platform-api",
+      "description": "Expose CRUD/search endpoints so scenarios can query and mutate the API catalog.",
+      "tags": [
+        "api",
+        "rest"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/integration_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Scenario route contracts and end-to-end catalog workflows are covered."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P0-008",
+      "title": "Operator web console",
+      "status": "complete",
+      "prd_ref": "OT-P0-008",
+      "category": "ui",
+      "domain": "presentation",
+      "description": "Provide a web UI for browsing, searching, editing, and monitoring APIs.",
+      "tags": [
+        "ui",
+        "react"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.jsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Operator UI integration browsing and catalog behavior are covered by UI tests."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/RepositorySearch.test.jsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Repository discovery requires explicit submit and displays provenance, trust, licensing and rate-limit state."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P1-001",
+      "title": "Optional Redis cache",
+      "status": "complete",
+      "prd_ref": "OT-P1-001",
+      "category": "performance",
+      "description": "Use Redis when configured and preserve the uncached catalog path when Redis is unavailable.",
+      "tags": [
+        "redis",
+        "performance"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/integration_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Redis-backed cache hit, invalidation and uncached fallback behavior are covered."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P1-002",
+      "title": "Automated pricing refresh",
+      "status": "complete",
+      "prd_ref": "OT-P1-002",
+      "category": "pricing",
+      "description": "Fetch pricing data from source URLs every 24 hours and flag deltas.",
+      "tags": [
+        "pricing",
+        "scheduler"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/model_rates_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Automated rate refresh is currently limited to OpenRouter; additional reviewed provider sources remain in progress."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P1-003",
+      "title": "Usage-based cost calculator",
+      "status": "complete",
+      "prd_ref": "OT-P1-003",
+      "category": "analytics",
+      "description": "Estimate monthly cost per scenario based on stored usage profiles and rate cards.",
+      "tags": [
+        "analytics",
+        "cost"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/costs_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Monthly estimates, alternatives and unknown or incomplete pricing behavior are covered."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P1-004",
+      "title": "API categorization and tagging",
+      "status": "complete",
+      "prd_ref": "OT-P1-004",
+      "category": "taxonomy",
+      "description": "Manage categories/tags with dedicated endpoints and enforce tagging on every API.",
+      "tags": [
+        "taxonomy",
+        "tags"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/comprehensive_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Category and tag inventory handlers are covered."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P1-005",
+      "title": "Version tracking",
+      "status": "complete",
+      "prd_ref": "OT-P1-005",
+      "category": "versioning",
+      "description": "Maintain version history, highlight breaking changes, and expose upgrade recommendations.",
+      "tags": [
+        "versioning",
+        "history"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/version_history_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Version changes produce one detailed, idempotent history record."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P1-006",
+      "title": "Integration recipes and snippets",
+      "status": "complete",
+      "prd_ref": "OT-P1-006",
+      "category": "knowledge",
+      "description": "Store code snippets/recipes with voting and attach them to API records.",
+      "tags": [
+        "snippets",
+        "recipes"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/recipes_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Recipe route identity is covered; richer recipe behavior remains a test-depth opportunity."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P1-007",
+      "title": "Catalog lifecycle status",
+      "status": "complete",
+      "prd_ref": "OT-P1-007",
+      "category": "status",
+      "description": "Track declared active, beta, deprecated and sunset states as catalog metadata; these values are not live provider health.",
+      "tags": [
+        "monitoring",
+        "status"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/status_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Supported lifecycle states and rejection of invalid state are covered."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P1-008",
+      "title": "Catalog export",
+      "status": "complete",
+      "prd_ref": "OT-P1-008",
+      "category": "export",
+      "description": "Provide JSON and CSV export endpoints plus CLI commands for reporting.",
+      "tags": [
+        "export",
+        "reporting"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/export_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "CSV escaping, formula neutralization and supported format validation are covered."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P2-001",
+      "title": "API comparison matrix",
+      "status": "complete",
+      "prd_ref": "OT-P2-001",
+      "category": "analysis",
+      "description": "Generate comparison matrices that score APIs across capability, cost, and readiness dimensions.",
+      "tags": [
+        "analysis",
+        "comparison"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/costs_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Comparison matrix includes available and incomplete pricing."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P2-002",
+      "title": "Usage analytics and recommendations",
+      "status": "complete",
+      "prd_ref": "OT-P2-002",
+      "category": "analytics",
+      "description": "Aggregate usage data per scenario and provide recommendations for optimization.",
+      "tags": [
+        "analytics",
+        "recommendations"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/recommendations_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Usage summaries and recommendations use recorded usage and pricing evidence."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P2-003",
+      "title": "Webhook notifications",
+      "status": "complete",
+      "prd_ref": "OT-P2-003",
+      "category": "events",
+      "description": "Emit webhooks when API metadata changes so dependent scenarios can react.",
+      "tags": [
+        "webhook",
+        "events"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/webhooks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Webhook delivery, retry scheduling, target rejection and worker shutdown are covered."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P2-004",
+      "title": "Code generator integrations",
+      "status": "complete",
+      "prd_ref": "OT-P2-004",
+      "category": "codegen",
+      "description": "Provide code-generation endpoints/snippets for bootstraping integrations in dependent scenarios.",
+      "tags": [
+        "codegen",
+        "integration"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/recommendations_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Code generation discovery routes return configured APIs and supported snippets."
+        }
+      ]
+    },
+    {
+      "id": "API-LIB-P2-005",
+      "title": "Health and status ownership",
+      "status": "complete",
+      "prd_ref": "OT-P2-005",
+      "category": "monitoring",
+      "description": "Expose API/database readiness and directory-feed freshness here; keep provider connection and public MCP health evidence in Integration Hub.",
+      "tags": [
+        "health",
+        "integration-hub",
+        "source-freshness"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/main_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "API Library health route reports local API/database readiness."
+        },
+        {
+          "type": "test",
+          "ref": "api/directory_checks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Directory source checks report snapshot and feed freshness without asserting provider health."
+        }
+      ]
+    }
+  ]
+}

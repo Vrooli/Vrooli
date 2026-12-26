@@ -1,0 +1,15 @@
+{
+  "id": "poster-safe-margin",
+  "title": "Poster text stays inside the safe margin",
+  "domain": "poster",
+  "detector": "posterSafeMarginCheck",
+  "severity": "error",
+  "threshold": {
+    "minMargin": 0.045
+  },
+  "description": "Every measured text block keeps at least a 4.5% margin from the trim edge; art may bleed, text may not.",
+  "fix": "Move or resize the text block inside the 4.5% safe margin; shorten copy if the slot cannot hold it.",
+  "evidenceGrade": "estimate",
+  "source": "marketing-creative/lists/07-static-ads-and-posters.md#layout-one-big-block-plus-quiet-edge",
+  "calibration": "poster-safe-margin.json"
+}

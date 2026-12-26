@@ -1,0 +1,109 @@
+{
+  "active": {
+    "cover": {
+      "art_asset": null,
+      "composition": "unassigned",
+      "family": "unassigned",
+      "grid": {},
+      "palette": {
+        "accent": "#6d7351",
+        "ink": "#17212b",
+        "paper": "#f8f6ef"
+      },
+      "type_pairing": {
+        "body": "Georgia",
+        "display": "Georgia"
+      },
+      "variants": {
+        "decorated": true,
+        "low_ink": true,
+        "monochrome": true,
+        "plain": true
+      }
+    },
+    "id": "bk4-identity",
+    "revision": 2,
+    "schema_version": 1,
+    "style": {
+      "accent": "#6d7351",
+      "design_id": "BK4-reflection",
+      "font_family": "Georgia",
+      "ink_mode": "low_ink",
+      "ornament": "plain",
+      "paper": "#f8f6ef"
+    }
+  },
+  "saved": {
+    "low-ink": {
+      "cover": {
+        "art_asset": null,
+        "composition": "unassigned",
+        "family": "unassigned",
+        "grid": {},
+        "palette": {
+          "accent": "#6d7351",
+          "ink": "#17212b",
+          "paper": "#f8f6ef"
+        },
+        "type_pairing": {
+          "body": "Georgia",
+          "display": "Georgia"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk4-identity",
+      "revision": 2,
+      "schema_version": 1,
+      "style": {
+        "accent": "#6d7351",
+        "design_id": "BK4-reflection",
+        "font_family": "Georgia",
+        "ink_mode": "low_ink",
+        "ornament": "plain",
+        "paper": "#f8f6ef"
+      }
+    }
+  },
+  "schema_version": 1,
+  "undo": [
+    {
+      "cover": {
+        "art_asset": null,
+        "composition": "unassigned",
+        "family": "unassigned",
+        "grid": {},
+        "palette": {
+          "accent": "#6d7351",
+          "ink": "#17212b",
+          "paper": "#f8f6ef"
+        },
+        "type_pairing": {
+          "body": "Georgia",
+          "display": "Georgia"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk4-identity",
+      "revision": 1,
+      "schema_version": 1,
+      "style": {
+        "accent": "#6d7351",
+        "design_id": "BK4-reflection",
+        "font_family": "Georgia",
+        "ink_mode": "standard",
+        "ornament": "decorated",
+        "paper": "#f8f6ef"
+      }
+    }
+  ]
+}

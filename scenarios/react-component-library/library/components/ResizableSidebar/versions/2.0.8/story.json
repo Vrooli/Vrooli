@@ -1,0 +1,176 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Filters",
+        "content": "Results",
+        "contentMin": 140,
+        "defaultSize": 260,
+        "disabled": false,
+        "label": "Filters",
+        "max": 380,
+        "min": 200
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filters",
+          "role": "complementary"
+        },
+        {
+          "kind": "role",
+          "name": "Resize Filters",
+          "role": "separator"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.resizable-sidebar-handle']",
+          "value": "260"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Sidebar beside its content",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Filters",
+        "content": "Results",
+        "contentMin": 140,
+        "defaultSize": 260,
+        "disabled": false,
+        "label": "Filters",
+        "max": 380,
+        "min": 200
+      },
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.resizable-sidebar-handle']",
+          "value": "200"
+        }
+      ],
+      "id": "keyboard-resize",
+      "interactions": [
+        {
+          "kind": "settle"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Filters",
+            "role": "separator"
+          },
+          "text": "Home"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Home key shrinks to the minimum",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Filters",
+        "content": "Results",
+        "contentMin": 140,
+        "defaultSize": 260,
+        "disabled": true,
+        "label": "Filters",
+        "max": 380,
+        "min": 200
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filters",
+          "role": "complementary"
+        },
+        {
+          "attribute": "aria-disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.resizable-sidebar-handle']",
+          "value": "true"
+        }
+      ],
+      "id": "disabled",
+      "name": "Resizing switched off",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "children": "",
+        "content": "Results",
+        "contentMin": 140,
+        "defaultSize": 260,
+        "disabled": false,
+        "label": "Filters",
+        "max": 380,
+        "min": 200
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filters",
+          "role": "complementary"
+        }
+      ],
+      "id": "empty",
+      "name": "Sidebar without content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Filters grouped by owner, status and the quarter each release was last reviewed, which has to wrap instead of pushing the content region away",
+        "content": "Results",
+        "contentMin": 140,
+        "defaultSize": 200,
+        "disabled": false,
+        "label": "Filters",
+        "max": 380,
+        "min": 200
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Filters grouped by owner, status and the quarter each release was last reviewed, which has to wrap instead of pushing the content region away"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='navigation.resizable-sidebar']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long sidebar content wraps at the minimum",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ResizableSidebar"
+}

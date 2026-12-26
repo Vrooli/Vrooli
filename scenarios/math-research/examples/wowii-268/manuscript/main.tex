@@ -1,0 +1,204 @@
+\documentclass[10pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[letterpaper,textwidth=6in,textheight=8.6in,centering]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\DeclareMathOperator{\diam}{diam}
+\newcommand{\td}{\gamma_{\mathrm t}}
+
+\title[Total domination and graph centers]{Total domination and the mean distance\\between graph centers}
+\subjclass[2020]{05C69, 05C12}
+\keywords{Total domination, graph center, spanning tree, Graffiti.pc}
+\hypersetup{pdftitle={Total domination and the mean distance between graph centers},
+  pdfsubject={Written on the Wall II Conjecture 268}}
+
+\begin{document}
+
+\begin{abstract}
+Written on the Wall II Conjecture 268 asserts that the total domination
+number of a connected graph is at least the floor of one plus the mean
+distance between distinct vertices in its center. We present an independent
+derivation of the result previously registered by Ari Gilchrist, using a
+spanning-tree diameter bound of DeLaVi\~na, Liu, Pepper, Waller, and West.
+If the graph radius equals the total domination number, two
+adjacent midpoints of a diametral path in the tree remain central in the
+graph. This pair makes the mean strictly smaller than the total
+domination number.
+\end{abstract}
+
+\maketitle
+\pagestyle{plain}
+\raggedbottom
+
+\section{Statement}
+
+Let \(G\) be a finite simple connected graph on at least two vertices.
+A set \(D\subseteq V(G)\) is \emph{total dominating} if every vertex of \(G\)
+has a neighbor in \(D\). The condition applies also to vertices of \(D\).
+Write \(\td(G)\) for the minimum cardinality of such a set. Since \(G\) is
+connected and has at least two vertices, \(V(G)\) is total dominating and
+\(\td(G)\ge 2\).
+
+Let \(d_G(u,v)\) denote graph distance. The eccentricity of a vertex
+is its greatest distance to any vertex of \(G\). The radius \(r(G)\) is the
+minimum eccentricity, and the center \(C(G)\) consists of the vertices with
+eccentricity \(r(G)\).
+Writing \(C=C(G)\), set
+\begin{equation}\label{eq:mean}
+  m(G)=
+  \begin{cases}
+    \displaystyle
+    \frac{1}{\binom{|C|}{2}}\sum_{\{u,v\}\subseteq C,\ u\ne v}d_G(u,v),
+        & |C|\ge 2,\\[6pt]
+    0, & |C|=1.
+  \end{cases}
+\end{equation}
+The first case of~\eqref{eq:mean} is the mean of the positive distances with both endpoints
+in \(C\), as in Definition~61 of the catalog~\cite{wow}. The catalog
+links that definition to the same notation in Conjecture~241. Averaging
+over ordered pairs gives the same value because each unordered pair appears
+twice and distance is symmetric. We take the empty average to be zero.
+
+\begin{theorem}[Written on the Wall II, Conjecture 268]\label{thm:main}
+For every finite simple connected graph \(G\) on at least two vertices,
+\[
+  \lfloor 1+m(G)\rfloor \le \td(G).
+\]
+\end{theorem}
+
+\section{The spanning-tree bound}
+
+The diameter bound in the next lemma is inequality~(5) of
+DeLaVi\~na et al.~\cite{d5}. We give a construction through a connected
+induced subgraph, which also explains the corresponding Lean proof.
+Gilchrist's earlier proof~\cite{gilchrist} obtains the diameter bound by
+counting the vertices of a diametral path covered by each member of a
+minimum total dominating set in a suitable spanning tree. Both proofs
+use the adjacent pair of centers in the equality case.
+
+\begin{lemma}\label{lem:spanning}
+If \(D\) is a total dominating set in \(G\), then \(G\) has a spanning tree
+of diameter at most \(2|D|-1\).
+\end{lemma}
+
+\begin{proof}
+Let \(c\) be the number of connected components of \(G[D]\), the subgraph
+induced by \(D\). Each component has at least two vertices, since each
+vertex of \(D\) has a neighbor in \(D\). Hence \(2c\le |D|\).
+
+Give each vertex in \(D\) the label of its component. For each vertex
+outside \(D\), choose one of its neighbors in \(D\) and give it that
+neighbor's label. Form a graph on the \(c\) labels by putting an edge
+between distinct labels whenever an edge of \(G\) joins vertices with
+those labels. It is connected, since a path in \(G\) gives a walk between
+the labels of its endpoints after consecutive repeats are removed.
+
+Choose a spanning tree of the label graph. For each of its \(c-1\) edges
+choose one edge of \(G\) that realizes it. Let \(S\) be \(D\) together with
+the endpoints of these chosen edges. Within \(G[S]\), each added vertex
+is adjacent to its chosen neighbor in its labeled component, and the
+chosen edges connect the components along the label tree. Thus \(G[S]\)
+is connected, and
+\[
+  |S|\le |D|+2(c-1)\le 2|D|-2.
+\]
+Take a spanning tree of \(G[S]\) and attach each vertex outside \(S\) as
+a leaf using one edge to a neighbor in \(D\). This yields a spanning tree
+\(T\) of \(G\). A path in \(T\) uses at most \(|S|-1\) edges in the tree on
+\(S\) and at most two leaf edges. Consequently \(\diam(T)\le |S|+1\le
+2|D|-1\).
+\end{proof}
+
+\begin{lemma}\label{lem:midpoint}
+Let \(v_0,\ldots,v_L\) be a path of length \(L=\diam(T)\) in a finite tree
+\(T\). The eccentricity of \(v_j\) is at most \(\max(j,L-j)\).
+In particular, either midpoint, at index \(\lfloor L/2\rfloor\) or
+\(\lceil L/2\rceil\), has eccentricity at most \(\lceil L/2\rceil\).
+\end{lemma}
+
+\begin{proof}
+For any \(x\in V(T)\), let \(v_i\) be the closest vertex on the diametral
+path. In a tree the paths from \(x\) to both endpoints pass through
+\(v_i\). Put \(h=d_T(x,v_i)\). Maximality of \(L\) gives \(h+i\le L\) and \(h+L-i\le L\), so \(h\le\min(i,L-i)\).
+If \(i\le j\), then \(d_T(x,v_j)=h+j-i\le j\). If \(i\ge j\), then
+\(d_T(x,v_j)=h+i-j\le L-j\). Taking the maximum over \(x\) proves the
+claim.
+\end{proof}
+
+\section{Proof of the conjecture}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Put \(g=\td(G)\), take a minimum total dominating set, and let \(T\) be
+the spanning tree supplied by Lemma~\ref{lem:spanning}. Write
+\(L=\diam(T)\). Distances can only decrease upon passing from \(T\) to
+\(G\), so Lemma~\ref{lem:midpoint} gives
+\[
+  r(G)\le \lceil L/2\rceil\le g.
+\]
+For each pair of distinct vertices of \(C(G)\), their distance is
+at most \(r(G)\) by the definition of eccentricity.
+
+If \(r(G)<g\), then \(m(G)\le r(G)<g\), including the singleton case.
+If \(r(G)=g\), then \(L=2g-1\). The two midpoint vertices of a diametral
+path of \(T\) are adjacent and have eccentricity at most \(g\) in \(T\),
+and hence in \(G\). Since \(r(G)=g\), both lie in \(C(G)\). This is
+the center-transfer step used in the proof of Theorem~5 of~\cite{d5}.
+Their distance in \(G\) is \(1<g\), whereas every term in the mean
+is at most \(g\). Thus \(m(G)<g\) in this case as well.
+
+As \(g\) is an integer, \(1+m(G)<g+1\) gives
+\(\lfloor 1+m(G)\rfloor\le g\), as required.
+\end{proof}
+
+\begin{remark}
+The floor bound is attained on the four-vertex path. Its two internal
+vertices form a total dominating set and are exactly its center. Their
+distance is \(1\), so the lower bound equals \(2\).
+\end{remark}
+
+\section*{Formal verification}
+
+The companion Lean theorem \texttt{wowII268} states the inequality for
+finite nontrivial connected simple graphs. The formalization uses
+ordered distinct center pairs and the rational average. The natural
+floor in Lean agrees with the ordinary floor here because its argument
+is nonnegative. The Lean proof works with a tree on \(S\) in
+Lemma~\ref{lem:spanning}, allowing at most one additional edge to reach a
+vertex of \(G\) from its neighbor in \(D\). The companion project pins
+Lean 4.33.1 and Mathlib and includes a command to reproduce the check.
+The write-up and formalization were prepared with AI assistance.
+
+\begin{thebibliography}{9}
+
+\bibitem{wow}
+E. DeLaVi\~na,
+\emph{Written on the Wall II: Conjectures of Graffiti.pc},
+University of Houston--Downtown,
+\href{https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/}{online
+catalog}, Conjectures 241 and 268 and Definition 61,
+accessed November 28, 2026.
+
+\bibitem{d5}
+E. DeLaVi\~na, Q. Liu, R. Pepper, B. Waller, and D. B. West,
+\href{https://dwest.web.illinois.edu/pubs/totdom.pdf}{Some conjectures of
+Graffiti.pc on total domination},
+\emph{Congressus Numerantium} \textbf{185} (2007), 81--95.
+
+\bibitem{gilchrist}
+A. Gilchrist,
+\href{https://github.com/Ari-Gilchrist/wowii-conjecture-268/blob/1d00277a9ab290950e681de9e4bcd890350ba3d7/PROOF.md}{Proof of Written on the Wall II Conjecture 268},
+\href{https://data.palomar-registry.org/entries/PALOMAR-2026-11-28-000041-v1.json}{Palomar Registry, entry 000041},
+November 28, 2026.
+
+\end{thebibliography}
+
+\end{document}

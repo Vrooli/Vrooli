@@ -5,7 +5,7 @@ import {
   DownloadCloud,
   Trash2
 } from "lucide-react";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type {
   RepoListResponse,
   RepoOpenRequest,
@@ -141,7 +141,7 @@ export function RepoSelector({ repoActions, onRepoChange, onBack }: RepoSelector
         value={repoSearch}
         onChange={(e) => setRepoSearch(e.target.value)}
         placeholder="Search repositories..."
-        className="w-full px-3 py-2 text-xs bg-slate-900/60 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="w-full px-3 py-2 text-xs bg-app-surface/60 border border-app-border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
         data-testid="repo-search"
       />
 
@@ -159,8 +159,8 @@ export function RepoSelector({ repoActions, onRepoChange, onBack }: RepoSelector
               key={repo.id}
               className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors ${
                 isActive
-                  ? "border-slate-700 bg-slate-800 text-slate-100"
-                  : "border-slate-800 bg-slate-900/40 text-slate-300 hover:bg-slate-800/60"
+                  ? "border-app-border bg-app-surface-muted text-slate-100"
+                  : "border-slate-800 bg-app-surface/40 text-slate-300 hover:bg-app-surface-muted/60"
               }`}
             >
               <button
@@ -193,7 +193,7 @@ export function RepoSelector({ repoActions, onRepoChange, onBack }: RepoSelector
         })}
       </div>
 
-      <div className="space-y-2 rounded-md border border-slate-800 bg-slate-900/40 p-3">
+      <div className="space-y-2 rounded-md border border-slate-800 bg-app-surface/40 p-3">
         <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-500">
           <FolderOpen className="h-3.5 w-3.5" />
           Open existing
@@ -202,7 +202,7 @@ export function RepoSelector({ repoActions, onRepoChange, onBack }: RepoSelector
           value={openPath}
           onChange={(e) => setOpenPath(e.target.value)}
           placeholder="/path/to/repository"
-          className="w-full px-3 py-2 text-xs bg-slate-900/60 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-3 py-2 text-xs bg-app-surface/60 border border-app-border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           data-testid="repo-open-path"
         />
         <Button
@@ -215,7 +215,7 @@ export function RepoSelector({ repoActions, onRepoChange, onBack }: RepoSelector
         </Button>
       </div>
 
-      <div className="space-y-2 rounded-md border border-slate-800 bg-slate-900/40 p-3">
+      <div className="space-y-2 rounded-md border border-slate-800 bg-app-surface/40 p-3">
         <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-500">
           <DownloadCloud className="h-3.5 w-3.5" />
           Clone repository
@@ -224,14 +224,14 @@ export function RepoSelector({ repoActions, onRepoChange, onBack }: RepoSelector
           value={cloneUrl}
           onChange={(e) => setCloneUrl(e.target.value)}
           placeholder="git@github.com:org/repo.git"
-          className="w-full px-3 py-2 text-xs bg-slate-900/60 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-3 py-2 text-xs bg-app-surface/60 border border-app-border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           data-testid="repo-clone-url"
         />
         <input
           value={cloneDestination}
           onChange={(e) => setCloneDestination(e.target.value)}
           placeholder="/path/to/destination"
-          className="w-full px-3 py-2 text-xs bg-slate-900/60 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-3 py-2 text-xs bg-app-surface/60 border border-app-border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           data-testid="repo-clone-destination"
         />
         <Button

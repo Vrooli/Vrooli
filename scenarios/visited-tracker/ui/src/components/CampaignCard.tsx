@@ -1,7 +1,7 @@
 import { Trash2, BarChart3, User } from "lucide-react";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "./ui/card";
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { Campaign } from "../lib/api";
 
 interface CampaignCardProps {
@@ -35,6 +35,7 @@ export function CampaignCard({ campaign, onView, onDelete }: CampaignCardProps) 
       aria-label={`Campaign: ${campaign.name}`}
       tabIndex={0}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onView(campaign.id);
@@ -45,7 +46,7 @@ export function CampaignCard({ campaign, onView, onDelete }: CampaignCardProps) 
         <div className="space-y-1.5">
           <div className="flex items-start justify-between gap-2">
             <CardTitle className="line-clamp-1 text-base sm:text-lg">{campaign.name}</CardTitle>
-            <Badge variant={campaign.status} aria-label={`Status: ${campaign.status}`} className="shrink-0">
+            <Badge tone={campaign.status === "active" ? "success" : campaign.status === "completed" ? "info" : "neutral"} aria-label={`Status: ${campaign.status}`} className="shrink-0">
               {campaign.status}
             </Badge>
           </div>
@@ -93,7 +94,9 @@ export function CampaignCard({ campaign, onView, onDelete }: CampaignCardProps) 
           >
             <div
               className="h-full rounded-full bg-gradient-to-r from-green-500 to-blue-500 transition-all duration-500 ease-out"
-              style={{ width: `${coveragePercent}%` }}
+              style={{
+                width: `${coveragePercent}%`,
+              }}
             />
           </div>
 
@@ -122,7 +125,7 @@ export function CampaignCard({ campaign, onView, onDelete }: CampaignCardProps) 
         </div>
       </CardContent>
 
-      <CardFooter className="justify-end gap-1.5 sm:gap-2 pt-3">
+      <div className="mt-4 flex items-center justify-end gap-1.5 sm:gap-2 pt-3">
         <Button
           variant="outline"
           size="sm"
@@ -132,8 +135,8 @@ export function CampaignCard({ campaign, onView, onDelete }: CampaignCardProps) 
           }}
           aria-label={`View campaign ${campaign.name}`}
           className="transition-all hover:scale-105 active:scale-95"
-        >
-          <BarChart3 className="mr-1 sm:mr-1.5 h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+
+          ><BarChart3 className="mr-1 sm:mr-1.5 h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           <span className="text-xs sm:text-sm">View</span>
         </Button>
         <Button
@@ -145,12 +148,12 @@ export function CampaignCard({ campaign, onView, onDelete }: CampaignCardProps) 
             onDelete(campaign.id, campaign.name);
           }}
           aria-label={`Delete campaign ${campaign.name}`}
-        >
-          <Trash2 className="mr-1 sm:mr-1.5 h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+
+          ><Trash2 className="mr-1 sm:mr-1.5 h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           <span className="text-xs sm:text-sm hidden xs:inline">Delete</span>
           <span className="text-xs xs:hidden">Del</span>
         </Button>
-      </CardFooter>
+      </div>
     </Card>
   );
 }

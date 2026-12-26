@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package vrooli.portal.v1.appreports;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/portal/v1/appreports;appreportsv1";
+
+service ApplicationReportService {
+  rpc Submit(SubmitRequest) returns (ReportReceipt);
+  rpc Get(GetRequest) returns (ReportReceipt);
+  // Replays the same Notification Hub idempotency key after an uncertain reply.
+  rpc Reconcile(ReconcileRequest) returns (ReportReceipt);
+}
+
+message LogEntry {
+  string level = 1;
+  string message = 2;
+  string timestamp = 3;
+}
+
+message SelectedElement {
+  string selector = 1;
+  string tag = 2;
+  string text = 3;
+  int32 width = 4;
+  int32 height = 5;
+  string font_family = 6;
+  string font_size = 7;
+  string font_weight = 8;
+  string color = 9;
+  string background_color = 10;
+}
+
+message SubmitRequest {
+  // Client-generated UUID. Reusing it with different content is rejected.
+  string report_id = 1;
+  string scenario = 2;
+  string owner_url = 3;
+  string instance_variant = 4;
+  string severity = 5;
+  string title = 6;
+  string description = 7;
+  bytes screenshot_png = 8;
+  repeated LogEntry logs = 9;
+  SelectedElement selected_element = 10;
+}
+
+message GetRequest { string report_id = 1; }
+message ReconcileRequest { string report_id = 1; }
+
+message ReportReceipt {
+  string report_id = 1;
+  string notification_id = 2;
+  string status = 3;
+  string scenario = 4;
+  string instance_variant = 5;
+  string screenshot_url = 6;
+  google.protobuf.Timestamp observed_at = 7;
+}

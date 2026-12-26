@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package vrooli.system_monitor.v1.logs;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/logs;logs";
+
+// LogsService exposes the host log reader as a governed Connect surface so a
+// remote machine's journal query can relay through Bridge without widening
+// authority. It is read-only.
+service LogsService {
+  // QueryLogs runs one bounded journal query (the same filters as the Logs UI).
+  rpc QueryLogs(QueryLogsRequest) returns (QueryLogsResponse);
+  // ListLogUnits returns observed unit names for autocomplete.
+  rpc ListLogUnits(ListLogUnitsRequest) returns (ListLogUnitsResponse);
+  // ListLogBoots returns the host's recorded boots.
+  rpc ListLogBoots(ListLogBootsRequest) returns (ListLogBootsResponse);
+}
+
+// LogQuery mirrors the Logs page filters. Empty values keep journal defaults.
+message LogQuery {
+  repeated string unit = 1;
+  repeated string user_unit = 2;
+  bool kernel = 3;
+  string since = 4;
+  string until = 5;
+  string boot = 6;
+  string priority = 7;
+  string grep = 8;
+  string cursor = 9;
+  string direction = 10;
+  int32 limit = 11;
+}
+
+// LogEntry is one journal record. Timestamps are RFC3339 UTC strings and
+// realtime stays the journal's microsecond epoch value.
+message LogEntry {
+  google.protobuf.Timestamp timestamp = 1;
+  int64 realtime = 2;
+  int32 priority = 3;
+  string unit = 4;
+  string user_unit = 5;
+  string identifier = 6;
+  string hostname = 7;
+  int32 pid = 8;
+  string boot_id = 9;
+  string cursor = 10;
+  string message = 11;
+  string raw = 12;
+}
+
+message QueryLogsRequest {
+  LogQuery query = 1;
+}
+
+message QueryLogsResponse {
+  bool available = 1;
+  string reason = 2;
+  string error = 3;
+  repeated LogEntry entries = 4;
+  string next_cursor = 5;
+  string direction = 6;
+  int32 limit = 7;
+  google.protobuf.Timestamp generated_at = 8;
+}
+
+message ListLogUnitsRequest {}
+
+message ListLogUnitsResponse {
+  bool available = 1;
+  string reason = 2;
+  repeated string units = 3;
+  google.protobuf.Timestamp generated_at = 4;
+}
+
+message ListLogBootsRequest {}
+
+message LogBootRecord {
+  int32 index = 1;
+  string boot_id = 2;
+  google.protobuf.Timestamp first_entry = 3;
+  google.protobuf.Timestamp last_entry = 4;
+}
+
+message ListLogBootsResponse {
+  bool available = 1;
+  string reason = 2;
+  repeated LogBootRecord boots = 3;
+  google.protobuf.Timestamp generated_at = 4;
+}

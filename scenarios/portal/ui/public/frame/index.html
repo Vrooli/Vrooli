@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#10171d" />
+    <meta name="description" content="Local-first Vrooli frame experience" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; font-src 'self'; form-action 'none'; img-src 'self' blob:; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Vrooli Frame</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./frame.css" />
+  </head>
+  <body>
+    <main id="frame" class="frame" aria-label="Vrooli Frame">
+      <header class="topline">
+        <a class="brand" href="/" aria-label="Return to Portal">Vrooli Frame</a>
+        <div id="clock" class="clock" aria-live="off"></div>
+      </header>
+      <section id="photo-view" class="view photo-view" aria-label="Photo slideshow" hidden>
+        <button id="photo-stage" class="photo-stage" aria-label="Show photo controls">
+          <img id="current-photo" alt="" hidden />
+          <div id="photo-empty" class="empty-state">
+            <div class="sun"></div><div class="landscape"></div>
+            <div class="empty-copy"><strong>Your photos, at home.</strong><span>Import a few images to start an offline album.</span></div>
+          </div>
+        </button>
+        <button id="empty-manage" class="empty-manage" hidden>Manage local photos</button>
+        <div id="photo-caption" class="photo-caption" hidden></div>
+        <nav id="photo-overlay" class="photo-overlay" aria-label="Photo controls" hidden>
+          <div class="overlay-copy"><strong id="photo-name">Photos</strong><span id="photo-count"></span></div>
+          <button id="previous-photo" class="round-control" aria-label="Previous photo">‹</button>
+          <button id="next-photo" class="round-control" aria-label="Next photo">›</button>
+          <button id="toggle-slideshow" class="pill-control">Pause slideshow</button>
+          <button id="manage-photos" class="pill-control">Manage photos</button>
+          <button id="frame-home" class="pill-control">Home</button>
+        </nav>
+      </section>
+      <section id="widgets-view" class="view widgets-view" aria-label="Widgets" hidden>
+        <div class="view-heading"><div><span class="eyebrow">AT A GLANCE</span><h1>Around home</h1></div><p id="widget-date"></p><button id="edit-widgets" class="home-button">Choose widgets</button></div>
+        <fieldset id="widget-preferences" class="widget-preferences" hidden>
+          <legend>Show on this frame</legend>
+          <label><input type="checkbox" data-widget-toggle="weather" checked /> Weather</label>
+          <label><input type="checkbox" data-widget-toggle="home" checked /> Home</label>
+          <label><input type="checkbox" data-widget-toggle="vrooli" checked /> Vrooli</label>
+        </fieldset>
+        <div class="widget-grid">
+          <article class="widget weather-widget" data-widget="weather"><span class="widget-mark sun-mark">☼</span><div><h2>Weather</h2><p>Provider not connected</p><small>No forecast is being shown</small></div></article>
+          <article class="widget home-widget" data-widget="home"><span class="widget-mark check-mark">⌂</span><div><h2>Home</h2><p>Sensor feed not connected</p><small>Connect a source to show live status</small></div></article>
+          <article class="widget vrooli-widget" data-widget="vrooli"><span class="widget-mark plus-mark">＋</span><div><h2>Vrooli</h2><p>Portal app links</p><small>Open your available Vrooli apps</small><a href="/apps">Open apps →</a></div></article>
+        </div>
+        <button id="widgets-home" class="home-button">Home</button>
+      </section>
+      <section id="apps-view" class="view apps-view" aria-label="Frame launcher" hidden>
+        <div class="view-heading"><div><span class="eyebrow">YOUR SPACES</span><h1>Good to see you</h1></div><p id="last-opened"></p></div>
+        <div class="launch-grid">
+          <button data-app="photos" class="launch-card selected"><span class="card-art photo-art"></span><strong>Photos</strong><small>Offline album</small></button>
+          <button data-app="widgets" class="launch-card"><span class="card-art widget-art">☼　⌂</span><strong>Widgets</strong><small>Home at a glance</small></button>
+          <a class="launch-card" href="/apps"><span class="card-art apps-art">✳</span><strong>Vrooli apps</strong><small>Open your library</small></a>
+        </div>
+        <p class="gesture-hint">Swipe up from the bottom in any frame view to return here.</p>
+      </section>
+      <section id="manage-view" class="view manage-view" aria-label="Photo management" hidden>
+        <div class="view-heading"><div><span class="eyebrow">ON THIS FRAME</span><h1>Manage photos</h1></div><button id="manage-home" class="home-button">Done</button></div>
+        <div class="manage-columns">
+          <article class="manage-panel"><h2>Add photos to this frame</h2><p>Files are copied into this browser’s local album. Your originals remain where they are. Nothing is uploaded from this page.</p>
+            <p class="privacy-boundary"><strong>Privacy boundary:</strong> this page cannot send photo data through fetch, API, or WebSocket requests. Photos still share Portal’s local browser storage, so other Portal pages on this site could read them. Keep private photos out until a separate trusted origin and recovery path are verified.</p>
+            <label class="file-button" for="photo-files">Choose photos</label><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple />
+            <p id="storage-state" class="state-note">Local browser storage status: checking…</p><button id="persist-storage" class="text-button">Ask browser to keep local photos</button><p id="import-status" class="state-note" role="status"></p>
+          </article>
+          <article class="manage-panel pair-panel"><span class="eyebrow">PHONE PAIRING</span><h2>Secure photo management</h2><p>Phone pairing is not enabled in this source slice. No QR code or upload token is issued until a target, owner-auth path, and local recovery flow are verified.</p><span class="disabled-badge">Pairing unavailable</span></article>
+        </div>
+        <ul id="photo-list" class="photo-list" aria-label="Stored photos"></ul>
+        <button id="manage-back" class="text-button">Return to photos</button>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <footer class="bottom-note"><span>Local album</span><span>Swipe up for Home</span></footer>
+    </main>
+    <script type="module" src="./frame.mjs"></script>
+  </body>
+</html>

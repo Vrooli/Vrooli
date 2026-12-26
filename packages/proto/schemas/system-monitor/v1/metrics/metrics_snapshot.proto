@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+package vrooli.system_monitor.v1.metrics;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics;metrics";
+
+// Current and historical signal evidence returned on the overview's first load.
+// Detail-only schemas live in metrics.proto so dashboard startup does not need
+// to load every process, infrastructure, and diagnostic response contract.
+
+message MetricsResponse {
+	// Explicit identity for one coherent collection cycle.
+	string cycle_id = 11;
+  // Current CPU usage percentage.
+  double cpu_usage = 1;
+
+  // Current memory usage percentage.
+  double memory_usage = 2;
+
+  // Current number of TCP connections.
+  int32 tcp_connections = 3;
+
+  // Current GPU usage percentage (if available).
+  optional double gpu_usage = 4;
+
+  // When these metrics were collected.
+  google.protobuf.Timestamp timestamp = 5;
+
+  // Honest state for each primary metric. The legacy scalar fields above are
+  // retained for wire compatibility while consumers migrate; new consumers
+  // must use these oneof-backed values and never infer absence from zero.
+  MetricValue cpu = 6;
+  MetricValue memory = 7;
+  MetricValue connections = 8;
+  MetricValue gpu = 9;
+  // Complete, fresh per-process GPU inventory required to prove GPU absence.
+  MetricValue gpu_processes = 15;
+  MetricValue disk = 10;
+	MetricValue swap_traffic = 12;
+	MetricValue major_faults = 13;
+	MetricValue fragmentation_index = 14;
+  KernelMemoryMetrics kernel_memory = 29;
+  MetricValue network_bandwidth_in = 33;
+  MetricValue network_bandwidth_out = 34;
+  // Per-interface evidence at this bucket's selected collection cycle.
+  repeated NetworkInterface network_interfaces = 35;
+  // Process-table summary observations from the native process collector.
+  MetricValue process_total_count = 36;
+  MetricValue process_zombie_count = 37;
+  MetricValue process_high_thread_count = 38;
+  MetricValue process_leak_candidate_count = 39;
+
+}
+
+message MetricValue {
+  oneof state {
+    double measured = 1;
+    string unsupported_reason = 2;
+    string failed_error = 3;
+    string stale_reason = 8;
+    string not_yet_sampled_reason = 9;
+  }
+
+  // Source of the measurement or probe mechanism that produced the state.
+  string provenance = 4;
+
+  // Time at which this individual value was observed.
+  google.protobuf.Timestamp observed_at = 5;
+  string cycle_id = 6;
+  double freshness_seconds = 7;
+  string units = 10;
+  // Maximum age of this signal before a measured state must be treated as stale.
+  double freshness_budget_seconds = 11;
+}
+
+message MetricTimelineSample {
+	// Explicit identity for one coherent collection cycle.
+	string cycle_id = 10;
+  // When this sample was collected.
+  google.protobuf.Timestamp timestamp = 1;
+
+  // CPU usage percentage.
+  double cpu_usage = 2;
+
+  // Memory usage percentage.
+  double memory_usage = 3;
+
+  // Number of TCP connections.
+  int32 tcp_connections = 4;
+
+  // GPU usage percentage (if available).
+  optional double gpu_usage = 5;
+
+  // Swap usage percentage. Swap is reported separately from memory because a
+  // host can sit at a healthy memory_usage while swap fills, which is exactly
+  // the condition a single memory series cannot show.
+  optional double swap_usage = 11;
+
+  MetricValue cpu = 6;
+  MetricValue memory = 7;
+  MetricValue connections = 8;
+  MetricValue gpu = 9;
+  MetricValue swap = 12;
+	MetricValue swap_traffic = 13;
+	MetricValue major_faults = 14;
+	MetricValue fragmentation_index = 15;
+	MetricValue cpu_context_switches_per_second = 16;
+	MetricValue cpu_interrupts_per_second = 17;
+	MetricValue cpu_normalized_load_1 = 18;
+	MetricValue cpu_normalized_load_5 = 19;
+	MetricValue cpu_run_queue_depth = 20;
+	MetricValue cpu_stall_some_avg10 = 21;
+	MetricValue cpu_stall_full_avg10 = 22;
+	MetricValue cpu_core_imbalance_index = 23;
+	MetricValue cpu_mode_iowait = 24;
+	MetricValue cpu_mode_steal = 25;
+	MetricValue network_established_rate = 26;
+	MetricValue network_time_wait_rate = 27;
+	MetricValue network_close_wait_rate = 28;
+  KernelMemoryMetrics kernel_memory = 29;
+  // Disk usage percentage from the disk collector. Its MetricValue state keeps
+  // failed or unavailable observations distinct from a measured zero.
+  MetricValue disk_usage = 30;
+  // Persisted physical-disk throughput samples. Observation time and state are
+  // carried in MetricValue so unsupported, missed, and measured-zero samples
+  // stay distinguishable after a reload.
+  MetricValue disk_read_rate = 31;
+  MetricValue disk_write_rate = 32;
+  MetricValue network_bandwidth_in = 33;
+  MetricValue network_bandwidth_out = 34;
+  // Per-interface evidence at this bucket's selected collection cycle.
+  repeated NetworkInterface network_interfaces = 35;
+  // Process-table summary observations at this historical collection cycle.
+  MetricValue process_total_count = 36;
+  MetricValue process_zombie_count = 37;
+  MetricValue process_high_thread_count = 38;
+  MetricValue process_leak_candidate_count = 39;
+
+}
+
+message MetricsTimelineResponse {
+  // Duration of the window in seconds.
+  int32 window_seconds = 1;
+
+  // Interval between samples in seconds.
+  int32 sample_interval_seconds = 2;
+
+  // Ordered metric samples.
+  repeated MetricTimelineSample samples = 3;
+
+  // Exact server-side query interval, independent of sample coverage.
+  google.protobuf.Timestamp window_start = 4;
+  google.protobuf.Timestamp window_end = 5;
+}
+
+message KernelMemoryMetrics {
+  MetricValue slab_bytes = 1;
+  MetricValue reclaimable_bytes = 2;
+  MetricValue unreclaimable_bytes = 3;
+  MetricValue host_total_bytes = 4;
+}
+
+message NetworkInterface {
+  string name = 1;
+  string hardware_address = 2;
+  bool up = 3;
+  MetricValue received_bytes = 4;
+  MetricValue transmitted_bytes = 5;
+  MetricValue received_packets = 6;
+  MetricValue transmitted_packets = 7;
+  MetricValue receive_errors = 8;
+  MetricValue transmit_errors = 9;
+  MetricValue receive_drops = 10;
+  MetricValue transmit_drops = 11;
+  MetricValue receive_bytes_per_second = 12;
+  MetricValue transmit_bytes_per_second = 13;
+  MetricValue receive_packets_per_second = 14;
+  MetricValue transmit_packets_per_second = 15;
+}

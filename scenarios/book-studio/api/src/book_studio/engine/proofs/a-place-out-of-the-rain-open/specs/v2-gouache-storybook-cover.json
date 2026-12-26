@@ -1,0 +1,25 @@
+{
+  "style_id": "gouache-storybook-cover",
+  "title": "A Place Out of the Rain",
+  "subtitle": "A story about making room",
+  "author": "",
+  "kicker": "A story for reading together",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v2-gouache-storybook-cover.png",
+  "art_sha256": "b1ae8b9555e6f2eff73af2579f1ecd85dc8af7304846c048406d78259b3b8633",
+  "reading_level": "picture-book",
+  "trim_width_in": 8.5,
+  "trim_height_in": 8.5,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A gentle read-aloud about noticing a small creature and making room for it.",
+    "bullets": [
+      "A quiet story about kindness and small visitors",
+      "Twelve original illustrated scenes",
+      "A picture book to read together"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "New cover illustration generated locally with image-tools book_art_cover (flux-2-klein-4b on local GPU; recipe c811b48d-0fe3-4731-a909-ba74156de406; seed 702; 8.5x8.5 in at 300 dpi) for the open-posture hillclimb, with the recurring Bea cast and mustard-yellow raincoat.",
+  "interior_pdf": ""
+}

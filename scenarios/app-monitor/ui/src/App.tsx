@@ -1,4 +1,4 @@
-import ErrorBoundary from '@/components/ErrorBoundary';
+import ErrorBoundary from '@/components/AppErrorBoundary';
 import Shell from '@/components/Shell';
 import {
   WORKSPACE_INTENT_APP_ID_KEY,
@@ -33,6 +33,12 @@ function RouteLoadingFallback() {
       </section>
     </main>
   );
+}
+
+function DefaultHomeRedirect() {
+  const location = useLocation();
+  const target = location.search ? `/apps/workspace${location.search}` : '/apps/workspace';
+  return <Navigate to={target} replace />;
 }
 
 function TabOverlayRedirect({ segment }: { segment?: 'apps' | 'resources' }) {
@@ -202,7 +208,7 @@ function App() {
           <div className="app">
             <Routes>
               <Route element={<Shell isConnected={isConnected} />}>
-                <Route index element={<Navigate to="/apps/workspace" replace />} />
+                <Route index element={<DefaultHomeRedirect />} />
                 <Route path="apps" element={<TabOverlayRedirect segment="apps" />} />
                 <Route path="resources" element={<TabOverlayRedirect segment="resources" />} />
                 <Route path="tabs" element={<TabOverlayRedirect />} />

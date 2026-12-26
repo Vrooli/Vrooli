@@ -1,0 +1,15 @@
+{
+  "id": "script-declared-joins",
+  "title": "Story beats use but/therefore joins",
+  "domain": "script",
+  "detector": "scriptDeclaredJoinsCheck",
+  "severity": "warning",
+  "threshold": {
+    "maxAndThenRatio": 0.5
+  },
+  "description": "At most half of declared beat joins may be 'and then'; causal joins carry the story.",
+  "fix": "Rewrite consecutive beats so they turn ('but') or follow ('therefore').",
+  "evidenceGrade": "ship",
+  "source": "video-story-and-formats/lists/04-story-structure.md#story-but-therefore-rule",
+  "calibration": "script-declared-joins.json"
+}

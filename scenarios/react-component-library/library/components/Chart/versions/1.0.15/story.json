@@ -1,0 +1,781 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "success",
+        "title": "Monthly performance"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Monthly performance",
+          "role": "img"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-point]",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "71 · Measured"
+        },
+        {
+          "kind": "text",
+          "value": "A compact trend of the three months"
+        },
+        {
+          "kind": "text",
+          "value": "Feb"
+        }
+      ],
+      "id": "default",
+      "name": "Three measured months",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "immersive",
+        "status": "success",
+        "title": "Monthly performance"
+      },
+      "axis": "presentation",
+      "covers": {
+        "presentation": [
+          "immersive"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-presentation",
+          "kind": "attribute",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-surface]",
+          "value": "immersive"
+        },
+        {
+          "kind": "role",
+          "name": "Monthly performance",
+          "role": "img"
+        }
+      ],
+      "id": "presentation-immersive",
+      "name": "Immersive presentation",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "idle",
+        "title": "Monthly performance"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "idle"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "layout",
+          "selector": "[data-testid='visualization.chart']"
+        }
+      ],
+      "id": "status-idle",
+      "name": "idle",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "pending",
+        "title": "Monthly performance"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "pending"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        }
+      ],
+      "id": "status-pending",
+      "name": "pending",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "refreshing",
+        "title": "Monthly performance"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "refreshing"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Monthly performance",
+          "role": "img"
+        },
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-status]",
+          "value": "refreshing"
+        }
+      ],
+      "id": "status-refreshing",
+      "name": "refreshing",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "stale",
+        "title": "Monthly performance"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "stale"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Monthly performance",
+          "role": "img"
+        },
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-status]",
+          "value": "stale"
+        }
+      ],
+      "id": "status-stale",
+      "name": "stale",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "partial-error",
+        "title": "Monthly performance"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "partial-error"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Monthly performance",
+          "role": "img"
+        },
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-status]",
+          "value": "partial-error"
+        }
+      ],
+      "id": "status-partial-error",
+      "name": "partial-error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "error",
+        "title": "Monthly performance"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "error"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        }
+      ],
+      "id": "status-error",
+      "name": "error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "offline",
+        "title": "Monthly performance"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "offline"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        }
+      ],
+      "id": "status-offline",
+      "name": "offline",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [],
+        "description": "A compact trend of the three months measured so far.",
+        "emptyMessage": "Nothing has been measured yet.",
+        "presentation": "contained",
+        "status": "empty",
+        "title": "Monthly performance"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "empty"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Nothing has been measured yet."
+        }
+      ],
+      "id": "status-empty",
+      "name": "Empty status",
+      "role": "axis",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "data": [],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "success",
+        "title": "Monthly performance"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "There is not enough information to draw this view yet."
+        }
+      ],
+      "id": "no-data",
+      "name": "Success with no data",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "provenance": "sample",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "success",
+        "title": "Monthly performance"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-point][data-provenance='sample']",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-point][data-provenance='measured']",
+          "value": "2"
+        }
+      ],
+      "id": "provenance-sample",
+      "name": "Point provenance sample",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "provenance": "absent",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "success",
+        "title": "Monthly performance"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-point][data-provenance='absent']",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-point][data-provenance='measured']",
+          "value": "2"
+        }
+      ],
+      "id": "provenance-absent",
+      "inert": {
+        "reason": "an absent point is drawn with the same dashed, transparent marker as a sample point.",
+        "sameAs": "provenance-sample"
+      },
+      "name": "Point provenance absent",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "provenance": "cached",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "success",
+        "title": "Monthly performance"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-point][data-provenance='cached']",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-point][data-provenance='measured']",
+          "value": "2"
+        }
+      ],
+      "id": "provenance-cached",
+      "inert": {
+        "reason": "a cached point has no styling of its own and is drawn like a measured point.",
+        "sameAs": "default"
+      },
+      "name": "Point provenance cached",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "success",
+        "title": "Monthly performance"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-point]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One point",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "id": "m1",
+            "label": "M1",
+            "value": 18
+          },
+          {
+            "id": "m2",
+            "label": "M2",
+            "value": 26
+          },
+          {
+            "id": "m3",
+            "label": "M3",
+            "value": 34
+          },
+          {
+            "id": "m4",
+            "label": "M4",
+            "value": 42
+          },
+          {
+            "id": "m5",
+            "label": "M5",
+            "value": 50
+          },
+          {
+            "id": "m6",
+            "label": "M6",
+            "value": 18
+          },
+          {
+            "id": "m7",
+            "label": "M7",
+            "value": 26
+          },
+          {
+            "id": "m8",
+            "label": "M8",
+            "value": 34
+          },
+          {
+            "id": "m9",
+            "label": "M9",
+            "value": 42
+          },
+          {
+            "id": "m10",
+            "label": "M10",
+            "value": 50
+          },
+          {
+            "id": "m11",
+            "label": "M11",
+            "value": 58
+          },
+          {
+            "id": "m12",
+            "label": "M12",
+            "value": 26
+          }
+        ],
+        "description": "A compact trend of the three months measured so far.",
+        "presentation": "contained",
+        "status": "success",
+        "title": "Monthly performance"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.chart'] [data-rcl-chart-point]",
+          "value": "12"
+        }
+      ],
+      "id": "many",
+      "name": "Twelve points",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "Measured",
+            "id": "jan",
+            "label": "Jan",
+            "value": 42
+          },
+          {
+            "detail": "Measured",
+            "id": "feb",
+            "label": "Feb",
+            "value": 58
+          },
+          {
+            "detail": "Measured",
+            "id": "mar",
+            "label": "Mar",
+            "value": 71
+          }
+        ],
+        "description": "Monthly performance across every connected workspace, scenario and deployment target reporting to the board Monthly performance across every connected workspace, scenario and deployment target reporting to the board ",
+        "presentation": "contained",
+        "status": "success",
+        "title": "Monthly performance across every connected workspace, scenario and deployment target reporting to the board Monthly performance across every connected workspace, scenario and deployment target reporting to the board "
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Monthly performance across every connected"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='visualization.chart']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and description wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Chart"
+}

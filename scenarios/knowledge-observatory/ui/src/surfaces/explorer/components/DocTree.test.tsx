@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithProviders } from "../../../test-utils";
 import { DocTree, type DocTreeProps } from "./DocTree";
 import type { DocTreeNode } from "../../../shared/services/documentationApi";
 
@@ -35,14 +36,14 @@ const createProps = (overrides: Partial<DocTreeProps> = {}): DocTreeProps => ({
 
 describe("DocTree", () => {
   it("renders tree nodes and warnings", () => {
-    render(<DocTree {...createProps()} />);
+    renderWithProviders(<DocTree {...createProps()} />);
 
     expect(screen.getByText("README.md")).toBeDefined();
     expect(screen.getByText("misplaced")).toBeDefined();
   });
 
   it("renders fallback when no tree", () => {
-    render(<DocTree {...createProps({ tree: undefined })} />);
+    renderWithProviders(<DocTree {...createProps({ tree: undefined })} />);
 
     expect(screen.getByText(/Select a scenario/i)).toBeDefined();
   });

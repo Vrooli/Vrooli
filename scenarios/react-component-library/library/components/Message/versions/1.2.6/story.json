@@ -1,0 +1,678 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "state",
+      "reason": "One composite axis story claimed all six states while rendering only partial; each state now has its own axis story.",
+      "replacedBy": "streaming"
+    },
+    {
+      "id": "presentation",
+      "reason": "Duplicated the transcript story; the presentation axis is covered by transcript.",
+      "replacedBy": "transcript"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "actor": {
+          "name": "Maya Chen",
+          "role": "Operator"
+        },
+        "content": "Please summarize the deployment results for the support team.",
+        "timestamp": "2026-09-05T10:00:00Z"
+      },
+      "description": "A card names who wrote the message, their role and when, above the content.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Maya Chen"
+        },
+        {
+          "kind": "text",
+          "value": "Operator"
+        },
+        {
+          "kind": "text",
+          "value": "Please summarize the deployment results for the support team."
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message]",
+          "value": "default"
+        }
+      ],
+      "id": "user",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "User message",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+        "state": "success",
+        "timestamp": "2026-09-05T10:01:00Z"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "success"
+        ]
+      },
+      "description": "A completed assistant response is marked delivered.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release assistant"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message]",
+          "value": "success"
+        }
+      ],
+      "id": "assistant",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Delivered assistant response",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "state": "loading"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "loading"
+        ]
+      },
+      "description": "While a response is being produced the message says so and is busy.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Generating response",
+          "role": "status"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-rcl-message]",
+          "value": "true"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Generating response",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "content": "I am checking the remaining health signals before completing the summary…",
+        "state": "partial"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "partial"
+        ]
+      },
+      "description": "A partial response shows what has arrived while the rest streams.",
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message]",
+          "value": "partial"
+        },
+        {
+          "kind": "text",
+          "value": "I am checking the remaining health signals"
+        }
+      ],
+      "id": "streaming",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Streaming response",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "content": "The completed portion of the summary remains visible.",
+        "errorMessage": "The connection closed before the response finished.",
+        "retryLabel": "Retry response",
+        "state": "request-error"
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "request-error"
+        ]
+      },
+      "description": "A failed response keeps what arrived, announces the failure and offers a retry.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "role",
+          "name": "Retry response",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "The connection closed before the response finished."
+        }
+      ],
+      "id": "request-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Request failed",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "content": "The completed portion of the summary remains visible.",
+        "errorMessage": "The connection closed before the response finished.",
+        "retryLabel": "Retry response",
+        "state": "retry"
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "retry"
+        ]
+      },
+      "description": "When the response is ready to retry the message says so without raising an alert.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "role",
+          "name": "Retry response",
+          "role": "button"
+        }
+      ],
+      "id": "retry",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ready to retry",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Maya Chen",
+          "role": "Operator"
+        },
+        "content": "Please summarize the deployment results for the support team.",
+        "presentation": "transcript",
+        "timestamp": "2026-09-05T10:00:00Z"
+      },
+      "axis": "presentation",
+      "covers": {
+        "presentation": [
+          "transcript"
+        ]
+      },
+      "description": "The transcript presentation drops the card frame so rows share their surface.",
+      "expect": [
+        {
+          "attribute": "data-presentation",
+          "kind": "attribute",
+          "selector": "[data-rcl-message]",
+          "value": "transcript"
+        },
+        {
+          "kind": "text",
+          "value": "Maya Chen"
+        }
+      ],
+      "id": "transcript",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Transcript presentation",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Maya Chen",
+          "role": "Operator"
+        },
+        "content": ""
+      },
+      "description": "A message with an empty body still names its author.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Maya Chen"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-message] [data-rcl-message-content]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "attachments": [
+          {
+            "detail": "214 KB",
+            "id": "a1",
+            "name": "rollout-report.pdf"
+          }
+        ],
+        "content": "The release evidence is attached."
+      },
+      "description": "A single attachment is listed under the content.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-message] [data-rcl-message-attachment]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One attachment",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "attachments": [
+          {
+            "detail": "214 KB",
+            "id": "a1",
+            "name": "rollout-report.pdf"
+          },
+          {
+            "detail": "18 KB",
+            "id": "a2",
+            "name": "health-signals.csv"
+          },
+          {
+            "detail": "3 KB",
+            "id": "a3",
+            "name": "incident-notes.md",
+            "status": "processing"
+          }
+        ],
+        "citations": [
+          {
+            "id": "c1",
+            "label": "Release checklist",
+            "source": "Runbook"
+          },
+          {
+            "id": "c2",
+            "label": "Service dashboard",
+            "source": "Monitoring"
+          },
+          {
+            "id": "c3",
+            "label": "Support summary",
+            "source": "Helpdesk"
+          }
+        ],
+        "content": "Here is what I found across the release evidence."
+      },
+      "description": "Several attachments and citations are each listed and numbered.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-message] [data-rcl-message-attachment]",
+          "value": "3"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-message] [data-rcl-message-citation]",
+          "value": "3"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Attachments and sources",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant for the regional operations group record-0123456789abcdef",
+          "role": "Assistant"
+        },
+        "content": "This deliberately long message demonstrates wrapping for a detailed conversational explanation without clipping the actor, timestamp, or recovery affordances: record-0123456789abcdef",
+        "timestamp": "2026-09-05T10:01:00Z"
+      },
+      "description": "Long content and a long author name wrap inside the message instead of spilling out.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-message]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long content and an unbroken token",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "certainty": "confirmed",
+        "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+        "state": "success",
+        "timestamp": "2026-09-05T10:01:00Z"
+      },
+      "axis": "certainty",
+      "covers": {
+        "certainty": [
+          "confirmed"
+        ]
+      },
+      "description": "The confirmed certainty of the message status indicator, drawn from args.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release assistant"
+        }
+      ],
+      "id": "certainty-confirmed",
+      "name": "Certainty: confirmed",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "certainty": "estimated",
+        "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+        "state": "success",
+        "timestamp": "2026-09-05T10:01:00Z"
+      },
+      "axis": "certainty",
+      "covers": {
+        "certainty": [
+          "estimated"
+        ]
+      },
+      "description": "The estimated certainty of the message status indicator, drawn from args.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release assistant"
+        }
+      ],
+      "id": "certainty-estimated",
+      "name": "Certainty: estimated",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "certainty": "predicted",
+        "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+        "state": "success",
+        "timestamp": "2026-09-05T10:01:00Z"
+      },
+      "axis": "certainty",
+      "covers": {
+        "certainty": [
+          "predicted"
+        ]
+      },
+      "description": "The predicted certainty of the message status indicator, drawn from args.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release assistant"
+        }
+      ],
+      "id": "certainty-predicted",
+      "name": "Certainty: predicted",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "certainty": "scheduled",
+        "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+        "state": "success",
+        "timestamp": "2026-09-05T10:01:00Z"
+      },
+      "axis": "certainty",
+      "covers": {
+        "certainty": [
+          "scheduled"
+        ]
+      },
+      "description": "The scheduled certainty of the message status indicator, drawn from args.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release assistant"
+        }
+      ],
+      "id": "certainty-scheduled",
+      "name": "Certainty: scheduled",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+        "state": "success",
+        "timestamp": "2026-09-05T10:01:00Z",
+        "urgency": "actionable"
+      },
+      "axis": "urgency",
+      "covers": {
+        "urgency": [
+          "actionable"
+        ]
+      },
+      "description": "The actionable urgency of the message status indicator, drawn from args.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release assistant"
+        }
+      ],
+      "id": "urgency-actionable",
+      "name": "Urgency: actionable",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+        "state": "success",
+        "timestamp": "2026-09-05T10:01:00Z",
+        "urgency": "critical"
+      },
+      "axis": "urgency",
+      "covers": {
+        "urgency": [
+          "critical"
+        ]
+      },
+      "description": "The critical urgency of the message status indicator, drawn from args.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release assistant"
+        }
+      ],
+      "id": "urgency-critical",
+      "inert": {
+        "reason": "The status indicator expresses these urgency levels through attributes that paint nothing, so both draw the same box.",
+        "sameAs": "urgency-actionable"
+      },
+      "name": "Urgency: critical",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actor": {
+          "name": "Release assistant",
+          "role": "Assistant"
+        },
+        "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+        "state": "success",
+        "timestamp": "2026-09-05T10:01:00Z",
+        "urgency": "informational"
+      },
+      "axis": "urgency",
+      "covers": {
+        "urgency": [
+          "informational"
+        ]
+      },
+      "description": "The informational urgency of the message status indicator, drawn from args.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release assistant"
+        }
+      ],
+      "id": "urgency-informational",
+      "inert": {
+        "reason": "Informational is the quiet end of the urgency scale and draws like the default message.",
+        "sameAs": "assistant"
+      },
+      "name": "Urgency: informational",
+      "role": "axis"
+    }
+  ],
+  "title": "Message"
+}

@@ -154,9 +154,9 @@ describe('SpatialNavManager', () => {
       mgr.dispose();
     });
 
-    it('prefers aligned elements over closer unaligned ones', () => {
-      // A is at (100, 100). B is close but far off vertically.
-      // C is farther along the axis but perfectly aligned.
+    it('prefers the geometrically nearer diagonal action over a distant aligned element', () => {
+      // A is at (100, 100). B is nearby but down and to the right.
+      // C is much farther away despite being perfectly aligned.
       const a = makeButton('a', { top: 100, left: 100, width: 80, height: 40 });
       const b = makeButton('b', { top: 300, left: 200, width: 80, height: 40 }); // close horizontally but far vertically
       const c = makeButton('c', { top: 100, left: 400, width: 80, height: 40 }); // aligned vertically
@@ -172,8 +172,37 @@ describe('SpatialNavManager', () => {
       mgr.enterSpatialMode();
       const moved = mgr.moveFocus('right');
       expect(moved).toBe(true);
-      // C should win because cross-axis distance is weighted 2x
-      expect(document.activeElement).toBe(c);
+      expect(document.activeElement).toBe(b);
+
+      mgr.dispose();
+    });
+
+    it('routes the TV Capture task header Left to Resume focus instead of the distant Plan link', () => {
+      // Measured from the 1920x1080 Planner TV surface. The 2x cross-axis
+      // penalty ranked Plan first (about 1244 vs 1376); straight-line distance
+      // correctly ranks Resume focus first (about 637 vs 1200).
+      const captureTask = makeButton('capture-task-header', {
+        top: 258, left: 1530, width: 315, height: 87,
+      });
+      const plan = makeButton('plan-sidebar', {
+        top: 222, left: 20, width: 310, height: 112,
+      });
+      const resume = makeButton('resume-focus', {
+        top: 720, left: 484, width: 624, height: 114,
+      });
+      root = setupDOM(captureTask, plan, resume);
+
+      const mgr = new SpatialNavManager({
+        rootElement: root,
+        getBoundingClientRect: mockGetRect,
+        injectDefaultFocusStyle: false,
+        isVisible: () => true,
+      });
+
+      mgr.enterSpatialMode();
+      expect(document.activeElement).toBe(captureTask);
+      expect(mgr.moveFocus('left')).toBe(true);
+      expect(document.activeElement).toBe(resume);
 
       mgr.dispose();
     });

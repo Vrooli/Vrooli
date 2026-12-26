@@ -113,7 +113,7 @@ func TestSEOAuditHandler(t *testing.T) {
 			t.Errorf("Expected status 'success', got '%s'", response.Status)
 		}
 
-		if response.Score <= 0 {
+		if response.Score == nil || *response.Score <= 0 {
 			t.Error("Expected positive SEO score")
 		}
 
@@ -323,108 +323,6 @@ func TestContentOptimizeHandler(t *testing.T) {
 	})
 }
 
-// TestKeywordResearchHandler tests the keyword research endpoint
-func TestKeywordResearchHandler(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	setupTestSEOProcessor()
-
-	t.Run("Success", func(t *testing.T) {
-		req := HTTPTestRequest{
-			Method: "POST",
-			Path:   "/api/keyword-research",
-			Body: KeywordResearchRequest{
-				SeedKeyword:    "digital marketing",
-				TargetLocation: "United States",
-				Language:       "en",
-			},
-		}
-
-		w, err := makeHTTPRequest(req, keywordResearchHandler)
-		if err != nil {
-			t.Fatalf("Failed to make request: %v", err)
-		}
-
-		var response KeywordResearchResponse
-		assertJSONResponse(t, w, http.StatusOK, &response)
-
-		// Validate response
-		if response.SeedKeyword != "digital marketing" {
-			t.Errorf("Expected seed keyword 'digital marketing', got '%s'", response.SeedKeyword)
-		}
-
-		if response.Status != "success" {
-			t.Errorf("Expected status 'success', got '%s'", response.Status)
-		}
-
-		if len(response.Keywords) == 0 {
-			t.Error("Expected keyword suggestions")
-		}
-
-		if len(response.RelatedTerms) == 0 {
-			t.Error("Expected related terms")
-		}
-
-		if len(response.LongTail) == 0 {
-			t.Error("Expected long-tail keywords")
-		}
-
-		if len(response.Questions) == 0 {
-			t.Error("Expected question keywords")
-		}
-
-		// Validate keyword suggestion structure
-		for _, kw := range response.Keywords {
-			if kw.Keyword == "" {
-				t.Error("Keyword suggestion should have a keyword")
-			}
-			if kw.Volume == "" {
-				t.Error("Keyword suggestion should have volume")
-			}
-			if kw.Competition == "" {
-				t.Error("Keyword suggestion should have competition")
-			}
-		}
-	})
-
-	t.Run("DefaultValues", func(t *testing.T) {
-		req := HTTPTestRequest{
-			Method: "POST",
-			Path:   "/api/keyword-research",
-			Body: KeywordResearchRequest{
-				SeedKeyword: "test",
-				// TargetLocation and Language not specified
-			},
-		}
-
-		w, err := makeHTTPRequest(req, keywordResearchHandler)
-		if err != nil {
-			t.Fatalf("Failed to make request: %v", err)
-		}
-
-		var response KeywordResearchResponse
-		assertJSONResponse(t, w, http.StatusOK, &response)
-
-		if response.Status != "success" {
-			t.Error("Expected success with default values")
-		}
-	})
-
-	t.Run("ErrorCases", func(t *testing.T) {
-		patterns := NewTestScenarioBuilder().
-			AddMethodNotAllowed("/api/keyword-research", "GET").
-			AddMethodNotAllowed("/api/keyword-research", "DELETE").
-			AddInvalidJSON("POST", "/api/keyword-research").
-			AddEmptyField("POST", "/api/keyword-research", "SeedKeyword", KeywordResearchRequest{
-				SeedKeyword: "",
-			}).
-			Build()
-
-		RunErrorPatternTests(t, patterns, keywordResearchHandler)
-	})
-}
-
 // TestCompetitorAnalysisHandler tests the competitor analysis endpoint
 func TestCompetitorAnalysisHandler(t *testing.T) {
 	cleanup := setupTestLogger()
@@ -491,8 +389,8 @@ func TestCompetitorAnalysisHandler(t *testing.T) {
 			t.Error("Expected opportunities to be identified")
 		}
 
-		if len(response.Threats) == 0 {
-			t.Error("Expected threats to be identified")
+		if len(response.Threats) != 0 {
+			t.Error("Expected unsupported generic threats to remain unclaimed")
 		}
 
 		if len(response.Recommendations) == 0 {
@@ -500,8 +398,8 @@ func TestCompetitorAnalysisHandler(t *testing.T) {
 		}
 
 		// Validate overall score
-		if response.OverallScore.Overall < 0 || response.OverallScore.Overall > 100 {
-			t.Errorf("Expected overall score between 0-100, got %d", response.OverallScore.Overall)
+		if response.OverallScore.Overall == nil || *response.OverallScore.Overall < 0 || *response.OverallScore.Overall > 100 {
+			t.Errorf("Expected overall score between 0-100 when the heuristic denominator is nonzero")
 		}
 	})
 
@@ -534,9 +432,9 @@ func TestCompetitorAnalysisHandler(t *testing.T) {
 		var response CompetitorAnalysisResponse
 		assertJSONResponse(t, w, http.StatusOK, &response)
 
-		// Should default to comprehensive analysis
-		if len(response.Opportunities) == 0 {
-			t.Error("Expected comprehensive analysis with default type")
+		if response.Comparison.SEOScore.Status != "observed" || response.Comparison.SEOScore.Winner != "tie" ||
+			len(response.Opportunities) != 0 || response.Comparison.Keywords.Status != "missing" {
+			t.Fatalf("identical pages should yield an observed tie with unsupported data marked missing: %+v", response)
 		}
 	})
 

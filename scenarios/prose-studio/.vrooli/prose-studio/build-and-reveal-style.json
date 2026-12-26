@@ -1,0 +1,23 @@
+{
+  "schema_version": "1",
+  "kind": "style",
+  "key": "prose-studio/build-and-reveal",
+  "created_by": "prose-studio",
+  "record": {
+    "directives": [
+      "Open on a counterintuitive claim or a question, then build the explanation brick by brick.",
+      "State the wrong intuition most people start with, then take it apart with one concrete test.",
+      "Carry a single running example through the whole piece and return to it at every step.",
+      "Every claim gets its evidence on the page in the same breath, never a promise of evidence later.",
+      "Reveal the pay-off late, and let the reader feel they arrived at it themselves.",
+      "Say plainly what is proved and what is still open."
+    ],
+    "exemplars": [
+      "Here is a claim that sounds false: the list of whole numbers is the same size as the list of even numbers. Not roughly the same. The same. Let us test it with one rule: pair each whole number with its double.",
+      "Most people guess the answer is the obvious one. It is not, and the reason is a single move you can check by hand."
+    ],
+    "anti_patterns": ["hype", "cheap suspense", "jargon dumping", "hollow claims", "restating the previous sentence"],
+    "lexicon": ["claim", "test"],
+    "targets": {"mattr": 0.45}
+  }
+}

@@ -7,6 +7,7 @@
 
 import { X } from "lucide-react";
 import type { CaptureAttachment } from "../../hooks/useCaptureAttachments";
+import { selectors } from "../../consts/selectors";
 
 interface CaptureAttachmentPreviewProps {
   attachments: CaptureAttachment[];
@@ -20,7 +21,7 @@ export function CaptureAttachmentPreview({ attachments, onRemove }: CaptureAttac
     <div className="mb-2 flex gap-2 overflow-x-auto px-1 py-1">
       {attachments.map((att) => (
         <div key={att.id} className="group relative shrink-0">
-          <div className="h-20 w-20 overflow-hidden rounded-lg border border-slate-700 bg-slate-800/50">
+          <div className="h-20 w-20 overflow-hidden rounded-lg border border-slate-700 bg-app-surface-muted/50">
             <img
               src={att.previewUrl}
               alt={att.file.name}
@@ -29,7 +30,8 @@ export function CaptureAttachmentPreview({ attachments, onRemove }: CaptureAttac
           </div>
           <button
             onClick={() => onRemove(att.id)}
-            className="absolute -right-2 -top-2 rounded-full border border-slate-600 bg-slate-800 p-1 opacity-0 transition-opacity hover:border-red-500/50 hover:bg-red-500/20 group-hover:opacity-100"
+            className="absolute -right-2 -top-2 rounded-full border border-slate-600 bg-app-surface-muted p-1 opacity-0 transition-opacity hover:border-red-500/50 hover:bg-red-500/20 group-hover:opacity-100"
+            data-testid={selectors.agentSessions.composerImagePreviewRemove}
           >
             <X className="h-3 w-3 text-white" />
           </button>

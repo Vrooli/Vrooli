@@ -1,0 +1,1111 @@
+{
+  "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
+  "name": "secrets-manager",
+  "description": "Typed Secrets Manager broker commands for bounded credential use.",
+  "groups": [
+    {
+      "name": "browser",
+      "description": "Protected browser login with an authorized credential",
+      "commands": [
+        {
+          "name": "open",
+          "description": "Use the unique run grant for this origin or specify grant, item and account together",
+          "flags": [
+            {
+              "name": "grant-id",
+              "required": false,
+              "description": "Grant id"
+            },
+            {
+              "name": "item-id",
+              "required": false,
+              "description": "Item id"
+            },
+            {
+              "name": "account",
+              "required": false,
+              "description": "Username on the stored login"
+            },
+            {
+              "name": "origin",
+              "required": true,
+              "description": "Exact authorized HTTP(S) origin"
+            },
+            {
+              "name": "target-url",
+              "required": true,
+              "description": "Login URL on the authorized origin"
+            },
+            {
+              "name": "selectors",
+              "required": true,
+              "description": "JSON object mapping credential field names to CSS selectors"
+            },
+            {
+              "name": "submit-selector",
+              "required": false,
+              "description": "Submit selector"
+            },
+            {
+              "name": "success-selector",
+              "required": false,
+              "description": "Success selector"
+            },
+            {
+              "name": "duration-seconds",
+              "required": false,
+              "description": "Duration seconds"
+            },
+            {
+              "name": "workspace",
+              "required": false,
+              "description": "Workspace"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "browser.open"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "act",
+          "description": "Manage a protected login or count records with explicit permission",
+          "flags": [
+            {
+              "name": "session-id",
+              "required": true,
+              "description": "Session id"
+            },
+            {
+              "name": "action",
+              "required": true,
+              "description": "One of fill, clear, submit, confirm or count-records"
+            },
+            {
+              "name": "workspace",
+              "required": false,
+              "description": "Workspace"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "browser.act"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "close",
+          "description": "Close the protected browser session",
+          "flags": [
+            {
+              "name": "session-id",
+              "required": true,
+              "description": "Session id"
+            },
+            {
+              "name": "workspace",
+              "required": false,
+              "description": "Workspace"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "browser.close"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        }
+      ]
+    },
+    {
+      "name": "broker",
+      "description": "Grant-bound credential broker operations",
+      "commands": [
+        {
+          "name": "get-access-request",
+          "description": "Read the metadata-only status of an access request",
+          "flags": [
+            {
+              "name": "request-id",
+              "required": true,
+              "description": "Access request identifier"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialBrokerService",
+            "method": "GetAccessRequest"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "request-access",
+          "description": "Create a metadata-only access request",
+          "flags": [
+            {
+              "name": "grant-id",
+              "required": false,
+              "description": "Approved grant identifier"
+            },
+            {
+              "name": "item-id",
+              "required": false,
+              "description": "Vault item identifier"
+            },
+            {
+              "name": "operation",
+              "required": false,
+              "description": "Bounded operation name"
+            },
+            {
+              "name": "duration-seconds",
+              "default": "900",
+              "description": "Request lifetime in seconds"
+            },
+            {
+              "name": "kind",
+              "required": false,
+              "description": "Request kind such as job, money or hands"
+            },
+            {
+              "name": "reason",
+              "required": false,
+              "description": "Why this step needs approval"
+            },
+            {
+              "name": "origin",
+              "required": false,
+              "description": "Exact HTTPS origin for the human step"
+            },
+            {
+              "name": "session-id",
+              "required": false,
+              "description": "Browser session for a hands request"
+            },
+            {
+              "name": "idempotency-key",
+              "required": false,
+              "description": "Stable retry identifier for this request"
+            },
+            {
+              "name": "username",
+              "required": false,
+              "description": "Account name for a login request"
+            },
+            {
+              "name": "sensitive-action",
+              "required": false,
+              "description": "Sensitive operation for owner review"
+            },
+            {
+              "name": "refused-id",
+              "required": false,
+              "description": "Refusal to review"
+            },
+            {
+              "name": "replaces-id",
+              "required": false,
+              "description": "Earlier job to replace"
+            },
+            {
+              "name": "amount",
+              "required": false,
+              "description": "Exact decimal amount as reviewed"
+            },
+            {
+              "name": "currency",
+              "required": false,
+              "description": "Three-letter uppercase currency"
+            },
+            {
+              "name": "purpose",
+              "required": false,
+              "description": "Purpose of the payment"
+            },
+            {
+              "name": "counterparty",
+              "required": false,
+              "description": "Recipient named in the proposal"
+            },
+            {
+              "name": "reference",
+              "required": false,
+              "description": "Transaction reference"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialBrokerService",
+            "method": "RequestAccess"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "consume-access-request",
+          "description": "Use a reviewed decision once and record a worker report without making a payment",
+          "flags": [
+            {
+              "name": "request-id",
+              "required": true,
+              "description": "Authorized step identifier"
+            },
+            {
+              "name": "request-digest",
+              "required": true,
+              "description": "Exact digest from the reviewed request"
+            },
+            {
+              "name": "result",
+              "required": true,
+              "description": "Worker result of simulated, failed, succeeded or cancelled"
+            },
+            {
+              "name": "amount",
+              "required": true,
+              "description": "Exact decimal amount as reviewed"
+            },
+            {
+              "name": "currency",
+              "required": true,
+              "description": "Three-letter uppercase currency"
+            },
+            {
+              "name": "purpose",
+              "required": true,
+              "description": "Purpose of the payment"
+            },
+            {
+              "name": "counterparty",
+              "required": true,
+              "description": "Recipient named in the proposal"
+            },
+            {
+              "name": "reference",
+              "required": true,
+              "description": "Transaction reference"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialBrokerService",
+            "method": "ConsumeAccessRequest"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "wait-access-request",
+          "description": "Wait for a bounded access-request decision",
+          "flags": [
+            {
+              "name": "request-id",
+              "required": true,
+              "description": "Access request identifier"
+            },
+            {
+              "name": "timeout-seconds",
+              "default": "30",
+              "description": "Maximum wait duration in seconds"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialBrokerService",
+            "method": "WaitAccessRequest"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "finish-access-request",
+          "description": "Report job completion and close temporary access",
+          "flags": [
+            {
+              "name": "request-id",
+              "required": true,
+              "description": "Approved job identifier"
+            },
+            {
+              "name": "report",
+              "required": false,
+              "description": "Optional worker report without passwords or other secrets"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialBrokerService",
+            "method": "FinishAccessRequest"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "create-session",
+          "description": "Create a bounded broker capability",
+          "flags": [
+            {
+              "name": "grant-id",
+              "required": true,
+              "description": "Approved grant identifier"
+            },
+            {
+              "name": "item-id",
+              "required": true,
+              "description": "Vault item identifier"
+            },
+            {
+              "name": "target-origin",
+              "required": true,
+              "description": "Pinned consumer origin"
+            },
+            {
+              "name": "allow-internal",
+              "bool": true,
+              "description": "Allow the explicitly configured internal origin"
+            },
+            {
+              "name": "duration-seconds",
+              "default": "900",
+              "description": "Session lifetime in seconds"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialBrokerService",
+            "method": "CreateBrokerSession"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "execute",
+          "description": "Execute one bounded operation through a broker session",
+          "flags": [
+            {
+              "name": "session-id",
+              "required": true,
+              "description": "Broker session identifier"
+            },
+            {
+              "name": "session-token",
+              "required": true,
+              "description": "Broker capability token"
+            },
+            {
+              "name": "method",
+              "default": "GET",
+              "description": "Bounded HTTP method"
+            },
+            {
+              "name": "path",
+              "required": true,
+              "description": "Bounded path"
+            },
+            {
+              "name": "headers",
+              "description": "JSON object of request headers",
+              "bind": {
+                "field": "headers",
+                "kind": "json_inline"
+              }
+            },
+            {
+              "name": "body",
+              "description": "Request body"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialBrokerService",
+            "method": "ExecuteBrokerOperation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "revoke",
+          "description": "Revoke a broker session",
+          "flags": [
+            {
+              "name": "session-id",
+              "required": true,
+              "description": "Broker session identifier"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialBrokerService",
+            "method": "RevokeBrokerSession"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "authorization",
+      "description": "Read or change the authorization mode that decides who may do what",
+      "commands": [
+        {
+          "name": "show",
+          "description": "Show the effective authorization mode and where it came from",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "set",
+          "description": "Set the authorization mode to strict or open",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "access",
+      "description": "Show what is waiting and open, or end every grant and live session",
+      "commands": [
+        {
+          "name": "ask",
+          "description": "Request access for one job with an ordered list of places and a deadline",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "wait",
+          "description": "Wait for the answer to a job access request",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "finish",
+          "description": "Report a completed job and close its temporary access",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "summary",
+          "description": "Show counts of waiting asks, open grants, and live sessions without names",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "exit-all",
+          "description": "End every grant and live session; works while the vault is locked",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "agents",
+      "description": "Show the agents you have met, name one, or stop one",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List the agents you have met and what each is",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "name",
+          "description": "Confirm the one name an agent keeps",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "stop",
+          "description": "Stop an agent: end every grant it holds",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "checkup",
+      "description": "Check password age, reuse and local breach list matches",
+      "commands": [
+        {
+          "name": "run",
+          "description": "Show account and password findings by item ID and local breach check status",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "backup",
+      "description": "Legacy backup operator commands",
+      "commands": [
+        {
+          "name": "export",
+          "description": "Run the backup export operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "migrate",
+          "description": "Run the backup migrate operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "credentials",
+      "description": "Legacy credentials operator commands",
+      "commands": [
+        {
+          "name": "coverage",
+          "description": "Run the credentials coverage operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "delete",
+          "description": "Run the credentials delete operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "doctor",
+          "description": "Run the credentials doctor operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "list",
+          "description": "Run the credentials list operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "provision",
+          "description": "Run the credentials provision operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "validate",
+          "description": "Run the credentials validate operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "descriptors",
+      "description": "Legacy descriptors operator commands",
+      "commands": [
+        {
+          "name": "list",
+          "description": "Run the descriptors list operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "validate",
+          "description": "Run the descriptors validate operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "node-delivery",
+      "description": "Manage credential delivery to paired Vrooli Bridge nodes",
+      "commands": [
+        {
+          "name": "create",
+          "description": "Authorize delivery of a credential to a paired node",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "list",
+          "description": "List delivery metadata and acknowledgements",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "revoke",
+          "description": "Revoke delivery and request removal from the node",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "rotate",
+          "description": "Advance the credential generation and deliver it to paired nodes",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "keyring",
+      "description": "Legacy keyring operator commands",
+      "commands": [
+        {
+          "name": "inspect",
+          "description": "Run the keyring inspect operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "repair",
+          "description": "Run the keyring repair operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "resources",
+      "description": "Legacy resources operator commands",
+      "commands": [
+        {
+          "name": "get",
+          "description": "Run the resources get operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "update-secret",
+          "description": "Run the resources update-secret operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "scenarios",
+      "description": "Legacy scenarios operator commands",
+      "commands": [
+        {
+          "name": "list",
+          "description": "Run the scenarios list operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "vault",
+      "description": "Manage vault access and item versions",
+      "commands": [
+        {
+          "name": "history",
+          "description": "List previous versions without secret fields",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "import-env",
+          "description": "Preview or move environment keys into the vault",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "restore-version",
+          "description": "Restore secret fields for the same account and address",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "items",
+          "description": "Search vault metadata across all pages",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "lock",
+          "description": "Run the vault lock operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "status",
+          "description": "Run the vault status operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        },
+        {
+          "name": "unlock",
+          "description": "Run the vault unlock operation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "health",
+      "description": "Scenario health",
+      "flat": true,
+      "commands": [
+        {
+          "name": "health",
+          "description": "Show scenario health",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false
+          }
+        }
+      ]
+    }
+  ],
+  "measures": {
+    "domains": [],
+    "omitted": [
+      {
+        "domain": "deployment_campaigns",
+        "reason": "Deployment campaign rows are operational workflow state. Secrets Manager exposes their current status and next action; a historical measure belongs to the deployment campaign owner rather than this credential authority."
+      },
+      {
+        "domain": "pii_watchlist",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "scan_allowlist_rules",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "resource_secrets",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "secret_deployment_strategies",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "scenario_secret_strategy_overrides",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_vaults",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_workspace_members",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_owner_tokens",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_items",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_idempotency",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_grants",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_access_requests",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_audit_events",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_broker_sessions",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_sources",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      },
+      {
+        "domain": "pm_source_bindings",
+        "reason": "Operational custody, policy, or workflow state is exposed through metadata-safe status and activity APIs; it is not an independent historical measure contract owned by this CLI."
+      }
+    ]
+  },
+  "exceptions": [],
+  "omitted": []
+}

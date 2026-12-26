@@ -1,33 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@/test-utils/renderWithProviders'
 import { ViewOverlay } from './ViewOverlay'
-import { useSelectionStore } from '@/stores/selectionStore'
-import { usePerformanceStore } from '@/stores/performanceStore'
-import { useIsMobile } from '@/hooks/useMediaQuery'
-
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 vi.mock('./StatsBar', () => ({
   StatsBar: () => <div data-testid="view-overlay-stats" />,
 }))
 
-vi.mock('@/hooks/useMediaQuery', () => ({
-  useIsMobile: vi.fn(() => false),
-}))
-
-vi.mock('@/components/world/performance', () => ({
-  FPSOverlay: () => <div data-testid="fps-overlay-panel-content" />,
+vi.mock('@vrooli/react-component-library/useMediaQuery/1', () => ({
+  useMediaQuery: vi.fn(() => false),
+  useBreakpoint: () => true,
 }))
 
 describe('ViewOverlay', () => {
   beforeEach(() => {
-    vi.mocked(useIsMobile).mockReturnValue(false)
-    usePerformanceStore.getState().setConfig({ showOverlay: false })
+    vi.mocked(useMediaQuery).mockReturnValue(false)
   })
 
   it('opens settings and help as independent floating panels on desktop', () => {
-    useSelectionStore.setState({ graphViewActive: true })
-
     const { container } = render(
       <ViewOverlay
+        homeView="graph"
         leftPanelContent={<div>Left Panel</div>}
         settingsContent={<div>Settings Body</div>}
         settingsTitle="Graph Settings"
@@ -54,8 +46,30 @@ describe('ViewOverlay', () => {
     expect(screen.queryByTestId('view-overlay-mobile-stats-button')).not.toBeInTheDocument()
   })
 
-  it('shows compact mobile controls and opens/closes stats + queries sheets', () => {
-    vi.mocked(useIsMobile).mockReturnValue(true)
+  it('notifies the caller when the settings panel closes so focus can return', () => {
+    const onSettingsClose = vi.fn()
+    render(
+      <ViewOverlay
+        settingsContent={<div>Settings Body</div>}
+        helpContent={<div>Help Body</div>}
+        onSettingsClose={onSettingsClose}
+      />,
+    )
+
+    fireEvent.click(screen.getByTestId('view-overlay-settings-button'))
+    expect(screen.getByText('Settings Body')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText('Close panel'))
+    expect(onSettingsClose).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Settings Body')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('view-overlay-settings-button'))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onSettingsClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows compact mobile controls and opens/closes stats + queries sheets', async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true)
     const onOpenMobileSidebar = vi.fn()
 
     render(
@@ -79,41 +93,14 @@ describe('ViewOverlay', () => {
     expect(screen.getByText('Stats')).toBeInTheDocument()
     expect(screen.getByTestId('view-overlay-stats')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByTestId('view-overlay-mobile-panel-backdrop'))
-    expect(screen.queryByTestId('view-overlay-mobile-panel-sheet')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('view-overlay-mobile-panel-sheet.backdrop'))
+    await waitFor(() => expect(screen.queryByTestId('view-overlay-mobile-panel-sheet')).not.toBeInTheDocument())
 
     fireEvent.click(screen.getByTestId('view-overlay-mobile-left-panel-button'))
     expect(screen.getByTestId('view-overlay-mobile-panel-sheet')).toBeInTheDocument()
     expect(screen.getByText('Queries')).toBeInTheDocument()
     expect(screen.getByText('Query Body')).toBeInTheDocument()
-  })
-
-  it('shows FPS in floating panel when enabled in world view', () => {
-    useSelectionStore.setState({ graphViewActive: false })
-    usePerformanceStore.getState().setConfig({ showOverlay: true })
-
-    render(
-      <ViewOverlay
-        settingsContent={<div>Settings Body</div>}
-        helpContent={<div>Help Body</div>}
-      />,
-    )
-
-    expect(screen.getByTestId('view-overlay-performance-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('fps-overlay-panel-content')).toBeInTheDocument()
-  })
-
-  it('does not show FPS panel in graph view even if enabled', () => {
-    useSelectionStore.setState({ graphViewActive: true })
-    usePerformanceStore.getState().setConfig({ showOverlay: true })
-
-    render(
-      <ViewOverlay
-        settingsContent={<div>Settings Body</div>}
-        helpContent={<div>Help Body</div>}
-      />,
-    )
-
-    expect(screen.queryByTestId('view-overlay-performance-panel')).not.toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('view-overlay-mobile-panel-sheet')).not.toBeInTheDocument())
   })
 })

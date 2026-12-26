@@ -1,0 +1,219 @@
+{
+  "schema_version": "2026-12-03",
+  "provider": {
+    "id": "prose",
+    "family": "openai-compatible",
+    "endpoints": [
+      "chat",
+      "models"
+    ],
+    "capabilities": [
+      "chat",
+      "structured_output",
+      "streaming"
+    ],
+    "terms": {
+      "plan_rules": [
+        {
+          "plan": "prepaid_pay_as_you_go",
+          "access_tier": "2",
+          "use_classes": {
+            "own_account": "allowed",
+            "bounded_feature": "unverified",
+            "in_app": "unverified",
+            "harness_access": "unverified"
+          },
+          "conditions": [
+            "Slashy's public Terms of Service do not grant downstream resale, white-label, or customer-key rights. Keep bounded_feature, in_app, and harness_access unverified until a scoped written agreement is reviewed.",
+            "The public Terms treat API output as suggestions and place editorial responsibility on the account holder exercising the service; Prose Studio remains responsible for its own review, disclosure, and publication decisions.",
+            "Prose is prepaid. Credit, rate limits, and concurrency belong to the Slashy sign-in rather than to an individual key, so one account key cannot be treated as isolated downstream capacity.",
+            "The public API documentation limits Prose to English writing and says it is not built for long-form fiction. Keep long-form and non-English routes on providers whose own policy declares that use."
+          ],
+          "clause": "Terms of Service (2026-09-18) §§AI features, Intellectual property, Subscription and payment; Prose Limits and Authentication guides",
+          "reason": "The public Terms permit an account holder to use the service and retain rights in supplied content, but state no resale or downstream-customer grant. This is a proposal-only record for an operator's own Slashy key."
+        }
+      ],
+      "evidence": {
+        "url": "https://www.slashy.com/terms-of-service",
+        "document_date": "2026-09-18",
+        "read_at": "2026-12-03"
+      },
+      "review": {
+        "status": "proposed"
+      },
+      "effective_from": "2026-09-18",
+      "on_expiry": "deny"
+    },
+    "hosted_routes": []
+  },
+  "excluded_models": [],
+  "roles": {
+    "write.default": {
+      "model": "echo",
+      "fallbacks": [],
+      "endpoint": "chat",
+      "required_capabilities": [
+        "chat"
+      ],
+      "description": "Reader-facing short-form prose in a natural human voice: emails, posts, social copy, marketing drafts, and rewrites.",
+      "preference": 10,
+      "request_defaults": {
+        "temperature": 1.0,
+        "max_tokens": 4096
+      },
+      "sampling_support": {
+        "temperature": "honored"
+      },
+      "provenance": {
+        "source_kind": "prose_docs",
+        "confidence": "high",
+        "source": "https://labs.slashy.com/docs/quickstart; Prose OpenAI-compatible chat completions, model echo; default temperature 1.0 from https://labs.slashy.com/docs/guides/limits",
+        "observed_at": "2026-12-03",
+        "sample_count": 0
+      }
+    },
+    "write.human": {
+      "model": "echo",
+      "fallbacks": [],
+      "endpoint": "chat",
+      "required_capabilities": [
+        "chat"
+      ],
+      "description": "Human-voice lane for reader-facing prose where the writing must not read like a generic assistant: short emails, posts, marketing copy, and humanizing rewrites.",
+      "preference": 20,
+      "request_defaults": {
+        "temperature": 1.0,
+        "max_tokens": 4096
+      },
+      "sampling_support": {
+        "temperature": "honored"
+      },
+      "provenance": {
+        "source_kind": "prose_docs",
+        "confidence": "high",
+        "source": "https://labs.slashy.com/prose; Prose is positioned for cold emails, blog posts, agent replies, and social posts, and is not built for long-form fiction or non-English writing",
+        "observed_at": "2026-12-03",
+        "sample_count": 0
+      }
+    },
+    "write.diverse": {
+      "model": "echo",
+      "fallbacks": [],
+      "endpoint": "chat",
+      "required_capabilities": [
+        "chat",
+        "structured_output"
+      ],
+      "description": "One-call candidate-set lane for short-form prose when the caller enumerates candidates in the instruction and asks for a JSON array.",
+      "preference": 30,
+      "request_defaults": {
+        "temperature": 1.0,
+        "max_tokens": 8192
+      },
+      "sampling_support": {
+        "temperature": "honored"
+      },
+      "provenance": {
+        "source_kind": "prose_docs",
+        "confidence": "medium",
+        "source": "https://labs.slashy.com/docs/guides/limits; response_format supports json_object and json_schema, and n is limited to 1, so a candidate set must be enumerated inside one completion",
+        "observed_at": "2026-12-03",
+        "sample_count": 0
+      }
+    }
+  },
+  "models": {
+    "echo": {
+      "provider": "slashy",
+      "family": "prose",
+      "display_name": "Prose (echo)",
+      "capabilities": [
+        "chat",
+        "text_input",
+        "text_output",
+        "structured_output",
+        "long_context"
+      ],
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "endpoints": [
+        "chat"
+      ],
+      "context_window_tokens": 262144,
+      "default_eligible": true,
+      "pricing": {
+        "unit": "per_million_tokens",
+        "input_per_mtok": 1.0,
+        "output_per_mtok": 2.5
+      },
+      "use_case_notes": "Prose is a writing model, not a general agent. Use it for reader-facing short-form English prose, voice matching, and humanizing rewrites. Do not use it for tools, images, audio, long-form fiction, or non-English work.",
+      "caveats": [
+        "Prose is trained only on English writing and is not built for long-form fiction.",
+        "Prose supports n=1 only and does not support tools, function calling, logprobs, or image/audio content.",
+        "Availability is rolling out in batches; an account without access receives 403 from the provider."
+      ],
+      "provenance": {
+        "catalog": {
+          "source_kind": "prose_docs",
+          "confidence": "high",
+          "source": "https://labs.slashy.com/docs/api-reference/create-a-chat-completion and https://labs.slashy.com/docs/guides/limits; model echo, 262,144-token context, text-only messages, $1.00/$2.50 per million input/output tokens",
+          "observed_at": "2026-12-03",
+          "sample_count": 0
+        }
+      }
+    }
+  },
+  "constraints": {
+    "endpoints": [
+      "chat"
+    ],
+    "capability_vocabulary": [
+      "chat",
+      "text_input",
+      "text_output",
+      "structured_output",
+      "long_context",
+      "reasoning"
+    ],
+    "role_preference_order": [
+      "write.human",
+      "write.default",
+      "write.diverse"
+    ],
+    "direct_model_exception_required_fields": [
+      "reason",
+      "owner",
+      "review_after"
+    ],
+    "provenance_required": true,
+    "provenance_source_kinds": [
+      "manual_policy",
+      "operator_override",
+      "prose_docs",
+      "static_estimate",
+      "scenario_pin"
+    ],
+    "modality_vocabulary": [
+      "text",
+      "image",
+      "vector",
+      "video",
+      "audio"
+    ]
+  },
+  "provenance": {
+    "policy": {
+      "source_kind": "manual_policy",
+      "confidence": "high",
+      "source": "Prose OpenAI-compatible provider policy, 2026-12-03",
+      "observed_at": "2026-12-03",
+      "sample_count": 0
+    }
+  }
+}

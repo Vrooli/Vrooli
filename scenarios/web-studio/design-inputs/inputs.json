@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "researchField": "research",
+  "groups": [
+    {
+      "name": "Discovery",
+      "source": "Web Studio · research before design",
+      "fields": [
+        {
+          "id": "research",
+          "label": "Research mode",
+          "sample": false,
+          "default": "online",
+          "options": [
+            {
+              "id": "online",
+              "label": "Online + local",
+              "value": "online"
+            },
+            {
+              "id": "local",
+              "label": "Local only",
+              "value": "local"
+            },
+            {
+              "id": "off",
+              "label": "Skip research",
+              "value": "off"
+            }
+          ]
+        },
+        {
+          "id": "investigate",
+          "label": "Research question",
+          "type": "text",
+          "default": "Which interactions and creative techniques materially improve this task?",
+          "when": {
+            "research": [
+              "online",
+              "local"
+            ]
+          }
+        },
+        {
+          "id": "referenceCount",
+          "label": "Reference target",
+          "type": "number",
+          "min": 1,
+          "max": 12,
+          "default": 3,
+          "guidance": "Favor relevant primary work. Record gaps rather than filling a quota.",
+          "when": {
+            "research": [
+              "online",
+              "local"
+            ]
+          }
+        },
+        {
+          "id": "improve",
+          "label": "Try a reusable improvement",
+          "type": "boolean",
+          "default": true,
+          "guidance": "When enabled, test a technique and contribute the evidence to its owner before design. Otherwise report candidates only.",
+          "when": {
+            "research": [
+              "online",
+              "local"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Brief",
+      "source": "Web Studio · design-proposal",
+      "fields": [
+        {
+          "id": "ambition",
+          "label": "Ambition",
+          "sample": false,
+          "default": "standard",
+          "guidance": "Ambition never relaxes truth, accessibility, phone use or explicit constraints. An explicit research, identity, method or motion choice always wins over the level's suggestion.",
+          "options": [
+            {
+              "id": "standard",
+              "label": "Standard",
+              "value": "Solve the task well with the smallest change that meets the brief."
+            },
+            {
+              "id": "showpiece",
+              "label": "Showpiece",
+              "value": "Aim for work someone would send to a friend. This level asks for more thinking, not more effects.\n1. Reopen the premise. Name what every competitor's page in this category already looks like, from pages you actually rendered, and rule that look out. Treat previous versions as a record of facts, not as a layout to improve.\n2. Find one story the subject itself supplies (a night, a journey, a job, a document) and let it decide the order, the light, the scale and the interaction. If the sections could be shuffled without loss, there is no story yet.\n3. Give the page one signature the visitor operates, and make it carry the argument. Everything near it stays quiet.\n4. Compose every section differently because its content is different. Do not repeat a kicker, headline, paragraph and card arrangement. Before building, write one line per section naming its picture, its shape and what the visitor does there. Two matching lines means one of them is redesigned or cut.\n5. Use the product's real current interface, characters and facts. Recapture them today. Earlier mock-ups go stale.\n6. For a set of pages, each page takes its composition from its own product. Shared are the facts, the navigation and the quality, never the template. Include the page a future product would get.\n7. Finish two directions that differ in medium and structure, not palette, unless the brief asks for one.\n8. Look at the rendered result at full length on desktop and phone after each round, name its weakest section and rebuild it. Stop when the weakest section is one you would show on its own."
+            }
+          ]
+        },
+        {
+          "id": "task",
+          "label": "User task",
+          "type": "text",
+          "default": "Choose a route and save it for later."
+        },
+        {
+          "id": "identity",
+          "label": "Product identity",
+          "sample": false,
+          "default": "auto",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Agent choice",
+              "value": "For an existing product, including a new feature, capture the current experience and reuse its shell, components and interaction patterns. Compare the unchanged path before and after. For standalone work choose any stack that fits the brief."
+            },
+            {
+              "id": "match",
+              "label": "Match the product",
+              "value": "Preserve captured components, palette, type and shell. Explore inside those limits."
+            },
+            {
+              "id": "evolve",
+              "label": "Evolve selectively",
+              "value": "Keep pinned constraints and compare one deliberate departure with the original."
+            },
+            {
+              "id": "fresh",
+              "label": "Reinvent",
+              "value": "Start from the task. Seek a new visual and interaction language."
+            }
+          ]
+        },
+        {
+          "id": "method",
+          "label": "Use of skills",
+          "default": "challenge",
+          "options": [
+            {
+              "id": "follow",
+              "label": "Follow",
+              "value": "Apply the selected skills. Record any deviations and why."
+            },
+            {
+              "id": "challenge",
+              "label": "Challenge",
+              "value": "Treat guidance as hypotheses. Test a stronger alternative outside the current library."
+            },
+            {
+              "id": "independent",
+              "label": "Independent draft",
+              "value": "Collect references first. Produce an independent approach before consulting the studio playbook for critique."
+            }
+          ]
+        },
+        {
+          "id": "constraints",
+          "label": "Non-negotiables",
+          "type": "text",
+          "default": "Preserve the task, keyboard access, reduced motion and phone usability. Never invent product state."
+        }
+      ]
+    },
+    {
+      "name": "Experience",
+      "source": "Web Studio · interaction direction",
+      "fields": [
+        {
+          "id": "motionPolicy",
+          "label": "Motion direction",
+          "sample": false,
+          "default": "auto",
+          "guidance": "Use the least movement that serves each moment. Record the trigger, intended benefit, duration, interruption behavior and static equivalent. Respect reduced motion at runtime, keep focus and state intact, and test rapid reversal on touch and keyboard. Do not make anyone wait for an effect.",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Agent choice",
+              "value": "Choose per task and medium. Start with a strong still frame. Use immediate feedback for frequent actions, spatial continuity for navigation and more expressive choreography for a rare reveal when it improves the experience. Choose stillness for print, sustained reading or where movement distracts. Explain the choice and compare with a no-motion baseline."
+            },
+            {
+              "id": "still",
+              "label": "Still",
+              "value": "Use static compositions and immediate, legible changes of state. No decorative animation, animated transitions or autoplay."
+            },
+            {
+              "id": "quiet",
+              "label": "Quiet",
+              "value": "Use brief, subtle feedback at the point of action. Keep layouts and reading positions stable. Avoid travel, loops and decorative motion."
+            },
+            {
+              "id": "expressive",
+              "label": "Expressive",
+              "value": "Give meaningful navigation and milestones a distinct rhythm. Coordinate layers, focus and typography. Keep frequent controls fast and provide a static equivalent."
+            },
+            {
+              "id": "immersive",
+              "label": "Immersive",
+              "value": "Explore art-directed sequences, spatial depth and direct manipulation where appropriate. Give people control over timing and a way to skip. Preserve a complete still version and avoid scroll capture."
+            }
+          ]
+        },
+        {
+          "id": "deliveryMedium",
+          "label": "Medium",
+          "sample": false,
+          "default": "auto",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Infer from task",
+              "value": "Choose the appropriate medium and density."
+            },
+            {
+              "id": "tool",
+              "label": "Frequent-use tool",
+              "value": "Optimize for repeated actions and stable focus."
+            },
+            {
+              "id": "publication",
+              "label": "Print or workbook",
+              "value": "Optimize hierarchy and legibility in a still spread. Keep every instruction available without motion."
+            },
+            {
+              "id": "campaign",
+              "label": "Landing page set",
+              "value": "Sell one offer across a front page and one page per product. A stranger names the offer and the next step from the first screen. Show the working product, its real limits, the price and how to get it. Keep facts and navigation shared and let each page take its composition from its own product."
+            },
+            {
+              "id": "story",
+              "label": "Guided narrative",
+              "value": "Use deliberate pacing and user control."
+            },
+            {
+              "id": "browse",
+              "label": "Discovery",
+              "value": "Support browsing, comparison, return and save."
+            }
+          ]
+        },
+        {
+          "id": "controlSurface",
+          "label": "Input methods",
+          "sample": false,
+          "default": "auto",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Infer from device",
+              "value": "Test actual supported input methods."
+            },
+            {
+              "id": "hybrid",
+              "label": "Touch and keyboard",
+              "value": "Offer visible controls, not hover-only gestures. Preserve focus."
+            },
+            {
+              "id": "pointer",
+              "label": "Pointer and keyboard",
+              "value": "Support precision and shortcuts with keyboard equivalents."
+            }
+          ]
+        },
+        {
+          "id": "responseStates",
+          "label": "State coverage",
+          "sample": false,
+          "default": "auto",
+          "options": [
+            {
+              "id": "auto",
+              "label": "Task-specific",
+              "value": "Include applicable slow, empty, error, selected and completed states."
+            },
+            {
+              "id": "full",
+              "label": "Exercise recovery",
+              "value": "Demonstrate partial inputs, interruption, retry, undo and persistence boundaries."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

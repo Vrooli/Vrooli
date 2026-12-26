@@ -6,6 +6,7 @@
 import { Star, Activity } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Skill } from '@/types'
+import { isThirdPartySkill } from '@/lib/skillOrigin'
 
 interface SkillMetadataBadgesProps {
   skill: Skill
@@ -15,21 +16,22 @@ interface SkillMetadataBadgesProps {
 }
 
 const FOLDER_COLORS: Record<string, string> = {
-  core: 'bg-blue-400',
-  local: 'bg-green-400',
-  drafts: 'bg-amber-400',
+  core: 'bg-app-primary',
+  local: 'bg-app-success',
+  drafts: 'bg-app-warning',
+  vendor: 'bg-app-accent',
 }
 
 function getHealthColor(score: number): string {
-  if (score < 0.3) return 'text-red-400'
-  if (score < 0.6) return 'text-yellow-400'
-  return 'text-emerald-400'
+  if (score < 0.3) return 'text-app-danger'
+  if (score < 0.6) return 'text-app-warning'
+  return 'text-app-success'
 }
 
 function getHealthDotColor(score: number): string {
-  if (score < 0.3) return 'bg-red-400'
-  if (score < 0.6) return 'bg-yellow-400'
-  return 'bg-emerald-400'
+  if (score < 0.3) return 'bg-app-danger'
+  if (score < 0.6) return 'bg-app-warning'
+  return 'bg-app-success'
 }
 
 export function SkillMetadataBadges({ skill, healthScore, className }: SkillMetadataBadgesProps) {
@@ -41,9 +43,20 @@ export function SkillMetadataBadges({ skill, healthScore, className }: SkillMeta
         <span className="capitalize">{skill.folder}</span>
       </span>
 
+      {/* Third-party badge */}
+      {isThirdPartySkill(skill) && (
+        <span
+          className="px-1 py-0.5 text-[8px] font-medium bg-app-accent/20 text-app-accent rounded leading-none"
+          title={`Third-party skill from ${skill.origin?.sourceUrl}`}
+          data-testid="skill-third-party-badge"
+        >
+          Third-party
+        </span>
+      )}
+
       {/* Draft badge */}
       {skill.draft && (
-        <span className="px-1 py-0.5 text-[8px] font-medium bg-amber-500/20 text-amber-400 rounded leading-none">
+        <span className="px-1 py-0.5 text-[8px] font-medium bg-app-warning/20 text-app-warning rounded leading-none">
           Draft
         </span>
       )}
@@ -64,7 +77,7 @@ export function SkillMetadataBadges({ skill, healthScore, className }: SkillMeta
       {/* Rating */}
       {skill.effectivenessRating != null && (
         <span className="flex items-center gap-0.5">
-          <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+          <Star className="h-2.5 w-2.5 fill-app-warning text-app-warning" />
           {skill.effectivenessRating.toFixed(1)}
         </span>
       )}
@@ -100,9 +113,16 @@ export function SkillMetadataCompact({ skill, healthScore, className }: SkillMet
         {skill.folder}
       </span>
 
+      {/* Third-party badge */}
+      {isThirdPartySkill(skill) && (
+        <span className="text-app-accent" title={`Third-party skill from ${skill.origin?.sourceUrl}`}>
+          third-party
+        </span>
+      )}
+
       {/* Draft badge */}
       {skill.draft && (
-        <span className="text-amber-400">draft</span>
+        <span className="text-app-warning">draft</span>
       )}
 
       {/* Usage */}
@@ -113,7 +133,7 @@ export function SkillMetadataCompact({ skill, healthScore, className }: SkillMet
       {/* Rating */}
       {skill.effectivenessRating != null && (
         <span className="flex items-center gap-0.5">
-          <Star className="h-2 w-2 fill-amber-400 text-amber-400" />
+          <Star className="h-2 w-2 fill-app-warning text-app-warning" />
           {skill.effectivenessRating.toFixed(1)}
         </span>
       )}

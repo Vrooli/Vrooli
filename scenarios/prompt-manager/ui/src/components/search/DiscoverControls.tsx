@@ -7,10 +7,11 @@
  * Budget tiers and discovery filters are edited in a dialog opened from the gear button.
  */
 
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Dialog } from '@/components/shared/Dialog'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
+import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1'
 import type { BudgetConfig, DiscoverFilterConfig } from '@/lib/schemas'
 
 const DEFAULT_TIERS = [
@@ -19,6 +20,8 @@ const DEFAULT_TIERS = [
   { value: 'major', label: 'Major' },
   { value: 'architectural', label: 'Architectural' },
 ] as const
+
+const progressWidthStyle = (percentage: number): CSSProperties => ({ '--budget-progress': `${percentage}%` } as CSSProperties)
 
 function formatChars(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}K` : `${n}`
@@ -40,6 +43,8 @@ interface DiscoverControlsProps {
   onToggleDiscover: (enabled: boolean) => void
   complexity: string | undefined
   onComplexityChange: (complexity: string | undefined) => void
+  discoverType?: 'skill' | 'action' | 'all'
+  onDiscoverTypeChange?: (type: 'skill' | 'action' | 'all') => void
   budgetChars?: number
   totalContentChars?: number
   selectedContentChars?: number
@@ -56,6 +61,8 @@ export function DiscoverControls({
   onToggleDiscover,
   complexity,
   onComplexityChange,
+  discoverType = 'skill',
+  onDiscoverTypeChange,
   budgetChars,
   totalContentChars,
   selectedContentChars,
@@ -128,38 +135,60 @@ export function DiscoverControls({
 
       {/* Complexity selector */}
       {useDiscover && (
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground whitespace-nowrap">Budget:</span>
-          <div className="flex items-center gap-1">
-            {DEFAULT_TIERS.map((tier) => {
-              const tierBudget = getBudgetForTier(tier.value, budgetConfig)
-              return (
+        <>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">Type:</span>
+            <div className="flex items-center gap-1">
+              {(['skill', 'action', 'all'] as const).map((type) => (
                 <button
-                  key={tier.value}
+                  key={type}
                   type="button"
-                  onClick={() => onComplexityChange(complexity === tier.value ? undefined : tier.value)}
+                  onClick={() => onDiscoverTypeChange?.(type)}
                   className={cn(
-                    'px-2 py-0.5 text-[10px] rounded transition-colors',
-                    complexity === tier.value
+                    'px-2 py-0.5 text-[10px] rounded transition-colors capitalize',
+                    discoverType === type
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
                   )}
-                  title={tierBudget > 0 ? `${tier.label} (${formatChars(tierBudget)} chars)` : tier.label}
                 >
-                  {tier.label}
+                  {type}
                 </button>
-              )
-            })}
+              ))}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={handleOpenSettings}
-            className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors"
-            title="Configure discovery settings"
-          >
-            <Settings className="h-3 w-3" />
-          </button>
-        </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">Budget:</span>
+            <div className="flex items-center gap-1">
+              {DEFAULT_TIERS.map((tier) => {
+                const tierBudget = getBudgetForTier(tier.value, budgetConfig)
+                return (
+                  <button
+                    key={tier.value}
+                    type="button"
+                    onClick={() => onComplexityChange(complexity === tier.value ? undefined : tier.value)}
+                    className={cn(
+                      'px-2 py-0.5 text-[10px] rounded transition-colors',
+                      complexity === tier.value
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
+                    )}
+                    title={tierBudget > 0 ? `${tier.label} (${formatChars(tierBudget)} chars)` : tier.label}
+                  >
+                    {tier.label}
+                  </button>
+                )
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={handleOpenSettings}
+              className="p-0.5 rounded text-muted-foreground hover:text-foreground transition-colors"
+              title="Configure discovery settings"
+            >
+              <Settings className="h-3 w-3" />
+            </button>
+          </div>
+        </>
       )}
 
       {/* Discovery settings dialog */}
@@ -210,6 +239,11 @@ function DiscoverSettingsDialog({
   availableTags: string[]
   onSave: () => void
 }) {
+  const actions = [
+    { id: 'save-settings', label: 'Save', onSelect: onSave, primary: true },
+    { id: 'cancel', label: 'Cancel', onSelect: onClose },
+  ] satisfies OverlayActionList
+
   const isBudgetValid =
     budgetDraft.minor > 0 &&
     budgetDraft.moderate > budgetDraft.minor &&
@@ -233,37 +267,37 @@ function DiscoverSettingsDialog({
   }
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title="Discovery Settings" maxWidth="max-w-md">
+    <Dialog testId="prompt-manager-dialog" closeLabel="Close dialog" open={isOpen} onClose={onClose} title="Discovery Settings" panelClassName="max-w-md">
       <div className="flex flex-col gap-5">
         {/* Budget Tiers */}
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">Budget Tiers</span>
+          <span className="text-xs font-medium text-app-muted-foreground uppercase tracking-wider">Budget Tiers</span>
           {DEFAULT_TIERS.map((tier) => (
             <div key={tier.value} className="flex items-center gap-3">
-              <span className="text-xs text-slate-400 w-24">{tier.label}</span>
+              <span className="text-xs text-app-muted-foreground w-24">{tier.label}</span>
               <input
                 type="number"
                 value={budgetDraft[tier.value]}
                 onChange={(e) => onBudgetChange({ ...budgetDraft, [tier.value]: Number(e.target.value) || 0 })}
-                className="h-7 w-28 px-2 text-xs rounded border border-white/10 bg-slate-800 text-white focus:outline-none focus:ring-1 focus:ring-primary"
+                className="h-7 w-28 px-2 text-xs rounded border border-white/10 bg-app-surface text-white focus:outline-none focus:ring-1 focus:ring-primary"
                 min={1}
                 step={1000}
               />
-              <span className="text-xs text-slate-500">chars</span>
+              <span className="text-xs text-app-muted-foreground">chars</span>
             </div>
           ))}
           {!isBudgetValid && (
-            <span className="text-xs text-red-400">Values must be ascending</span>
+            <span className="text-xs text-app-danger">Values must be ascending</span>
           )}
         </div>
 
         {/* Discovery Filters */}
         <div className="flex flex-col gap-3">
-          <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">Discovery Filters</span>
+          <span className="text-xs font-medium text-app-muted-foreground uppercase tracking-wider">Discovery Filters</span>
 
           {/* Include drafts toggle */}
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-300">Include drafts</span>
+            <span className="text-xs text-app-muted-foreground">Include drafts</span>
             <button
               type="button"
               role="switch"
@@ -271,7 +305,7 @@ function DiscoverSettingsDialog({
               onClick={() => onFilterChange({ ...filterDraft, includeDrafts: !filterDraft.includeDrafts })}
               className={cn(
                 'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-                filterDraft.includeDrafts ? 'bg-primary' : 'bg-slate-600'
+                filterDraft.includeDrafts ? 'bg-primary' : 'bg-app-surface'
               )}
             >
               <span
@@ -286,7 +320,7 @@ function DiscoverSettingsDialog({
           {/* Exclude modes */}
           {availableModes.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs text-slate-400">Exclude modes</span>
+              <span className="text-xs text-app-muted-foreground">Exclude modes</span>
               <div className="flex flex-wrap gap-1.5">
                 {availableModes.map((mode) => {
                   const isExcluded = filterDraft.excludeModes.includes(mode)
@@ -298,8 +332,8 @@ function DiscoverSettingsDialog({
                       className={cn(
                         'px-2 py-1 text-xs rounded transition-colors',
                         isExcluded
-                          ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                          : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                          ? 'bg-app-danger/20 text-app-danger border border-app-danger/30'
+                          : 'bg-app-surface text-app-muted-foreground hover:bg-app-surface'
                       )}
                     >
                       {mode}
@@ -313,7 +347,7 @@ function DiscoverSettingsDialog({
           {/* Exclude tags */}
           {availableTags.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs text-slate-400">Exclude tags</span>
+              <span className="text-xs text-app-muted-foreground">Exclude tags</span>
               <div className="flex flex-wrap gap-1.5">
                 {availableTags.map((tag) => {
                   const isExcluded = filterDraft.excludeTags.includes(tag)
@@ -325,8 +359,8 @@ function DiscoverSettingsDialog({
                       className={cn(
                         'px-2 py-1 text-xs rounded transition-colors',
                         isExcluded
-                          ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                          : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                          ? 'bg-app-danger/20 text-app-danger border border-app-danger/30'
+                          : 'bg-app-surface text-app-muted-foreground hover:bg-app-surface'
                       )}
                     >
                       {tag}
@@ -339,7 +373,7 @@ function DiscoverSettingsDialog({
 
           {/* Exclude IDs */}
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs text-slate-400">Exclude skill IDs (comma-separated)</span>
+            <span className="text-xs text-app-muted-foreground">Exclude skill IDs (comma-separated)</span>
             <input
               type="text"
               value={filterDraft.excludeIds.join(', ')}
@@ -350,28 +384,15 @@ function DiscoverSettingsDialog({
                   .filter(Boolean)
                 onFilterChange({ ...filterDraft, excludeIds: ids })
               }}
-              className="h-7 px-2 text-xs rounded border border-white/10 bg-slate-800 text-white focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-7 px-2 text-xs rounded border border-white/10 bg-app-surface text-white focus:outline-none focus:ring-1 focus:ring-primary"
               placeholder="skill-id-1, skill-id-2"
             />
           </div>
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2 pt-2 border-t border-white/10">
-          <button
-            type="button"
-            onClick={onSave}
-            className="px-3 py-1.5 text-xs rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1.5 text-xs rounded bg-slate-700 text-slate-300 hover:text-white hover:bg-slate-600 transition-colors"
-          >
-            Cancel
-          </button>
+        <div className="border-t border-white/10 pt-2">
+          <OverlayActionBar actions={actions} />
         </div>
       </div>
     </Dialog>
@@ -393,23 +414,23 @@ function BudgetGauge({
   const isOver = ratio > 1
 
   const colorClass = isOver
-    ? 'bg-red-500'
+    ? 'bg-app-danger'
     : ratio > 0.8
-      ? 'bg-yellow-500'
-      : 'bg-green-500'
+      ? 'bg-app-warning'
+      : 'bg-app-success'
 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
         <span>{formatChars(displayChars)} / {formatChars(budgetChars)} chars</span>
         {isOver && (
-          <span className="text-red-400">over budget</span>
+          <span className="text-app-danger">over budget</span>
         )}
       </div>
       <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
         <div
-          className={cn('h-full rounded-full transition-all', colorClass)}
-          style={{ width: `${percentage}%` }}
+          className={cn('h-full w-[var(--budget-progress)] rounded-full transition-all', colorClass)}
+          style={progressWidthStyle(percentage)}
         />
       </div>
     </div>

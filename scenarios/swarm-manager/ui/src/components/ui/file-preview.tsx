@@ -9,7 +9,7 @@
  * - Text: Plain text display
  *
  * Reads its file service from FileServiceContext — works with both
- * backlog items and initiatives.
+ * backlog items and goals.
  *
  * [REQ:REQ-P0-004] File preview for backlog details page
  */
@@ -87,7 +87,7 @@ export function FilePreview({
   return (
     <div
       className={cn(
-        "rounded-lg border border-white/10 bg-slate-800/30 overflow-hidden flex flex-col",
+        "rounded-lg border border-white/10 bg-app-surface-muted/30 overflow-hidden flex flex-col",
         className,
       )}
       data-testid={testId ?? "file-preview"}

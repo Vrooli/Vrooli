@@ -1,0 +1,567 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "interactive",
+      "reason": "A controlled specimen echoed the selected value into a status line; choosing renders the uncontrolled selection and asserts the checked state directly.",
+      "replacedBy": "choosing"
+    },
+    {
+      "id": "cards",
+      "reason": "Renamed variant-card and moved from a specimen to args; the badge is now a string option field.",
+      "replacedBy": "variant-card"
+    },
+    {
+      "id": "card-selection",
+      "reason": "The card variant uses the same selection logic as choosing, which asserts the checked state; the per-card test id was only for this specimen.",
+      "replacedBy": "choosing"
+    },
+    {
+      "id": "orientation",
+      "reason": "Rendered the group with no options (it threw); orientation-horizontal renders the horizontal option for real.",
+      "replacedBy": "orientation-horizontal"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultValue": "system",
+        "disabled": false,
+        "label": "Theme",
+        "options": [
+          {
+            "description": "Follow the appearance preference of this device.",
+            "label": "Use system setting",
+            "value": "system"
+          },
+          {
+            "description": "A bright canvas for daytime work.",
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "description": "A low-glare canvas for focused sessions.",
+            "label": "Dark",
+            "value": "dark"
+          }
+        ],
+        "orientation": "vertical",
+        "variant": "control"
+      },
+      "description": "A labelled group of radios with one selected.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Theme",
+          "role": "radiogroup"
+        },
+        {
+          "kind": "role",
+          "name": "Use system setting",
+          "role": "radio"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-selection-row]",
+          "value": "3"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]:has(input[value='system'])",
+          "value": "checked"
+        },
+        {
+          "attribute": "data-orientation",
+          "kind": "attribute",
+          "selector": "[data-rcl-radio-options]",
+          "value": "vertical"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Theme choice",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultValue": "system",
+        "disabled": false,
+        "label": "Theme",
+        "options": [
+          {
+            "description": "Follow the appearance preference of this device.",
+            "label": "Use system setting",
+            "value": "system"
+          },
+          {
+            "description": "A bright canvas for daytime work.",
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "description": "A low-glare canvas for focused sessions.",
+            "label": "Dark",
+            "value": "dark"
+          }
+        ],
+        "orientation": "vertical",
+        "variant": "control"
+      },
+      "description": "Pressing an option selects it and unselects the previous one.",
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]:has(input[value='dark'])",
+          "value": "checked"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]:has(input[value='system'])",
+          "value": "unchecked"
+        }
+      ],
+      "id": "choosing",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Dark",
+            "role": "radio"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Choosing an option",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultValue": "system",
+        "disabled": false,
+        "label": "Theme",
+        "options": [
+          {
+            "description": "Follow the appearance preference of this device.",
+            "label": "Use system setting",
+            "value": "system"
+          },
+          {
+            "description": "A bright canvas for daytime work.",
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "description": "A low-glare canvas for focused sessions.",
+            "label": "Dark",
+            "value": "dark"
+          }
+        ],
+        "orientation": "horizontal",
+        "variant": "control"
+      },
+      "axis": "orientation",
+      "covers": {
+        "orientation": [
+          "horizontal"
+        ]
+      },
+      "description": "Options flow in a row and wrap when they run out of room.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Theme",
+          "role": "radiogroup"
+        },
+        {
+          "attribute": "data-orientation",
+          "kind": "attribute",
+          "selector": "[data-rcl-radio-options]",
+          "value": "horizontal"
+        }
+      ],
+      "id": "orientation-horizontal",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Horizontal",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultValue": "read",
+        "description": "You can change this at any time.",
+        "disabled": false,
+        "label": "What should this machine be allowed to do?",
+        "options": [
+          {
+            "badge": "Chosen",
+            "description": "Read status and telemetry.",
+            "label": "Read only",
+            "value": "read"
+          },
+          {
+            "description": "Read and operate governed commands.",
+            "label": "Operate",
+            "value": "operate"
+          },
+          {
+            "description": "Read, operate, and destructive commands.",
+            "label": "Full control",
+            "value": "full"
+          }
+        ],
+        "orientation": "vertical",
+        "variant": "card"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "card"
+        ]
+      },
+      "description": "Each option gets a bordered surface whose whole area is the target; a badge rides inside the label.",
+      "expect": [
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-radio-options]",
+          "value": "card"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-radio-options][data-variant='card'] [data-rcl-selection-row]",
+          "value": "3"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-radio-card-head]"
+        },
+        {
+          "kind": "text",
+          "value": "Chosen"
+        }
+      ],
+      "id": "variant-card",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Cards",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Theme",
+        "options": [],
+        "orientation": "vertical",
+        "variant": "control"
+      },
+      "description": "A group with no options still renders its legend and no radios.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Theme",
+          "role": "radiogroup"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-selection-row]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No options",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": "system",
+        "disabled": false,
+        "label": "Theme",
+        "options": [
+          {
+            "description": "Follow the appearance preference of this device.",
+            "label": "Use system setting",
+            "value": "system"
+          }
+        ],
+        "orientation": "vertical",
+        "variant": "control"
+      },
+      "description": "A single option is a group of one.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Theme",
+          "role": "radiogroup"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-selection-row]",
+          "value": "1"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]:has(input[value='system'])",
+          "value": "checked"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One option",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": "eu-west",
+        "disabled": false,
+        "label": "Region",
+        "options": [
+          {
+            "label": "US East",
+            "value": "us-east"
+          },
+          {
+            "label": "US West",
+            "value": "us-west"
+          },
+          {
+            "label": "EU West",
+            "value": "eu-west"
+          },
+          {
+            "disabled": true,
+            "label": "EU Central",
+            "value": "eu-central"
+          },
+          {
+            "label": "Asia Pacific South",
+            "value": "ap-south"
+          },
+          {
+            "label": "Asia Pacific East",
+            "value": "ap-east"
+          }
+        ],
+        "orientation": "vertical",
+        "variant": "control"
+      },
+      "description": "Six options, one of them unavailable.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Region",
+          "role": "radiogroup"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-selection-row]",
+          "value": "6"
+        },
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]:has(input[value='eu-central'])",
+          "value": "true"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many options",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": "system",
+        "disabled": false,
+        "error": "Choose a theme before continuing.",
+        "label": "Theme",
+        "options": [
+          {
+            "description": "Follow the appearance preference of this device.",
+            "label": "Use system setting",
+            "value": "system"
+          },
+          {
+            "description": "A bright canvas for daytime work.",
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "description": "A low-glare canvas for focused sessions.",
+            "label": "Dark",
+            "value": "dark"
+          }
+        ],
+        "orientation": "vertical",
+        "variant": "control"
+      },
+      "description": "An error message is announced with the group and marks the chosen option.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Choose a theme before continuing."
+        },
+        {
+          "attribute": "data-invalid",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]:has(input[value='system'])",
+          "value": "true"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Choice is invalid",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": "system",
+        "description": "The organization administrator controls this setting.",
+        "disabled": true,
+        "label": "Theme",
+        "options": [
+          {
+            "description": "Follow the appearance preference of this device.",
+            "label": "Use system setting",
+            "value": "system"
+          },
+          {
+            "description": "A bright canvas for daytime work.",
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "description": "A low-glare canvas for focused sessions.",
+            "label": "Dark",
+            "value": "dark"
+          }
+        ],
+        "orientation": "vertical",
+        "variant": "control"
+      },
+      "description": "Every option is unavailable while the group is disabled.",
+      "expect": [
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-radio-group]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]:has(input[value='light'])",
+          "value": "true"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled group",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": "system",
+        "disabled": false,
+        "label": "Where should the nightly workspace export be delivered once it finishes running for the whole organization",
+        "options": [
+          {
+            "description": "The archive is written to the shared bucket and stays there for ninety days before it is removed automatically.",
+            "label": "Upload to s3://example-organization-exports/workspaces/2026/nightly/full-export-latest.tar.gz",
+            "value": "bucket"
+          },
+          {
+            "label": "Email every workspace owner a link to the finished archive that expires after twenty four hours",
+            "value": "email"
+          }
+        ],
+        "orientation": "vertical",
+        "variant": "control"
+      },
+      "description": "Long labels and hints, ending in unbroken identifiers, wrap inside the group instead of spilling.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "radiogroup"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-radio-group]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long labels",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "RadioGroup"
+}

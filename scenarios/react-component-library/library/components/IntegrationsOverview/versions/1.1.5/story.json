@@ -1,0 +1,577 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "all-ready-phone",
+      "reason": "The story wrapped the overview in a fixed 390px frame; the harness widths replace it, so the frame-less default covers the all-ready phone case."
+    },
+    {
+      "id": "needs-attention-phone",
+      "reason": "Same fixed 390px frame as all-ready-phone; replaced by needs-attention, which the harness renders at phone and desktop widths."
+    },
+    {
+      "id": "detail-phone",
+      "reason": "Fixed 390px frame; replaced by the frame-less detail story."
+    },
+    {
+      "id": "desktop",
+      "reason": "A fixed 1000px frame; the harness renders every story at desktop width already, so it only duplicated needs-attention."
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "checkedAt": "2026-10-28T23:41:00Z",
+        "groups": [
+          {
+            "id": "accounts",
+            "items": [
+              {
+                "id": "openrouter-key",
+                "initials": "OR",
+                "name": "OpenRouter",
+                "selectable": true,
+                "status": "ready",
+                "statusLabel": "Connected",
+                "subtitle": "API key · verified today"
+              }
+            ],
+            "label": "Accounts",
+            "width": "half"
+          },
+          {
+            "id": "agents",
+            "items": [
+              {
+                "id": "claude",
+                "initials": "CC",
+                "name": "Claude Code",
+                "status": "ready",
+                "subtitle": "Version 2.1.312"
+              },
+              {
+                "id": "grok",
+                "initials": "GK",
+                "name": "Grok",
+                "status": "ready",
+                "subtitle": "Version 0.2.72"
+              }
+            ],
+            "label": "Coding agents",
+            "width": "half"
+          },
+          {
+            "id": "apps",
+            "items": [
+              {
+                "facts": [
+                  {
+                    "label": "ID",
+                    "monospace": true,
+                    "value": "audio-tools"
+                  },
+                  {
+                    "label": "Health",
+                    "value": "scenario is healthy"
+                  }
+                ],
+                "features": [
+                  {
+                    "id": "dictation",
+                    "label": "Dictate into the composer"
+                  },
+                  {
+                    "id": "read-aloud",
+                    "label": "Read replies aloud"
+                  },
+                  {
+                    "available": false,
+                    "id": "wake-word",
+                    "label": "Wake word"
+                  }
+                ],
+                "iconPath": "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+                "id": "voice",
+                "name": "Voice",
+                "provider": "Audio Tools",
+                "status": "ready",
+                "subtitle": "Dictation, read-aloud and wake word"
+              },
+              {
+                "iconPath": "M3 4h18v12H3zM8 20h8M12 16v4",
+                "id": "remote",
+                "name": "Remote terminals",
+                "provider": "Bridge",
+                "status": "ready",
+                "subtitle": "Terminals on your other computers"
+              }
+            ],
+            "label": "Powered by other apps"
+          }
+        ],
+        "locale": "en-GB"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Overview",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Everything works: one summary line, then the grouped rows.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "All 5 ready"
+        },
+        {
+          "kind": "text",
+          "value": "Coding agents"
+        },
+        {
+          "kind": "text",
+          "value": "Claude Code"
+        },
+        {
+          "kind": "role",
+          "name": "Check again",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "All connected",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "checkedAt": "2026-10-28T23:41:00Z",
+        "groups": [
+          {
+            "id": "accounts",
+            "items": [
+              {
+                "id": "openrouter-key",
+                "initials": "OR",
+                "name": "OpenRouter",
+                "selectable": true,
+                "status": "ready",
+                "statusLabel": "Connected",
+                "subtitle": "API key · verified today"
+              }
+            ],
+            "label": "Accounts",
+            "width": "half"
+          },
+          {
+            "id": "agents",
+            "items": [
+              {
+                "id": "claude",
+                "initials": "CC",
+                "name": "Claude Code",
+                "status": "ready",
+                "subtitle": "Version 2.1.312"
+              },
+              {
+                "action": {
+                  "label": "Install"
+                },
+                "id": "grok",
+                "initials": "GK",
+                "inlineAction": true,
+                "name": "Grok",
+                "status": "missing",
+                "subtitle": "Not installed"
+              }
+            ],
+            "label": "Coding agents",
+            "width": "half"
+          },
+          {
+            "id": "apps",
+            "items": [
+              {
+                "facts": [
+                  {
+                    "label": "ID",
+                    "monospace": true,
+                    "value": "audio-tools"
+                  },
+                  {
+                    "label": "Health",
+                    "value": "scenario is healthy"
+                  }
+                ],
+                "features": [
+                  {
+                    "id": "dictation",
+                    "label": "Dictate into the composer"
+                  },
+                  {
+                    "id": "read-aloud",
+                    "label": "Read replies aloud"
+                  },
+                  {
+                    "available": false,
+                    "id": "wake-word",
+                    "label": "Wake word"
+                  }
+                ],
+                "iconPath": "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+                "id": "voice",
+                "name": "Voice",
+                "provider": "Audio Tools",
+                "status": "ready",
+                "subtitle": "Dictation, read-aloud and wake word"
+              },
+              {
+                "action": {
+                  "label": "Start Bridge"
+                },
+                "iconPath": "M3 4h18v12H3zM8 20h8M12 16v4",
+                "id": "remote",
+                "name": "Remote terminals",
+                "problem": {
+                  "description": "Your other computers can't open terminals here until Bridge is running.",
+                  "title": "Remote terminals are off"
+                },
+                "provider": "Bridge",
+                "status": "off",
+                "subtitle": "Terminals on your other computers"
+              }
+            ],
+            "label": "Powered by other apps"
+          }
+        ],
+        "locale": "en-GB"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Overview",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A stopped service and a missing tool are listed under the summary with one fix each.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Remote terminals are off"
+        },
+        {
+          "kind": "role",
+          "name": "Start Bridge",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Install",
+          "role": "button"
+        }
+      ],
+      "id": "needs-attention",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Needs attention",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "checkedAt": "2026-10-28T23:41:00Z",
+        "groups": [
+          {
+            "id": "accounts",
+            "items": [
+              {
+                "id": "openrouter-key",
+                "initials": "OR",
+                "name": "OpenRouter",
+                "selectable": true,
+                "status": "ready",
+                "statusLabel": "Connected",
+                "subtitle": "API key · verified today"
+              }
+            ],
+            "label": "Accounts",
+            "width": "half"
+          },
+          {
+            "id": "agents",
+            "items": [
+              {
+                "id": "claude",
+                "initials": "CC",
+                "name": "Claude Code",
+                "status": "ready",
+                "subtitle": "Version 2.1.312"
+              },
+              {
+                "id": "grok",
+                "initials": "GK",
+                "name": "Grok",
+                "status": "ready",
+                "subtitle": "Version 0.2.72"
+              }
+            ],
+            "label": "Coding agents",
+            "width": "half"
+          },
+          {
+            "id": "apps",
+            "items": [
+              {
+                "facts": [
+                  {
+                    "label": "ID",
+                    "monospace": true,
+                    "value": "audio-tools"
+                  },
+                  {
+                    "label": "Health",
+                    "value": "scenario is healthy"
+                  }
+                ],
+                "features": [
+                  {
+                    "id": "dictation",
+                    "label": "Dictate into the composer"
+                  },
+                  {
+                    "id": "read-aloud",
+                    "label": "Read replies aloud"
+                  },
+                  {
+                    "available": false,
+                    "id": "wake-word",
+                    "label": "Wake word"
+                  }
+                ],
+                "iconPath": "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+                "id": "voice",
+                "name": "Voice",
+                "provider": "Audio Tools",
+                "status": "ready",
+                "subtitle": "Dictation, read-aloud and wake word"
+              },
+              {
+                "iconPath": "M3 4h18v12H3zM8 20h8M12 16v4",
+                "id": "remote",
+                "name": "Remote terminals",
+                "provider": "Bridge",
+                "status": "ready",
+                "subtitle": "Terminals on your other computers"
+              }
+            ],
+            "label": "Powered by other apps"
+          }
+        ],
+        "locale": "en-GB",
+        "selectedId": "voice"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Overview",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Opening a row shows its features and technical facts with a way back.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Voice",
+          "role": "heading"
+        },
+        {
+          "kind": "text",
+          "value": "Dictate into the composer"
+        },
+        {
+          "kind": "role",
+          "name": "Back",
+          "role": "button"
+        }
+      ],
+      "id": "detail",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Detail view",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "checkedAt": null,
+        "groups": [
+          {
+            "id": "agents",
+            "items": [],
+            "label": "Coding agents"
+          }
+        ],
+        "loading": true,
+        "locale": "en-GB"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Overview",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Before the first check completes the summary says it is checking.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Checking…"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "First check running",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "checkedAt": null,
+        "error": "The service did not answer.",
+        "groups": [
+          {
+            "emptyText": "Nothing to show yet.",
+            "id": "agents",
+            "items": [],
+            "label": "Coding agents"
+          }
+        ],
+        "locale": "en-GB"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Overview",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "If the check cannot run the summary says so and the empty group explains it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Couldn't check what's connected"
+        },
+        {
+          "kind": "text",
+          "value": "The service did not answer."
+        }
+      ],
+      "id": "load-failed",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Check failed",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "checkedAt": "2026-10-28T23:41:00Z",
+        "groups": [
+          {
+            "id": "apps",
+            "items": [
+              {
+                "facts": [
+                  {
+                    "label": "ID",
+                    "monospace": true,
+                    "value": "audio-tools"
+                  },
+                  {
+                    "label": "Health",
+                    "value": "scenario is healthy"
+                  }
+                ],
+                "features": [
+                  {
+                    "id": "dictation",
+                    "label": "Dictate into the composer"
+                  },
+                  {
+                    "id": "read-aloud",
+                    "label": "Read replies aloud"
+                  },
+                  {
+                    "available": false,
+                    "id": "wake-word",
+                    "label": "Wake word"
+                  }
+                ],
+                "iconPath": "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+                "id": "long",
+                "name": "Voice dictation and read-aloud for every workspace in the organisation",
+                "provider": "Audio Tools",
+                "status": "ready",
+                "subtitle": "Provider req_7f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a60"
+              }
+            ],
+            "label": "Powered by other apps"
+          }
+        ],
+        "locale": "en-GB"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Overview",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long name, subtitle and unbroken identifier wrap inside their rows instead of widening the overview.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "req_7f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a60"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-integrations]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long names",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Integrations overview"
+}

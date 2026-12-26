@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "errorBoundary.root": {
+      "testId": "error-boundary-root",
+      "selector": "[data-testid=\"error-boundary-root\"]"
+    },
+    "errorBoundary.retryButton": {
+      "testId": "error-boundary-retry",
+      "selector": "[data-testid=\"error-boundary-retry\"]"
+    }
+  },
+  "dynamicSelectors": {},
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "c200867fd594b8e192c6db4a1c40a06340e712c4257ade9b30b169e66a53e23a",
+    "ui/src/consts/selectors.ts": "2d402a507a4adc9ea2e0f14631ee2de5b7dbbcb4aa4918e2766ad66d2bf9c4ae"
+  }
+}

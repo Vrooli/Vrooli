@@ -1,0 +1,170 @@
+{
+  "metadata": {
+    "name": "inbox-unreadable-app-link",
+    "description": "Given a link from an app that Planner cannot read or does not take, when Inbox opens it, then a card says the link can't be read and that nothing was added, and Planner writes nothing.",
+    "requirement": "PLAN-P1-007",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "inbox-handoff"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/inbox?source=nutrition-planner#source-intent=not-json",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open a Nooch link whose payload is not readable"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"inbox\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Inbox scene is active"
+        }
+      }
+    },
+    {
+      "id": "assert-03",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".handoff:has-text(\"This link can’t be read\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The card says the link can't be read"
+        },
+        "metadata": {
+          "label": "The card says the link can't be read"
+        }
+      }
+    },
+    {
+      "id": "assert-04",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".handoff [role=\"alert\"]",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Open it again from Nooch."
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "The card says where to retry"
+        },
+        "metadata": {
+          "label": "The card says where to retry"
+        }
+      }
+    },
+    {
+      "id": "navigate-05",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/inbox?source=unknown-app#source-intent=x",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open a link from an app Planner does not take"
+        }
+      }
+    },
+    {
+      "id": "wait-06",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": ".handoff:has-text(\"This link can’t be read\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The card says the link can't be read"
+        }
+      }
+    },
+    {
+      "id": "assert-07",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".handoff [role=\"alert\"]",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Nothing was added."
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "The card says nothing was added"
+        },
+        "metadata": {
+          "label": "The card says nothing was added"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "assert-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "assert-03",
+      "target": "assert-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "assert-04",
+      "target": "navigate-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "navigate-05",
+      "target": "wait-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "wait-06",
+      "target": "assert-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

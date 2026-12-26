@@ -107,7 +107,7 @@ test-genie execute my-scenario --phases structure
 **Go unit tests:**
 ```go
 func TestWorkflowCompiler_Order(t *testing.T) {
-    t.Run("orders nodes topologically [REQ:BAS-COMPILER-ORDER]", func(t *testing.T) {
+    t.Run("orders nodes topologically [REQ:DEMO-COMPILER-ORDER]", func(t *testing.T) {
         compiler := NewCompiler()
 
         nodes := []Node{
@@ -122,7 +122,7 @@ func TestWorkflowCompiler_Order(t *testing.T) {
         assert.Equal(t, []string{"a", "b", "c"}, extractIDs(ordered))
     })
 
-    t.Run("detects cycles [REQ:BAS-COMPILER-CYCLE]", func(t *testing.T) {
+    t.Run("detects cycles [REQ:DEMO-COMPILER-CYCLE]", func(t *testing.T) {
         compiler := NewCompiler()
 
         nodes := []Node{
@@ -140,7 +140,7 @@ func TestWorkflowCompiler_Order(t *testing.T) {
 
 **Vitest unit tests:**
 ```typescript
-describe('WorkflowStore [REQ:BAS-WORKFLOW-STATE]', () => {
+describe('WorkflowStore [REQ:DEMO-WORKFLOW-STATE]', () => {
   it('initializes with empty workflow', () => {
     const store = useWorkflowStore();
 
@@ -182,7 +182,7 @@ describe('WorkflowStore [REQ:BAS-WORKFLOW-STATE]', () => {
 | API endpoints | HTTP responses correct | POST /projects returns 201 |
 | Database integration | Data persists correctly | Project saved to the scenario's configured datastore (for example, embedded SQLite) |
 | UI workflows | User flows complete | Create project via form |
-| Cross-scenario | Inter-scenario communication | BAS executes Browserless |
+| Cross-scenario | Inter-scenario communication | Device Control drives the browser engine |
 
 ### Implementation Patterns
 
@@ -194,7 +194,7 @@ func TestProjectsAPI_Integration(t *testing.T) {
         t.Skip("Skipping integration test in short mode")
     }
 
-    t.Run("creates and retrieves project [REQ:BAS-PROJECT-CRUD]", func(t *testing.T) {
+    t.Run("creates and retrieves project [REQ:DEMO-PROJECT-CRUD]", func(t *testing.T) {
         client := NewTestClient(apiURL)
 
         // Create project
@@ -216,42 +216,7 @@ func TestProjectsAPI_Integration(t *testing.T) {
 }
 ```
 
-**BAS workflow tests:**
-```json
-{
-  "name": "create-project-e2e",
-  "requirements": ["BAS-PROJECT-CREATE-E2E"],
-  "steps": [
-    {
-      "action": "navigate",
-      "url": "http://localhost:3000"
-    },
-    {
-      "action": "click",
-      "selector": "[data-testid='create-project-btn']"
-    },
-    {
-      "action": "type",
-      "selector": "[data-testid='project-name-input']",
-      "text": "E2E Test Project"
-    },
-    {
-      "action": "click",
-      "selector": "[data-testid='submit-btn']"
-    },
-    {
-      "action": "waitFor",
-      "selector": "[data-testid='project-card']",
-      "timeout": 5000
-    },
-    {
-      "action": "assertText",
-      "selector": "[data-testid='project-card'] h3",
-      "text": "E2E Test Project"
-    }
-  ]
-}
-```
+Use [a typed browser workflow](../guides/end-to-end-example.md) to exercise the same journey through the UI. Inspect the initial state, the submitted action and the final assertion.
 
 ### Benefits
 
@@ -312,8 +277,8 @@ Choose preset based on feedback speed needed:
 | Component | Layer 1 | Layer 2 | Layer 3 |
 |-----------|---------|---------|---------|
 | API | Config validation | Go unit tests | Integration tests |
-| UI | Package.json valid | Vitest tests | BAS workflows |
-| CLI | service.json valid | BATS tests | Integration tests |
+| UI | Package.json valid | Vitest tests | browser workflows |
+| CLI | service.json valid | Go CLI tests | Integration tests |
 
 ---
 
@@ -352,10 +317,10 @@ test-genie execute my-scenario --phases integration
 
 ### Step 4: Business Validation
 
-Add BAS workflows for user journeys:
+Add browser workflows for user journeys. Use the workflow phase for browser validation and the business phase for requirements coverage.
 
 ```bash
-# Run business tests
+test-genie execute my-scenario --phases workflow
 test-genie execute my-scenario --phases business
 ```
 
@@ -452,7 +417,7 @@ graph LR
 ## See Also
 
 - [Phased Testing Guide](../guides/phased-testing.md) - How phases execute
-- [Scenario Unit Testing](../phases/unit/scenario-unit-testing.md) - Layer 2 implementation
-- [UI Automation with BAS](../phases/playbooks/ui-automation-with-bas.md) - Layer 3 implementation
+- [Unit Phase](../phases/unit/README.md) - Layer 2 implementation
+- [Workflow Phase](../phases/workflow/README.md) - Layer 3 implementation
 - [Validation Best Practices](../guides/validation-best-practices.md) - Multi-layer requirements
 - [Presets Reference](../reference/presets.md) - Quick/Smoke/Comprehensive definitions

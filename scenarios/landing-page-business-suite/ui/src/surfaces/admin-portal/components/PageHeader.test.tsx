@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import type { ReactElement } from 'react';
-import { render, screen } from '@testing-library/react';
+import { renderWithProviders as render } from "@vrooli/api-base/testing";
+import type { ComponentProps, ReactElement } from 'react';
+import { screen } from "@testing-library/react";
 import { Users } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
 import { PageHeader } from './PageHeader';
@@ -21,8 +22,8 @@ describe('PageHeader', () => {
         title="User Accounts"
         description="Manage users"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />
     );
@@ -37,8 +38,8 @@ describe('PageHeader', () => {
       <PageHeader
         title="Settings"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />
     );
@@ -51,13 +52,13 @@ describe('PageHeader', () => {
       <PageHeader
         title="User Accounts"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />
     );
 
-    expect(container.querySelector('.bg-emerald-500\\/10')).toBeInTheDocument();
+    expect(container.querySelector('.bg-app-success\\/10')).toBeInTheDocument();
   });
 
   it('renders with actions', () => {
@@ -65,8 +66,8 @@ describe('PageHeader', () => {
       <PageHeader
         title="User Accounts"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         actions={<Button data-testid="action-btn">Add User</Button>}
         testId="header"
       />
@@ -76,13 +77,14 @@ describe('PageHeader', () => {
   });
 
   it('accepts deprecated variant prop for backwards compatibility', () => {
+    const legacyProps = { variant: 'icon-title' } as unknown as ComponentProps<typeof PageHeader>;
     renderWithRouter(
       <PageHeader
-        variant="icon-title"
+        {...legacyProps}
         title="User Accounts"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />
     );
@@ -95,8 +97,8 @@ describe('PageHeader', () => {
       <PageHeader
         title="Admin Home"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />,
       '/admin'

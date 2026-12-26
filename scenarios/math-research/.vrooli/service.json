@@ -1,0 +1,142 @@
+{
+  "$schema": "../../../.vrooli/schemas/service.schema.json",
+  "version": "1.0.0",
+  "maturity": "greenfield",
+  "service": {
+    "parent": "vrooli",
+    "name": "math-research",
+    "displayName": "Math Research",
+    "description": "Immutable formal problem records, checked Lean proof receipts, and resumable research attempts",
+    "version": "0.1.0",
+    "type": "scenario",
+    "category": "research",
+    "class": "meta",
+    "tags": ["go-api", "go-cli", "lean", "formal-verification"]
+  },
+  "storage": {
+    "entries": {
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "math-research.db",
+        "format": "sqlite",
+        "regenerable": false,
+        "rationale": "Stores registered problems, proof bytes and verification receipts, and attempt checkpoints.",
+        "budget": {"max_bytes": "1GiB", "rationale": "The first live checks used 160 KiB across the database and WAL on 2026-11-28. The review threshold allows an append-only history of problems and attempts with text fields capped at 1 MiB."},
+        "sqlite_maintenance": {"mode": "reuse", "rationale": "Research records are retained and database pages do not require routine reclamation."}
+      },
+      "database-wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "math-research.db-wal",
+        "format": "sqlite",
+        "regenerable": false,
+        "rationale": "SQLite write-ahead log can contain committed research records.",
+        "budget": {"max_bytes": "16MiB", "rationale": "Measured 156 KiB on 2026-11-28. The review threshold flags a reader blocking SQLite checkpoints."}
+      },
+      "database-shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "math-research.db-shm",
+        "format": "sqlite",
+        "regenerable": false,
+        "rationale": "SQLite-managed shared memory coordinates database readers and writers.",
+        "budget": {"max_bytes": "1MiB", "rationale": "Measured 32 KiB on 2026-11-28. The review threshold flags unusual coordination file growth."}
+      },
+      "deployment-report": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "deployment/deployment-report.json",
+        "format": "json",
+        "regenerable": false,
+        "rationale": "Preserves the latest timestamped dependency and deployment evaluation at the time Scenario Dependency Analyzer ran.",
+        "budget": {"max_bytes": "5MiB", "rationale": "Measured 821297 bytes on 2026-11-28 after the first dependency analysis."}
+      }
+    }
+  },
+  "cli": {
+    "enabled": true,
+    "command": "math-research",
+    "adapter": {"kind": "go_module", "module_dir": "cli"},
+    "artifacts": {"manifest": {}, "build_metadata": {}},
+    "source_build": {"kind": "go_module"},
+    "invoke": {"kind": "installed_command", "command": "math-research"},
+    "freshness": {"inputs": ["cli/**", ".vrooli/service.json"]}
+  },
+  "ports": {
+    "api": {"env_var": "API_PORT", "description": "Local Math Research Connect API", "range": "15000-19999"}
+  },
+  "lifecycle": {
+    "version": "2.0.0",
+    "health": {
+      "description": "Checks the Math Research API and research database.",
+      "endpoints": {"api": "/health"},
+      "checks": [
+        {
+          "name": "api_endpoint",
+          "type": "http",
+          "target": "http://localhost:${API_PORT}/health",
+          "critical": true,
+          "timeout": 5000,
+          "interval": 30000
+        }
+      ],
+      "startup_grace_period": 10000
+    }
+  },
+  "dependencies": {
+    "resources": {
+      "mathlib": {
+        "type": "mathlib",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Provides a pinned Lean and Mathlib profile for offline proof verification.",
+        "degraded_behavior": "Problem and checkpoint operations remain available. Operations that check Lean proofs report the unavailable checker."
+      }
+    },
+    "scenarios": {
+      "agent-manager": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "try_start",
+        "description": "Reconciles the protected prover profile and executes research workflows.",
+        "degraded_behavior": "Problem records, direct proof checking, and stored checkpoints remain available while Agent Manager prover workflows are unavailable.",
+        "config": {
+          "declarations": {
+            "reconcile": true,
+            "profileMode": "update_if_unmodified",
+            "sources": [
+              ".vrooli/agent-manager/prover.json",
+              ".vrooli/agent-manager/prove-workflow.json",
+              ".vrooli/agent-manager/research-author.json",
+              ".vrooli/agent-manager/research-reviewer.json",
+              ".vrooli/agent-manager/research-author-workflow.json",
+              ".vrooli/agent-manager/research-reviewer-workflow.json"
+            ]
+          }
+        }
+      },
+      "workspace-sandbox": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Recovers exact proof or checkpoint bytes from a terminal prover's protected workspace.",
+        "degraded_behavior": "Attempts whose handoff requires the protected workspace remain pending until its evidence is readable."
+      }
+    }
+  },
+  "components": {
+    "api": {
+      "role": "api",
+      "build": {"kind": "go_module", "dir": "api"},
+      "run": {"argv": ["{{bin.api}}"], "port": "api", "cwd": "api"}
+    }
+  }
+}

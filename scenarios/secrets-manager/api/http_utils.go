@@ -4,20 +4,25 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"path/filepath"
+	"strings"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
-// getVrooliRoot returns the Vrooli installation root directory.
-// It checks VROOLI_ROOT environment variable first, then falls back to ~/Vrooli.
+// getVrooliRoot returns the active repo root using only contract resolution.
 func getVrooliRoot() string {
-	if root := os.Getenv("VROOLI_ROOT"); root != "" {
-		return root
+	for _, key := range []string{"VROOLI_SOURCE_ROOT", "VROOLI_ROOT"} {
+		if root := strings.TrimSpace(os.Getenv(key)); root != "" {
+			if resolved, err := repocontract.FindRepoRootFromPath(root); err == nil {
+				return resolved
+			}
+		}
 	}
-	home, err := os.UserHomeDir()
+	root, err := repocontract.ResolveRepoRoot()
 	if err != nil {
-		return filepath.Join(os.TempDir(), "Vrooli")
+		return ""
 	}
-	return filepath.Join(home, "Vrooli")
+	return root
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
@@ -26,8 +31,4 @@ func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
 	if err := json.NewEncoder(w).Encode(payload); err != nil && logger != nil {
 		logger.Error("failed to write JSON response: %v", err)
 	}
-}
-
-func stringPtr(s string) *string {
-	return &s
 }

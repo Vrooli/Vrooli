@@ -1,28 +1,26 @@
-# BAS Automation
+# Browser workflows
 
-Store automation workflows here. Keep it short:
+Keep scenario-owned browser checks and their fixtures here.
 
 - `cases/<operational-target>/<surface>/` mirrors operational targets (rename folders as needed).
 - `flows/` contains multi-surface user flows.
 - `actions/` hosts fixtures referenced via `@fixture/<slug>`.
 - `seeds/` includes optional setup scripts when deterministic data is required.
 
-Each workflow JSON must include:
+A read-only case can use this metadata.
 
 ```json
 {
   "metadata": {
     "description": "What the workflow validates",
     "requirement": "REQ-ID",
-    "version": 1
+    "version": "1",
+    "execution_mode": "observer"
   }
 }
 ```
 
-Reference selectors via `@selector/<key>` from `ui/src/consts/selectors.ts`. After adding or moving a workflow, run from the scenario directory:
-
-```bash
-test-genie registry build
-```
-
-This regenerates `bas/registry.json`, which is tracked so other agents can see which files exist, which requirements they validate, and what fixtures they depend on.
+Reference selectors via `@selector/<key>` from `ui/src/consts/selectors.ts`. The
+test suite discovers workflows from this directory when it runs. Keep
+`metadata.requirement` and selector references valid so the generated test
+inventory can show which requirements and fixtures each workflow covers.

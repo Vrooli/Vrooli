@@ -1,0 +1,266 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "items": [
+          {
+            "id": "review",
+            "label": "Review the draft",
+            "value": "review"
+          },
+          {
+            "id": "approve",
+            "label": "Approve the budget",
+            "value": "approve"
+          },
+          {
+            "id": "publish",
+            "label": "Publish the release",
+            "value": "publish"
+          }
+        ],
+        "label": "Release steps"
+      },
+      "description": "Each step has its own drag handle named for the step it moves.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Release steps",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sortable] [data-rcl-sortable-item]",
+          "value": "3"
+        },
+        {
+          "kind": "role",
+          "name": "Reorder Approve the budget",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Three reorderable steps",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "disabled": true,
+        "items": [
+          {
+            "id": "review",
+            "label": "Review the draft",
+            "value": "review"
+          },
+          {
+            "id": "approve",
+            "label": "Approve the budget",
+            "value": "approve"
+          },
+          {
+            "id": "publish",
+            "label": "Publish the release",
+            "value": "publish"
+          }
+        ],
+        "label": "Release steps"
+      },
+      "description": "A disabled list keeps its order and every handle is inert.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sortable] [data-rcl-sortable-handle]:disabled",
+          "value": "3"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Reordering disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "items": [],
+        "label": "Release steps"
+      },
+      "description": "An empty list renders its label and no items.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sortable] [data-rcl-sortable-item]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No steps",
+      "reason": "With no items there are no handles or rows to paint; the list is a labelled container with no height.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "review",
+            "label": "Review the draft",
+            "value": "review"
+          }
+        ],
+        "label": "Release steps"
+      },
+      "description": "A single step still has a handle and cannot move.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sortable] [data-rcl-sortable-item]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One step",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "review",
+            "label": "Review the draft",
+            "value": "review"
+          },
+          {
+            "id": "approve",
+            "label": "Approve the budget",
+            "value": "approve"
+          },
+          {
+            "id": "publish",
+            "label": "Publish the release",
+            "value": "publish"
+          },
+          {
+            "id": "notify",
+            "label": "Notify the regions",
+            "value": "notify"
+          },
+          {
+            "id": "archive",
+            "label": "Archive the notes",
+            "value": "archive"
+          },
+          {
+            "id": "measure",
+            "label": "Measure the rollout",
+            "value": "measure"
+          },
+          {
+            "id": "retire",
+            "label": "Retire the old flow",
+            "value": "retire"
+          },
+          {
+            "id": "report",
+            "label": "Report the outcome",
+            "value": "report"
+          }
+        ],
+        "label": "Release steps"
+      },
+      "description": "A long list keeps one handle per step.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sortable] [data-rcl-sortable-item]",
+          "value": "8"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many steps",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "long",
+            "label": "Quarterly regional operations review for the delegated administrator agreement https://example.test/steps/0123456789abcdef0123456789abcdef0123456789abcdef",
+            "value": "long"
+          },
+          {
+            "id": "short",
+            "label": "Approve",
+            "value": "short"
+          }
+        ],
+        "label": "Release steps"
+      },
+      "description": "Long step labels wrap beside the handle without spilling out.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sortable] [data-rcl-sortable-item]",
+          "value": "2"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-sortable]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long labels and an unbroken token",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Sortable"
+}

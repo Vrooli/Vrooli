@@ -1,0 +1,80 @@
+.meal-media-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.meal-media-frame > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.meal-card-art.has-eligible-media::before,
+.meal-card-art.has-eligible-media::after {
+  content: none;
+}
+
+.meal-media-frame > .meal-media-caption {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.meal-media-frame > .meal-media-credit {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: block;
+  width: calc(100% - 145px);
+  max-width: 250px;
+  overflow: hidden;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-muted-foreground);
+  font-size: 10px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.meal-media-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 767px) {
+  .meal-card-art > .meal-media-caption { right: 4px; bottom: 4px; }
+  .meal-card-art > .meal-media-credit { left: 4px; bottom: 4px; width: calc(100% - 115px); padding: 3px 5px; font-size: 9px; }
+}
+
+.recipe-hero-media {
+  display: grid;
+  min-width: 0;
+  min-height: 160px;
+  max-height: 300px;
+  aspect-ratio: 1.8;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+
+.recipe-hero-media:not(.has-eligible-media) {
+  align-content: center;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .recipe-hero-media { max-height: 220px; }
+}

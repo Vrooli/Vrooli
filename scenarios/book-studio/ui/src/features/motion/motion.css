@@ -1,0 +1,27 @@
+/* Motion that does not come from a Rive scene: the seal's press and the few
+   transitions the concept and book views share. Durations follow the corpus
+   rules: enter under 300 ms on an ease-out, nothing scales from zero. */
+
+.seal { display: block; flex: none; overflow: visible; color: var(--studio-stamp); }
+.seal-disc { fill: color-mix(in srgb, var(--studio-paper) 92%, transparent); }
+.seal-ring { fill: none; stroke: currentColor; stroke-width: 1.6; }
+.seal-ring-inner { stroke-width: 1; }
+.seal-ticks line { stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; }
+.seal-glyph { fill: currentColor; }
+.seal-glyph-line { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.seal[data-pressing="true"] { animation: seal-press 240ms var(--studio-ease-out) both; transform-origin: 50% 50%; }
+@keyframes seal-press {
+  from { opacity: 0; transform: scale(1.28) rotate(-9deg); }
+  62% { opacity: 1; transform: scale(0.97) rotate(1.5deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seal[data-pressing="true"] { animation: none; }
+}
+
+.seal-scene { position: relative; display: block; flex: none; color: var(--studio-stamp); }
+.seal-scene > .seal { position: absolute; inset: 0; }
+.seal-canvas { display: block; inline-size: 100%; block-size: 100%; }
+.seal-scene[data-playing="false"] > .seal-canvas { visibility: hidden; }

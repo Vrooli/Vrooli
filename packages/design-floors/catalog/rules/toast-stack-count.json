@@ -1,0 +1,52 @@
+{
+  "id": "toast-stack-count",
+  "order": 20,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": {
+    "maxViolations": 0,
+    "maximumCount": 3,
+    "selector": "[data-rcl-toast]"
+  },
+  "fixTemplate": "Keep no more than three toasts open at once.",
+  "pastFailure": "Too many simultaneous toasts competed for attention.",
+  "source": "L02.106",
+  "calibration": "toast-stack-count.json",
+  "reportProfiles": [
+    "page-detector/v1"
+  ],
+  "copy": {
+    "labelKey": "workbench.component.fitLabelToastStackCount",
+    "label": "At most three toasts",
+    "detailKey": "workbench.component.fitDetailToastStackCountFail",
+    "detail": "Keep the open toast stack to three items or fewer.",
+    "report": {
+      "probes": [
+        "{\"violations\":1,\"sample\":\"4 toasts\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailToastStackCountFail",
+        "fallback": "More than three toasts are open."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailToastStackCountPass",
+        "fallback": "The toast stack has three items or fewer."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  }
+}

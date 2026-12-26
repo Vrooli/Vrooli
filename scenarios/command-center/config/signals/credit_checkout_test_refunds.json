@@ -1,0 +1,24 @@
+{
+  "coverage": "NOW",
+  "description": "Signed test checkouts. Paid orders display whether the funding owner recorded a refund.",
+  "format": "integer",
+  "id": "credit_checkout_test_refunds",
+  "kind": "funnel",
+  "label": "Credit top-ups · Test payments and refunds",
+  "shape": "series",
+  "source": {
+    "binding": "scenario:landing-page-business-suite",
+    "contractVersion": "business-digest.v1",
+    "expectedUnit": "count",
+    "featureId": "commerce_funnel/test/credit-top-up",
+    "integrationId": "landing-page-business-suite",
+    "origin": "production",
+    "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+    "select": "commerce_funnel/test/credit-top-up",
+    "selector": "commerce_funnel/test/credit-top-up",
+    "sourceTimePolicy": "producer_required",
+    "team": "monetization",
+    "ttlSeconds": 300
+  },
+  "unit": "count"
+}

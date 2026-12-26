@@ -7,11 +7,11 @@
  */
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SidebarHeader } from "./SidebarHeader";
 import { SidebarNavigation } from "./SidebarNavigation";
 import { useSidebarStore, type SectionId } from "../../store/sidebarStore";
-import { useIsMobile } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { cn } from "../../lib/utils";
 
 interface PipelineSidebarProps {
@@ -22,7 +22,7 @@ interface PipelineSidebarProps {
 export function PipelineSidebar({ onSectionClick }: PipelineSidebarProps) {
   const collapsed = useSidebarStore((s) => s.collapsed);
   const toggleCollapsed = useSidebarStore((s) => s.toggleCollapsed);
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 767px)");
 
   // On mobile the sidebar is always expanded inside the drawer
   const isCollapsed = isMobile ? false : collapsed;
@@ -30,8 +30,8 @@ export function PipelineSidebar({ onSectionClick }: PipelineSidebarProps) {
   return (
     <aside
       className={cn(
-        "relative flex h-full flex-col border-r border-white/10 bg-slate-950/50 transition-all duration-300",
-        isMobile ? "w-full" : isCollapsed ? "w-14" : "w-72"
+        "relative flex h-full flex-col border-r border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-950)]/50 transition-all duration-300",
+        isMobile ? "w-full" : isCollapsed ? "w-14" : "w-72",
       )}
     >
       {/* Scrollable content */}
@@ -51,16 +51,21 @@ export function PipelineSidebar({ onSectionClick }: PipelineSidebarProps) {
 
       {/* Collapse toggle button — hidden on mobile (drawer handles open/close) */}
       {!isMobile && (
-        <div className="border-t border-white/10 p-2">
+        <div className="border-t border-[color:var(--color-contrast-light)]/10 p-2">
           <Button
             variant="ghost"
             size="sm"
             onClick={toggleCollapsed}
+            aria-label={
+              isCollapsed
+                ? "Expand pipeline sidebar"
+                : "Collapse pipeline sidebar"
+            }
             className={cn(
-              "w-full justify-center text-slate-400 hover:text-slate-200",
-              isCollapsed && "px-0"
+              "w-full justify-center text-app-muted-foreground hover:text-[color:var(--color-neutral-slate-200)]",
+              isCollapsed && "px-0",
             )}
-          >
+           shape="square">
             {isCollapsed ? (
               <ChevronRight className="h-4 w-4" />
             ) : (

@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type React from 'react'
+import { fireEvent, render, screen, waitFor } from '@/test-utils/renderWithProviders'
 import { MemberDetailPanel } from './MemberDetailPanel'
 import type { TeamDetails, TeamMember } from '@/types/team'
 import * as heartbeatService from '@/services/heartbeatService'
-import { useSelectionStore } from '@/stores/selectionStore'
+
+const navigateMock = vi.fn()
+
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigateMock,
+}))
 
 const toastMock = vi.fn()
 
-vi.mock('@/hooks/use-toast', () => ({
-  toast: (...args: unknown[]) => toastMock(...args),
+vi.mock('@/lib/notifications', () => ({
+  useNotifications: () => (...args: unknown[]) => toastMock(...args),
 }))
 
 vi.mock('./MemberScheduleSection', () => ({
@@ -37,7 +42,6 @@ vi.mock('@/services/heartbeatService', async () => {
 describe('MemberDetailPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    useSelectionStore.getState().clearAllSelection()
 
     vi.mocked(heartbeatService.getResponsibilities).mockResolvedValue('')
     vi.mocked(heartbeatService.getHeartbeatInstructions).mockResolvedValue('')
@@ -81,16 +85,16 @@ describe('MemberDetailPanel', () => {
       action: expect.anything(),
     }))
 
-    const toastArg = toastMock.mock.calls[0]?.[0] as { action?: React.ReactElement }
+    const toastArg = toastMock.mock.calls[0]?.[0] as { action?: { label: string; onSelect: () => void } }
     expect(toastArg.action).toBeTruthy()
 
     if (!toastArg.action) {
       throw new Error('Expected toast action to exist')
     }
 
-    render(toastArg.action)
-    fireEvent.click(screen.getByRole('button', { name: 'Open Run' }))
+    expect(toastArg.action.label).toBe('Open Run')
+    toastArg.action.onSelect()
 
-    expect(useSelectionStore.getState().selectedRunId).toBe('run-new-1')
+    expect(navigateMock).toHaveBeenCalledWith('/runs/run-new-1')
   })
 })

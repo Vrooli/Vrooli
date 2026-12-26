@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outreach Readiness Check — free browser-only pre-check</title>
+<style>
+  :root { --ink:#17231f; --muted:#5c6b64; --line:#dbe4df; --soft:#f4f8f6; --accent:#126b4b; --warn:#fff4dd; --bad:#8a2b2b; --good:#0f6b4b; }
+  body { font: 16px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; color: var(--ink); max-width: 860px; margin: 32px auto; padding: 0 20px; }
+  h1 { line-height: 1.15; margin-bottom: .2em; }
+  h2 { font-size: 1.1rem; margin-top: 1.8em; border-bottom: 1px solid var(--line); padding-bottom: .25em; }
+  .kicker { font: 600 12px/1.4 system-ui; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .meta { color: var(--muted); font-size: 13px; }
+  aside { padding: 12px 15px; background: var(--warn); border-left: 4px solid #a76800; margin: 16px 0; }
+  label { display: block; font-weight: 600; margin-top: 12px; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; margin-top: 4px; }
+  textarea { min-height: 160px; resize: vertical; }
+  button { margin-top: 12px; background: var(--accent); color: #fff; border: 0; border-radius: 7px; padding: 10px 15px; font: 600 14px/1.2 system-ui; cursor: pointer; }
+  .results { margin-top: 18px; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--soft); }
+  .result { margin: .4em 0; padding: .4em .55em; border-left: 3px solid var(--accent); background: #fff; border-radius: 0 6px 6px 0; font-size: 14px; }
+  .result.bad { border-left-color: var(--bad); color: var(--bad); }
+  .result.warn { border-left-color: #a76800; }
+  .result.good { border-left-color: var(--good); color: var(--good); }
+  .footer-note { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 12px; color: var(--muted); font-size: 13px; }
+  code { font-size: .88em; background: var(--soft); padding: 1px 4px; border-radius: 3px; }
+</style>
+<main>
+  <p class="kicker">Free browser-only tool · prepared proof asset, not published</p>
+  <h1>Outreach Readiness Check</h1>
+  <p class="meta">Paste a draft outreach message to check length, missing placeholders, opt-out text, slop phrases and unsupported-claim words. Everything runs in your browser; nothing is sent, stored or uploaded.</p>
+
+  <aside><strong>Not a sending tool and not approval.</strong> A real message still needs verified recipient facts, the operator setup card, a Vrooli Mail unsent draft, a Notification Hub exact-revision approval and a separate send grant. This check cannot approve or send anything.</aside>
+
+  <label for="subject">Subject (optional)</label>
+  <input id="subject" placeholder="Specific subject line">
+  <label for="body">Message body</label>
+  <textarea id="body" placeholder="Hi {{first_name}} — a specific observation and one small question..."></textarea>
+  <button id="check" type="button">Check this draft</button>
+  <div id="results" class="results" aria-live="polite"><p class="meta">Results will appear here.</p></div>
+
+  <h2>What it checks</h2>
+  <ul>
+    <li>Word count guidance (aim for 120 words or fewer on outbound).</li>
+    <li>Unfilled generic tokens such as <code>[company]</code> or single-brace placeholders.</li>
+    <li>Presence of a working opt-out phrase (“stop” / “unsubscribe” / “opt out”).</li>
+    <li>Common slop/filler phrases and unsupported performance-claim words for review.</li>
+    <li>Whether the first message includes a clear question.</li>
+  </ul>
+
+  <h2>What it cannot check</h2>
+  <ul>
+    <li>Whether the recipient facts are true and recently verified (re-check within 14 days).</li>
+    <li>Whether a claim has registered evidence, or whether the offer is approved and released.</li>
+    <li>Whether the channel/jurisdiction is allowed — the dated rule register owns that.</li>
+    <li>Whether the recipient is suppressed — check the suppression store and Vrooli Mail.</li>
+  </ul>
+
+  <p class="footer-note"><strong>Email capture / lead magnet pattern (not connected here):</strong> this prepared asset deliberately includes no live form, cookie, analytics or external script. A deployed version would host through <code>landing-page-business-suite</code> or <code>funnel-builder</code>, add explicit consent with double opt-in, honor unsubscribe, keep the list outside the repository and record activation/conversion through the offer owner. No address is collected by this page.</p>
+</main>
+<script>
+(function () {
+  var slop = [/just checking in/i, /just following up/i, /touch(ing)? base/i, /hope (this|you) (finds|are|is) (you )?well/i, /quick question/i, /game[- ]changer/i, /revolutionary/i, /world[- ]class/i, /cutting[- ]edge/i, /unlock (the )?potential/i, /supercharge/i, /synergy/i, /act now/i, /limited time/i, /risk[- ]free/i, /dear (sir|madam)/i, /to whom it may concern/i, /at your earliest convenience/i, /as per my last email/i, /circle back/i];
+  var claim = [/proven/i, /trusted by/i, /used by\s+\d/i, /(thousands|hundreds) of/i, /increase[sd]? (your )?(leads|sales|revenue|bookings)/i, /double your/i, /guaranteed? results?/i, /case stud(y|ies)/i, /clients? (saw|report)/i, /best[- ]in[- ]class/i, /leading provider/i, /guarantee[sd]?/i];
+  var generic = /(\[(company|name|business|first name|your name)\]|(^|[^{])\{(company|name|business|first_name)\}(?!\}))/i;
+  var negated = /\b(no|not|never|without|isn't|aren't|don't|do not|can't|cannot)\b/i;
+
+  function add(list, severity, text) {
+    var row = document.createElement('div');
+    row.className = 'result ' + severity;
+    row.textContent = text;
+    list.appendChild(row);
+  }
+
+  document.getElementById('check').addEventListener('click', function () {
+    var subject = document.getElementById('subject').value || '';
+    var body = document.getElementById('body').value || '';
+    var text = (subject + ' ' + body).trim();
+    var results = document.getElementById('results');
+    results.innerHTML = '';
+    if (!text) { add(results, 'warn', 'Paste a draft first.'); return; }
+    var words = (body.match(/[A-Za-z0-9$%']+/g) || []).length;
+    add(results, words > 120 ? 'warn' : 'good', 'Body word count: ' + words + (words > 120 ? ' (aim for 120 or fewer).' : ' (within 120-word guidance).'));
+    if (generic.test(text)) add(results, 'bad', 'Generic/unfilled token found. Replace with a verified value or explicit placeholder before any review.');
+    if (/\{\{[a-z_]+\}\}|__[A-Z0-9_]+__/.test(text)) add(results, 'warn', 'Explicit placeholder token remains; resolve it from verified public business information or the operator setup card before approval.');
+    if (/\b(stop|unsubscribe|opt[- ]?out)\b/i.test(text)) add(results, 'good', 'Opt-out wording present. Confirm the operator-approved footer/sender identity/postal address is complete.');
+    else add(results, 'warn', 'No opt-out wording found. Commercial email needs an operator-approved opt-out line and postal address.');
+    if (!/\?/.test(body)) add(results, 'warn', 'No question mark found. Make the one small ask unmistakable.');
+    slop.forEach(function (re) { if (re.test(text)) add(results, 'warn', 'Slop/filler phrase for review: ' + re.source.replace(/\\b|\\/g, '').slice(0, 40)); });
+    claim.forEach(function (re) {
+      var m = text.match(re);
+      if (m) {
+        var idx = text.indexOf(m[0]);
+        var before = idx > 0 ? text.slice(Math.max(0, idx - 32), idx) : '';
+        if (!negated.test(before)) add(results, 'warn', 'Unsupported-claim word for review: "' + m[0] + '". Keep only if registered evidence exists, otherwise remove.');
+      }
+    });
+    add(results, 'good', 'Boundary reminder: this tool never sends or approves. Use Vrooli Mail draft + exact-revision operator approval + separate send grant.');
+  });
+})();
+</script>
+</html>

@@ -1,0 +1,16 @@
+{
+  "id": "audio-loudness",
+  "title": "Mix meets the destination loudness and true-peak target",
+  "domain": "audio",
+  "detector": "audioLoudnessCheck",
+  "severity": "error",
+  "threshold": {
+    "targetsFile": "templates/video/craft/audio/targets.json",
+    "defaultToleranceLu": 1
+  },
+  "description": "Integrated loudness and true peak match the destination row in templates/video/craft/audio/targets.json.",
+  "fix": "Measure the whole file, apply one static gain, limit true peak and remeasure.",
+  "evidenceGrade": "ship",
+  "source": "video-production-craft/lists/07-mix-and-loudness.md#target-minus-14-online",
+  "calibration": "audio-loudness.json"
+}

@@ -1,0 +1,378 @@
+syntax = "proto3";
+
+package vrooli.compute_manager.v1.instance;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance;instance_v1";
+
+enum InstanceState {
+  INSTANCE_STATE_UNSPECIFIED = 0;
+  INSTANCE_STATE_REQUESTED = 1;
+  INSTANCE_STATE_CREATING = 2;
+  INSTANCE_STATE_RUNNING = 3;
+  INSTANCE_STATE_DRAINING = 4;
+  INSTANCE_STATE_DESTROYED = 5;
+  INSTANCE_STATE_ORPHANED = 6;
+  INSTANCE_STATE_UNKNOWN = 7;
+}
+
+message Instance {
+  string id = 1;
+  string provider = 2;
+  string provider_instance_id = 3;
+  InstanceState state = 4;
+  string region = 5;
+  string size = 6;
+  string image = 7;
+  string address = 8;
+  string bridge_machine_id = 9;
+  string tenant = 10;
+  google.protobuf.Timestamp expires_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp running_at = 13;
+  google.protobuf.Timestamp destroyed_at = 14;
+  double elapsed_cost = 15;
+  int64 remaining_seconds = 16;
+  int32 ssh_port = 17;
+  string ssh_user = 18;
+  // Adopted-vps-only fields. They contain no credential value.
+  string display_name = 19;
+  string adoption_state = 20;
+  string credential_step_ref = 21;
+  bool adoption_evidence_verified = 22;
+  string spend_idempotency_key = 23;
+  string adoption_attempt_key = 24;
+  string bridge_onboarding_op_id = 25;
+  string adoption_evidence_status = 26;
+  google.protobuf.Timestamp adoption_evidence_observed_at = 27;
+}
+
+message RequestInstanceRequest {
+  string idempotency_key = 1;
+  string provider = 2;
+  string region = 3;
+  string size = 4;
+  string image = 5;
+  int64 lifetime_seconds = 6;
+  string requested_by = 7;
+  string memory = 8;
+  int32 cpus = 9;
+  string ssh_user = 10;
+  int32 ssh_port = 11;
+  string profile = 12;
+  string ssh_authorized_key = 13;
+  // Akash selected-bid facts. Compute Manager persists the complete tuple
+  // before admission and refuses to infer any missing value.
+  string akash_dseq = 14;
+  uint32 akash_gseq = 15;
+  uint32 akash_oseq = 16;
+  string akash_bid_provider = 17;
+  string akash_rate_amount = 18;
+  string akash_rate_denom = 19;
+  // Binds a human cloud purchase to the exact owner, selection and prices reviewed.
+  string review_digest = 20;
+}
+
+message PreviewInstanceRequest {
+  RequestInstanceRequest selection = 1;
+}
+
+// Read-only monthly provider prices. No order, credit hold or lease is created.
+message PreviewInstanceResponse {
+  string review_digest = 1;
+  string provider = 2;
+  string region = 3;
+  string size = 4;
+  string image = 5;
+  int64 lifetime_seconds = 6;
+  string currency = 7;
+  string tax_basis = 8;
+  int64 server_minor_per_month = 9;
+  int64 ipv4_minor_per_month = 10;
+  int64 total_minor_per_month = 11;
+  int64 cap_monthly_minor = 12;
+  string source_url = 13;
+  string source_version = 14;
+  google.protobuf.Timestamp observed_at = 15;
+  google.protobuf.Timestamp expires_at = 16;
+  bool within_cap = 17;
+  string offer_id = 18;
+  bool purchase_ready = 19;
+  string unavailable_reason = 20;
+  // Display-only reference for the reviewed subscription account. Never authorizes spend.
+  string payer_reference = 21;
+}
+message RequestInstanceResponse {
+  Instance instance = 1;
+}
+
+// Managed acquisition is restricted to Deployment Manager's approved profile
+// and returns only after the provider intent, spend receipt and exact CM
+// instance record are durable. It deliberately does not enroll with Bridge.
+message AcquireInstanceRequest {
+  string idempotency_key = 1;
+  string profile_id = 2;
+  string region = 3;
+  int64 lifetime_seconds = 4;
+}
+message AcquireInstanceResponse {
+  Instance instance = 1;
+  SpendReceipt spend_receipt = 2;
+}
+message GetAcquireReceiptRequest { string idempotency_key = 1; }
+message GetAcquireReceiptResponse {
+  Instance instance = 1;
+  SpendReceipt spend_receipt = 2;
+  string state = 3;
+  string reason = 4;
+}
+
+enum EnrollmentState {
+  ENROLLMENT_STATE_UNSPECIFIED = 0;
+  ENROLLMENT_STATE_AWAITING_ENROLLMENT = 1;
+  ENROLLMENT_STATE_ENROLLING = 2;
+  ENROLLMENT_STATE_READY = 3;
+  ENROLLMENT_STATE_BLOCKED = 4;
+  ENROLLMENT_STATE_AMBIGUOUS = 5;
+}
+message EnrollInstanceRequest {
+  string idempotency_key = 1;
+  string acquisition_idempotency_key = 2;
+  string instance_id = 3;
+}
+message EnrollmentReceipt {
+  string idempotency_key = 1;
+  string acquisition_idempotency_key = 2;
+  string instance_id = 3;
+  EnrollmentState state = 4;
+  string bridge_machine_id = 5;
+  string bridge_operation_id = 6;
+  string reason = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+message EnrollInstanceResponse {
+  Instance instance = 1;
+  EnrollmentReceipt receipt = 2;
+}
+message GetEnrollmentReceiptRequest { string idempotency_key = 1; }
+message GetEnrollmentReceiptResponse {
+  EnrollmentReceipt receipt = 1;
+  Instance instance = 2;
+}
+message SpendReceipt {
+  string idempotency_key = 1;
+  string provider = 2;
+  string offer_id = 3;
+  string region = 4;
+  string size = 5;
+  bool ipv4 = 6;
+  string term = 7;
+  string currency = 8;
+  int64 server_minor_per_month = 9;
+  int64 ipv4_minor_per_month = 10;
+  int64 total_minor_per_month = 11;
+  string tax_basis = 12;
+  string source_url = 13;
+  string source_version = 14;
+  google.protobuf.Timestamp observed_at = 15;
+  google.protobuf.Timestamp expires_at = 16;
+  string quote_state = 17;
+  string quote_reason = 18;
+  string cap_currency = 19;
+  int64 cap_monthly_minor = 20;
+  string cap_tax_basis = 21;
+  string admission_decision = 22;
+  string admission_reason = 23;
+  google.protobuf.Timestamp created_at = 24;
+  string request_state = 25;
+  string instance_id = 26;
+  // Versioned raw source/conversion facts for normalized price admission.
+  string price_provenance_json = 27;
+  string price_provenance_fingerprint = 28;
+  // Display-only reference for the reviewed subscription account. Never authorizes spend.
+  string payer_reference = 29;
+}
+message GetSpendReceiptRequest { string idempotency_key = 1; }
+message GetSpendReceiptResponse { SpendReceipt receipt = 1; }
+// A point-in-time owner projection for linked machines. The approved monthly
+// amount is a planning figure, never a bill or the authority to spend.
+message FleetRental {
+  string node_id = 1;
+  int64 enrollment_generation = 2;
+  string provider = 3;
+  string region = 4;
+  int64 monthly_minor = 5;
+  string currency = 6;
+  string tax_basis = 7;
+  google.protobuf.Timestamp price_observed_at = 8;
+  // Scheduled cleanup does not prove that provider billing stopped.
+  google.protobuf.Timestamp cleanup_due_at = 9;
+}
+message ListFleetRentalsRequest {}
+message ListFleetRentalsResponse {
+  repeated FleetRental rentals = 1;
+}
+
+message ListInstancesRequest {}
+message ListInstancesResponse {
+  repeated Instance instances = 1;
+}
+message GetInstanceRequest {
+  string id = 1;
+}
+message GetInstanceResponse {
+  Instance instance = 1;
+  // Latest release for this exact owner and provider target, including expiry.
+  ReleaseReceipt release_receipt = 2;
+  // Present only for a human writer who can review a new release. This is
+  // an optimistic concurrency check, never a substitute for authentication.
+  string release_review = 3;
+}
+message ExtendInstanceRequest {
+  string id = 1;
+  google.protobuf.Timestamp until = 2;
+}
+message ExtendInstanceResponse {
+  Instance instance = 1;
+}
+message DestroyInstanceRequest {
+  string id = 1;
+  // Stable caller key for one immutable release operation.
+  string idempotency_key = 2;
+  // If supplied, reject a new release when the reviewed target has changed.
+  string release_review = 3;
+}
+message DestroyInstanceResponse {
+  Instance instance = 1;
+  ReleaseReceipt receipt = 2;
+}
+enum ReleaseState {
+  RELEASE_STATE_UNSPECIFIED = 0;
+  RELEASE_STATE_PENDING = 1;
+  RELEASE_STATE_RELEASED = 2;
+  RELEASE_STATE_REFUSED = 3;
+  RELEASE_STATE_FAILED = 4;
+  RELEASE_STATE_AMBIGUOUS = 5;
+}
+message ReleaseReceipt {
+  string idempotency_key = 1;
+  string owner = 2;
+  string instance_id = 3;
+  string provider = 4;
+  string provider_instance_id = 5;
+  string action = 6;
+  ReleaseState state = 7;
+  string reason = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+message GetDestroyReceiptRequest { string idempotency_key = 1; }
+message GetDestroyReceiptResponse {
+  ReleaseReceipt receipt = 1;
+  Instance instance = 2;
+}
+enum RenewalState {
+  RENEWAL_STATE_UNSPECIFIED = 0;
+  RENEWAL_STATE_PENDING = 1;
+  RENEWAL_STATE_RENEWED = 2;
+  RENEWAL_STATE_REFUSED = 3;
+  RENEWAL_STATE_FAILED = 4;
+  RENEWAL_STATE_AMBIGUOUS = 5;
+}
+// The request contains no mutable owner/provider/quote facts. CM derives
+// these from its persisted instance and admission receipt before recording.
+message RequestRenewalRequest {
+  string idempotency_key = 1;
+  string instance_id = 2;
+  google.protobuf.Timestamp requested_until = 3;
+}
+message RenewalReceipt {
+  string idempotency_key = 1;
+  string owner = 2;
+  string instance_id = 3;
+  string provider = 4;
+  string provider_instance_id = 5;
+  google.protobuf.Timestamp prior_expires_at = 6;
+  google.protobuf.Timestamp requested_until = 7;
+  string spend_idempotency_key = 8;
+  string quote_fingerprint = 9;
+  RenewalState state = 10;
+  string reason = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+message RequestRenewalResponse { RenewalReceipt receipt = 1; }
+message GetRenewalReceiptRequest { string idempotency_key = 1; }
+message GetRenewalReceiptResponse { RenewalReceipt receipt = 1; }
+message SnapshotInstanceRequest {
+  string id = 1;
+  string name = 2;
+}
+message SnapshotInstanceResponse {
+  Instance instance = 1;
+}
+message ResetInstanceRequest {
+  string id = 1;
+  string name = 2;
+}
+message ResetInstanceResponse {
+  Instance instance = 1;
+}
+message AdoptInstanceRequest {
+  // Required client idempotency key; the server derives the exact catalogue
+  // offer identity from it instead of accepting a caller-selected offer.
+  string idempotency_key = 6;
+  string host = 1;
+  string user = 2;
+  reserved 3;
+  reserved "requested_by";
+  // Deprecated hints are ignored; adopted-vps always uses region=manual and
+  // an opaque server-derived declared offer key.
+  string region = 4;
+  string size = 5;
+  string display_name = 7;
+  int64 monthly_cost_minor = 8;
+  string currency = 9;
+  string tax_basis = 10;
+}
+message AdoptInstanceResponse {
+  Instance instance = 1;
+  SpendReceipt spend_receipt = 2;
+}
+message SubmitAdoptionCredentialRequest {
+  string instance_id = 1;
+  // Independent, random retry key. It never contains or hashes the credential.
+  string idempotency_key = 2;
+  // Transient write-only SSH password. Compute Manager forwards it once to
+  // Bridge and never persists or returns it.
+  bytes ssh_password = 3;
+}
+message SubmitAdoptionCredentialResponse {
+  Instance instance = 1;
+  bool evidence_verified = 2;
+}
+
+service InstanceService {
+  rpc PreviewInstance(PreviewInstanceRequest) returns (PreviewInstanceResponse);
+  rpc RequestInstance(RequestInstanceRequest) returns (RequestInstanceResponse);
+  rpc AcquireInstance(AcquireInstanceRequest) returns (AcquireInstanceResponse);
+  rpc GetAcquireReceipt(GetAcquireReceiptRequest) returns (GetAcquireReceiptResponse);
+  rpc EnrollInstance(EnrollInstanceRequest) returns (EnrollInstanceResponse);
+  rpc GetEnrollmentReceipt(GetEnrollmentReceiptRequest) returns (GetEnrollmentReceiptResponse);
+  rpc GetSpendReceipt(GetSpendReceiptRequest) returns (GetSpendReceiptResponse);
+  // Read approved rental terms for the verified human's active Bridge links.
+  rpc ListFleetRentals(ListFleetRentalsRequest) returns (ListFleetRentalsResponse);
+  rpc ListInstances(ListInstancesRequest) returns (ListInstancesResponse);
+  rpc GetInstance(GetInstanceRequest) returns (GetInstanceResponse);
+  rpc ExtendInstance(ExtendInstanceRequest) returns (ExtendInstanceResponse);
+  rpc DestroyInstance(DestroyInstanceRequest) returns (DestroyInstanceResponse);
+  rpc GetDestroyReceipt(GetDestroyReceiptRequest) returns (GetDestroyReceiptResponse);
+  rpc RequestRenewal(RequestRenewalRequest) returns (RequestRenewalResponse);
+  rpc GetRenewalReceipt(GetRenewalReceiptRequest) returns (GetRenewalReceiptResponse);
+  rpc SnapshotInstance(SnapshotInstanceRequest) returns (SnapshotInstanceResponse);
+  rpc ResetInstance(ResetInstanceRequest) returns (ResetInstanceResponse);
+  rpc AdoptInstance(AdoptInstanceRequest) returns (AdoptInstanceResponse);
+  rpc SubmitAdoptionCredential(SubmitAdoptionCredentialRequest) returns (SubmitAdoptionCredentialResponse);
+}

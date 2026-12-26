@@ -1,0 +1,754 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          }
+        ],
+        "presentation": "card",
+        "state": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Please summarize the deployment results for the support team."
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "default"
+        },
+        {
+          "attribute": "data-presentation",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "card"
+        }
+      ],
+      "id": "default",
+      "name": "Two messages in a card",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          }
+        ],
+        "presentation": "transcript",
+        "state": "default"
+      },
+      "axis": "presentation",
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "presentation": [
+          "transcript"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-presentation",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "transcript"
+        }
+      ],
+      "id": "presentation",
+      "name": "Compact transcript rows",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "height": 440,
+        "messages": [],
+        "presentation": "card",
+        "state": "loading",
+        "states": [
+          "loading"
+        ]
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "loading"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "loading"
+        }
+      ],
+      "id": "loading",
+      "name": "Loading the conversation",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          }
+        ],
+        "presentation": "card",
+        "state": "refreshing"
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "refreshing"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "refreshing"
+        }
+      ],
+      "id": "refreshing",
+      "name": "Refreshing in place",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "height": 440,
+        "messages": [],
+        "presentation": "card",
+        "state": "empty",
+        "states": [
+          "empty"
+        ]
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "empty"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "empty"
+        },
+        {
+          "kind": "text",
+          "value": "No messages yet."
+        }
+      ],
+      "id": "empty",
+      "name": "No messages yet",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "errorMessage": "The connection closed. Your messages are still available.",
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          }
+        ],
+        "presentation": "card",
+        "state": "partial"
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "partial"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "partial"
+        }
+      ],
+      "id": "partial",
+      "name": "Part of the history is missing",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          }
+        ],
+        "presentation": "card",
+        "state": "stale"
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "stale"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "stale"
+        }
+      ],
+      "id": "stale",
+      "name": "Showing a saved copy",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "errorMessage": "The connection closed. Your messages are still available.",
+        "height": 440,
+        "messages": [],
+        "presentation": "card",
+        "state": "request-error",
+        "states": [
+          "error"
+        ]
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "request-error"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "request-error"
+        },
+        {
+          "kind": "text",
+          "value": "The connection closed. Your messages are still available."
+        }
+      ],
+      "id": "request-error",
+      "name": "Request failed with a retry",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "errorMessage": "The connection closed. Your messages are still available.",
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          }
+        ],
+        "presentation": "card",
+        "state": "offline"
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "offline"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "offline"
+        }
+      ],
+      "id": "offline",
+      "name": "Offline with saved messages",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          }
+        ],
+        "presentation": "card",
+        "state": "retry"
+      },
+      "axis": "state",
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "state": [
+          "retry"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-message-list]",
+          "value": "retry"
+        }
+      ],
+      "id": "retry",
+      "name": "Retrying",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "hasEarlier": true,
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          }
+        ],
+        "presentation": "card",
+        "state": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Load earlier messages",
+          "role": "button"
+        }
+      ],
+      "id": "history",
+      "name": "Earlier messages available",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "branchId": "main",
+        "branches": [
+          {
+            "id": "main",
+            "label": "Main discussion"
+          },
+          {
+            "id": "alternative",
+            "label": "Alternative reply"
+          }
+        ],
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          }
+        ],
+        "presentation": "card",
+        "state": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Conversation branch",
+          "role": "combobox"
+        }
+      ],
+      "id": "branches",
+      "name": "Conversation branches",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          }
+        ],
+        "presentation": "card",
+        "state": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Please summarize the deployment results for the support team."
+        }
+      ],
+      "id": "one",
+      "name": "One message",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Please summarize the deployment results for the support team.",
+            "group": "Today",
+            "id": "request",
+            "timestamp": "2026-09-05T10:00:00Z"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The rollout completed successfully. All three services are healthy, and no requests were lost.",
+            "group": "Today",
+            "id": "reply",
+            "timestamp": "2026-09-05T10:01:00Z"
+          },
+          {
+            "actor": {
+              "name": "Reviewer",
+              "role": "Operator"
+            },
+            "content": "The capture is ready.",
+            "group": "Today",
+            "id": "m3"
+          },
+          {
+            "actor": {
+              "name": "Release assistant",
+              "role": "Assistant"
+            },
+            "content": "The review is queued.",
+            "group": "Today",
+            "id": "m4"
+          },
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "Thanks, I will pass that on.",
+            "group": "Today",
+            "id": "m5"
+          }
+        ],
+        "presentation": "card",
+        "state": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "The capture is ready."
+        },
+        {
+          "kind": "text",
+          "value": "Thanks, I will pass that on."
+        }
+      ],
+      "id": "many",
+      "name": "Five messages",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "earlierLabel": "Load every earlier message in this conversation, including the ones from before the migration",
+        "hasEarlier": true,
+        "height": 440,
+        "messages": [
+          {
+            "actor": {
+              "name": "Maya Chen",
+              "role": "Operator"
+            },
+            "content": "This deliberately long message demonstrates wrapping in a conversation list while preserving the order and readable state labels, even when the sentence keeps going well past what fits on one line of a phone screen. release-2026-11-26-rollout-summary-0123456789abcdef0123456789abcdef",
+            "id": "long"
+          }
+        ],
+        "presentation": "card",
+        "state": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "List",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "This deliberately long message demonstrates wrapping in a conversation list while preserving the order and readable state labels, even when the sentence keeps going well past what fits on one line of a phone screen. release-2026-11-26-rollout-summary-0123456789abcdef0123456789abcdef"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='ai.message-list']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long message and history label wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "MessageList"
+}

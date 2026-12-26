@@ -1,0 +1,71 @@
+{
+  "metadata": {
+    "name": "perf-devices-scroll",
+    "description": "Trace a touch-sized scroll in a populated, isolated Devices inventory.",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "devices",
+      "intent": "performance"
+    },
+    "execution_mode": "EXECUTION_MODE_OBSERVER"
+  },
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 844
+  },
+  "nodes": [
+    {
+      "id": "open-route",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/devices",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Devices"
+        }
+      }
+    },
+    {
+      "id": "wait-inventory",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.inventory",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 25000
+        },
+        "metadata": {
+          "label": "Wait for inventory rows"
+        }
+      }
+    },
+    {
+      "id": "scroll-inventory",
+      "action": {
+        "type": "ACTION_TYPE_SCROLL",
+        "scroll": {
+          "delta_y": 600
+        },
+        "metadata": {
+          "label": "Scroll to more devices"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "open-route",
+      "target": "wait-inventory"
+    },
+    {
+      "source": "wait-inventory",
+      "target": "scroll-inventory"
+    }
+  ]
+}

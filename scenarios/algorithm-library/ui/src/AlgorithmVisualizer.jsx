@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './AlgorithmVisualizer.css';
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
 
 const AlgorithmVisualizer = ({ algorithm, onClose }) => {
   const [array, setArray] = useState([]);
@@ -310,7 +312,7 @@ const AlgorithmVisualizer = ({ algorithm, onClose }) => {
       <div className="visualizer-content">
         <div className="visualizer-header">
           <h2>ALGORITHM VISUALIZATION: {algorithm?.display_name || 'Algorithm'}</h2>
-          <button className="close-btn" onClick={onClose}>×</button>
+          <RclButton type="submit" className="close-btn" onClick={onClose}>×</RclButton>
         </div>
         
         <div className="visualization-area">
@@ -343,38 +345,37 @@ const AlgorithmVisualizer = ({ algorithm, onClose }) => {
         
         <div className="controls">
           <div className="control-buttons">
-            <button onClick={generateRandomArray} disabled={isPlaying}>
+            <RclButton type="submit" onClick={generateRandomArray} disabled={isPlaying}>
               NEW ARRAY
-            </button>
-            <button onClick={stepBackward} disabled={isPlaying || currentStep === 0}>
+            </RclButton>
+            <RclButton type="submit" onClick={stepBackward} disabled={isPlaying || currentStep === 0}>
               ◄◄
-            </button>
+            </RclButton>
             {!isPlaying ? (
-              <button onClick={play} className="play-btn">
+              <RclButton type="submit" onClick={play} className="play-btn">
                 ► PLAY
-              </button>
+              </RclButton>
             ) : (
-              <button onClick={pause} className="pause-btn">
+              <RclButton type="submit" onClick={pause} className="pause-btn">
                 ❚❚ PAUSE
-              </button>
+              </RclButton>
             )}
-            <button onClick={stepForward} disabled={isPlaying || currentStep >= steps.length - 1}>
+            <RclButton type="submit" onClick={stepForward} disabled={isPlaying || currentStep >= steps.length - 1}>
               ►►
-            </button>
-            <button onClick={reset} disabled={isPlaying}>
+            </RclButton>
+            <RclButton type="submit" onClick={reset} disabled={isPlaying}>
               RESET
-            </button>
+            </RclButton>
           </div>
           
           <div className="speed-control">
-            <label>Speed:</label>
-            <input
-              type="range"
-              min="100"
-              max="2000"
-              step="100"
+            <RclSlider
+              aria-label="Speed"
+              min={100}
+              max={2000}
+              step={100}
               value={2100 - speed}
-              onChange={(e) => setSpeed(2100 - parseInt(e.target.value))}
+              onChange={(value) => setSpeed(2100 - value)}
               disabled={isPlaying}
             />
             <span>{speed}ms</span>

@@ -120,7 +120,7 @@ export function AIMergeOverlay({
           <button
             onClick={handleOverwrite}
             disabled={isMerging}
-            className="flex items-center justify-center gap-2 w-full px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center justify-center gap-2 w-full px-4 py-2 rounded-lg bg-app-primary text-white text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Replace className="h-4 w-4" />
             Overwrite with template

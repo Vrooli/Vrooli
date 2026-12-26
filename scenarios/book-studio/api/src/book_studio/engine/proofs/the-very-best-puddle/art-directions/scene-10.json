@@ -1,0 +1,128 @@
+{
+  "variant": 1,
+  "role": "illustration",
+  "title": "The Very Best Puddle",
+  "subject": "A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge, surprised and delighted; leave the upper left corner as a calm pale sky area.",
+  "spread_id": "spread-10",
+  "page_type": "BP",
+  "style_id": "gouache-picturebook-illustration",
+  "style_name": "Gouache Picture-Book Illustration",
+  "seed": 884820232,
+  "placement": "spread",
+  "form": {
+    "palette": {
+      "option": "sunny-garden",
+      "prompt": "leaf green, butter yellow, terracotta and white",
+      "source": "set"
+    },
+    "lighting": {
+      "option": "overcast-soft",
+      "prompt": "soft overcast daylight and gentle muted colour",
+      "source": "set"
+    },
+    "surface": {
+      "option": "visible-gouache",
+      "prompt": "visible gouache brush strokes and paper tooth",
+      "source": "set"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "set",
+    "lighting": "set",
+    "surface": "set"
+  },
+  "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge, surprised and delighted; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+  "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_illustration",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-illustration",
+      "--prompt",
+      "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge, surprised and delighted; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+      "--negative",
+      "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "--width",
+      "1536",
+      "--height",
+      "768",
+      "--seed",
+      "884820232",
+      "--width-in",
+      "17",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/gouache-picturebook-illustration-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge, surprised and delighted; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1536 --height 768 --seed 884820232 --width-in 17 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1536,
+    "height_px": 768,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 17,
+      "height": 8.5
+    },
+    "placement": "spread",
+    "live_type": "typeset text in the book layout, never inside the illustration"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "a931a7dade078eef6595ed5b8c984ed329751e213a4380ce4a022baa18ed7338",
+    "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+    "seed": 884820232,
+    "aesthetic_refs": [
+      "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "aesthetic_refs": [
+    "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "recipe_id": "7c961395-75b7-4b2f-b902-914d2a9e342f",
+  "output_sha256": "2f684c6a62bc2e1ae66daba884017dc9dff2814ac11fa4629902dd22478d2d16"
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "shared",
+    "title": "Shared viewer",
+    "routes": [
+      "/shared"
+    ],
+    "purpose": "Show a recipient only the commitment fields an owner chose to share, read-only, outside the planner's own navigation. A link that is revoked, expired or not bound to this recipient says the share is unavailable.",
+    "prd_refs": [
+      "OT-P1-009"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "The viewer is read-only and carries no planner navigation, scenery or capture; it shows only the fields the owner shared.",
+      "notes": "Recipient-bound field masks."
+    },
+    {
+      "statement": "A share that is unavailable says so in one plain sentence and reveals nothing about why.",
+      "notes": "Revocation and recipient binding are server-side."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "The share is being read; a hidden window clears the view and shows loading until it is visible again."
+    },
+    {
+      "id": "success",
+      "description": "The shared commitments and only the fields the owner chose are shown."
+    },
+    {
+      "id": "empty",
+      "description": "A share whose commitments are all gone or withdrawn reads as unavailable, never as an empty list."
+    },
+    {
+      "id": "partial",
+      "description": "Only the fields the owner chose are present; the others are absent, not blank."
+    },
+    {
+      "id": "stale",
+      "description": "The viewer re-reads on focus and every 15 seconds, so a revoked share disappears without a reload."
+    },
+    {
+      "id": "unavailable",
+      "description": "The share is revoked, expired or not for this recipient: one sentence says it is unavailable."
+    },
+    {
+      "id": "request-error",
+      "description": "The read failed: a retry is offered; nothing is guessed."
+    }
+  ]
+}

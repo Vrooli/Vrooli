@@ -1,0 +1,247 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.review;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/review;review_v1";
+
+import "react-component-library/v1/shared/shared.proto";
+
+// ReviewService is the server-owned findings and dispositions surface. The UI
+// renders findings; it never reconstructs them from coverage rows.
+service ReviewService {
+  // ListFindings returns findings newest-first with optional filters.
+  rpc ListFindings(ListFindingsRequest) returns (ListFindingsResponse);
+  // GetFinding returns one finding with its durable dispositions.
+  rpc GetFinding(GetFindingRequest) returns (GetFindingResponse);
+  // RecordDisposition records a decision with a reason and actor.
+  rpc RecordDisposition(RecordDispositionRequest) returns (RecordDispositionResponse);
+  // AssignFinding sets the accountable owner.
+  rpc AssignFinding(AssignFindingRequest) returns (AssignFindingResponse);
+  // GetReviewSummary returns queue counts by severity and status.
+  rpc GetReviewSummary(GetReviewSummaryRequest) returns (GetReviewSummaryResponse);
+  rpc AcceptCandidate(AcceptCandidateRequest) returns (AcceptanceDecision);
+  rpc GetAcceptance(GetAcceptanceRequest) returns (AcceptanceDecision);
+  rpc CheckCandidateAcceptance(CheckCandidateAcceptanceRequest) returns (CandidateAcceptanceCheck);
+  rpc ListCritiques(ListCritiquesRequest) returns (ListCritiquesResponse);
+  rpc GetCritiqueRubric(GetCritiqueRubricRequest) returns (CritiqueRubric);
+  rpc RecordCritique(RecordCritiqueRequest) returns (CritiqueRecord);
+  rpc GetCritique(GetCritiqueRequest) returns (CritiqueRecord);
+}
+
+enum FindingSeverity {
+  FINDING_SEVERITY_UNSPECIFIED = 0;
+  FINDING_SEVERITY_BLOCKER = 1;
+  FINDING_SEVERITY_HIGH = 2;
+  FINDING_SEVERITY_MEDIUM = 3;
+  FINDING_SEVERITY_LOW = 4;
+  FINDING_SEVERITY_INFO = 5;
+}
+
+enum FindingStatus {
+  FINDING_STATUS_UNSPECIFIED = 0;
+  FINDING_STATUS_OPEN = 1;
+  FINDING_STATUS_ACKNOWLEDGED = 2;
+  FINDING_STATUS_ACCEPTED = 3;
+  FINDING_STATUS_FIXED = 4;
+  FINDING_STATUS_RETIRED = 5;
+}
+
+enum DispositionDecision {
+  DISPOSITION_DECISION_UNSPECIFIED = 0;
+  DISPOSITION_DECISION_ACKNOWLEDGE = 1;
+  DISPOSITION_DECISION_ACCEPT_RISK = 2;
+  DISPOSITION_DECISION_FIX = 3;
+  DISPOSITION_DECISION_RETIRE = 4;
+}
+
+message Finding {
+  string id = 1;
+  string subject_kind = 2;
+  string subject_id = 3;
+  string gate = 4;
+  FindingSeverity severity = 5;
+  FindingStatus status = 6;
+  string message = 7;
+  string remediation = 8;
+  string evidence_json = 9;
+  string docs_ref = 10;
+  string owner = 11;
+  string created_at = 12;
+  repeated FindingDisposition dispositions = 13;
+}
+
+message FindingDisposition {
+  string id = 1;
+  DispositionDecision decision = 2;
+  string reason = 3;
+  string actor = 4;
+  string at = 5;
+}
+
+message ListFindingsRequest {
+  FindingStatus status = 1;
+  FindingSeverity severity = 2;
+  string subject_kind = 3;
+  string query = 4;
+  int32 limit = 5;
+  // Zero-based offset into the filtered queue. A large backlog is paged by
+  // severity column rather than rendered as one capped list.
+  int32 offset = 6;
+}
+
+message ListFindingsResponse {
+  repeated Finding findings = 1;
+  // Filtered count before limit/offset, so a client can size its pager.
+  int32 total = 2;
+}
+
+message GetFindingRequest {
+  string id = 1;
+}
+
+message GetFindingResponse {
+  Finding finding = 1;
+}
+
+message RecordDispositionRequest {
+  string id = 1;
+  DispositionDecision decision = 2;
+  string reason = 3;
+  string actor = 4;
+}
+
+message RecordDispositionResponse {
+  Finding finding = 1;
+}
+
+message AssignFindingRequest {
+  string id = 1;
+  string owner = 2;
+}
+
+message AssignFindingResponse {
+  Finding finding = 1;
+}
+
+message GetReviewSummaryRequest {}
+
+message ReviewSummary {
+  int32 open = 1;
+  int32 blockers = 2;
+  int32 high = 3;
+  int32 acknowledged = 4;
+  int32 accepted = 5;
+  int32 fixed = 6;
+}
+
+message GetReviewSummaryResponse {
+  ReviewSummary summary = 1;
+}
+
+
+message GetCritiqueRubricRequest {}
+
+message CritiqueRubric { string rubric_version = 1; string policy_version = 2; repeated string dimensions = 3; repeated string anchors = 4; bool calibrated = 5; }
+
+message CritiqueTarget { string scenario = 1; string design_id = 2; string revision = 3; string render_hash = 4; }
+
+message CriticIdentity { string kind = 1; string id = 2; string version = 3; string model = 4; string profile = 5; }
+
+message CritiqueEvidence {
+ string capture_id = 1;
+ string artifact = 2;
+ string region = 3;
+ string state = 4;
+ int32 width = 5;
+ int32 height = 6;
+ // Exact render for this image. Empty inherits the review target render.
+ // Alternate renders must still belong to the same candidate revision.
+ string render_hash = 7;
+}
+
+message CritiqueRating { string dimension = 1; int32 score = 2; string rationale = 3; repeated CritiqueEvidence evidence = 4; }
+
+message CritiqueFinding { string dimension = 1; string severity = 2; string rationale = 3; string correction = 4; CritiqueEvidence evidence = 5; }
+
+message VisualCritique { CritiqueTarget target = 1; string rubric_version = 2; string policy_version = 3; CriticIdentity critic = 4; repeated CritiqueRating ratings = 5; repeated CritiqueFinding findings = 6; }
+
+message CritiqueAssessment { bool visual_floor_met = 1; int32 minimum_score = 2; repeated string blocking_dimensions = 3; repeated int32 blocking_findings = 4; bool acceptance_established = 5; }
+
+message RecordCritiqueRequest { string idempotency_key = 1; VisualCritique review = 2; }
+
+message GetCritiqueRequest { string id = 1; }
+
+message CritiqueRecord { string id = 1; string hash = 2; VisualCritique review = 3; CritiqueAssessment assessment = 4; string recorded_at = 5; }
+
+message ListCritiquesRequest { CritiqueTarget target = 1; string before_id = 2; }
+
+message CritiqueSummary { string id = 1; string hash = 2; CriticIdentity critic = 3; CritiqueAssessment assessment = 4; string recorded_at = 5; }
+
+message ListCritiquesResponse { repeated CritiqueSummary reviews = 1; string next_before_id = 2; }
+
+message CheckCandidateAcceptanceRequest {
+ shared.RenderCandidateRequest render = 1;
+ string expected_render_hash = 2;
+ repeated string critique_ids = 3;
+}
+
+message AcceptanceRequirement {
+ string code = 1;
+ string status = 2; // passed, blocked, or unavailable
+ string detail = 3;
+ repeated string evidence_ids = 4;
+}
+
+message CandidateAcceptanceCheck {
+ map<string, string> input_hashes = 7;
+ shared.CandidateReference candidate = 1;
+ string render_hash = 2;
+ string policy_version = 3;
+ repeated AcceptanceRequirement requirements = 4;
+ bool ready = 5;
+ bool acceptance_established = 6;
+}
+
+message AcceptCandidateRequest {
+ CheckCandidateAcceptanceRequest check = 1;
+ // Caller-declared provenance; not proof of independent human review.
+ string actor = 2;
+ string idempotency_key = 3;
+}
+
+message GetAcceptanceRequest { string scenario = 1; string design_id = 2; string id = 3; }
+
+message AcceptanceDecisionIntent {
+ string design_id = 1;
+ string candidate_hash = 2;
+ string expected_render_hash = 3;
+ string actor = 4;
+ string kit = 5;
+ string theme = 6;
+ string direction = 7;
+ string preview_state = 8;
+ string missing_label = 9;
+ string failed_label = 10;
+ repeated string critique_ids = 11;
+}
+
+message AcceptanceFacts {
+ string policy_version = 1;
+ string candidate_hash = 2;
+ string render_hash = 3;
+ map<string, string> input_hashes = 4;
+ repeated AcceptanceRequirement requirements = 5;
+}
+
+message AcceptanceDecision {
+ int32 schema_version = 1;
+ string id = 2;
+ string hash = 3;
+ string state = 4;
+ AcceptanceDecisionIntent intent = 5;
+ string base_hash = 6;
+ AcceptanceFacts facts = 7;
+ string detail = 8;
+ string created_at = 9;
+ string completed_at = 10;
+}

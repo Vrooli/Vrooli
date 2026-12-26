@@ -1,0 +1,333 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {},
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Actions",
+        "align": "end",
+        "collapse": "sm",
+        "variant": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Default",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Actions",
+          "role": "group"
+        },
+        {
+          "kind": "text",
+          "value": "Save"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button-group]",
+          "noOverflow": true
+        },
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-button-group]",
+          "attribute": "data-align",
+          "value": "end"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-button-group] > [data-rcl-button]",
+          "value": "2"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Publish or save a draft",
+      "role": "anatomy",
+      "description": "A trailing row of independently focusable secondary and primary actions."
+    },
+    {
+      "args": {
+        "label": "Layout",
+        "align": "start",
+        "collapse": "never",
+        "variant": "segmented"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Segmented",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button-group]",
+          "value": "segmented"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-button][aria-pressed=\"true\"]",
+          "value": "true"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button-group]",
+          "noOverflow": true
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-button][aria-pressed=\"true\"]",
+          "value": "1"
+        },
+        {
+          "kind": "attribute",
+          "selector": "[data-view=\"grid\"]",
+          "attribute": "aria-pressed",
+          "value": "true"
+        }
+      ],
+      "id": "segmented",
+      "name": "Segmented choice",
+      "role": "axis",
+      "description": "The caller owns selection. Activating Grid transfers the pressed state to it.",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "role": "button",
+            "name": "Grid"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "segmented"
+        ],
+        "align": [
+          "start"
+        ],
+        "collapse": [
+          "never"
+        ]
+      }
+    },
+    {
+      "id": "centered",
+      "name": "Centered actions",
+      "role": "axis",
+      "axis": "align",
+      "covers": {
+        "align": [
+          "center"
+        ]
+      },
+      "description": "A centered group leaves equal space on both inline edges.",
+      "args": {
+        "label": "Actions",
+        "align": "center",
+        "collapse": "sm",
+        "variant": "default",
+        "style": {
+          "inlineSize": "100%"
+        }
+      },
+      "composition": {
+        "specimen": {
+          "export": "Default",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-button-group]",
+          "attribute": "data-align",
+          "value": "center"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button-group]",
+          "noOverflow": true
+        }
+      ]
+    },
+    {
+      "id": "compact-tools",
+      "name": "Compact document tools",
+      "description": "Square controls with icons share one compact tool row.",
+      "role": "boundary",
+      "args": {
+        "label": "Document tools",
+        "style": {
+          "inlineSize": "20rem"
+        }
+      },
+      "composition": {
+        "specimen": {
+          "module": "./story.tsx",
+          "export": "Toolbar"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Search"
+        },
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Open"
+        },
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "More tools"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button-group]",
+          "noOverflow": true
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-button-group] > [data-control-shape=\"square\"]",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "id": "narrow-wrap",
+      "name": "Wrap in a narrow column",
+      "description": "Long, independent actions wrap inside a 224px column.",
+      "role": "boundary",
+      "args": {
+        "label": "Workspace actions",
+        "style": {
+          "inlineSize": "14rem"
+        }
+      },
+      "composition": {
+        "specimen": {
+          "module": "./story.tsx",
+          "export": "Narrow"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Save as template"
+        },
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Export settings"
+        },
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Apply changes"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button-group]",
+          "noOverflow": true
+        }
+      ]
+    },
+    {
+      "id": "review-required",
+      "name": "Approval unavailable",
+      "description": "Approval waits until the document has been reviewed.",
+      "role": "boundary",
+      "args": {
+        "label": "Document approval"
+      },
+      "composition": {
+        "specimen": {
+          "module": "./story.tsx",
+          "export": "Disabled"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Review changes"
+        },
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Approve"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button-group]",
+          "noOverflow": true
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-button-group] > button:disabled",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "id": "publishing",
+      "name": "Publishing in progress",
+      "description": "The primary action shows progress while Cancel remains available.",
+      "role": "boundary",
+      "args": {
+        "label": "Publish report"
+      },
+      "composition": {
+        "specimen": {
+          "module": "./story.tsx",
+          "export": "Pending"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Cancel"
+        },
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Publishing…"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button-group]",
+          "noOverflow": true
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-button-group] > button[aria-busy=\"true\"]:disabled",
+          "value": "1"
+        }
+      ]
+    }
+  ],
+  "title": "ButtonGroup"
+}

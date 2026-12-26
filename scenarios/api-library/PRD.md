@@ -1,63 +1,98 @@
-# Product Requirements Document (PRD)
+# Product Requirements Document
 
 > Scenario: api-library
 > Template: Canonical PRD v2.0
-> Last Reviewed: 2025-09-27
+> Last Reviewed: 2026-12-13
+
+The curated source map is in [`docs/concepts/DOMAINS.md`](docs/concepts/DOMAINS.md).
+Tracked implementation requirements are in [`requirements/index.json`](requirements/index.json).
 
 ## 🎯 Overview
-- **Purpose**: Preserve institutional knowledge about third-party APIs so agents can discover, compare, and operationalize external capabilities without manual research.
-- **Primary users**: Scenario builders who need vetted integration options, operators tracking API health/cost, and automation surfaces that query the library programmatically.
-- **Deployment surfaces**: REST API powering other scenarios, CLI helpers for batch operations, and a React web console for browsing/searching the catalog.
 
-## 🎯 Operational Targets
-The checklists below define the measurable outcomes needed for each release tier. Status is driven by requirements sync rather than manual edits.
+API Library is the searchable inventory for API records, built-in integration
+capabilities, attributed external directories, model rates, and integration
+guidance. PostgreSQL keyword search is the default for local records. The
+directory also supports built-in MCP and scholarly capabilities, plus external
+community and OpenAPI leads with source attribution and trust labels.
+
+**Purpose:** Give operators and research workflows one searchable place to find
+APIs and integration tools while keeping listing provenance, configuration
+metadata and live provider health distinct.
+
+Integration Hub owns saved provider connections, credential authority, live
+provider checks, and public MCP protocol/call status. API Library's local
+`configured` metadata is an operator-maintained inventory field; it does not
+prove that a key exists, works, or is accepted by a provider. The API Library
+health endpoint checks its own API and database. Directory source checks report
+snapshot freshness and attribution, not provider availability.
+
+## Operational targets
+
+Requirement IDs remain stable for linked tests and evidence. Current status is
+maintained in `requirements/index.json`.
 
 ### 🔴 P0 – Must ship for viability
-- [ ] OT-P0-001 | API metadata inventory | Store and retrieve API metadata including endpoints, pricing, rate limits, and auth methods.
-- [ ] OT-P0-002 | Semantic capability search | Provide semantic search across API descriptions and capabilities for instant discovery.
-- [ ] OT-P0-003 | Credential tracking | Track which APIs have credentials configured so operators know what is ready to use.
-- [ ] OT-P0-004 | API insights workspace | Capture and display notes, gotchas, and integration learnings for every API.
-- [ ] OT-P0-005 | Research-assistant integration | Pull newly discovered APIs from research-assistant to keep the library fresh.
-- [ ] OT-P0-006 | Metadata history | Track creation/update timestamps and source URLs for every API record.
-- [ ] OT-P0-007 | Scenario-facing REST API | Expose REST endpoints so other scenarios can query, filter, and mutate the catalog.
-- [ ] OT-P0-008 | Operator web UI | Provide a web UI for browsing, searching, and managing APIs.
+
+- [x] OT-P0-001 | API metadata inventory | Store and retrieve API metadata, endpoints, pricing, rate limits and authentication methods.
+- [x] OT-P0-002 | Searchable API inventory | Provide PostgreSQL keyword search; Qdrant semantic search is an optional accelerator.
+- [x] OT-P0-003 | Configuration inventory | Record manually declared local configuration state without storing secrets or claiming provider verification.
+- [x] OT-P0-004 | Integration guidance | Capture notes, gotchas and code examples for maintainers.
+- [x] OT-P0-005 | Research intake | Accept discoveries from a configured research-assistant service.
+- [x] OT-P0-006 | Metadata lineage | Track source URLs and record timestamps.
+- [x] OT-P0-007 | Scenario API | Expose REST operations for catalog search and supported record management.
+- [x] OT-P0-008 | Operator interface | Provide a web UI for searching and managing the local API inventory and browsing the integration directory.
 
 ### 🟠 P1 – Should have post-launch
-- [ ] OT-P1-001 | Redis caching | Cache frequently accessed APIs to reduce latency for popular queries.
-- [ ] OT-P1-002 | Pricing refresh | Automatically refresh pricing data from source URLs on a 24-hour cadence.
-- [ ] OT-P1-003 | Cost calculator | Offer usage-based cost calculators that estimate spend per scenario.
-- [ ] OT-P1-004 | Categorization and tagging | Maintain API categories/tags plus supporting CRUD endpoints.
-- [ ] OT-P1-005 | Version tracking | Track version history, breaking changes, and migration metadata per API.
-- [ ] OT-P1-006 | Integration recipes | Store integration snippets/recipes with community voting and metadata.
-- [ ] OT-P1-007 | Status monitoring | Monitor deprecations, sunsets, and general API status through dedicated endpoints.
-- [ ] OT-P1-008 | Export tools | Export filtered catalogs as JSON or CSV for auditing and downstream automation.
+
+- [x] OT-P1-001 | Optional Redis cache | Use Redis when configured and retain the uncached path when unavailable.
+- [x] OT-P1-002 | Pricing refresh | Refresh additional provider pricing from reviewed source URLs. Current automated rates cover OpenRouter only.
+- [x] OT-P1-003 | Cost estimates | Estimate usage cost from the recorded usage profile and available rates.
+- [x] OT-P1-004 | Categories and tags | Maintain catalog classification and filtering.
+- [x] OT-P1-005 | Version history | Record API version changes and migration metadata.
+- [x] OT-P1-006 | Integration recipes | Store code examples and integration guidance with provenance.
+- [x] OT-P1-007 | Catalog lifecycle status | Track declared active, beta, deprecated and sunset states. These are catalog metadata, not live provider health.
+- [x] OT-P1-008 | Export | Export filtered catalog records as JSON or CSV.
 
 ### 🟢 P2 – Future / expansion
-- [ ] OT-P2-001 | Comparison matrix | Generate API comparison matrices for capability/customer fit analysis.
-- [ ] OT-P2-002 | Usage analytics | Surface usage analytics and recommendations tied to scenario behavior.
-- [ ] OT-P2-003 | Update webhooks | Emit webhooks when API data changes so dependent scenarios can react.
-- [ ] OT-P2-004 | Codegen integrations | Provide opinionated code-generation endpoints for scaffolding integrations.
-- [ ] OT-P2-005 | Health monitoring | Track uptime/performance signals for APIs and expose them via monitoring endpoints.
+
+- [x] OT-P2-001 | Comparison | Compare selected APIs across supported catalog fields.
+- [x] OT-P2-002 | Usage analytics | Summarize recorded usage and recommendations.
+- [x] OT-P2-003 | Change webhooks | Notify subscribers about supported catalog changes.
+- [x] OT-P2-004 | Code generation | Generate client templates from supported auth and API metadata.
+- [x] OT-P2-005 | Health and status ownership | Report API Library/database readiness and directory-feed freshness here; route credential/provider and public MCP health to Integration Hub without duplicating provider monitors.
 
 ## 🧱 Tech Direction Snapshot
-The platform favors boring, observable components so future agents can safely extend it without relearning novel stacks.
-- Preferred data stores: Postgres for normalized metadata plus Qdrant (with Ollama embeddings) for semantic search, backed by Redis caches for hot paths.
-- Preferred service stack: Go REST API with typed DTOs, shared middleware, and CLI proxies that reuse the same handlers for predictable contracts.
-- Preferred UI runtime: React + Vite console focused on search-first workflows, optimistic updates, and operator shortcuts that mirror other Vrooli consoles.
-- Observability: standard system-monitor hooks (health endpoints, metrics) plus structured audit logs for catalog mutations.
-- Non-goals: building end-user automation workflows or duplicating integration code generators beyond the minimal snippets service.
+
+**Preferred architecture:** A small Go REST service with PostgreSQL as the
+durable catalog, optional accelerators behind explicit boundaries, and a React
+operator UI. Search endpoints remain useful when semantic services are absent.
+
+- PostgreSQL owns local records and keyword search.
+- Qdrant and an embedding provider are optional; ordinary search works without them.
+- Redis is optional; cache failure leaves the primary catalog path available.
+- Publisher snapshots are bounded, attributed inputs. Their presence does not certify listing claims or provider health.
+- Integration Hub is the single operator surface for provider connections and MCP health evidence.
+- Scenario lifecycle owns service startup. `GET /health` is local readiness, not an external provider probe.
+- Database-backed tests require explicit disposable test-service configuration; they do not fall back to shared production services.
 
 ## 🤝 Dependencies & Launch Plan
-- Requires local Postgres, Qdrant, and Redis resources plus optional Ollama for embedding refreshes; all orchestrated through the scenario lifecycle manager (make start/test/logs/stop).
-- Depends on research-assistant scenario for continuous intake plus ecosystem-manager for publishing catalog metadata to other apps.
-- Launch gating: seed baseline API catalog, verify semantic search accuracy, and enable monitoring hooks before exposing REST endpoints to dependent scenarios.
-- Operational readiness: integrate with system-monitor alerts and ensure CLI + API auth policies align with deployment tier expectations.
+
+- PostgreSQL is required for the local API catalog and search.
+- Qdrant and the embedding provider are optional; keyword search remains available without them.
+- Redis is optional and is disabled in the current service manifest.
+- Integration Hub owns provider credentials, checks and MCP health; API Library owns directory attribution and catalog records.
+- Build order: catalog and source snapshots, federated integration search, then operator workflows and pricing expansion.
+- Database tests use an explicitly configured disposable test database and never fall back to production data.
 
 ## 🎨 UX & Branding
-- Visual tone mirrors Vrooli ops consoles: dark-neutral palette, monospace data columns, and clear severity badges for API health/cost insights.
-- UX emphasizes search-first workflows with keyboard shortcuts, semantic filters, and inline metadata cards; avoid multi-step modal flows.
-- Copy voice is pragmatic and instructional, surfacing actionable guidance ("Configure credentials" / "Watch deprecation") instead of marketing fluff.
-- Accessibility targets WCAG AA: focus outlines, contrast-compliant badges, and screen-reader labels for every action icon.
 
-## 📎 Appendix
-- Historical progress journals (sessions dated 2025-09-24 through 2025-09-27) plus detailed technical artifacts now live in `docs/PROGRESS.md` and `docs/PROBLEMS.md` to keep this PRD minimal.
+**Accessibility:** Keep search and integration browsing keyboard-operable and
+label source, trust and configuration state in text. WCAG conformance has not
+been independently qualified.
+
+Keep the local API inventory and external integrations directory searchable from
+one place. Show provenance, trust and freshness for external listings. Keep
+credential management and live provider checks in Integration Hub, and make
+that boundary clear wherever a configured flag or directory result appears.
+Use the shared component system and keyboard-accessible controls; full WCAG
+conformance has not been independently qualified.

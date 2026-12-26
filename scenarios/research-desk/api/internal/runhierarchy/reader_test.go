@@ -1,0 +1,166 @@
+package runhierarchy
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"research-desk/internal/childresult"
+	"research-desk/internal/peer"
+
+	apiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	apiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
+	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
+)
+
+type stubAgentManager struct {
+	apiconnect.UnimplementedAgentManagerServiceHandler
+	t              *testing.T
+	runID          string
+	sessionID      string
+	threadID       string
+	managedCalls   int
+	runCalls       int
+	windowCalls    int
+	nativeCalls    int
+	artifactCalls  int
+	artifactRunID  string
+	artifactStatus apiv1.ArtifactVerificationStatus
+	artifactReason apiv1.ArtifactVerificationReason
+	artifactActual string
+	windowFrom     time.Time
+	windowTo       time.Time
+}
+
+func (s *stubAgentManager) GetRun(ctx context.Context, req *connect.Request[apiv1.GetRunRequest]) (*connect.Response[apiv1.GetRunResponse], error) {
+	s.runCalls++
+	s.runID = req.Msg.GetRunId()
+	if got := req.Header().Get("Authorization"); got != "Bearer research-desk" {
+		s.t.Errorf("exact run auth = %q", got)
+	}
+	return connect.NewResponse(&apiv1.GetRunResponse{Run: &domainv1.Run{Id: s.runID}}), nil
+}
+
+func (s *stubAgentManager) VerifyRunArtifacts(ctx context.Context, req *connect.Request[apiv1.VerifyRunArtifactsRequest]) (*connect.Response[apiv1.VerifyRunArtifactsResponse], error) {
+	s.artifactCalls++
+	s.artifactRunID = req.Msg.GetRunId()
+	if got := req.Header().Get("Authorization"); got != "Bearer research-desk" {
+		s.t.Errorf("artifact verification auth = %q", got)
+	}
+	results := make([]*apiv1.ArtifactVerificationResult, 0, len(req.Msg.GetArtifacts()))
+	for _, artifact := range req.Msg.GetArtifacts() {
+		status, reason, actual := s.artifactStatus, s.artifactReason, s.artifactActual
+		if status == apiv1.ArtifactVerificationStatus_ARTIFACT_VERIFICATION_STATUS_UNSPECIFIED {
+			status = apiv1.ArtifactVerificationStatus_ARTIFACT_VERIFICATION_STATUS_VERIFIED
+			reason = apiv1.ArtifactVerificationReason_ARTIFACT_VERIFICATION_REASON_NONE
+			actual = artifact.GetSha256()
+		}
+		results = append(results, &apiv1.ArtifactVerificationResult{
+			ArtifactId: artifact.GetArtifactId(), Status: status, Reason: reason,
+			ActualSha256: actual, ContentSize: 512,
+		})
+	}
+	return connect.NewResponse(&apiv1.VerifyRunArtifactsResponse{Results: results}), nil
+}
+
+func (s *stubAgentManager) GetRunTree(ctx context.Context, req *connect.Request[apiv1.GetRunTreeRequest]) (*connect.Response[apiv1.RunTree], error) {
+	s.managedCalls++
+	s.runID = req.Msg.GetRunId()
+	if got := req.Header().Get("Authorization"); got != "Bearer research-desk" {
+		s.t.Errorf("managed tree auth = %q", got)
+	}
+	return connect.NewResponse(&apiv1.RunTree{Root: &apiv1.RunTreeNode{RunId: s.runID}, NodeCount: 1}), nil
+}
+
+func (s *stubAgentManager) GetRunTreeEffortWindow(ctx context.Context, req *connect.Request[apiv1.GetRunTreeEffortWindowRequest]) (*connect.Response[apiv1.RunTree], error) {
+	s.windowCalls++
+	s.runID = req.Msg.GetRunId()
+	s.windowFrom, s.windowTo = req.Msg.GetFrom().AsTime(), req.Msg.GetTo().AsTime()
+	if got := req.Header().Get("Authorization"); got != "Bearer research-desk" {
+		s.t.Errorf("effort window auth = %q", got)
+	}
+	active := int64(9000)
+	return connect.NewResponse(&apiv1.RunTree{Root: &apiv1.RunTreeNode{RunId: s.runID, EffortActiveMs: &active, EffortCoverage: "complete"}, NodeCount: 1}), nil
+}
+
+func (s *stubAgentManager) GetRunTreeByWebConsoleThread(ctx context.Context, req *connect.Request[apiv1.GetRunTreeByWebConsoleThreadRequest]) (*connect.Response[apiv1.GetRunTreeByWebConsoleThreadResponse], error) {
+	s.nativeCalls++
+	s.sessionID, s.threadID = req.Msg.GetWebConsoleSessionId(), req.Msg.GetThreadId()
+	if got := req.Header().Get("Authorization"); got != "Bearer research-desk" {
+		s.t.Errorf("native tree auth = %q", got)
+	}
+	return connect.NewResponse(&apiv1.GetRunTreeByWebConsoleThreadResponse{
+		Resolution:     apiv1.RunTreeResolution_RUN_TREE_RESOLUTION_EXACT,
+		CandidateCount: 1, RootRunId: uuid.NewString(), Tree: &apiv1.RunTree{NodeCount: 1},
+	}), nil
+}
+
+func TestReaderUsesTheExistingDeskIdentityForExactTreeReads(t *testing.T) {
+	owner := &stubAgentManager{t: t}
+	path, handler := apiconnect.NewAgentManagerServiceHandler(owner)
+	mux := http.NewServeMux()
+	mux.Handle(path, handler)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	reader := &Reader{Peer: &peer.Peer{
+		Name:       "agent-manager",
+		BaseURL:    func(context.Context) (string, error) { return server.URL, nil },
+		Credential: func(context.Context) (string, error) { return "Bearer research-desk", nil },
+	}}
+
+	runID := uuid.NewString()
+	tree, err := reader.GetRunTree(context.Background(), runID)
+	if err != nil || tree.GetRoot().GetRunId() != runID || owner.managedCalls != 1 || owner.runID != runID {
+		t.Fatalf("managed root tree = %+v; calls=%d run=%q err=%v", tree, owner.managedCalls, owner.runID, err)
+	}
+	run, err := reader.GetRun(context.Background(), runID)
+	if err != nil || run.GetId() != runID || owner.runCalls != 1 || owner.runID != runID {
+		t.Fatalf("exact run = %+v; calls=%d run=%q err=%v", run, owner.runCalls, owner.runID, err)
+	}
+	artifactRef := childresult.ArtifactRef{Ref: childresult.ArtifactRefPrefix + "94089746-e6da-4974-bf3e-b9c46b1905cb", SHA256: strings.Repeat("a", 64)}
+	artifacts, err := reader.VerifyRunArtifacts(context.Background(), runID, []childresult.ArtifactRef{artifactRef})
+	if err != nil || len(artifacts) != 1 || artifacts[0].State != childresult.StateVerified || artifacts[0].ActualSHA256 != artifactRef.SHA256 || artifacts[0].ContentSize != 512 || owner.artifactCalls != 1 || owner.artifactRunID != runID {
+		t.Fatalf("exact run artifact verification = %+v; calls=%d run=%q err=%v", artifacts, owner.artifactCalls, owner.artifactRunID, err)
+	}
+	owner.artifactStatus = apiv1.ArtifactVerificationStatus_ARTIFACT_VERIFICATION_STATUS_MISMATCH
+	owner.artifactReason = apiv1.ArtifactVerificationReason_ARTIFACT_VERIFICATION_REASON_WRONG_RUN
+	artifacts, err = reader.VerifyRunArtifacts(context.Background(), runID, []childresult.ArtifactRef{artifactRef})
+	if err != nil || len(artifacts) != 1 || artifacts[0].State != childresult.StateInvalid || artifacts[0].Reason != "artifact_belongs_to_another_run" {
+		t.Fatalf("wrong-run artifact must be invalid: %+v err=%v", artifacts, err)
+	}
+	owner.artifactReason = apiv1.ArtifactVerificationReason_ARTIFACT_VERIFICATION_REASON_NONE
+	owner.artifactActual = strings.Repeat("b", 64)
+	artifacts, err = reader.VerifyRunArtifacts(context.Background(), runID, []childresult.ArtifactRef{artifactRef})
+	if err != nil || len(artifacts) != 1 || artifacts[0].State != childresult.StateInvalid || artifacts[0].Reason != "artifact_payload_digest_mismatch" || artifacts[0].ActualSHA256 != owner.artifactActual {
+		t.Fatalf("digest mismatch must be invalid with observed digest: %+v err=%v", artifacts, err)
+	}
+	from, to := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	windowTree, err := reader.GetRunTreeEffortWindow(context.Background(), runID, from, to)
+	if err != nil || windowTree.GetRoot().GetEffortActiveMs() != 9000 || owner.windowCalls != 1 || owner.runID != runID || !owner.windowFrom.Equal(from) || !owner.windowTo.Equal(to) {
+		t.Fatalf("effort window = %+v; calls=%d run=%q interval=[%v,%v) err=%v", windowTree, owner.windowCalls, owner.runID, owner.windowFrom, owner.windowTo, err)
+	}
+	resolved, err := reader.GetRunTreeByWebConsoleThread(context.Background(), "web-session", "codex-thread")
+	if err != nil || resolved.GetResolution() != apiv1.RunTreeResolution_RUN_TREE_RESOLUTION_EXACT || owner.nativeCalls != 1 || owner.sessionID != "web-session" || owner.threadID != "codex-thread" {
+		t.Fatalf("native root resolution = %+v; calls=%d selector=(%q,%q) err=%v", resolved, owner.nativeCalls, owner.sessionID, owner.threadID, err)
+	}
+	if _, err := reader.GetRunTree(context.Background(), "bad-id"); err == nil {
+		t.Fatal("non-UUID managed binding was sent to Agent Manager")
+	}
+	if _, err := reader.GetRun(context.Background(), "bad-id"); err == nil {
+		t.Fatal("non-UUID exact run was sent to Agent Manager")
+	}
+	if _, err := reader.GetRunTreeByWebConsoleThread(context.Background(), "web-session", " "); err == nil {
+		t.Fatal("incomplete exact native selector was sent to Agent Manager")
+	}
+	if _, err := reader.GetRunTreeEffortWindow(context.Background(), runID, to, from); err == nil {
+		t.Fatal("reversed effort interval was sent to Agent Manager")
+	}
+	if owner.managedCalls != 1 || owner.windowCalls != 1 || owner.nativeCalls != 1 || owner.artifactCalls != 3 {
+		t.Fatalf("invalid bindings reached Agent Manager: managed=%d window=%d native=%d artifacts=%d", owner.managedCalls, owner.windowCalls, owner.nativeCalls, owner.artifactCalls)
+	}
+}

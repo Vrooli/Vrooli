@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-index",
+  "contract": {
+    "kind": "scenario-experience",
+    "schema": "scenario-experience-spec/v1"
+  },
+  "schemaVersion": "1.0.0",
+  "scenario": "personal-planner",
+  "description": "Experience contract for Personal Planner (v4 Observatory). Page specs declare identity, communication priorities and perceivable states. Focus, capture and what-if are modes over a page, not pages; the shared viewer is the one page outside the Observatory shell. The morning-planning journey captures the core daily loop.",
+  "pages": [
+    {
+      "id": "today",
+      "path": "pages/today.json",
+      "title": "Today",
+      "status": "active"
+    },
+    {
+      "id": "inbox",
+      "path": "pages/inbox.json",
+      "title": "Inbox",
+      "status": "active"
+    },
+    {
+      "id": "calendar",
+      "path": "pages/calendar.json",
+      "title": "Calendar",
+      "status": "active"
+    },
+    {
+      "id": "goals",
+      "path": "pages/goals.json",
+      "title": "Goals",
+      "status": "active"
+    },
+    {
+      "id": "review",
+      "path": "pages/review.json",
+      "title": "Review",
+      "status": "active"
+    },
+    {
+      "id": "settings",
+      "path": "pages/settings.json",
+      "title": "Settings",
+      "status": "active"
+    },
+    {
+      "id": "shared",
+      "path": "pages/shared.json",
+      "title": "Shared viewer",
+      "status": "active"
+    }
+  ],
+  "journeys": [
+    {
+      "id": "morning-planning",
+      "path": "journeys/morning-planning.json",
+      "title": "Morning planning loop",
+      "status": "active"
+    }
+  ]
+}

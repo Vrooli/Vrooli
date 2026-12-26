@@ -1,0 +1,73 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "settings",
+    "title": "Settings",
+    "routes": [
+      "/settings",
+      "/settings/:pane"
+    ],
+    "purpose": "Own every preference in panes: Appearance, Your hours, Calendars, Planning, Reminders, Sharing, Data, About.",
+    "prd_refs": [
+      "OT-P0-006",
+      "OT-P1-006",
+      "OT-P1-007",
+      "OT-P1-009",
+      "OT-P1-010"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Availability and protected time are explicit and never inferred from waking hours; changes preview their capacity effect before applying.",
+      "notes": "Plan §5.2, §10, §20.2."
+    },
+    {
+      "statement": "Appearance (Auto/Day/Night from sun times, Scenery Full/Reduced/Off, Ambient, Calm) is visible with its defaults and never alters scheduling data.",
+      "notes": "DESIGN.md Appearance."
+    },
+    {
+      "statement": "Estimate padding shows the evidence behind it and is an explicit, revocable setting, never a silent rewrite.",
+      "notes": "Plan §14.5, INV-14."
+    },
+    {
+      "statement": "Calendars and apps show their kind (Needs me / Just so I know), sync health and freshness; connecting an account is outside the UI.",
+      "notes": "Decisions R4, R10."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "Current preference values resolve from the profile."
+    },
+    {
+      "id": "success",
+      "description": "Grouped settings rows render with current values."
+    },
+    {
+      "id": "empty",
+      "description": "An optional section (e.g. integrations, sharing) has nothing configured yet: explain what connecting adds and offer the action."
+    },
+    {
+      "id": "partial",
+      "description": "A section is partly configured (e.g. availability set but no reserve): show what remains and its planning effect."
+    },
+    {
+      "id": "stale",
+      "description": "A connection is out of date or needs signing in again: show the last sync and Sync now."
+    },
+    {
+      "id": "saving",
+      "description": "A preference change is committing; the control shows a busy state and prevents duplicate submit."
+    },
+    {
+      "id": "validation-error",
+      "description": "An invalid value (e.g. overlapping availability rule) is rejected inline with the entered value preserved."
+    },
+    {
+      "id": "request-error",
+      "description": "A save failed: input is preserved with a retry; the app never claims saved."
+    }
+  ]
+}

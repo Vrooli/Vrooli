@@ -1,0 +1,25 @@
+{
+  "style_id": "woodcut-folk-cover",
+  "title": "A Place Out of the Rain",
+  "subtitle": "A story about making room",
+  "author": "",
+  "kicker": "A story for reading together",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v4-woodcut-folk-cover.png",
+  "art_sha256": "1346d3578b0a76c01010de68b1c4f7fd61381bd35cecba181c29e8dba02c2596",
+  "reading_level": "picture-book",
+  "trim_width_in": 8.5,
+  "trim_height_in": 8.5,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A gentle read-aloud about noticing a small creature and making room for it.",
+    "bullets": [
+      "A quiet story about kindness and small visitors",
+      "Twelve original illustrated scenes",
+      "A picture book to read together"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Retained original cover artwork for the woodcut-folk-cover direction; reused in v0.5.0 with updated live type, project author byline and cover typography.",
+  "interior_pdf": ""
+}

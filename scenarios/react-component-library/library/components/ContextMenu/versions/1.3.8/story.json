@@ -1,0 +1,581 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "default": true,
+        "kind": "boolean",
+        "label": "Open",
+        "path": "open"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Title",
+        "path": "title",
+        "required": true
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Close label",
+        "path": "closeLabel",
+        "required": true
+      },
+      {
+        "default": "bottom-start",
+        "kind": "enum",
+        "label": "Placement",
+        "options": [
+          "bottom-start",
+          "bottom-end"
+        ],
+        "path": "placement"
+      },
+      {
+        "kind": "object",
+        "label": "Pointer position",
+        "path": "position"
+      },
+      {
+        "kind": "array",
+        "label": "Items",
+        "path": "items"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "open",
+            "label": "Open",
+            "shortcut": "Enter"
+          },
+          {
+            "id": "rename",
+            "label": "Rename"
+          }
+        ],
+        "open": true,
+        "placement": "bottom-start",
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Menu",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Actions",
+          "role": "menu"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-context-menu-item-wrap]",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Open Enter",
+          "role": "menuitem"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Menu with items and a shortcut hint",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "open",
+            "label": "Open",
+            "shortcut": "Enter"
+          },
+          {
+            "id": "rename",
+            "label": "Rename"
+          }
+        ],
+        "open": true,
+        "placement": "bottom-end",
+        "title": "Actions"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Menu",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "bottom-end"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": ".rcl-context-menu__surface",
+          "value": "bottom-end"
+        }
+      ],
+      "id": "placement-bottom-end",
+      "name": "Aligned to the end edge",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "open",
+            "label": "Open",
+            "shortcut": "Enter"
+          },
+          {
+            "id": "rename",
+            "label": "Rename"
+          }
+        ],
+        "open": true,
+        "placement": "bottom-start",
+        "position": {
+          "x": 120,
+          "y": 80
+        },
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Menu",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Actions",
+          "role": "menu"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='overlays.context-menu']"
+        }
+      ],
+      "id": "at-pointer-position",
+      "name": "Placed at a pointer position",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "mouse-mode",
+            "label": "Mouse reporting",
+            "pressed": true
+          },
+          {
+            "id": "rename",
+            "label": "Rename"
+          }
+        ],
+        "open": true,
+        "placement": "bottom-start",
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Menu",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Mouse reporting",
+          "role": "menuitemcheckbox"
+        },
+        {
+          "attribute": "aria-checked",
+          "kind": "attribute",
+          "selector": "[role='menuitemcheckbox']",
+          "value": "true"
+        }
+      ],
+      "id": "with-checkable-item",
+      "name": "Checkable item reports its state",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "rename",
+            "label": "Rename"
+          },
+          {
+            "destructive": true,
+            "id": "delete",
+            "label": "Delete",
+            "separatorBefore": true
+          }
+        ],
+        "open": true,
+        "placement": "bottom-start",
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Menu",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-destructive",
+          "kind": "attribute",
+          "selector": "[data-destructive]",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-context-menu-item-wrap][data-separator]",
+          "value": "1"
+        }
+      ],
+      "id": "destructive-after-separator",
+      "name": "Destructive item after a separator",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "copy",
+            "label": "Copy",
+            "shortcut": "⌘C"
+          },
+          {
+            "id": "paste",
+            "label": "Paste",
+            "shortcut": "⌘V"
+          }
+        ],
+        "open": true,
+        "placement": "bottom-start",
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithIcon",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-context-menu-item-icon]",
+          "value": "1"
+        }
+      ],
+      "id": "with-icon",
+      "name": "Item with a leading icon",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [],
+        "open": true,
+        "placement": "bottom-start",
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Menu",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Actions",
+          "role": "menu"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-context-menu-item-wrap]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Menu without items",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "open",
+            "label": "Open",
+            "shortcut": "Enter"
+          }
+        ],
+        "open": true,
+        "placement": "bottom-start",
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Menu",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-context-menu-item-wrap]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "A single item",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "item-1",
+            "label": "Action 1"
+          },
+          {
+            "id": "item-2",
+            "label": "Action 2"
+          },
+          {
+            "id": "item-3",
+            "label": "Action 3"
+          },
+          {
+            "id": "item-4",
+            "label": "Action 4"
+          },
+          {
+            "id": "item-5",
+            "label": "Action 5"
+          },
+          {
+            "id": "item-6",
+            "label": "Action 6"
+          },
+          {
+            "id": "item-7",
+            "label": "Action 7"
+          },
+          {
+            "id": "item-8",
+            "label": "Action 8"
+          },
+          {
+            "id": "item-9",
+            "label": "Action 9"
+          },
+          {
+            "id": "item-10",
+            "label": "Action 10"
+          },
+          {
+            "id": "item-11",
+            "label": "Action 11"
+          },
+          {
+            "id": "item-12",
+            "label": "Action 12"
+          }
+        ],
+        "open": true,
+        "placement": "bottom-start",
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Menu",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-context-menu-item-wrap]",
+          "value": "12"
+        }
+      ],
+      "id": "many",
+      "name": "Many items",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "closeLabel": "Move every selected scenario into the archived workspace and notify all collaborators",
+        "items": [
+          {
+            "id": "long",
+            "label": "Move every selected scenario into the archived workspace and notify all collaborators",
+            "shortcut": "Shift+Alt+Enter"
+          },
+          {
+            "id": "short",
+            "label": "Cancel"
+          }
+        ],
+        "open": true,
+        "placement": "bottom-start",
+        "title": "Move every selected scenario into the archived workspace and notify all collaborators"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Menu",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Move every selected scenario into the archived workspace and notify all collaborators"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": ".rcl-context-menu__surface"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long labels stay inside the menu",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "open",
+            "label": "Open",
+            "shortcut": "Enter"
+          },
+          {
+            "id": "rename",
+            "label": "Rename"
+          }
+        ],
+        "open": false,
+        "placement": "bottom-start",
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "SurfaceTrigger",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Right-click or long-press this surface"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='context-menu-surface'][aria-haspopup], [data-testid='context-menu-surface'][aria-expanded]",
+          "value": "0"
+        }
+      ],
+      "id": "surface-trigger",
+      "name": "Surface trigger",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "closeLabel": "Close actions",
+        "items": [
+          {
+            "id": "open",
+            "label": "Open",
+            "shortcut": "Enter"
+          },
+          {
+            "id": "rename",
+            "label": "Rename"
+          }
+        ],
+        "open": false,
+        "placement": "bottom-start",
+        "title": "Actions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "AnchorTrigger",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "More actions",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-haspopup",
+          "kind": "attribute",
+          "selector": "[data-testid='context-menu-anchor']",
+          "value": "menu"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-testid='context-menu-anchor']",
+          "value": "false"
+        }
+      ],
+      "id": "anchor-trigger",
+      "name": "Anchor trigger",
+      "role": "boundary"
+    }
+  ],
+  "title": "ContextMenu"
+}

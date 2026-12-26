@@ -141,7 +141,7 @@ const DiffPanel: FC = () => {
         ))}
 
         {results.summary && (
-          <div style={{ marginTop: '1rem', padding: '0.5rem', backgroundColor: 'var(--bg-tertiary)', borderRadius: '4px' }}>
+          <div style={{ marginTop: '1rem', padding: '0.5rem', backgroundColor: 'var(--color-surface-muted)', borderRadius: '4px' }}>
             <strong>Summary:</strong> {results.summary}
           </div>
         )}
@@ -260,7 +260,7 @@ const DiffPanel: FC = () => {
 
       <div className="results-container">
         {error && (
-          <div style={{ color: 'var(--danger-color)', marginBottom: '1rem' }}>
+          <div style={{ color: 'var(--color-danger)', marginBottom: '1rem' }}>
             Error: {error}
           </div>
         )}

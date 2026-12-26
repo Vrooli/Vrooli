@@ -3,10 +3,12 @@
     "name": "create-new-chat",
     "description": "Validate creating a new chat session with bubble view mode",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
       "reset": "none",
       "requirements_json": "[\"BUBBLE-001\"]"
     },
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,

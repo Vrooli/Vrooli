@@ -22,8 +22,7 @@ func TestExportChatMarkdown(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"role": "user", "content": "Hello, world!"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/messages", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusCreated {
 		t.Fatalf("Failed to add message: %d", w.Code)
@@ -31,8 +30,7 @@ func TestExportChatMarkdown(t *testing.T) {
 
 	// Export as markdown
 	req = httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID+"/export?format=markdown", nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d: %s", w.Code, w.Body.String())
@@ -67,8 +65,7 @@ func TestExportChatJSON(t *testing.T) {
 
 	// Export as JSON
 	req := httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID+"/export?format=json", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d: %s", w.Code, w.Body.String())
@@ -103,8 +100,7 @@ func TestExportChatTxt(t *testing.T) {
 
 	// Export as plain text
 	req := httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID+"/export?format=txt", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d: %s", w.Code, w.Body.String())
@@ -130,8 +126,7 @@ func TestExportChatInvalidFormat(t *testing.T) {
 
 	// Try invalid format
 	req := httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID+"/export?format=invalid", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -148,8 +143,7 @@ func TestExportChatDefaultFormat(t *testing.T) {
 
 	// Export without format param
 	req := httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID+"/export", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -178,8 +172,7 @@ func TestForkChat(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"message_id": "` + msg2.ID + `"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/fork", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusCreated {
 		t.Errorf("Expected status 201, got %d: %s", w.Code, w.Body.String())
@@ -201,8 +194,7 @@ func TestForkChat(t *testing.T) {
 
 	// Verify forked chat has only 2 messages (msg1 and msg2)
 	req = httptest.NewRequest("GET", "/api/v1/chats/"+forkedChat.ID, nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("Failed to get forked chat: %d", w.Code)
@@ -239,8 +231,7 @@ func TestForkChatRequiresMessageID(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/fork", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -255,8 +246,7 @@ func TestForkNonexistentChat(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"message_id": "00000000-0000-0000-0000-000000000000"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/00000000-0000-0000-0000-000000000000/fork", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status 404, got %d", w.Code)

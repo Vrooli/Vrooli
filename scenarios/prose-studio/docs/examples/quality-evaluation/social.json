@@ -1,0 +1,56 @@
+{
+  "createdAt": "2026-12-15T07:28:44.45538491Z",
+  "drafts": [
+    "Ever seen your app go blank because an API suddenly returned HTML instead of JSON? \n\nDuring a recent outage, this exact scenario occurred: a downstream error and a lack of validation led to a parsing failure, leaving the user with a white screen.\n\nYou can prevent this by implementing three specific checks:\n1. Inspect the HTTP status code before processing the body.\n2. Verify the Content-Type header matches expected JSON.\n3. Wrap your JSON parsing in a try-catch block to handle malformed data gracefully.\n\nRobust error handling ensures a graceful fallback instead of a broken UI."
+  ],
+  "guidance": [
+    "Return only finished, ready-to-publish copy; honor the requested count, platform, voice, format and length. Choose a compact post when the idea fits. When the brief supports a strategic longer post, develop one complete post with a clear point of view, its reason, concrete supplied evidence or example, and a useful implication, decision or next step. Let the idea determine the length; don't pad or force a thread. For a pair without a specified format, compare a compact answer with a longer worked example using the same facts. If both must be long, vary the angle, not the underlying evidence.\nOpen for a stranger with a specific observation, defensible point of view, useful answer, recognizable situation or honest tension. Give the reader a reason to care and a clue to the payoff; a straightforward opening can win. When the reader has a reason to expand, resolve the opening promptly and develop the reasoning with readable paragraph breaks. Preview cutoffs vary: do not print fold markers or solicit a click to read more. Make claims proportionate to the evidence, retain important qualifications, and do not invent experiences, results, quotations or numbers. If evidence is thin, write from what is supplied rather than inserting placeholders or fabricating proof.\nFor saves, provide a reusable test, steps or decision rule; for shares, articulate an insight someone would pass to a colleague; for qualified clicks, identify the intended reader and what the supplied destination adds. Include a call to action only when it serves the brief. For a requested thread, make the first post useful alone and each subsequent post advance the argument; respect any specified per-post limit. An X long post depends on account eligibility: if no account capability or limit is supplied, do not claim the draft fits a particular account. Preserve every requested check in every version. Avoid generic engagement bait, unsupported urgency and algorithm predictions. For technical examples, use only supplied field names and behavior. If a required field is unspecified, describe the check without inventing one. Code must check the response status and content type before parsing JSON and handle parsing failures. If correctness cannot be established, omit the code.",
+    "Example briefs for this format. Do not answer these examples or reuse their facts.\nWrite one long X post from this incident. Make the first two lines raise the question the screenshot answers. Include all three checks.\nCompare an immediately useful checklist with a longer worked example for the same reader.",
+    "prose-studio\n### Opening and payoff\n\nWrite for one recognizable moment. Privately try a direct answer, a tension the reader has lived and a visual demonstration. Pick the shortest honest line that makes the next beat necessary. A plain sentence can win. Never print the exercise unless requested.\n\nMatch the opening to a real behavior. For an X post worth expanding, put the result and the unresolved mechanism together in the visible lines. Pay off that question immediately after the break, then give readers something worth keeping. Preview width varies. Never pad a short answer or assume one account limit. For a carousel, make each swipe resolve a specific prediction and set up the next. For video, show a clue in the opening frame that takes on a different meaning when it returns at the end. For a directory, reveal the deciding field before asking for a click. Choose one tactic the evidence earns.\n\nChoose by available proof. These are starting points, never mandatory formulas.\n\n| Evidence | Possible openings | Debt to the viewer |\n| --- | --- | --- |\n| An observed situation | Put me in the scene, give advice at the point of need, question a habit, name a paradox | Name the tell and the next move |\n| A recorded change | Matched before and after, experiment and consequence, a dated progress entry, mistake and visible symptom | Show the same object under comparable conditions |\n| A repeatable process | Build alongside me, reverse a finished result, teach one step, show the overlooked follow-up | Give the usable step early enough to try |\n| A visible clue | Locate a nearby detail, inspect a missed spot, explain a clip, reveal a hidden constraint | Point to the exact frame or line that resolves it |\n| Comparable choices | Rank by one criterion, meet a price ceiling, show a local opening, break down the cost of a finished item | State scope, currency, date and exceptions when relevant |\n| A real objection | Answer a supplied comment, open on a failed attempt, run a side-by-side test | Resolve it on screen or in the copy without inventing a customer |\n\nExample with a given fact that PDF export drops a column. “Where did the dates go?” only works beside the broken page. “Copy your résumé out of the PDF. Are the dates still beside the right jobs?” also works without an image. Replace every borrowed detail. Reject invented numbers, fake exclusivity, assumed experiences and requests to save a post in place of a useful payoff."
+  ],
+  "id": "12405c29-d8df-485c-a173-fc88d5fb3d40",
+  "model": "gemma4:12b",
+  "request": {
+    "count": 1,
+    "localOnly": true,
+    "message": "Write one LinkedIn post, at most 100 words, using only these incident facts: an API returned HTML during an outage; the client tried to parse it as JSON and displayed a blank screen. Three checks: inspect HTTP status, check content type, handle JSON parse errors. Do not assert the root cause of the outage.",
+    "mode": "completion",
+    "situation": "social-post"
+  },
+  "situation": {
+    "description": "X post, long-form tweet, thread, LinkedIn or social post designed for expansion, bookmarks, shares or qualified clicks.",
+    "examples": [
+      "Write one long X post from this incident. Make the first two lines raise the question the screenshot answers. Include all three checks.",
+      "Compare an immediately useful checklist with a longer worked example for the same reader."
+    ],
+    "id": "social-post",
+    "instructions": "Return only finished, ready-to-publish copy; honor the requested count, platform, voice, format and length. Choose a compact post when the idea fits. When the brief supports a strategic longer post, develop one complete post with a clear point of view, its reason, concrete supplied evidence or example, and a useful implication, decision or next step. Let the idea determine the length; don't pad or force a thread. For a pair without a specified format, compare a compact answer with a longer worked example using the same facts. If both must be long, vary the angle, not the underlying evidence.\nOpen for a stranger with a specific observation, defensible point of view, useful answer, recognizable situation or honest tension. Give the reader a reason to care and a clue to the payoff; a straightforward opening can win. When the reader has a reason to expand, resolve the opening promptly and develop the reasoning with readable paragraph breaks. Preview cutoffs vary: do not print fold markers or solicit a click to read more. Make claims proportionate to the evidence, retain important qualifications, and do not invent experiences, results, quotations or numbers. If evidence is thin, write from what is supplied rather than inserting placeholders or fabricating proof.\nFor saves, provide a reusable test, steps or decision rule; for shares, articulate an insight someone would pass to a colleague; for qualified clicks, identify the intended reader and what the supplied destination adds. Include a call to action only when it serves the brief. For a requested thread, make the first post useful alone and each subsequent post advance the argument; respect any specified per-post limit. An X long post depends on account eligibility: if no account capability or limit is supplied, do not claim the draft fits a particular account. Preserve every requested check in every version. Avoid generic engagement bait, unsupported urgency and algorithm predictions. For technical examples, use only supplied field names and behavior. If a required field is unspecified, describe the check without inventing one. Code must check the response status and content type before parsing JSON and handle parsing failures. If correctness cannot be established, omit the code.",
+    "namedDraft": true,
+    "skills": [
+      "prose-studio"
+    ],
+    "sources": [
+      "https://x.com/April_Wangtong/status/2129382585742807107",
+      "https://x.com/usevolume/status/2129277972943196233",
+      "https://x.com/usevolume/status/2128536227683119473",
+      "https://help.x.com/en/using-x/types-of-posts",
+      "https://www.weskao.com/blog/my-spiky-points-of-view-15-examples-to-inspire-your-spov",
+      "https://buffer.com/resources/viral-on-x-twitter/",
+      "https://help.x.com/en/using-x/x-premium"
+    ],
+    "title": "X / social post"
+  },
+  "status": "done",
+  "steps": [
+    {
+      "costMicros": 0,
+      "inputTokens": 1316,
+      "model": "gemma4:12b",
+      "name": "draft",
+      "outputTokens": 137,
+      "promptHash": "21560b93dc8281f09055760b44e0a876bbc6b0fd41e0fe9f90d33605bf42dac7",
+      "provider": "ollama",
+      "role": "write.default"
+    }
+  ]
+}

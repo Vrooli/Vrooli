@@ -1,0 +1,238 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultSize": 280,
+        "max": 420,
+        "min": 160,
+        "primary": "Three items are waiting for an owner.",
+        "primaryName": "Needs review",
+        "secondary": "The next handoff is prepared for release.",
+        "secondaryMin": 160
+      },
+      "description": "A real splitter separates the two panes and reports the primary pane's size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Needs review",
+          "role": "separator"
+        },
+        {
+          "kind": "text",
+          "value": "Three items are waiting for an owner."
+        },
+        {
+          "kind": "text",
+          "value": "The next handoff is prepared for release."
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.split-pane-handle']",
+          "value": "280"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Two panes and a splitter",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultSize": 140,
+        "max": 220,
+        "min": 80,
+        "orientation": "vertical",
+        "primary": "Three items are waiting for an owner.",
+        "primaryName": "Needs review",
+        "secondary": "The next handoff is prepared for release.",
+        "secondaryMin": 60
+      },
+      "axis": "orientation",
+      "covers": {
+        "orientation": [
+          "vertical"
+        ]
+      },
+      "description": "Orientation maps straight through to the resize axis.",
+      "expect": [
+        {
+          "attribute": "data-axis",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.split-pane-handle']",
+          "value": "block"
+        },
+        {
+          "attribute": "aria-orientation",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.split-pane-handle']",
+          "value": "horizontal"
+        }
+      ],
+      "id": "vertical",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Stacked panes",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultSize": 280,
+        "max": 420,
+        "min": 160,
+        "primary": "Three items are waiting for an owner.",
+        "primaryName": "Needs review",
+        "secondary": "The next handoff is prepared for release.",
+        "secondaryMin": 160
+      },
+      "description": "The splitter is operable without a pointer: Home moves it to its minimum.",
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.split-pane-handle']",
+          "value": "160"
+        }
+      ],
+      "id": "keyboard",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Needs review",
+            "role": "separator"
+          },
+          "text": "Home"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Keyboard splitter",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultSize": 280,
+        "disabled": true,
+        "max": 420,
+        "min": 160,
+        "primary": "Three items are waiting for an owner.",
+        "primaryName": "Needs review",
+        "secondary": "The next handoff is prepared for release.",
+        "secondaryMin": 160
+      },
+      "description": "A disabled split keeps its size and the splitter is inert.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Needs review",
+          "role": "separator"
+        },
+        {
+          "attribute": "aria-disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.split-pane-handle']",
+          "value": "true"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Resizing disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "defaultSize": 280,
+        "max": 420,
+        "min": 160,
+        "primary": "",
+        "primaryName": "Needs review",
+        "secondary": "",
+        "secondaryMin": 160
+      },
+      "description": "Empty panes still keep the splitter and its size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Needs review",
+          "role": "separator"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty panes",
+      "reason": "With both panes empty the split has no content to size it; the splitter exists but the region has no height of its own.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultSize": 280,
+        "max": 420,
+        "min": 160,
+        "primary": "Needs review with a deliberately long description that must wrap inside its pane and never push the splitter: rec-0123456789",
+        "primaryName": "Needs review",
+        "secondary": "Ready to ship: rec-0123456789",
+        "secondaryMin": 160
+      },
+      "description": "Long pane content wraps inside its pane instead of spilling past the splitter.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Needs review",
+          "role": "separator"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-split-pane-primary]"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-split-pane-secondary]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long content and an unbroken token",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "SplitPane"
+}

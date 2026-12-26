@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import type { TeamMember } from '@/types/team'
 import type { Agent } from '@/types/agent'
 import { AgentColorBadge } from '@/components/shared/AgentColorBadge'
+import { MarkdownRenderer } from '@/components/markdown'
 import { formatRelativePastTime } from '@/lib/timeUtils'
 import type { TeamTask } from '@/services/heartbeatService'
 
@@ -19,11 +20,11 @@ import type { TeamTask } from '@/services/heartbeatService'
 // ---------------------------------------------------------------------------
 
 const PRIORITY_STYLES: Record<string, { bg: string; text: string }> = {
-  P1: { bg: 'bg-red-500/20', text: 'text-red-300' },
-  P2: { bg: 'bg-orange-500/20', text: 'text-orange-300' },
-  P3: { bg: 'bg-yellow-500/20', text: 'text-yellow-300' },
-  P4: { bg: 'bg-blue-500/20', text: 'text-blue-300' },
-  P5: { bg: 'bg-slate-500/20', text: 'text-slate-300' },
+  P1: { bg: 'bg-app-danger/20', text: 'text-app-danger' },
+  P2: { bg: 'bg-app-warning/20', text: 'text-app-warning' },
+  P3: { bg: 'bg-app-warning/20', text: 'text-app-warning' },
+  P4: { bg: 'bg-app-primary/20', text: 'text-app-primary' },
+  P5: { bg: 'bg-app-surface/20', text: 'text-app-muted-foreground' },
 }
 
 // ---------------------------------------------------------------------------
@@ -76,7 +77,7 @@ function InlineEditableTitle({
     <span
       onClick={e => { e.stopPropagation(); setEditing(true) }}
       onPointerDown={e => e.stopPropagation()}
-      className="cursor-text text-sm hover:underline hover:decoration-dotted line-clamp-2"
+      className="cursor-text break-words text-sm hover:underline hover:decoration-dotted line-clamp-2"
       title="Click to edit"
     >
       {value}
@@ -156,7 +157,7 @@ export function TaskKanbanCard({
     allAgents?.find(a => a.id === agentId)?.appearance ?? null
 
   const memberName = members.find(m => m.agentId === task.assignee)?.displayName ?? task.assignee
-  const priorityStyle = PRIORITY_STYLES[task.priority] ?? { bg: 'bg-yellow-500/20', text: 'text-yellow-300' }
+  const priorityStyle = PRIORITY_STYLES[task.priority] ?? { bg: 'bg-app-warning/20', text: 'text-app-warning' }
   const noteCount = task.notes?.length ?? 0
 
   const cardContent = (
@@ -203,7 +204,7 @@ export function TaskKanbanCard({
         <button
           onClick={e => { e.stopPropagation(); onDeleteTask(task) }}
           onPointerDown={e => e.stopPropagation()}
-          className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-red-500/10 transition-colors"
+          className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-app-danger/10 transition-colors"
           title="Delete task"
         >
           <Trash2 className="h-3.5 w-3.5" />
@@ -212,12 +213,15 @@ export function TaskKanbanCard({
 
       {/* Expanded notes */}
       {notesExpanded && task.notes && task.notes.length > 0 && (
-        <div className="mt-2 rounded-md bg-muted/20 px-2.5 py-2 border border-border/50 space-y-1">
+        <div className="mt-2 overflow-hidden rounded-md bg-muted/20 px-2.5 py-2 border border-border/50 space-y-1">
           {task.notes.map((note, i) => (
-            <div key={i} className="text-xs text-muted-foreground">
+            <div key={i} className="min-w-0 text-xs text-muted-foreground">
               <span className="font-mono">{note.at ? formatRelativePastTime(new Date(note.at)) : ''}</span>
               {note.by && <span className="ml-1 opacity-70">({note.by})</span>}
-              <span className="ml-1">&mdash; {note.text}</span>
+              <MarkdownRenderer
+                content={note.text}
+                className="ml-1 inline break-words text-xs text-muted-foreground [&_*]:break-words [&_pre]:max-w-full [&_pre]:overflow-x-auto"
+              />
             </div>
           ))}
         </div>

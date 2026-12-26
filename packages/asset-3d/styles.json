@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "owner": "packages/asset-3d/styles.json",
+  "note": "Seeded source-image prompting for 3D asset generation. One clean, isolated, centered object on a plain light background gives reconstruction models the best chance of a coherent result. Styles select a compatible prompt frame and axes; seeds vary viewpoint, lighting, finish and ground so batches do not look cloned.",
+  "negative_prompt": "text, letters, typography, watermark, logo, signature, multiple objects, duplicate, collage, grid, frame, border, cropped, cut off, human hands, people, busy background, outdoor scene, harsh hard shadow, low detail, blurry, painterly abstraction, surreal distortion",
+  "axes": {
+    "viewpoint": {
+      "three-quarter-above": "seen from a three-quarter view slightly above the object, showing the front and one side with the entire object inside the frame",
+      "eye-level": "seen straight on at eye level with a clean readable silhouette and the entire object inside the frame",
+      "high-oblique": "seen from a high oblique angle showing the top and two sides with the entire object inside the frame"
+    },
+    "lighting": {
+      "softbox-left": "soft diffused studio key light from camera left with a gentle fill and a grounded contact shadow",
+      "overcast-diffuse": "even overcast diffused daylight with minimal shadow and clear surface detail",
+      "warm-rim": "warm rim light from behind with a soft neutral key and a crisp silhouette edge"
+    },
+    "material_finish": {
+      "matte": "matte painted finish with soft micro-texture and restrained specular highlights",
+      "glazed": "glazed ceramic finish with soft glossy highlights and subtle colour pooling",
+      "brushed": "brushed metal finish with fine directional grain and controlled reflections",
+      "weathered": "lightly weathered finish with readable edge wear and honest surface variation",
+      "lacquered": "satin lacquered finish with clean reflections and saturated colour"
+    },
+    "ground": {
+      "seamless-warm-white": "on a seamless warm off-white studio backdrop",
+      "neutral-gray": "on a seamless neutral light-gray studio backdrop",
+      "soft-sand": "on a seamless soft sand studio backdrop",
+      "pale-sky": "on a seamless pale sky-blue studio backdrop"
+    }
+  },
+  "styles": [
+    {
+      "id": "ceramic-studio-hero",
+      "name": "Ceramic studio hero",
+      "description": "Rounded everyday ceramic and clay objects with chunky simplified proportions on a warm seamless studio set.",
+      "suits": ["ceramic", "product", "kitchen", "home"],
+      "form": "parts",
+      "joints": false,
+      "default_largest_dimension_mm": 220,
+      "axes": {
+        "viewpoint": ["three-quarter-above", "high-oblique"],
+        "lighting": ["softbox-left", "warm-rim"],
+        "material_finish": ["glazed", "matte"],
+        "ground": ["seamless-warm-white", "soft-sand"]
+      },
+      "prompt_template": "{brief}\n\nRender the single object {viewpoint}, {lighting}, {material_finish}, {ground}. Isolated product photograph, entire object centered with even margins, crisp clean edges, no other objects, no text or labels."
+    },
+    {
+      "id": "toy-painted-prop",
+      "name": "Painted toy prop",
+      "description": "Chunky lacquered toy-like props with readable forms, saturated flat colours and friendly proportions.",
+      "suits": ["prop", "product", "toy", "vehicle", "game-world"],
+      "form": "parts",
+      "joints": false,
+      "default_largest_dimension_mm": 200,
+      "axes": {
+        "viewpoint": ["three-quarter-above", "eye-level"],
+        "lighting": ["softbox-left", "overcast-diffuse"],
+        "material_finish": ["lacquered", "matte"],
+        "ground": ["seamless-warm-white", "pale-sky"]
+      },
+      "prompt_template": "{brief}\n\nRender the single object {viewpoint}, {lighting}, {material_finish}, {ground}. Bright toy photography, entire object centered with even margins, crisp clean edges, no other objects, no text or labels."
+    },
+    {
+      "id": "industrial-hard-surface",
+      "name": "Industrial hard surface",
+      "description": "Metal, utility and machine-like objects with clear fasteners, panels and function-first detail.",
+      "suits": ["hard-surface", "industrial", "prop", "cad", "vehicle"],
+      "form": "parts",
+      "joints": true,
+      "default_largest_dimension_mm": 320,
+      "axes": {
+        "viewpoint": ["three-quarter-above", "high-oblique"],
+        "lighting": ["softbox-left", "overcast-diffuse"],
+        "material_finish": ["brushed", "weathered", "matte"],
+        "ground": ["neutral-gray", "seamless-warm-white"]
+      },
+      "prompt_template": "{brief}\n\nRender the single object {viewpoint}, {lighting}, {material_finish}, {ground}. Industrial product photography, entire object centered with even margins, crisp functional detail, no other objects, no text or labels."
+    },
+    {
+      "id": "weathered-story-prop",
+      "name": "Weathered story prop",
+      "description": "Handcrafted props with age, wear and a story-forward silhouette for narrative and game-world films.",
+      "suits": ["prop", "story", "game-world", "furniture", "hard-surface"],
+      "form": "parts",
+      "joints": false,
+      "default_largest_dimension_mm": 280,
+      "axes": {
+        "viewpoint": ["three-quarter-above", "eye-level"],
+        "lighting": ["warm-rim", "overcast-diffuse"],
+        "material_finish": ["weathered", "matte"],
+        "ground": ["soft-sand", "neutral-gray"]
+      },
+      "prompt_template": "{brief}\n\nRender the single object {viewpoint}, {lighting}, {material_finish}, {ground}. Handcrafted story-prop photograph, entire object centered with even margins, readable silhouette, no other objects, no text or labels."
+    },
+    {
+      "id": "botanical-organic",
+      "name": "Botanical and organic",
+      "description": "Potted plants, trees, rocks and natural forms with layered but readable structure.",
+      "suits": ["organic", "plant", "nature", "game-world", "prop"],
+      "form": "parts",
+      "joints": false,
+      "default_largest_dimension_mm": 300,
+      "axes": {
+        "viewpoint": ["three-quarter-above", "eye-level"],
+        "lighting": ["overcast-diffuse", "softbox-left"],
+        "material_finish": ["matte", "weathered"],
+        "ground": ["seamless-warm-white", "pale-sky"]
+      },
+      "prompt_template": "{brief}\n\nRender the single object {viewpoint}, {lighting}, {material_finish}, {ground}. Clean botanical studio photograph, entire object centered with even margins, crisp silhouette, no other objects, no text or labels."
+    },
+    {
+      "id": "cad-drawing-sheet",
+      "name": "CAD drawing sheet",
+      "description": "Single flat mechanical parts with dimensions best expressed as a feature-tree solid.",
+      "suits": ["cad", "hard-surface", "industrial"],
+      "form": "flat",
+      "joints": false,
+      "default_largest_dimension_mm": 160,
+      "axes": {
+        "viewpoint": ["three-quarter-above", "high-oblique"],
+        "lighting": ["overcast-diffuse", "softbox-left"],
+        "material_finish": ["brushed", "matte"],
+        "ground": ["neutral-gray", "seamless-warm-white"]
+      },
+      "prompt_template": "{brief}\n\nRender the single precision part {viewpoint}, {lighting}, {material_finish}, {ground}. Technical product photograph, entire part centered with even margins, no other objects, no text or dimension labels."
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "style_id": "paper-essay-cover",
+  "title": "The Lantern Hour",
+  "subtitle": "A five-minute evening journal for noticing what stayed with you",
+  "kicker": "Five quiet minutes, every evening",
+  "promise": "A calm evening journal with short prompts, generous writing space and permission to skip a day.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/paper-essay-cover.png",
+  "art_sha256": "e611559139adb026000ab542d68a596c0f5db67eb2a9475652507b9c04f2a701",
+  "reading_level": "prompt-journal",
+  "trim_width_in": 5.5,
+  "trim_height_in": 8.5,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A gentle evening journal for noticing the ordinary details of a day.",
+    "bullets": [
+      "Four short prompted entries a week, with room to write",
+      "A resting page for evenings when you need to skip",
+      "Original editorial ink-line spot illustrations"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style paper-essay-cover; upscaled 4x with Real-ESRGAN and print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

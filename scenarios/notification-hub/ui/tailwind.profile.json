@@ -1,0 +1,7 @@
+{
+  "colorOpacity": true,
+  "contentAfterLibrary": [
+    "./node_modules/@vrooli/file-viewer/dist/**/*.js"
+  ],
+  "includeLibraryDist": true
+}

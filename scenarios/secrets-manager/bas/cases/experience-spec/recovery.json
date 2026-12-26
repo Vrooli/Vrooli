@@ -1,0 +1,67 @@
+{
+  "metadata": {
+    "name": "experience-recovery",
+    "description": "Open Recovery and bin at /recovery. Verify the requested route and its primary control or the locked screen.",
+    "requirement": "SEC-RECOVERY-001",
+    "version": "1",
+    "execution_mode": "observer",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "recovery",
+      "surface": "experience-recovery",
+      "requirements_json": "[\"SEC-RECOVERY-001\"]"
+    }
+  },
+  "nodes": [
+    {
+      "id": "open-recovery",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/recovery",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Recovery and bin"
+        }
+      }
+    },
+    {
+      "id": "assert-route",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/route.recovery",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Recovery and bin did not show the requested destination."
+        },
+        "metadata": {
+          "label": "Verify the requested destination"
+        }
+      }
+    },
+    {
+      "id": "assert-ready",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/ready.recovery",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Recovery and bin did not show its main control or lock screen."
+        },
+        "metadata": {
+          "label": "Verify its main control or lock screen"
+        }
+      }
+    }
+  ],
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 844
+  }
+}

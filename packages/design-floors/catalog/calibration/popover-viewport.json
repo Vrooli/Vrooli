@@ -1,0 +1,1 @@
+{"rule":"popover-viewport","broken":{"input":{"measurement":{"violations":1,"overflowPx":40}},"expected":"fail"},"clean":{"input":{"measurement":{"violations":0,"overflowPx":0}},"expected":"pass"}}

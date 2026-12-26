@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+import "google/protobuf/wrappers.proto";
+
+package vrooli.scenario_to_plugin.v1.conformance;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance;conformance_v1";
+
+// PLG-CONF-DRIFT, PLG-CONF-DRIFT-PIN, PLG-CONF-SPEC, PLG-CONF-SAFETY.
+service ConformanceService {
+  // Runs all fail-closed package conformance rules.
+  rpc Check(CheckRequest) returns (CheckResponse);
+  // Reads the most recent bounded history for one package without running checks.
+  rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse);
+}
+message CheckRequest { string package_id = 1; }
+message CheckResponse { bool passed = 1; string manifest_revision = 2; repeated Finding findings = 3; }
+message Finding { string code = 1; string message = 2; string path = 3; }
+message GetHistoryRequest { string package_id = 1; }
+message GetHistoryResponse { string package_id = 1; repeated ConformanceRun runs = 2; }
+message ConformanceRun {
+  int64 id = 1;
+  string artifact_digest = 2;
+  string manifest_revision = 3;
+  string availability = 4;
+  google.protobuf.BoolValue passed = 5;
+  string unavailable_reason = 6;
+  string created_at = 7;
+  repeated Finding findings = 8;
+}

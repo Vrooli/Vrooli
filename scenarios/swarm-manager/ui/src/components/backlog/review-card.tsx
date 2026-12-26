@@ -1,6 +1,6 @@
 /**
  * Renders a single requirement or target as a reviewable card.
- * Mirrors the WorkshopItemCard interaction pattern with approve/flag/comment actions.
+ * Renders approve, flag, and comment actions for an independent review item.
  *
  * Uses optimistic local state: clicking Approve/Flag immediately updates the visual
  * appearance while the API call is in flight. The `currentStatus` prop from the server
@@ -39,13 +39,13 @@ const CRITICALITY_COLORS: Record<string, string> = {
 const BORDER_CLASSES: Record<ReviewStatus, string> = {
   approved: "border-emerald-500/40 bg-emerald-500/5",
   flagged: "border-amber-500/40 bg-amber-500/5",
-  unreviewed: "border-slate-700 bg-slate-800/30",
+  unreviewed: "border-slate-700 bg-app-surface-muted/30",
 };
 
 const STATUS_BADGE: Record<ReviewStatus, { className: string; label: string }> = {
   approved: { className: "bg-emerald-500/20 text-emerald-400", label: "Approved" },
   flagged: { className: "bg-amber-500/20 text-amber-400", label: "Flagged" },
-  unreviewed: { className: "bg-slate-700 text-slate-400", label: "Unreviewed" },
+  unreviewed: { className: "bg-slate-700 text-app-muted-foreground", label: "Unreviewed" },
 };
 
 export function ReviewCard({
@@ -128,7 +128,7 @@ export function ReviewCard({
                 {isTarget(item) && item.criticality && (
                   <span className={cn(
                     "rounded border px-1.5 py-0.5 text-[10px] font-medium",
-                    CRITICALITY_COLORS[item.criticality] ?? "text-slate-400 border-slate-600 bg-slate-700/50",
+                    CRITICALITY_COLORS[item.criticality] ?? "text-app-muted-foreground border-slate-600 bg-slate-700/50",
                   )}>
                     {item.criticality}
                   </span>
@@ -141,7 +141,7 @@ export function ReviewCard({
 
         {/* Description/notes */}
         {description && (
-          <p className="ml-7 text-xs text-slate-400 line-clamp-3">{description}</p>
+          <p className="ml-7 text-xs text-app-muted-foreground line-clamp-3">{description}</p>
         )}
 
         {/* Error banner */}
@@ -161,7 +161,7 @@ export function ReviewCard({
               "flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
               displayStatus === "approved"
                 ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                : "border-slate-600 bg-slate-800/50 text-slate-400 hover:border-emerald-500/40 hover:text-emerald-400",
+                : "border-slate-600 bg-app-surface-muted/50 text-app-muted-foreground hover:border-emerald-500/40 hover:text-emerald-400",
               (disabled || saving) && "opacity-50 cursor-not-allowed",
             )}
           >
@@ -176,7 +176,7 @@ export function ReviewCard({
               "flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
               displayStatus === "flagged"
                 ? "border-amber-500/40 bg-amber-500/10 text-amber-400"
-                : "border-slate-600 bg-slate-800/50 text-slate-400 hover:border-amber-500/40 hover:text-amber-400",
+                : "border-slate-600 bg-app-surface-muted/50 text-app-muted-foreground hover:border-amber-500/40 hover:text-amber-400",
               (disabled || saving) && "opacity-50 cursor-not-allowed",
             )}
           >
@@ -189,7 +189,7 @@ export function ReviewCard({
               disabled={disabled || saving}
               onClick={handleUnreview}
               className={cn(
-                "flex items-center gap-1 rounded-md border border-slate-600 bg-slate-800/50 px-2.5 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-300",
+                "flex items-center gap-1 rounded-md border border-slate-600 bg-app-surface-muted/50 px-2.5 py-1.5 text-xs font-medium text-app-muted-foreground transition-colors hover:border-slate-500 hover:text-slate-300",
                 (disabled || saving) && "opacity-50 cursor-not-allowed",
               )}
             >
@@ -228,7 +228,7 @@ export function ReviewCard({
         {showComment && (
           <div className="ml-7">
             <textarea
-              className="w-full rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-slate-500 focus:outline-none"
+              className="w-full rounded-md border border-slate-600 bg-app-surface-muted px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-slate-500 focus:outline-none"
               placeholder="Comment (optional)..."
               value={localComment}
               onChange={(e) => handleCommentChange(e.target.value)}

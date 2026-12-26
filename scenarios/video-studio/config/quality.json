@@ -1,0 +1,811 @@
+{
+  "schema_version": 1,
+  "owner": "scenarios/video-studio/config/quality.json",
+  "note": "Data-driven vocabulary for video review, production snapshots, propagation and agent guidance posture. The Go API, CLI, UI and skills read these definitions instead of duplicating enums.",
+  "default_posture": "adaptive",
+  "default_research": "first",
+  "research_modes": {
+    "first": {
+      "label": "Research first",
+      "directive": "Before storyboarding, investigate the audience, intended use and destination. Study strong comparable videos and verify material claims against primary sources. Use authorized online and local sources, keeping private details local. Record references with timecodes, what changed and any gaps."
+    },
+    "local": {
+      "label": "Local research only",
+      "directive": "Before storyboarding, investigate the audience, destination and comparable cuts using only authorized local materials. Keep research offline. Record local references, timecodes, decisions and gaps."
+    },
+    "none": {
+      "label": "No research",
+      "directive": "Skip new research. Use the supplied brief and materials. Flag unsupported claims and missing inputs."
+    }
+  },
+  "facets": [
+    {
+      "id": "story",
+      "label": "Story and concept",
+      "description": "Premise, promise, story device, emotional arc, clarity of the one idea and the ending payoff."
+    },
+    {
+      "id": "script",
+      "label": "Script and copy",
+      "description": "Hooks, spoken lines, on-screen copy, joins, pacing of words and expectation contract."
+    },
+    {
+      "id": "visuals",
+      "label": "Visuals and art direction",
+      "description": "Aesthetic, capture or generated imagery, 3D/staging, composition, colour, lighting and product truth."
+    },
+    {
+      "id": "motion",
+      "label": "Motion and camera",
+      "description": "Camera movement, staging, transitions, timing of state changes and animation craft."
+    },
+    {
+      "id": "typography",
+      "label": "Typography and overlays",
+      "description": "Display type, captions, overlays, hierarchy, safe zones, reading speed and family variety."
+    },
+    {
+      "id": "edit",
+      "label": "Edit and pacing",
+      "description": "Cut rhythm, shot holds, scene order, dead air, density and transitions between beats."
+    },
+    {
+      "id": "voice",
+      "label": "Voice and narration",
+      "description": "Voice selection, direction, pronunciation, performance, timing and mix against picture."
+    },
+    {
+      "id": "music",
+      "label": "Music and sound design",
+      "description": "Score, cues, effects, rests, originality, rights and how sound carries the story."
+    },
+    {
+      "id": "audio",
+      "label": "Audio mix and technical",
+      "description": "Loudness, true peak, clarity, ducking, sync, clipping and delivery audio standard."
+    },
+    {
+      "id": "packaging",
+      "label": "Thumbnail, title and packaging",
+      "description": "Title, cover/thumbnail legibility, first frame, promise, CTA and expectation match."
+    },
+    {
+      "id": "technical",
+      "label": "Technical and export",
+      "description": "Container, codec, resolution, frame rate, safe masks, captions sidecars, checksums and receipts."
+    },
+    {
+      "id": "marketing",
+      "label": "Offer, claims and marketing",
+      "description": "Audience, one action, approval, evidence, offer clarity, claims support and disclosure."
+    },
+    {
+      "id": "delivery",
+      "label": "Publishing and delivery",
+      "description": "Channel variants, scheduling, labels, account authority and outcome observations."
+    },
+    {
+      "id": "other",
+      "label": "Other",
+      "description": "Anything that does not fit the named facets yet."
+    }
+  ],
+  "finding_kinds": [
+    {
+      "id": "defect",
+      "label": "Defect"
+    },
+    {
+      "id": "preference",
+      "label": "Preference"
+    },
+    {
+      "id": "decision",
+      "label": "Decision"
+    },
+    {
+      "id": "idea",
+      "label": "Idea"
+    }
+  ],
+  "severities": [
+    {
+      "id": "blocker",
+      "label": "Blocker"
+    },
+    {
+      "id": "high",
+      "label": "High"
+    },
+    {
+      "id": "medium",
+      "label": "Medium"
+    },
+    {
+      "id": "low",
+      "label": "Low"
+    },
+    {
+      "id": "note",
+      "label": "Note"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "keep",
+      "label": "Keep"
+    },
+    {
+      "id": "revise",
+      "label": "Revise"
+    },
+    {
+      "id": "reject",
+      "label": "Reject"
+    },
+    {
+      "id": "discuss",
+      "label": "Needs discussion"
+    }
+  ],
+  "statuses": [
+    {
+      "id": "open",
+      "label": "Open"
+    },
+    {
+      "id": "investigating",
+      "label": "Investigating"
+    },
+    {
+      "id": "fixed",
+      "label": "Fixed"
+    },
+    {
+      "id": "verified",
+      "label": "Verified"
+    },
+    {
+      "id": "accepted",
+      "label": "Accepted"
+    },
+    {
+      "id": "wontfix",
+      "label": "Won't fix"
+    },
+    {
+      "id": "duplicate",
+      "label": "Duplicate"
+    }
+  ],
+  "flag_statuses": [
+    {
+      "id": "open",
+      "label": "Open"
+    },
+    {
+      "id": "acknowledged",
+      "label": "Acknowledged"
+    },
+    {
+      "id": "investigating",
+      "label": "Investigating"
+    },
+    {
+      "id": "resolved",
+      "label": "Resolved"
+    },
+    {
+      "id": "dismissed",
+      "label": "Dismissed"
+    }
+  ],
+  "root_cause_classes": [
+    {
+      "id": "approach",
+      "label": "Approach or direction",
+      "owner": "templates/video/launch \u00b7 craft/pipeline"
+    },
+    {
+      "id": "style-data",
+      "label": "Style data or format recipe",
+      "owner": "templates/video/craft \u00b7 formats"
+    },
+    {
+      "id": "skill-guidance",
+      "label": "Skill or guidance posture",
+      "owner": "templates/video/capabilities \u00b7 prompt-manager skills"
+    },
+    {
+      "id": "capability-plan",
+      "label": "Capability plan or route choice",
+      "owner": "tools/media-production/video_capabilities.py"
+    },
+    {
+      "id": "tool-route",
+      "label": "Tool, model or render route",
+      "owner": "media-production \u00b7 specialist scenarios"
+    },
+    {
+      "id": "audio-mix",
+      "label": "Audio recipe or mix",
+      "owner": "tools/media-production \u00b7 audio-tools"
+    },
+    {
+      "id": "checker",
+      "label": "Missing or miscalibrated check",
+      "owner": "packages/video-floors \u00b7 tools/media-production"
+    },
+    {
+      "id": "content",
+      "label": "Specific brief, script or product content",
+      "owner": "production brief and script"
+    },
+    {
+      "id": "preference",
+      "label": "Operator preference",
+      "owner": "operator"
+    },
+    {
+      "id": "unknown",
+      "label": "Unknown",
+      "owner": "triage"
+    }
+  ],
+  "postures": {
+    "strict": {
+      "label": "Strict recipe",
+      "summary": "Follow the selected skills, format, approach and tool recipes closely, working around friction without changing the route.",
+      "use_when": "Lower-powered agents, reproducibility checks, or a route already proven on this brief.",
+      "directive": "Follow the selected format, approach, capability plan and ordered skill recipes closely. Work around operational friction to reach the destination; do not substitute the approach or drop recorded steps without saying so. Record every unavoidable deviation, and still meet the hard invariants and stage gates.",
+      "prompt_template": "Use the selected video format, approach, style card and capability skills as the required recipe. Execute that recipe closely, working around tool friction rather than replacing the approach. The deliverable is still an exceptional film: do not use 'strict' as permission to ship something dull or broken. Keep all hard invariants and record every unavoidable deviation.",
+      "allow_approach_override": false
+    },
+    "adaptive": {
+      "label": "Adaptive",
+      "summary": "Use the skills, style card and defaults as the starting route, then adapt or replace a step when evidence shows something materially better.",
+      "use_when": "The default for capable agents: keep the shared invariants and gates, but optimize for the actual film.",
+      "directive": "Treat the selected format, style card and capability skills as a strong starting route, not a ceiling. Measure the result against the destination and the best real work in this format. Replace or combine steps when evidence shows something materially better; record each departure from the selected guidance and the stronger alternative you chose. Keep all hard invariants and exact-version evidence.",
+      "prompt_template": "Start from the selected video format, approach, style card and capability guidance, then act like a working director: keep what serves the film, replace what caps it, and record every departure and why. The destination is an exceptional film that beats the best real work in this format, with all hard invariants and exact-version receipts intact.",
+      "allow_approach_override": true
+    },
+    "open": {
+      "label": "Open / surpass",
+      "summary": "Treat skills, formats and style cards as reference material and a launchpad; compose the strongest result you can and record the departures and craft decisions.",
+      "use_when": "Ambitious new directions, exceptional craft goals, or when the standard route is visibly capping quality.",
+      "directive": "Treat the selected skills, format, style card and default recipes as reference material and a launchpad, never a ceiling. Aim for an exceptional, memorable film that would hold up next to the best work online in this format. Reinterpret, replace or discard guidance that limits quality while preserving the hard invariants: rights, truth/claims, disclosure, technical floors, exact-version evidence and operator review authority. Write down the stronger alternatives, references and departures you chose so the production snapshot stays honest.",
+      "prompt_template": "Do not let the skill or style card cap the work. Use them only as reference and raw material, then design the strongest possible film for this brief and format. Make deliberate, ambitious choices in story, visuals, motion, sound and packaging; reject any default that makes the result look generic. Keep only the non-negotiable invariants: rights, truth and claims, disclosure, technical floors, exact-version evidence and operator review authority. Record every departure, reference and craft decision so the exact result is reproducible and reviewable.",
+      "allow_approach_override": true
+    },
+    "unrecorded": {
+      "label": "Unrecorded",
+      "summary": "This historical production predates guidance posture recording; provenance is partial.",
+      "use_when": "Backfilled historical productions only.",
+      "directive": "This historical production did not record a guidance posture. Inspect the retained snapshot, stage artifacts and review evidence; do not invent a posture. Rebuild through a fresh production with an explicit posture when full supply-chain evidence is required.",
+      "prompt_template": "This historical production has no recorded guidance posture. Treat missing guidance as unknown provenance and rebuild through a fresh production with an explicit posture when you need a defensible recipe.",
+      "allow_approach_override": true
+    }
+  },
+  "guidance_defaults": {
+    "core_skills": [
+      "video-production"
+    ],
+    "include_capability_skills": true,
+    "include_format_skill": true,
+    "format_skill_prefix": "video-format-"
+  },
+  "invariants": [
+    "Every input (footage, music, voice, imagery, fonts) has recorded rights and provenance; never use unlicensed third-party material.",
+    "Every delivered version is an exact immutable file with hash and receipts; operator ratings bind to that version only.",
+    "Technical floors (format, loudness, safe zones, typography, captions, export) remain blocking in every posture.",
+    "Claims must be supported by the brief or supplied evidence; AI-generated material is disclosed as the destination requires.",
+    "No demo, sample, draft, mock, status or placeholder labels appear in audience-facing frames; provenance stays in the manifest.",
+    "Operator review authority and publish decisions are never replaced by agent or self scores."
+  ],
+  "trust_states": [
+    {
+      "id": "verified",
+      "label": "Verified",
+      "meaning": "Passed automated floors and at least one exact-version operator review at 9.5+ with a publishable decision, with no open high finding."
+    },
+    {
+      "id": "audit-passed",
+      "label": "Audit passed",
+      "meaning": "Automated floor reports pass; no qualifying operator or calibrated critic approval is recorded yet."
+    },
+    {
+      "id": "experimental",
+      "label": "Experimental",
+      "meaning": "Used in retained versions, but evidence is thin, failed, uncalibrated or carries open high findings/flags."
+    },
+    {
+      "id": "unrecorded",
+      "label": "Unrecorded",
+      "meaning": "Historical provenance did not capture enough information to judge."
+    }
+  ],
+  "propagation": {
+    "min_score": 4.0,
+    "note": "Candidates require at least one matching anchor feature (anchor=true) and the minimum score. Scores use feature weight plus 25% per extra shared value (capped at two).",
+    "rules": {
+      "story": [
+        {
+          "feature": "story_device",
+          "label": "same story device",
+          "weight": 4.0,
+          "anchor": true
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 2.5,
+          "anchor": true
+        },
+        {
+          "feature": "hook_archetype",
+          "label": "same hook archetype",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "approach",
+          "label": "same approach",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.0,
+          "anchor": false
+        },
+        {
+          "feature": "style_key",
+          "label": "same composite style key",
+          "weight": 1.5,
+          "anchor": true
+        }
+      ],
+      "script": [
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 3.0,
+          "anchor": true
+        },
+        {
+          "feature": "story_device",
+          "label": "same story device",
+          "weight": 2.0,
+          "anchor": false
+        },
+        {
+          "feature": "hook_archetype",
+          "label": "same hook archetype",
+          "weight": 1.5,
+          "anchor": false
+        },
+        {
+          "feature": "duration_band",
+          "label": "same duration band",
+          "weight": 1.0,
+          "anchor": false
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.5,
+          "anchor": true
+        }
+      ],
+      "visuals": [
+        {
+          "feature": "aesthetic",
+          "label": "same primary aesthetic",
+          "weight": 4.0,
+          "anchor": true
+        },
+        {
+          "feature": "style_key",
+          "label": "same composite style key",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "palette_system",
+          "label": "same palette system",
+          "weight": 2.0,
+          "anchor": false
+        },
+        {
+          "feature": "type_treatment",
+          "label": "same type treatment",
+          "weight": 1.5,
+          "anchor": false
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 1.5,
+          "anchor": false
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.0,
+          "anchor": true
+        }
+      ],
+      "motion": [
+        {
+          "feature": "motion_language",
+          "label": "same motion language",
+          "weight": 4.0,
+          "anchor": true
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "aesthetic",
+          "label": "same primary aesthetic",
+          "weight": 1.5,
+          "anchor": false
+        },
+        {
+          "feature": "style_key",
+          "label": "same composite style key",
+          "weight": 1.5,
+          "anchor": true
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.0,
+          "anchor": true
+        }
+      ],
+      "typography": [
+        {
+          "feature": "type_treatment",
+          "label": "same type treatment",
+          "weight": 4.0,
+          "anchor": true
+        },
+        {
+          "feature": "text_kit",
+          "label": "same caption kit",
+          "weight": 2.5,
+          "anchor": true
+        },
+        {
+          "feature": "palette_system",
+          "label": "same palette system",
+          "weight": 2.0,
+          "anchor": false
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 1.5,
+          "anchor": false
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.0,
+          "anchor": true
+        }
+      ],
+      "edit": [
+        {
+          "feature": "motion_language",
+          "label": "same motion language",
+          "weight": 3.0,
+          "anchor": true
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 2.5,
+          "anchor": true
+        },
+        {
+          "feature": "duration_band",
+          "label": "same duration band",
+          "weight": 2.0,
+          "anchor": false
+        },
+        {
+          "feature": "story_device",
+          "label": "same story device",
+          "weight": 1.5,
+          "anchor": false
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.0,
+          "anchor": true
+        }
+      ],
+      "voice": [
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 2.5,
+          "anchor": true
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "voice_provider",
+          "label": "same voice provider",
+          "weight": 2.0,
+          "anchor": false
+        }
+      ],
+      "music": [
+        {
+          "feature": "sound_palette",
+          "label": "same sound palette",
+          "weight": 4.0,
+          "anchor": true
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "aesthetic",
+          "label": "same primary aesthetic",
+          "weight": 1.5,
+          "anchor": false
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.0,
+          "anchor": true
+        }
+      ],
+      "audio": [
+        {
+          "feature": "sound_palette",
+          "label": "same sound palette",
+          "weight": 2.0,
+          "anchor": false
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "duration_band",
+          "label": "same duration band",
+          "weight": 1.0,
+          "anchor": false
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.5,
+          "anchor": true
+        }
+      ],
+      "packaging": [
+        {
+          "feature": "hook_archetype",
+          "label": "same hook archetype",
+          "weight": 3.0,
+          "anchor": true
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 3.0,
+          "anchor": true
+        },
+        {
+          "feature": "aesthetic",
+          "label": "same primary aesthetic",
+          "weight": 2.0,
+          "anchor": false
+        },
+        {
+          "feature": "style_key",
+          "label": "same composite style key",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "palette_system",
+          "label": "same palette system",
+          "weight": 1.5,
+          "anchor": false
+        }
+      ],
+      "technical": [
+        {
+          "feature": "aspect_ratio",
+          "label": "same aspect ratio",
+          "weight": 3.0,
+          "anchor": true
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "duration_band",
+          "label": "same duration band",
+          "weight": 1.0,
+          "anchor": false
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.0,
+          "anchor": true
+        }
+      ],
+      "marketing": [
+        {
+          "feature": "ad_format",
+          "label": "same ad format",
+          "weight": 4.0,
+          "anchor": true
+        },
+        {
+          "feature": "hook_archetype",
+          "label": "same hook archetype",
+          "weight": 3.0,
+          "anchor": true
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "story_device",
+          "label": "same story device",
+          "weight": 1.5,
+          "anchor": false
+        },
+        {
+          "feature": "aesthetic",
+          "label": "same primary aesthetic",
+          "weight": 1.0,
+          "anchor": false
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.5,
+          "anchor": true
+        }
+      ],
+      "delivery": [
+        {
+          "feature": "channel",
+          "label": "same channel",
+          "weight": 3.0,
+          "anchor": true
+        },
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.5,
+          "anchor": true
+        }
+      ],
+      "default": [
+        {
+          "feature": "format_key",
+          "label": "same format",
+          "weight": 3.0,
+          "anchor": true
+        },
+        {
+          "feature": "style_key",
+          "label": "same composite style key",
+          "weight": 2.0,
+          "anchor": true
+        },
+        {
+          "feature": "story_device",
+          "label": "same story device",
+          "weight": 2.0,
+          "anchor": false
+        },
+        {
+          "feature": "aesthetic",
+          "label": "same primary aesthetic",
+          "weight": 2.0,
+          "anchor": false
+        },
+        {
+          "feature": "hook_archetype",
+          "label": "same hook archetype",
+          "weight": 1.5,
+          "anchor": false
+        },
+        {
+          "feature": "palette_system",
+          "label": "same palette system",
+          "weight": 1.0,
+          "anchor": false
+        },
+        {
+          "feature": "type_treatment",
+          "label": "same type treatment",
+          "weight": 1.0,
+          "anchor": false
+        },
+        {
+          "feature": "motion_language",
+          "label": "same motion language",
+          "weight": 1.0,
+          "anchor": false
+        },
+        {
+          "feature": "sound_palette",
+          "label": "same sound palette",
+          "weight": 1.0,
+          "anchor": false
+        },
+        {
+          "feature": "skills",
+          "label": "shared skill guidance",
+          "weight": 1.0,
+          "anchor": true
+        },
+        {
+          "feature": "posture",
+          "label": "same guidance posture",
+          "weight": 0.5,
+          "anchor": false
+        }
+      ]
+    }
+  },
+  "auto_flag": {
+    "enabled": true,
+    "min_severities": [
+      "blocker",
+      "high"
+    ],
+    "min_score": 5.5,
+    "target_stages": [
+      "review"
+    ],
+    "target_version_statuses": [
+      "review",
+      "draft",
+      "deliverable",
+      "partial"
+    ],
+    "note": "New blocker/high findings automatically create investigation flags on related productions in review (or related review/draft/deliverable/partial versions) that share an anchor production feature or an explicit shared_entity anchor. Flags can be resolved or dismissed; they block the related review stage gate until handled."
+  }
+}

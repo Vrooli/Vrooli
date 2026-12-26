@@ -1,16 +1,16 @@
 /* Picker Wheel - Neon Arcade Theme */
 
 :root {
-    --primary-color: #FF00FF;
-    --secondary-color: #00FFFF;
-    --accent-color: #FFD700;
-    --bg-dark: #0a0a0a;
-    --bg-medium: #1a1a2e;
-    --bg-light: #16213e;
-    --text-primary: #ffffff;
-    --text-secondary: #b0b0b0;
-    --success: #00ff88;
-    --danger: #ff0055;
+    --color-primary: #FF00FF;
+    --color-accent: #00FFFF;
+    --color-accent: #FFD700;
+    --color-background: #0a0a0a;
+    --color-surface: #1a1a2e;
+    --color-surface-raised: #16213e;
+    --color-foreground: #ffffff;
+    --color-muted-foreground: #b0b0b0;
+    --color-success: #00ff88;
+    --color-danger: #ff0055;
     --neon-glow: 0 0 10px currentColor, 0 0 20px currentColor, 0 0 30px currentColor;
     --background-gradient: linear-gradient(135deg, #0a0a0a 0%, #1a0033 50%, #000a1a 100%);
     --result-gradient: linear-gradient(135deg, rgba(255, 0, 255, 0.1), rgba(0, 255, 255, 0.1));
@@ -21,16 +21,16 @@
 }
 
 body.theme-neon {
-    --primary-color: #FF00FF;
-    --secondary-color: #00FFFF;
-    --accent-color: #FFD700;
-    --bg-dark: #0a0a0a;
-    --bg-medium: #1a1a2e;
-    --bg-light: #16213e;
-    --text-primary: #ffffff;
-    --text-secondary: #b0b0b0;
-    --success: #00ff88;
-    --danger: #ff0055;
+    --color-primary: #FF00FF;
+    --color-accent: #00FFFF;
+    --color-accent: #FFD700;
+    --color-background: #0a0a0a;
+    --color-surface: #1a1a2e;
+    --color-surface-raised: #16213e;
+    --color-foreground: #ffffff;
+    --color-muted-foreground: #b0b0b0;
+    --color-success: #00ff88;
+    --color-danger: #ff0055;
     --neon-glow: 0 0 10px currentColor, 0 0 20px currentColor, 0 0 30px currentColor;
     --background-gradient: linear-gradient(135deg, #0a0a0a 0%, #1a0033 50%, #000a1a 100%);
     --result-gradient: linear-gradient(135deg, rgba(255, 0, 255, 0.1), rgba(0, 255, 255, 0.1));
@@ -41,16 +41,16 @@ body.theme-neon {
 }
 
 body.theme-retro {
-    --primary-color: #F76B1C;
-    --secondary-color: #FFD166;
-    --accent-color: #EF476F;
-    --bg-dark: #FFF9E6;
-    --bg-medium: #FFE8C2;
-    --bg-light: #FCD5B5;
-    --text-primary: #3D2C2C;
-    --text-secondary: #7A5C5C;
-    --success: #06D6A0;
-    --danger: #EF476F;
+    --color-primary: #F76B1C;
+    --color-accent: #FFD166;
+    --color-accent: #EF476F;
+    --color-background: #FFF9E6;
+    --color-surface: #FFE8C2;
+    --color-surface-raised: #FCD5B5;
+    --color-foreground: #3D2C2C;
+    --color-muted-foreground: #7A5C5C;
+    --color-success: #06D6A0;
+    --color-danger: #EF476F;
     --neon-glow: 0 0 6px rgba(239, 71, 111, 0.4), 0 0 12px rgba(247, 107, 28, 0.3);
     --background-gradient: linear-gradient(135deg, #FFF3CF 0%, #FFD9A7 50%, #F9B24A 100%);
     --result-gradient: linear-gradient(135deg, rgba(247, 107, 28, 0.1), rgba(239, 71, 111, 0.1));
@@ -61,16 +61,16 @@ body.theme-retro {
 }
 
 body.theme-minimal {
-    --primary-color: #1F7A8C;
-    --secondary-color: #BFDBF7;
-    --accent-color: #023047;
-    --bg-dark: #F6F9FC;
-    --bg-medium: #FFFFFF;
-    --bg-light: #E8EEF3;
-    --text-primary: #1C2A39;
-    --text-secondary: #4F5D75;
-    --success: #06D6A0;
-    --danger: #EF476F;
+    --color-primary: #1F7A8C;
+    --color-accent: #BFDBF7;
+    --color-accent: #023047;
+    --color-background: #F6F9FC;
+    --color-surface: #FFFFFF;
+    --color-surface-raised: #E8EEF3;
+    --color-foreground: #1C2A39;
+    --color-muted-foreground: #4F5D75;
+    --color-success: #06D6A0;
+    --color-danger: #EF476F;
     --neon-glow: 0 0 4px rgba(31, 122, 140, 0.4), 0 0 10px rgba(2, 48, 71, 0.3);
     --background-gradient: linear-gradient(135deg, #F6F9FC 0%, #E3EBF3 100%);
     --result-gradient: linear-gradient(135deg, rgba(31, 122, 140, 0.08), rgba(2, 48, 71, 0.08));
@@ -81,16 +81,16 @@ body.theme-minimal {
 }
 
 body.theme-dark {
-    --primary-color: #4DD0E1;
-    --secondary-color: #26C6DA;
-    --accent-color: #80DEEA;
-    --bg-dark: #020617;
-    --bg-medium: #0F172A;
-    --bg-light: #1E293B;
-    --text-primary: #E2E8F0;
-    --text-secondary: #94A3B8;
-    --success: #34D399;
-    --danger: #F87171;
+    --color-primary: #4DD0E1;
+    --color-accent: #26C6DA;
+    --color-accent: #80DEEA;
+    --color-background: #020617;
+    --color-surface: #0F172A;
+    --color-surface-raised: #1E293B;
+    --color-foreground: #E2E8F0;
+    --color-muted-foreground: #94A3B8;
+    --color-success: #34D399;
+    --color-danger: #F87171;
     --neon-glow: 0 0 8px rgba(77, 208, 225, 0.4), 0 0 18px rgba(38, 198, 218, 0.3);
     --background-gradient: linear-gradient(160deg, #020617 0%, #0B1220 45%, #111827 100%);
     --result-gradient: linear-gradient(135deg, rgba(77, 208, 225, 0.12), rgba(128, 222, 234, 0.08));
@@ -108,8 +108,8 @@ body.theme-dark {
 
 body {
     font-family: 'Courier New', monospace;
-    background: var(--bg-dark);
-    color: var(--text-primary);
+    background: var(--color-background);
+    color: var(--color-foreground);
     min-height: 100vh;
     overflow-x: hidden;
 }
@@ -161,14 +161,14 @@ body {
 }
 
 .neon-text {
-    color: var(--primary-color);
+    color: var(--color-primary);
     text-shadow: var(--neon-glow);
     display: inline-block;
     margin: 0 0.2em;
 }
 
 .neon-text.accent {
-    color: var(--secondary-color);
+    color: var(--color-accent);
 }
 
 @keyframes pulse {
@@ -177,7 +177,7 @@ body {
 }
 
 .subtitle {
-    color: var(--text-secondary);
+    color: var(--color-muted-foreground);
     font-size: 1.2rem;
     animation: fadeIn 1s ease-in;
 }
@@ -241,8 +241,8 @@ body {
     width: 100px;
     height: 100px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-    border: 3px solid var(--accent-color);
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    border: 3px solid var(--color-accent);
     color: white;
     font-size: 1.5rem;
     font-weight: bold;
@@ -280,8 +280,8 @@ body {
     height: 0;
     border-left: 20px solid transparent;
     border-right: 20px solid transparent;
-    border-top: 40px solid var(--accent-color);
-    filter: drop-shadow(0 0 10px var(--accent-color));
+    border-top: 40px solid var(--color-accent);
+    filter: drop-shadow(0 0 10px var(--color-accent));
     z-index: 15;
 }
 
@@ -290,7 +290,7 @@ body {
     margin-top: 2rem;
     padding: 1.5rem;
     background: var(--result-gradient);
-    border: 2px solid var(--accent-color);
+    border: 2px solid var(--color-accent);
     border-radius: 10px;
     text-align: center;
     transition: all 0.5s;
@@ -303,13 +303,13 @@ body {
 }
 
 .result-label {
-    color: var(--text-secondary);
+    color: var(--color-muted-foreground);
     font-size: 1rem;
     margin-bottom: 0.5rem;
 }
 
 .result-text {
-    color: var(--accent-color);
+    color: var(--color-accent);
     font-size: 2rem;
     font-weight: bold;
     text-shadow: var(--neon-glow);
@@ -323,7 +323,7 @@ body {
 
 /* Controls Panel */
 .controls-panel {
-    background: var(--bg-medium);
+    background: var(--color-surface);
     border-radius: 15px;
     padding: 1.5rem;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
@@ -333,15 +333,15 @@ body {
     display: flex;
     gap: 0.5rem;
     margin-bottom: 1.5rem;
-    border-bottom: 2px solid var(--bg-light);
+    border-bottom: 2px solid var(--color-surface-raised);
     padding-bottom: 1rem;
 }
 
 .tab-btn {
     padding: 0.5rem 1rem;
     background: transparent;
-    border: 1px solid var(--bg-light);
-    color: var(--text-secondary);
+    border: 1px solid var(--color-surface-raised);
+    color: var(--color-muted-foreground);
     cursor: pointer;
     border-radius: 5px;
     transition: all 0.3s;
@@ -349,12 +349,12 @@ body {
 }
 
 .tab-btn:hover {
-    background: var(--bg-light);
-    color: var(--text-primary);
+    background: var(--color-surface-raised);
+    color: var(--color-foreground);
 }
 
 .tab-btn.active {
-    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
     color: white;
     border-color: transparent;
     box-shadow: 0 0 10px rgba(255, 0, 255, 0.5);
@@ -386,16 +386,16 @@ body {
     flex-direction: column;
     align-items: center;
     padding: 1rem;
-    background: var(--bg-light);
+    background: var(--color-surface-raised);
     border: 2px solid transparent;
     border-radius: 10px;
     cursor: pointer;
     transition: all 0.3s;
-    color: var(--text-primary);
+    color: var(--color-foreground);
 }
 
 .preset-btn:hover {
-    border-color: var(--primary-color);
+    border-color: var(--color-primary);
     transform: translateY(-5px);
     box-shadow: 0 5px 15px var(--preset-hover-shadow-color);
 }
@@ -419,8 +419,8 @@ body {
 
 .add-btn {
     padding: 0.5rem 1rem;
-    background: var(--success);
-    color: var(--bg-dark);
+    background: var(--color-success);
+    color: var(--color-background);
     border: none;
     border-radius: 5px;
     cursor: pointer;
@@ -429,8 +429,8 @@ body {
 }
 
 .add-btn:hover {
-    background: var(--accent-color);
-    box-shadow: 0 0 10px var(--accent-color);
+    background: var(--color-accent);
+    box-shadow: 0 0 10px var(--color-accent);
 }
 
 .options-list {
@@ -444,7 +444,7 @@ body {
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem;
-    background: var(--bg-light);
+    background: var(--color-surface-raised);
     border-radius: 5px;
     margin-bottom: 0.5rem;
 }
@@ -452,9 +452,9 @@ body {
 .option-input {
     flex: 1;
     padding: 0.3rem;
-    background: var(--bg-dark);
-    border: 1px solid var(--bg-medium);
-    color: var(--text-primary);
+    background: var(--color-background);
+    border: 1px solid var(--color-surface);
+    color: var(--color-foreground);
     border-radius: 3px;
 }
 
@@ -469,15 +469,15 @@ body {
 .weight-input {
     width: 60px;
     padding: 0.3rem;
-    background: var(--bg-dark);
-    border: 1px solid var(--bg-medium);
-    color: var(--text-primary);
+    background: var(--color-background);
+    border: 1px solid var(--color-surface);
+    color: var(--color-foreground);
     border-radius: 3px;
 }
 
 .remove-btn {
     padding: 0.3rem 0.5rem;
-    background: var(--danger);
+    background: var(--color-danger);
     color: white;
     border: none;
     border-radius: 3px;
@@ -507,13 +507,13 @@ body {
 }
 
 .action-btn.primary {
-    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
     color: white;
 }
 
 .action-btn.secondary {
-    background: var(--bg-light);
-    color: var(--text-secondary);
+    background: var(--color-surface-raised);
+    color: var(--color-muted-foreground);
 }
 
 .action-btn:hover {
@@ -530,24 +530,24 @@ body {
 }
 
 .stat-card {
-    background: var(--bg-light);
+    background: var(--color-surface-raised);
     padding: 1rem;
     border-radius: 10px;
     text-align: center;
-    border: 1px solid var(--primary-color);
+    border: 1px solid var(--color-primary);
 }
 
 .stat-value {
     display: block;
     font-size: 1.5rem;
     font-weight: bold;
-    color: var(--accent-color);
+    color: var(--color-accent);
     margin-bottom: 0.25rem;
 }
 
 .stat-label {
     font-size: 0.8rem;
-    color: var(--text-secondary);
+    color: var(--color-muted-foreground);
 }
 
 .history-list {
@@ -559,18 +559,18 @@ body {
     display: flex;
     justify-content: space-between;
     padding: 0.75rem;
-    background: var(--bg-light);
+    background: var(--color-surface-raised);
     border-radius: 5px;
     margin-bottom: 0.5rem;
 }
 
 .history-result {
     font-weight: bold;
-    color: var(--primary-color);
+    color: var(--color-primary);
 }
 
 .history-time {
-    color: var(--text-secondary);
+    color: var(--color-muted-foreground);
     font-size: 0.9rem;
 }
 
@@ -586,8 +586,8 @@ body {
     width: 50px;
     height: 50px;
     border-radius: 50%;
-    background: var(--bg-medium);
-    border: 2px solid var(--primary-color);
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary);
     font-size: 1.5rem;
     cursor: pointer;
     transition: all 0.3s;
@@ -595,15 +595,15 @@ body {
 
 .settings-toggle:hover {
     transform: rotate(90deg);
-    box-shadow: 0 0 20px var(--primary-color);
+    box-shadow: 0 0 20px var(--color-primary);
 }
 
 .settings-menu {
     position: absolute;
     bottom: 60px;
     right: 0;
-    background: var(--bg-medium);
-    border: 2px solid var(--primary-color);
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary);
     border-radius: 10px;
     padding: 1rem;
     min-width: 200px;
@@ -627,9 +627,9 @@ body {
 }
 
 .setting-item select {
-    background: var(--bg-light);
-    color: var(--text-primary);
-    border: 1px solid var(--primary-color);
+    background: var(--color-surface-raised);
+    color: var(--color-foreground);
+    border: 1px solid var(--color-primary);
     padding: 0.25rem;
     border-radius: 3px;
 }

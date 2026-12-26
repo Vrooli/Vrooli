@@ -1,0 +1,87 @@
+{
+  "metadata": {
+    "name": "Integration directory search",
+    "description": "Open API Library, search for Firecrawl, and verify both managed API and MCP choices appear in the directory.",
+    "requirement": "API-LIB-P0-002",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "purpose": "read-only-integration-discovery"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "open-library",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/?tab=integrations&q=firecrawl",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open API Library integrations"
+        }
+      }
+    },
+    {
+      "id": "assert-firecrawl-listed",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/integrations.directory",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Scrape one page with your Firecrawl API key"
+          },
+          "case_sensitive": false,
+          "timeout_ms": 15000,
+          "failure_message": "The searchable directory did not show the managed Firecrawl API usage and credential contract."
+        },
+        "metadata": {
+          "label": "Confirm the managed Firecrawl API contract appears"
+        }
+      }
+    },
+    {
+      "id": "assert-firecrawl-mcp-listed",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/integrations.directory",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Firecrawl keyless search, web scraping and parsing"
+          },
+          "case_sensitive": false,
+          "timeout_ms": 15000,
+          "failure_message": "The searchable directory did not show the managed Firecrawl MCP server and tool surface."
+        },
+        "metadata": {
+          "label": "Confirm the managed Firecrawl MCP tools appear"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "open-to-api-assertion",
+      "source": "open-library",
+      "target": "assert-firecrawl-listed",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "api-to-mcp-assertion",
+      "source": "assert-firecrawl-listed",
+      "target": "assert-firecrawl-mcp-listed",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

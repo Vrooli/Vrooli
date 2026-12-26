@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "agent-workflow/v1",
+  "owner": "math-research",
+  "key": "math-research/prove",
+  "version": "1.0.3",
+  "description": "Develop one Lean candidate or a checkpoint that can seed a later proof attempt.",
+  "trigger": {"initiators": ["programmatic", "agent"], "selfTrigger": {"mode": "deny"}},
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "attemptId": {"type": "string", "minLength": 1, "maxLength": 128},
+      "problemId": {"type": "string", "minLength": 1, "maxLength": 128},
+      "sourceUrl": {"type": "string", "minLength": 1, "maxLength": 4096},
+      "statement": {"type": "string", "minLength": 1, "maxLength": 32768},
+      "target": {"type": "string", "minLength": 1, "maxLength": 65536},
+      "checkpoint": {"type": "string", "maxLength": 16384}
+    },
+    "required": ["problemId", "sourceUrl", "statement", "target", "checkpoint"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {"result": {"type": "object"}},
+    "required": ["result"],
+    "additionalProperties": false
+  },
+  "entryNode": "prove",
+  "nodes": [
+    {
+      "id": "prove",
+      "kind": "run",
+      "run": {
+        "profileKey": "math-research/prover",
+        "tag": "math-research-prover",
+        "scopePathTemplate": "scenarios/math-research",
+        "promptRef": {"skillId": "math-research-proof-research"},
+        "resultSpec": {
+          "version": "result-spec/v1",
+          "kind": "json_schema",
+          "extractionMode": "deterministic_only",
+          "schemaRepairAttempts": 0,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "outcome": {"type": "string", "enum": ["candidate", "checkpoint"]},
+              "checkpoint": {"type": "string", "minLength": 1, "maxLength": 16384},
+              "proof": {"type": "string", "maxLength": 32768}
+            },
+            "required": ["outcome", "checkpoint", "proof"],
+            "additionalProperties": false
+          }
+        },
+        "bindings": [
+          {"name": "problem_id", "source": "workflow_input", "selector": "$.problemId", "limit": 1, "maxBytes": 128, "renderAs": "text", "missingPolicy": "error"},
+          {"name": "source_url", "source": "workflow_input", "selector": "$.sourceUrl", "limit": 1, "maxBytes": 24578, "renderAs": "json_pretty", "missingPolicy": "error"},
+          {"name": "statement", "source": "workflow_input", "selector": "$.statement", "limit": 1, "maxBytes": 196610, "renderAs": "json_pretty", "missingPolicy": "error"},
+          {"name": "target", "source": "workflow_input", "selector": "$.target", "limit": 1, "maxBytes": 393218, "renderAs": "json_pretty", "missingPolicy": "error"},
+          {"name": "checkpoint", "source": "workflow_input", "selector": "$.checkpoint", "limit": 1, "maxBytes": 98306, "renderAs": "json_pretty", "missingPolicy": "error"}
+        ],
+        "maxTurns": 16,
+        "timeoutSeconds": 210,
+        "sandboxConfig": {
+          "mode": "protected",
+          "manualReview": true,
+          "autoApply": false,
+          "applyOnFailure": false,
+          "networkMode": "full",
+          "writePolicy": {"paths": ["prover-workspace"]}
+        }
+      }
+    },
+    {
+      "id": "complete",
+      "kind": "end",
+      "end": {
+        "status": "succeeded",
+        "bindings": [
+          {"name": "result", "source": "structured_result", "selector": "node=prove;$.value", "limit": 1, "maxBytes": 295000, "renderAs": "json", "missingPolicy": "error"}
+        ]
+      }
+    }
+  ],
+  "edges": [{"from": "prove", "to": "complete"}],
+  "budgets": {
+    "enforcement": "metered-cancellation",
+    "wallTimeSeconds": 240,
+    "maxTurns": 16,
+    "maxTokens": 100000,
+    "maxChargeMicroUsd": 1000000,
+    "maxNodeAttempts": 1,
+    "maxChildren": 1,
+    "maxConcurrency": 1,
+    "maxRecursion": 1,
+    "maxRetries": 1,
+    "maxWaitSeconds": 1
+  }
+}

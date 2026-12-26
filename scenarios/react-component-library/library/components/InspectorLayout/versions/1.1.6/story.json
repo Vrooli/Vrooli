@@ -1,0 +1,163 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "aliases": [
+    {
+      "options": [
+        "static"
+      ],
+      "prop": "inspectorState",
+      "reason": "AsyncPanel renders its children for state static exactly as it does for ready; only the surface state attribute differs",
+      "sameAs": "ready"
+    }
+  ],
+  "args": {},
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "inspectorSurfaceId": "inspector",
+        "title": "Workflow editor"
+      },
+      "composition": {
+        "specimen": {
+          "export": "ReadyInspector",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "main"
+        },
+        {
+          "kind": "text",
+          "value": "Workflow canvas"
+        },
+        {
+          "kind": "attribute",
+          "name": "data-experience-state",
+          "selector": "[data-experience-surface=\"inspector\"]",
+          "value": "ready"
+        }
+      ],
+      "id": "ready-inspector",
+      "mode": "pinned",
+      "name": "Ready inspector",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "inspectorState": "empty",
+        "title": "Workflow editor"
+      },
+      "composition": {
+        "specimen": {
+          "export": "EmptyInspector",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Nothing to show yet."
+        }
+      ],
+      "id": "empty-inspector",
+      "mode": "pinned",
+      "name": "Empty inspector",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "inspectorState": "loading",
+        "title": "Workflow editor"
+      },
+      "composition": {
+        "specimen": {
+          "export": "LoadingInspector",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "name": "data-experience-state",
+          "selector": "[data-experience-surface=\"inspector\"]",
+          "value": "loading"
+        }
+      ],
+      "id": "loading-inspector",
+      "mode": "pinned",
+      "name": "Loading inspector",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "inspectorState": "partial",
+        "title": "Workflow editor"
+      },
+      "composition": {
+        "specimen": {
+          "export": "PartialInspector",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "name": "data-experience-state",
+          "selector": "[data-experience-surface=\"inspector\"]",
+          "value": "partial"
+        }
+      ],
+      "id": "partial-inspector",
+      "mode": "pinned",
+      "name": "Partial inspector",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "inspectorState": "error",
+        "title": "Workflow editor"
+      },
+      "composition": {
+        "specimen": {
+          "export": "ErrorInspector",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "name": "data-experience-state",
+          "selector": "[data-experience-surface=\"inspector\"]",
+          "value": "error"
+        }
+      ],
+      "id": "error-inspector",
+      "mode": "pinned",
+      "name": "Inspector error",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "title": "Workflow canvas with a deliberately long title that must wrap"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "main"
+        }
+      ],
+      "id": "overflow",
+      "mode": "pinned",
+      "name": "Long inspector content",
+      "role": "boundary"
+    }
+  ],
+  "title": "InspectorLayout"
+}

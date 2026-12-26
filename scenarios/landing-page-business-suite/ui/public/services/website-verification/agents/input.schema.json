@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "url",
+    "profile"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "url": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "An approved HTTPS page without a query, fragment or credentials, or fixture://healthy or fixture://broken for local tests."
+    },
+    "profile": {
+      "type": "string",
+      "enum": [
+        "quick",
+        "standard"
+      ],
+      "description": "Quick checks desktop. Standard also checks a mobile viewport."
+    },
+    "expect_text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "interaction": {
+      "type": "object",
+      "required": [
+        "click",
+        "expect_text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "click": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "expect_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    }
+  }
+}

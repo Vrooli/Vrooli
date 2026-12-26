@@ -1,0 +1,168 @@
+.kitchen-on-hand {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.nooch .app-page-frame .kitchen-panel:has(.kitchen-on-hand) { background: transparent; box-shadow: none; }
+#kitchen-batches-heading { scroll-margin-block-start: 6rem; }
+
+.kitchen-stock-primary, .kitchen-stock-secondary, .kitchen-storage-filters button, .kitchen-stock-actions > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 2.75rem;
+  padding: .45rem .85rem;
+  border: 1px solid var(--color-border);
+  border-radius: .55rem;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.kitchen-stock-primary { background: var(--color-primary); color: var(--color-primary-foreground); border-color: var(--color-primary); }
+.kitchen-stock-primary:hover:enabled { filter: brightness(1.09); }
+.kitchen-stock-secondary:hover:enabled, .kitchen-storage-filters button:hover { background: var(--color-surface-raised); }
+.kitchen-stock-primary:disabled, .kitchen-stock-secondary:disabled { opacity: .55; cursor: default; }
+.kitchen-stock-primary svg, .kitchen-stock-actions svg, .kitchen-stock-search svg { inline-size: 1rem; block-size: 1rem; flex: none; }
+.kitchen-page :is(.kitchen-tabs, .kitchen-category-tabs) button { min-block-size: 2.75rem; }
+.kitchen-stock-trigger:focus-visible, .kitchen-page :is(.kitchen-tabs, .kitchen-equipment-panel, .kitchen-on-hand) :is(button, input, select, summary, a):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.kitchen-stock-form {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .75rem;
+  background: var(--color-surface-raised);
+}
+
+.kitchen-stock-form h3 { margin: 0; font: 500 1.25rem/1.15 var(--font-display); }
+.kitchen-stock-fields, .kitchen-stock-number { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.kitchen-stock-field { display: grid; gap: .3rem; min-width: 0; font-size: .8rem; font-weight: 650; }
+.kitchen-stock-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .5rem .7rem;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: 1rem;
+  font-weight: 450;
+}
+.kitchen-stock-check { display: flex; gap: .5rem; align-items: center; align-self: end; min-height: 2.75rem; font-size: .875rem; }
+.kitchen-stock-check input { inline-size: 1.1rem; block-size: 1.1rem; accent-color: var(--color-primary); }
+.kitchen-stock-action-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.nooch .app-page-frame .kitchen-page:has(.kitchen-on-hand) { gap: 16px; }
+.nooch .app-page-frame .kitchen-on-hand .kitchen-ingredients { background: transparent; box-shadow: none; padding: 0; }
+.kitchen-page:has(.kitchen-on-hand) .kitchen-heading,
+.kitchen-page:has(.kitchen-on-hand) .kitchen-heading-row { padding: 0; }
+.kitchen-page .kitchen-summary { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-block-start: 10px; }
+.kitchen-summary b { color: var(--action); }
+.kitchen-page .kitchen-tabs, .kitchen-page .kitchen-storage-filters {
+  width: fit-content; max-width: 100%; padding: 4px; gap: 2px; border-radius: 12px;
+}
+.kitchen-page .kitchen-tabs button, .kitchen-page .kitchen-storage-filters button {
+  min-height: 32px; min-block-size: 32px; min-width: 0; flex: auto;
+  padding: 0 12px; font-size: 13px; font-weight: 700; background: transparent; border: 0; color: var(--ink2);
+}
+.kitchen-page .kitchen-storage-filters button[aria-pressed="true"] { color: var(--ink); background: var(--surface); box-shadow: 0 1px 3px #17220d18; }
+.kitchen-stock-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-block-end: 16px; }
+.kitchen-quick { display: flex; align-items: center; flex: 1.4 1 280px; min-width: 0; }
+.kitchen-quick, .kitchen-stock-filters .kitchen-stock-search input {
+  background: var(--surface); color: var(--ink); height: 44px; border: 0;
+  border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); font-size: 14.5px;
+}
+.kitchen-quick:focus-within { box-shadow: inset 0 0 0 2px var(--ok); }
+.kitchen-quick input { flex: 1; min-width: 0; background: transparent; }
+.kitchen-quick button { display: grid; place-items: center; min-width: 44px; height: 44px; color: var(--ink2); }
+.kitchen-quick button[type="submit"] { padding-inline: 12px; color: var(--action); font-weight: 700; font-size: 13px; }
+.kitchen-quick input::placeholder, .kitchen-stock-search input::placeholder { color: var(--ink3); }
+.kitchen-stock-filters .kitchen-stock-field { flex: 1 1 240px; }
+.kitchen-stock-search { position: relative; }
+.kitchen-stock-search svg { position: absolute; inset-inline-start: .65rem; inset-block-start: 50%; transform: translateY(-50%); color: var(--color-muted-foreground); pointer-events: none; }
+.kitchen-stock-field .kitchen-stock-search input { padding-inline-start: 2.25rem; }
+.kitchen-use-soon { margin-block: 1rem; padding: .85rem; border: 1px solid var(--color-border); border-inline-start: 3px solid var(--color-focus); border-radius: .55rem; background: var(--color-surface-muted); }
+.kitchen-use-soon > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem; }
+.kitchen-use-soon h3, .kitchen-use-soon p { margin: 0; }
+.kitchen-use-soon p, .kitchen-use-soon li { color: var(--color-muted-foreground); font-size: .8rem; }
+.kitchen-use-soon ul { margin: .35rem 0 0; padding-inline-start: 1.2rem; }
+.kitchen-use-soon a { display: inline-flex; min-block-size: 44px; align-items: center; color: var(--color-primary); font-weight: 650; }
+.kitchen-stock-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(23rem, 45%)), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.kitchen-shelf { padding: 0 .5rem .5rem; }
+.kitchen-shelf > summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; padding: 1rem .5rem .625rem .75rem; }
+.kitchen-shelf > summary::-webkit-details-marker { display: none; }
+.kitchen-shelf > summary h3 { display: flex; align-items: center; gap: .625rem; margin: 0; font-size: 1.125rem; font-weight: 750; }
+.kitchen-shelf > summary span { color: var(--ink3); font-variant-numeric: tabular-nums; }
+.kitchen-shelf[open] > summary > svg { transform: rotate(180deg); }
+.kitchen-shelf .kitchen-stock-row:hover { background: var(--bg2); }
+@media (prefers-reduced-motion: no-preference) {
+  .kitchen-shelf > summary > svg, .kitchen-stock-actions > summary svg { transition: transform .3s var(--out); }
+  .kitchen-shelf > ul, .kitchen-stock-actions-content, .kitchen-panel > * { animation: nooch-rise .3s var(--out) both; }
+}
+.kitchen-stock-groups ul { padding: 0; margin: 0; list-style: none; }
+
+.kitchen-stock-groups .kitchen-stock-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5rem, 32%) 40px;
+  column-gap: .5rem;
+  align-items: center;
+  padding: .4375rem .75rem;
+  min-height: 54px;
+  border-radius: .75rem;
+  font-size: .875rem;
+}
+.kitchen-stock-name, .kitchen-stock-quantity { display: grid; gap: .0625rem; min-width: 0; overflow-wrap: anywhere; }
+.kitchen-stock-quantity { text-align: end; justify-items: end; }
+.kitchen-stock-name > strong { font-size: 15px; font-weight: 700; }
+.kitchen-stock-name > span, .kitchen-stock-quantity > span { color: var(--ink2); font-size: 12.5px; }
+.kitchen-stock-name [data-soon="true"], .kitchen-stock-status[data-use-soon="true"],
+.kitchen-stock-quantity[data-mode="out"] span { color: var(--warn); font-weight: 650; }
+.kitchen-stock-quantity i { width: 64px; height: 9px; margin-bottom: 3px; border-radius: 3px; background: var(--ink); }
+.kitchen-stock-quantity:is([data-mode="unknown"], [data-reversed="true"]) i { background: repeating-linear-gradient(135deg, var(--ink3) 0 1px, transparent 1px 5px); }
+.kitchen-stock-quantity[data-mode="out"] i { background: var(--fill2); border-inline-start: 9px solid var(--warn); }
+.kitchen-stock-actions { display: contents; }
+.kitchen-stock-actions > summary { justify-self: end; list-style: none; width: 40px; padding: 0; border: 0; background: transparent; }
+.kitchen-stock-actions-content > span { flex-basis: 100%; font-size: 13px; color: var(--ink2); }
+.kitchen-stock-actions > summary::-webkit-details-marker { display: none; }
+.kitchen-stock-actions[open] > summary svg { transform: rotate(180deg); }
+.kitchen-stock-actions-content { grid-column: 1 / -1; margin-block-start: .6rem; display: flex; align-items: start; flex-wrap: wrap; gap: .65rem; padding: .75rem; border-radius: .55rem; background: var(--color-surface-muted); }
+.kitchen-stock-actions-content > details { flex-basis: 100%; color: var(--color-muted-foreground); }
+.kitchen-stock-actions-content > details summary { padding-block: .55rem; cursor: pointer; }
+.kitchen-stock-move { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.kitchen-stock-footer { margin-block-start: 1rem; color: var(--color-muted-foreground); font-size: .8rem; }
+.kitchen-stock-footer .kitchen-batches-jump { margin-inline-end: 1rem; }
+.kitchen-stock-footer p { margin: 0 0 .55rem; }
+.kitchen-stock-footer a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--color-primary); font-weight: 650; }
+.kitchen-on-hand .kitchen-stock > ul > li:last-child { border-block-end: 0; padding-block-end: 0; }
+.kitchen-on-hand .kitchen-stock li > strong { max-width: 48%; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .kitchen-on-hand { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .kitchen-stock-filters { align-items: stretch; flex-direction: column; }
+  .kitchen-stock-filters .kitchen-stock-field, .kitchen-quick { flex-basis: auto; }
+  .kitchen-page .kitchen-tabs, .kitchen-page .kitchen-storage-filters { width: 100%; }
+  .kitchen-page .kitchen-tabs button, .kitchen-page .kitchen-storage-filters button { flex: 1 1 auto; padding-inline: 5px; min-height: 40px; }
+  .kitchen-stock-groups .kitchen-stock-row { padding-inline: 6px 0; }
+}
+
+@media (max-width: 440px) {
+  .kitchen-stock-fields { grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+  .kitchen-stock-form { padding: .75rem; }
+}

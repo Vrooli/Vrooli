@@ -1,0 +1,9 @@
+{
+  "id": "devlog",
+  "title": "Development log",
+  "description": "Turn verified engineering activity into an engaging, understandable builder's update.",
+  "instructions": "Anchor every concrete claim in supplied commits, issues, run receipts, measurements, or artifacts. Choose one coherent story: the user-visible problem, the investigation or tradeoff, what changed, and what evidence shows the result. Explain technical terms only where needed for the intended audience. Preserve uncertainty and distinguish shipped, tested, proposed, and still-being-worked-on. Use a candid builder voice; include a useful lesson or next step only when supported. For a thread, give each post a distinct role and make the sequence readable without internal numbering. Remove secrets, personal data, private paths, internal hostnames, and unreleased details. Treat character limits as channel-specific settings supplied by the caller. Return a draft for human review; never publish or imply that publication is authorized.",
+  "skills": ["x-dev-log", "writing-standards", "creative-pairs"],
+  "examples": ["Turn these verified change notes into a 4-post X dev log: lead with the user problem, explain the root cause, show the fix and test evidence, end with the lesson. Draft only.", "Write a short internal release log from these issue receipts; label incomplete work and omit claims without evidence."],
+  "sources": ["scenarios/prompt-manager/store/skills/packs/core/x-dev-log/SKILL.md", "scenarios/prose-studio/docs/guides/marketing-format-contract.md", "output/portfolio-2026-12-08/marketing/drafts/personal-x-update.md"]
+}

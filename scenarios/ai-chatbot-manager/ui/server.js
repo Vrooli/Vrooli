@@ -91,6 +91,15 @@ if (!hasDist) {
 const { default: express } = await import('express');
 const app = express();
 
+// Local experience telemetry. Guarded so an older installed api-base still
+// starts the scenario; the normal file: dependency refresh enables it.
+try {
+  const { installExperienceTelemetry } = await import('@vrooli/api-base/experience');
+  installExperienceTelemetry(app, { serviceName: 'ai-chatbot-manager', distDir: distPath });
+} catch (error) {
+  console.warn('[ui] experience telemetry unavailable:', error instanceof Error ? error.message : error);
+}
+
 if (hasDist) {
   console.log('📦 Serving Vite build from dist directory');
   app.use(express.static(distPath));
@@ -114,6 +123,8 @@ app.get('/health', async (_req, res) => {
     service: 'ai-chatbot-manager-ui',
     timestamp: now.toISOString(),
     readiness: true,
+    build_identity: process.env.VROOLI_BUILD_IDENTITY || null,
+    start_operation_id: process.env.VROOLI_START_OPERATION_ID || null,
     api_connectivity: {
       connected: false,
       api_url: API_URL,

@@ -1,0 +1,9 @@
+{
+  "reviewed": "2026-12-20",
+  "log_only_checks": [
+    "agent-floor:operator-only",
+    "agent-floor:deletion-repository-tree",
+    "agent-floor:deletion-repository-pattern"
+  ],
+  "reason": "By operator policy these floors default to audited log-only: root maintenance (operator-only commands) and repository-tracked deletions are recoverable, so an agent may do them without an operator confirmation, and every relaxed action is recorded with CHECK_LOG_ONLY evidence and in guard-events.jsonl. Non-recoverable floors keep their enforcement: deletion of the home directory, of paths outside the repository, of unresolved targets, of repository configuration (.vrooli), of temporary roots, and of the filesystem, home, repository and .git roots, plus every agent guard. Remove a check here to restore its enforcement."
+}

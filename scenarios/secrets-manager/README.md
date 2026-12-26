@@ -1,174 +1,71 @@
 # Secrets Manager
 
-> **Dark chrome security operations console for Vrooli's secrets infrastructure**
+Keep logins and keys, decide which agents may use them, and review what happened. The [product name](name.txt) can change without changing the scenario ID, API, or browser extension ID.
 
-Secrets Manager is a comprehensive security dashboard that discovers, validates, and provisions secrets required by Vrooli resources and scenarios. It eliminates "missing secret" fire drills, exposes security regressions before launch, and keeps the recursive Vrooli stack trustworthy.
+**Use invented credentials while testing.** The ordinary scenario runs as its launcher. A program under that account may have access to the same host credential store. For a separate account and private storage, read [Vault account setup](docs/operations/VAULT-ACCOUNT.md).
 
-## 🎯 Business Value
+## Getting started
 
-- **Pre-Launch Confidence**: Verify all resource secrets before production deployment
-- **Security Posture Visibility**: Real-time vulnerability scanning across all scenarios/resources
-- **Deployment Readiness**: Tier-aware secret strategies (Tier 1-5) for packaging apps across platforms
-- **Compliance Intelligence**: Unified health score combining vault coverage, vulnerability counts, and risk metrics
-- **Operator Efficiency**: Guided workflows from detection → remediation without tribal knowledge
+From this scenario directory, use the [quickstart](docs/QUICKSTART.md) to configure the vault key and owner proof. Start through the lifecycle.
 
-**Target Users**: Platform engineers, ecosystem maintainers, CI/CD pipelines, deployment automation
-
-**Monetization Paths**:
-- Internal infrastructure tool (reduces downtime from missing secrets)
-- SaaS tier for enterprise Vrooli deployments
-- Integration point for deployment-manager and scenario-to-* tooling
-
-## 🏗️ Architecture
-
-### Stack
-- **API**: Go 1.21+ with Gorilla Mux, PostgreSQL for metadata/telemetry
-- **UI**: React 18 + TypeScript + Vite + shadcn/ui (dark chrome theme)
-- **Dependencies**: HashiCorp Vault (via `resource-vault`), PostgreSQL, optional claude-code for auto-remediation
-- **Lifecycle**: v2.0 service.json with standardized health checks, production bundle serving
-
-### Key Components
-- **Vault Intelligence**: Discovers secrets from `.vrooli/service.json`, validates against Vault, surfaces missing/invalid entries
-- **Security Scanner**: Pattern-based detection of hardcoded secrets, SQL injection risks, insecure HTTP usage
-- **Compliance Aggregator**: Blends vault coverage + vulnerability stats into unified metrics
-- **Deployment Manifest Builder**: Generates tier-specific bundles for deployment-manager and scenario-to-* consumers
-
-## 🚀 Quick Start
-
-### Prerequisites
-- Vrooli CLI installed (`./scripts/manage.sh setup --yes yes` from repo root)
-- PostgreSQL resource running (`vrooli resource start postgres`)
-- Vault resource running (`vrooli resource start vault`)
-
-### Setup & Run
-```bash
-cd scenarios/secrets-manager
-
-# One-time setup (builds API binary, UI bundle, seeds database)
-make setup  # or: vrooli scenario setup secrets-manager
-
-# Start the scenario
-make start  # or: vrooli scenario start secrets-manager
-
-# Access points (ports assigned by lifecycle system):
-#   API:  http://localhost:${API_PORT}/health
-#   Dashboard: http://localhost:${UI_PORT}
-
-# View logs
-make logs
-
-# Stop
-make stop
+```sh
+make start
+vrooli scenario wait secrets-manager
+make open
 ```
 
-### Testing
-```bash
-# Run full phased test suite (structure → unit → integration)
-make test  # or: vrooli scenario test secrets-manager
+On your first visit, choose a vault password or **Skip for now**. Both start the walkthrough. You can add a password later in Settings. A trusted browser opens an unlocked personal vault automatically. Protected actions and explicit unlocks can ask for your password. Skipping leaves the vault accessible to anyone with access to your trusted personal installation. Start with a login at a test address. Leave it at Only you until an agent needs it.
 
-# Component tests
-make test-api  # Go unit tests
-make test-ui   # React component tests
-make test-cli  # BATS CLI tests
+On the first quiet Home visit after unlock, **Getting started** walks you through a practice decision. Echo is fictional. Approving or declining the practice request leaves the vault unchanged. Finish or skip to return to live data. The private service then offers vault setup, where changes are real. Each browser remembers completion. Use **Settings → Replay walkthrough** to practice again. Pending requests take priority.
+
+The solar system shows at least seven worlds. Bare planets are scenery. Named worlds represent agents, with landmarks that grow as jobs finish. The Passwords view zooms in on the central star.
+
+## Approve a job
+
+1. Choose Some agents on each login that the job needs. Give the worker the item IDs. Keep the password out of its prompt.
+2. The worker submits the reason, requested places and deadline. It can wait for the answer with the returned request ID.
+3. Check the worker, addresses, actions and duration before approving. An edited job needs a fresh decision. Approval issues grants for the agreed scope.
+4. Use the Timeline to inspect what happened. Everyone out revokes access and ends live sessions even while locked. Revocation cannot recall a value already delivered.
+
+See [the job walkthrough](docs/operations/JOBS.md) for CLI examples, notification delivery and retries. See [the extension guide](extension/README.md) for browser setup.
+
+## Authorization settings
+
+**Strict** is the default. The API verifies the caller, evaluates workspace roles and checks fresh proof for protected owner actions. The [dedicated service](docs/operations/VAULT-ACCOUNT.md#unlock-with-a-passkey) also accepts a registered platform passkey for unlocking and approving an exact job. Enrollment, removal and recovery retain separate checks.
+
+**Open** is a service-wide testing switch. In Settings choose Open to let any reachable caller, including an agent without identity proof, act as an owner. Use an isolated instance with invented data. An agent can change settings, reveal values and modify records in this mode. Keep the service off shared networks. A locked vault can be unlocked without a passphrase. Address checks, encryption keys and input validation still apply.
+
+For automation, inspect the current mode and counts with the CLI.
+
+```sh
+secrets-manager authorization show
+secrets-manager access summary
 ```
 
-## 📖 Documentation
+The CLI also accepts `secrets-manager authorization set open` or `secrets-manager authorization set strict`. Restore Strict when testing ends. End test grants, lock the vault and discard disposable data through its owner. Switching modes does not undo earlier actions. The [configuration guide](docs/reference/configuration.md) explains persistence and fallbacks.
 
-- **[PRD](PRD.md)**: Operational targets (P0/P1/P2), success metrics, and integration requirements
-- **[Requirements Index](requirements/index.json)**: Detailed requirement specs with validation criteria
-- **[Progress Log](docs/PROGRESS.md)**: Development history and % completion tracking
-- **[Known Issues](docs/PROBLEMS.md)**: Current blockers and follow-up tasks
-- **[Research Notes](docs/RESEARCH.md)**: References and implementation learnings
+## Where credentials live
 
-## 🔌 Integration Points
+| Need | Owner |
+|---|---|
+| Personal items, encrypted history, grants and audit | This vault |
+| Host and project keys | Vrooli credential authority, addressed by logical ID and field |
+| Code scanning and findings | [Security Health](../security-health/README.md) |
+| Deployment strategies and tier manifests | [Deployment Manager](../deployment-manager/README.md) |
 
-### Consuming Secrets Manager
+Check project keys on demand from the app. Missing means the host store answered and has no configured value. If the check fails, investigate that account’s store before provisioning anything. The API reads project declarations from the root service manifest and returns only status metadata. The normal vault key resolves through the scenario's own declaration. The private account has separate custody.
 
-#### CLI Usage
-```bash
-# Get compliance status
-secrets-manager status
+## Validation
 
-# List vault coverage
-secrets-manager vault list --resource postgres
-
-# Scan for vulnerabilities
-secrets-manager security scan --severity high
-
-# Export deployment manifest
-secrets-manager deployment export --tier 2 --format json
+```sh
+make endpoints
+test-genie execute secrets-manager --wait
 ```
 
-#### API Endpoints
-```
-GET  /api/v1/health                      # Health check (schema-compliant)
-GET  /api/v1/vault/secrets/status        # Vault coverage summary
-GET  /api/v1/security/vulnerabilities    # Filtered vulnerability list
-GET  /api/v1/security/compliance         # Unified compliance metrics
-POST /api/v1/vault/secrets/provision     # Write secrets to Vault
-GET  /api/v1/deployment/secrets          # Tier-aware manifest export
-```
+Test Genie owns the run. If observation stops, use the wait command printed with its run ID. [Testing](docs/internal/TESTING.md) covers focused checks. [Product requirements](PRD.md) and the [registry](requirements/README.md) track expected behavior. Check [outstanding validation](docs/internal/PROBLEMS.md) before using real accounts.
 
-### Integrating with Other Scenarios
-```typescript
-// Example: deployment-manager requesting secrets for a package
-const response = await fetch('http://localhost:16739/api/v1/deployment/secrets', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    scenario: 'picker-wheel',
-    tier: 2,  // Desktop deployment
-    include_optional: false
-  })
-});
+## Maintainer references
 
-const manifest = await response.json();
-// manifest.secrets: { key: "value", strategy: "generate|prompt|delegate|strip" }
-```
-
-## 🎨 UI Features
-
-- **Orientation Hub**: Hero stats (configured resources, risk score, missing secrets) + journey cards
-- **Vault Coverage Module**: Per-resource drilldowns with severity badges and missing secret callouts
-- **Vulnerability Filter Panel**: Severity, component type, and search filtering
-- **Compliance Callout**: Weighted risk score with color-coded status
-- **Dark Chrome Theme**: WCAG AA contrast, lucide icons, subtle animations
-
-## 🔐 Security Considerations
-
-- Secrets are **never logged** or returned in API responses (only metadata and validation status)
-- File content endpoint (`/files/content`) includes path traversal safeguards
-- Vault CLI calls use secure temp files with restrictive permissions
-- Security scan patterns are versioned and validated before use
-- PostgreSQL stores only secret **metadata**, not values
-
-## 📊 Operational Status
-
-**Current State** (as of 2025-11-18):
-- ✅ Core vault validation working
-- ✅ Security scanning functional
-- ✅ API health checks schema-compliant
-- ✅ Production bundle serving via Express
-- ⚠️  UX orientation hub (P0) - planned
-- ⚠️  Deployment tier strategies (P0) - planned
-- ⚠️  Guided remediation flows (P0) - planned
-
-See [docs/PROGRESS.md](docs/PROGRESS.md) for detailed completion metrics.
-
-## 🤝 Contributing
-
-Scenario improvements follow the [Ecosystem Manager](../ecosystem-manager/) workflow:
-1. Agents detect gaps via `scenario status` and `scenario-auditor`
-2. Improvements tracked in `requirements/index.json` with `[REQ:ID]` tags
-3. Tests validate operational targets → automatically update PRD checkboxes
-4. Progress logged in `docs/PROGRESS.md` for future agents
-
-See [Testing Architecture](../../docs/testing/architecture/PHASED_TESTING.md) for test conventions.
-
-## 📜 License
-
-MIT License - see [LICENSE](../../LICENSE)
-
----
-
-**🚨 Critical Reminder**: Always start via `make start` or `vrooli scenario start secrets-manager`. Direct binary execution bypasses lifecycle management and breaks process monitoring.
+- [Architecture](docs/concepts/ARCHITECTURE.md) and [data ownership](docs/concepts/DATA.md)
+- [HTTP API](docs/reference/api-endpoints.md), [typed runtime](docs/reference/agent-runtime-contract.md) and [CLI](docs/reference/cli-commands.md)
+- [Operations](docs/operations/RUNBOOK.md) and [troubleshooting](docs/guides/troubleshooting.md)

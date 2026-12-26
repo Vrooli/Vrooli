@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "{{APP_NAME}}",
+  "version": "{{VERSION}}",
+  "description": "{{APP_DESCRIPTION}}",
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "activeTab",
+    "scripting",
+    "tabs",
+    "sidePanel",
+    "clipboardWrite",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "{{APP_NAME}}"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "minimum_chrome_version": "127",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr1rMk+URrNQ/FPAvdzbd+/cJVmq2zaMvFNa7KwMHghWDs3PXWy1VeXw8yRiWvfDvefQKHOLUuC3EL0Wj1qGhfGPnu1czgNEDkRhmH3X2EXYLAeI1FaFMOXCTyEyc32WYD9xYsOV6IUqziJ4NM67eflm5eDWmwcsHFdZFeoB8WkMali9xtjJr+NX0Y13WHz8odnyAzeGwo1AtlwB+QCaDd7rTGUmrrMBAKkSZb5yFD8hdPjRHYHM/0Qm+G401O3tJjD79ryKHPcdppCt7WleZ2LxzC0tmhMHXl+G4c06Tj+k0RReF0ukh04yjGl0czfXnbggRkuUabCi6hfXsDNEFyQIDAQAB",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "side_panel": {
+    "default_path": "popup.html?panel"
+  }
+}

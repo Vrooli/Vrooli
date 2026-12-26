@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import type { Thought } from "../lib/types";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface ThoughtNodeProps {
   thought: Thought;
@@ -25,7 +26,7 @@ export function ThoughtNode({ thought, isSource, isLinkMode, onClick, onDelete }
     >
       <div className="flex items-start justify-between gap-1">
         <h3 className="text-sm font-medium text-white">{thought.title || "Untitled"}</h3>
-        <button
+        <RclButton type="submit"
           onClick={(e) => {
             e.stopPropagation();
             onDelete();
@@ -34,7 +35,7 @@ export function ThoughtNode({ thought, isSource, isLinkMode, onClick, onDelete }
           aria-label={`Delete thought: ${thought.title || "Untitled"}`}
         >
           <Trash2 className="h-3 w-3" aria-hidden="true" />
-        </button>
+        </RclButton>
       </div>
       {thought.body && <p className="mt-1 text-xs text-slate-400 line-clamp-3">{thought.body}</p>}
     </div>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aquila settings — grouped information architecture</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #e8eef5; background: #0b1220; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(1520px, 100%); margin: 0 auto; padding: 32px 28px 64px; }
+    h1 { margin: 4px 0 8px; font-size: clamp(24px, 3vw, 40px); letter-spacing: -.035em; }
+    h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+    p { color: #a9b7c9; line-height: 1.5; }
+    .eyebrow { color: #69d7e3; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    main { display: flex; flex-direction: column; }
+    .intro { max-width: 880px; margin-bottom: 28px; order: 0; }
+    .intro-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 12px; }
+    .intro-links a { color: #7fe5ea; text-decoration: none; }
+    .compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+    .viewport { margin-top: 28px; border-top: 1px solid #2d3b4e; padding-top: 22px; }
+    #desktop-view { order: 1; }
+    #phone-view { order: 2; }
+    .viewport-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    .viewport-size { color: #8798ac; font-size: 12px; }
+    .panel { border: 1px solid #304056; border-radius: 12px; overflow: hidden; background: #111c30; }
+    .panel-caption { padding: 10px 14px; color: #94a6bb; background: #0e1727; border-bottom: 1px solid #2d3b4e; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .desktop { min-height: 670px; }
+    .desktop img { display: block; width: 100%; height: auto; }
+    .proposed-desktop { display: grid; grid-template-columns: 252px minmax(0,1fr); min-height: 670px; }
+    .app-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; height: 66px; padding: 0 24px; border-bottom: 1px solid #2d3b4e; background: #152238; font-size: 16px; font-weight: 650; }
+    .close { color: #a7b6c7; font-size: 22px; font-weight: 400; }
+    .side { padding: 16px 12px; border-right: 1px solid #2d3b4e; background: #0e1727; }
+    .search { height: 38px; display: flex; align-items: center; padding: 0 11px; border: 1px solid #394a60; border-radius: 7px; color: #8fa1b6; font-size: 12px; margin-bottom: 14px; }
+    .group { margin: 13px 0 4px; color: #9aaabd; font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+    .navrow { display: flex; align-items: center; min-height: 34px; gap: 9px; padding: 6px 9px; border-radius: 6px; color: #b0bdcc; font-size: 12px; }
+    .navrow .icon { width: 17px; text-align: center; color: #91a9b6; }
+    .navrow.active { color: #86eff1; background: #253441; font-weight: 650; }
+    .content { padding: 34px; max-width: 810px; }
+    .content .eyebrow { margin-bottom: 8px; }
+    .content h3 { margin: 0; font-size: 20px; }
+    .sub { margin: 6px 0 28px; font-size: 13px; }
+    .setting-group { margin: 18px 0 7px; color: #6ce0e8; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .setting { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: center; padding: 16px 0; border-top: 1px solid #304056; font-size: 13px; }
+    .setting small { display: block; margin-top: 4px; color: #9cabbc; font-size: 11px; }
+    .choice { min-width: 220px; padding: 9px 11px; border: 1px solid #405167; border-radius: 7px; color: #b8c5d4; background: #18263a; font-size: 11px; }
+    .phone-compare { display: grid; grid-template-columns: 390px minmax(0,390px); gap: 24px; align-items: start; }
+    .phone { width: 390px; height: 844px; border: 1px solid #47576b; border-radius: 22px; overflow: hidden; background: #111c30; box-shadow: 0 16px 40px #0005; }
+    .phone .panel-caption { height: 36px; }
+    .phone-frame { height: 808px; overflow: auto; scrollbar-color: #485c72 #111c30; }
+    .phone img { display: block; width: 100%; height: auto; }
+    .phone-head { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 42px 1fr 42px; align-items: center; height: 56px; padding: 0 12px; border-bottom: 1px solid #304056; background: #152238; text-align: center; font-size: 16px; font-weight: 650; }
+    .back { color: #79dce5; font-size: 13px; font-weight: 500; text-align: start; }
+    .phone-list { padding: 12px 16px 28px; }
+    .phone-list .group { margin: 17px 0 6px; font-size: 12px; color: #9aaabd; }
+    .phone-row { display: grid; grid-template-columns: 30px minmax(0,1fr) 18px; align-items: start; gap: 10px; padding: 14px 0; border-bottom: 1px solid #304056; }
+    .phone-icon { padding-top: 1px; color: #9cb0c1; font-size: 16px; text-align: center; }
+    .phone-row strong { display: block; font-size: 14px; font-weight: 500; }
+    .phone-row small { display: block; margin-top: 4px; color: #9aaabd; font-size: 12px; line-height: 1.45; }
+    .chev { color: #8295a9; padding-top: 1px; }
+    .foot { margin-top: 24px; color: #8495a9; font-size: 12px; }
+    @media (max-width: 900px) { main { padding: 22px 14px 42px; } .compare { grid-template-columns: 1fr; } .desktop { min-height: 0; } }
+    @media (max-width: 820px) { .phone-compare { grid-template-columns: minmax(0,1fr); } .phone { width: min(390px, 100%); margin: 0 auto; } }
+    @media (max-width: 700px) { #phone-view { order: 1; } #desktop-view { order: 2; } }
+    #candidate-phone:target, #candidate-desktop:target { outline: 2px solid #22d3ee; outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <div class="eyebrow">Aquila · Settings navigation refinement · 8 December 2026</div>
+      <h1>Every setting has a place.</h1>
+      <p>Keep the approved calm settings design, the 14 destinations, their descriptions and the phone drill-in. Add a few quiet headings so people can scan by intent without learning new navigation.</p>
+      <nav class="intro-links" aria-label="Mockup views"><a href="#candidate-phone">Open the phone candidate →</a><a href="#candidate-desktop">Open the desktop candidate →</a></nav>
+    </header>
+
+    <section id="desktop-view" class="viewport" aria-labelledby="desktop-title">
+      <div class="viewport-head"><h2 id="desktop-title">Desktop categories and page</h2><span class="viewport-size">1440 × 900 reference</span></div>
+      <div class="compare">
+        <article class="panel desktop"><div class="panel-caption">Current approved capture · flat navigation</div><img src="../experience-review-20261029/revised-settings-desktop.png" alt="Approved desktop settings screen with a flat category sidebar"></article>
+        <article id="candidate-desktop" class="panel desktop"><div class="panel-caption">Proposed · same page, categories grouped by intent</div><div class="proposed-desktop">
+          <div class="app-head">Settings <span class="close">×</span></div>
+          <aside class="side"><div class="search">⌕&nbsp; Search settings</div>
+            <div class="group">Workspace</div><div class="navrow"><span class="icon">▣</span>Sessions</div><div class="navrow active"><span class="icon">☷</span>Workspace</div><div class="navrow"><span class="icon">⊞</span>New pane defaults</div>
+            <div class="group">Connections</div><div class="navrow"><span class="icon">▣</span>Devices</div><div class="navrow"><span class="icon">⌁</span>Integrations</div><div class="navrow"><span class="icon">↗</span>Deployments</div>
+            <div class="group">Workflows</div><div class="navrow"><span class="icon">▤</span>Templates</div><div class="navrow"><span class="icon">▧</span>Snippets</div><div class="navrow"><span class="icon">➤</span>Handoff rules</div>
+            <div class="group">Input &amp; voice</div><div class="navrow"><span class="icon">≋</span>Voice input</div><div class="navrow"><span class="icon">◖</span>Voice output</div><div class="navrow"><span class="icon">⌨</span>Shortcut profiles</div>
+            <div class="group">Account &amp; notifications</div><div class="navrow"><span class="icon">◎</span>Account</div><div class="navrow"><span class="icon">♧</span>Notifications</div>
+          </aside>
+          <section class="content"><div class="eyebrow">Settings / Workspace</div><h3>Workspace behavior</h3><p class="sub">Shape your workspace for the way you work.</p><div class="setting-group">Layout</div><div class="setting"><b>Pane layout<small>Choose how your workspace is organized.</small></b><span class="choice">▦ Grid&nbsp;&nbsp;&nbsp; ☷ Tabs&nbsp;&nbsp;&nbsp; ▣ Sidebar</span></div><div class="setting"><b>Drawer side<small>Choose where menus and drawers open.</small></b><span class="choice">◧ Left&nbsp;&nbsp;&nbsp; ◨ Right</span></div><div class="setting-group">Appearance &amp; scrolling</div><div class="setting"><b>Adaptive chrome<small>Match workspace chrome to the focused terminal.</small></b><span class="choice">On</span></div></section>
+        </div></article>
+      </div>
+    </section>
+
+    <section id="phone-view" class="viewport" aria-labelledby="phone-title">
+      <div class="viewport-head"><h2 id="phone-title">Phone categories</h2><span class="viewport-size">390 × 844 · scroll to remaining categories</span></div>
+      <div class="phone-compare">
+        <article class="panel phone"><div class="panel-caption">Current approved capture · flat list</div><div class="phone-frame"><img src="../experience-review-20261029/revised-settings-categories.png" alt="Approved phone settings categories in a flat list"></div></article>
+        <article id="candidate-phone" class="panel phone"><div class="panel-caption">Proposed · grouped list with unchanged drill-in</div><div class="phone-frame"><div class="phone-head"><span class="back">‹ Back</span><span>Settings</span><span></span></div><div class="phone-list">
+          <div class="search">⌕&nbsp; Search settings</div>
+          <div class="group">Workspace</div><div class="phone-row"><span class="phone-icon">▣</span><span><strong>Sessions</strong><small>Open terminals, order and focus</small></span><span class="chev">›</span></div><div class="phone-row"><span class="phone-icon">☷</span><span><strong>Workspace</strong><small>Layout and workspace behavior</small></span><span class="chev">›</span></div><div class="phone-row"><span class="phone-icon">⊞</span><span><strong>New pane defaults</strong><small>Defaults for newly opened panes</small></span><span class="chev">›</span></div>
+          <div class="group">Connections</div><div class="phone-row"><span class="phone-icon">▣</span><span><strong>Devices</strong><small>Computers and screens connected to this console</small></span><span class="chev">›</span></div><div class="phone-row"><span class="phone-icon">⌁</span><span><strong>Integrations</strong><small>Connected services and providers</small></span><span class="chev">›</span></div><div class="phone-row"><span class="phone-icon">↗</span><span><strong>Deployments</strong><small>Staging profile and deployment status</small></span><span class="chev">›</span></div>
+          <div class="group">Workflows</div><div class="phone-row"><span class="phone-icon">▤</span><span><strong>Templates</strong><small>Saved group roles and starters</small></span><span class="chev">›</span></div><div class="phone-row"><span class="phone-icon">▧</span><span><strong>Snippets</strong><small>Reusable text for messages and handoffs</small></span><span class="chev">›</span></div><div class="phone-row"><span class="phone-icon">➤</span><span><strong>Handoff rules</strong><small>Where shared work is sent</small></span><span class="chev">›</span></div>
+          <div class="group">Input &amp; voice</div><div class="phone-row"><span class="phone-icon">≋</span><span><strong>Voice input</strong><small>Microphone and speech recognition</small></span><span class="chev">›</span></div><div class="phone-row"><span class="phone-icon">◖</span><span><strong>Voice output</strong><small>Playback and spoken responses</small></span><span class="chev">›</span></div><div class="phone-row"><span class="phone-icon">⌨</span><span><strong>Shortcut profiles</strong><small>Saved commands and key combinations</small></span><span class="chev">›</span></div>
+          <div class="group">Account &amp; notifications</div><div class="phone-row"><span class="phone-icon">◎</span><span><strong>Account</strong><small>Identity, credits and provider keys</small></span><span class="chev">›</span></div><div class="phone-row"><span class="phone-icon">♧</span><span><strong>Notifications</strong><small>Workspace alerts and updates</small></span><span class="chev">›</span></div>
+        </div></div></article>
+      </div>
+    </section>
+    <p class="foot">Candidate groups: Workspace = sessions / workspace / new-pane defaults; Connections = devices / integrations / deployments; Workflows = templates / snippets / handoff rules; Input &amp; voice = voice input / voice output / shortcuts; Account &amp; notifications = account / notifications. IDs and existing actions stay unchanged.</p>
+    <script type="application/json" id="localized-group-labels">{"en":["Workspace","Connections","Workflows","Input & voice","Account & notifications"],"ar":["مساحة العمل","الاتصالات","سير العمل","الصوت والاختصارات","الحساب والتنبيهات"],"ja":["ワークスペース","接続","ワークフロー","音声とショートカット","アカウントと通知"]}</script>
+  </main>
+</body>
+</html>

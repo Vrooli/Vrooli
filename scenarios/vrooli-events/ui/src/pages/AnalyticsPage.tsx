@@ -4,10 +4,10 @@ import { BarChart3, Database, HardDrive, Users, Clock } from "lucide-react";
 import { fetchHealth } from "../lib/api";
 import { METRICS_POLL_INTERVAL_MS } from "../lib/constants";
 import { formatBytes } from "../lib/utils";
-import { StatCard } from "../components/StatCard";
+import { StatCard } from "@vrooli/react-component-library/StatCard/1";
 import { ErrorAlert } from "../components/ErrorAlert";
-import { Spinner } from "../components/Spinner";
-import { PageHeader } from "../components/PageHeader";
+import { EventLoadingIndicator } from "../components/EventLoadingIndicator";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { Panel } from "../components/Panel";
 
 export function AnalyticsPage() {
@@ -19,9 +19,9 @@ export function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={BarChart3} title="Analytics Overview" />
+      <PageHeader leading={<BarChart3 className="h-5 w-5 text-[var(--color-primary)]" />} level={2} title="Analytics Overview" />
 
-      {isLoading && <Spinner label="Loading metrics…" />}
+      {isLoading && <EventLoadingIndicator label="Loading metrics…" />}
       {error && <ErrorAlert error={error} onRetry={() => refetch()} />}
 
       {data && (
@@ -30,50 +30,48 @@ export function AnalyticsPage() {
             <StatCard
               label="Total Events"
               value={data.store?.totalEvents?.toLocaleString() ?? "—"}
-              icon={Database}
+              trend={<Database aria-hidden="true" className="h-4 w-4 text-[var(--color-muted-foreground)]" />}
             />
             <StatCard
               label="Store Size"
               value={data.store ? formatBytes(data.store.totalPayloadBytes) : "—"}
-              icon={HardDrive}
-              detail="Payload bytes stored"
+              trend={<span className="flex items-center gap-2"><HardDrive aria-hidden="true" className="h-4 w-4 text-[var(--color-muted-foreground)]" /><span className="text-xs font-normal">Payload bytes stored</span></span>}
             />
             <StatCard
               label="Active Subscribers"
-              value={data.subscribers ?? 0}
-              icon={Users}
-              detail="SSE connections"
+              value={String(data.subscribers ?? 0)}
+              trend={<span className="flex items-center gap-2"><Users aria-hidden="true" className="h-4 w-4 text-[var(--color-muted-foreground)]" /><span className="text-xs font-normal">SSE connections</span></span>}
             />
             <StatCard
               label="System Status"
               value={data.status ?? "unknown"}
-              icon={Clock}
-              detail={`Last check: ${data.timestamp ? new Date(data.timestamp).toLocaleTimeString() : "—"}`}
+              tone={data.status === "healthy" ? "success" : "warning"}
+              trend={<span className="flex items-center gap-2"><Clock aria-hidden="true" className="h-4 w-4 text-[var(--color-muted-foreground)]" /><span className="text-xs font-normal">Last check: {data.timestamp ? new Date(data.timestamp).toLocaleTimeString() : "—"}</span></span>}
             />
           </div>
 
           <Panel>
-            <h3 className="mb-4 text-sm font-medium text-[var(--text-muted)]">System Information</h3>
+            <h3 className="mb-4 text-sm font-medium text-[var(--color-muted-foreground)]">System Information</h3>
             <dl className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
               <div>
-                <dt className="text-[var(--text-faint)]">Service</dt>
-                <dd className="text-[var(--text-secondary)]">{data.service}</dd>
+                <dt className="text-[var(--color-muted-foreground)]">Service</dt>
+                <dd className="text-[var(--color-muted-foreground)]">{data.service}</dd>
               </div>
               <div>
-                <dt className="text-[var(--text-faint)]">Status</dt>
-                <dd className={data.status === "healthy" ? "text-[var(--status-healthy)]" : "text-[var(--status-degraded)]"}>
+                <dt className="text-[var(--color-muted-foreground)]">Status</dt>
+                <dd className={data.status === "healthy" ? "text-[var(--color-success)]" : "text-[var(--color-warning)]"}>
                   {data.status}
                 </dd>
               </div>
               <div>
-                <dt className="text-[var(--text-faint)]">Readiness</dt>
-                <dd className={data.readiness ? "text-[var(--status-healthy)]" : "text-[var(--status-unhealthy)]"}>
+                <dt className="text-[var(--color-muted-foreground)]">Readiness</dt>
+                <dd className={data.readiness ? "text-[var(--color-success)]" : "text-[var(--color-danger)]"}>
                   {data.readiness ? "Ready" : "Not Ready"}
                 </dd>
               </div>
               <div>
-                <dt className="text-[var(--text-faint)]">Retention Policy</dt>
-                <dd className="text-[var(--text-secondary)]">30 days / 2 GB cap</dd>
+                <dt className="text-[var(--color-muted-foreground)]">Retention Policy</dt>
+                <dd className="text-[var(--color-muted-foreground)]">30 days / 2 GB cap</dd>
               </div>
             </dl>
           </Panel>

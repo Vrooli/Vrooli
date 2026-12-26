@@ -1,0 +1,40 @@
+{
+  "name": "human-voice.primary",
+  "version": 1,
+  "purpose": "Compare the human-voice role against the general prose role on short-form, reader-facing English writing. Run after Prose access is granted; the script records provider and model so a comparison against a Prose-less fallback is visible rather than assumed.",
+  "profile": "write.human",
+  "control_role": "write.default",
+  "locales": ["en"],
+  "prompts": [
+    {
+      "id": "email-call",
+      "kind": "email",
+      "prompt": "Write a short email to Sam asking whether Thursday morning works for a 20-minute call about the launch checklist. Keep it under 80 words."
+    },
+    {
+      "id": "shipping-post",
+      "kind": "social_post",
+      "prompt": "Write a LinkedIn post about shipping a small reliability fix that removed a failure path. It should sound like a builder wrote it, not like a marketing team. Under 120 words."
+    },
+    {
+      "id": "product-blurb",
+      "kind": "marketing",
+      "prompt": "Write a product blurb for a tool that turns a rough draft into a polished short note while keeping the writer's facts and voice. Three short paragraphs, no superlatives."
+    },
+    {
+      "id": "humanize-rewrite",
+      "kind": "rewrite",
+      "prompt": "Rewrite this so it reads like a person wrote it, keeping every fact: 'We are pleased to inform you that the deployment has been completed successfully and that all systems are operating within expected parameters.'"
+    },
+    {
+      "id": "technical-explainer",
+      "kind": "explainer",
+      "prompt": "Explain to a busy engineer why a server-owned test run is more durable than a client that polls. Use plain language and one concrete example. Under 130 words."
+    }
+  ],
+  "scoring": {
+    "status": "pending_access",
+    "plan": "Score each pair on naturalness, specificity, and whether a reader would keep reading. Prefer Prose only where it wins more pairs; keep write.default for technical explanation and long-form composition if it wins there.",
+    "why_not_automated_here": "A judge model is useful evidence but not the decision. Record the outputs and provenance first; do not feed a quality verdict back into selection."
+  }
+}

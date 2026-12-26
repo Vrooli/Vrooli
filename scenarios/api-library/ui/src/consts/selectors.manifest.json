@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "integrations.directory": {
+      "testId": "integration-directory",
+      "selector": "[data-testid=\"integration-directory\"]"
+    }
+  },
+  "dynamicSelectors": {},
+  "sources": {}
+}

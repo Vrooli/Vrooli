@@ -1,4 +1,4 @@
-import { Card, CardContent, CardFooter, CardHeader } from "./ui/card";
+import { Card, CardContent, CardHeader } from "@vrooli/react-component-library/Card/1";
 
 export function CampaignCardSkeleton() {
   return (
@@ -50,10 +50,10 @@ export function CampaignCardSkeleton() {
         </div>
       </CardContent>
 
-      <CardFooter className="justify-end gap-2 pt-3">
+      <div className="mt-4 flex items-center justify-end gap-2 pt-3">
         <div className="h-8 w-16 bg-slate-800 rounded"></div>
         <div className="h-8 w-20 bg-slate-800 rounded"></div>
-      </CardFooter>
+      </div>
     </Card>
   );
 }

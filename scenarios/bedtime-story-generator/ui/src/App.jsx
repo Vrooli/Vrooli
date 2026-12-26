@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { AnimatePresence, motion } from "framer-motion";
+import { Progress } from "@vrooli/react-component-library/Progress/1";
 
 import ChildrensRoom from "./components/ChildrensRoom";
 import Bookshelf from "./components/Bookshelf";
@@ -17,7 +18,7 @@ import { DEBUG_OVERLAY_ITEMS } from "./components/SceneDebugPanel";
 import useExperienceStore from "./state/store";
 import { getGreeting } from "./utils/timeUtils";
 
-const DEFAULT_API_PORT = import.meta.env.VITE_API_PORT || "16902";
+const DEFAULT_API_PORT = globalThis.__VROOLI_CONFIG__?.apiPort || "16902";
 const API_URL =
   process.env.NODE_ENV === "production"
     ? "/api"
@@ -449,28 +450,14 @@ function App() {
                   </div>
                 </div>
 
-                <div style={{ display: "grid", gap: "8px" }}>
+                <div className="hud-scene-status">
                   <span className="stat-label">Immersive Scene</span>
                   {loaderPercent !== null ? (
-                    <div className="progress-track">
-                      <div
-                        className="progress-thumb"
-                        style={{ width: `${loaderPercent}%` }}
-                      />
-                    </div>
+                    <Progress className="story-progress" value={loaderPercent} label="Immersive scene loading" showValue={false} />
                   ) : (
                     loader.status === "loading" && (
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 12,
-                        }}
-                      >
-                        <div
-                          className="spinner"
-                          style={{ width: 24, height: 24 }}
-                        />
+                      <div className="hud-loading-status">
+                        <div className="spinner hud-loading-spinner" />
                         <span className="hud-subtext">Loading...</span>
                       </div>
                     )
@@ -490,13 +477,7 @@ function App() {
                   </div>
                 </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "12px",
-                  }}
-                >
+                <div className="hud-action-row">
                   <button
                     type="button"
                     className="primary-action"
@@ -520,14 +501,7 @@ function App() {
                   </button>
                 </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "12px",
-                    marginTop: "12px",
-                  }}
-                >
+                <div className="hud-action-row hud-secondary-action-row">
                   <button
                     type="button"
                     className="ghost-action"

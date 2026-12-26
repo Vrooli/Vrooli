@@ -1,0 +1,342 @@
+package ops
+
+import (
+	. "audio-tools/internal/evidence"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"audio-tools/internal/recordingjobs"
+
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
+
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
+	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
+)
+
+func writeFixture(t *testing.T, dir, name string, samples []float64) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	require.NoError(t, os.WriteFile(path, WAVFromSamples(samples, 16000), 0o600))
+	return path
+}
+
+func dictateRecord(t *testing.T, dir, route, condition, producerID, hypothesis string, latency float64, observed string) ProducerRecord {
+	t.Helper()
+	return ProducerRecord{
+		Producer: "stt.transcribe", RecordID: producerID, Job: JobDictate,
+		CaseKey: "dictation-fox", RouteID: route, Platform: "linux/amd64", Condition: condition,
+		LatencyMs: latency, AudioPath: writeFixture(t, dir, route+"-"+condition+"-"+producerID+".wav", goodToneSamples(1500, 220, 0)),
+		ReferenceText:  "the quick brown fox jumps over the lazy dog",
+		HypothesisText: hypothesis,
+		ObservedAt:     observed,
+	}
+}
+
+func TestStoreIngestsProducersAndSelectionUsesOneStore(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	store, err := Open(filepath.Join(dir, "evidence.db"))
+	require.NoError(t, err)
+	defer store.Close()
+	sensors := DefaultSensors()
+	rule := DefaultRule()
+	observed := "2026-12-21T10:00:00Z"
+
+	exact := "the quick brown fox jumps over the lazy dog"
+	oneEdit := "the quick brown fox jumps over a lazy dog"
+	a, err := IngestProducerRecord(ctx, store, sensors, dictateRecord(t, dir, "whisper-small", "gpu", "job-a", exact, 150, observed))
+	require.NoError(t, err)
+	require.True(t, a.Passed)
+	b, err := IngestProducerRecord(ctx, store, sensors, dictateRecord(t, dir, "whisper-medium", "gpu", "job-b", oneEdit, 80, observed))
+	require.NoError(t, err)
+	require.False(t, b.Passed, "a single substitution misses the dictation accuracy floor but still stores readings for ranking")
+	require.NotEmpty(t, b.Readings)
+	c, err := IngestProducerRecord(ctx, store, sensors, dictateRecord(t, dir, "whisper-base", "gpu", "job-c", exact, 300, observed))
+	require.NoError(t, err)
+	require.True(t, c.Passed)
+
+	// Re-ingesting the same producer record is idempotent across the store.
+	again, err := IngestProducerRecord(ctx, store, sensors, dictateRecord(t, dir, "whisper-small", "gpu", "job-a", exact, 150, observed))
+	require.NoError(t, err)
+	require.Equal(t, a.TakeID, again.TakeID)
+
+	choice, err := Select(ctx, store, rule, ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"})
+	require.NoError(t, err)
+	require.False(t, choice.Degraded)
+	require.Equal(t, "whisper-small", choice.RouteID, "lowest WER then zero-edit then latency wins")
+
+	// Removing a route's readings demotes it with no code or rule change.
+	removed, err := store.DeleteRouteReadings(ctx, JobDictate, "whisper-small")
+	require.NoError(t, err)
+	require.Greater(t, removed, int64(0))
+	choice, err = Select(ctx, store, rule, ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"})
+	require.NoError(t, err)
+	require.Equal(t, "whisper-base", choice.RouteID, "unmeasured route is rejected and the next measured route wins")
+	for _, candidate := range choice.Candidates {
+		if candidate.RouteID == "whisper-small" {
+			require.False(t, candidate.Eligible)
+			require.Contains(t, candidate.RejectionReasons, "unmeasured:no_readings")
+		}
+	}
+
+	// Restoring readings through the producer path makes it eligible again.
+	_, err = IngestProducerRecord(ctx, store, sensors, dictateRecord(t, dir, "whisper-small", "gpu", "job-a", exact, 150, observed))
+	require.NoError(t, err)
+
+	// The operator's blind-pair pick outranks machine readings in the ordered rule.
+	pick, err := store.RecordPick(ctx, OperatorPick{
+		Job: JobDictate, WinnerTakeID: b.TakeID, LoserTakeID: a.TakeID, Operator: "operator", Note: "blind pair",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "whisper-medium", pick.WinnerRouteID)
+	choice, err = Select(ctx, store, rule, ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"})
+	require.NoError(t, err)
+	require.Equal(t, "whisper-medium", choice.RouteID, "operator net wins precedes readings")
+
+	snap, err := ExportAll(store, ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, snap.Counts["cases"])
+	require.Equal(t, 3, snap.Counts["takes"])
+	require.Greater(t, snap.Counts["readings"], 10)
+	require.Equal(t, 1, snap.Counts["operator_picks"])
+	require.Len(t, snap.Picks, 1)
+	require.Len(t, snap.Takes, 3)
+
+	explain, err := ExplainChoice(ctx, store, rule, ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"})
+	require.NoError(t, err)
+	require.Contains(t, explain.Summary, rule.ID)
+	require.Contains(t, explain.Summary, RuleSHA256()[:12])
+	require.Contains(t, explain.Summary, "whisper-medium")
+	require.NotEmpty(t, explain.Evidence)
+	joined, _ := json.Marshal(explain)
+	require.Contains(t, string(joined), b.TakeID)
+	require.Contains(t, string(joined), "operator_net_wins=1")
+	require.Contains(t, string(joined), "wer=")
+}
+
+func TestNoSilentDefaultDegradesRecordsFallbackAndExplains(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	store, err := Open(filepath.Join(dir, "evidence.db"))
+	require.NoError(t, err)
+	defer store.Close()
+	rule := DefaultRule()
+	sensors := DefaultSensors()
+
+	// A fresh cell has no measurement: it must degrade, never quietly default.
+	choice, err := Select(ctx, store, rule, ChoiceRequest{
+		Job: JobDictate, Platform: "linux/amd64", Condition: "gpu", WriteFallback: true,
+	})
+	require.NoError(t, err)
+	require.True(t, choice.Degraded)
+	require.True(t, choice.Fallback)
+	require.Equal(t, "whisper-small", choice.RouteID)
+	require.Contains(t, choice.Reason, "no measured route satisfied")
+	require.Contains(t, choice.Reason, "degraded fallback route")
+
+	fallbacks, err := store.ListFallbacks(ctx, JobDictate)
+	require.NoError(t, err)
+	require.Len(t, fallbacks, 1)
+	require.Equal(t, "selection", fallbacks[0].Source)
+	require.Equal(t, "whisper-small", fallbacks[0].FallbackRouteID)
+	require.Equal(t, choice.Reason, fallbacks[0].Cause)
+
+	// A measured route with damaged audio also fails the defect floor, so it
+	// cannot become the default; the reply is degraded and explains why.
+	silence := make([]float64, 16000)
+	damaged := dictateRecord(t, dir, "whisper-base", "cpu", "damaged-job", "the quick brown fox jumps over the lazy dog", 90, "2026-12-21T11:00:00Z")
+	damaged.AudioPath = writeFixture(t, dir, "damaged.wav", silence)
+	_, err = IngestProducerRecord(ctx, store, sensors, damaged)
+	require.NoError(t, err)
+	choice, err = Select(ctx, store, rule, ChoiceRequest{
+		Job: JobDictate, Platform: "linux/amd64", Condition: "cpu", WriteFallback: true,
+	})
+	require.NoError(t, err)
+	require.True(t, choice.Degraded)
+	require.NotEqual(t, "whisper-base", choice.RouteID)
+	require.Contains(t, choice.Reason, "defect_floor_failed")
+	explain, err := ExplainChoice(ctx, store, rule, ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "cpu"})
+	require.NoError(t, err)
+	require.Contains(t, explain.Summary, "DEGRADED fallback")
+	require.Contains(t, explain.Evidence[0], "rejected")
+}
+
+func TestProducerFallbacksAndRecordingJobReachEvidenceStore(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	store, err := Open(filepath.Join(dir, "evidence.db"))
+	require.NoError(t, err)
+	defer store.Close()
+	sensors := DefaultSensors()
+
+	// Producer stt_recording_jobs record: a decoded TranscribeResponse proto.
+	audioPath := writeFixture(t, dir, "producer-job.wav", goodToneSamples(1500, 220, 0))
+	result, err := proto.Marshal(&sttv1.TranscribeResponse{
+		Text: "the quick brown fox jumps over the lazy dog", ModelId: "whisper-small",
+		ProviderId: "whisper-stt", ProviderTier: commonv1.ProviderTier_PROVIDER_TIER_UNSPECIFIED, LatencyMs: 123,
+	})
+	require.NoError(t, err)
+	job := recordingjobs.Job{
+		ID: "record-job-1", ModelID: "whisper-small", Result: result, Status: recordingjobs.Completed,
+		CreatedAt: time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC), UpdatedAt: time.Date(2026, 12, 21, 9, 1, 0, 0, time.UTC),
+	}
+	rec, err := ProducerFromRecordingJob(job, audioPath, "the quick brown fox jumps over the lazy dog", "linux/amd64", "gpu")
+	require.NoError(t, err)
+	require.Equal(t, "stt.recording_job", rec.Producer)
+	ingested, err := IngestProducerRecord(ctx, store, sensors, rec)
+	require.NoError(t, err)
+	require.True(t, ingested.Passed)
+	require.Equal(t, "whisper-small", ingested.RouteID)
+
+	// Producer usage_rows fallback record from a TTS/STT handler fallback.
+	usagePath := filepath.Join(dir, "usage.db")
+	usageDB, err := sql.Open("sqlite", usagePath)
+	require.NoError(t, err)
+	defer usageDB.Close()
+	_, err = usageDB.Exec(`CREATE TABLE usage_rows (
+		operation_id TEXT PRIMARY KEY, emitted_at TEXT NOT NULL, capability TEXT NOT NULL,
+		operation TEXT NOT NULL, provider_tier TEXT NOT NULL, provider_id TEXT NOT NULL,
+		model_id TEXT NOT NULL DEFAULT '', latency_ms REAL NOT NULL, credits_charged INTEGER NOT NULL DEFAULT 0,
+		prompt_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
+		audio_duration_seconds REAL NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',
+		fallback_reason TEXT NOT NULL DEFAULT '', user_identity TEXT NOT NULL DEFAULT '')`)
+	require.NoError(t, err)
+	_, err = usageDB.Exec(`INSERT INTO usage_rows(operation_id, emitted_at, capability, operation, provider_tier,
+		provider_id, model_id, latency_ms, fallback_reason) VALUES
+		('op-fallback-1', '2026-12-21T09:02:00Z', 'stt', 'transcribe', 'local', 'whisper-local',
+		 'whisper-small', 250, 'byok_to_local:upstream_timeout')`)
+	require.NoError(t, err)
+	recorded, err := IngestUsageFallbacks(ctx, store, usageDB)
+	require.NoError(t, err)
+	require.Len(t, recorded, 1)
+	require.Equal(t, JobDictate, recorded[0].Job)
+	require.Equal(t, "usage_rows", recorded[0].Source)
+	require.Equal(t, "op-fallback-1", recorded[0].SourceRef)
+	require.Equal(t, "byok_to_local:upstream_timeout", recorded[0].Cause)
+	require.Equal(t, "byok", recorded[0].RequestedRouteID)
+	require.Equal(t, "whisper-local", recorded[0].FallbackRouteID)
+	all, err := store.ListFallbacks(ctx, "")
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+}
+
+func TestCanaryOnDriftChangesTableOrRecordsWhyNot(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	store, err := Open(filepath.Join(dir, "evidence.db"))
+	require.NoError(t, err)
+	defer store.Close()
+	sensors := DefaultSensors()
+	rule := DefaultRule()
+
+	exact := "the quick brown fox jumps over the lazy dog"
+	oneEdit := "the quick brown fox jumps over a lazy dog"
+	threeEdits := "the quick red fox leaps over a lazy cat"
+	for _, rec := range []ProducerRecord{
+		dictateRecord(t, dir, "whisper-small", "gpu", "base-a", exact, 100, "2026-12-21T12:00:00Z"),
+		dictateRecord(t, dir, "whisper-medium", "gpu", "base-b", oneEdit, 50, "2026-12-21T12:00:00Z"),
+	} {
+		_, err := IngestProducerRecord(ctx, store, sensors, rec)
+		require.NoError(t, err)
+	}
+	baseline, err := RunCanary(ctx, store, sensors, rule, CanaryRequest{
+		Job: JobDictate, Platform: "linux/amd64", DeviceClass: "gpu",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "baseline", baseline.Status)
+	require.False(t, baseline.Changed)
+
+	// Drift gpu -> cpu: fresh canary measurements swap the winner.
+	cpuProbe := []ProducerRecord{
+		dictateRecord(t, dir, "whisper-small", "cpu", "cpu-a", threeEdits, 120, "2026-12-21T12:05:00Z"),
+		dictateRecord(t, dir, "whisper-medium", "cpu", "cpu-b", exact, 90, "2026-12-21T12:05:00Z"),
+	}
+	probePath := filepath.Join(dir, "cpu-probe.json")
+	raw, err := json.Marshal(cpuProbe)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(probePath, raw, 0o600))
+	drift, err := RunCanary(ctx, store, sensors, rule, CanaryRequest{
+		Job: JobDictate, Platform: "linux/amd64", DeviceClass: "cpu", Probe: NewFileCanaryProbe(probePath),
+	})
+	require.NoError(t, err)
+	require.Equal(t, "reran", drift.Status)
+	require.True(t, drift.Changed)
+	require.Contains(t, drift.Reason, "gpu->cpu")
+	require.Contains(t, drift.Reason, "table changed")
+	after := drift.Table["after"].(map[string]any)
+	require.Equal(t, "whisper-medium", after["route_id"])
+
+	// Drift cpu -> gpu where the same route remains first records why it did not change.
+	gpuProbe := []ProducerRecord{
+		dictateRecord(t, dir, "whisper-small", "gpu", "gpu2-a", oneEdit, 100, "2026-12-21T12:10:00Z"),
+		dictateRecord(t, dir, "whisper-medium", "gpu", "gpu2-b", exact, 50, "2026-12-21T12:10:00Z"),
+	}
+	require.NoError(t, os.WriteFile(probePath, mustJSON(t, gpuProbe), 0o600))
+	unchanged, err := RunCanary(ctx, store, sensors, rule, CanaryRequest{
+		Job: JobDictate, Platform: "linux/amd64", DeviceClass: "gpu", Probe: NewFileCanaryProbe(probePath),
+	})
+	require.NoError(t, err)
+	require.Equal(t, "reran", unchanged.Status)
+	require.False(t, unchanged.Changed)
+	require.Contains(t, unchanged.Reason, "unchanged")
+	require.Contains(t, unchanged.Reason, "because")
+	after = unchanged.Table["after"].(map[string]any)
+	require.Equal(t, "whisper-medium", after["route_id"])
+
+	noDrift, err := RunCanary(ctx, store, sensors, rule, CanaryRequest{
+		Job: JobDictate, Platform: "linux/amd64", DeviceClass: "gpu",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "no-drift", noDrift.Status)
+	require.False(t, noDrift.Changed)
+
+	runs, err := store.ListCanaryRuns(ctx, JobDictate, "linux/amd64")
+	require.NoError(t, err)
+	require.Len(t, runs, 4)
+}
+
+func TestRouteProfilesAndRouteRemovalHaveNoCodePath(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	store, err := Open(filepath.Join(dir, "evidence.db"))
+	require.NoError(t, err)
+	defer store.Close()
+	for _, phase := range []string{"cold", "warm", "peak"} {
+		require.NoError(t, store.UpsertRouteProfile(ctx, RouteProfile{
+			RouteID: "whisper-small", Platform: "linux/amd64", Condition: "gpu", Phase: phase,
+			LatencyMs: map[string]float64{"cold": 900, "warm": 140, "peak": 410}[phase],
+			MemoryMB:  640, DiskMB: 480, CostMicros: 0, Source: "host measurement",
+		}))
+	}
+	profiles, err := store.ListRouteProfiles(ctx)
+	require.NoError(t, err)
+	require.Len(t, profiles, 3)
+	require.Equal(t, "cold", profiles[0].Phase)
+}
+
+func mustJSON(t *testing.T, value any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	require.NoError(t, err)
+	return raw
+}
+
+func goodToneSamples(durationMs int, baseHz, phase float64) []float64 {
+	sr := 16000
+	n := sr * durationMs / 1000
+	out := make([]float64, n)
+	for i := range out {
+		t := float64(i) / float64(sr)
+		out[i] = 0.22*math.Sin(2*math.Pi*baseHz*t+phase) +
+			0.10*math.Sin(2*math.Pi*(baseHz*2)*t+phase) +
+			0.05*math.Sin(2*math.Pi*(baseHz*3)*t+phase)
+	}
+	return out
+}

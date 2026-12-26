@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "state_contract": "web-console-continuity-v1",
+  "paths": [
+    "api/web-console-api",
+    "bin/web-console",
+    "ui/dist",
+    "ui/server.js",
+    "ui/package.json",
+    "ui/node_modules"
+  ],
+  "interpreters": ["node"]
+}

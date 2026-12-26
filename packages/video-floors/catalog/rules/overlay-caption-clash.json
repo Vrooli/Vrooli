@@ -1,0 +1,21 @@
+{
+  "id": "overlay-caption-clash",
+  "title": "Caption and overlay boxes do not clash",
+  "domain": "text",
+  "detector": "overlayCaptionClashCheck",
+  "severity": "error",
+  "threshold": {
+    "overlayRoles": [
+      "lower-third",
+      "callout-pointer",
+      "locator-stamp",
+      "emphasis-sticker",
+      "sequential-labels"
+    ]
+  },
+  "description": "While both are visible, a caption box and a non-caption overlay box must not overlap; move one out of the caption zone.",
+  "fix": "Raise the caption to the top safe area, move the overlay out of the lower third, or time them apart.",
+  "evidenceGrade": "spec",
+  "source": "video-production-craft/lists/03-safe-zones-and-legibility.md#clash-check-targets",
+  "calibration": "overlay-caption-clash.json"
+}

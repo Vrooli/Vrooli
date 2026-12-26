@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.invalid/schemas/book-collection-bench-manifest-v1.json",
+  "title": "NB8 normalized release manifest",
+  "description": "A normalization of a real NB7 release index. Every item is anchored by JSON Pointers into the byte-hashed source index; this schema does not designate an index or any asset as real by itself.",
+  "type": "object",
+  "required": ["schema", "releaseIndex", "items"],
+  "properties": {
+    "schema": { "const": "vrooli.book-collection-bench/v1" },
+    "releaseIndex": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      },
+      "additionalProperties": false
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "releaseId", "sourcePointers", "cover"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "releaseId": { "type": "string", "minLength": 1 },
+          "sourcePointers": {
+            "type": "object",
+            "required": ["id", "title", "releaseId", "coverPath", "coverSha256"],
+            "properties": {
+              "id": { "$ref": "#/$defs/pointer" },
+              "title": { "$ref": "#/$defs/pointer" },
+              "releaseId": { "$ref": "#/$defs/pointer" },
+              "coverPath": { "$ref": "#/$defs/pointer" },
+              "coverSha256": { "$ref": "#/$defs/pointer" }
+            },
+            "additionalProperties": false
+          },
+          "cover": {
+            "type": "object",
+            "required": ["path", "sha256"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "sha256": { "$ref": "#/$defs/sha256" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "pointer": { "type": "string", "pattern": "^/" }
+  },
+  "additionalProperties": false
+}

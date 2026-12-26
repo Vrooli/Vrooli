@@ -1,0 +1,427 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultSelectedId": "north",
+        "items": [
+          {
+            "id": "north",
+            "meta": "Updated today",
+            "summary": "12 open reviews",
+            "title": "North region",
+            "value": "north"
+          },
+          {
+            "id": "south",
+            "meta": "Updated yesterday",
+            "summary": "4 open reviews",
+            "title": "South region",
+            "value": "south"
+          },
+          {
+            "id": "east",
+            "meta": "Updated Monday",
+            "summary": "9 open reviews",
+            "title": "East region",
+            "value": "east"
+          }
+        ]
+      },
+      "description": "The collection lists every record and the detail panel shows the selected one.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "North region",
+          "role": "heading"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-master-detail] [data-rcl-master-detail-item]",
+          "value": "3"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-master-detail] [data-rcl-master-detail-item][aria-current=\"true\"]",
+          "value": "1"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Collection with a selected record",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "north",
+            "meta": "Updated today",
+            "summary": "12 open reviews",
+            "title": "North region",
+            "value": "north"
+          },
+          {
+            "id": "south",
+            "meta": "Updated yesterday",
+            "summary": "4 open reviews",
+            "title": "South region",
+            "value": "south"
+          },
+          {
+            "id": "east",
+            "meta": "Updated Monday",
+            "summary": "9 open reviews",
+            "title": "East region",
+            "value": "east"
+          }
+        ],
+        "status": "loading"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "loading"
+        ]
+      },
+      "description": "While the collection loads both panels say so.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Loading records…"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-master-detail] [data-rcl-master-detail-item]",
+          "value": "0"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Loading",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "items": [],
+        "status": "empty"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "empty"
+        ]
+      },
+      "description": "With no records the collection panel explains there is nothing to review.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Nothing needs your attention yet."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-master-detail] [data-rcl-master-detail-item]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty collection",
+      "role": "axis",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultSelectedId": "south",
+        "items": [
+          {
+            "id": "north",
+            "meta": "Updated today",
+            "summary": "12 open reviews",
+            "title": "North region",
+            "value": "north"
+          },
+          {
+            "id": "south",
+            "meta": "Updated yesterday",
+            "summary": "4 open reviews",
+            "title": "South region",
+            "value": "south"
+          },
+          {
+            "id": "east",
+            "meta": "Updated Monday",
+            "summary": "9 open reviews",
+            "title": "East region",
+            "value": "east"
+          }
+        ],
+        "status": "partial"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "partial"
+        ]
+      },
+      "description": "Some detail fields are still arriving while the record is open.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Some detail fields are still arriving."
+        },
+        {
+          "kind": "role",
+          "name": "South region",
+          "role": "heading"
+        }
+      ],
+      "id": "partial",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Partial detail",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "north",
+            "meta": "Updated today",
+            "summary": "12 open reviews",
+            "title": "North region",
+            "value": "north"
+          },
+          {
+            "id": "south",
+            "meta": "Updated yesterday",
+            "summary": "4 open reviews",
+            "title": "South region",
+            "value": "south"
+          },
+          {
+            "id": "east",
+            "meta": "Updated Monday",
+            "summary": "9 open reviews",
+            "title": "East region",
+            "value": "east"
+          }
+        ],
+        "status": "request-error"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "request-error"
+        ]
+      },
+      "description": "A failed request replaces the collection with the error message and holds the detail.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-master-detail] [data-rcl-master-detail-item]",
+          "value": "0"
+        }
+      ],
+      "id": "request-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Request error",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "defaultSelectedId": "north",
+        "items": [
+          {
+            "id": "north",
+            "meta": "Updated today",
+            "summary": "12 open reviews",
+            "title": "North region",
+            "value": "north"
+          }
+        ]
+      },
+      "description": "A single record is a list of one and can still be selected.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-master-detail] [data-rcl-master-detail-item]",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "name": "North region",
+          "role": "heading"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One record",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "defaultSelectedId": "north",
+        "items": [
+          {
+            "id": "north",
+            "meta": "Updated today",
+            "summary": "12 open reviews",
+            "title": "North region",
+            "value": "north"
+          },
+          {
+            "id": "south",
+            "meta": "Updated yesterday",
+            "summary": "4 open reviews",
+            "title": "South region",
+            "value": "south"
+          },
+          {
+            "id": "east",
+            "meta": "Updated Monday",
+            "summary": "9 open reviews",
+            "title": "East region",
+            "value": "east"
+          },
+          {
+            "id": "west",
+            "meta": "Updated last week",
+            "summary": "7 open reviews",
+            "title": "West region",
+            "value": "west"
+          },
+          {
+            "id": "central",
+            "meta": "Updated last week",
+            "summary": "3 open reviews",
+            "title": "Central region",
+            "value": "central"
+          },
+          {
+            "id": "coastal",
+            "meta": "Updated last week",
+            "summary": "11 open reviews",
+            "title": "Coastal region",
+            "value": "coastal"
+          },
+          {
+            "id": "inland",
+            "meta": "Updated last week",
+            "summary": "2 open reviews",
+            "title": "Inland region",
+            "value": "inland"
+          },
+          {
+            "id": "island",
+            "meta": "Updated last week",
+            "summary": "5 open reviews",
+            "title": "Island region",
+            "value": "island"
+          }
+        ]
+      },
+      "description": "A long collection scrolls inside its own panel.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-master-detail] [data-rcl-master-detail-item]",
+          "value": "8"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many records",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "defaultSelectedId": "long",
+        "items": [
+          {
+            "id": "long",
+            "meta": "Updated record-0123456789abcdef",
+            "summary": "The review covers record-0123456789abcdef and every attached amendment",
+            "title": "Quarterly regional operations review for the delegated administrator agreement record-0123456789abcdef",
+            "value": "long"
+          }
+        ]
+      },
+      "description": "Long record titles wrap inside both panels without spilling out.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-master-detail] [data-rcl-master-detail-item]",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-master-detail]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long titles and an unbroken token",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "MasterDetail"
+}

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>__WORK_TITLE__</title>
+<!-- One article per state. Replace .sample with a live component, local image or iframe.
+     Dark and Compact set the board's own variables. Runs entirely in memory; sends nothing. -->
+<style>
+/* studio-base v1 — shared by all Web Studio entry templates. Keep byte-identical across templates (cli/init_test.go checks it). */
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --surface-2:#f1f3f7; --ink:#0f172a; --ink-2:#475569; --muted:#64748b;
+  --line:#e2e8f0; --line-2:#cbd5e1; --accent:#2563eb; --accent-ink:#ffffff; --accent-soft:#dbeafe;
+  --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --radius:8px; --radius-sm:6px;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b1020; --surface:#111827; --surface-2:#0f172a; --ink:#e5e7eb; --ink-2:#cbd5e1; --muted:#94a3b8;
+  --line:#1f2937; --line-2:#334155; --accent:#3b82f6; --accent-ink:#0b1020; --accent-soft:#1e3a8a;
+  --ok:#4ade80; --warn:#fbbf24; --danger:#f87171;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
+}}
+html{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;font-weight:700;margin:.4em 0 .2em}
+h2{font-size:20px;line-height:1.25;font-weight:650;margin:0 0 6px}
+p{margin:0;color:var(--ink-2);max-width:66ch}
+small{font-size:13px;color:var(--muted)}
+.kicker{font:600 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+a{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:600 14px var(--font);cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed=true],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-2);border-radius:999px;font:600 12px var(--mono);color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* /studio-base */
+main{width:min(1100px,92%);margin:clamp(22px,5vw,56px) auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:16px}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+.board{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));margin:32px 0;
+  --tray:var(--surface-2); --paper:var(--surface); --ink:var(--ink); --dim:var(--muted); --line:var(--line); --warn:var(--danger); --ok:var(--ok); --pad:clamp(14px,2vw,22px)}
+.board.dark{--tray:#0b1020; --paper:#111827; --ink:#e5e7eb; --dim:#94a3b8; --line:#1f2937; --warn:#f87171; --ok:#4ade80}
+.board.compact{--pad:10px}
+article{min-width:0}
+article h2{display:flex;align-items:baseline;gap:8px}
+article h2 span{font:600 12px var(--mono);color:var(--muted)}
+.sample{display:grid;place-items:center;min-height:230px;padding:clamp(12px,2vw,28px);background:var(--tray);border:1px solid var(--line);border-radius:var(--radius)}
+.sample img,.sample iframe{max-width:100%;border:0}
+.panel{width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:var(--pad);box-shadow:var(--shadow)}
+.file{display:flex;align-items:center;gap:10px}
+.file::before{content:"PDF";color:var(--accent);background:var(--accent-soft);border-radius:var(--radius-sm);padding:9px 7px;font:700 12px var(--mono)}
+.file b{display:block;font-weight:650}
+.file small{display:block;color:var(--dim)}
+.actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:var(--pad);border-top:1px solid var(--line);padding-top:var(--pad);font-size:14px}
+.actions button{min-height:40px;padding:0 14px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font:600 13px var(--font);cursor:pointer}
+.actions button:hover{border-color:var(--accent)}
+.error{color:var(--warn)}
+.ready{color:var(--ok)}
+progress{display:block;accent-color:var(--accent);width:100%;height:8px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <span class="kicker">Component states</span>
+  <nav aria-label="Display settings">
+    <button class="btn" aria-pressed="false" data-toggle="dark">Dark</button>
+    <button class="btn" aria-pressed="false" data-toggle="compact">Compact</button>
+    <button class="btn" id="reset">Reset</button>
+  </nav>
+</header>
+<h1>__WORK_TITLE__</h1>
+<p>Try the print file check in each state. Can a designer find the missing font and get back to a printable file?</p>
+<div class="board">
+  <article>
+    <h2><span>01</span>File selected</h2>
+    <div class="sample"><div class="panel">
+      <div class="file"><b>Fair poster.pdf<small>2.4 MB · A2</small></b></div>
+      <div class="actions"><span>Ready to check</span><button data-next="1">Check file</button></div>
+    </div></div>
+  </article>
+  <article>
+    <h2><span>02</span>Checking</h2>
+    <div class="sample"><div class="panel">
+      <div class="file"><b>Fair poster.pdf<small>Checking fonts · 60%</small></b></div>
+      <div class="actions"><progress aria-label="Checking fonts" max="100" value="60"></progress><button data-next="0">Cancel</button><button data-next="2">See result</button></div>
+    </div></div>
+  </article>
+  <article>
+    <h2><span>03</span>Needs correction</h2>
+    <div class="sample"><div class="panel">
+      <div class="file"><b>Fair poster.pdf<small>One font missing</small></b></div>
+      <div class="actions"><strong class="error">Embed Inter Bold</strong><button data-next="3">Use fixed PDF</button></div>
+    </div></div>
+  </article>
+  <article>
+    <h2><span>04</span>Ready to print</h2>
+    <div class="sample"><div class="panel">
+      <div class="file"><b>Fair poster.pdf<small>2.5 MB · A2</small></b></div>
+      <div class="actions"><strong class="ready">✓ All fonts embedded</strong><button data-next="0">Start over</button></div>
+    </div></div>
+  </article>
+</div>
+</main>
+<script>
+const board = document.querySelector('.board');
+const samples = [...board.querySelectorAll('.sample')];
+const originals = samples.map(sample => sample.firstElementChild.cloneNode(true));
+const toggles = document.querySelectorAll('[data-toggle]');
+toggles.forEach(button => button.onclick = () => {
+  button.setAttribute('aria-pressed', board.classList.toggle(button.dataset.toggle));
+});
+function render(sample, index) {
+  sample.replaceChildren(originals[index].cloneNode(true));
+  sample.closest('article').querySelector('h2').lastChild.textContent = names[index];
+}
+const names = samples.map(sample => sample.closest('article').querySelector('h2').lastChild.textContent);
+board.onclick = event => {
+  const action = event.target.closest('[data-next]');
+  if (!action) return;
+  const sample = action.closest('.sample');
+  render(sample, action.dataset.next);
+  sample.querySelector('button').focus({preventScroll:true});
+};
+document.querySelector('#reset').onclick = () => {
+  samples.forEach(render);
+  toggles.forEach(button => button.setAttribute('aria-pressed', 'false'));
+  board.classList.remove('dark','compact');
+};
+</script>
+</body>
+</html>

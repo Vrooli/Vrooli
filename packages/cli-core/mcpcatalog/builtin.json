@@ -1,0 +1,546 @@
+{
+  "schema_version": 1,
+  "servers": [
+    {
+      "id": "vrooli-hub",
+      "name": "Vrooli Integration Hub",
+      "description": "Search, prepare and call reviewed public MCP tools through a shared local stdio server. Public inputs only.",
+      "transport": "stdio",
+      "command": "integration-hub",
+      "args": ["mcp", "hub", "--public-digest", "c73bee45c6d7b8e578e97ec9e3fe6f8e37299c984a09d169650125f78f520abc"],
+      "enabled": true,
+      "expected_tools": ["hub_find", "hub_prepare", "hub_call"],
+      "adapters": ["claude", "codex"]
+    },
+    {
+      "id": "gsc",
+      "description": "Google Search Console reporting for approved SEO properties",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": [
+        "open-gsc-mcp==1.4.0"
+      ],
+      "env": {
+        "GSC_ENABLE_WRITES": "0"
+      },
+      "enabled": true,
+      "version": "1.4.0",
+      "package": "open-gsc-mcp",
+      "package_url": "https://pypi.org/pypi/open-gsc-mcp/json",
+      "update_source": "pypi",
+      "read_only": true,
+      "auth": {
+        "required": true,
+        "method": "Google OAuth with read-only Search Console scope",
+        "next_step": "Authenticate with a private Desktop OAuth client file outside the repository; use the server's --read-only login flow",
+        "credential_files": [
+          {
+            "environment": "GSC_SERVICE_ACCOUNT_FILE"
+          },
+          {
+            "environment": "GSC_TOKEN_FILE",
+            "config_relative": "open-gsc-mcp/token.json"
+          }
+        ]
+      },
+      "adapters": [
+        "claude"
+      ],
+      "expected_tools": [
+        "audit_indexing",
+        "batch_inspect_urls",
+        "compare_periods",
+        "explain_change",
+        "get_site",
+        "get_sitemap",
+        "inspect_url",
+        "list_search_appearances",
+        "list_sitemaps",
+        "list_sites",
+        "query_discover_analytics",
+        "query_google_news_analytics",
+        "query_hourly_analytics",
+        "query_image_analytics",
+        "query_news_tab_analytics",
+        "query_search_analytics",
+        "query_search_appearance",
+        "query_video_analytics"
+      ]
+    },
+    {
+      "id": "github",
+      "description": "GitHub repository, issue and pull request research through the official read-only MCP server",
+      "transport": "http",
+      "url": "https://api.githubcopilot.com/mcp/x/all/readonly",
+      "enabled": true,
+      "read_only": true,
+      "auth": {
+        "required": true,
+        "method": "GitHub OAuth through the MCP host",
+        "managed_by": "mcp_host",
+        "next_step": "Authenticate GitHub in the selected MCP host; this catalog cannot inspect the host's OAuth state"
+      },
+      "adapters": [
+        "claude"
+      ],
+      "expected_tools": []
+    },
+    {
+      "id": "firecrawl-oauth",
+      "description": "Firecrawl account tools using shared browser authorization and account credits",
+      "transport": "stdio",
+      "command": "integration-hub",
+      "args": ["mcp", "bridge", "firecrawl-oauth", "https://mcp.firecrawl.dev/v2/mcp-oauth", "https://www.firecrawl.dev/api/oauth/authorize"],
+      "enabled": true,
+      "auth": {
+        "required": true,
+        "method": "oauth",
+        "managed_by": "mcp-remote",
+        "next_step": "integration-hub mcp login firecrawl-oauth"
+      },
+      "adapters": ["claude", "codex"],
+      "agent_tools": [
+        "firecrawl_developer_search",
+        "firecrawl_gov_search",
+        "firecrawl_map",
+        "firecrawl_parse",
+        "firecrawl_research_inspect_paper",
+        "firecrawl_research_read_paper",
+        "firecrawl_research_related_papers",
+        "firecrawl_research_search_papers",
+        "firecrawl_scrape",
+        "firecrawl_search"
+      ],
+      "expected_tools": [
+        "alexandria_library_read",
+        "alexandria_library_search",
+        "firecrawl_agent",
+        "firecrawl_agent_activity",
+        "firecrawl_agent_status",
+        "firecrawl_check_crawl_status",
+        "firecrawl_crawl",
+        "firecrawl_credit_usage",
+        "firecrawl_developer_search",
+        "firecrawl_feedback",
+        "firecrawl_gov_search",
+        "firecrawl_interact",
+        "firecrawl_interact_stop",
+        "firecrawl_job_cancel",
+        "firecrawl_job_create",
+        "firecrawl_job_export",
+        "firecrawl_job_run",
+        "firecrawl_job_status",
+        "firecrawl_map",
+        "firecrawl_monitor_check",
+        "firecrawl_monitor_checks",
+        "firecrawl_monitor_create",
+        "firecrawl_monitor_delete",
+        "firecrawl_monitor_get",
+        "firecrawl_monitor_list",
+        "firecrawl_monitor_run",
+        "firecrawl_monitor_update",
+        "firecrawl_parse",
+        "firecrawl_provider_directory",
+        "firecrawl_recommended_providers",
+        "firecrawl_research_inspect_paper",
+        "firecrawl_research_lookup_protein",
+        "firecrawl_research_read_paper",
+        "firecrawl_research_related_papers",
+        "firecrawl_research_search_papers",
+        "firecrawl_save_skill",
+        "firecrawl_scrape",
+        "firecrawl_search",
+        "firecrawl_search_feedback",
+        "firecrawl_usage_dashboard",
+        "jobs_search",
+        "people_company_enrich",
+        "people_company_search",
+        "shopping_search"
+      ]
+    },
+    {
+      "id": "firecrawl",
+      "description": "Firecrawl keyless search, web scraping and parsing",
+      "transport": "http",
+      "url": "https://mcp.firecrawl.dev/v2/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "firecrawl_parse",
+        "firecrawl_scrape",
+        "firecrawl_search"
+      ]
+    },
+    {
+      "id": "exa",
+      "description": "Exa web search and code research",
+      "transport": "http",
+      "url": "https://mcp.exa.ai/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "web_fetch_exa",
+        "web_search_exa"
+      ]
+    },
+    {
+      "id": "microsoft-learn",
+      "description": "Microsoft Learn documentation and code examples",
+      "transport": "http",
+      "url": "https://learn.microsoft.com/api/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "microsoft_code_sample_search",
+        "microsoft_docs_fetch",
+        "microsoft_docs_search"
+      ]
+    },
+    {
+      "id": "grep-app",
+      "description": "Search code examples across public GitHub repositories",
+      "source_name": "Vercel Grep",
+      "source_url": "https://vercel.com/blog/grep-a-million-github-repositories-via-mcp",
+      "transport": "http",
+      "url": "https://mcp.grep.app",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "searchGitHub"
+      ]
+    },
+    {
+      "id": "cloudflare-docs",
+      "description": "Cloudflare platform documentation and migration guidance",
+      "source_name": "Cloudflare",
+      "source_url": "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+      "transport": "http",
+      "url": "https://docs.mcp.cloudflare.com/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "search_cloudflare_documentation",
+        "migrate_pages_to_workers_guide"
+      ]
+    },
+    {
+      "id": "huggingface-hub",
+      "description": "Inspect public machine learning models, datasets and Spaces",
+      "source_name": "Hugging Face",
+      "source_url": "https://huggingface.co/changelog/hf-mcp-server",
+      "transport": "http",
+      "url": "https://huggingface.co/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "hub_repo_details"
+      ],
+      "excluded_tools": [
+        "hf_fs",
+        "hf_whoami"
+      ]
+    },
+    {
+      "id": "langchain-docs",
+      "description": "LangChain documentation and API reference",
+      "source_name": "LangChain",
+      "source_url": "https://docs.langchain.com/",
+      "transport": "http",
+      "url": "https://docs.langchain.com/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "search_docs_by_lang_chain"
+      ],
+      "excluded_tools": [
+        "query_docs_filesystem_docs_by_lang_chain",
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "firecrawl-docs",
+      "description": "Firecrawl documentation and API reference",
+      "source_name": "Firecrawl",
+      "source_url": "https://docs.firecrawl.dev/",
+      "transport": "http",
+      "url": "https://docs.firecrawl.dev/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "search_firecrawl_docs"
+      ],
+      "excluded_tools": [
+        "query_docs_filesystem_firecrawl_docs",
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "tavily-docs",
+      "description": "Tavily documentation and API reference",
+      "source_name": "Tavily",
+      "source_url": "https://docs.tavily.com/",
+      "transport": "http",
+      "url": "https://docs.tavily.com/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "search_tavily_docs"
+      ],
+      "excluded_tools": [
+        "query_docs_filesystem_tavily_docs",
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "deepwiki",
+      "description": "DeepWiki research on public GitHub repositories",
+      "transport": "http",
+      "url": "https://mcp.deepwiki.com/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "ask_wiki_question",
+        "read_wiki_contents",
+        "read_wiki_structure"
+      ]
+    },
+    {
+      "id": "context7",
+      "description": "Context7 library documentation and code examples",
+      "transport": "http",
+      "url": "https://mcp.context7.com/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "query-docs",
+        "resolve-library-id"
+      ]
+    },
+    {
+      "id": "openai-docs",
+      "description": "OpenAI developer documentation search",
+      "transport": "http",
+      "url": "https://developers.openai.com/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "fetch_openai_doc",
+        "get_openapi_spec",
+        "list_api_endpoints",
+        "list_openai_docs",
+        "search_openai_docs"
+      ]
+    },
+    {
+      "id": "aws-knowledge",
+      "description": "AWS service documentation and architecture guidance",
+      "transport": "http",
+      "url": "https://knowledge-mcp.global.api.aws",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "aws___get_regional_availability",
+        "aws___list_regions",
+        "aws___read_documentation",
+        "aws___retrieve_skill",
+        "aws___search_documentation"
+      ]
+    },
+    {
+      "id": "cloudflare-api",
+      "name": "Cloudflare API",
+      "description": "Cloudflare account research and API operations through the official Code Mode MCP server; API tools can change account resources",
+      "source_name": "Cloudflare MCP Server",
+      "source_url": "https://github.com/cloudflare/mcp",
+      "transport": "http",
+      "url": "https://mcp.cloudflare.com/mcp",
+      "enabled": true,
+      "read_only": false,
+      "auth": {
+        "required": true,
+        "method": "Cloudflare OAuth with operator-selected permissions",
+        "managed_by": "mcp_host",
+        "next_step": "Authenticate in the selected MCP host and grant only the Cloudflare permissions needed for this run; API operations can modify resources"
+      },
+      "adapters": [
+        "claude"
+      ],
+      "expected_tools": [
+        "docs",
+        "search",
+        "execute",
+        "whoami"
+      ]
+    },
+    {
+      "id": "vercel-platform",
+      "name": "Vercel",
+      "description": "Official Vercel project, deployment, log, and documentation tools; authenticated tools can manage projects and deployments",
+      "source_name": "Vercel MCP documentation",
+      "source_url": "https://vercel.com/docs/agent-resources/vercel-mcp",
+      "transport": "http",
+      "url": "https://mcp.vercel.com",
+      "enabled": true,
+      "read_only": false,
+      "auth": {
+        "required": true,
+        "method": "Vercel OAuth with operator consent",
+        "managed_by": "mcp_host",
+        "next_step": "Authenticate in the selected MCP host, confirm the Vercel account, and review each proposed deployment or project change"
+      },
+      "adapters": [
+        "claude"
+      ],
+      "expected_tools": []
+    },
+    {
+      "id": "linear-readonly",
+      "name": "Linear (read-only)",
+      "description": "Official read-only Linear MCP for portfolio issue, project, and team research",
+      "source_name": "Linear MCP documentation",
+      "source_url": "https://linear.app/docs/mcp",
+      "transport": "http",
+      "url": "https://mcp.linear.app/mcp/readonly",
+      "enabled": true,
+      "read_only": true,
+      "auth": {
+        "required": true,
+        "method": "Linear OAuth through the selected MCP host",
+        "managed_by": "mcp_host",
+        "next_step": "Authenticate in the selected MCP host and choose only the Linear teams needed for research"
+      },
+      "adapters": [
+        "claude"
+      ],
+      "expected_tools": []
+    },
+    {
+      "id": "supabase-research",
+      "name": "Supabase (read-only database mode)",
+      "description": "Supabase project, schema and log research. Database SQL runs in the provider's read-only mode; review the enabled tool groups and scope to a project before connecting.",
+      "transport": "http",
+      "url": "https://mcp.supabase.com/mcp?read_only=true&features=docs,database,debugging,development",
+      "enabled": true,
+      "read_only": false,
+      "auth": {
+        "required": true,
+        "method": "Supabase OAuth through the MCP host",
+        "managed_by": "mcp_host",
+        "next_step": "Authenticate in the selected MCP host; scope the endpoint to the intended project and review its read-only and feature-group settings"
+      },
+      "adapters": ["claude"],
+      "source_name": "Supabase MCP Server documentation",
+      "source_url": "https://supabase.com/docs/guides/ai-tools/mcp",
+      "expected_tools": []
+    },
+    {
+      "id": "sentry-observability",
+      "name": "Sentry",
+      "description": "Search application errors, analyze performance and triage portfolio project issues; project-management tools may change Sentry resources.",
+      "transport": "http",
+      "url": "https://mcp.sentry.dev/mcp",
+      "enabled": true,
+      "read_only": false,
+      "auth": {
+        "required": true,
+        "method": "Sentry OAuth through the MCP host",
+        "managed_by": "mcp_host",
+        "next_step": "Authenticate in the selected MCP host and scope the endpoint to the intended Sentry organization or project"
+      },
+      "adapters": ["claude"],
+      "source_name": "Sentry MCP documentation",
+      "source_url": "https://docs.sentry.io/product/sentry-mcp/",
+      "expected_tools": []
+    },
+    {
+      "id": "notion-workspace",
+      "name": "Notion",
+      "description": "Search Notion workspace content and manage project pages and databases; tools can create or edit workspace content.",
+      "transport": "http",
+      "url": "https://mcp.notion.com/mcp",
+      "enabled": true,
+      "read_only": false,
+      "auth": {
+        "required": true,
+        "method": "Notion OAuth through the MCP host",
+        "managed_by": "mcp_host",
+        "next_step": "Authenticate in the selected MCP host and grant only the Notion workspace access needed for the task"
+      },
+      "adapters": ["claude"],
+      "source_name": "Notion MCP documentation",
+      "source_url": "https://developers.notion.com/guides/mcp/overview",
+      "expected_tools": []
+    },
+    {
+      "id": "stripe-payments",
+      "name": "Stripe (payments; write-capable)",
+      "description": "Search Stripe documentation and inspect or change Stripe account data. The server exposes generic API write operations, including payment and refund actions; use a sandbox where possible and review every proposed operation.",
+      "transport": "http",
+      "url": "https://mcp.stripe.com",
+      "enabled": true,
+      "read_only": false,
+      "auth": {
+        "required": true,
+        "method": "Stripe OAuth through the MCP host",
+        "managed_by": "mcp_host",
+        "next_step": "Authenticate in the selected MCP host, prefer a Stripe sandbox for development, and review each proposed write before approval"
+      },
+      "adapters": ["claude"],
+      "source_name": "Stripe MCP documentation",
+      "source_url": "https://docs.stripe.com/mcp",
+      "expected_tools": []
+    }
+  ]
+}

@@ -5,8 +5,8 @@
  * [REQ:LD-DASHBOARD-TIMELINE] - Dashboard header with status
  */
 import { Activity, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
-import { Button } from "../ui/button";
-import { StatusBadge } from "./StatusBadge";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import type { HealthResponse } from "../../lib/api";
 
 interface HeaderProps {
@@ -37,11 +37,15 @@ export function Header({ health, isLoading, onRefresh }: HeaderProps) {
                 ) : (
                   <AlertCircle className="w-4 h-4 text-amber-400" />
                 )}
-                <StatusBadge status={health.status} />
+                <StatusBadge
+                  tone={health.status === "healthy" || health.status === "active" ? "success" : health.status === "unhealthy" ? "danger" : "neutral"}
+                >
+                  {health.status}
+                </StatusBadge>
               </div>
             )}
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={onRefresh}
               disabled={isLoading}

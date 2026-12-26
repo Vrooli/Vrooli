@@ -1,0 +1,108 @@
+{
+  "schema":  "experience-design.interchange/v1",
+  "packetId":  "device-studio:44cd1caeaa70235b16d3b8f9313f3b013d093fc798f4b99842174f053499d458",
+  "source":  {
+    "owner":  "device-studio",
+    "documentId":  "551bd66f-3075-432b-a670-7de38968ab9f",
+    "revision":  "1",
+    "contentSha256":  "25b26c18deda95581c157699d37e2fb7fbd1ff146904a2622209856c4f96ed50"
+  },
+  "nativePayload":  {
+    "path":  "shot.json",
+    "mediaType":  "application/json",
+    "format":  "protobuf-json",
+    "schema":  "vrooli.device_studio.v1.shots.ShotSnapshot",
+    "contentSha256":  "25b26c18deda95581c157699d37e2fb7fbd1ff146904a2622209856c4f96ed50",
+    "sizeBytes":  "225"
+  },
+  "regions":  [
+    {
+      "id":  "screen-content",
+      "selectorFormat":  "device-studio.shot-presentation/v1",
+      "selector":  "ShotSnapshot.presentation.source_media_id",
+      "baseSha256":  "77931954def77f5f3392d9f69b3e0cab62c2ce334ede205fef6582c222215744",
+      "nodes":  [
+        {
+          "id":  "screen-content-image",
+          "kind":  "DESIGN_NODE_KIND_IMAGE",
+          "assetRef":  "1a14ca99-d5ab-44c3-b8c1-0034eccbcc64"
+        }
+      ]
+    }
+  ],
+  "materials":  [
+    {
+      "ref":  "1a14ca99-d5ab-44c3-b8c1-0034eccbcc64",
+      "contentSha256":  "68d490df11699ec4a1585fb897100cab85d875b3669a16142854e773bb79caba",
+      "useStatus":  "DESIGN_USE_STATUS_UNKNOWN",
+      "path":  "media/68d490df11699ec4a1585fb897100cab85d875b3669a16142854e773bb79caba",
+      "mediaType":  "image/png"
+    }
+  ],
+  "receipt":  {
+    "adapter":  "device-studio.shot-package/v1",
+    "adapterVersion":  "1",
+    "sourceSha256":  "25b26c18deda95581c157699d37e2fb7fbd1ff146904a2622209856c4f96ed50",
+    "result":  "DESIGN_APPLY_RESULT_UNSUPPORTED",
+    "dispositions":  [
+      {
+        "sourcePath":  "ShotSnapshot",
+        "targetPath":  "native_payload",
+        "status":  "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason":  "The exact owner-native payload remains available and editable in Device Studio; the bounded screen image projection does not replace it."
+      },
+      {
+        "sourcePath":  "ShotSnapshot.scene",
+        "status":  "DESIGN_DISPOSITION_STATUS_UNSUPPORTED",
+        "reason":  "Photographic plate geometry, display raster dimensions, depiction label, and active/hardware masks have no equivalent in the common node model. Referenced bytes are listed as materials, but their scene roles are not projected."
+      },
+      {
+        "sourcePath":  "ShotSnapshot.presentation",
+        "status":  "DESIGN_DISPOSITION_STATUS_UNSUPPORTED",
+        "reason":  "Capture area, fit mode, viewport, phone/browser chrome, and matte do not map to a generic common variant or node without losing Device Studio semantics. The exact source image relationship is reported separately when it can be projected."
+      },
+      {
+        "sourcePath":  "ShotSnapshot.motion_mode",
+        "status":  "DESIGN_DISPOSITION_STATUS_UNSUPPORTED",
+        "reason":  "Device Studio motion modes are not represented by common node structure."
+      },
+      {
+        "sourcePath":  "ShotSnapshot.video_timing",
+        "status":  "DESIGN_DISPOSITION_STATUS_UNSUPPORTED",
+        "reason":  "Source clock, inspection receipt, trim schedule, playback/output rates, and sample binding remain Device Studio-specific."
+      },
+      {
+        "sourcePath":  "ShotSnapshot.camera_motion",
+        "status":  "DESIGN_DISPOSITION_STATUS_UNSUPPORTED",
+        "reason":  "Photographic camera motion does not map to common node layout or interaction behavior."
+      },
+      {
+        "sourcePath":  "ShotSnapshot.physical_binding",
+        "status":  "DESIGN_DISPOSITION_STATUS_UNSUPPORTED",
+        "reason":  "Physical device, scene, motion, support, and camera bindings have no common design-node representation."
+      },
+      {
+        "sourcePath":  "ShotSnapshot.readability_proof",
+        "status":  "DESIGN_DISPOSITION_STATUS_UNSUPPORTED",
+        "reason":  "Output-region content requirements and render-time readability bounds remain Device Studio review semantics."
+      },
+      {
+        "sourcePath":  "ShotSnapshot.layered_parallax",
+        "status":  "DESIGN_DISPOSITION_STATUS_UNSUPPORTED",
+        "reason":  "Layer depths, masks, overscan, and camera travel are preserved only in the native payload; no common motion projection is emitted."
+      },
+      {
+        "sourcePath":  "ShotSnapshot media references",
+        "targetPath":  "materials",
+        "status":  "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason":  "Referenced project media bytes are declared by source media ID, media type, package path, and SHA-256. The screen image source relationship is projected when eligible; other media roles remain native-only."
+      },
+      {
+        "sourcePath":  "ShotSnapshot.presentation.source_media_id",
+        "targetPath":  "regions/screen-content",
+        "status":  "DESIGN_DISPOSITION_STATUS_MAPPED",
+        "reason":  "The exact packaged image material is projected as screen content; fit, capture-area, viewport, and chrome semantics remain unsupported."
+      }
+    ]
+  }
+}

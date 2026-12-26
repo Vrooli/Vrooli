@@ -1,0 +1,123 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "description": "With no label the state announces the shared default.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Loading…"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Default label",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "detail": "Preparing your latest activity.",
+        "label": "Loading workspace"
+      },
+      "description": "A label names the work and a detail line says what is happening.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Loading workspace"
+        },
+        {
+          "kind": "text",
+          "value": "Preparing your latest activity."
+        }
+      ],
+      "id": "label-detail",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Label and detail",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "detail": "Preparing your latest activity.",
+        "label": ""
+      },
+      "description": "An empty label leaves only the detail line.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Preparing your latest activity."
+        }
+      ],
+      "id": "detail-only",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Detail without a label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "detail": "A deliberately long detail line that must wrap cleanly across several lines inside the loading state without widening it.",
+        "label": "Loading the workspace with every one of its deliberately long names and descriptions"
+      },
+      "description": "A long label and detail wrap inside the state instead of widening it.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[role='status']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and detail",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "LoadingState"
+}

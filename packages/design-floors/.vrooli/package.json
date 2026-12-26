@@ -1,0 +1,47 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "design-floors",
+    "display_name": "Vrooli Design Floors",
+    "description": "Reviewed design rules, evidence calibrations, and generated fixture-check contracts.",
+    "kind": "schema_or_contract",
+    "language": "javascript",
+    "module_identifiers": [
+      "@vrooli/design-floors"
+    ],
+    "adoption": {
+      "scenario_adoptable": false,
+      "allowed_consumers": [],
+      "adoption_modes": []
+    },
+    "lifecycle": {
+      "test": [
+        {
+          "name": "test",
+          "run": [
+            "node",
+            "--test",
+            "bin/rules.test.mjs"
+          ]
+        },
+        {
+          "name": "generated-check",
+          "run": [
+            "node",
+            "bin/rules.mjs",
+            "generate",
+            "--check"
+          ]
+        }
+      ]
+    },
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    },
+    "docs": [
+      "docs/package-governance.md"
+    ]
+  }
+}

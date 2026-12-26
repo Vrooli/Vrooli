@@ -1,0 +1,38 @@
+{
+  "rule": "film-reference-tree",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "film": {
+        "top_level": [
+          "00_brief",
+          "10_source",
+          "20_audio",
+          "40_timeline",
+          "50_picture",
+          "60_deliver",
+          "70_qc",
+          "src"
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "film": {
+        "top_level": [
+          "00_brief",
+          "10_source",
+          "20_audio",
+          "30_text",
+          "40_timeline",
+          "50_picture",
+          "60_deliver",
+          "70_qc",
+          "src"
+        ]
+      }
+    }
+  }
+}

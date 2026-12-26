@@ -1,0 +1,84 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {},
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "overflow": "The region does not constrain child layout; overflow remains the caller content’s responsibility."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "composition": {
+        "specimen": {
+          "export": "Populated",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-collapsible-region]"
+        }
+      ],
+      "id": "open",
+      "name": "Open",
+      "role": "anatomy"
+    },
+    {
+      "composition": {
+        "specimen": {
+          "export": "Closed",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-open",
+          "kind": "attribute",
+          "selector": "[data-collapsible-region]",
+          "value": "false"
+        },
+        {
+          "attribute": "aria-hidden",
+          "kind": "attribute",
+          "selector": "[data-collapsible-region]",
+          "value": "true"
+        },
+        {
+          "attribute": "inert",
+          "kind": "attribute",
+          "selector": "[data-rcl-presence]",
+          "value": ""
+        }
+      ],
+      "id": "closed",
+      "name": "Closed",
+      "role": "boundary"
+    },
+    {
+      "composition": {
+        "specimen": {
+          "export": "Empty",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-collapsible-region] \u003e *",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    }
+  ],
+  "title": "CollapsibleRegion"
+}

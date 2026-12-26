@@ -3,10 +3,12 @@
     "name": "apply-corporate-theme",
     "description": "Validates corporate theme application to chart in the UI",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
       "reset": "none",
       "requirements_json": "[\"CHART-P0-003-CORPORATE\"]"
     },
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,
@@ -60,12 +62,12 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "wait_for": {
-            "duration_ms": 300
-          }
+          "selector": "@selector/STYLE_CORPORATE",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 5000
         },
         "metadata": {
-          "label": "Wait for tab switch"
+          "label": "Wait for the corporate style control"
         }
       }
     },
@@ -74,7 +76,7 @@
       "action": {
         "type": "ACTION_TYPE_CLICK",
         "click": {
-          "selector": "@selector/THEME_CORPORATE"
+          "selector": "@selector/STYLE_CORPORATE"
         },
         "metadata": {
           "label": "Select corporate theme"
@@ -84,14 +86,18 @@
     {
       "id": "wait-render",
       "action": {
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "wait_for": {
-            "duration_ms": 500
-          }
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/RENDERED_CHART",
+          "mode": "ASSERTION_MODE_ATTRIBUTE_EQUALS",
+          "attribute_name": "data-chart-style",
+          "expected": {
+            "string_value": "corporate"
+          },
+          "timeout_ms": 5000
         },
         "metadata": {
-          "label": "Wait for chart to render"
+          "label": "Verify the rendered SVG uses the corporate style"
         }
       }
     },

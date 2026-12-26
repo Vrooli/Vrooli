@@ -1,0 +1,1266 @@
+{
+  "schema_version": "scryr.sequence.v1",
+  "status": "draft_operator_review",
+  "id": "E",
+  "strategy": "Partner and referral",
+  "entry_criteria": "A partner has a relevant public role serving contractors and no known competing lead service; verify before any use.",
+  "channel": "email_copy_artifact_only",
+  "cadence_days": [
+    0,
+    5,
+    12,
+    21
+  ],
+  "word_limit": 120,
+  "one_ask": "Ask for one optional warm introduction",
+  "claims_register": "../../../runs/scryr-20261124/evidence/SC1/claims-register.csv",
+  "nodes": [
+    {
+      "id": "E1",
+      "kind": "outbound",
+      "delay_days": 0,
+      "subject_options": [
+        "One fence contractor in {{county}}?",
+        "A small introduction request",
+        "Who would you trust with a test?"
+      ],
+      "body": "Hi {{first_name}} — If your work includes fence contractors in {{county}}, I am developing a proposed neighbourhood campaign test with a proposed response page and inquiry handoff that are not built. Is there one contractor you would feel comfortable introducing, or would you rather I not ask? I am not asking you to vouch for results.\n\n{{sender_name}}",
+      "variables": [
+        "business_name",
+        "company",
+        "county",
+        "first_name",
+        "sender_name"
+      ],
+      "claim_ids": [
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "branches": {
+        "positive": "E-BR-POSITIVE",
+        "curious": "E-BR-CURIOUS",
+        "send_info": "E-BR-SEND_INFO",
+        "not_now_dated": "E-BR-NOT_NOW_DATED",
+        "not_now_indefinite": "E-BR-NOT_NOW_INDEFINITE",
+        "no": "E-BR-NO",
+        "wrong_person": "E-BR-WRONG_PERSON",
+        "referral": "E-BR-REFERRAL",
+        "price": "E-BR-PRICE",
+        "agency": "E-BR-AGENCY",
+        "busy": "E-BR-BUSY",
+        "no_mail": "E-BR-NO_MAIL",
+        "opt_out": "E-BR-OPT_OUT",
+        "call": "E-BR-CALL",
+        "after_call": "E-BR-AFTER_CALL",
+        "proposal": "E-BR-PROPOSAL",
+        "kickoff": "E-BR-KICKOFF",
+        "stall": "E-BR-STALL",
+        "won": "E-BR-WON",
+        "lost": "E-BR-LOST",
+        "reengage": "E-BR-REENGAGE",
+        "who_are_you": "E-BR-WHO_ARE_YOU",
+        "how_got_email": "E-BR-HOW_GOT_EMAIL",
+        "text_request": "E-BR-TEXT_REQUEST",
+        "intro_offered": "E-BR-INTRO_OFFERED",
+        "summary_requested": "E-BR-SUMMARY_REQUESTED",
+        "not_appropriate": "E-BR-NOT_APPROPRIATE",
+        "ask_around": "E-BR-ASK_AROUND"
+      },
+      "exit_conditions": [
+        "reply_received",
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped",
+        "sequence_complete"
+      ],
+      "send_guard": "artifact_only; never enqueue or send",
+      "next_node": "E2",
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E2",
+      "kind": "outbound",
+      "delay_days": 5,
+      "subject_options": [
+        "Re: One fence contractor in {{county}}?"
+      ],
+      "body": "To be clear, I am looking for one introduction to someone open to reviewing a bounded test, not an endorsement. I can send a short summary for you to forward if that is easier.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "claim_ids": [
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "branches": {
+        "reply_received": "reply_router",
+        "opt_out": "suppressed",
+        "no_reply": "E3"
+      },
+      "exit_conditions": [
+        "reply_received",
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped",
+        "sequence_complete"
+      ],
+      "send_guard": "artifact_only; never enqueue or send",
+      "next_node": "E3",
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E3",
+      "kind": "outbound",
+      "delay_days": 12,
+      "subject_options": [
+        "Re: One fence contractor in {{county}}?"
+      ],
+      "body": "Here is a brief description you can forward if useful: SCRYR is a proposal for a small fence-campaign test with a defined print batch, a proposed response page, and an inquiry handoff. The concept is unproven and no results are promised. If no one comes to mind, no problem.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "claim_ids": [
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "branches": {
+        "reply_received": "reply_router",
+        "opt_out": "suppressed",
+        "no_reply": "E4"
+      },
+      "exit_conditions": [
+        "reply_received",
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped",
+        "sequence_complete"
+      ],
+      "send_guard": "artifact_only; never enqueue or send",
+      "next_node": "E4",
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E4",
+      "kind": "outbound",
+      "delay_days": 21,
+      "subject_options": [
+        "Closing the loop"
+      ],
+      "body": "I will leave it here. Thank you for considering it; an introduction is a real favor. I will not follow up unless you ask.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "claim_ids": [
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "branches": {
+        "reply_received": "reply_router",
+        "no_reply": "sequence_complete"
+      },
+      "exit_conditions": [
+        "reply_received",
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped",
+        "sequence_complete"
+      ],
+      "send_guard": "artifact_only; never enqueue or send",
+      "next_node": null,
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    }
+  ],
+  "reply_branches": [
+    {
+      "id": "E-BR-POSITIVE",
+      "trigger": "positive",
+      "body": "Thanks. The simplest next step is a short summary you can review or forward if you choose. Would that be useful?",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "qualified_interest",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "qualified_interest",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-CURIOUS",
+      "trigger": "curious",
+      "body": "I am preparing a proposal for a bounded fence campaign and seeking one optional introduction. No results are established and I am not asking for an endorsement. What would you need to know?",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "information_requested",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "information_requested",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-SEND_INFO",
+      "trigger": "send_info",
+      "body": "Here is a forwardable summary: SCRYR is a proposed, unbuilt concept for a bounded fence-campaign test: one contractor, one service, one area, a defined print batch, a response page, and an inquiry handoff. No performance is proven or results promised. Share it only if someone suitable comes to mind; I will not contact anyone based on this message.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "information_sent",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "information_sent",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-NOT_NOW_DATED",
+      "trigger": "not_now_dated",
+      "body": "Understood. I will make one check-in in {{requested_month}} and then close the file unless you ask me to continue. Is that the right month?",
+      "variables": [
+        "business_name",
+        "requested_month",
+        "sender_name"
+      ],
+      "next_state": "deferred_dated",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "deferred_dated",
+      "exit_conditions": [
+        "record_requested_month",
+        "no contact before that month",
+        "one check-in only unless recipient requests more"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-NOT_NOW_INDEFINITE",
+      "trigger": "not_now_indefinite",
+      "body": "Understood. I will close the file and will not restart contact unless you ask me to.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "closed_no_contact",
+      "terminal": true,
+      "suppression": true,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "contact_and_domain",
+      "suppression_path": "apply relevant contact/domain suppression and stop this campaign",
+      "exit_state": "closed_no_contact",
+      "exit_conditions": [
+        "record_state",
+        "stop_sequence"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-NO",
+      "trigger": "no",
+      "body": "Thanks for the clear answer. I will close the file and will not follow up.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "closed_no_contact",
+      "terminal": true,
+      "suppression": true,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "contact_and_domain",
+      "suppression_path": "apply relevant contact/domain suppression and stop this campaign",
+      "exit_state": "closed_no_contact",
+      "exit_conditions": [
+        "record_state",
+        "stop_sequence"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-WRONG_PERSON",
+      "trigger": "wrong_person",
+      "body": "Thanks for letting me know. I will stop contacting you. If you choose to share the right business contact, I will not use it until it is independently verified and separately approved.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "closed_wrong_person",
+      "terminal": true,
+      "suppression": true,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C028",
+        "C030",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "current_contact",
+      "suppression_path": "suppress_current_contact; do not use an unverified referral",
+      "exit_state": "closed_wrong_person",
+      "exit_conditions": [
+        "record_state",
+        "stop_sequence"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-REFERRAL",
+      "trigger": "referral",
+      "body": "Thank you. Please make an introduction only if you are comfortable; I will not use your name as an endorsement without permission. I will not contact the referred person from this message.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "awaiting_introduction",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "awaiting_introduction",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-PRICE",
+      "trigger": "price",
+      "body": "Price and payment terms are not set. If a pilot is later approved, the contractor would pay the printer directly; quantity, format, mail route and estimate remain unresolved. No endorsement is assumed. Would a short proposal summary help?",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "price_scope_requested",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C002",
+        "C003",
+        "C004",
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C028",
+        "C030",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "price_scope_requested",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-AGENCY",
+      "trigger": "agency",
+      "body": "Understood. I am not asking you to replace an existing provider. If useful, this would be a narrow test with a written scope; otherwise I will close the file.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "agency_present",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "agency_present",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-BUSY",
+      "trigger": "busy",
+      "body": "Understood. I will not suggest adding demand while capacity is full. If you name a better month, I can record one check-in; otherwise I will close the file.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "capacity_blocked",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C024",
+        "C025",
+        "C026",
+        "C027",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "capacity_blocked",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-NO_MAIL",
+      "trigger": "no_mail",
+      "body": "Understood. I will record that mail is not acceptable and stop this approach. Would you prefer that I close the file completely?",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "channel_objection",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "postal_channel",
+      "suppression_path": "suppress postal mail; do not infer consent for another channel",
+      "exit_state": "channel_objection",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-OPT_OUT",
+      "trigger": "opt_out",
+      "body": "Understood. I will record your opt-out and end contact.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "suppressed",
+      "terminal": true,
+      "suppression": true,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "contact_and_domain",
+      "suppression_path": "apply relevant contact/domain suppression and stop this campaign",
+      "exit_state": "suppressed",
+      "exit_conditions": [
+        "record_opt_out",
+        "suppress_before_any_future_action",
+        "send_only_one_confirmation_if_required",
+        "stop_sequence"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-CALL",
+      "trigger": "call",
+      "body": "I can discuss this by phone if you request it. Please provide a suitable time and number; no call will be placed from this message.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "call_requested",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "call_requested",
+      "exit_conditions": [
+        "record_call_request",
+        "no_call_without_exact_operator_approval",
+        "await_approved_time",
+        "stop_email_followups"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-AFTER_CALL",
+      "trigger": "after_call",
+      "body": "Thank you for speaking with me. I will record only the scope and next step we agreed. If I misunderstood anything, please correct me; otherwise I will send a proposed scope for your review.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "post_call_recap",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "post_call_recap",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "post_call_completed"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-PROPOSAL",
+      "trigger": "proposal",
+      "body": "Here is the proposed scope for {{service}} in {{area}}: {{scope_summary}}. Price and payment terms are not set; if approved, the contractor pays the printer directly. This is a proposal only; nothing is booked until you approve the exact scope in writing.",
+      "variables": [
+        "area",
+        "business_name",
+        "scope_summary",
+        "sender_name",
+        "service"
+      ],
+      "next_state": "proposal_review",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C002",
+        "C003",
+        "C004",
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C028",
+        "C030",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "proposal_review",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-KICKOFF",
+      "trigger": "kickoff",
+      "body": "Kickoff would begin only after the scope is approved separately. Required inputs include verified business identity and registration details, approved service, area, capacity and homeowner offer, approved brand assets, and a named inquiry recipient. Nothing is printed or published without exact proof approval.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "kickoff_pending",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C004",
+        "C007",
+        "C019",
+        "C020",
+        "C024",
+        "C025",
+        "C026",
+        "C027",
+        "C028",
+        "C030",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "kickoff_pending",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "accepted_pending_kickoff"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-STALL",
+      "trigger": "stall",
+      "body": "I will close the file for now. If you want to continue later, reply with the change or timing you prefer.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "closed_stalled",
+      "terminal": true,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "closed_stalled",
+      "exit_conditions": [
+        "record_state",
+        "stop_sequence"
+      ],
+      "valid_from_states": [
+        "proposal_review",
+        "accepted_pending_kickoff"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-WON",
+      "trigger": "won",
+      "body": "Thank you. I have recorded your acceptance of the proposed scope. A separate kickoff approval and proof review are still required before any campaign activity.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "accepted_pending_kickoff",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C028",
+        "C030",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "accepted_pending_kickoff",
+      "exit_conditions": [
+        "record_scope_acceptance",
+        "require_separate_kickoff_approval",
+        "stop_sequence"
+      ],
+      "valid_from_states": [
+        "proposal_review"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-LOST",
+      "trigger": "lost",
+      "body": "Understood. I will close the file and will not follow up.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "closed_lost",
+      "terminal": true,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "closed_lost",
+      "exit_conditions": [
+        "record_state",
+        "stop_sequence"
+      ],
+      "valid_from_states": [
+        "proposal_review",
+        "accepted_pending_kickoff"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-REENGAGE",
+      "trigger": "reengage",
+      "body": "You had suggested {{requested_month}} might be a better time. Is this still useful? If not, I will close the file.",
+      "variables": [
+        "business_name",
+        "requested_month",
+        "sender_name"
+      ],
+      "next_state": "reengagement_check",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "reengagement_check",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "reengagement_due"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-WHO_ARE_YOU",
+      "trigger": "who_are_you",
+      "body": "I am {{sender_name}}, preparing a proposed, bounded neighbourhood campaign for one fence service and area. It is not proven and I do not promise leads or revenue. I can provide the scope or close the file.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "identity_explained",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "identity_explained",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-HOW_GOT_EMAIL",
+      "trigger": "how_got_email",
+      "body": "The source recorded for this business contact is {{public_source_name}} ({{public_source_url}}). I will close the file if you prefer no further contact.",
+      "variables": [
+        "business_name",
+        "public_source_name",
+        "public_source_url",
+        "sender_name"
+      ],
+      "next_state": "source_explained",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "source_explained",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-TEXT_REQUEST",
+      "trigger": "text_request",
+      "body": "I do not text. I can close the file or continue through an approved business channel if you choose.",
+      "variables": [
+        "business_name",
+        "sender_name"
+      ],
+      "next_state": "text_refused",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C028",
+        "C030",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "text_refused",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-INTRO_OFFERED",
+      "trigger": "intro_offered",
+      "body": "Thank you. Would you prefer to make the introduction yourself, or explicitly allow a later message that names you? I will not contact that person or use your name without separate approval.",
+      "variables": [
+        "business_name"
+      ],
+      "next_state": "intro_permission_needed",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C028",
+        "C030",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "intro_permission_needed",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-SUMMARY_REQUESTED",
+      "trigger": "summary_requested",
+      "body": "I can prepare a short forwardable summary stating the proposed scope and that results are unknown. Would you like that summary for your own review?",
+      "variables": [
+        "business_name"
+      ],
+      "next_state": "summary_preparation_requested",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C005",
+        "C006",
+        "C007",
+        "C008",
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "summary_preparation_requested",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-NOT_APPROPRIATE",
+      "trigger": "not_appropriate",
+      "body": "Understood; thanks for saying so. I will close this request and will not ask again.",
+      "variables": [
+        "business_name"
+      ],
+      "next_state": "closed_partner_decline",
+      "terminal": true,
+      "suppression": true,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "contact_and_domain",
+      "suppression_path": "apply relevant contact/domain suppression and stop this campaign",
+      "exit_state": "closed_partner_decline",
+      "exit_conditions": [
+        "record_state",
+        "stop_sequence"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    },
+    {
+      "id": "E-BR-ASK_AROUND",
+      "trigger": "ask_around",
+      "body": "Thanks. I can make one check-in next month if you prefer, or close it now. Which would you like?",
+      "variables": [
+        "business_name"
+      ],
+      "next_state": "partner_checkin_or_close",
+      "terminal": false,
+      "suppression": false,
+      "claim_ids": [
+        "C019",
+        "C020",
+        "C033",
+        "C034",
+        "C035"
+      ],
+      "send_guard": "artifact_only; no external effect",
+      "suppression_scope": "none_required",
+      "suppression_path": "record response; no opt-out signal was given",
+      "exit_state": "partner_checkin_or_close",
+      "exit_conditions": [
+        "record_state",
+        "await_operator_or_recipient_defined_next_action"
+      ],
+      "valid_from_states": [
+        "any_active"
+      ],
+      "footer_requirements": "Before any future email use, OE1/OE6 must supply and verify jurisdiction-specific sender identity, postal address, commercial disclosure, and suppression handling. No footer or send path is configured here."
+    }
+  ],
+  "global_safety": {
+    "opt_out_precedence": "immediate_suppression",
+    "no_mail": "stop mail channel; honor channel preference",
+    "unknown_origin": "fail_closed",
+    "missing_personalization": "no_send",
+    "unknown_claim": "build_fail",
+    "all_external_effects": "disabled",
+    "provider_draft": "disabled",
+    "attachments_first_touch": false,
+    "tracking_pixels": false,
+    "disposition": "synthetic/review artifact only; cannot be imported as a send job"
+  },
+  "strategy_file": "e-bounded-pilot.json",
+  "strategy_claim_ids": [
+    "C005",
+    "C006",
+    "C007",
+    "C008",
+    "C019",
+    "C020",
+    "C033",
+    "C034",
+    "C035"
+  ],
+  "terminal_states": [
+    "closed_lost",
+    "closed_no_contact",
+    "closed_partner_decline",
+    "closed_stalled",
+    "closed_wrong_person",
+    "suppressed"
+  ],
+  "router_aliases": {
+    "reply_router": {
+      "routes": {
+        "positive": "E-BR-POSITIVE",
+        "curious": "E-BR-CURIOUS",
+        "send_info": "E-BR-SEND_INFO",
+        "not_now_dated": "E-BR-NOT_NOW_DATED",
+        "not_now_indefinite": "E-BR-NOT_NOW_INDEFINITE",
+        "no": "E-BR-NO",
+        "wrong_person": "E-BR-WRONG_PERSON",
+        "referral": "E-BR-REFERRAL",
+        "price": "E-BR-PRICE",
+        "agency": "E-BR-AGENCY",
+        "busy": "E-BR-BUSY",
+        "no_mail": "E-BR-NO_MAIL",
+        "opt_out": "E-BR-OPT_OUT",
+        "call": "E-BR-CALL",
+        "after_call": "E-BR-AFTER_CALL",
+        "proposal": "E-BR-PROPOSAL",
+        "kickoff": "E-BR-KICKOFF",
+        "stall": "E-BR-STALL",
+        "won": "E-BR-WON",
+        "lost": "E-BR-LOST",
+        "reengage": "E-BR-REENGAGE",
+        "who_are_you": "E-BR-WHO_ARE_YOU",
+        "how_got_email": "E-BR-HOW_GOT_EMAIL",
+        "text_request": "E-BR-TEXT_REQUEST",
+        "intro_offered": "E-BR-INTRO_OFFERED",
+        "summary_requested": "E-BR-SUMMARY_REQUESTED",
+        "not_appropriate": "E-BR-NOT_APPROPRIATE",
+        "ask_around": "E-BR-ASK_AROUND"
+      }
+    }
+  },
+  "known_states": [
+    "accepted_pending_kickoff",
+    "agency_present",
+    "awaiting_introduction",
+    "call_requested",
+    "capacity_blocked",
+    "channel_objection",
+    "closed_lost",
+    "closed_no_contact",
+    "closed_partner_decline",
+    "closed_stalled",
+    "closed_wrong_person",
+    "deferred_dated",
+    "identity_explained",
+    "information_requested",
+    "information_sent",
+    "intro_permission_needed",
+    "kickoff_pending",
+    "partner_checkin_or_close",
+    "post_call_completed",
+    "post_call_recap",
+    "price_scope_requested",
+    "proposal_review",
+    "qualified_interest",
+    "reengagement_check",
+    "reengagement_due",
+    "source_explained",
+    "summary_preparation_requested",
+    "suppressed",
+    "text_refused"
+  ],
+  "claims_map": "../CLAIMS-MAP.json",
+  "routing_contract": {
+    "mode": "operator_or_classifier_labels_trigger",
+    "requires_state_precondition": true,
+    "unmatched_trigger": "no_transition_fail_closed",
+    "invalid_state": "no_transition_fail_closed",
+    "classifier": "not_implemented_in_SC2",
+    "state_producers": {
+      "post_call_completed": {
+        "event": "operator_recorded_call_completed",
+        "source_state": "call_requested",
+        "producer": "manual receipt from a separately authorized future call workflow; SC2 does not initiate or place calls",
+        "guard": "the exact recipient and call have separate explicit operator approval; the approved call is recorded complete; no suppression or closure is active",
+        "automatic": false,
+        "external_effects_enabled_in_SC2": false
+      },
+      "reengagement_due": {
+        "event": "operator_recorded_checkin_due",
+        "source_state": "deferred_dated",
+        "producer": "manual due event after a recipient-confirmed date; SC2 has no scheduler and does not schedule or send the check-in",
+        "guard": "requested date has arrived; exact recipient and exact check-in message receive separate operator approval; the future email scenario gate is satisfied for email; no suppression or closure is active",
+        "automatic": false,
+        "external_effects_enabled_in_SC2": false
+      }
+    }
+  }
+}

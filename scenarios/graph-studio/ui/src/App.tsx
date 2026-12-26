@@ -1,7 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { Suspense, lazy } from 'react'
 import Layout from './components/Layout'
-import LoadingSpinner from './components/LoadingSpinner'
+import { Spinner } from "@vrooli/react-component-library/Spinner/1"
 
 // Lazy load pages for better performance
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -13,7 +13,7 @@ const Settings = lazy(() => import('./pages/Settings'))
 function App() {
   return (
     <Layout>
-      <Suspense fallback={<LoadingSpinner />}>
+      <Suspense fallback={<Spinner label="Loading" className="[--icon-size-md:40px]" />}>
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />

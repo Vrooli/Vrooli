@@ -14,10 +14,10 @@ import (
 func TestListModels(t *testing.T) {
 	ts := setupTestServer(t)
 	defer ts.cleanup(t)
+	ts.useModelCatalog([]integrations.ModelInfo{{ID: "anthropic/claude-3.5-sonnet", Name: "Claude 3.5 Sonnet"}})
 
 	req := httptest.NewRequest("GET", "/api/v1/models", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -37,10 +37,10 @@ func TestListModels(t *testing.T) {
 func TestListModelsFields(t *testing.T) {
 	ts := setupTestServer(t)
 	defer ts.cleanup(t)
+	ts.useModelCatalog([]integrations.ModelInfo{{ID: "anthropic/claude-3.5-sonnet", Name: "Claude 3.5 Sonnet"}})
 
 	req := httptest.NewRequest("GET", "/api/v1/models", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	var models []integrations.ModelInfo
 	if err := json.Unmarshal(w.Body.Bytes(), &models); err != nil {
@@ -61,10 +61,10 @@ func TestListModelsFields(t *testing.T) {
 func TestListModelsIncludesClaude(t *testing.T) {
 	ts := setupTestServer(t)
 	defer ts.cleanup(t)
+	ts.useModelCatalog([]integrations.ModelInfo{{ID: "anthropic/claude-3.5-sonnet", Name: "Claude 3.5 Sonnet"}})
 
 	req := httptest.NewRequest("GET", "/api/v1/models", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	var models []integrations.ModelInfo
 	if err := json.Unmarshal(w.Body.Bytes(), &models); err != nil {
@@ -102,8 +102,7 @@ func TestChatCompleteRequiresAPIKey(t *testing.T) {
 	addTestMessage(t, ts, chat.ID, "user", "Hello")
 
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/complete", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusServiceUnavailable {
 		t.Errorf("Expected status 503, got %d", w.Code)
@@ -132,8 +131,7 @@ func TestChatCompleteRequiresMessages(t *testing.T) {
 	// Don't add any messages
 
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/complete", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -158,8 +156,7 @@ func TestChatCompleteValidatesChat(t *testing.T) {
 	defer os.Unsetenv("OPENROUTER_API_KEY")
 
 	req := httptest.NewRequest("POST", "/api/v1/chats/00000000-0000-0000-0000-000000000000/complete", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status 404, got %d", w.Code)
@@ -181,8 +178,7 @@ func TestChatCompleteAcceptsStreamParam(t *testing.T) {
 
 	// The request should be accepted (stream=true)
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/complete?stream=true", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	// Will fail to connect to OpenRouter but won't be a client error
 	if w.Code == http.StatusBadRequest {
@@ -213,8 +209,7 @@ func TestModelsOptionsRequest(t *testing.T) {
 
 	req := httptest.NewRequest("OPTIONS", "/api/v1/models", nil)
 	req.Header.Set("Origin", "http://localhost:35000")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -230,8 +225,7 @@ func TestCompleteOptionsRequest(t *testing.T) {
 
 	req := httptest.NewRequest("OPTIONS", "/api/v1/chats/"+chat.ID+"/complete", nil)
 	req.Header.Set("Origin", "http://localhost:35000")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)

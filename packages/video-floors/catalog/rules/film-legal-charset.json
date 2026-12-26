@@ -1,0 +1,16 @@
+{
+  "id": "film-legal-charset",
+  "title": "Film paths use the legal archive charset",
+  "domain": "film",
+  "detector": "legalCharsetCheck",
+  "severity": "error",
+  "threshold": {
+    "pathPattern": "^[A-Za-z0-9._/-]+$",
+    "maxPathLength": 256
+  },
+  "description": "Every relative path in a film folder uses [A-Za-z0-9._/-] and stays within 256 characters.",
+  "fix": "Replace spaces and unsafe symbols with underscores or hyphens; shorten the path.",
+  "evidenceGrade": "spec",
+  "source": "video-production-craft/lists/08-project-folder-and-naming.md#legal-characters",
+  "calibration": "film-legal-charset.json"
+}

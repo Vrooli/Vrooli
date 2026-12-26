@@ -1,0 +1,32 @@
+.memory-buddyinfo summary {
+  min-block-size: var(--tap-target-min);
+  cursor: pointer;
+}
+.memory-buddyinfo__table-wrap {
+  max-inline-size: 100%;
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+.memory-buddyinfo__table {
+  background: var(--color-surface-raised);
+  text-align: end;
+}
+.memory-buddyinfo__table th,
+.memory-buddyinfo__table td {
+  padding: var(--space-3xs) var(--space-xs);
+  white-space: nowrap;
+}
+.memory-buddyinfo__table thead {
+  color: var(--color-text-muted);
+  text-align: start;
+}
+.memory-buddyinfo__table thead th:first-child,
+.memory-buddyinfo__table tbody th { text-align: start; }
+.memory-buddyinfo__table tbody tr + tr { border-block-start: var(--border-hairline) solid var(--color-border); }
+.memory-buddyinfo__unavailable {
+  margin: 0;
+  padding: var(--space-xs);
+  font-size: var(--text-xs);
+}
+
+.memory-reading > span { font-variant-numeric: tabular-nums; font-weight: 550; }

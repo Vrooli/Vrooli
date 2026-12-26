@@ -1,0 +1,431 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.work;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work;work_v1";
+
+// Work owns units of effort and every owner command on them: capture, edit,
+// estimate, complete and reopen, snooze, let go, steps and history. Accepted
+// time lives on Calendar allocations; a work command that changes when the
+// work happens changes those allocations in the same transaction.
+service WorkService {
+  rpc GetWorkPrerequisites(GetWorkPrerequisitesRequest) returns (WorkPrerequisitesView);
+  rpc SetWorkPrerequisites(SetWorkPrerequisitesRequest) returns (WorkPrerequisitesView);
+  rpc GetWorkSessionPolicy(GetWorkSessionPolicyRequest) returns (WorkSessionPolicyView);
+  rpc SetWorkSessionPolicy(SetWorkSessionPolicyRequest) returns (WorkSessionPolicyView);
+  rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse);
+  rpc CreateWorkItem(CreateWorkItemRequest) returns (CreateWorkItemResponse);
+  rpc GetWorkItem(GetWorkItemRequest) returns (GetWorkItemResponse);
+  // Captures work and, when a day is given, reserves it in one transaction.
+  rpc CaptureWork(CaptureWorkRequest) returns (CaptureWorkResponse);
+  // Edits owner-managed fields. Source-managed work is read-only.
+  rpc UpdateWorkItem(UpdateWorkItemRequest) returns (WorkCommandResponse);
+  rpc SetWorkEstimate(SetWorkEstimateRequest) returns (WorkCommandResponse);
+  rpc CompleteWork(CompleteWorkRequest) returns (WorkCommandResponse);
+  // Reverses the latest completion: status, remaining effort and the
+  // milestones that completion closed (when unchanged since).
+  rpc ReopenWork(ReopenWorkRequest) returns (WorkCommandResponse);
+  // Moves work to a later day (date-only on that day) or to Someday.
+  rpc SnoozeWork(SnoozeWorkRequest) returns (WorkCommandResponse);
+  // Lets work go: cancelled, kept in history, future reservations released.
+  rpc DropWork(DropWorkRequest) returns (WorkCommandResponse);
+  // Reverses one command by the undo token it returned, while the work item
+  // is unchanged since that command.
+  rpc UndoWorkCommand(UndoWorkCommandRequest) returns (WorkCommandResponse);
+  rpc ReplaceWorkSteps(ReplaceWorkStepsRequest) returns (WorkStepsResponse);
+  rpc SetWorkStepDone(SetWorkStepDoneRequest) returns (WorkStepsResponse);
+  // One time-ordered read model over every recorded change to a work item.
+  rpc ListWorkHistory(ListWorkHistoryRequest) returns (ListWorkHistoryResponse);
+}
+
+message WorkItem {
+  string id = 1;
+  string title = 2;
+  // The owner's notes.
+  string description = 3;
+  int32 remaining_minutes = 4;
+  string source_label = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  WorkItemStatus status = 8;
+  // Present in an active work list when the item has a start restriction.
+  WorkReadiness readiness = 9;
+  WorkKind kind = 10;
+  // YYYY-MM-DD in the workspace timezone. Empty when there is no due date.
+  string due_date = 11;
+  // At most one goal per work item. Empty when unlinked.
+  string goal_id = 12;
+  // The first estimate. Re-estimates never change it.
+  int32 original_estimate_minutes = 13;
+  // Set while the work is complete.
+  google.protobuf.Timestamp completed_at = 14;
+  // YYYY-MM-DD of the latest dated snooze, empty when none.
+  string snoozed_until = 15;
+  WorkTriageState triage_state = 16;
+  // Optimistic concurrency token. Every owner command advances it.
+  int64 revision = 17;
+  // True for work owned by a registered source; edit it in that source.
+  bool read_only = 18;
+  // Stable reference to the record the work came from, such as a Portfolio
+  // schedule event ("portfolio:<event id>"). Empty for work captured here.
+  string origin_ref = 19;
+  int32 steps_total = 20;
+  int32 steps_done = 21;
+  // YYYY-MM-DD of the latest accepted reservation (timed or date-only),
+  // empty when none. Open work still needs a day while this is empty or
+  // before today in the workspace timezone.
+  string latest_reserved_date = 22;
+  // The ListCalendarSources row this work belongs to: the app whose request
+  // or Portfolio item created it (app:<id>), else planner.tasks.
+  string calendar_source_id = 23;
+  // How the planner is fitting the work into free time.
+  WorkPlacement placement = 24;
+}
+
+// WorkPlacement is where flexible work stands with the planner, which places
+// open work that has no time of the owner's choosing inside working hours,
+// before its due date when it can.
+enum WorkPlacement {
+  // Not flexible: finished, dropped, put off to Someday, or every minute of
+  // it is on a block the owner placed.
+  WORK_PLACEMENT_UNSPECIFIED = 0;
+  // On the calendar on or before its due date (or it has none).
+  WORK_PLACEMENT_PLACED = 1;
+  // Placed after its due date because nothing fit before it.
+  WORK_PLACEMENT_LATE = 2;
+  // No free time fits within the planning horizon.
+  WORK_PLACEMENT_UNPLACED = 3;
+  // Waiting for the planner's next pass (just captured or changed).
+  WORK_PLACEMENT_PENDING = 4;
+}
+
+message WorkReadiness {
+  // The work status or an unresolved prerequisite prevents a start.
+  bool blocked = 1;
+  // Known prerequisites prevent a start before this RFC 3339 instant.
+  string ready_after = 2;
+}
+
+enum WorkItemStatus {
+  WORK_ITEM_STATUS_UNSPECIFIED = 0;
+  WORK_ITEM_STATUS_OPEN = 1;
+  WORK_ITEM_STATUS_IN_PROGRESS = 2;
+  WORK_ITEM_STATUS_BLOCKED = 3;
+  WORK_ITEM_STATUS_COMPLETE = 4;
+  // Let go: not done, kept in history.
+  WORK_ITEM_STATUS_CANCELLED = 5;
+  WORK_ITEM_STATUS_ARCHIVED = 6;
+  WORK_ITEM_STATUS_SOURCE_MANAGED = 7;
+  WORK_ITEM_STATUS_SOURCE_RELEASED = 8;
+}
+
+enum WorkKind {
+  WORK_KIND_UNSPECIFIED = 0;
+  WORK_KIND_DEEP = 1;
+  WORK_KIND_ADMIN = 2;
+  WORK_KIND_ERRAND = 3;
+  WORK_KIND_OTHER = 4;
+}
+
+// Where work stands in triage. Derived on read from the owner's decision,
+// the work status and its accepted reservations, so it always agrees with
+// the calendar.
+enum WorkTriageState {
+  WORK_TRIAGE_STATE_UNSPECIFIED = 0;
+  // Open, undecided and with no accepted reservation.
+  WORK_TRIAGE_STATE_INBOX = 1;
+  // Reserved on a day, placed under a goal, or finished.
+  WORK_TRIAGE_STATE_PLANNED = 2;
+  WORK_TRIAGE_STATE_SOMEDAY = 3;
+  WORK_TRIAGE_STATE_DROPPED = 4;
+}
+
+enum WorkItemListScope {
+  // Preserves the mixed work list for existing clients.
+  WORK_ITEM_LIST_SCOPE_UNSPECIFIED = 0;
+  WORK_ITEM_LIST_SCOPE_ACTIVE = 1;
+  WORK_ITEM_LIST_SCOPE_COMPLETED = 2;
+  // Open work the owner put off to Someday.
+  WORK_ITEM_LIST_SCOPE_SOMEDAY = 3;
+  // Work the owner let go.
+  WORK_ITEM_LIST_SCOPE_DROPPED = 4;
+}
+
+message ListWorkItemsRequest {
+  WorkItemListScope scope = 1;
+  // Zero uses the default of 100. The server caps the limit at 1000.
+  int32 limit = 2;
+}
+
+message ListWorkItemsResponse {
+  repeated WorkItem work_items = 1;
+}
+
+message CreateWorkItemRequest {
+  string title = 1;
+  string description = 2;
+  int32 remaining_minutes = 3;
+  string source_label = 4;
+  // Reuse this key with the same input to recover the original result of a
+  // create in the current workspace. An empty key creates a new item.
+  string idempotency_key = 5;
+}
+
+message CreateWorkItemResponse {
+  WorkItem work_item = 1;
+}
+
+message GetWorkItemRequest {
+  string id = 1;
+}
+
+message GetWorkItemResponse {
+  WorkItem work_item = 1;
+  repeated WorkStep steps = 2;
+}
+
+// Optional day for a capture. Without start_minutes the reservation is
+// date-only ("any time" on that day).
+message CapturePlacement {
+  // YYYY-MM-DD in the workspace timezone.
+  string local_date = 1;
+  optional int32 start_minutes = 2;
+}
+
+message CaptureWorkRequest {
+  string title = 1;
+  string description = 2;
+  // Required when a placement is given; it is also the reservation length.
+  int32 remaining_minutes = 3;
+  WorkKind kind = 4;
+  string due_date = 5;
+  string goal_id = 6;
+  // Absent: the work goes to the Inbox.
+  CapturePlacement placement = 7;
+  // Required. Retrying with the same key and input returns the first result.
+  string idempotency_key = 8;
+}
+
+// An accepted reservation created by a work command.
+message WorkReservation {
+  string allocation_id = 1;
+  string local_date = 2;
+  // Absent for a date-only reservation.
+  optional int32 start_minutes = 3;
+  int32 duration_minutes = 4;
+}
+
+message CaptureWorkResponse {
+  WorkItem work_item = 1;
+  // Present when the capture reserved a day.
+  WorkReservation reservation = 2;
+  // Pass to UndoWorkCommand to remove the capture entirely.
+  string undo_token = 3;
+}
+
+message UpdateWorkItemRequest {
+  string id = 1;
+  // Required. The revision the edit was made against.
+  int64 expected_revision = 2;
+  // Absent fields are unchanged. An empty due_date or goal_id clears it.
+  optional string title = 3;
+  optional string description = 4;
+  optional WorkKind kind = 5;
+  optional string due_date = 6;
+  optional string goal_id = 7;
+}
+
+message SetWorkEstimateRequest {
+  string id = 1;
+  int32 remaining_minutes = 2;
+  // Why the estimate changed, shown in history. At most 200 characters.
+  string reason = 3;
+  // Zero skips the revision check.
+  int64 expected_revision = 4;
+}
+
+message CompleteWorkRequest {
+  string id = 1;
+  // Zero skips the revision check.
+  int64 expected_revision = 2;
+}
+
+message ReopenWorkRequest {
+  string id = 1;
+  // Zero skips the revision check.
+  int64 expected_revision = 2;
+}
+
+message SnoozeWorkRequest {
+  string id = 1;
+  // Zero skips the revision check.
+  int64 expected_revision = 2;
+  oneof target {
+    // YYYY-MM-DD after today. The work is reserved date-only on that day.
+    string until_date = 3;
+    // Out of Today and the Inbox until the owner brings it back.
+    bool someday = 4;
+  }
+  string reason = 5;
+}
+
+message DropWorkRequest {
+  string id = 1;
+  // Zero skips the revision check.
+  int64 expected_revision = 2;
+}
+
+message UndoWorkCommandRequest {
+  string undo_token = 1;
+}
+
+message WorkCommandResponse {
+  WorkItem work_item = 1;
+  // Present for commands the owner can undo; pass to UndoWorkCommand.
+  string undo_token = 2;
+  // Reservations the command created, when any.
+  repeated WorkReservation reservations = 3;
+}
+
+message WorkStep {
+  string id = 1;
+  string title = 2;
+  bool done = 3;
+}
+
+message ReplaceWorkStepsRequest {
+  string work_item_id = 1;
+  // Required. The work item revision the list was edited against.
+  int64 expected_revision = 2;
+  // The full ordered list. Keep a step's id to preserve it; omit the id for
+  // a new step. An empty list clears the steps.
+  repeated WorkStep steps = 3;
+}
+
+message SetWorkStepDoneRequest {
+  string work_item_id = 1;
+  string step_id = 2;
+  bool done = 3;
+}
+
+message WorkStepsResponse {
+  WorkItem work_item = 1;
+  repeated WorkStep steps = 2;
+}
+
+enum WorkHistoryKind {
+  WORK_HISTORY_KIND_UNSPECIFIED = 0;
+  WORK_HISTORY_KIND_CREATED = 1;
+  WORK_HISTORY_KIND_ESTIMATE_CHANGED = 2;
+  WORK_HISTORY_KIND_SNOOZED = 3;
+  WORK_HISTORY_KIND_RESCHEDULED = 4;
+  WORK_HISTORY_KIND_ACTUAL_RECORDED = 5;
+  WORK_HISTORY_KIND_COMPLETED = 6;
+  WORK_HISTORY_KIND_REOPENED = 7;
+  WORK_HISTORY_KIND_DROPPED = 8;
+  WORK_HISTORY_KIND_RESTORED = 9;
+  WORK_HISTORY_KIND_PUT_OFF_SOMEDAY = 10;
+  WORK_HISTORY_KIND_GOAL_CHANGED = 11;
+  WORK_HISTORY_KIND_EDITED = 12;
+}
+
+message WorkHistoryEntry {
+  WorkHistoryKind kind = 1;
+  google.protobuf.Timestamp at = 2;
+  // Owner or system reason, such as "scope_changed" or "interrupted".
+  string reason = 3;
+  // ESTIMATE_CHANGED: before and after. ACTUAL_RECORDED: new_minutes is the
+  // time spent and reason its certainty.
+  int32 previous_minutes = 4;
+  int32 new_minutes = 5;
+  // RESCHEDULED: the day moved from and to. SNOOZED: to_date is the day.
+  // ACTUAL_RECORDED: to_date is the day the time was spent.
+  string from_date = 6;
+  string to_date = 7;
+  // GOAL_CHANGED: the goal after the change, empty when removed.
+  string goal_id = 8;
+}
+
+message ListWorkHistoryRequest {
+  string work_item_id = 1;
+}
+
+message ListWorkHistoryResponse {
+  // Newest first.
+  repeated WorkHistoryEntry entries = 1;
+}
+
+// A passive wait uses no exclusive work capacity. An empty expected release
+// is unresolved. A range uses the latest boundary for conservative planning.
+message PassivePrerequisite {
+  string label = 1;
+  string release_earliest = 2;
+  string release_latest = 3;
+}
+
+message WorkPrerequisite {
+  oneof prerequisite {
+    string work_item_id = 1;
+    PassivePrerequisite passive_wait = 2;
+  }
+  int32 lag_minutes = 3;
+}
+
+message ResolvedWorkPrerequisite {
+  WorkPrerequisite dependency = 1;
+  string state = 2;
+  string released_at = 3;
+}
+
+message GetWorkPrerequisitesRequest {
+  string work_item_id = 1;
+}
+
+message SetWorkPrerequisitesRequest {
+  string work_item_id = 1;
+  int64 expected_revision = 2;
+  string idempotency_key = 3;
+  // Replaces the entire ordered set. Empty clears the prerequisites.
+  repeated WorkPrerequisite prerequisites = 4;
+}
+
+message WorkPrerequisitesView {
+  string work_item_id = 1;
+  int64 revision = 2;
+  repeated ResolvedWorkPrerequisite prerequisites = 3;
+}
+
+message SessionPolicy {
+  bool allow_split = 1;
+  // Active work minutes. Setup is reserved in addition to active work.
+  int32 minimum_minutes = 2;
+  int32 preferred_minutes = 3;
+  // Zero leaves maximum continuous effort unspecified.
+  int32 maximum_minutes = 4;
+  int32 setup_minutes = 5;
+  bool allow_short_final = 6;
+}
+
+message GetWorkSessionPolicyRequest {
+  string work_item_id = 1;
+}
+
+message SetWorkSessionPolicyRequest {
+  string work_item_id = 1;
+  // Required. Use zero when the item has never had a saved policy.
+  optional int64 expected_revision = 2;
+  oneof change {
+    SessionPolicy policy = 3;
+    // Send true to restore the behavior of work with no saved policy.
+    bool clear = 4;
+  }
+}
+
+message WorkSessionPolicyView {
+  string work_item_id = 1;
+  int64 revision = 2;
+  // Absent for legacy work and when the saved policy has been cleared.
+  SessionPolicy policy = 3;
+}

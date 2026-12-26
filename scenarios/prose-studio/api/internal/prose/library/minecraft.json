@@ -1,0 +1,23 @@
+{
+  "id": "minecraft",
+  "title": "Minecraft video narration",
+  "description": "Write Minecraft-focused narration that aligns with real gameplay, rules, and observable world state.",
+  "instructions": "Specify the episode premise, audience, narrator, game version or relevant mechanics, world state, rules, and footage actually available. Build a curiosity hook around an observable in-game question or action. Sequence beats so the narration follows the recorded events; preserve actor identity, coordinates or board state when material, chronology, and delayed reveals. Explain mechanics in plain language and tie each claim to a visible demonstration or supplied test. Do not invent gameplay, outcomes, mechanics, or footage. Keep spoken narration natural and separate it from shot, capture, and edit instructions unless explicitly requested. Allocate words from a timed read at the intended pace and leave room for visual observation. Mark missing evidence and production cues for the editor; do not imply that a script records or edits gameplay. For a recording brief, distinguish captured play from planned action. Specify the starting inventory and board, an establishing shot, the choice seen from the player camera, and a reaction or replay angle. For Java replay capture, mark the events during play and plan position and time keyframes separately in Replay Mod or Flashback. Check the camera path for occlusion and keep the decisive state visible before cutting. For a retake, reset the world state and continuity props. Supply clean voice lines and a separate capture list keyed by beat.",
+  "skills": [
+    "launch-video",
+    "writing-standards"
+  ],
+  "examples": [
+    "Narrate this verified Minecraft challenge: explain the rules briefly, preserve the supplied sequence of events, and let the final result remain unrevealed until the last beat.",
+    "Write a 60-second gameplay explainer from this world-state log; connect every narrated claim to an observable action and flag gaps."
+  ],
+  "sources": [
+    "scenarios/prose-studio/docs/guides/video-narration.md",
+    "output/portfolio-2026-12-08/media/minecraft-sequel-shoot.md",
+    "output/portfolio-2026-12-08/media/minecraft-shared-board-recipe.json",
+    "output/portfolio-2026-12-08/minecraft-v2/evidence/board-rehearsal.json",
+    "output/portfolio-2026-12-08/minecraft-v2/index.html",
+    "Research library · Video production craft, 14 Minecraft production"
+  ],
+  "wordsPerMinute": 140
+}

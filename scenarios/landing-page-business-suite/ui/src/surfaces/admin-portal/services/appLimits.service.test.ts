@@ -10,12 +10,11 @@ import {
   isUnlimitedValue,
 } from '../../../shared/lib/tierUtils';
 import {
-  APP_OPTIONS,
   DEFAULT_NEW_LIMIT,
   collectLimitKeys,
   validateNewLimitForm,
   buildCreateLimitPayload,
-  getSelectedAppLabel,
+  getAppMeterKind,
   type NewLimitFormState,
 } from './appLimits.service';
 
@@ -26,7 +25,7 @@ const createMockLimit = (overrides: Partial<TierLimit> = {}): TierLimit => ({
   limit_key: 'workflow_exports',
   limit_value: 10000000,
   cost_multiplier: 1000000,
-  app_bundle_key: 'browser-automation-studio',
+  app_bundle_key: 'device-control',
   reset_period: 'monthly',
   created_at: '2024-01-01T00:00:00Z',
   updated_at: '2024-01-01T00:00:00Z',
@@ -35,16 +34,6 @@ const createMockLimit = (overrides: Partial<TierLimit> = {}): TierLimit => ({
 });
 
 describe('appLimits.service', () => {
-  describe('APP_OPTIONS', () => {
-    it('contains at least one app option', () => {
-      expect(APP_OPTIONS.length).toBeGreaterThan(0);
-    });
-
-    it('has browser-automation-studio as first option', () => {
-      expect(APP_OPTIONS[0].value).toBe('browser-automation-studio');
-    });
-  });
-
   describe('DEFAULT_NEW_LIMIT', () => {
     it('has default tier_id of solo', () => {
       expect(DEFAULT_NEW_LIMIT.tier_id).toBe('solo');
@@ -86,15 +75,15 @@ describe('appLimits.service', () => {
 
   describe('getTierColor', () => {
     it('returns correct color class for each tier', () => {
-      expect(getTierColor('free')).toBe('text-slate-400');
-      expect(getTierColor('solo')).toBe('text-blue-400');
-      expect(getTierColor('pro')).toBe('text-purple-400');
-      expect(getTierColor('studio')).toBe('text-amber-400');
-      expect(getTierColor('business')).toBe('text-emerald-400');
+      expect(getTierColor('free')).toBe('text-app-muted-foreground');
+      expect(getTierColor('solo')).toBe('text-app-primary');
+      expect(getTierColor('pro')).toBe('text-app-accent');
+      expect(getTierColor('studio')).toBe('text-app-warning');
+      expect(getTierColor('business')).toBe('text-app-success');
     });
 
     it('returns default color for unknown tiers', () => {
-      expect(getTierColor('unknown')).toBe('text-slate-400');
+      expect(getTierColor('unknown')).toBe('text-app-muted-foreground');
     });
   });
 
@@ -218,14 +207,14 @@ describe('appLimits.service', () => {
         display_dollars: '100',
       };
 
-      const result = buildCreateLimitPayload(form, 'browser-automation-studio');
+      const result = buildCreateLimitPayload(form, 'device-control');
 
       expect(result.tier_id).toBe('pro');
-      expect(result.limit_type).toBe('app_specific');
+      expect(result.limit_type).toBe('cost_based');
       expect(result.limit_key).toBe('workflow_exports');
       expect(result.limit_value).toBe(10000000000); // 100 * 100 * 1000000
       expect(result.cost_multiplier).toBe(1000000);
-      expect(result.app_bundle_key).toBe('browser-automation-studio');
+      expect(result.app_bundle_key).toBe('device-control');
       expect(result.reset_period).toBe('monthly');
     });
 
@@ -240,26 +229,26 @@ describe('appLimits.service', () => {
       expect(result.limit_key).toBe('my_limit');
     });
 
-    it('handles empty display_dollars as 0', () => {
-      const form: NewLimitFormState = {
-        tier_id: 'solo',
-        limit_key: 'test',
-        display_dollars: '',
-      };
-
-      const result = buildCreateLimitPayload(form, 'test-app');
-      expect(result.limit_value).toBe(0);
+    it('requires an explicit decimal amount and distinguishes zero from an omission', () => {
+      const form = { tier_id: 'solo', limit_key: 'ai_credits', display_dollars: '0' };
+      expect(buildCreateLimitPayload(form, 'device-control').limit_value).toBe(0);
+      for (const display_dollars of ['', '  ', '2USD', '0x10', '1e5', '.000000001', 'Infinity']) {
+        expect(() => buildCreateLimitPayload({ ...form, display_dollars }, 'device-control')).toThrow('non-negative dollar');
+      }
     });
 
-    it('handles invalid display_dollars as 0', () => {
+    it('rejects an invalid dollar value before creating a cap', () => {
       const form: NewLimitFormState = {
         tier_id: 'solo',
         limit_key: 'test',
         display_dollars: 'invalid',
       };
 
-      const result = buildCreateLimitPayload(form, 'test-app');
-      expect(result.limit_value).toBe(0);
+      expect(() => buildCreateLimitPayload(form, 'test-app')).toThrow('non-negative dollar');
+    });
+
+    it('preserves unlimited cost limits without changing their units', () => {
+      for (const display_dollars of ['unlimited', '-1']) expect(buildCreateLimitPayload({ tier_id: 'pro', limit_key: 'ai_credits', display_dollars }, 'app').limit_value).toBe(-1);
     });
   });
 
@@ -292,13 +281,10 @@ describe('appLimits.service', () => {
     });
   });
 
-  describe('getSelectedAppLabel', () => {
-    it('returns label for known app', () => {
-      expect(getSelectedAppLabel('browser-automation-studio')).toBe('Browser Automation Studio');
-    });
-
-    it('returns app value for unknown app', () => {
-      expect(getSelectedAppLabel('unknown-app')).toBe('unknown-app');
-    });
+  it('uses only the server-declared meter kind for presentation', () => {
+    expect(getAppMeterKind(createMockLimit({ limit_type: 'count_based' }))).toBe('count_based');
+    expect(getAppMeterKind(createMockLimit({ limit_type: 'cost_based' }))).toBe('cost_based');
+    expect(getAppMeterKind(createMockLimit({ limit_type: 'app_specific', limit_key: 'ai_credits' }))).toBeNull();
   });
+
 });

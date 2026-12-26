@@ -1,5 +1,8 @@
 import { ContentStep } from '../../../types'
 import { Image, Video } from 'lucide-react'
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 interface ContentEditorProps {
   content: ContentStep
@@ -16,7 +19,7 @@ const ContentEditor = ({ content, onChange }: ContentEditorProps) => {
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Headline
           </label>
-          <input
+          <RclInput
             type="text"
             value={content.headline || ''}
             onChange={(e) => onChange({ ...content, headline: e.target.value })}
@@ -29,7 +32,7 @@ const ContentEditor = ({ content, onChange }: ContentEditorProps) => {
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Body Content
           </label>
-          <textarea
+          <RclTextarea
             value={content.body || ''}
             onChange={(e) => onChange({ ...content, body: e.target.value })}
             className="input w-full h-32 resize-none"
@@ -43,22 +46,19 @@ const ContentEditor = ({ content, onChange }: ContentEditorProps) => {
           </label>
           <div className="space-y-3">
             <div className="flex gap-2">
-              <select
+              <RclSelect options={[{ value: "image", label: "Image" }, { value: "video", label: "Video" }]}
                 value={content.media?.type || 'image'}
-                onChange={(e) => onChange({
+                onValueChange={(selectedValue) => onChange({
                   ...content,
                   media: {
                     ...content.media,
-                    type: e.target.value as 'image' | 'video',
+                    type: selectedValue as 'image' | 'video',
                     url: content.media?.url || ''
                   }
                 })}
                 className="input w-32"
-              >
-                <option value="image">Image</option>
-                <option value="video">Video</option>
-              </select>
-              <input
+              ></RclSelect>
+              <RclInput
                 type="url"
                 value={content.media?.url || ''}
                 onChange={(e) => onChange({
@@ -97,7 +97,7 @@ const ContentEditor = ({ content, onChange }: ContentEditorProps) => {
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Button Text
           </label>
-          <input
+          <RclInput
             type="text"
             value={content.buttonText || ''}
             onChange={(e) => onChange({ ...content, buttonText: e.target.value })}

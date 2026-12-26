@@ -1,0 +1,16 @@
+{
+  "description": "One table of cases for 'which files of a published release are immutable bytes in library/released-version-hashes.json'. Every shipped file is tracked except the two the catalog build re-derives in place: dependencies.json (generate-locks.mjs) and preview.png (captures). Read by api/internal/components/release_files_test.go (IsAuthoredReleaseFile) and by packages/react-component-library/tooling/generate-release-hashes.test.mjs (isTrackedReleaseFile), so the Go recorder and the JS generator cannot drift.",
+  "cases": [
+    { "name": "Card.tsx", "tracked": true },
+    { "name": "Card.ts", "tracked": true },
+    { "name": "Card.strings.ts", "tracked": true },
+    { "name": "story.tsx", "tracked": true },
+    { "name": "story.json", "tracked": true },
+    { "name": "usage-contract.json", "tracked": true },
+    { "name": "experience-contract.json", "tracked": true },
+    { "name": "Card.css", "tracked": true },
+    { "name": "Card.test.ts", "tracked": true },
+    { "name": "dependencies.json", "tracked": false },
+    { "name": "preview.png", "tracked": false }
+  ]
+}

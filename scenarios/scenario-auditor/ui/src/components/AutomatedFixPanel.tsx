@@ -1,9 +1,12 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { format } from 'date-fns'
 import {
   AlertTriangle,
-  FileCode,
   Filter,
   GitBranch,
   History,
@@ -16,8 +19,9 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { apiService } from '../services/api'
 import { AutomatedFix, AutomatedFixConfig, AutomatedFixJobSnapshot, AutomatedFixRescanResult, AutomationTriggerSummary } from '../types/api'
-import { Badge } from './common/Badge'
-import { Card } from './common/Card'
+import { Badge } from './common/BadgeAdapter'
+import { Card } from "@vrooli/react-component-library/Card/1"
+import { DataTable } from "@vrooli/react-component-library/DataTable/1"
 
 type AutomationFormConfig = Pick<AutomatedFixConfig, 'violation_types' | 'severities' | 'strategy' | 'loop_delay_seconds' | 'timeout_seconds' | 'max_fixes' | 'model'>
 
@@ -75,12 +79,12 @@ export default function AutomatedFixPanel() {
     refetchInterval: 30000,
   })
 
-  const { data: fixHistory } = useQuery({
+  const { data: fixHistory, isLoading: isFixHistoryLoading } = useQuery({
     queryKey: ['fixHistory'],
     queryFn: apiService.getFixHistory,
   })
 
-  const { data: automationJobs } = useQuery({
+  const { data: automationJobs, isLoading: areAutomationJobsLoading } = useQuery({
     queryKey: ['automationJobs'],
     queryFn: apiService.getFixJobs,
     refetchInterval: 5000,
@@ -265,6 +269,9 @@ export default function AutomatedFixPanel() {
       return job.message || 'No loops executed yet'
     }
     const latest = job.loops[job.loops.length - 1]
+    if (!latest) {
+      return job.message || 'No loops executed yet'
+    }
     const parts: string[] = []
     if (latest.message) {
       parts.push(latest.message)
@@ -290,7 +297,7 @@ export default function AutomatedFixPanel() {
       </div>
 
       {activeSummary && (
-        <Card className="border border-dark-200 bg-dark-50">
+        <Card padding="spacious" className="border border-dark-200 bg-dark-50">
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-3">
               <History className="h-5 w-5 text-primary-500" />
@@ -339,7 +346,7 @@ export default function AutomatedFixPanel() {
       )}
 
       {/* Safety Status Card */}
-      <Card className={automationCardClass}>
+      <Card padding="spacious" className={automationCardClass}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             {fixConfig?.enabled ? (
@@ -359,7 +366,7 @@ export default function AutomatedFixPanel() {
 
           <div className="flex gap-2">
             {fixConfig?.enabled ? (
-              <button
+              <RclButton
                 onClick={() => disableMutation.mutate()}
                 disabled={disableMutation.isPending || isLoading}
                 className="flex items-center gap-2 rounded-lg bg-danger-500 px-4 py-2 text-sm font-medium text-white hover:bg-danger-600 transition-colors"
@@ -370,9 +377,9 @@ export default function AutomatedFixPanel() {
                   <Lock className="h-4 w-4" />
                 )}
                 Disable Now
-              </button>
+              </RclButton>
             ) : (
-              <button
+              <RclButton
                 onClick={() => {
                   if (fixConfig) {
                     setEnableConfig({
@@ -392,106 +399,69 @@ export default function AutomatedFixPanel() {
               >
                 <Settings className="h-4 w-4" />
                 Configure & Enable
-              </button>
+              </RclButton>
             )}
-            <button
+            <RclButton
               onClick={() => refetch()}
               className="flex items-center justify-center rounded-lg bg-dark-100 p-2 text-dark-700 hover:bg-dark-200 transition-colors"
             >
               <RefreshCw className="h-4 w-4" />
-            </button>
+            </RclButton>
           </div>
         </div>
       </Card>
 
       {/* Active Automation Jobs */}
-      <Card>
+      <Card padding="spacious">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-dark-900">Active Automation Jobs</h3>
-          <button
+          <RclButton
             onClick={() => queryClient.invalidateQueries({ queryKey: ['automationJobs'] })}
             className="flex items-center gap-2 rounded-lg bg-dark-100 px-3 py-1 text-sm text-dark-600 hover:bg-dark-200 transition-colors"
           >
             <RefreshCw className="h-4 w-4" />
             Refresh
-          </button>
+          </RclButton>
         </div>
 
-        {automationJobs && automationJobs.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-dark-200">
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">Job ID</th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">Run</th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">Model</th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">Status</th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">Loops</th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">Issues</th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">Latest Loop</th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">Started</th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-dark-100">
-                {automationJobs.map((job) => {
-                  const latestLoop = job.loops && job.loops.length > 0 ? job.loops[job.loops.length - 1] : undefined
-                  const latestDuration = latestLoop ? `${latestLoop.duration_seconds.toFixed(1)}s` : ''
-                  return (
-                    <tr key={job.id} className="align-top hover:bg-dark-50">
-                      <td className="py-3 text-sm font-mono text-dark-600">{job.id.substring(0, 8)}...</td>
-                      <td className="py-3 text-sm font-mono text-dark-600">{job.automation_run_id.substring(0, 8)}...</td>
-                      <td className="py-3 text-sm text-dark-600">
-                        {MODEL_OPTIONS.find(option => option.value === job.model)?.label || job.model || 'Default'}
-                      </td>
-                      <td className="py-3">
-                        <Badge variant={jobStatusVariant(job.status)} size="sm" className="capitalize">
-                          {job.status}
-                        </Badge>
-                      </td>
-                      <td className="py-3 text-sm text-dark-600">
-                        {job.loops_completed} loop{job.loops_completed === 1 ? '' : 's'}
-                        {latestDuration ? ` • ${latestDuration}` : ''}
-                      </td>
-                      <td className="py-3 text-sm text-dark-600">
-                        {job.issues_attempted}
-                        {job.max_fixes ? ` / ${job.max_fixes}` : ''}
-                      </td>
-                      <td className="py-3 text-sm text-dark-500 whitespace-pre-line">
-                        {latestLoopSummary(job)}
-                      </td>
-                      <td className="py-3 text-sm text-dark-500">
-                        {format(new Date(job.started_at), 'MMM d, HH:mm')}
-                      </td>
-                      <td className="py-3 text-sm">
-                        {(job.status === 'running' || job.status === 'pending') && (
-                          <button
-                            onClick={() => cancelJobMutation.mutate(job.id)}
-                            disabled={cancelJobMutation.isPending}
-                            className="text-sm text-danger-600 hover:text-danger-700 font-medium"
-                          >
-                            Cancel
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+        {areAutomationJobsLoading ? (
+          <p role="status" className="py-8 text-center text-sm text-dark-600">Loading automation jobs…</p>
         ) : (
-          <div className="text-center py-8">
-            <History className="h-12 w-12 text-dark-300 mx-auto mb-3" />
-            <p className="text-sm text-dark-600">No automation jobs are currently running</p>
-            <p className="text-xs text-dark-500 mt-1">Launch an automated fix to see live telemetry</p>
-          </div>
+          <DataTable
+            caption="Active Automation Jobs"
+            rows={automationJobs ?? []}
+            getRowKey={(job) => job.id}
+            hideQueryControls
+            hideDensityControl
+            emptyMessage="No automation jobs are currently running"
+            emptyDetail="Launch an automated fix to see live telemetry"
+            columns={[
+              { id: 'job', header: 'Job ID', accessor: (job) => job.id.substring(0, 8) + '...', searchValue: (job) => job.id },
+              { id: 'run', header: 'Run', accessor: (job) => job.automation_run_id.substring(0, 8) + '...', searchValue: (job) => job.automation_run_id },
+              { id: 'model', header: 'Model', accessor: (job) => MODEL_OPTIONS.find(option => option.value === job.model)?.label || job.model || 'Default' },
+              { id: 'status', header: 'Status', accessor: (job) => <Badge variant={jobStatusVariant(job.status)} size="sm" className="capitalize">{job.status}</Badge> },
+              { id: 'loops', header: 'Loops', accessor: (job) => {
+                const latestLoop = job.loops?.at(-1)
+                const latestDuration = latestLoop ? `${latestLoop.duration_seconds.toFixed(1)}s` : ''
+                return `${job.loops_completed} loop${job.loops_completed === 1 ? '' : 's'}${latestDuration ? ` • ${latestDuration}` : ''}`
+              } },
+              { id: 'issues', header: 'Issues', accessor: (job) => `${job.issues_attempted}${job.max_fixes ? ` / ${job.max_fixes}` : ''}` },
+              { id: 'latest', header: 'Latest Loop', accessor: latestLoopSummary },
+              { id: 'started', header: 'Started', accessor: (job) => format(new Date(job.started_at), 'MMM d, HH:mm') },
+            ]}
+            rowActions={[{
+              id: 'cancel',
+              label: 'Cancel',
+              onSelect: (job) => cancelJobMutation.mutate(job.id),
+              disabled: (job) => cancelJobMutation.isPending || (job.status !== 'running' && job.status !== 'pending'),
+            }]}
+          />
         )}
       </Card>
 
       {/* Current Configuration */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        <Card padding="spacious">
           <h3 className="text-lg font-semibold text-dark-900 mb-4">Current Configuration</h3>
 
           {isLoading ? (
@@ -575,7 +545,7 @@ export default function AutomatedFixPanel() {
         </Card>
 
         {/* Safety Controls */}
-        <Card>
+        <Card padding="spacious">
           <h3 className="text-lg font-semibold text-dark-900 mb-4">Safety Controls</h3>
 
           <div className="space-y-3">
@@ -623,98 +593,37 @@ export default function AutomatedFixPanel() {
       </div>
 
       {/* Fix History */}
-      <Card>
+      <Card padding="spacious">
         <h3 className="text-lg font-semibold text-dark-900 mb-4">Fix History</h3>
 
-        {fixHistory && fixHistory.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-dark-200">
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Fix ID
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Run
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Scenario
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Type
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Severity
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Status
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Issues
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Applied
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-dark-100">
-                {fixHistory.map((fix) => (
-                  <tr key={fix.id} className="hover:bg-dark-50">
-                    <td className="py-3 text-sm font-mono text-dark-600">
-                      {fix.id.substring(0, 8)}...
-                    </td>
-                    <td className="py-3 text-sm font-mono text-dark-600">
-                      {fix.automation_run_id ? `${fix.automation_run_id.substring(0, 8)}...` : '—'}
-                    </td>
-                    <td className="py-3 text-sm text-dark-900">
-                      {fix.scenario_name}
-                    </td>
-                    <td className="py-3">
-                      <Badge variant="default" size="sm">{violationTypeLabels[fix.violation_type]}</Badge>
-                    </td>
-                    <td className="py-3">
-                      <Badge variant={severityBadgeVariant(fix.severity)} size="sm">
-                        {fix.severity}
-                      </Badge>
-                    </td>
-                    <td className="py-3">
-                      <Badge variant={statusBadgeVariant(fix.status)} size="sm">
-                        {fix.status.replace('_', ' ')}
-                      </Badge>
-                    </td>
-                    <td className="py-3 text-sm text-dark-500">
-                      {fix.issue_count}
-                    </td>
-                    <td className="py-3 text-sm text-dark-500">
-                      {fix.applied_at && !isNaN(new Date(fix.applied_at).getTime())
-                        ? format(new Date(fix.applied_at), 'MMM d, HH:mm')
-                        : 'N/A'}
-                    </td>
-                    <td className="py-3">
-                      {fix.status === 'applied' && (
-                        <button
-                          onClick={() => rollbackMutation.mutate(fix.id)}
-                          disabled={rollbackMutation.isPending}
-                          className="text-sm text-danger-600 hover:text-danger-700 font-medium"
-                        >
-                          Rollback
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {isFixHistoryLoading ? (
+          <p role="status" className="py-8 text-center text-sm text-dark-600">Loading fix history…</p>
         ) : (
-          <div className="text-center py-8">
-            <FileCode className="h-12 w-12 text-dark-300 mx-auto mb-3" />
-            <p className="text-sm text-dark-600">No fixes have been applied yet</p>
-            <p className="text-xs text-dark-500 mt-1">Automated fixes are currently disabled</p>
-          </div>
+          <DataTable
+            caption="Fix History"
+            rows={fixHistory ?? []}
+            getRowKey={(fix) => fix.id}
+            hideQueryControls
+            hideDensityControl
+            emptyMessage="No fixes have been applied yet"
+            emptyDetail="Automated fixes are currently disabled"
+            columns={[
+              { id: 'fix', header: 'Fix ID', accessor: (fix) => `${fix.id.substring(0, 8)}...`, searchValue: (fix) => fix.id },
+              { id: 'run', header: 'Run', accessor: (fix) => fix.automation_run_id ? `${fix.automation_run_id.substring(0, 8)}...` : '—' },
+              { id: 'scenario', header: 'Scenario', accessor: (fix) => fix.scenario_name },
+              { id: 'type', header: 'Type', accessor: (fix) => <Badge variant="default" size="sm">{violationTypeLabels[fix.violation_type]}</Badge> },
+              { id: 'severity', header: 'Severity', accessor: (fix) => <Badge variant={severityBadgeVariant(fix.severity)} size="sm">{fix.severity}</Badge> },
+              { id: 'status', header: 'Status', accessor: (fix) => <Badge variant={statusBadgeVariant(fix.status)} size="sm">{fix.status.replace('_', ' ')}</Badge> },
+              { id: 'issues', header: 'Issues', accessor: (fix) => fix.issue_count },
+              { id: 'applied', header: 'Applied', accessor: (fix) => fix.applied_at && !isNaN(new Date(fix.applied_at).getTime()) ? format(new Date(fix.applied_at), 'MMM d, HH:mm') : 'N/A' },
+            ]}
+            rowActions={[{
+              id: 'rollback',
+              label: 'Rollback',
+              onSelect: (fix) => rollbackMutation.mutate(fix.id),
+              disabled: (fix) => rollbackMutation.isPending || fix.status !== 'applied',
+            }]}
+          />
         )}
       </Card>
 
@@ -749,8 +658,7 @@ export default function AutomatedFixPanel() {
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {violationTypeOptions.map(option => (
                     <label key={option.value} className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+                      <RclCheckbox
                         checked={enableConfig.violation_types.includes(option.value)}
                         onChange={(e) => {
                           if (e.target.checked) {
@@ -780,8 +688,7 @@ export default function AutomatedFixPanel() {
                 <div className="grid grid-cols-2 gap-2">
                   {severityOptions.map(option => (
                     <label key={option.value} className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+                      <RclCheckbox
                         checked={enableConfig.severities.includes(option.value)}
                         onChange={(e) => {
                           if (e.target.checked) {
@@ -811,15 +718,13 @@ export default function AutomatedFixPanel() {
                 <label className="block text-sm font-medium text-dark-700 mb-2">
                   Strategy
                 </label>
-                <select
+                <RclSelect
                   value={enableConfig.strategy}
                   onChange={(e) => setEnableConfig(prev => ({ ...prev, strategy: e.target.value as FixStrategy }))}
-                  className="w-full rounded-lg border border-dark-300 bg-white px-4 py-2 text-dark-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-                >
-                  {STRATEGY_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
+                  options={STRATEGY_OPTIONS}
+                  aria-label="Strategy"
+                  className="w-full"
+                />
                 <p className="text-xs text-dark-500 mt-2">
                   {STRATEGY_OPTIONS.find(option => option.value === enableConfig.strategy)?.description}
                 </p>
@@ -829,15 +734,13 @@ export default function AutomatedFixPanel() {
                 <label className="block text-sm font-medium text-dark-700 mb-2">
                   Model
                 </label>
-                <select
+                <RclSelect
                   value={enableConfig.model}
                   onChange={(e) => setEnableConfig(prev => ({ ...prev, model: e.target.value }))}
-                  className="w-full rounded-lg border border-dark-300 bg-white px-4 py-2 text-dark-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-                >
-                  {MODEL_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
+                  options={MODEL_OPTIONS}
+                  aria-label="Model"
+                  className="w-full"
+                />
                 <p className="text-xs text-dark-500 mt-2">Pick which model automated fix agents will use.</p>
               </div>
 
@@ -846,7 +749,7 @@ export default function AutomatedFixPanel() {
                   <label className="block text-sm font-medium text-dark-700 mb-2">
                     Loop Delay (seconds)
                   </label>
-                  <input
+                  <RclInput
                     type="number"
                     min={0}
                     value={enableConfig.loop_delay_seconds}
@@ -859,7 +762,7 @@ export default function AutomatedFixPanel() {
                   <label className="block text-sm font-medium text-dark-700 mb-2">
                     Timeout (seconds)
                   </label>
-                  <input
+                  <RclInput
                     type="number"
                     min={0}
                     value={enableConfig.timeout_seconds}
@@ -874,7 +777,7 @@ export default function AutomatedFixPanel() {
                 <label className="block text-sm font-medium text-dark-700 mb-2">
                   Auto-disable after (fix count)
                 </label>
-                <input
+                <RclInput
                   type="number"
                   min={0}
                   value={enableConfig.max_fixes}
@@ -887,8 +790,7 @@ export default function AutomatedFixPanel() {
 
             <div className="mb-6 p-4 rounded-lg bg-danger-50 border border-danger-300">
               <label className="flex items-start gap-2">
-                <input
-                  type="checkbox"
+                <RclCheckbox
                   checked={confirmationChecked}
                   onChange={(e) => setConfirmationChecked(e.target.checked)}
                   className="rounded text-danger-500 mt-1"
@@ -902,7 +804,7 @@ export default function AutomatedFixPanel() {
             </div>
 
             <div className="flex gap-3 justify-end">
-              <button
+              <RclButton
                 onClick={() => {
                   setShowEnableDialog(false)
                   setConfirmationChecked(false)
@@ -910,8 +812,8 @@ export default function AutomatedFixPanel() {
                 className="px-4 py-2 text-sm font-medium text-dark-700 hover:bg-dark-100 rounded-lg transition-colors"
               >
                 Cancel
-              </button>
-              <button
+              </RclButton>
+              <RclButton
                 onClick={() => enableMutation.mutate()}
                 disabled={!confirmationChecked || enableConfig.violation_types.length === 0 || enableConfig.severities.length === 0 || enableMutation.isPending}
                 className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-danger-500 hover:bg-danger-600 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -927,7 +829,7 @@ export default function AutomatedFixPanel() {
                     Enable Automated Fixes
                   </>
                 )}
-              </button>
+              </RclButton>
             </div>
           </div>
         </div>

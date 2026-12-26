@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test-utils/renderWithProviders'
 import { GraphNodeTooltip } from './GraphNodeTooltip'
 import type { GraphNode, HealthScore } from '@/lib/schemas'
 
@@ -68,21 +68,21 @@ describe('GraphNodeTooltip', () => {
     render(<GraphNodeTooltip node={makeNode()} healthScore={makeHealth({ score: 0.1 })} x={0} y={0} />)
 
     const percentEl = screen.getByText('10%')
-    expect(percentEl).toHaveClass('text-red-400')
+    expect(percentEl).toHaveClass('text-app-danger')
   })
 
   it('should show yellow color for warning health (0.3-0.6)', () => {
     render(<GraphNodeTooltip node={makeNode()} healthScore={makeHealth({ score: 0.45 })} x={0} y={0} />)
 
     const percentEl = screen.getByText('45%')
-    expect(percentEl).toHaveClass('text-yellow-400')
+    expect(percentEl).toHaveClass('text-app-warning')
   })
 
   it('should show green color for healthy health (>=0.6)', () => {
     render(<GraphNodeTooltip node={makeNode()} healthScore={makeHealth({ score: 0.85 })} x={0} y={0} />)
 
     const percentEl = screen.getByText('85%')
-    expect(percentEl).toHaveClass('text-green-400')
+    expect(percentEl).toHaveClass('text-app-success')
   })
 
   it('should display health factor breakdown', () => {

@@ -1,0 +1,17 @@
+{
+  "schema_version": "1",
+  "kind": "style",
+  "key": "prose-studio/rh-news",
+  "created_by": "prose-studio",
+  "record": {
+    "directives": [
+      "Write as a factual news brief: lead with what happened, then the evidence that supports it.",
+      "Use short declarative sentences and the active voice.",
+      "Attribute every claim to the source; do not add adjectives of wonder or speculation.",
+      "Give dates, names and figures exactly as the source states them, and label anything still unconfirmed."
+    ],
+    "anti_patterns": ["hype", "unbounded superlatives", "vague attribution"],
+    "lexicon": ["announced", "formalized", "verified", "proof assistant"],
+    "targets": {"mattr": 0.47}
+  }
+}

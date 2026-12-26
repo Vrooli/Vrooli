@@ -1,0 +1,1639 @@
+{
+  "workspaceAccess": {
+    "checking": "プランナーを開いています…",
+    "workspaceUnavailable": "プランナーには接続できましたが、この接続では開くワークスペースを特定できません。",
+    "account": "ワークスペース",
+    "signedInAs": "{{email}} のワークスペース",
+    "sessionActive": "ワークスペースを利用できます。",
+    "sessionExpired": "ワークスペースへの接続が終了しました。",
+    "statusUnavailable": "現在ワークスペースを開けません。",
+    "retryStatus": "再試行",
+    "calendarWorkspace": "この予定を作成する前に、カレンダーのワークスペースからプランナーを開いてください。"
+  },
+  "_comment": "このファイルには2種類の補間があります。(1) 生成時: Personal Planner のような大文字スネークケースのプレースホルダーは、`template-manager generate` がシナリオビルド前に置換します。実行時にはリテラル表示値として扱われます。(2) 実行時: {{count}} のようなトークンは i18next の補間で、`t(key, { count })` によりレンダー時に置換されます。アンダースコアで始まるキー（このキーのような）はセンチネルで、コード生成・パリティテスト・未使用キー監査からスキップされます。",
+  "app": {
+    "title": "Personal Planner"
+  },
+  "pages": {
+    "sharing": {
+      "title": "共有",
+      "recipientCode": "受取人コード",
+      "recipientHint": "あなたに約束を共有したい人にこのコードを渡してください。",
+      "records": "共有する約束",
+      "publicField": "共有する{{field}}",
+      "fieldMask": "共有する項目",
+      "fieldHint": "テキスト項目にはここで入力した文言を表示します。",
+      "preview": "受取人の画面をプレビュー",
+      "create": "閲覧権限を付与",
+      "created": "権限を付与しました。発行済みの共有からリンクをコピーできます。",
+      "issued": "発行済みの共有",
+      "noShares": "共有した約束はありません。",
+      "expiryValue": "有効期限 {{time}}",
+      "expired": "期限切れ",
+      "revoked": "取り消し済み",
+      "revoke": "閲覧権限を取り消す",
+      "confirm": "取り消しを確定",
+      "cancel": "キャンセル",
+      "copy": "コピー",
+      "copied": "コピーしました。",
+      "noCommitments": "共有するには計画画面で約束を作成してください。",
+      "working": "共有を更新中…",
+      "previewFailed": "プレビューを表示できませんでした。受取人コード、有効期限、共有項目を確認してください。",
+      "previewChanged": "約束の内容が変更されました。新しいプレビューを確認してください。",
+      "listFailed": "発行済みの共有を読み込めませんでした。",
+      "revokeFailed": "権限を取り消せませんでした。再試行してください。",
+      "viewerTitle": "共有された約束",
+      "viewerHint": "Personal Planner の閲覧専用画面です。",
+      "loadingShare": "閲覧権限を確認中…",
+      "unavailable": "このワークスペースではこの共有を閲覧できません。",
+      "loadFailed": "共有された約束を読み込めませんでした。",
+      "retry": "再試行",
+      "commitment": "約束",
+      "result": "成果",
+      "promisedBoundary": "約束した期限",
+      "status": "状態",
+      "updatedAt": "最終更新",
+      "forecast": "完了予測",
+      "forecastUnavailable": "現在の見積もりなし",
+      "criteria": "完了条件",
+      "reason": "理由",
+      "note": "メモ",
+      "history": "約束の最近の変更履歴",
+      "noHistory": "変更履歴はありません。",
+      "proposed": "提案済み",
+      "active": "進行中",
+      "fulfilled": "達成済み",
+      "cancelled": "キャンセル済み"
+    },
+    "workLifecycle": {
+      "showArchived": "アーカイブ済みタスクを表示",
+      "find": "タスク名",
+      "search": "タスクを検索",
+      "loading": "タスクを読み込み中…",
+      "empty": "該当するタスクはありません。",
+      "error": "変更できませんでした。もう一度お試しください。",
+      "restore": "復元",
+      "archive": "アーカイブ",
+      "remove": "削除内容を確認",
+      "archiveTask": "{{title}}をアーカイブ",
+      "restoreTask": "{{title}}を復元",
+      "reviewDeletion": "{{title}}の削除内容を確認",
+      "archived": "タスクをアーカイブしました。",
+      "restored": "タスクを復元しました。",
+      "deleted": "タスクと関連する履歴を完全に削除しました。",
+      "confirm": "{{title}}を完全に削除しますか？",
+      "consequences": "タスクとその履歴、計画記録{{allocations}}件、手入力の実績{{actuals}}件、集中セッション{{focus}}件、マイルストーンとのリンク{{milestones}}件が削除されます。学習結果は残りの記録から再計算されます。",
+      "permanent": "完全に削除",
+      "cancel": "キャンセル"
+    },
+    "portability": {
+      "nativeRestore": {
+        "largeFile": "大きなバックアップはバックグラウンドで確認します。この画面に戻って内容を確認できます。",
+        "uploading": "バックアップをアップロード中…",
+        "cancelUpload": "アップロードをキャンセル",
+        "statusError": "復元の状態を取得できませんでした。もう一度確認してください。",
+        "commandError": "復元の操作を確認できませんでした。状態を確認するか、もう一度お試しください。",
+        "records": "処理したレコード · {{records}} 件",
+        "expires": "プレビューは {{time}} まで利用可能",
+        "expired": "プレビューは期限切れです。バックアップを選び直して確認してください。",
+        "cancel": "バックグラウンドの復元をキャンセル",
+        "state": {
+          "queued": "バックアップは確認待ちです。",
+          "validating": "バックグラウンドでバックアップを確認中…",
+          "previewed": "バックアップの確認が完了しました。復元する前に内容を確認してください。",
+          "apply_queued": "ワークスペースは復元待ちです。",
+          "applying": "ワークスペースのバックアップを復元中…",
+          "restored": "ワークスペースのバックアップを復元しました。",
+          "canceled": "バックグラウンドの復元をキャンセルしました。",
+          "failed": "バックグラウンドの復元を完了できませんでした。"
+        }
+      },
+      "nativeExport": {
+        "title": "バックグラウンドのバックアップ",
+        "hint": "大きなワークスペース向けです。Planner を使いながら準備できます。",
+        "prepare": "バックグラウンドでバックアップを準備",
+        "records": "準備したレコード · {{records}} 件",
+        "expires": "{{time}} まで利用可能",
+        "expired": "準備済みのバックアップは期限切れです。新しいバックアップを準備できます。",
+        "download": "準備済みのバックアップをダウンロード（JSON）",
+        "cancel": "準備をキャンセル",
+        "discard": "準備済みのバックアップを破棄",
+        "state": {
+          "queued": "バックアップは準備待ちです。",
+          "running": "バックアップを準備中…",
+          "ready": "バックアップをダウンロードできます。",
+          "failed": "バックアップの準備に失敗しました。もう一度お試しください。",
+          "canceled": "このバックアップの準備は終了し、保存されていません。"
+        }
+      },
+      "calendarHint": "選択した期間のカレンダーをエクスポートします。予定のメモは含まれません。",
+      "from": "開始日",
+      "through": "終了日",
+      "titles": "タイトルを含める",
+      "sessions": "確定したセッションを含める",
+      "downloadCalendar": "カレンダーをダウンロード（ICS）",
+      "downloadError": "ダウンロードできませんでした。選択内容を確認して、もう一度お試しください。",
+      "restoreHint": "空の非公開ワークスペースに復元します。カレンダー接続と共有には再承認が必要です。",
+      "chooseFile": "バックアップファイル",
+      "preview": "バックアップを確認",
+      "checking": "バックアップを確認中…",
+      "restoreError": "復元できませんでした。もう一度お試しください。",
+      "alreadyRestored": "このバックアップはこのワークスペースに復元済みです。",
+      "saved": "バックアップを復元しました。",
+      "contents": "タスク：{{tasks}}・予定：{{events}}・約束：{{commitments}}・手入力した実績：{{actuals}}・タイムゾーン：{{timezone}}",
+      "occupied": "このワークスペースには既にデータがあります。空のワークスペースを使用してください。",
+      "focusReview": "未完了の集中セッションを確認してください。タイマーは停止したままで、最後の記録以降の経過時間は不明です。",
+      "apply": "このバックアップを復元"
+    }
+  },
+  "errorBoundary": {
+    "title": "問題が発生しました",
+    "message": "ページの表示中に予期しないエラーが発生しました。再試行するか、解決しない場合はページを再読み込みしてください。",
+    "retry": "再試行"
+  },
+  "observatory": {
+    "brand": "Planner",
+    "nav": {
+      "today": "今日",
+      "inbox": "受信箱",
+      "calendar": "カレンダー",
+      "goals": "目標",
+      "review": "振り返り",
+      "settings": "設定"
+    },
+    "rail": {
+      "label": "メイン",
+      "expand": "サイドバーを開く",
+      "collapse": "サイドバーを閉じる"
+    },
+    "sky": {
+      "label": "空",
+      "auto": "自動",
+      "day": "昼",
+      "night": "夜",
+      "autoTip": "自動：太陽に合わせる",
+      "dayTip": "昼の空",
+      "nightTip": "夜の空",
+      "nextChange": " · {{time}}に{{theme}}"
+    },
+    "topbar": {
+      "search": "検索",
+      "you": "あなた",
+      "captureLabel": "記録",
+      "capturePlaceholder": "記録または検索…「火曜 13時 1時間 リアとランチ」",
+      "shortcut": "⌘K"
+    },
+    "you": {
+      "reviewHint": "一日を締める · 今週 · 見積もり",
+      "settingsHint": "時間、リマインダー、カレンダー、データ"
+    },
+    "common": {
+      "undo": "元に戻す",
+      "dismiss": "閉じる",
+      "loading": "読み込み中…",
+      "retry": "再試行",
+      "loadFailed": "読み込めませんでした。{{message}}",
+      "close": "閉じる"
+    },
+    "duration": {
+      "minutes": "{{m}}分",
+      "hours": "{{h}}時間",
+      "hoursMinutes": "{{h}}時間{{mm}}分"
+    },
+    "world": {
+      "thisMonth": "今月の星座：{{sign}}"
+    },
+    "zodiac": {
+      "aries": "おひつじ座",
+      "taurus": "おうし座",
+      "gemini": "ふたご座",
+      "cancer": "かに座",
+      "leo": "しし座",
+      "virgo": "おとめ座",
+      "libra": "てんびん座",
+      "scorpio": "さそり座",
+      "sagittarius": "いて座",
+      "capricorn": "やぎ座",
+      "aquarius": "みずがめ座",
+      "pisces": "うお座"
+    },
+    "item": {
+      "markDone": "完了にする",
+      "markNotDone": "未完了に戻す",
+      "slippedFrom": "{{date}}から",
+      "promiseTo": "約束 · {{to}}",
+      "due": "期限 {{date}}"
+    },
+    "focus": {
+      "openTask": "タスクを開く",
+      "pause": "一時停止",
+      "resume": "再開",
+      "openScope": "集中ビューを開く",
+      "scopeTip": "集中ビュー",
+      "barRunning": "集中中 · タップで開く",
+      "barPaused": "一時停止中 · タップで開く",
+      "running": "集中中",
+      "paused": "一時停止中",
+      "overtime": "超過",
+      "countingDown": "{{m}}分からカウントダウン",
+      "countingUp": "カウントアップ",
+      "soFar": "ここまで{{m}}分",
+      "blockEnds": "ブロック終了 {{time}}",
+      "target": "目標 {{d}}",
+      "break": "休憩",
+      "done": "完了",
+      "minimise": "最小化",
+      "minimiseTip": "バーに最小化",
+      "steps": "ステップ · {{done}}/{{total}}",
+      "interruptions": "中断 · {{n}}",
+      "logOne": "+ 記録する",
+      "interruptionLogged": "中断を記録しました。時計は動き続けます。",
+      "breakFor": "休憩 · {{d}}。集中の時計は一時停止中です。",
+      "breakOpen": "休憩。集中の時計は一時停止中です。",
+      "endedDone": "セッション終了 · 「{{title}}」に{{m}}分。完了にしました。",
+      "ended": "セッション終了 · 「{{title}}」に{{m}}分。",
+      "failed": "うまくいきませんでした。{{message}}",
+      "undoExpired": "その後変更されたため、元に戻せません。"
+    },
+    "capture": {
+      "placeholder": "何を考えていますか？タスクを入力するか検索",
+      "inputLabel": "キャプチャまたは検索",
+      "chip": {
+        "day": "日",
+        "time": "時刻",
+        "len": "長さ",
+        "goal": "目標",
+        "due": "期限",
+        "rep": "繰り返し"
+      },
+      "change": "{{what}}を変更",
+      "remove": "{{what}}を削除",
+      "today": "今日",
+      "tomorrow": "明日",
+      "tmrw": "明日",
+      "typeIt": "入力してください。例：“by jan 15”、“every monday”。",
+      "dest": {
+        "inbox": "<b>受信箱</b>に入ります",
+        "inboxGoal": "{{goal}}の下で<b>受信箱</b>に入ります",
+        "inboxHint": "まだ日がないので、決めるまで待ちます。",
+        "at": "<b>{{day}}</b>の<b>{{time}}</b>に追加",
+        "atFor": "<b>{{day}}</b>の<b>{{time}}</b>に<b>{{len}}</b>追加",
+        "any": "<b>{{day}}</b>のいつでもに追加",
+        "anyFor": "<b>{{day}}</b>のいつでもに<b>{{len}}</b>追加",
+        "repeats": "<b>{{rep}}</b>の<b>{{time}}</b>に<b>{{len}}</b>繰り返し",
+        "repeatNeedsTime": "<b>{{rep}}</b>に繰り返し",
+        "repeatNeedsTimeHint": "繰り返すには時刻を追加してください。"
+      },
+      "fit": {
+        "overlap": "「{{title}}」{{start}}–{{end}}と重なります",
+        "freeThen": "その時間は空き · {{day}}は{{free}}空きが残ります",
+        "fits": "入ります · {{day}}は{{free}}空き",
+        "full": "{{day}}はいっぱい · {{over}}超過"
+      },
+      "try": "試す",
+      "tries": {
+        "a": {
+          "q": "lunch with lia tue 1pm 1h",
+          "hint": "日・時刻・長さ"
+        },
+        "b": {
+          "q": "renew passport by jan 15",
+          "hint": "期限のみ、時刻なし"
+        },
+        "c": {
+          "q": "write offer terms 2h #freelance",
+          "hint": "目標にひも付け"
+        }
+      },
+      "recent": "最近のキャプチャ",
+      "matches": "一致",
+      "goTo": "{{page}}へ移動",
+      "goal": "目標",
+      "keys": {
+        "enter": "Enter",
+        "tab": "Tab",
+        "esc": "Esc"
+      },
+      "foot": {
+        "add": "追加",
+        "edit": "チップを編集",
+        "close": "閉じる",
+        "search": "ここで検索もできます"
+      },
+      "added": "「{{title}}」を<b>{{day}}</b>に追加しました。",
+      "addedAt": "「{{title}}」を<b>{{day}} {{time}}</b>に追加しました。",
+      "captured": "「{{title}}」を<b>受信箱</b>にキャプチャしました。",
+      "repeating": "「{{title}}」は<b>{{rep}}</b>の<b>{{time}}</b>に繰り返します。",
+      "failed": "キャプチャできませんでした。{{message}}",
+      "when": {
+        "justNow": "たった今",
+        "today": "今日キャプチャ",
+        "yesterday": "昨日キャプチャ",
+        "on": "{{date}}にキャプチャ"
+      },
+      "undoExpired": "その後変更されたため、元に戻せません。"
+    },
+    "settings": {
+      "kicker": "観測装置",
+      "title": "設定",
+      "sections": "設定の項目",
+      "panes": {
+        "appearance": "外観",
+        "hours": "作業時間",
+        "planning": "計画",
+        "reminders": "リマインダー",
+        "calendars": "カレンダーとアプリ",
+        "sharing": "共有",
+        "data": "データ",
+        "about": "情報"
+      },
+      "flows": {
+        "timeOff": "休日と確保した時間",
+        "share": "約束を共有",
+        "shared": "共有されたもの",
+        "calendarExport": "カレンダーを書き出す",
+        "restore": "バックアップから復元",
+        "archive": "アーカイブしたタスク",
+        "diagnostics": "診断"
+      },
+      "appearance": {
+        "sky": "空",
+        "skyAuto": "自動 · 太陽に合わせる",
+        "skyDay": "昼",
+        "skyNight": "夜",
+        "scenes": "ページごとに景色があります",
+        "scenery": "景色",
+        "sceneryHint": "フルの絵、控えめな絵、または単色。",
+        "full": "フル",
+        "reduced": "控えめ",
+        "off": "オフ",
+        "ambient": "環境の動き",
+        "ambientHint": "夜は瞬く星とときどき彗星、昼は雲と気球。",
+        "motion": "動き",
+        "motionHint": "「静か」にすると切り替えと環境の動きが止まります。端末の「視差効果を減らす」設定にも従います。",
+        "calm": "静か",
+        "place": "自動が太陽を見る場所",
+        "placeHint": "{{place}}（{{how}}）。許可すれば端末の位置情報を使います。今日：日の出 {{rise}}、日の入り {{set}}。集中セッション中は空が変わりません。",
+        "yourLocation": "現在地",
+        "nearTimeZone": "タイムゾーン付近",
+        "fromDevice": "端末の位置情報から",
+        "fromTimeZone": "タイムゾーンから",
+        "useLocation": "現在地を使う",
+        "locating": "位置を確認中…",
+        "locationSet": "自動は現在地の太陽に合わせます。",
+        "locationFailed": "位置情報を取得できなかったため、自動はタイムゾーンを使い続けます。",
+        "language": "言語",
+        "languageHint": "Planner の言葉、日付、数字。"
+      },
+      "hours": {
+        "label": "Planner が作業を入れてよい時間",
+        "intro": "日の端をドラッグして変更、中央をドラッグして移動します。曜日名をタップするとオン・オフを切り替えます。カレンダーの予定は、この時間外でも常に数えます。",
+        "today": "今日",
+        "off": "休み · 押すと時間を追加",
+        "dayOn": "{{day}}：作業日。押すと休みにします",
+        "dayOff": "{{day}}：休み。押すと作業日にします",
+        "startOf": "{{day}}の開始",
+        "endOf": "{{day}}の終了",
+        "span": "{{day}} {{start}}〜{{end}}。矢印キーで日全体を動かします。",
+        "startsAt": "開始 {{time}}",
+        "endsAt": "終了 {{time}}",
+        "sunrise": "今日の日の出",
+        "sunset": "今日の日の入り",
+        "copyMonday": "月曜を火〜金にコピー",
+        "reset": "平日 09:00〜18:00 に戻す",
+        "keys": "矢印キー：15分 · Shift：1時間",
+        "copied": "火〜金を月曜に合わせました：{{start}}〜{{end}}。",
+        "copiedOff": "月曜と同じく、火〜金を休みにしました。",
+        "resetDone": "月〜金 09:00〜18:00 に戻しました。",
+        "empty": "まだ作業日がありません。曜日名をタップして時間を設定しましょう。",
+        "summary": "週に <b>{{total}}</b>、<b>{{days}}</b>になります。毎日のバッファ {{buffer}} を除くと、<b>1日あたり約 {{plan}}</b> を計画できます。",
+        "oneDay": "{{count}}日",
+        "manyDays": "{{count}}日",
+        "todayRuns": "今日（{{day}}）は {{start}}〜{{end}}。「今日」のバーはこれを使います。",
+        "todayOff": "今日（{{day}}）は休みなので、「今日」に作業時間は表示されません。",
+        "changedElsewhere": "作業時間が別の場所で変更されたため、最新の内容を表示しています。",
+        "saveFailed": "作業時間を保存できませんでした：{{message}}",
+        "timeOff": "休日と確保した時間",
+        "timeOffHint": "祝日、休養日、昼休み、集中する朝。",
+        "add": "追加",
+        "remove": "削除",
+        "removeLabel": "{{date}}を削除",
+        "timeOffAdded": "作業時間に追加しました。",
+        "timeOffRemoved": "作業時間から削除しました。",
+        "date": "日付",
+        "kind": "種類",
+        "when": "時間",
+        "allDay": "終日",
+        "partOfDay": "一部の時間",
+        "from": "開始",
+        "until": "終了",
+        "protectedTime": "確保",
+        "extra": "追加の時間",
+        "protectedHint": "確保した時間には作業を入れません。",
+        "extraHint": "休みの日でも、この時間には作業を入れることがあります。",
+        "note": "メモ",
+        "notePlaceholder": "祝日、昼休み、集中する朝…"
+      },
+      "planning": {
+        "buffer": "毎日のバッファ",
+        "bufferHint": "予定外のために空けておく時間。ここに予定を入れる前にお知らせします。",
+        "none": "なし",
+        "noBuffer": "バッファなし",
+        "bufferValue": "バッファ {{duration}}",
+        "focus": "標準の集中時間",
+        "focusHint": "見積もりのないタスク用。",
+        "focusLength": "集中時間",
+        "countDown": "集中は見積もりからカウントダウン",
+        "countDownHint": "その後は超過時間を数え続けます。",
+        "askActual": "終わったら「実際は何分？」と聞く",
+        "askActualHint": "ワンタップ。予測が良くなります。",
+        "pad": "履歴をもとに見積もりを補正",
+        "padHint": "似た作業に実際かかった時間に合わせて見積もりを伸ばします。",
+        "zoneWeek": "タイムゾーン · 週の始まり",
+        "timezone": "タイムゾーン",
+        "weekStart": "週の始まり",
+        "monday": "月曜日",
+        "sunday": "日曜日",
+        "saveFailed": "保存できませんでした：{{message}}",
+        "padActive": "今日：{{list}}",
+        "padKind": "{{kind}} ×{{x}}"
+      },
+      "reminders": {
+        "enabled": "リマインダー",
+        "enabledHint": "オフにするとすべてのリマインダーを一時停止します。",
+        "delivery": "スマートフォンへの配信",
+        "state": {
+          "ready": "「スマートフォン」に設定したリマインダーは Notification Hub 経由でスマートフォンに届きます。",
+          "readyAt": "「スマートフォン」に設定したリマインダーは Notification Hub 経由でスマートフォンに届きます。最後の配信：{{when}}。",
+          "failing": "Notification Hub が現在リマインダーを受け付けていません。Planner は再試行を続けます。その間、Planner を開いていれば Planner 内に表示されます。",
+          "senderNotAuthorized": "Planner にはまだ Notification Hub 経由で送る許可がないため、スマートフォンには届きません。Planner を開いていれば Planner 内に表示されます。",
+          "notConfigured": "このインストールではスマートフォンへの配信が設定されていません。Planner を開いていれば Planner 内に表示されます。",
+          "notLinked": "スマートフォンへのリマインダーには、このワークスペースを Vrooli アカウントにリンクする必要があります。Planner を開いていれば Planner 内に表示されます。",
+          "authorityUnavailable": "Planner は現在 Notification Hub の許可を確認できません。Planner を開いていれば Planner 内に表示されます。"
+        },
+        "badge": {
+          "ready": "動作中",
+          "failing": "配信できていません",
+          "off": "オフ"
+        },
+        "groups": {
+          "calendar": "カレンダー",
+          "work": "作業",
+          "apps": "アプリ",
+          "goals": "目標とマイルストーン",
+          "reviews": "振り返り",
+          "focus": "集中",
+          "machine": "マシンジョブ",
+          "quiet": "おやすみ時間"
+        },
+        "mode": {
+          "label": "通知先：{{name}}",
+          "off": "オフ",
+          "app": "Planner 内",
+          "phone": "スマートフォン"
+        },
+        "lead": "通知のタイミング",
+        "leadBefore": "{{time}}前",
+        "atStart": "開始時",
+        "workingHours": "勤務時間内のみ。",
+        "details": "{{name}}のタイミング",
+        "appOn": "{{name}}のリマインダー",
+        "appHint": "このアプリが求めた時間。",
+        "noApps": "まだ時間を求めたアプリはありません。",
+        "quiet": "おやすみ時間",
+        "quietHint": "この時間帯には何も送りません。その日のリマインダーは終わるまで待ちます。",
+        "quietFrom": "おやすみ開始",
+        "quietUntil": "おやすみ終了",
+        "saveFailed": "保存できませんでした：{{message}}",
+        "categories": {
+          "calendarEvents": {
+            "name": "カレンダーの予定",
+            "summary": "あなたが必要な予定が始まる前に。"
+          },
+          "calendarConnection": {
+            "name": "カレンダー接続",
+            "summary": "接続したカレンダーで再ログインが必要になったとき。"
+          },
+          "workBlocks": {
+            "name": "計画した作業",
+            "summary": "計画のタスクや柔軟なブロックが始まる前に。"
+          },
+          "portfolioActions": {
+            "name": "Portfolio のアクション",
+            "summary": "Portfolio の各アクションを名前で、予定時刻の前かその日に。"
+          },
+          "workOverdue": {
+            "name": "未完了のブロック",
+            "summary": "1日1回、計画したブロックが終わっても完了していないとき。"
+          },
+          "appTime": {
+            "name": "アプリが求めた時間",
+            "summary": "作り置きなど、別のアプリが求めた時間が始まる前に。"
+          },
+          "goalDates": {
+            "name": "目標とマイルストーンの期日",
+            "summary": "目標の期日やマイルストーンの期日当日に。"
+          },
+          "planRisk": {
+            "name": "計画のリスク",
+            "summary": "計画の予測が「順調」から「リスクあり」に変わったとき。"
+          },
+          "dailyReview": {
+            "name": "一日を締める",
+            "summary": "選んだ時刻に。その日を締めるまで。"
+          },
+          "weeklyReview": {
+            "name": "週の振り返り",
+            "summary": "選んだ時刻に。今週のトップ3を選ぶまで。"
+          },
+          "lineReviews": {
+            "name": "Portfolio ラインの振り返り",
+            "summary": "Portfolio のラインの振り返り日に。"
+          },
+          "focusBoundary": {
+            "name": "集中タイマー",
+            "summary": "集中や休憩の時間が終わったとき。"
+          },
+          "wrapUp": {
+            "name": "予定の前に切り上げる",
+            "summary": "集中中、あなたが必要な予定の前に。"
+          },
+          "activityFinished": {
+            "name": "マシンジョブの完了",
+            "summary": "フォロー中の学習、バックアップなどのジョブが終わったとき。"
+          }
+        },
+        "leadFor": "{{name}}を通知するタイミング",
+        "dayFor": "{{name}}の曜日",
+        "timeFor": "{{name}}の時刻"
+      },
+      "calendars": {
+        "intro": "すべてのソースに色と種類があります。<b>自分の時間</b>は時間を使い、その日の予定に数えます。<b>お知らせのみ</b>は細いレーンに表示され、数えません。カレンダーの絞り込みも同じ一覧を使います。",
+        "planner": "Planner",
+        "apps": "アプリ",
+        "machine": "このマシン",
+        "tasks": "タスクとブロック",
+        "tasksHint": "Planner で計画するすべて",
+        "routines": "ルーティン",
+        "routinesHint": "設定した繰り返しのブロック",
+        "needsMe": "自分の時間",
+        "fyi": "お知らせのみ",
+        "alwaysShown": "常に表示",
+        "kindLabel": "{{name}}の数え方",
+        "toInbox": "受信箱へ",
+        "muted": "ミュート",
+        "inboxLabel": "{{name}}の届け先",
+        "synced": "{{ago}}に同期",
+        "neverSynced": "未同期",
+        "syncNow": "今すぐ同期",
+        "syncing": "同期中…",
+        "syncedToast": "{{name}}は最新です。",
+        "syncFailed": "同期が完了しませんでした：{{message}}",
+        "readOnly": "読み取り専用",
+        "sharedWithYou": "共有されたカレンダー",
+        "none": "接続されたカレンダーやアプリはまだありません。",
+        "connect": "カレンダーやアプリを追加で接続",
+        "connectHint": "カレンダーのアカウントは Planner のセットアップ時にリンクされます。",
+        "saveFailed": "保存できませんでした：{{message}}",
+        "stale": "古い情報",
+        "reauth": "再ログインが必要",
+        "disconnected": "切断済み"
+      },
+      "sharing": {
+        "share": "約束を読み取り専用で共有",
+        "shareHint": "見せる項目を細かく選べます。いつでも取り消せます。",
+        "shareActive": "有効な共有：{{count}}件。いつでも取り消せます。",
+        "shareButton": "共有…",
+        "until": "期限",
+        "created": "共有しました。下のリンクをコピーして送ってください。",
+        "failed": "共有できませんでした：{{message}}",
+        "copyLink": "リンクをコピー",
+        "linkCopied": "リンクをコピーしました。",
+        "revoked": "取り消しました。",
+        "sharedWithYou": "共有されたもの",
+        "sharedHint": "ほかの人が共有した約束はリンクで届きます。",
+        "view": "表示",
+        "sharedIntro": "受け取ったリンクを貼り付けると、約束を読み取り専用で開けます。",
+        "link": "リンク",
+        "linkPlaceholder": "https://…/shared#…",
+        "open": "開く",
+        "recipient": "受信者コード",
+        "recipientHint": "共有してくれる人にこのコードを伝えてください。",
+        "copy": "コピー",
+        "copied": "受信者コードをコピーしました。",
+        "copyFailed": "コピーできませんでした。テキストを選択してコピーしてください。"
+      },
+      "data": {
+        "backup": "すべてをバックアップ",
+        "backupHint": "非公開のメモと履歴を含みます。",
+        "download": "ダウンロード",
+        "csv": "作業記録を書き出す（CSV）",
+        "ics": "カレンダーを書き出す（ICS）",
+        "chooseDates": "日付を選ぶ…",
+        "restore": "バックアップから復元",
+        "restoreHint": "まずプレビュー。共有とカレンダーのリンクは再承認が必要です。",
+        "restoreButton": "復元…",
+        "archive": "アーカイブしたタスク",
+        "openArchive": "アーカイブを開く"
+      },
+      "about": {
+        "version": "Planner · バージョン",
+        "versionOf": "Planner · バージョン {{version}}",
+        "checking": "サービスを確認中…",
+        "healthy": "サービス正常 · ワークスペース利用可",
+        "degraded": "サービス {{status}} · ワークスペース利用可",
+        "unreachable": "サービスが応答しません",
+        "diagnostics": "診断",
+        "diagnosticsHint": "API の状態、テスト用のサンプルカレンダー、バックグラウンドジョブ。通常の設定には表示しません。",
+        "open": "開く",
+        "api": "API の状態",
+        "connected": "接続済み · {{ms}} ms",
+        "notConnected": "未接続",
+        "connections": "カレンダーの接続",
+        "disconnect": "接続を解除",
+        "disconnected": "{{name}}の接続を解除しました。",
+        "sample": "テスト用のサンプルカレンダー",
+        "sampleHint": "安全に試せるよう、架空のカレンダーを追加します。",
+        "add": "追加",
+        "sampleAdded": "サンプルカレンダーを追加しました。",
+        "jobs": "バックグラウンドジョブ",
+        "failed": "うまくいきませんでした：{{message}}"
+      }
+    },
+    "today": {
+      "greeting": {
+        "morning": "おはようございます",
+        "afternoon": "こんにちは",
+        "evening": "こんばんは"
+      },
+      "kicker": "{{greeting}} · {{time}}",
+      "soon": "{{time}} に {{title}}",
+      "fit": {
+        "fits": "今日は収まります。まだ <b>{{free}}</b> 空いています。",
+        "over": "<b>{{over}}</b> オーバーしています。何かを動かす必要があります。",
+        "offBefore": "今日は",
+        "offLink": "あなたの時間",
+        "offAfter": "で休みの日です。",
+        "offPlanned": " まだ <b>{{planned}}</b> の予定があります。",
+        "part": {
+          "ev": "会議",
+          "pl": "予定",
+          "bu": "バッファ",
+          "fr": "空き"
+        },
+        "legend": "{{part}} {{d}}",
+        "partAria": "{{part}} {{d}}：内訳を表示",
+        "yourHours": "あなたの時間 {{start}}–{{end}}",
+        "dayOff": "休みの日"
+      },
+      "now": {
+        "upNext": "次",
+        "next": "次",
+        "startNow": "今すぐ開始",
+        "startsIn": "{{d}} · {{in}} 後に開始",
+        "focusing": "集中中",
+        "pausedAt": "{{t}} 分中 {{m}} 分で一時停止",
+        "pause": "一時停止",
+        "resume": "再開",
+        "focusView": "集中ビュー",
+        "steps": "{{total}} ステップ中 {{done}}"
+      },
+      "group": {
+        "slipped": "以前から持ち越し · {{n}}",
+        "slippedShort": "持ち越し · {{n}}",
+        "putInGaps": "今日の空きに入れる",
+        "letGo": "手放す",
+        "scheduled": "予定済み · {{n}}",
+        "anyTime": "今日いつでも · {{n}}",
+        "done": "今日完了 · {{n}}"
+      },
+      "row": {
+        "focus": "集中",
+        "schedule": "予定に入れる",
+        "notNow": "今はしない"
+      },
+      "close": {
+        "title": "一日を締める",
+        "body": "{{time}} から2分：終わったこと、残りの行き先、一行。",
+        "bodyNoTime": "2分：終わったこと、残りの行き先、一行。",
+        "start": "早めに始める"
+      },
+      "agenda": {
+        "yourDay": "今日の流れ",
+        "openCalendar": "カレンダーを開く",
+        "free": "{{d}} 空き",
+        "fill": "+ 埋める",
+        "inFocus": " · 集中中"
+      },
+      "phone": {
+        "label": "今日の表示",
+        "list": "リスト",
+        "agenda": "タイムライン"
+      },
+      "toast": {
+        "movedTo": "「{{title}}」を <b>{{where}}</b> に移しました。",
+        "slippedMoved": "持ち越し {{n}} 件を今日の空きに入れました。",
+        "slippedNone": "今日の空きに収まる持ち越しタスクはありません。",
+        "letGo": "{{n}} 件を手放しました。履歴には「完了」ではなく「手放した」として残ります。",
+        "putAt": "「{{title}}」を {{time}} に入れました。",
+        "done": "<b>完了。</b>予定 {{d}}。実際は",
+        "reopened": "「{{title}}」を再開しました。",
+        "took": {
+          "onTime": "予定どおり",
+          "plus15": "+15",
+          "plus30": "+30"
+        },
+        "logged": "記録しました：{{d}} かかりました。見積もりがこれから学びます。",
+        "failed": "保存できませんでした。{{message}}",
+        "nothingLater": "今日この後に収まる時間がありません。"
+      },
+      "pop": {
+        "head": "{{part}} · {{d}}",
+        "meetingsFoot": "重なった会議は1回だけ数えます。「お知らせのみ」は数えません。",
+        "plannedFoot": "持ち越し {{n}} 件（{{d}}）は日に戻すと数えられます。",
+        "bufferNote": "超過や予定外のために空けておく時間です。",
+        "bufferPadding": " あなたの集中作業はふだん約 {{x}}× かかるので、{{d}} で今日の計画をカバーできます。",
+        "changeBuffer": "バッファを変更",
+        "changeBufferWhere": "設定 → 計画",
+        "freeFoot": "空きはバッファを引いた残りなので、空いている枠の合計より少なくなります。",
+        "earlier": "今日の早い時間",
+        "open": "空き",
+        "nothing": "今日は何もありません。",
+        "sum": {
+          "hours": "{{d}} あなたの時間",
+          "meetings": "− {{d}} 会議",
+          "planned": "− {{d}} 予定",
+          "buffer": "− {{d}} バッファ",
+          "free": "= {{d}} 空き"
+        }
+      },
+      "snooze": {
+        "title": "今はしない：移動先",
+        "laterToday": "今日この後",
+        "tomorrow": "明日",
+        "monday": "月曜日",
+        "someday": "いつか（受信箱）"
+      },
+      "fill": {
+        "title": "{{time}} に {{d}} 収まります",
+        "none": "ここに収まるものはありません。"
+      }
+    },
+    "inbox": {
+      "kicker": "決める",
+      "title": "受信箱",
+      "sub": "行き先を決めるまで、ここにあるものはカレンダーの時間を使いません。",
+      "tabs": {
+        "label": "表示",
+        "all": "すべて",
+        "mine": "自分",
+        "apps": "アプリから"
+      },
+      "oneAtATime": "1件ずつ",
+      "capturedByYou": "自分で記録 · {{n}}",
+      "fromSource": "{{name}} · {{n}}",
+      "sourceOptions": "{{name}} のオプション",
+      "more": "その他",
+      "chip": {
+        "dateOnly": "日付のみ · {{date}}",
+        "wasDue": "期限 {{date}}",
+        "due": "期限 {{date}}"
+      },
+      "captured": {
+        "today": "今日記録",
+        "yesterday": "昨日記録",
+        "date": "{{date}} に記録"
+      },
+      "action": {
+        "today": "今日",
+        "sched": "予定に入れる",
+        "goal": "目標",
+        "someday": "いつか",
+        "drop": "捨てる",
+        "estimate": "見積もり",
+        "keep": "そのまま",
+        "release": "解放",
+        "accept": "受け入れる",
+        "move": "移動"
+      },
+      "notAllowed": "送信元のアプリはこの操作を許可していません。",
+      "legend": {
+        "chip": "日付のみ · {{date}}",
+        "text": "は、アプリが日にちだけを指定し時刻はないという意味です。予定に入れるまでその日のタグとして表示されます。"
+      },
+      "zero": {
+        "title": "受信箱は空です",
+        "body": "すべてに居場所があります。新しい記録やアプリからの依頼はここに届きます。",
+        "back": "今日に戻る"
+      },
+      "stack": {
+        "list": "リスト",
+        "progress": "{{total}} 件中 {{done}}",
+        "undoLast": "直前を元に戻す",
+        "hint": "カードをドラッグ：右で今日、左でいつか、上で予定に。キーでも操作できます。",
+        "sentBy": "{{name}} から",
+        "about": " · 約 {{d}}",
+        "suggested": "おすすめ：{{action}}"
+      },
+      "why": {
+        "late": "{{n}} 日遅れ",
+        "dueToday": "今日が期限",
+        "dueTomorrow": "明日が期限",
+        "askedTime": "{{day}} {{time}} の指定あり",
+        "wantedBy": "{{date}} までに",
+        "fitsToday": "約 {{d}}、今日に収まります",
+        "filed": "すでに目標に入っています",
+        "loose": "日付も目標もなし",
+        "notNeeded": "{{name}} はこの時間をもう必要としていません"
+      },
+      "toast": {
+        "triaged": "「{{title}}」→ <b>{{action}}</b>。",
+        "triagedAt": "「{{title}}」→ <b>{{action}}</b> · {{when}}。",
+        "failed": "保存できませんでした。{{message}}",
+        "nothingFits": "今後2週間に収まる時間がありません。{{reason}}",
+        "acceptedAll": "{{n}} 件を日付のみのタスクとしてその日に入れました。",
+        "fyi": "{{name}} を「お知らせのみ」にしました。今日の時間には数えません。",
+        "muted": "{{name}} からの依頼をミュートしました。",
+        "answered": "「{{title}}」→ <b>{{action}}</b>。この決定は約束の履歴に残ります。"
+      },
+      "menu": {
+        "decide": "決める",
+        "acceptAll": "すべて日付のみのタスクとして受け入れる",
+        "fyi": "お知らせのみとして扱う",
+        "mute": "このアプリからの依頼をミュート",
+        "open": "{{name}} を開く"
+      },
+      "goalpick": {
+        "title": "目標に追加",
+        "none": "目標なし"
+      },
+      "drawer": {
+        "date": "日付",
+        "about": "目安",
+        "from": "送信元"
+      },
+      "someday": {
+        "show": "いつか · {{n}}",
+        "hide": "いつかを隠す"
+      },
+      "handoff": {
+        "app": {
+          "nutrition-planner": "Nooch",
+          "other": "アプリ"
+        },
+        "kicker": "{{app}} から",
+        "wantsToAdd": "{{app}} が追加を求めています",
+        "removedBy": "{{app}} が計画からこれを削除しました",
+        "thisItem": "この項目",
+        "about": "約{{d}}",
+        "forDay": "{{date}} 用",
+        "accept": "受信箱に追加",
+        "acceptRemoval": "ここでも削除",
+        "notNow": "今はしない",
+        "close": "閉じる",
+        "freeTime": "その時間を空ける",
+        "problemTitle": "このリンクを読み取れません",
+        "problem": {
+          "unreadable": "{{app}} からのリンクが不完全です。{{app}} からもう一度開いてください。",
+          "wrongSource": "リンクは {{app}} からとありますが、中身は別のアプリのものです。何も追加していません。",
+          "noKey": "{{app}} からのリンクに、安全に追加するための情報が欠けています。{{app}} からもう一度開いてください。",
+          "tooLong": "{{app}} からのリンクが長すぎて読み取れません。{{app}} からもう一度開いてください。",
+          "unsupported": "このアプリからのリンクにはまだ対応していません。何も追加していません。"
+        },
+        "outcome": {
+          "waiting": "受信箱に入りました。下でいつやるか決めてください。",
+          "scheduled": "すでにカレンダーにあります: {{when}}。",
+          "removed": "削除しました。受信箱にもカレンダーにもありません。",
+          "removedHeld": "{{app}} からは削除されましたが、{{when}} を予約しています。その時間はまだ押さえたままです。",
+          "noted": "記録しました。あなたの時間は必要ありません。",
+          "newer": "{{app}} からの新しい版がすでにあります。変更はありません。"
+        },
+        "failure": {
+          "conflict": "別の版がすでにあります。{{app}} から最新のリンクを開いてください。",
+          "rejected": "このリンクを受け付けられませんでした。{{app}} からもう一度開いてください。",
+          "unknown": "確認できませんでした。もう一度お試しください。二重には追加されません。"
+        }
+      },
+      "estimate": {
+        "label": "見積もり",
+        "unknown": "{{app}} は所要時間を示していません。自分の見積もりを入れると予定に入れられます。",
+        "save": "{{d}} にする",
+        "saved": "「{{title}}」→ 約 <b>{{d}}</b>",
+        "failed": "見積もりを保存できませんでした。もう一度お試しください。"
+      },
+      "answer": {
+        "review": {
+          "keep": "時間を確保したままにする",
+          "release": "時間を空ける"
+        },
+        "change": {
+          "accept": "新しい日付にする",
+          "keep": "自分の日付のままにする",
+          "release": "追うのをやめる"
+        }
+      },
+      "review": {
+        "lead": {
+          "changed": "時間を確保した後で、{{name}} がこの依頼を変更しました。",
+          "withdrawn": "{{name}} がこの依頼を取り下げました。時間はまだ確保されています。",
+          "expired": "{{name}} からのこの依頼は期限切れです。時間はまだ確保されています。"
+        },
+        "chip": {
+          "changed": "変更あり",
+          "withdrawn": "取り下げ",
+          "expired": "期限切れ"
+        },
+        "held": "確保中"
+      },
+      "change": {
+        "lead": {
+          "changed": "{{name}} が目標日を {{before}} から {{after}} に変更しました。",
+          "withdrawn": "{{name}} がこれを取り下げました。",
+          "omitted": "{{name}} はこれを載せなくなりました。"
+        },
+        "chip": {
+          "changed": "{{before}} → {{after}}",
+          "withdrawn": "取り下げ",
+          "omitted": "掲載なし",
+          "promises": "約束 · {{n}}",
+          "blocks": "確保済み · {{n}}"
+        },
+        "said": "{{name}} より: {{reason}}",
+        "baseline": "これについては {{name}} の日付を受け入れています。",
+        "promises": "これを追う約束",
+        "promised": "約束 {{date}}",
+        "affected": "新しい目標日より後に確保済み",
+        "affectedWithdrawn": "これのために確保した時間"
+      },
+      "move": {
+        "day": "日",
+        "time": "時刻",
+        "checking": "確認中…",
+        "fits": "入ります · {{when}}",
+        "blocked": "入りません。{{reason}}",
+        "confirm": "ここに移動",
+        "cancel": "キャンセル"
+      }
+    },
+    "task": {
+      "label": "タスク",
+      "title": "タイトル",
+      "done": "完了",
+      "when": "いつ",
+      "today": "今日",
+      "anyTime": "いつでも",
+      "notScheduled": "未定",
+      "slipped": "持ち越し",
+      "estimate": "見積もり",
+      "kind": "種類",
+      "kinds": {
+        "deep": "集中作業",
+        "admin": "事務",
+        "errand": "用事",
+        "other": "その他"
+      },
+      "kindHint": "{{kind}} はふだん {{x}}× かかります — 約 {{d}}",
+      "goal": "目標",
+      "addGoal": "目標に追加",
+      "promise": "約束",
+      "promiseDue": "· 期限 {{date}}",
+      "from": "送信元",
+      "open": "開く",
+      "steps": "ステップ",
+      "addStep": "ステップを追加",
+      "stepDone": "ステップ完了",
+      "notes": "メモ",
+      "notesPlaceholder": "始めるときに必要なことを…",
+      "rules": {
+        "summary": "このタスクのルール",
+        "none": "まだルールはありません。下で追加できます。",
+        "after": "「{{title}}」の後に行う",
+        "wait": "{{label}} を待つ",
+        "lag": "（+{{d}}）",
+        "addAfter": "別のタスクの後に行う…",
+        "remove": "削除",
+        "split": "複数のセッションに分けられる",
+        "minimum": "最短セッション",
+        "noMinimum": "なし"
+      },
+      "history": {
+        "title": "履歴",
+        "none": "まだありません。",
+        "created": "{{date}} に作成",
+        "estimate": "{{date}} に見積もり {{from}} → {{to}}",
+        "snoozed": "{{date}} に {{to}} へ延期",
+        "rescheduled": "{{from}} → {{to}} に移動",
+        "actual": "{{date}} に {{d}} 集中",
+        "completed": "{{date}} に完了",
+        "reopened": "{{date}} に再開",
+        "dropped": "{{date}} に手放した",
+        "restored": "{{date}} に復元",
+        "someday": "{{date}} にいつかへ",
+        "goal": "{{date}} に目標を変更",
+        "edited": "{{date}} に編集",
+        "reason": " · {{reason}}"
+      },
+      "startFocus": "集中を開始",
+      "schedule": "予定に入れる",
+      "markDone": "完了",
+      "notDone": "未完了に戻す",
+      "notNow": "今はしない",
+      "focusing": "集中中",
+      "paused": "一時停止",
+      "minutesOf": "{{state}} · {{t}} 分中 {{m}} 分",
+      "pause": "一時停止",
+      "resume": "再開",
+      "focusView": "集中ビュー",
+      "readOnly": "{{name}} が管理しています。そちらで変更してください。",
+      "missing": "このタスクはもうありません。別の場所で削除された可能性があります。"
+    },
+    "calendar": {
+      "kicker": "プランデスク",
+      "today": "今日",
+      "previous": "前へ",
+      "next": "次へ",
+      "views": {
+        "day": "日",
+        "week": "週",
+        "month": "月"
+      },
+      "viewLabel": "{{name}}表示",
+      "viewsLabel": "カレンダーの表示",
+      "filters": "カレンダーとフィルター",
+      "filtersLabel": "カレンダーとフィルター",
+      "display": "表示オプション",
+      "routines": {
+        "kicker": "ルーティン",
+        "title": "余白を残すリズム",
+        "fixed": "時間固定",
+        "flexible": "柔軟",
+        "flexibleTimes": "柔軟: 週 {{n}} 回",
+        "everyDay": "毎日",
+        "new": "新しいルーティン",
+        "empty": "ルーティンはまだありません。",
+        "name": "名前",
+        "days": "曜日",
+        "at": "時刻",
+        "length": "長さ",
+        "kind": "種類",
+        "save": "保存",
+        "delete": "削除",
+        "saved": "「{{title}}」を保存しました。",
+        "deleted": "「{{title}}」を削除しました。",
+        "failed": "保存できませんでした: {{message}}"
+      },
+      "whatIf": {
+        "kicker": "変更を試す",
+        "title": "もし…なら",
+        "intro": "今の計画に対するプレビューです。何も保存されません。",
+        "choices": {
+          "add": "タスクを追加",
+          "dayOff": "休みを取る",
+          "hours": "時間を変える",
+          "moveDate": "目標日を動かす",
+          "cut": "範囲を減らす"
+        },
+        "heads": {
+          "add": "{{d}} のタスクを追加",
+          "dayOff": "{{day}} を休む",
+          "hours": "{{day}} に {{from}}–{{to}} 働く",
+          "moveDate": "「{{title}}」を {{date}} に動かす",
+          "cut": "「{{title}}」を {{d}} に減らす"
+        },
+        "overall": "わかっている作業全体: おそらく <b>{{from}} → {{to}}</b>",
+        "finish": "おそらく <b>{{from}} → {{to}}</b>",
+        "unplaced": "<b>{{d}}</b> が収まらなくなります",
+        "same": "変化なし",
+        "noChange": "何も動きません。",
+        "working": "計算中…",
+        "failed": "プレビューできませんでした: {{message}}",
+        "applyDayOff": "この日を休む",
+        "openHours": "あなたの時間で変更",
+        "discard": "破棄",
+        "tookOff": "{{day}} を保護された時間にしました。",
+        "nothingToPick": "まだ選べるものがありません。",
+        "length": "長さ",
+        "day": "日",
+        "from": "開始",
+        "to": "終了",
+        "promise": "約束",
+        "date": "日付",
+        "work": "タスク"
+      },
+      "customView": "カスタム表示",
+      "builtInViews": {
+        "everything": "すべて",
+        "mytime": "自分の時間",
+        "just_so_i_know": "参考のみ"
+      },
+      "free": "空き {{d}}",
+      "overBy": "{{d}} 超過",
+      "overnight": "夜間 {{n}} 件",
+      "tonight": "今夜 {{n}} 件",
+      "preview": "プレビュー",
+      "fyiLane": "参考までに",
+      "toSchedule": "予定待ち · {{n}}",
+      "due": "期限 {{date}}",
+      "pickOne": "選ぶと合う時間が表示されます。",
+      "nothingToSchedule": "決めたものはすべて日付があります。",
+      "panel": {
+        "title": "カレンダー",
+        "saved": "保存しました",
+        "show": "表示",
+        "lens": {
+          "all": "すべて",
+          "me": "自分の対応",
+          "fyi": "参考のみ"
+        },
+        "views": "表示",
+        "saveView": "この表示を保存",
+        "myView": "マイ表示 {{n}}",
+        "savedToast": "「{{name}}」を保存しました。名前はカレンダーパネルで変更できます。",
+        "rename": "{{name}} の名前を変更",
+        "renameHint": "ダブルクリックで名前を変更。空にすると削除します",
+        "kindMe": "自分の対応",
+        "kindFyi": "参考",
+        "kindTip": "「自分の対応」と「参考のみ」を切り替え",
+        "always": "常に表示",
+        "showSource": "{{name}} を表示",
+        "only": "これだけ",
+        "colourFor": "{{name}} の色",
+        "foot": "「自分の対応」は時間を使い、その日の予定に数えます。「参考のみ」（マシンのジョブ、家族の予定）は細いレーンに表示され、数えません。接続は<link>設定 → カレンダーとアプリ</link>にあります。",
+        "display": {
+          "title": "表示",
+          "density": "密度",
+          "compact": "コンパクト",
+          "comfy": "ゆったり",
+          "hours": "表示する時間",
+          "hoursHint": "あなたの時間: {{from}}–{{to}}",
+          "yours": "あなたの時間",
+          "full": "24時間",
+          "weekends": "週末",
+          "fullness": "1日の埋まり具合バー",
+          "fullnessHint": "各日の見出しに会議・予定・余裕を表示",
+          "fyi": "「参考のみ」の項目",
+          "lane": "サイドレーン",
+          "blocks": "ブロック",
+          "hide": "非表示",
+          "weekStarts": "週の始まり",
+          "foot": "ワークスペースに保存されるので、スマホとPCで同じになります。",
+          "reset": "リセット"
+        }
+      },
+      "event": {
+        "label": "カレンダーの項目",
+        "missing": "この項目はもうカレンダーにありません。",
+        "needsMe": "自分の対応",
+        "fyi": "参考のみ",
+        "dateOnly": "日付のみ",
+        "nextDay": "翌日",
+        "onMachine": "マシン上",
+        "calendar": "カレンダー",
+        "where": "場所",
+        "counts": "数え方",
+        "countsMe": "時間を使う · その日に数える",
+        "countsFyi": "その日には数えない",
+        "giveTime": "時間を決める",
+        "openIn": "{{name}} で開く",
+        "dateNote": "{{name}} は日付だけで時間がないため、まだカレンダーの時間を使いません。",
+        "addPrep": "準備時間を追加",
+        "prepTitle": "準備 · {{title}}",
+        "prepToast": "「{{title}}」の前に {{d}} の準備ブロックを追加しました。",
+        "readOnly": "ここでは読み取り専用です。{{name}} で編集してください。変更は数分で同期されます。",
+        "startFocus": "集中を始める",
+        "editRoutine": "ルーティンを編集",
+        "thisCalendar": "このカレンダー",
+        "treatFyi": "参考のみとして扱う",
+        "treatMe": "自分の対応として扱う",
+        "hide": "{{name}} を非表示",
+        "allCalendars": "すべてのカレンダー…",
+        "failed": "できませんでした: {{message}}",
+        "watch": "終わったら知らせて",
+        "watching": "終わったらお知らせします",
+        "watchOn": "「{{title}}」が終わったらお知らせします。",
+        "watchOff": "「{{title}}」の終了は知らせません。",
+        "finishesAbout": "{{time}}ごろ終了",
+        "endedAt": "{{time}}に終了",
+        "state": {
+          "queued": "待機中",
+          "running": "実行中",
+          "done": "完了",
+          "failed": "失敗",
+          "canceled": "キャンセル"
+        }
+      },
+      "place": {
+        "kicker": "予定を入れる",
+        "due": "期限 {{date}}",
+        "timesThatFit": "合う時間",
+        "best": "おすすめ",
+        "today": "今日",
+        "reasons": {
+          "earliest": "合う中で最も早い空き時間",
+          "afterBlock": "{{block}} の直後",
+          "startOfHours": "あなたの時間の始まり",
+          "snug": "すき間にぴったり収まる",
+          "roomy": "その日に余裕が残る",
+          "beforeDue": "期限より前"
+        },
+        "pick": "カレンダーで選ぶ",
+        "picking": "カレンダーの時間を押すとそこに置きます。",
+        "split": "2回に分ける",
+        "unsplit": "1回にまとめる",
+        "dateOnly": "日付のみ、時間なし",
+        "previewOn": "カレンダーにプレビューを表示しています。",
+        "freeAfter": "この後も {{day}} には <b>{{free}}</b> の空きがあります。",
+        "accept": "決定",
+        "cancel": "キャンセル",
+        "rules": "このタスクのルール",
+        "rulesHint": "最も早い開始 · 別のタスクの後 · 最短の作業時間 · 午前のみ。",
+        "scheduled": "「{{title}}」を {{day}} {{time}} に入れました。",
+        "scheduledDate": "「{{title}}」を {{day}} に入れました（時間指定なし）。",
+        "nothingFits": "この2週間に合う時間がありません。",
+        "noEstimate": "見積もりを入れると合う時間が表示されます。",
+        "failed": "予定に入れられませんでした: {{message}}",
+        "decided": "この依頼はもう待機中ではないため、ここで予定に入れるものはありません。",
+        "length": "かかる時間（分）"
+      },
+      "nutrition": {
+        "kicker": "栄養プランナーから",
+        "source": "栄養プランナー",
+        "kinds": {
+          "meal": "食事",
+          "prep": "作り置き",
+          "cook": "調理",
+          "shopping": "買い物",
+          "fast": "断食"
+        },
+        "defaultTitle": {
+          "meal": "食事",
+          "prep": "作り置き",
+          "cook": "調理",
+          "shopping": "買い物",
+          "fast": "断食"
+        },
+        "unreadable": "このリンクを読み取れません",
+        "nothingAdded": "何も追加されていません。",
+        "errors": {
+          "kind": "プランナーが知らない種類の予定です。",
+          "identity": "タイトルか有効な出典がありません。",
+          "interval": "オフセット付きの開始と、それより後の終了が必要です。",
+          "zone": "タイムゾーンが正しくありません。",
+          "recipe": "レシピには ID とリビジョンの両方が必要で、買い物と断食には付けられません。",
+          "block": "作り置き・調理ブロックとして完全ではありません。栄養プランナーから開き直してください。"
+        },
+        "planned": "{{day}} の予定 · プランのリビジョン {{revision}}",
+        "recipe": "レシピ {{recipe}}、リビジョン {{revision}}",
+        "checking": "すでにカレンダーにあるか確認しています…",
+        "checkFailed": "すでにカレンダーにあるか確認できませんでした。",
+        "checkAgain": "もう一度確認",
+        "review": "確定するまで何も追加されません。先に変更できます。",
+        "reopenOnly": "この古いリンクは以前追加した予定を開き直すことしかできず、該当する予定がありません。栄養プランナーから開き直してください。",
+        "acceptedHead": "すでにカレンダーにあります",
+        "canceledHead": "キャンセル済み",
+        "revision": "{{day}} · リビジョン {{revision}}",
+        "canceledNote": "栄養プランナーの出典は残っているので、元に戻せます。",
+        "newerPlan": "追加後に栄養プランナーのプランが更新されました（リビジョン {{revision}}）。",
+        "moved": "{{day}} に移動しました。",
+        "allDay": "終日の予定になったため、カレンダーから編集します。",
+        "collision": "別の予定がこの出典を使っているため、このリンクからは追加できません。",
+        "existing": "既存",
+        "revisionOf": "{{title}} · {{day}} · リビジョン {{revision}}",
+        "openEvent": "開く",
+        "fields": {
+          "title": "タイトル",
+          "day": "日",
+          "starts": "開始",
+          "length": "長さ（分）",
+          "minutes": "分",
+          "zone": "タイムゾーン",
+          "which": "どちらの {{time}}"
+        },
+        "fold": {
+          "earlier": "早い方",
+          "later": "遅い方"
+        },
+        "confirmMove": "予定日の {{day}} から動かす",
+        "problems": {
+          "zone": "正しいタイムゾーンを選んでください。",
+          "time": "その日に存在する開始時刻を選んでください。",
+          "fold": "その夜はこの時刻が2回あります。どちらか選んでください。",
+          "move": "予定日から動かすことを確認してください。",
+          "title": "タイトルを付けてください。",
+          "length": "1〜{{max}} 分の長さを選んでください。"
+        },
+        "failure": {
+          "access": "このワークスペースにもう一度サインインしてから確認してください。",
+          "conflict": "別の場所で変更されました。もう一度確認して最新を読み込んでください。",
+          "uncertain": "保存できたか確認できませんでした。再試行の前にもう一度確認してください。同じリンクで二重に追加されることはありません。"
+        },
+        "add": "カレンダーに追加",
+        "notNow": "今はしない",
+        "saveChanges": "変更を保存",
+        "cancelEvent": "予定をキャンセル",
+        "restore": "予定を戻す",
+        "addedToast": "「{{title}}」を {{day}} {{time}} に追加しました。",
+        "savedToast": "「{{title}}」を保存しました。",
+        "canceledToast": "「{{title}}」をキャンセルしました。",
+        "restoredToast": "「{{title}}」を戻しました。"
+      }
+    },
+    "goals": {
+      "kicker": "目標",
+      "title": "ゴール",
+      "sub": "毎週がどこへ向かっているか、それぞれが期限に間に合うか。",
+      "target": "目標日 {{date}}",
+      "pctDone": "{{pct}}% 完了",
+      "next": "次:",
+      "lands": "到達見込み",
+      "thisWeek": "今週",
+      "weekOf": "{{done}} / {{pace}}",
+      "newGoal": "新しいゴール",
+      "promises": "人との約束",
+      "finished": "達成済み",
+      "none": "まだありません。",
+      "failed": "保存できませんでした。{{message}}",
+      "promiseTo": "{{to}} へ · 期限 {{date}}",
+      "promiseToOpen": "{{to}} へ",
+      "finishedOn": "{{date}} に達成",
+      "status": {
+        "onTrack": "順調",
+        "atRisk": "遅れの恐れ · {{late}}",
+        "noTarget": "目標日なし",
+        "unknown": "予測には情報不足"
+      },
+      "late": {
+        "day": "{{n}} 日遅れ",
+        "days": "{{n}} 日遅れ",
+        "week": "約 1 週間遅れ",
+        "weeks": "約 {{n}} 週間遅れ"
+      },
+      "diff": {
+        "onTarget": "目標日どおり",
+        "early": "{{n}} 日早い",
+        "earlyOne": "1 日早い",
+        "late": "{{n}} 日遅れ",
+        "lateOne": "1 日遅れ"
+      },
+      "progress": {
+        "hours": "/ {{total}} 時間 完了",
+        "milestones": "/ {{total}} マイルストーン 完了",
+        "percent": "% 完了"
+      },
+      "promiseStatus": {
+        "revised": "変更あり",
+        "sourceChanged": "元の予定が変更"
+      },
+      "history": {
+        "promised": "{{on}} に {{due}} までと約束",
+        "accepted": "{{on}} に Portfolio の目標日 {{due}} を承認",
+        "kept": "{{on}} に {{due}} を維持",
+        "moved": "{{on}} に {{due}} へ変更 — {{reason}}",
+        "movedPlain": "{{on}} に {{due}} へ変更"
+      },
+      "upstream": {
+        "changed": "Portfolio では {{date}} になりました",
+        "withdrawn": "Portfolio で取り下げられました",
+        "omitted": "Portfolio に載っていません",
+        "acceptDate": "新しい日付を承認",
+        "keepMine": "自分の日付を維持",
+        "accept": "承認",
+        "accepted": "「{{title}}」は Portfolio の日付に合わせました。",
+        "kept": "「{{title}}」は自分の日付を維持しました。"
+      },
+      "create": {
+        "title": "どんなゴール?",
+        "why": "なぜ大切か",
+        "target": "目標日",
+        "pace": "週あたりの時間",
+        "submit": "ゴールを作成",
+        "cancel": "キャンセル",
+        "created": "「{{title}}」をゴールにしました。"
+      },
+      "land": {
+        "sayUnknown": "まだ日付を出せる情報がありません。",
+        "sayNoTarget": "{{date}} ごろ到達の見込み。",
+        "say": "{{date}} ごろ到達の見込み、{{rel}}。",
+        "relOn": "目標日 {{target}} ちょうど",
+        "relBefore": "目標日 {{target}} の {{n}} 日前",
+        "relBeforeOne": "目標日 {{target}} の 1 日前",
+        "relAfter": "目標日 {{target}} の {{n}} 日後",
+        "relAfterOne": "目標日 {{target}} の 1 日後",
+        "unestimated": "見積もりのない関連タスクが {{n}} 件あります。",
+        "subHours": "残り {{left}} の作業、{{pace}} で約 {{weeks}} 週間。",
+        "paceValue": "週 {{h}} 時間",
+        "subMilestones": "マイルストーンで計測: 残り {{n}}。",
+        "subNone": "見積もり付きの作業を関連付けるかマイルストーンを追加すると日付を出せます。",
+        "today": "今日",
+        "target": "目標日 {{date}}",
+        "likely": "見込み {{date}}",
+        "keyLikely": "今のペースでの見込み",
+        "keyBand": "ペースが落ちた場合({{date}} まで)"
+      },
+      "detail": {
+        "missing": "このゴールは達成済みか、見つかりません。",
+        "subTarget": "{{why}} · 目標日 {{date}}",
+        "milestones": "マイルストーン",
+        "nextUp": "次 · 関連タスク {{n}} 件",
+        "nextUpOne": "次 · 関連タスク 1 件",
+        "linkedWork": "関連する作業 · {{n}}",
+        "add": "追加",
+        "promises": "約束",
+        "whenLand": "いつ到達する?",
+        "tryPace": "別のペースを試す",
+        "previewOnly": "プレビューのみ",
+        "hoursAWeek": "週あたりの時間",
+        "paceTick": "{{h}} 時間",
+        "usePace": "このペースにする",
+        "resetTo": "{{h}} 時間に戻す",
+        "paceNote": "使うまで何も変わりません。使うと、増えた時間の置き場所を Planner が提案します。",
+        "paceSaved": "「{{title}}」は週 {{h}} 時間で計画します。増えた時間の置き場所を Planner が提案します。",
+        "firstForecast": "{{date}} · 最初の予測 {{finish}}",
+        "moveLine": "{{date}} · {{from}} → {{to}} · {{why}}",
+        "moveLineNoDates": "{{date}} · {{why}}",
+        "whyMoved": "動いた理由",
+        "noMoves": "まだ変化はありません。",
+        "why": {
+          "paceChanged": "ペース 週 {{from}} → {{to}}",
+          "targetMoved": "目標日 {{from}} → {{to}}",
+          "scopeAdded": "範囲が追加",
+          "scopeAddedWith": "範囲が追加({{subject}})",
+          "estimateChanged": "「{{subject}}」の見積もり {{from}} → {{to}}",
+          "finishedOver": "「{{subject}}」は {{to}} かかった(予定 {{from}})",
+          "finishedUnder": "「{{subject}}」は {{to}} で終了(予定 {{from}})",
+          "slowWeek": "ゆっくりした週({{to}})",
+          "fastWeek": "進んだ週({{to}})",
+          "milestoneLate": "「{{subject}}」が {{n}} 日遅れ",
+          "milestoneEarly": "「{{subject}}」が {{n}} 日早く達成"
+        }
+      }
+    },
+    "review": {
+      "kicker": "ふり返り",
+      "title": "レビュー",
+      "tabsLabel": "レビューの表示",
+      "tabs": {
+        "close": "一日を締める",
+        "week": "今週",
+        "estimates": "見積もり"
+      },
+      "kinds": {
+        "deep": "集中作業",
+        "admin": "事務",
+        "errand": "用事",
+        "other": "その他"
+      },
+      "charts": {
+        "soFar": "{{day}} · ここまで",
+        "planned": "予定",
+        "focus": "集中",
+        "logged": "記録",
+        "overPlan": "予定より {{d}} 超過",
+        "ofPlan": "予定の {{pct}}%",
+        "unplanned": "予定なし",
+        "weekLabel": "日ごとの予定と実績",
+        "avg": "平均 {{d}}",
+        "donutLabel": "今週 {{d}}",
+        "thisWeekCaps": "今週",
+        "swarmLabel": "完了したタスクの実際の時間と見積もりの比",
+        "tasks": "{{n}} 件",
+        "tasksOne": "1 件",
+        "dot": "{{title}} · 見積もりの {{ratio}}",
+        "trendLabel": "見積もりが ±{{tol}}% 以内だった割合(週ごと)",
+        "weekOf": "{{date}} の週",
+        "within": "{{pct}}% が ±{{tol}}% 以内"
+      },
+      "close": {
+        "closed": "一日を締めました。おやすみなさい。",
+        "closedFree": "一日を締めました。明日は {{d}} 空いています。おやすみなさい。",
+        "failed": "一日を締められませんでした。{{message}}",
+        "doneTitle": "何ができた?",
+        "doneHint": "チェックは集中セッションから付いています。違うところは直してください。",
+        "nothingPlanned": "今日は予定がありませんでした。",
+        "leftTitle": "残りはどこへ?",
+        "leftHint": "勝手には動きません。理由は任意で、見積もりの学習に使われます。",
+        "dest": {
+          "tomorrow": "明日",
+          "monday": "月曜",
+          "pick": "日を選ぶ",
+          "inbox": "受信箱へ戻す",
+          "drop": "手放す"
+        },
+        "why": "理由は?",
+        "reasons": {
+          "interrupted": "中断された",
+          "underestimated": "思ったより長い",
+          "blocked": "止まっている",
+          "deprioritized": "今は重要でない"
+        },
+        "nothingLeft": "残りはありません。きれいに終わりました。",
+        "tomorrowFree": "この移動のあと、明日は <b>{{d}}</b> 空きます。",
+        "tomorrowOver": "この移動のあと、明日は <b>{{d}}</b> 超過します。",
+        "noteTitle": "今日をひとことで",
+        "noteHint": "任意。うまくいったこと、学び、明日守りたいこと。",
+        "notePlaceholder": "例: メモせずに直し続けたので、デザインレビューが長引いた。",
+        "prompts": {
+          "wentWell": "うまくいったことは?",
+          "askedTooMuch": "計画が求めすぎたのはどこ?",
+          "protect": "明日は何を守る?"
+        },
+        "back": "戻る",
+        "stepOf": "ステップ {{n}} / {{total}}",
+        "next": "次へ",
+        "closeDay": "一日を締める",
+        "focusOver": "集中 {{d}} · {{over}} 超過",
+        "focus": "集中 {{d}}",
+        "planned": "予定 {{d}}"
+      },
+      "week": {
+        "notLinked": "紐づけなし",
+        "plannedVsDone": "予定と実績",
+        "legendPlanned": "予定",
+        "legendDone": "実績",
+        "legendOver": "予定超過",
+        "ofPlanDone": "予定の達成",
+        "aDay": "1 日あたりの集中",
+        "dayOver": "日 予定超過",
+        "daysOver": "日 予定超過",
+        "whereTime": "時間の使い道",
+        "noTime": "今週はまだ記録がありません。",
+        "goalsThisWeek": "今週のゴール",
+        "noGoals": "進行中のゴールはありません。",
+        "ranOver": "{{day}}は {{d}} 超過",
+        "cameShort": "{{day}}は予定に届かず",
+        "story": "{{parts}}。日にカーソルを合わせると内訳が見られます。",
+        "storyJoin": "、",
+        "storyCalm": "どの日もほぼ予定どおり。日にカーソルを合わせると内訳が見られます。",
+        "slipped": "遅れ、{{late}}",
+        "onTrack": "順調",
+        "noTarget": "目標日なし",
+        "unknown": "予測には情報不足",
+        "spent": "今週 {{d}}",
+        "span": "{{from}}〜{{to}}",
+        "nextWeek": "来週",
+        "noHours": "来週の稼働時間が未設定です。設定 → 稼働時間で設定してください。",
+        "capacity": "{{span}} の稼働時間は <b>{{hours}}</b>。会議 <b>{{busy}}</b> と余裕 <b>{{buffer}}</b> を除くと、計画に使えるのは <b>{{toPlan}}</b>。計画済み: {{planned}}。",
+        "topThree": "トップ 3:",
+        "chooseTop": "来週のトップ 3 を選ぶ",
+        "openNext": "来週を開く",
+        "topSaved": "来週のトップ 3 を保存しました。",
+        "failed": "保存できませんでした。{{message}}",
+        "pickHint": "最大 {{max}} 件({{n}} 件選択中)。",
+        "cancel": "キャンセル",
+        "saveTop": "トップ 3 を保存"
+      },
+      "estimates": {
+        "ofTasks": "のタスク",
+        "upFrom": "のタスク({{pct}}% から上昇)",
+        "downFrom": "のタスク({{pct}}% から低下)",
+        "sameAs": "のタスク({{pct}}% と同じ)",
+        "reallyTake": "実際にかかる時間",
+        "reallyTakeHint": "点はそれぞれ完了したタスク。見積もりに対して実際どれだけかかったか。緑の帯が「ほぼ見積もりどおり」(±{{tol}}%)。点にカーソルを合わせてください。",
+        "empty": "見積もり付きのタスクをいくつか終えると表示されます。",
+        "within": "±{{tol}}% 以内の見積もり",
+        "trendNote": "6 週間。一日の締めの理由と集中セッションから集計しています。",
+        "padded": "新しい{{kind}}の見積もりは、入力値の {{x}} から始まります。設定 → 計画で変更できます。",
+        "kindNoun": {
+          "deep": "集中作業",
+          "admin": "事務",
+          "errand": "用事",
+          "other": "その他の作業"
+        },
+        "failed": "保存できませんでした。{{message}}",
+        "longer": "{{kind}}は計画より<b>約 {{pct}}% 長く</b>かかりがちです。",
+        "quickerOne": "{{kinds}}は早めに終わります。",
+        "quicker": "{{kinds}}は早めに終わります。",
+        "pad": {
+          "deep": "新しい集中作業の見積もりを増やす",
+          "admin": "新しい事務の見積もりを増やす",
+          "errand": "新しい用事の見積もりを増やす",
+          "other": "新しい見積もりを増やす"
+        },
+        "notNow": "今はしない",
+        "notNowToast": "わかりました。見積もりは入力どおりのままです。この種類のタスクがさらに終わったら、もう一度おたずねします。"
+      }
+    },
+    "errors": {
+      "invalid": "入力内容を確認して、もう一度お試しください。",
+      "precondition": "今はそれを実行できません。更新してもう一度お試しください。",
+      "duplicate": "それはすでに完了しています。",
+      "conflict": "別の場所で変更されました。更新してもう一度お試しください。",
+      "notFound": "その項目はもう存在しません。",
+      "signedOut": "セッションが終了しました。Planner を開き直してサインインしてください。",
+      "notAllowed": "このワークスペースではその操作は許可されていません。",
+      "busy": "Planner は混み合っています。少し待ってからお試しください。",
+      "unreachable": "Planner がサーバーに接続できませんでした。接続を確認してもう一度お試しください。",
+      "unsupported": "このサーバーではまだ利用できません。",
+      "generic": "Planner 側で問題が発生しました。もう一度お試しください。"
+    },
+    "portfolioSync": {
+      "stale": "Portfolio の最終更新は {{when}} です。その時点の項目を表示しています。",
+      "staleUnknown": "Portfolio はしばらく更新されていません。最後に届いた項目を表示しています。",
+      "unavailable": "現在 Portfolio に接続できません。"
+    },
+    "reminderToast": {
+      "open": "開く",
+      "more": "（ほか{{count}}件）"
+    }
+  }
+}

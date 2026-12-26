@@ -1,14 +1,16 @@
 /**
  * ExpandableDescription - Truncated description with inline expansion.
  *
- * Collapsed: 1-2 lines with ellipsis (line-clamp-2)
+ * Collapsed: a bounded number of lines with ellipsis, or the full value when
+ * maxLines is 0. High-value identity copy can opt out of truncation while
+ * retaining the same keyboard-editable disclosure primitive.
  * Expanded: textarea for editing (inline, not modal)
  * Save on blur or Ctrl+Enter, cancel on Escape
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { cn } from '@/lib/utils'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vrooli/react-component-library/Skeleton/1'
 
 interface ExpandableDescriptionProps {
   value: string
@@ -18,6 +20,7 @@ interface ExpandableDescriptionProps {
   className?: string
   disabled?: boolean
   isLoading?: boolean
+  /** Set to 0 when truncation would hide essential identity or mission copy. */
   maxLines?: number
 }
 
@@ -56,7 +59,7 @@ export function ExpandableDescription({
     }
   }, [isEditing])
 
-  const autoResize = (textarea: HTMLTextAreaElement) => {
+  function autoResize(textarea: HTMLTextAreaElement) {
     textarea.style.height = 'auto'
     textarea.style.height = `${Math.max(textarea.scrollHeight, 60)}px`
   }
@@ -111,19 +114,21 @@ export function ExpandableDescription({
   if (isLoading) {
     return (
       <div className={cn('space-y-1.5', className)}>
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-2/3" />
+        <Skeleton className="!min-h-0 !min-w-0 h-3 w-full" />
+        <Skeleton className="!min-h-0 !min-w-0 h-3 w-2/3" />
       </div>
     )
   }
 
   // Line clamp class based on maxLines
-  const lineClampClass = {
-    1: 'line-clamp-1',
-    2: 'line-clamp-2',
-    3: 'line-clamp-3',
-    4: 'line-clamp-4',
-  }[maxLines] || 'line-clamp-2'
+  const lineClampClass = maxLines === 0
+    ? ''
+    : ({
+        1: 'line-clamp-1',
+        2: 'line-clamp-2',
+        3: 'line-clamp-3',
+        4: 'line-clamp-4',
+      }[maxLines] || 'line-clamp-2')
 
   if (isEditing) {
     return (
@@ -139,13 +144,13 @@ export function ExpandableDescription({
           className={cn(
             'w-full px-2 py-1.5 bg-muted border rounded text-sm text-foreground resize-none',
             'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary',
-            error ? 'border-red-500' : 'border-border'
+            error ? 'border-app-danger' : 'border-border'
           )}
         />
         <p className="mt-0.5 text-[10px] text-muted-foreground">
           Ctrl+Enter to save, Escape to cancel
         </p>
-        {error && <p className="mt-1 text-xs text-red-400">{error}</p>}
+        {error && <p className="mt-1 text-xs text-app-danger">{error}</p>}
       </div>
     )
   }
@@ -166,7 +171,7 @@ export function ExpandableDescription({
         lineClampClass,
         disabled && 'cursor-not-allowed opacity-50',
         isEmpty && 'text-muted-foreground italic',
-        error && 'text-red-400',
+        error && 'text-app-danger',
         className
       )}
     >

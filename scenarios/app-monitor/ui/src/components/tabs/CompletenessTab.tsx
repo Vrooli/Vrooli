@@ -1,5 +1,6 @@
 import type { CompletenessScore } from '@/types';
 import { Activity, AlertCircle, Loader } from 'lucide-react';
+import { Container } from '@vrooli/react-component-library/Container/1';
 import './CompletenessTab.css';
 
 interface CompletenessTabProps {
@@ -12,18 +13,18 @@ interface CompletenessTabProps {
 export default function CompletenessTab({ completeness, loading, error, onRetry }: CompletenessTabProps) {
   if (loading) {
     return (
-      <div className="completeness-tab">
+      <Container className="completeness-tab" width="content">
         <div className="completeness-tab__loading">
           <Loader size={32} className="completeness-tab__loading-icon spinning" />
           <p>Calculating completeness score...</p>
         </div>
-      </div>
+      </Container>
     );
   }
 
   if (error && !completeness) {
     return (
-      <div className="completeness-tab">
+      <Container className="completeness-tab" width="content">
         <div className="completeness-tab__error">
           <AlertCircle size={32} />
           <p>{error}</p>
@@ -33,18 +34,18 @@ export default function CompletenessTab({ completeness, loading, error, onRetry 
             </button>
           )}
         </div>
-      </div>
+      </Container>
     );
   }
 
   if (!completeness) {
     return (
-      <div className="completeness-tab">
+      <Container className="completeness-tab" width="content">
         <div className="completeness-tab__empty">
           <Activity size={32} />
           <p>No completeness data available</p>
         </div>
-      </div>
+      </Container>
     );
   }
 
@@ -52,18 +53,18 @@ export default function CompletenessTab({ completeness, loading, error, onRetry 
 
   if (details.length === 0) {
     return (
-      <div className="completeness-tab">
+      <Container className="completeness-tab" width="content">
         <div className="completeness-tab__empty">
           <Activity size={32} />
           <p>No completeness details available</p>
         </div>
-      </div>
+      </Container>
     );
   }
 
   return (
-    <div className="completeness-tab">
+    <Container className="completeness-tab" width="content">
       <pre className="completeness-tab__output">{details.join('\n')}</pre>
-    </div>
+    </Container>
   );
 }

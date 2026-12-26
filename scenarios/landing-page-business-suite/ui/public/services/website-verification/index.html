@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Verify a website change in desktop and mobile Chromium | Device Control</title>
+  <meta name="description" content="Test one website change in Chromium. See a mobile layout failure, inspect the screenshots and repeat the check after a fix. Try the free local example.">
+  <meta property="og:title" content="Website verification with Device Control">
+  <meta property="og:description" content="Compare two runs of the same website check. See what passed, what broke and what a visitor actually saw.">
+  <meta property="og:type" content="website">
+  <link rel="alternate" type="application/json" href="offer.json" title="Website verification for agents">
+  <!-- offer:service --><script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","name":"Device Control website verification","serviceType":"Website verification in Chromium","description":"Check one page in Chromium and get a private ZIP with screenshots and machine-readable results for each viewport. Proposed price $1.00 USD per report. Public checkout is closed.","audience":{"@type":"Audience","audienceType":"Release teams and automated agents checking a site they control"}}</script><!-- /offer:service -->
+  <link rel="stylesheet" href="website.css">
+  <script type="module" src="page.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap mast">
+  <a class="brand" href="./"><span aria-hidden="true"></span>Device Control</a>
+  <nav aria-label="Website verification"><a href="#report">Report</a><a href="#method">Method</a><a href="#service">Pricing</a><a href="agents/">Agents &amp; CI</a></nav>
+</header>
+<main id="main">
+  <section class="wrap hero" aria-labelledby="title">
+    <div class="pitch">
+      <p class="kicker">Website verification</p>
+      <h1 id="title">Verify a page <em>before you ship.</em></h1>
+      <p class="intro">Check a change in desktop and mobile Chromium. Get the results and screenshots in a private ZIP. Repeat after a fix.</p>
+      <p class="terms-link"><a href="#service"><!-- offer:summary --><span>Proposed $1.00 USD per report</span> <span>Test checkout only</span><!-- /offer:summary --></a></p>
+      <div class="actions">
+        <button class="primary" id="replay" hidden>Run the free example</button>
+        <a href="#private">Check your own page</a>
+      </div>
+      <p class="small" id="replay-result" role="status">The example runs free in this browser.</p>
+      <noscript><a href="sample/shop.html">Open the sample shop</a> and choose Show hours at a narrow width.</noscript>
+    </div>
+    <figure class="proof">
+      <figcaption>Juniper Coffee <span>Sample report</span></figcaption>
+      <fieldset>
+        <legend>Choose a run to see its mobile screenshot</legend>
+        <div class="runs">
+          <label class="original">
+            <span class="choice"><input name="run" type="radio" value="before" checked> Before</span>
+            <span class="score defect">13 <span>/ 14</span></span>
+            <span>Checks passed</span>
+          </label>
+          <label class="repair">
+            <span class="choice"><input name="run" type="radio" value="after"> After</span>
+            <span class="score">14 <span>/ 14</span></span>
+            <span>Checks passed</span>
+          </label>
+          <div class="shot original">
+            <p class="defect">Mobile layout · 126 px offscreen</p>
+            <a href="sample/before/evidence/mobile.jpg">
+              <span class="capture"><img width="390" height="844" src="sample/before/evidence/mobile.jpg" fetchpriority="high" alt="The pickup hours for Saturday and Sunday fall outside the screen."></span>
+              Open original screenshot
+            </a>
+          </div>
+          <div class="shot repair">
+            <p>Mobile layout · Both times fit</p>
+            <a href="sample/after/evidence/mobile.jpg">
+              <span class="capture"><img width="390" height="844" src="sample/after/evidence/mobile.jpg" loading="lazy" alt="Saturday 9 am to 2 pm and Sunday 10 am to 1 pm now fit on the screen."></span>
+              Open repaired screenshot
+            </a>
+          </div>
+        </div>
+      </fieldset>
+    </figure>
+  </section>
+
+  <section id="report" class="wrap section" aria-labelledby="result">
+    <div>
+      <p class="kicker">Sample report · 17 December 2026</p>
+      <h2 id="result">One failed check.<br>One CSS fix.</h2>
+      <p>The coffee shop passed on desktop. On mobile, “Show hours” revealed the days but hid the times. A 492 px minimum width pushed them outside the 390 px viewport. Removing that rule let the row fit.</p>
+      <p>Device Control ran the same <a href="sample/check.json">input</a> twice on a disposable copy of <a href="sample/shop.html">this sample page</a>. Its <code>example.com</code> address was mapped locally. No live shop was contacted.</p>
+    </div>
+    <div>
+      <table>
+        <caption><!-- offer:browser -->Checks passed in Chromium 159<!-- /offer:browser --></caption>
+        <thead><tr><th scope="col">Viewport</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Desktop <small>1440 × 900</small></th><td><a href="sample/before/evidence/desktop.jpg" aria-label="7 / 7 passed, desktop before. Open screenshot.">7 / 7</a></td><td><a href="sample/after/evidence/desktop.jpg" aria-label="7 / 7 passed, desktop after. Open screenshot.">7 / 7</a></td></tr>
+          <tr><th scope="row">Mobile <small>390 × 844</small></th><td><a class="defect" href="sample/before/evidence/mobile.jpg" aria-label="6 / 7 passed, mobile before. Open screenshot.">6 / 7</a></td><td><a href="sample/after/evidence/mobile.jpg" aria-label="7 / 7 passed, mobile after. Open screenshot.">7 / 7</a></td></tr>
+        </tbody>
+      </table>
+      <p class="small">Open a score for its full screenshot. The desktop image stayed identical. The mobile image changed. One automated accessibility check still needs manual review.</p>
+      <nav class="links" aria-label="Download sample ZIP files">
+        <a download="juniper-before.zip" href="sample/before/report.zip">Download original ZIP</a>
+        <a download="juniper-after.zip" href="sample/after/report.zip">Download repair ZIP</a>
+      </nav>
+      <nav class="links" aria-label="Download sample JSON"><a href="sample/before/report.json">Before report</a><a href="sample/after/report.json">After report</a><a href="sample/website-verification.md">Reading guide</a><a href="sample/after/comparison.json">Compare JSON</a></nav>
+      <button id="copy-fix" class="secondary" hidden>Copy a fix request for an agent</button>
+    </div>
+  </section>
+
+  <section class="wrap section method" id="method" aria-labelledby="method-title">
+    <div>
+      <p class="kicker">How the check works</p>
+      <h2 id="method-title">What counts<br>as a pass?</h2>
+      <p>We open one public page in a fresh Chromium browser session for each screen size. Quick checks desktop only. Standard adds an emulated phone screen.</p>
+      <p>Five checks run by default. You can add a text check and one read-only button click. The ZIP pairs the JSON findings with a JPEG from each screen.</p>
+      <p class="small">A pass covers the checks you requested. It cannot certify accessibility or how a physical phone behaves. Review any incomplete rules yourself.</p>
+    </div>
+    <div>
+      <h3>Inside the sample mobile report</h3>
+      <dl class="checks">
+        <dt>Page load</dt><dd>HTTP 200, text or media found</dd>
+        <dt>Console</dt><dd>0 errors or exceptions</dd>
+        <dt>Network</dt><dd>1 request, 0 failed</dd>
+        <dt>Accessibility</dt><dd>16 axe rules passed. Check color contrast manually.</dd>
+        <dt class="defect">Layout</dt><dd class="defect"><strong>Failed</strong> · 126 px offscreen</dd>
+        <dt>Visible text</dt><dd>“Weekend pickup” found</dd>
+        <dt>Interaction</dt><dd>“Show hours” revealed “Saturday”</dd>
+      </dl>
+      <p><a href="sample/before/report.json">Inspect the original JSON</a> or <a href="sample/before/evidence/mobile.jpg">open its screenshot</a>.</p>
+    </div>
+  </section>
+
+  <section id="private" class="forest" aria-labelledby="own">
+    <div class="wrap section">
+      <div>
+        <p class="kicker">Free on your own machine</p>
+        <h2 id="own">Check a page you control.</h2>
+        <p>Use a local Device Control installation with its Chromium worker. The example above measures the shop layout in your browser. The full run also checks loading, console errors, network responses, accessibility, expected text and a read-only click.</p>
+        <p>Use an anonymous, approved HTTPS page. Leave out sign-ins, private networks, query strings and customer data. The browser can only load resources from the same origin.</p>
+        <a href="agents/">Set up the client and compare runs →</a>
+        <details id="builder" hidden>
+          <summary>Prepare a check for your page</summary>
+          <p class="small" id="privacy">This form builds a file on this device. It never sends your URL, visits the page or places an order. The worker checks approval at run time.</p>
+          <form id="prepare" autocomplete="off" aria-describedby="privacy">
+            <label for="url">Approved HTTPS page</label>
+            <input id="url" type="url" inputmode="url" required maxlength="2048" placeholder="https://" spellcheck="false">
+            <label for="expect">Text visible on arrival</label>
+            <input id="expect" required maxlength="120" placeholder="Weekend pickup">
+            <label for="click">Button name <span>(optional)</span></label>
+            <input id="click" maxlength="120" placeholder="Show hours">
+            <label for="revealed">Text revealed by that button</label>
+            <input id="revealed" maxlength="120" placeholder="Saturday">
+            <button class="primary" type="submit">Save my check.json</button>
+            <p class="small" id="saved" role="status"></p>
+          </form>
+        </details>
+      </div>
+      <div>
+        <h3>Start with the included page</h3>
+        <p>With the local client on your path, run this in a fresh directory. It uses a bundled page and saves a report and both screenshots.</p>
+        <pre><code id="example">device-control-verification --ready
+device-control-verification --ci check.json \
+  --key trial-1 --out baseline</code></pre>
+        <div class="actions">
+          <a class="primary" download="check.json" href="agents/check.json">Save check.json</a>
+          <button class="secondary" data-copy="example" hidden>Copy commands</button>
+        </div>
+        <p class="small">Replace the fixture in the file with your approved page and assertions. Use the same file before and after your fix.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="service" aria-labelledby="paid">
+    <div>
+      <p class="kicker">Pay per verification</p>
+      <h2 id="paid">One page.<br>One private report.</h2>
+      <!-- offer:terms -->
+        <p><strong><data value="100" data-currency="USD" data-version="1">$1.00 USD</data> per report</strong> · Proposed price</p>
+        <p>One page. Choose desktop or add mobile emulation. The browser runs for up to 45 seconds. Target delivery is 2 minutes.</p>
+        <p>Keep the ZIP with JSON report and JPEG screenshots. Review the checks and screenshots before accepting the report. A complete report counts as delivery even when a check fails.</p>
+        <p>We verify the results and screenshot for each requested screen before charging. If we cannot produce a complete report, we void the authorization.</p>
+        <p>After the seller confirms the ledger receipt, you have 24 hours to retrieve the test report. Delete it sooner with your buyer key. Accounting receipts and your own downloads remain.</p>
+      <!-- /offer:terms -->
+    </div>
+    <div>
+      <h3>Test checkout only</h3>
+      <p>Live payments are closed. Pricing, testing rights and retention terms await approval. You can keep using the free local path.</p>
+      <p class="quote" id="availability" role="status">A connected local checkout checks the current test quote and available browser slots before you can order.</p>
+      <button id="refresh" class="secondary" hidden>Refresh test quote</button>
+      <details id="reopen" hidden>
+        <summary>Reopen a saved order</summary>
+        <p class="small">Use the private file you saved here to read an existing test report. No new order will be placed.</p>
+        <label for="order-file">Your verification-order.json</label>
+        <input type="file" id="order-file" accept="application/json,.json">
+        <button id="reopen-order" class="secondary" disabled>Reopen report</button>
+        <p id="reopen-status" class="small" role="status"></p>
+      </details>
+      <form id="checkout" hidden>
+        <label for="target">Choose a safe test page</label>
+        <select id="target">
+          <option value="fixture://healthy">Passing fixture</option>
+          <option value="fixture://broken">Fixture with defects</option>
+        </select>
+        <p class="small">Both viewports. Keep this page open until you save the ZIP. Your access key stays in this tab unless you save an optional order file.</p>
+        <label class="check"><input type="checkbox" id="consent" required> <span id="consent-label"></span></label>
+        <button class="primary" type="submit">Run test order</button>
+      </form>
+      <p id="progress" role="status"></p>
+      <p id="expires" class="small" hidden></p>
+      <div class="actions">
+        <button class="secondary" id="resume" hidden>Resume this order</button>
+        <a class="primary" id="delivery" download="verification.zip" hidden>Save report ZIP</a>
+        <button class="secondary" id="accept" hidden>Accept reviewed report</button>
+      </div>
+      <details id="handoff" hidden>
+        <summary>Save access for later</summary>
+        <p class="small">This optional file contains your access key in plain text. Anyone with it can read or delete this report. Keep it outside shared folders, messages and code. Use owner-only permissions (0600) with the agent client.</p>
+        <label class="check"><input type="checkbox" id="save-confirm">
+          <span>I’ll keep my order file private.</span>
+        </label>
+        <button type="button" class="secondary" id="save-order" disabled>Save private order file</button>
+      </details>
+      <form id="erase-form" hidden>
+        <label class="check"><input type="checkbox" id="erase-confirm" required>
+          <span>Delete the seller’s copy and end access now. I understand this cannot be undone.</span>
+        </label>
+        <button class="secondary" type="submit" id="erase" disabled>Delete test report</button>
+      </form>
+    </div>
+  </section>
+  <section class="wrap section questions" aria-labelledby="faq">
+    <h2 id="faq">What can a check tell me?</h2>
+    <div>
+      <details><summary>Can I verify a website made by an AI agent?</summary><p>Yes. Pick one outcome a visitor should see. Check for visible text, then give one button name and the text it should reveal. A pass covers just that observation and the listed browser checks. It says nothing about who wrote the code.</p></details>
+      <details><summary>Does this cover every phone or accessibility issue?</summary><p>No. Standard runs two independent Chromium contexts. Mobile emulates a screen size. Automated axe rules can flag defects and identify checks for manual review. Test real devices and assistive technology separately.</p></details>
+      <details><summary>How do I verify a fix?</summary><p>Use the same URL, profile and expectations with a fresh run key. Compare against the earlier report. A screenshot change invites visual review. A failing check blocks the build. <a href="agents/#repeat">Use the CI example</a>.</p></details>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><span>Device Control · Website verification</span><nav aria-label="Technical resources"><a href="agents/">Agent guide</a><a href="offer.json">Offer JSON</a></nav></footer>
+</body>
+</html>

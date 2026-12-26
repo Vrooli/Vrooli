@@ -1,0 +1,132 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "unselected",
+      "reason": "The unselected chip is the default chip; the default story asserts the same unpressed state.",
+      "replacedBy": "default"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Filter",
+        "selected": false
+      },
+      "description": "An unselected chip is a pressable toggle button.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filter",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.chip']",
+          "value": "false"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unselected",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Filter",
+        "selected": true
+      },
+      "description": "A selected chip announces that it is pressed.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filter",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.chip']",
+          "value": "true"
+        }
+      ],
+      "id": "selected",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Selected",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Archived",
+        "children": ""
+      },
+      "description": "A chip with no visible label is named by aria-label, keeps its size and its button semantics.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Archived",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='primitives.chip']",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Quarterly planning review for the regional operations group: https://example.test/boards/0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "description": "A long label stays on one line and is cut with an ellipsis instead of spilling out of the chip or breaking.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='primitives.chip']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and unbroken token",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Chip"
+}

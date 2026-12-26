@@ -1,0 +1,367 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "items": [
+          "Release evidence",
+          "Review queue",
+          "Published artifact",
+          "Captured preview"
+        ],
+        "query": "re",
+        "state": "default"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "3 results"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.search-results'] li",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "Captured preview"
+        },
+        {
+          "kind": "role",
+          "name": "Search results",
+          "role": "region"
+        }
+      ],
+      "id": "default",
+      "name": "Matching results",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "items": [
+          "Release evidence",
+          "Review queue",
+          "Published artifact",
+          "Captured preview"
+        ],
+        "query": "re",
+        "state": "loading"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "loading"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Finding matches"
+        }
+      ],
+      "id": "state-loading",
+      "name": "Loading",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "emptyMessage": "Add a source to start searching.",
+        "items": [],
+        "state": "empty"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "empty"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No results yet"
+        },
+        {
+          "kind": "text",
+          "value": "Add a source to start searching."
+        }
+      ],
+      "id": "state-empty",
+      "name": "Empty state",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "errorMessage": "The index did not answer in time.",
+        "items": [
+          "Release evidence",
+          "Review queue",
+          "Published artifact",
+          "Captured preview"
+        ],
+        "query": "re",
+        "state": "error"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "error"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Results unavailable"
+        },
+        {
+          "kind": "text",
+          "value": "The index did not answer in time."
+        }
+      ],
+      "id": "state-error",
+      "name": "Error",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          "Release evidence",
+          "Review queue",
+          "Published artifact",
+          "Captured preview"
+        ],
+        "query": "re",
+        "state": "offline"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "offline"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Showing saved results"
+        },
+        {
+          "kind": "text",
+          "value": "New matches will appear when the connection returns."
+        }
+      ],
+      "id": "state-offline",
+      "name": "Offline",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "items": [
+          "Release evidence",
+          "Review queue",
+          "Published artifact",
+          "Captured preview"
+        ],
+        "query": "re",
+        "state": "error"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        }
+      ],
+      "id": "error-retry",
+      "name": "Error with retry",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": [],
+        "query": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No results yet"
+        },
+        {
+          "kind": "text",
+          "value": "Nothing has been added yet."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.search-results'] li",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Nothing indexed",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          "Release evidence",
+          "Review queue",
+          "Published artifact",
+          "Captured preview"
+        ],
+        "query": "zzz"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No matches"
+        },
+        {
+          "kind": "text",
+          "value": "No results match this search."
+        }
+      ],
+      "id": "no-match",
+      "name": "Nothing matches the query",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": [
+          "Release evidence"
+        ],
+        "query": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "1 result"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.search-results'] li",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One result",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          "Result number 1",
+          "Result number 2",
+          "Result number 3",
+          "Result number 4",
+          "Result number 5",
+          "Result number 6",
+          "Result number 7",
+          "Result number 8"
+        ],
+        "query": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "8 results"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.search-results'] li",
+          "value": "8"
+        }
+      ],
+      "id": "many",
+      "name": "Many results",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          "A deliberately long result title that must wrap without clipping, naming every workspace, scenario and deployment target it matches"
+        ],
+        "query": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A deliberately long result title"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.search-results']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long result wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "errorMessage": "A deliberately long result title that must wrap without clipping, naming every workspace, scenario and deployment target it matches",
+        "items": [],
+        "query": "",
+        "state": "error"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "A deliberately long result title"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.search-results']"
+        }
+      ],
+      "id": "overflow-message",
+      "name": "Long error message wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "SearchResults"
+}

@@ -1,30 +1,11 @@
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import RequirementReporter from "@vrooli/vitest-requirement-reporter";
+import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 
-export default defineConfig({
-  base: "./", // Required for tunnel/proxy contexts
-  plugins: [react()],
+export default scenarioViteConfig([react()], {
   test: {
-    globals: true,
-    environment: "jsdom",
-    setupFiles: ["./src/test-setup.ts"],
-    reporters: [
-      "default",
-      new RequirementReporter({
-        outputFile: "test/artifacts/vitest-requirements.json",
-      }),
-    ],
-    coverage: {
-      provider: "v8",
-      reporter: ["json-summary", "json", "text"],
-      reportOnFailure: true,
-      thresholds: {
-        lines: 0,
-        functions: 0,
-        branches: 0,
-        statements: 0,
-      },
-    },
+    reporters: ["default", new RequirementReporter({ outputFile: "coverage/vitest-requirements.json" })],
+    coverage: { reporter: ["json-summary", "json", "text"] },
   },
+  coverageExclude: ["src/consts/selectors.ts", "src/**/types.ts", "src/**/index.ts", "src/shared/hooks/**", "src/surfaces/**/**Surface.tsx"],
 });

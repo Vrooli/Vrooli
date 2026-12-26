@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Loading profile"
+      },
+      "description": "The placeholder is announced as a status with its label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Loading profile",
+          "role": "status"
+        },
+        {
+          "attribute": "data-skeleton",
+          "kind": "attribute",
+          "selector": "[data-rcl-skeleton]",
+          "value": "true"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Loading placeholder",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": ""
+      },
+      "description": "An empty label falls back to the localized default name.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Loading",
+          "role": "status"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "label": "Loading the quarterly operations summary and every attached revision for the regional group: https://example.test/summaries/0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "description": "A long label is only the accessible name; the block keeps its size.",
+      "expect": [
+        {
+          "attribute": "aria-label",
+          "kind": "attribute",
+          "selector": "[data-rcl-skeleton]",
+          "value": "Loading the quarterly operations summary and every attached revision for the regional group: https://example.test/summaries/0123456789abcdef0123456789abcdef0123456789abcdef"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Skeleton"
+}

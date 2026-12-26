@@ -1,19 +1,5 @@
 :root {
   color-scheme: light;
-  --bg-primary: #0b1020;
-  --bg-elevated: rgba(15, 24, 54, 0.72);
-  --bg-panel: rgba(22, 32, 65, 0.82);
-  --bg-card: rgba(28, 42, 88, 0.88);
-  --accent: #8ac6ff;
-  --accent-strong: #34d0ff;
-  --accent-soft: rgba(138, 198, 255, 0.18);
-  --text-primary: #f2f5ff;
-  --text-secondary: #c6cbe3;
-  --text-muted: #9aa1c3;
-  --border-light: rgba(138, 198, 255, 0.24);
-  --success: #6be8b0;
-  --warning: #ffdc5c;
-  --error: #ff8e8e;
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
@@ -27,7 +13,7 @@ body {
   background: radial-gradient(circle at 20% 20%, rgba(123, 97, 255, 0.18), transparent 55%),
               radial-gradient(circle at 80% 0%, rgba(0, 204, 255, 0.25), transparent 45%),
               linear-gradient(135deg, #070a17 0%, #101835 50%, #040612 100%);
-  color: var(--text-primary);
+  color: var(--app-foreground);
 }
 
 .app-shell {
@@ -45,7 +31,7 @@ body {
   gap: 32px;
   padding: 48px 32px;
   background: linear-gradient(145deg, rgba(15, 24, 54, 0.94), rgba(9, 14, 35, 0.92));
-  border-right: 1px solid var(--border-light);
+  border-right: 1px solid var(--color-border);
   backdrop-filter: blur(16px);
   min-height: 100vh;
 }
@@ -75,7 +61,7 @@ body {
 
 .brand-copy p {
   margin: 6px 0 0;
-  color: var(--text-muted);
+  color: var(--app-muted-foreground);
   font-size: 0.95rem;
 }
 
@@ -88,8 +74,8 @@ body {
   padding: 14px 18px;
   border-radius: 14px;
   border: 1px solid transparent;
-  background: var(--bg-elevated);
-  color: var(--text-primary);
+  background: var(--color-surface-raised);
+  color: var(--app-foreground);
   font-size: 0.95rem;
   font-weight: 600;
   text-align: left;
@@ -99,7 +85,7 @@ body {
 
 .nav-item[aria-pressed="true"],
 .nav-item:hover {
-  border-color: var(--accent);
+  border-color: var(--color-accent);
   box-shadow: 0 10px 24px rgba(52, 208, 255, 0.22);
   transform: translateY(-2px);
 }
@@ -112,7 +98,7 @@ body {
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--text-muted);
+  color: var(--app-muted-foreground);
 }
 
 .sidebar-footer ul {
@@ -124,7 +110,7 @@ body {
 }
 
 .sidebar-footer a {
-  color: var(--accent);
+  color: var(--color-accent);
   text-decoration: none;
   font-size: 0.95rem;
 }
@@ -150,7 +136,7 @@ body {
 
 .subtitle {
   margin: 10px 0 0;
-  color: var(--text-muted);
+  color: var(--app-muted-foreground);
   max-width: 640px;
   line-height: 1.5;
 }
@@ -158,8 +144,8 @@ body {
 .health-chip {
   padding: 12px 18px;
   border-radius: 999px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-light);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
   font-weight: 600;
   min-width: 180px;
   text-align: center;
@@ -169,7 +155,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  background: var(--bg-panel);
+  background: var(--app-surface);
   border-radius: 24px;
   padding: 32px;
   border: 1px solid rgba(138, 198, 255, 0.12);
@@ -192,7 +178,7 @@ body {
 }
 
 .section-subtitle {
-  color: var(--text-muted);
+  color: var(--app-muted-foreground);
   font-size: 0.95rem;
 }
 
@@ -203,7 +189,7 @@ body {
 }
 
 .card {
-  background: var(--bg-card);
+  background: var(--color-surface-raised);
   border-radius: 18px;
   padding: 20px;
   border: 1px solid rgba(138, 198, 255, 0.14);
@@ -213,7 +199,7 @@ body {
 
 .metric-card h4 {
   margin: 0 0 12px;
-  color: var(--text-secondary);
+  color: var(--app-muted-foreground);
   font-size: 0.9rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -227,7 +213,7 @@ body {
 
 .metric-caption {
   margin: 12px 0 0;
-  color: var(--text-muted);
+  color: var(--app-muted-foreground);
   font-size: 0.9rem;
 }
 
@@ -243,7 +229,7 @@ body {
   border: 1px solid rgba(138, 198, 255, 0.28);
   border-radius: 14px;
   padding: 12px 16px;
-  color: var(--text-primary);
+  color: var(--app-foreground);
   font-size: 0.95rem;
   min-width: 220px;
 }
@@ -272,7 +258,7 @@ body {
 .workflow-meta {
   display: flex;
   justify-content: space-between;
-  color: var(--text-muted);
+  color: var(--app-muted-foreground);
   font-size: 0.85rem;
 }
 
@@ -285,8 +271,8 @@ body {
 .workflow-tag {
   padding: 6px 10px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
   font-size: 0.75rem;
   letter-spacing: 0.06em;
 }
@@ -320,13 +306,13 @@ body {
 
 .secondary-button {
   background: rgba(138, 198, 255, 0.16);
-  color: var(--accent);
+  color: var(--color-accent);
 }
 
 .empty-state {
   padding: 40px;
   text-align: center;
-  color: var(--text-muted);
+  color: var(--app-muted-foreground);
   border: 1px dashed rgba(138, 198, 255, 0.28);
   border-radius: 16px;
   background: rgba(15, 25, 55, 0.4);
@@ -350,7 +336,7 @@ body {
 
 .form-field span {
   font-size: 0.9rem;
-  color: var(--text-secondary);
+  color: var(--app-muted-foreground);
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -362,14 +348,14 @@ body {
   border-radius: 14px;
   border: 1px solid rgba(138, 198, 255, 0.28);
   background: rgba(15, 24, 54, 0.82);
-  color: var(--text-primary);
+  color: var(--app-foreground);
   font-size: 0.95rem;
   resize: vertical;
 }
 
 .form-hint {
   margin: 0;
-  color: var(--text-muted);
+  color: var(--app-muted-foreground);
   font-size: 0.85rem;
 }
 
@@ -384,7 +370,7 @@ body {
 }
 
 .analysis-placeholder {
-  color: var(--text-muted);
+  color: var(--app-muted-foreground);
 }
 
 .analysis-heading {
@@ -399,18 +385,18 @@ body {
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(107, 232, 176, 0.14);
-  color: var(--success);
+  color: var(--color-success);
   font-size: 0.75rem;
 }
 
 .badge[data-variant="warning"] {
   background: rgba(255, 220, 92, 0.12);
-  color: var(--warning);
+  color: var(--color-warning);
 }
 
 .badge[data-variant="error"] {
   background: rgba(255, 142, 142, 0.12);
-  color: var(--error);
+  color: var(--color-danger);
 }
 
 @media (max-width: 1080px) {
@@ -422,7 +408,7 @@ body {
     position: relative;
     min-height: auto;
     border-right: none;
-    border-bottom: 1px solid var(--border-light);
+    border-bottom: 1px solid var(--color-border);
     border-radius: 0 0 32px 32px;
   }
 

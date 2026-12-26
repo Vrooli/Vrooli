@@ -1,4 +1,5 @@
 import type { ContentSearchMatch } from "./api";
+import type { FileInfo } from "./api-types-operations";
 
 export type SearchMode = "files" | "content";
 
@@ -108,6 +109,17 @@ export function fuzzyScore(path: string, query: string): number {
   return score;
 }
 
+/** Return the highest-scoring file paths, evaluating each path only once. */
+export function rankFileSearch(files: readonly FileInfo[], query: string, limit = 100): FileInfo[] {
+  const ranked: Array<{ file: FileInfo; score: number }> = [];
+  for (const file of files) {
+    const score = fuzzyScore(file.path, query);
+    if (score >= 0) ranked.push({ file, score });
+  }
+  ranked.sort((left, right) => right.score - left.score);
+  return ranked.slice(0, limit).map(({ file }) => file);
+}
+
 // Get file icon color based on language
 export function getFileIconColor(language?: string): string {
   switch (language) {
@@ -116,14 +128,14 @@ export function getFileIconColor(language?: string): string {
     case "javascript":
       return "text-yellow-400";
     case "go":
-      return "text-cyan-400";
+      return "text-app-primary";
     case "python":
       return "text-green-400";
     case "rust":
       return "text-orange-400";
     case "java":
     case "kotlin":
-      return "text-red-400";
+      return "text-app-danger";
     case "css":
     case "scss":
     case "less":
@@ -135,7 +147,7 @@ export function getFileIconColor(language?: string): string {
     case "toml":
       return "text-purple-400";
     case "markdown":
-      return "text-slate-400";
+      return "text-app-muted-foreground";
     default:
       return "text-slate-500";
   }
@@ -250,7 +262,7 @@ export function highlightContent(content: string, query: string, isRegex: boolea
     <>
       {hasEllipsisBefore && <span className="text-slate-500">{"\u2026"}</span>}
       {before}
-      <mark className="bg-amber-500/30 text-amber-200 rounded px-0.5">
+      <mark className="bg-app-warning/30 text-amber-200 rounded px-0.5">
         {matchText}
       </mark>
       {after}

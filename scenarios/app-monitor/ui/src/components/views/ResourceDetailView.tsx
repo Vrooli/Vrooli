@@ -15,7 +15,7 @@ import {
 import clsx from 'clsx';
 import { resourceService } from '@/services/api';
 import { useResourcesStore } from '@/state/resourcesStore';
-import ErrorBoundary, { SectionErrorFallback } from '@/components/ErrorBoundary';
+import ErrorBoundary, { SectionErrorFallback } from '@/components/AppErrorBoundary';
 import type { ResourceDetail, ResourceStatusSummary } from '@/types';
 import './ResourceDetailView.css';
 

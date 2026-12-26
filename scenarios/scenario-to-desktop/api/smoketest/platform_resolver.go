@@ -10,14 +10,14 @@ import (
 // DefaultPlatformResolver implements PlatformResolver.
 type DefaultPlatformResolver struct {
 	executor         ProcessExecutor
-	config           Config
+	config           SmokeTestConfig
 	envReader        EnvironmentReader
 	fs               FileSystem
 	platformOverride string // For testing cross-platform behavior
 }
 
 // NewPlatformResolver creates a new platform resolver.
-func NewPlatformResolver(executor ProcessExecutor, config Config, envReader EnvironmentReader, fs FileSystem) *DefaultPlatformResolver {
+func NewPlatformResolver(executor ProcessExecutor, config SmokeTestConfig, envReader EnvironmentReader, fs FileSystem) *DefaultPlatformResolver {
 	return &DefaultPlatformResolver{
 		executor:  executor,
 		config:    config,
@@ -65,6 +65,7 @@ func (r *DefaultPlatformResolver) effectivePlatform() string {
 
 // ResolveCommand determines the command, args, and display string for running a smoke test.
 func (r *DefaultPlatformResolver) ResolveCommand(platform, artifactPath string) (string, []string, string, error) {
+	platform = smokeTestPlatform(platform)
 	switch platform {
 	case "linux":
 		return r.resolveLinuxCommand(artifactPath)
@@ -74,6 +75,27 @@ func (r *DefaultPlatformResolver) ResolveCommand(platform, artifactPath string) 
 		return r.resolveMacCommand(artifactPath)
 	default:
 		return "", nil, "", fmt.Errorf("unsupported platform for smoke test: %s", platform)
+	}
+}
+
+// smokeTestPlatform accepts the concrete target identifiers carried by the
+// desktop pipeline while keeping the OS-only command resolver contract. The
+// architecture remains part of artifact selection and status identity; it is
+// not a command-launch distinction.
+func smokeTestPlatform(platform string) string {
+	platform = strings.ToLower(strings.TrimSpace(platform))
+	if before, _, found := strings.Cut(platform, "-"); found {
+		platform = before
+	}
+	switch platform {
+	case "linux":
+		return "linux"
+	case "win", "windows":
+		return "win"
+	case "mac", "macos", "darwin":
+		return "mac"
+	default:
+		return platform
 	}
 }
 
@@ -109,32 +131,19 @@ func (r *DefaultPlatformResolver) resolveLinuxCommand(artifactPath string) (stri
 		return "", nil, "", fmt.Errorf("failed to set AppImage executable bit: %w", err)
 	}
 
-	// Prefer an extract+run fallback to avoid relying on FUSE. Some environments (containers,
-	// restricted sandboxes) cannot mount AppImages even when the artifact is otherwise valid.
-	//
-	// We try direct execution first to keep the fast path, then fall back to:
-	//   <AppImage> --appimage-extract  (into a temp dir)
-	//   ./squashfs-root/AppRun --smoke-test
-	//
-	// This keeps smoke tests viable without requiring system-level FUSE configuration.
-	script := `set -eu
-APPIMAGE="$1"
-shift
-
-# Fast path (uses FUSE mount when available)
-"$APPIMAGE" "$@" && exit 0
-
-# Fallback path (no FUSE required)
-tmp="$(mktemp -d)"
-cleanup() { rm -rf "$tmp"; }
-trap cleanup EXIT
-
-(cd "$tmp" && "$APPIMAGE" --appimage-extract >/dev/null 2>&1)
-(cd "$tmp/squashfs-root" && ./AppRun "$@")`
-
-	args := []string{"-c", script, "sh", artifactPath, "--smoke-test"}
-	display := fmt.Sprintf("%s --smoke-test (with AppImage extract fallback)", artifactPath)
-	return "sh", args, display, nil
+	// Headless workers do not need access to FUSE. Run the packaged entry
+	// point once. A nonzero exit can come from the application itself, so
+	// treating it as a mount failure would repeat effects and mask errors.
+	// A fresh root prevents the AppImage runtime from reusing leftover
+	// binaries on the warm launch. Preserve the profile independently.
+	const extractAndRun = `set -eu
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/image.XXXXXXXX")
+trap 'rm -rf -- "$scratch"' EXIT
+unset NO_CLEANUP
+TMPDIR="$scratch" APPIMAGE_EXTRACT_AND_RUN=1 "$@"`
+	args := []string{"-c", extractAndRun, "appimage", artifactPath, "--smoke-test"}
+	display := fmt.Sprintf("%s --smoke-test (AppImage extract-and-run)", artifactPath)
+	return "/bin/sh", args, display, nil
 }
 
 func (r *DefaultPlatformResolver) resolveWindowsCommand(artifactPath string) (string, []string, string, error) {

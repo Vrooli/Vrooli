@@ -77,12 +77,15 @@ export const CreditInfoSchema = z.object({
 
 // Entitlement payload schema
 export const EntitlementPayloadSchema = z.object({
+  billing_sources: z.array(z.string()).optional(),
   status: z.string(),
   plan_tier: z.string().optional(),
   price_id: z.string().optional(),
   features: z.array(z.string()).optional(),
+  app_access: z.array(z.object({ app_key: z.string().min(1), bundle_key: z.string(), status: z.string() })).optional(),
   credits: CreditInfoSchema.optional(),
   subscription: SubscriptionInfoSchema.optional(),
+  billing_cycle_start: z.number().int().optional(),
 });
 
 // Verify stripe price response schema

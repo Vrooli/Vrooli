@@ -1,0 +1,867 @@
+{
+  "_metadata": {
+    "auto_sync_enabled": true,
+    "description": "Vault-and-agents requirements: the authorization dial, the asking flow, and the project credentials connection.",
+    "last_validated_at": "2026-12-24T00:00:00-05:00",
+    "module": "vault-and-agents",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "SEC-AUTH-001",
+      "title": "Configurable authorization mode",
+      "status": "complete",
+      "prd_ref": "OT-P0-010",
+      "category": "authorization",
+      "description": "The system shall decide every request-scoped permission through one policy whose mode is configurable: strict (identities verified, roles least-privilege) or open (no identity verified, every capability granted). Open shall never be the default.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/authorization_policy_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/action_auth_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-AUTH-002",
+      "title": "Settings change the mode",
+      "status": "complete",
+      "prd_ref": "OT-P0-010",
+      "category": "authorization",
+      "description": "When an approver sets the authorization mode, the system shall persist the change so it survives a restart, and shall refuse a misspelled mode instead of silently selecting strict.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/authorization_policy_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-AUTH-003",
+      "title": "Asking comes before any grant",
+      "status": "complete",
+      "prd_ref": "OT-P0-011",
+      "category": "asking",
+      "description": "When an agent asks for a place it cannot open yet, the system shall accept the request without requiring an existing grant, and on approval shall create a grant scoped to exactly what was asked, for that agent, expiring with the ask.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/access_request_asking_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-AUTH-004",
+      "title": "A yes needs proof bound to the request",
+      "status": "complete",
+      "prd_ref": "OT-P0-011",
+      "category": "asking",
+      "description": "When an approver says yes to an ask in strict mode, the system shall require a fresh assurance token bound to that exact request and consume it, so a proof issued for one ask can never approve another.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/access_request_asking_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/job_journey_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-AUTH-005",
+      "title": "An ask carries the agent's own words",
+      "status": "complete",
+      "prd_ref": "OT-P0-011",
+      "category": "asking",
+      "description": "The system shall store the asking agent's reason, bounded, and return it as text only so it can never be mistaken for the product's own claim.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/access_request_asking_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-CRED-001",
+      "title": "Vault connects to the project credentials system",
+      "status": "complete",
+      "prd_ref": "OT-P0-012",
+      "category": "credentials",
+      "description": "The system shall resolve its own authority credentials, including the vault encryption key, through the shared project credentials system, preferring the configured environment value and otherwise reading the authority address declared in its own manifest. Project key status shall reflect active authority versions and distinguish a failed check from a missing key without exposing values.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/credential_client_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/project_credentials_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/ProjectCredentials.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-CLI-AUTH-001",
+      "title": "The authorization dial is reachable from the command line",
+      "status": "complete",
+      "prd_ref": "OT-P0-010",
+      "category": "authorization",
+      "description": "The scenario command line shall expose the authorization mode so Vrooli can query and set it operationally: `secrets-manager authorization show` and `secrets-manager authorization set <mode>`.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/domains/authorization/register_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-UI-AUTH-001",
+      "title": "The authorization dial is reachable from Settings",
+      "status": "complete",
+      "prd_ref": "OT-P0-010",
+      "category": "authorization",
+      "description": "When the operator opens Settings, the app shall show the authorization mode in force and shall let the operator switch between strict and open, reporting a failure instead of silently ignoring it.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-UI-CUT-001",
+      "title": "Reachable product pages",
+      "status": "complete",
+      "prd_ref": "OT-P0-004",
+      "category": "ux",
+      "description": "Home opens at the root. A direct link to the vault opens the password list.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-JOB-001",
+      "title": "One ask covers a job",
+      "status": "complete",
+      "prd_ref": "OT-P0-011",
+      "category": "asking",
+      "description": "When an agent asks for a job, the system shall accept a list of places and, on approval, create one grant per place, each scoped to exactly that place for that agent and expiring with the ask.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/access_request_places_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/credentials_connect_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/job_decision_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/job_journey_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/access/register_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/vault_passkey_approval_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/setup/Passkeys.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-JOB-002",
+      "title": "Changing the list voids the yes",
+      "status": "complete",
+      "prd_ref": "OT-P0-011",
+      "category": "asking",
+      "description": "The request digest shall cover the whole ordered list of places, so a decision bound to one list can never authorize another.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/access_request_places_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/job_decision_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-ACCESS-001",
+      "title": "Everyone out",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access-control",
+      "description": "When the operator sends everyone out, the system shall end every active grant and every live session for the workspace in one action, and shall do so while the vault is locked because shutting a door needs no key.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/access_control_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-ACCESS-002",
+      "title": "A locked vault shows counts, not names",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access-control",
+      "description": "The access summary shall report how many asks wait and how many grants and sessions are open, and shall carry no principal, item, or origin.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/access_control_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/workspace_privacy_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/vault_devices_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-ACCESS-003",
+      "title": "Access control is reachable from the command line",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access-control",
+      "description": "The scenario command line shall expose `secrets-manager access summary` and `secrets-manager access exit-all` so access can be checked and ended from a script.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/domains/access/register_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-UI-ACCESS-001",
+      "title": "The app shows the counts and offers Everyone out",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access-control",
+      "description": "The Access screen shall show how many asks wait and how many grants and sessions are open, and shall offer one action to send everyone out.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-ALWAYS-001",
+      "title": "Always ends after 30 quiet days",
+      "status": "complete",
+      "prd_ref": "OT-P0-014",
+      "category": "asking",
+      "description": "The system shall offer \"Always\" as the only open-ended duration, and shall not create a grant that lasts a hundred years. An Always grant shall lapse after 30 quiet days, and each protected use shall roll the window forward so only a quiet grant reaches its end.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/always_grant_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-ASK-UI-001",
+      "title": "At your door: the ask card and queue",
+      "status": "complete",
+      "prd_ref": "OT-P0-011",
+      "category": "asking",
+      "description": "The app shall show each waiting ask as one card in the design's order (who, what for, which places, what the agent says, how long, what we hold it to, yes and no), answer yes as \"Let in\" and no as \"Keep out\", say how long each has waited, and keep the design's forbidden words off the screen.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/asking/AskQueue.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-WHO-001",
+      "title": "Who can use it: the dial on every login",
+      "status": "complete",
+      "prd_ref": "OT-P0-015",
+      "category": "sharing",
+      "description": "Every login shall carry a dial: Only you (the default), Some agents or Every agent. An agent asking for an Only-you login shall be told no such login exists, and turning a login back to Only you shall end every agent grant on it.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/item_sharing_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-WHO-002",
+      "title": "A login that acts for you is never given to every agent",
+      "status": "complete",
+      "prd_ref": "OT-P0-015",
+      "category": "sharing",
+      "description": "A login marked as one that can send, publish, delete or buy for you, or is a main email, bank or card, shall never be created at or turned to Every agent, and shall not be reachable by an unbounded agent.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/item_sharing_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-DOOR-001",
+      "title": "An ask is impossible to miss",
+      "status": "complete",
+      "prd_ref": "OT-P0-016",
+      "category": "asking",
+      "description": "When one or more agents are waiting, the app shall show \"N at your door\" with an answer action on every page, refreshed without a reload, so an ask can never be missed.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-DOOR-002",
+      "title": "A locked vault shows counts, not names",
+      "status": "complete",
+      "prd_ref": "OT-P0-016",
+      "category": "access-control",
+      "description": "While the vault is locked, the access surface shall show only how many are waiting and how many are inside, shall request no names, and shall still offer Send everyone out, because shutting a door is always safe.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-REPLAY-001",
+      "title": "Last night, played: a story, not a clock",
+      "status": "complete",
+      "prd_ref": "OT-P0-017",
+      "category": "timeline",
+      "description": "The timeline replay shall go from one thing that happened to the next in time order, name each place, count visits and refusals, and, on a night of more than 20 events, join visits by the same agent to the same place into one step.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/timeline/replay.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-REPLAY-002",
+      "title": "Playing the night",
+      "status": "complete",
+      "prd_ref": "OT-P0-017",
+      "category": "timeline",
+      "description": "The replay player shall show each step in two beats (fly, then the door opens), offer pause, back, next, twice as fast and a bar with one piece per event, end on \"That was the night\" without returning to now by itself, and, with less movement set, wait for Next instead of playing.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/timeline/TimelineReplay.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-AGENTS-001",
+      "title": "Agents: who may open what",
+      "status": "complete",
+      "prd_ref": "OT-P0-018",
+      "category": "agents",
+      "description": "The app shall show one view per agent built only from real grants and asks: the logins it may open with their operations, what it is waiting for, with a table of agents by login and the current rules in plain words.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/agents/agents.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/agents/AgentsPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-PLANET-001",
+      "title": "An agent is a planet",
+      "status": "complete",
+      "prd_ref": "OT-P0-019",
+      "category": "agents",
+      "description": "The system shall give an agent a stable principal derived from the signed facts its identity token carries (the tool and the project, its conversation), so later runs of the same tool on the same project are the same agent and the grants it holds outlive a single run; a token with no signed tool shall keep the run's own principal.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/agent_planets_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/agent_planets_db_test.go",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-PLANET-002",
+      "title": "The owner names or stops an agent",
+      "status": "complete",
+      "prd_ref": "OT-P0-019",
+      "category": "agents",
+      "description": "The owner shall be able to list the agents they have met, confirm the one name an agent keeps, and stop an agent, which marks it stopped and revokes every grant it holds; the command line and the app shall both reach this.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/agent_planets_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/agents/register_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/agents/AgentsPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-CHECKUP-001",
+      "title": "Checkup: what to put right",
+      "status": "complete",
+      "prd_ref": "OT-P0-020",
+      "category": "checkup",
+      "description": "Require an unlocked vault and reveal permission. Identify reuse by keyed comparison and passwords unchanged for more than 365 days regardless of other edits. Optionally compare passwords against an operator-supplied local breach list offline. Distinguish missing or unavailable data from a completed check. Return matching item IDs without passwords or hashes.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/checkup_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/checkup_db_test.go",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/breach_check_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-CHECKUP-002",
+      "title": "Checkup is reachable and shows no secret",
+      "status": "complete",
+      "prd_ref": "OT-P0-020",
+      "category": "checkup",
+      "description": "Show password age, reuse and local breach check status in the CLI and app without exposing secrets or hashes. Name affected logins in the app and let the owner open one.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/domains/checkup/register_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/checkup/checkup.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/checkup/CheckupPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-CARD-001",
+      "title": "A card is only ever yours",
+      "status": "complete",
+      "prd_ref": "OT-P0-021",
+      "category": "vault",
+      "description": "The system shall store a card (name on card, number, expiry and security code) as an encrypted item that acts for you and is fixed at Only you: creating a card for agents shall be refused, the dial on a card shall not move to an agent, a card shall need a number, and a login already shared with agents shall not become a card.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/card_item_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-FIND-001",
+      "title": "Find, from anywhere",
+      "status": "complete",
+      "prd_ref": "OT-P0-022",
+      "category": "find",
+      "description": "The app shall offer Find from anywhere, opened with / or Ctrl/Cmd-K: typing narrows the results (a name that starts with the words first, then a name match, then a username or origin match), the arrow keys move, Enter acts (open a login or go to a page), and Escape closes. An empty query shall show pages and recent logins so Find is never blank.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/find/find.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/find/FindPalette.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-HOME-001",
+      "title": "Home answers does anyone need me",
+      "status": "complete",
+      "prd_ref": "OT-P0-023",
+      "category": "home",
+      "description": "The app shall open on Home at the root address and keep the vault at its own address: Home answers does anyone need me by naming how many agents are waiting, showing the waiting asks as the cards they are answered from, and giving the counts, and, while the vault is locked, it shall show no names and shall not read the asks.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/home/HomePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-EXT-001",
+      "title": "The extension's button tells the truth",
+      "status": "complete",
+      "prd_ref": "OT-P0-024",
+      "category": "extension",
+      "description": "The extension's toolbar button shall show exactly one of the design's seven looks, settled by one order in which the first true fact wins: not the real site, can't reach Pherkad, locked, an agent in this tab, waiting, login here, nothing. The decision shall be a pure module, decided without a browser.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "extension/lib/toolbar.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-EXT-002",
+      "title": "A look-alike address is refused",
+      "status": "complete",
+      "prd_ref": "OT-P0-025",
+      "category": "extension",
+      "description": "The extension shall flag an address that only resembles one you know and never the site itself or its subdomains: a known name buried in someone else's address, the same name with a different ending, swapped look-alike letters, or a single changed letter on the same ending. An unrelated site and a real site that merely contains a known word shall be left alone. The rule shall be a pure module, decided without a browser.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "extension/lib/lookalike.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-EXT-003",
+      "title": "The window: find, four tabs, and one ask",
+      "status": "complete",
+      "prd_ref": "OT-P0-026",
+      "category": "extension",
+      "description": "The extension's window shall show the site name, keep-open and lock, then Find, then This site, then the four tabs This site, Everything, Make and Agents. A login shall be one row that signs you in on a press, and a row shall offer to copy the username, the password and the code, one press each, asking the local program for the password and the code one at a time for this one page. An ask shall hide Find and the tabs so there is only one thing to answer. The decision shall be a pure module, decided without a browser.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "extension/lib/window.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-PICTURE-001",
+      "title": "The picture shows the same facts as cards",
+      "status": "complete",
+      "prd_ref": "OT-P0-027",
+      "category": "picture",
+      "description": "The system shall draw the design's picture from real data only: the star holds your own logins and keys as doors (rounded for a login, square for a key, wide for a card, folded for a note); the train holds the keys every agent may use; each agent is one planet whose doors are the logins it may open; and an agent that is asking raises a saucer naming the doors it wants. Home shall show the planets above its headline, and Passwords shall show the star, folding away the doors that do not match the search. It shall invent no agent, door or ask, and shall be decided by a pure module drawn without a renderer.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/picture/picture.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/picture/PlainPicture.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/home/HomePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-PICTURE-002",
+      "title": "The picture in 3D",
+      "status": "complete",
+      "prd_ref": "OT-P0-028",
+      "category": "picture",
+      "description": "The system shall place the picture in space: every planet on a ring around the star, a planet's place fixed by who it is so the sky never shuffles, each door placed against its planet, one colour per agent, and a camera that turns to the planet you press. With less movement set on the device, nothing moves and cameras cut. The placement shall be a pure module drawn without a renderer, so the same scene can be drawn by any renderer.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/picture/scene.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/picture/PlanetScene.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-PICTURE-003",
+      "title": "Checkup shows the workbench",
+      "status": "complete",
+      "prd_ref": "OT-P0-029",
+      "category": "picture",
+      "description": "The system shall draw Checkup's picture, the workbench, from the vault's own findings only: a door for each login that shares a password (marked shares a password) and for each login whose password is old (marked old password), a login that is both shown once as the worse flaw, and no door and no leak claimed that Checkup did not find. Pressing a door shall open that login.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/checkup/bench.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/checkup/BenchPicture.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/checkup/CheckupPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-PICTURE-004",
+      "title": "The Timeline shows the sky at that hour",
+      "status": "complete",
+      "prd_ref": "OT-P0-030",
+      "category": "picture",
+      "description": "The system shall draw the Timeline replay's picture, the sky at that hour, from the night's own steps only: a planet for every agent that moved, each place fixed by who the agent is; the agent in the current step lit; its ship flying on the first beat and at the door on the second; a refusal turning it away; and how many visits were joined. It shall hold nothing the steps did not.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/timeline/sky.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/timeline/SkyPicture.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/timeline/TimelineReplay.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-PASSER-001",
+      "title": "Passers-by, with limits",
+      "status": "complete",
+      "prd_ref": "OT-P0-031",
+      "category": "picture",
+      "description": "The system shall let ten passers-by drift past now and then, one at a time and about once a minute, on Home and behind every page. A passer-by shall never look like an agent, a door or a saucer, shall never wear yellow, orange-red or the teal of the moving-on button, shall cover no label, shall make no sound, and shall not appear with less movement set. Pressing one shall show plainly what it is and remember it; the ones not yet met shall come first. A setting shall turn them off.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/passers/passers.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/passers/PassersBy.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEC-PICTURE-005",
+      "title": "The picture says what things mean",
+      "status": "complete",
+      "prd_ref": "OT-P0-032",
+      "category": "picture",
+      "description": "The system shall draw the design's shapes for what things mean, from real data only: an agent not let in yet shall be a rocket, a stopped agent a grey planet, and a door on a planet shall be a mat (walks in) when it comes from a grant and a doorbell (asks first) when the agent is asking for that place right now. A place both granted and asked shall show one mat. These shapes shall appear in the plain picture and the 3D scene alike.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/picture/picture.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/picture/PlainPicture.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/picture/PlanetScene.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,627 @@
+{
+  "metadata": {
+    "name": "calendar-views-and-drawers",
+    "description": "Given a private test workspace, when Month, Week and Day are chosen and the filters, Try a change and Routines panels are opened, then each view is chosen in turn and each panel names itself and closes with Escape.",
+    "requirement": "PLAN-P1-004",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "routed_isolation": "true",
+      "requires_confirmation": "true",
+      "safety": "fixture-only",
+      "surface": "calendar"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/calendar",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Calendar"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"cal\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Calendar scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-03",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=radiogroup[name=\"Calendar view\"] >> role=radio[name=\"Month view\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Choose Month"
+        }
+      }
+    },
+    {
+      "id": "wait-04",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "role=radio[name=\"Month view\"][checked]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Month is the chosen view"
+        }
+      }
+    },
+    {
+      "id": "click-05",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=radiogroup[name=\"Calendar view\"] >> role=radio[name=\"Week view\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Choose Week"
+        }
+      }
+    },
+    {
+      "id": "wait-06",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "role=radio[name=\"Week view\"][checked]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Week is the chosen view"
+        }
+      }
+    },
+    {
+      "id": "click-07",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=radiogroup[name=\"Calendar view\"] >> role=radio[name=\"Day view\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Choose Day"
+        }
+      }
+    },
+    {
+      "id": "wait-08",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "role=radio[name=\"Day view\"][checked]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Day is the chosen view"
+        }
+      }
+    },
+    {
+      "id": "assert-09",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".cal-title small",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The day view names its date"
+        },
+        "metadata": {
+          "label": "The day view names its date"
+        }
+      }
+    },
+    {
+      "id": "click-10",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".cal-toolbar >> role=button[name=\"Try a change\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Try a change"
+        }
+      }
+    },
+    {
+      "id": "assert-11",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"Try a change\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Try a change opens"
+        },
+        "metadata": {
+          "label": "Try a change opens"
+        }
+      }
+    },
+    {
+      "id": "assert-12",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"Try a change\"] >> role=button[name=\"Add a task\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Try a change offers Add a task"
+        },
+        "metadata": {
+          "label": "Try a change offers Add a task"
+        }
+      }
+    },
+    {
+      "id": "assert-13",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"Try a change\"] >> role=button[name=\"Take a day off\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Try a change offers Take a day off"
+        },
+        "metadata": {
+          "label": "Try a change offers Take a day off"
+        }
+      }
+    },
+    {
+      "id": "assert-14",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"Try a change\"] >> role=button[name=\"Change my hours\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Try a change offers Change my hours"
+        },
+        "metadata": {
+          "label": "Try a change offers Change my hours"
+        }
+      }
+    },
+    {
+      "id": "assert-15",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"Try a change\"] >> role=button[name=\"Move a goal date\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Try a change offers Move a goal date"
+        },
+        "metadata": {
+          "label": "Try a change offers Move a goal date"
+        }
+      }
+    },
+    {
+      "id": "assert-16",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"Try a change\"] >> role=button[name=\"Cut scope\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Try a change offers Cut scope"
+        },
+        "metadata": {
+          "label": "Try a change offers Cut scope"
+        }
+      }
+    },
+    {
+      "id": "assert-17",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"dialog\"][aria-label=\"Try a change\"]:has-text(\"Nothing is saved.\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Try a change says nothing is saved"
+        },
+        "metadata": {
+          "label": "Try a change says nothing is saved"
+        }
+      }
+    },
+    {
+      "id": "key-18",
+      "action": {
+        "type": "ACTION_TYPE_KEYBOARD",
+        "keyboard": {
+          "key": "Escape",
+          "action": "KEY_ACTION_PRESS"
+        },
+        "metadata": {
+          "label": "Close Try a change"
+        }
+      }
+    },
+    {
+      "id": "assert-19",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"Try a change\"]",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "Try a change closes"
+        },
+        "metadata": {
+          "label": "Try a change closes"
+        }
+      }
+    },
+    {
+      "id": "click-20",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".cal-toolbar >> role=button[name=\"Routines\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Routines"
+        }
+      }
+    },
+    {
+      "id": "assert-21",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"Routines\"] >> role=button[name=\"New routine\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Routines offers a new routine"
+        },
+        "metadata": {
+          "label": "Routines offers a new routine"
+        }
+      }
+    },
+    {
+      "id": "key-22",
+      "action": {
+        "type": "ACTION_TYPE_KEYBOARD",
+        "keyboard": {
+          "key": "Escape",
+          "action": "KEY_ACTION_PRESS"
+        },
+        "metadata": {
+          "label": "Close Routines"
+        }
+      }
+    },
+    {
+      "id": "assert-23",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"Routines\"]",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "Routines closes"
+        },
+        "metadata": {
+          "label": "Routines closes"
+        }
+      }
+    },
+    {
+      "id": "click-24",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".cal-toolbar >> role=button[name=\"Calendars and filters\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Calendars and filters"
+        }
+      }
+    },
+    {
+      "id": "assert-25",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=menu >> role=radiogroup[name=\"Show\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Calendars and filters offers the lens"
+        },
+        "metadata": {
+          "label": "Calendars and filters offers the lens"
+        }
+      }
+    },
+    {
+      "id": "assert-26",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=menu >> role=radiogroup[name=\"Show\"] >> role=radio[name=\"Everything\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The lens offers Everything"
+        },
+        "metadata": {
+          "label": "The lens offers Everything"
+        }
+      }
+    },
+    {
+      "id": "assert-27",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=menu >> role=radiogroup[name=\"Show\"] >> role=radio[name=\"Needs me\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The lens offers Needs me"
+        },
+        "metadata": {
+          "label": "The lens offers Needs me"
+        }
+      }
+    },
+    {
+      "id": "assert-28",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=menu >> role=radiogroup[name=\"Show\"] >> role=radio[name=\"Just so I know\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The lens offers Just so I know"
+        },
+        "metadata": {
+          "label": "The lens offers Just so I know"
+        }
+      }
+    },
+    {
+      "id": "key-29",
+      "action": {
+        "type": "ACTION_TYPE_KEYBOARD",
+        "keyboard": {
+          "key": "Escape",
+          "action": "KEY_ACTION_PRESS"
+        },
+        "metadata": {
+          "label": "Close Calendars and filters"
+        }
+      }
+    },
+    {
+      "id": "assert-30",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=menu",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "Calendars and filters closes"
+        },
+        "metadata": {
+          "label": "Calendars and filters closes"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "click-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "click-03",
+      "target": "wait-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "wait-04",
+      "target": "click-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "click-05",
+      "target": "wait-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "wait-06",
+      "target": "click-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-07",
+      "source": "click-07",
+      "target": "wait-08",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-08",
+      "source": "wait-08",
+      "target": "assert-09",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-09",
+      "source": "assert-09",
+      "target": "click-10",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-10",
+      "source": "click-10",
+      "target": "assert-11",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-11",
+      "source": "assert-11",
+      "target": "assert-12",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-12",
+      "source": "assert-12",
+      "target": "assert-13",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-13",
+      "source": "assert-13",
+      "target": "assert-14",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-14",
+      "source": "assert-14",
+      "target": "assert-15",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-15",
+      "source": "assert-15",
+      "target": "assert-16",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-16",
+      "source": "assert-16",
+      "target": "assert-17",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-17",
+      "source": "assert-17",
+      "target": "key-18",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-18",
+      "source": "key-18",
+      "target": "assert-19",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-19",
+      "source": "assert-19",
+      "target": "click-20",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-20",
+      "source": "click-20",
+      "target": "assert-21",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-21",
+      "source": "assert-21",
+      "target": "key-22",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-22",
+      "source": "key-22",
+      "target": "assert-23",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-23",
+      "source": "assert-23",
+      "target": "click-24",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-24",
+      "source": "click-24",
+      "target": "assert-25",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-25",
+      "source": "assert-25",
+      "target": "assert-26",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-26",
+      "source": "assert-26",
+      "target": "assert-27",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-27",
+      "source": "assert-27",
+      "target": "assert-28",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-28",
+      "source": "assert-28",
+      "target": "key-29",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-29",
+      "source": "key-29",
+      "target": "assert-30",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "createdAt": "2026-12-11T00:00:00Z",
+  "description": "Choose and apply typography across interfaces, graphics, store assets and books. Use the licensed font registry and shared type roles; preserve human judgment where intent cannot be measured.",
+  "entry": "SKILL.md",
+  "icon": "type",
+  "id": "typography",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "typography",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 2,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "design",
+    "typography",
+    "fonts"
+  ],
+  "updatedAt": "2026-12-11T04:32:05Z"
+}

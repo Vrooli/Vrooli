@@ -1,0 +1,24 @@
+{
+  "style_id": "bold-idea-nonfiction-cover",
+  "title": "The Small Weather Book",
+  "subtitle": "Reading clouds, rain, and the sky above us",
+  "kicker": "A field guide to the air around us",
+  "promise": "Understand how weather forms and moves by looking closely at water, air, pressure and light, with clear explanations and field observations you can make yourself.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/weather/bold-idea-nonfiction-cover.png",
+  "art_sha256": "342b70e0b12db36a9ead1837124e6ef197ea8649407bada961f96711a3f686de",
+  "reading_level": "illustrated-nonfiction",
+  "trim_width_in": 8.5,
+  "trim_height_in": 11.0,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A clear, illustrated introduction to the air around us — how clouds form, why rain falls, and how to read the sky.",
+    "bullets": [
+      "Field observations and simple experiments across the book",
+      "Original illustrations and diagrams in one editorial hand"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style bold-idea-nonfiction-cover; regenerated with richer teal/amber colour for v0.3.0 and print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

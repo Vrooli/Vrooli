@@ -1,0 +1,17 @@
+{
+  "pinned": false,
+  "id": "outreach-diagnostic",
+  "title": "Outreach — diagnostic first touch",
+  "description": "Write a short, truthful first-touch message that asks about one observable workflow problem and earns a reply without pitching.",
+  "instructions": "Write for one real recipient at one business using only the supplied verified public business facts and approved offer. Open with one specific, true observation or one concrete workflow question; do not flatter or invent familiarity. State who is writing and why in one line. Make one small ask (a reply, a 15-minute conversation, or permission to send a one-page outline), never a sale or meeting demand. Keep outbound copy under 120 words unless the brief is a proposal or recap. Mark any missing personalization token as an explicit placeholder; never substitute a generic name or guessed fact. Do not claim results, client names, revenue, lead counts, guarantees or repeatability. 'I am testing this', 'I do not know yet' and 'no leads are promised' are allowed. Include a subject option and plain-text body only; no attachment, image or tracking pixel on first touch. Include the approved sender identity, business name, postal address and a working opt-out line as placeholders if the operator setup is not supplied. This is copy for operator review and Vrooli Mail exact-revision approval only; writing permission is never permission to send, draft in a provider, or contact anyone. Source: docs/marketing/playbooks/outreach-operating-system.md and scenarios/content-desk/skills/outreach-campaign/SKILL.md.",
+  "skills": ["writing-standards", "creative-pairs"],
+  "examples": [
+    "Write a diagnostic first touch to a South Jersey fence contractor about whether they can tell which source brought the last estimate request. Use only the supplied public facts, mark unknown name as a placeholder, and point to the fictional sample preview as proof.",
+    "Write a first touch to an independent dental practice asking how often a chart detail is re-typed between scheduling and billing. One workflow question, one small ask, no software pitch or patient-data request."
+  ],
+  "sources": [
+    "docs/marketing/playbooks/outreach-operating-system.md",
+    "docs/marketing/playbooks/conversation-trees.md",
+    "scenarios/content-desk/skills/outreach-campaign/SKILL.md"
+  ]
+}

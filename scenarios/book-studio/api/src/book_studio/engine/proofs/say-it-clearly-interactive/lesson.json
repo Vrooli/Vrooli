@@ -1,0 +1,311 @@
+{
+  "schema": "book-studio/interactive-lesson/v1",
+  "title": "Say It Clearly at Work",
+  "subtitle": "Practical English for shift work and café orders",
+  "slug": "say-it-clearly-at-work",
+  "series": "English at work",
+  "intro_goal": "Check a changed order before anyone starts making it.",
+  "intro_how_to": "Read each pattern aloud, then answer the practice questions without looking at the answer key. Write your replies in full sentences and check the totals back with the caller.",
+  "intro_check": "Compare your work in Part 3 · Answer key.",
+  "art": {
+    "open": {
+      "file": "assets/0.svg",
+      "alt": "Illustrated café counter with a bright open sign, striped awning and espresso machine"
+    },
+    "counter": {
+      "file": "assets/1.svg",
+      "alt": "Illustrated café counter scene between two characters during the morning shift"
+    },
+    "scene": {
+      "file": "assets/2.svg",
+      "alt": "Illustrated café storefront and counter marking the start of the morning shift"
+    },
+    "ticket": {
+      "file": "assets/ticket.svg",
+      "alt": "Order ticket 28 for Mina: six coffees and three rolls"
+    }
+  },
+  "pages": [
+    {
+      "id": "cover",
+      "kind": "cover",
+      "heading": "Say It Clearly at Work",
+      "subheading": "Unit 2 · Six for the road — getting a changed order right",
+      "art": "scene"
+    },
+    {
+      "id": "intro",
+      "kind": "intro",
+      "heading": "On the morning shift",
+      "art": "open",
+      "body": [
+        "Jo got the café open with the spare key. Now there is a line at the counter, the grinder is running, and Sam has a pencil tucked behind one ear. You are Lee. You have just tied your apron when the phone rings.",
+        "In this unit you will practise a simple habit for phone and counter orders: check the final total aloud, confirm every changed number, and write the order back only when the caller has agreed. Part 1 explains the patterns, Part 2 gives you practice, and Part 3 contains the answer key."
+      ],
+      "goal": "Check a changed order before anyone starts making it.",
+      "how_to": "On your own, read each call aloud and write your replies. With a partner, take turns being the caller and the person at the counter. Cover the answer key until you have tried your own wording.",
+      "check": "Open Part 3 · Answer key"
+    },
+    {
+      "id": "lesson-1",
+      "kind": "rule",
+      "eyebrow": "Part 1 · Learn · Lesson 1",
+      "heading": "Read the total back",
+      "lead": "When someone changes an order, say the final number aloud and wait for a yes. The word that matters is what the number means: a new total, or extra items on top of what was already ordered.",
+      "body": [
+        "“Make that six” replaces an earlier four with six. “Add six more” keeps the original four and adds six. If you are not sure which meaning the caller intends, ask for the total in all.",
+        "Reading the total back gives the caller a chance to catch a mistake before anyone pours a drink or packs a box. Pause after your question and listen for a clear yes or a correction."
+      ],
+      "pattern": {
+        "title": "The read-back pattern",
+        "items": [
+          "Listen for the change: make that… or add…",
+          "Work out the new total.",
+          "Say the final total in one short question: “So that's six altogether, right?”",
+          "Wait for a clear yes before you write it down or pass it on."
+        ]
+      },
+      "examples": [
+        {
+          "quote": "We ordered two teas. Make that five.",
+          "reply": "Five teas in all, right?",
+          "note": "2 replaced by 5"
+        },
+        {
+          "quote": "We ordered two teas. Add five more.",
+          "reply": "Seven teas in all, right?",
+          "note": "2 + 5 = 7"
+        }
+      ],
+      "tip": "If the line is noisy or the caller speaks quickly, put your pencil down and ask: “How many would you like in all?” Then read the answer back."
+    },
+    {
+      "id": "quiz-1",
+      "kind": "quiz",
+      "eyebrow": "Part 2 · Practice · Quiz 1",
+      "heading": "Check the changed count",
+      "lead": "Choose the best answer for each question. The answers and explanations are in Part 3 · Answer key.",
+      "art": "counter",
+      "questions": [
+        {
+          "id": "u2p1q1",
+          "prompt": "Mina ordered four coffees. Sam wrote 4 on the ticket. Mina says, “Could you make that six?” Which reply checks the final count?",
+          "options": [
+            "So that's six altogether, right?",
+            "So you'd like six more, right?",
+            "So that's four coffees, then?"
+          ],
+          "correct": 0,
+          "answer": "A — “So that's six altogether, right?”",
+          "why": "Six altogether means four plus two: the final total is six. “Six more” would give Mina ten."
+        },
+        {
+          "id": "u2p1q2",
+          "prompt": "A caller says, “We ordered two teas. Add five more.” Which reply checks the new total?",
+          "options": [
+            "Five teas in all, right?",
+            "Seven teas in all, right?",
+            "Two teas and five teas, right?"
+          ],
+          "correct": 1,
+          "answer": "B — “Seven teas in all, right?”",
+          "why": "“Add five more” keeps the original two, so the final total is seven. The third reply repeats the numbers without working out the total."
+        },
+        {
+          "id": "u2p1q3",
+          "prompt": "A caller ordered eight lunches and says, “Make that ten.” What do they want?",
+          "options": [
+            "Ten more lunches on top of the eight.",
+            "Ten lunches in total.",
+            "Two lunches in total."
+          ],
+          "correct": 1,
+          "answer": "B — Ten lunches in total.",
+          "why": "“Make that ten” replaces the earlier number with ten. To check, you would say: “So that's ten lunches altogether, right?”"
+        }
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "kind": "rule",
+      "eyebrow": "Part 1 · Learn · Lesson 2",
+      "heading": "Check both totals",
+      "lead": "An order can have more than one number. When a caller changes one item, repeat the other item too so neither of you loses track.",
+      "body": [
+        "Mina confirmed six coffees and three rolls. When she says “two more rolls”, the coffees stay at six and the rolls become five. Check both numbers in the same question.",
+        "If you only hear part of the request, do not guess. Ask for the missing number directly, then read the whole order back."
+      ],
+      "pattern": {
+        "title": "The two-number check",
+        "items": [
+          "Repeat the unchanged item first or second, not just the changed one.",
+          "Use “altogether” so both of you know you mean final totals.",
+          "Write the two final numbers on the ticket before you move on.",
+          "If a number is unclear, ask: “How many would you like in all?”"
+        ]
+      },
+      "examples": [
+        {
+          "quote": "Six coffees and three rolls. Could we get two more rolls?",
+          "reply": "Just checking — that's six coffees and five rolls altogether, right?",
+          "note": "Coffees stay 6; rolls become 5"
+        },
+        {
+          "quote": "Four sandwiches and two soups. Make the sandwiches six.",
+          "reply": "So that's six sandwiches and two soups altogether, right?",
+          "note": "Only the sandwiches change"
+        }
+      ],
+      "tip": "After you hang up, read the two numbers on the ticket once more. If either number is missing, fix it before the order goes to the kitchen."
+    },
+    {
+      "id": "write-1",
+      "kind": "task",
+      "eyebrow": "Part 2 · Practice · Writing task 1",
+      "heading": "Take a changed order",
+      "art": "ticket",
+      "setup": "Mina ordered four coffees for her crew. Sam wrote 4 on the ticket. You pick up the phone and Mina says, “Could you make that six?”",
+      "prompt": "Write one short reply to Mina that checks the final count before Sam starts pouring.",
+      "write": {
+        "label": "Write your reply to Mina.",
+        "lines": 5
+      },
+      "answer": "So that's six coffees altogether, right?",
+      "why": "“Six altogether” means four plus two. Asking for the total gives Mina a chance to catch a mistake before Sam pours."
+    },
+    {
+      "id": "quiz-2",
+      "kind": "quiz",
+      "eyebrow": "Part 2 · Practice · Quiz 2",
+      "heading": "Check both numbers",
+      "lead": "These questions check how you confirm a change when an order has more than one item. Answers are in Part 3 · Answer key.",
+      "questions": [
+        {
+          "id": "u2p2q1",
+          "prompt": "Mina confirmed six coffees and three rolls. She says, “And could we get two more rolls?” What are the final totals?",
+          "options": [
+            "Six coffees and five rolls.",
+            "Six coffees and two rolls.",
+            "Eight coffees and five rolls."
+          ],
+          "correct": 0,
+          "answer": "A — Six coffees and five rolls.",
+          "why": "The coffees stay at six. Add two rolls to the original three to get five rolls."
+        },
+        {
+          "id": "u2p2q2",
+          "prompt": "Which question checks both final numbers in one go?",
+          "options": [
+            "Two more rolls, right?",
+            "Just checking — that's six coffees and five rolls altogether, right?",
+            "Six coffees, yes?"
+          ],
+          "correct": 1,
+          "answer": "B — “Just checking — that's six coffees and five rolls altogether, right?”",
+          "why": "It names both final totals so the caller can confirm or correct either number before the ticket goes to the counter."
+        },
+        {
+          "id": "u2p2q3",
+          "prompt": "The caller says something about rolls, but you missed the number. What is the best next move?",
+          "options": [
+            "Guess that she wants two more rolls.",
+            "Ask: “How many rolls would you like in all?” Then read the total back.",
+            "Say nothing and hope Sam heard it."
+          ],
+          "correct": 1,
+          "answer": "B — Ask how many rolls she would like in all, then read the total back.",
+          "why": "Asking for the total gives you the missing number without guessing and lets the caller confirm it in one step."
+        }
+      ]
+    },
+    {
+      "id": "write-2",
+      "kind": "task",
+      "eyebrow": "Part 2 · Practice · Writing task 2",
+      "heading": "Confirm the change",
+      "art": "counter",
+      "setup": "Mina confirmed six coffees. The ticket also says three rolls. She says, “And could we get two more rolls?” Sam hears only the last word.",
+      "prompt": "Write one question to Mina that checks both final totals. Then write the two numbers Sam should put on the ticket.",
+      "write": {
+        "label": "Write your question to Mina and the two final numbers for the ticket.",
+        "lines": 6
+      },
+      "answer": "Just checking — that's six coffees and five rolls altogether, right? The ticket should read: 6 coffees, 5 rolls.",
+      "why": "The coffees stay at six. Add two rolls to the original three to get five. Both numbers are named and the caller gets a chance to correct either one."
+    },
+    {
+      "id": "keys",
+      "kind": "keys",
+      "heading": "Part 3 · Answer key",
+      "lead": "Compare your wording for meaning and accuracy. A good reply checks the final total aloud and waits for the caller's confirmation.",
+      "items": [
+        {
+          "id": "key-u2p1q1",
+          "source": "quiz-1",
+          "label": "Quiz 1 · Question 1 · Changed count",
+          "answer": "A — “So that's six altogether, right?”",
+          "why": "Six altogether means four plus two. “Six more” would give Mina ten."
+        },
+        {
+          "id": "key-u2p1q2",
+          "source": "quiz-1",
+          "label": "Quiz 1 · Question 2 · Add more",
+          "answer": "B — “Seven teas in all, right?”",
+          "why": "“Add five more” keeps the original two. The final total is seven."
+        },
+        {
+          "id": "key-u2p1q3",
+          "source": "quiz-1",
+          "label": "Quiz 1 · Question 3 · Make that…",
+          "answer": "B — Ten lunches in total.",
+          "why": "“Make that ten” replaces the earlier number with ten."
+        },
+        {
+          "id": "key-write-1",
+          "source": "write-1",
+          "label": "Writing task 1 · Model reply",
+          "answer": "So that's six coffees altogether, right?",
+          "why": "It checks the final total and waits for Mina's confirmation before Sam pours."
+        },
+        {
+          "id": "key-u2p2q1",
+          "source": "quiz-2",
+          "label": "Quiz 2 · Question 1 · Two items",
+          "answer": "A — Six coffees and five rolls.",
+          "why": "Coffees stay at six; three rolls plus two more makes five."
+        },
+        {
+          "id": "key-u2p2q2",
+          "source": "quiz-2",
+          "label": "Quiz 2 · Question 2 · Check both",
+          "answer": "B — “Just checking — that's six coffees and five rolls altogether, right?”",
+          "why": "It names both final totals in one question."
+        },
+        {
+          "id": "key-u2p2q3",
+          "source": "quiz-2",
+          "label": "Quiz 2 · Question 3 · Missing number",
+          "answer": "B — Ask how many rolls she would like in all, then read the total back.",
+          "why": "Asking for the total supplies the missing number and lets the caller confirm it."
+        },
+        {
+          "id": "key-write-2",
+          "source": "write-2",
+          "label": "Writing task 2 · Model confirmation",
+          "answer": "Just checking — that's six coffees and five rolls altogether, right? The ticket should read: 6 coffees, 5 rolls.",
+          "why": "The coffees stay at six. Add two rolls to the original three to get five. Both numbers are named before the order goes to the kitchen."
+        }
+      ],
+      "transfer": {
+        "id": "transfer",
+        "prompt": "A caller ordered eight lunches. “Make that ten. Oh, and two more for the drivers.” What would you ask before you hang up?",
+        "check": "“Twelve lunches altogether, including the drivers' two?” Ten replaces eight. The drivers bring the total to twelve."
+      }
+    }
+  ],
+  "provenance": {
+    "adapted_from": "Recovered Six for the road call/rule editions and the operator-preferred Running late B design",
+    "operator_feedback": "2026-12-13: Prefer B; web-first interactive education is promising if convertible to book form; make it repeatable and offer two versions. 2026-12-15: mature the interactive approach, remove header slop, use a real curriculum with practice answers in an answer key, and design the print companion as a workbook.",
+    "no_human_trial": true
+  }
+}

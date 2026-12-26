@@ -103,6 +103,7 @@ export interface RuntimeRequestOptions {
     expectText?: boolean;
     method?: string;
     body?: unknown;
+    signal?: AbortSignal;
 }
 
 // ===== Seam Interfaces =====
@@ -117,6 +118,7 @@ export interface IRuntimeHttpClient {
             method?: string;
             headers?: Record<string, string>;
             body?: string;
+            signal?: AbortSignal;
         }
     ): Promise<{ ok: boolean; status: number; text(): Promise<string>; json(): Promise<T> }>;
 }
@@ -208,6 +210,9 @@ export interface IRuntimeControlClient {
      * Wait for the runtime health endpoint to respond.
      */
     waitForHealth(timeoutMs: number): Promise<void>;
+
+    /** Wait once for service status change notifications instead of polling /readyz. */
+    waitForReady(timeoutMs: number, criticalOnly?: boolean): Promise<RuntimeReadyResponse>;
 
     /**
      * Get runtime diagnostics.

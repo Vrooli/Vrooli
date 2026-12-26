@@ -1,6 +1,7 @@
 package generation
 
 import (
+	"fmt"
 	"time"
 
 	signingtypes "scenario-to-desktop-api/signing/types"
@@ -22,22 +23,30 @@ type DesktopConfig struct {
 	AppURL         string `json:"app_url"`
 
 	// Server configuration
-	ServerType        string `json:"server_type" validate:"required,oneof=node static external executable"`
-	ServerPort        int    `json:"server_port"`
-	ServerPath        string `json:"server_path"`
-	APIEndpoint       string `json:"api_endpoint" validate:"required,url"`
-	ScenarioPath      string `json:"scenario_dist_path"`
-	ScenarioName      string `json:"scenario_name"`
-	AutoManageVrooli  bool   `json:"auto_manage_vrooli"`
-	VrooliBinaryPath  string `json:"vrooli_binary_path"`
-	DeploymentMode    string `json:"deployment_mode"`
-	ProxyURL          string `json:"proxy_url,omitempty"`
-	ExternalServerURL string `json:"external_server_url"`
-	ExternalAPIURL    string `json:"external_api_url"`
+	ServerType          string `json:"server_type" validate:"required,oneof=node static external executable"`
+	ServerPort          int    `json:"server_port"`
+	ServerPath          string `json:"server_path"`
+	APIEndpoint         string `json:"api_endpoint" validate:"required,url"`
+	ScenarioPath        string `json:"scenario_dist_path"`
+	ScenarioName        string `json:"scenario_name"`
+	AutoManageVrooli    bool   `json:"auto_manage_vrooli"`
+	VrooliBinaryPath    string `json:"vrooli_binary_path"`
+	DeploymentMode      string `json:"deployment_mode"`
+	DistributionChannel string `json:"distribution_channel,omitempty"`
+	ProxyURL            string `json:"proxy_url,omitempty"`
+	ExternalServerURL   string `json:"external_server_url"`
+	ExternalAPIURL      string `json:"external_api_url"`
 
 	// Template configuration
-	Framework    string `json:"framework" validate:"required,oneof=electron tauri neutralino"`
-	TemplateType string `json:"template_type" validate:"required,oneof=basic advanced multi_window kiosk"`
+	// Framework remains as a compatibility field for historical callers; new
+	// selection is expressed through StrategyID and checked against the registry.
+	Framework           string                       `json:"framework,omitempty"`
+	StrategyID          string                       `json:"strategy_id,omitempty"`
+	OptimizationProfile *ElectronOptimizationProfile `json:"optimization_profile,omitempty"`
+	Selection           *PackagingSelectionRecord    `json:"selection,omitempty"`
+	TemplateType        string                       `json:"template_type" validate:"required,oneof=basic advanced multi_window kiosk"`
+
+	NativeExtension *NativeExtension `json:"native_extension,omitempty"`
 
 	// Features
 	Features map[string]interface{} `json:"features"`
@@ -72,6 +81,23 @@ type DesktopConfig struct {
 	// Ports maps port keys to their configuration for template generation.
 	// Used to inject all port env vars into the bundled runtime.
 	Ports map[string]PortConfig `json:"ports,omitempty"`
+}
+
+// ElectronOptimizationProfile makes every E3 optimization independently
+// selectable and keeps the selected combination in the generated build record.
+type ElectronOptimizationProfile struct {
+	SharedRuntimeReadiness bool `json:"shared_runtime_readiness"`
+	SecureCustomSchemeUI   bool `json:"secure_custom_scheme_ui"`
+	V8SnapshotCodeCache    bool `json:"v8_snapshot_code_cache"`
+	ElectronFuses          bool `json:"electron_fuses"`
+}
+
+func (p ElectronOptimizationProfile) Empty() bool {
+	return !p.SharedRuntimeReadiness && !p.SecureCustomSchemeUI && !p.V8SnapshotCodeCache && !p.ElectronFuses
+}
+
+func (p ElectronOptimizationProfile) Identity() string {
+	return fmt.Sprintf("readiness=%t;custom_scheme=%t;v8_cache=%t;fuses=%t", p.SharedRuntimeReadiness, p.SecureCustomSchemeUI, p.V8SnapshotCodeCache, p.ElectronFuses)
 }
 
 // UpdateConfig configures auto-updates for the desktop application.
@@ -190,17 +216,18 @@ type ConnectionConfig struct {
 
 // QuickGenerateRequest is the request for quick desktop generation.
 type QuickGenerateRequest struct {
-	ScenarioName     string   `json:"scenario_name"`
-	TemplateType     string   `json:"template_type"`
-	DeploymentMode   string   `json:"deployment_mode"`
-	AutoManageVrooli *bool    `json:"auto_manage_vrooli"`
-	LegacyAutoManage *bool    `json:"auto_manage_tier1"`
-	ProxyURL         string   `json:"proxy_url"`
-	LegacyServerURL  string   `json:"server_url"`
-	LegacyAPIURL     string   `json:"api_url"`
-	BundleManifest   string   `json:"bundle_manifest_path"`
-	VrooliBinary     string   `json:"vrooli_binary_path"`
-	Platforms        []string `json:"platforms"`
+	ScenarioName        string   `json:"scenario_name"`
+	TemplateType        string   `json:"template_type"`
+	DeploymentMode      string   `json:"deployment_mode"`
+	AutoManageVrooli    *bool    `json:"auto_manage_vrooli"`
+	LegacyAutoManage    *bool    `json:"auto_manage_tier1"`
+	ProxyURL            string   `json:"proxy_url"`
+	LegacyServerURL     string   `json:"server_url"`
+	LegacyAPIURL        string   `json:"api_url"`
+	BundleManifest      string   `json:"bundle_manifest_path"`
+	DistributionChannel string   `json:"distribution_channel,omitempty"`
+	VrooliBinary        string   `json:"vrooli_binary_path"`
+	Platforms           []string `json:"platforms"`
 }
 
 // GenerateResponse is the response from generation endpoints.
@@ -208,7 +235,7 @@ type GenerateResponse struct {
 	// Deprecated: Use PipelineID instead. Will be removed in a future release.
 	BuildID string `json:"build_id"`
 	// PipelineID is the canonical identifier for tracking this build.
-	// Use this with /api/v1/pipeline/{id} endpoints for status and task spawning.
+	// Use PipelineService.Get with PipelineID for status and task spawning.
 	PipelineID          string            `json:"pipeline_id"`
 	Status              string            `json:"status"`
 	ScenarioName        string            `json:"scenario_name,omitempty"`

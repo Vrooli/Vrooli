@@ -1,0 +1,56 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/catalog-asset.schema.json",
+  "kind": "catalog-asset",
+  "schemaVersion": "1.0.0",
+  "api": {
+    "variants": { "mode": ["split", "unified"] },
+    "modes": [],
+    "parts": []
+  },
+  "asset": {
+    "id": "data-display.diff-viewer",
+    "name": "DiffViewer",
+    "kind": "component",
+    "surface": "raised",
+    "domain": "data-display",
+    "description": "A split or unified diff surface that accepts whole-file values or structured unified patches, preserves file and hunk headers with original line origins, anchors comments, and bounds large-patch rendering.",
+    "targets": [
+      "react-vite"
+    ],
+    "slot": "ui-primitive",
+    "delivery": "adopted",
+    "target": {
+      "priority": "P0",
+      "maturity": "production-ready"
+    }
+  },
+  "dependencies": {
+    "requires": [
+      {
+        "asset": "hooks.use-locale",
+        "reason": "User-facing copy resolves through the adopting host locale bridge."
+      }
+    ]
+  },
+  "expects": [],
+  "requiredCapabilities": [
+    "semantic-structure",
+    "keyboard-operable",
+    "focus-order",
+    "accessible-naming",
+    "no-horizontal-overflow",
+    "content-reflow",
+    "responsive-transformation",
+    "reading-order-honest",
+    "non-color-status",
+    "forced-colors-legibility"
+  ],
+  "requiredStates": [
+    "default",
+    "empty"
+  ],
+  "qualityGates": [
+    "rendered"
+  ],
+  "rationale": "Patch consumers need file and hunk context plus original old/new line origins so comments and review actions stay attached to the source. The viewer owns parsing and bounded presentation; file selection and approval remain with the consuming workflow."
+}

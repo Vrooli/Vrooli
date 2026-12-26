@@ -1,0 +1,298 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "anchor": 1793237220000,
+        "display": "annotate",
+        "role": "deadline",
+        "text": "08:53:33 UTC"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Mention",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-kind",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.time-mention']",
+          "value": "clock"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.time-mention'] [data-rcl-time-mention-badge][data-state='upcoming']",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "08:53:33 UTC"
+        }
+      ],
+      "id": "default",
+      "name": "Clock time with a deadline",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "anchor": 1793237220000,
+        "display": "annotate",
+        "role": "promise",
+        "text": "in 20 minutes"
+      },
+      "axis": "role",
+      "composition": {
+        "specimen": {
+          "export": "Mention",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "role": [
+          "promise"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-kind",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.time-mention']",
+          "value": "relative-offset"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.time-mention'] [data-rcl-time-mention-badge]",
+          "value": "1"
+        }
+      ],
+      "id": "role-promise",
+      "name": "Promise",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "anchor": null,
+        "display": "annotate",
+        "role": "deadline",
+        "text": "08:53:33 UTC"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Mention",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.time-mention'] [data-rcl-time-mention-badge]",
+          "value": "0"
+        },
+        {
+          "kind": "text",
+          "value": "08:53:33 UTC"
+        }
+      ],
+      "id": "without-anchor",
+      "name": "No send time",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "anchor": 1793237220000,
+        "display": "relative",
+        "role": "deadline",
+        "text": "08:53:33 UTC"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Mention",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "in 7h 22m"
+        }
+      ],
+      "id": "relative-display",
+      "name": "Relative display",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "anchor": 1793237220000,
+        "before": "The planner sync is at ",
+        "display": "annotate",
+        "text": "9:30"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Mention",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.time-mention']",
+          "value": "unzoned"
+        },
+        {
+          "kind": "text",
+          "value": "9:30"
+        }
+      ],
+      "id": "unzoned",
+      "name": "Time without a zone",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "anchor": 1793237220000,
+        "display": "annotate",
+        "text": "Wednesday, Oct 27"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Mention",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.time-mention']",
+          "value": "lint"
+        }
+      ],
+      "id": "lint",
+      "name": "Weekday that does not match",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "anchor": 1793237220000,
+        "display": "annotate",
+        "role": "deadline",
+        "text": "08:53:33 UTC"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Mention",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Time details",
+          "role": "dialog"
+        },
+        {
+          "kind": "text",
+          "value": "2026-10-29T08:53:33Z"
+        },
+        {
+          "kind": "role",
+          "name": "Relative",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Copy UTC timestamp",
+          "role": "button"
+        }
+      ],
+      "id": "details",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-testid='data-display.time-mention']"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Details card",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "anchor": 1793237220000,
+        "display": "annotate",
+        "role": "deadline",
+        "text": "2026-10-28T21:30:15.123456789123456789123456789123456789123456789123456789123456789-04:00"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Mention",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-time-mention]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "2026-10-28T21:30:15."
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-time-mention]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long ISO instant wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "anchor": 1793237220000,
+        "display": "annotate",
+        "text": ""
+      },
+      "composition": {
+        "specimen": {
+          "export": "Mention",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-time-mention]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No time expression",
+      "reason": "Empty text holds no time expression, so detection finds no mention and the specimen renders nothing.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    }
+  ],
+  "title": "TimeMention"
+}

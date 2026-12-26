@@ -1,4 +1,3 @@
-// DOC: docs/internal/SEAMS.md#voice-command-parser-seam
 //
 // Voice Command Parser — detects and parses voice commands from transcribed text.
 //
@@ -107,6 +106,8 @@ function maxEditDistance(pattern: string): number {
  * @returns Parsed command with confidence, or null if no command detected.
  */
 export function parseCommandDirect(text: string): ParsedCommand | null {
+  // Never fuzzy-match a composer phrase to terminal Enter.
+  if (/^\s*(?:literal|send\s+message|focus\s+message\s+input)\b/i.test(text)) return null;
   if (!text) return null;
 
   const normalizedText = stripPunctuation(text.toLowerCase());

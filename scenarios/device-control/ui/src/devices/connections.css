@@ -1,0 +1,202 @@
+dialog.sheet:has(.connect-grid) {
+  width: min(680px, 94vw);
+  padding-inline: 24px;
+}
+.connect-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.connect-grid .choice {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 0 13px;
+  min-width: 0;
+  border-radius: 18px;
+  text-align: start;
+  white-space: normal;
+  overflow: hidden;
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+}
+.connect-grid .choice span {
+  margin: 0 13px;
+  overflow-wrap: anywhere;
+}
+.connect-grid .choice strong,
+.connect-grid .choice small {
+  display: block;
+}
+.connect-grid .choice strong {
+  font-size: 15px;
+  line-height: 1.32;
+}
+.connect-grid .choice small {
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 480;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.browser-chooser-copy strong {
+  display: block;
+  font-size: 16px;
+}
+.browser-chooser-copy p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.browser-options {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.connect-scene {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+  border-radius: 17px;
+  background-image: radial-gradient(ellipse at 20% 10%, #ffffffe6, transparent 95%);
+  isolation: isolate;
+}
+.connect-scene svg {
+  display: block;
+  aspect-ratio: 220/120;
+  height: clamp(108px, 18dvh, 156px);
+  max-width: 100%;
+}
+.connect-scene.compact {
+  border-radius: 0;
+}
+.connect-scene.compact svg {
+  width: 94%;
+  height: auto;
+  max-height: 116px;
+  transform: scale(0.94);
+  transition: transform 0.4s cubic-bezier(0.18, 0.87, 0.32, 1);
+}
+@media (hover: hover) {
+  .connect-grid .choice:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .choice:hover .connect-scene svg {
+    transform: scale(1.03);
+  }
+}
+.connect-scene:not(.compact) .connect-float,
+.choice:is(:hover, :focus-visible) .connect-float {
+  animation: connect-float 4s ease-in-out infinite;
+}
+.connect-scene:not(.compact) .connect-arrow,
+.choice:is(:hover, :focus-visible) .connect-arrow {
+  animation: connect-travel 3.7s cubic-bezier(0.4, 0, 0.25, 1) infinite;
+}
+.connect-scene:not(.compact) .connect-pulse,
+.choice:is(:hover, :focus-visible) .connect-pulse {
+  animation: connect-pulse 3.7s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes connect-float {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes connect-travel {
+  0%,
+  100% {
+    transform: translate(17px, 14px);
+  }
+  41%,
+  67% {
+    transform: translate(0, 0);
+  }
+  47% {
+    transform: translate(1px, 1px);
+  }
+}
+@keyframes connect-pulse {
+  40%,
+  61% {
+    transform: scale(1);
+  }
+  47% {
+    transform: scale(0.68);
+  }
+  53% {
+    transform: scale(1.18);
+  }
+}
+@media (max-width: 600px) {
+  dialog.sheet:has(.connect-grid) {
+    width: 100%;
+    padding-inline: max(16px, env(safe-area-inset-left));
+  }
+  .connect-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .connect-grid .choice {
+    gap: 8px;
+    padding-bottom: 10px;
+    border-radius: 15px;
+  }
+  .connect-grid .choice span {
+    margin: 0 11px;
+  }
+  .connect-grid .choice strong {
+    font-size: 14px;
+  }
+  .connect-scene.compact svg {
+    max-height: 10.5dvh;
+  }
+  .connect-scene:not(.compact) svg {
+    height: 110px;
+  }
+}
+
+.setup-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  counter-reset: step;
+}
+.setup-steps li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 11px;
+  align-items: baseline;
+  line-height: 1.5;
+  font-weight: 510;
+}
+.setup-steps li::before {
+  counter-increment: step;
+  content: counter(step);
+  font-variant-numeric: tabular-nums;
+  line-height: 26px;
+  border-radius: 50%;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 720;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+.setup-hint summary {
+  color: var(--accent);
+  cursor: pointer;
+  padding-block: 6px;
+}
+.setup-hint p {
+  font-size: 0.9rem;
+  text-wrap: pretty;
+  color: var(--muted);
+}

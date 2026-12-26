@@ -1,0 +1,23 @@
+.nooch .daylist { min-width: 0; container-type: inline-size; }
+.nooch .daylist > .row { padding: 18px 20px 6px; gap: 8px; flex-wrap: wrap; }
+.nooch .timeline-body { padding: 0 8px 8px; }
+.nooch .timeline-body > p { padding: 16px 12px; }
+.nooch .daylist .li::before { background: var(--hov); }
+.nooch .daylist .li.done .art { opacity: .92; }
+.nooch .daylist .li .xs { font-weight: 650; }
+.nooch .daylist .timeline-meal { text-align: start; gap: 1px; min-width: 0; }
+.nooch .daylist .timeline-meal:hover .h { text-decoration: underline; }
+.nooch .daylist .fastrow { color: var(--ink2); }
+.nooch .daylist .t-col, .nooch .daylist .nowline span { line-height: 1.2; }
+.nooch .daylist .chk svg { transition: stroke-dashoffset .3s var(--out); }
+@container (max-width: 480px) {
+  .nooch .daylist .kc { display: none; }
+  .nooch .daylist .t-col, .nooch .daylist .nowline span { width: 50px; font-size: 12px; }
+  .nooch .daylist .li { gap: 9px; padding-inline: 8px; }
+  .nooch .daylist .nowline { padding-inline: 8px; }
+  .nooch .daylist > .row { padding-inline: 16px; }
+  .nooch .daylist .btn.sm { padding-inline: 4px; font-size: 13px; }
+}
+.nooch .daylist .timeline-meal { overflow: hidden; align-items: stretch; }
+.nooch .daylist .timeline-meal .clip { display: block; min-width: 0; max-width: 100%; text-align: start; }
+.nooch .daylist .timeline-meal .strike { display: inline; }

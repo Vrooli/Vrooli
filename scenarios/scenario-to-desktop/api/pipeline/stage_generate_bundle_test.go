@@ -10,6 +10,15 @@ import (
 	"scenario-to-desktop-api/generation"
 )
 
+func TestApplyBundleConfigCarriesDistributionIntoDesktopTemplateConfig(t *testing.T) {
+	for _, channel := range []string{"direct", "apple-store", "google-play", "microsoft-store"} {
+		config := &generation.DesktopConfig{}
+		input := &StageInput{BundleResult: &bundle.PackageResult{ManifestPath: "bundle.json", ManifestContent: map[string]interface{}{"distribution": channel}}}
+		(&GenerateStage{}).applyBundleConfig(input, config, newStageResult(StageGenerate, NewRealTimeProvider()))
+		if config.DistributionChannel != channel { t.Fatalf("channel %q propagated as %q", channel, config.DistributionChannel) }
+	}
+}
+
 // =============================================================================
 // Bundled mode tests
 // =============================================================================
@@ -46,6 +55,19 @@ func (m *mockAnalyzer) CreateDesktopConfigFromMetadata(metadata *generation.Scen
 // capturingService captures the config passed to QueueBuild.
 type capturingService struct {
 	lastConfig *generation.DesktopConfig
+}
+
+func TestBuildDesktopConfigCarriesStrategyOverride(t *testing.T) {
+	analyzer := &mockAnalyzer{metadata: &generation.ScenarioMetadata{Name: "test-app", DisplayName: "Test App", HasUI: true}}
+	stage := NewGenerateStage(WithScenarioAnalyzer(analyzer))
+	input := &StageInput{Config: &PipelineConfig{ScenarioName: "test-app", DeploymentMode: DeploymentModeProxy, StrategyID: generation.DefaultStrategyID}}
+	config, err := stage.buildDesktopConfig(input, analyzer.metadata, &StageResult{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.StrategyID != generation.DefaultStrategyID {
+		t.Fatalf("strategy_id=%q", config.StrategyID)
+	}
 }
 
 func (s *capturingService) Generate(buildID string, config *generation.DesktopConfig) {
@@ -86,7 +108,7 @@ func TestGenerateStage_BundledMode_SetsScenarioPathToBundle(t *testing.T) {
 	)
 
 	input := &StageInput{
-		Config: &Config{
+		Config: &PipelineConfig{
 			ScenarioName:   "test-app",
 			DeploymentMode: "bundled", // Bundled mode
 			Platforms:      []string{"linux"},
@@ -146,7 +168,7 @@ func TestGenerateStage_NonBundledMode_PreservesSourcePath(t *testing.T) {
 	)
 
 	input := &StageInput{
-		Config: &Config{
+		Config: &PipelineConfig{
 			ScenarioName:   "test-app",
 			DeploymentMode: "external-server", // Non-bundled mode
 			Platforms:      []string{"linux"},
@@ -206,7 +228,7 @@ func TestGenerateStage_BundledMode_ExtractsBundleIPC(t *testing.T) {
 	}
 
 	input := &StageInput{
-		Config: &Config{
+		Config: &PipelineConfig{
 			ScenarioName:   "test-app",
 			DeploymentMode: "bundled",
 			Platforms:      []string{"linux"},
@@ -285,7 +307,7 @@ func TestGenerateStage_BundledMode_NilManifestContent(t *testing.T) {
 	)
 
 	input := &StageInput{
-		Config: &Config{
+		Config: &PipelineConfig{
 			ScenarioName:   "test-app",
 			DeploymentMode: "bundled",
 			Platforms:      []string{"linux"},

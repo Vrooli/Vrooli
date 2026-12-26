@@ -21,10 +21,13 @@ type manualValidationEntry struct {
 	ArtifactPath  string `json:"artifact_path,omitempty"`
 	Notes         string `json:"notes,omitempty"`
 	Action        string `json:"action,omitempty"` // "validate" or "invalidate"
+	Scenario      string `json:"scenario,omitempty"`
+	AttestedAt    string `json:"attested_at,omitempty"`
+	AttestedBy    string `json:"attested_by,omitempty"`
 }
 
 // loadManualFromFile loads manual validations from a JSONL file.
-func loadManualFromFile(ctx context.Context, reader Reader, filePath string) (*types.ManualManifest, error) {
+func loadManualFromFile(ctx context.Context, reader Reader, filePath, scenarioName string) (*types.ManualManifest, error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -40,6 +43,7 @@ func loadManualFromFile(ctx context.Context, reader Reader, filePath string) (*t
 
 	// Parse JSONL (one JSON object per line)
 	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -49,6 +53,18 @@ func loadManualFromFile(ctx context.Context, reader Reader, filePath string) (*t
 		var entry manualValidationEntry
 		if err := json.Unmarshal([]byte(line), &entry); err != nil {
 			continue // Skip invalid entries
+		}
+
+		if entry.AttestedAt != "" || entry.AttestedBy != "" {
+			validation, ok := convertAttestation(entry, scenarioName)
+			if ok {
+				validation.ArtifactPath = filePath
+				previous, exists := manifest.Get(validation.RequirementID)
+				if !exists || !validation.ValidatedAt.Before(previous.ValidatedAt) {
+					manifest.Add(validation)
+				}
+			}
+			continue
 		}
 
 		validation := convertManualEntry(entry)
@@ -63,7 +79,31 @@ func loadManualFromFile(ctx context.Context, reader Reader, filePath string) (*t
 		manifest.Add(validation)
 	}
 
-	return manifest, nil
+	return manifest, scanner.Err()
+}
+
+// Business Health writes positive attestations with its own identity and expiry.
+func convertAttestation(entry manualValidationEntry, scenarioName string) (types.ManualValidation, bool) {
+	if entry.Scenario != scenarioName || strings.TrimSpace(entry.RequirementID) == "" ||
+		strings.TrimSpace(entry.AttestedBy) == "" || entry.Status != "" || entry.Action != "" {
+		return types.ManualValidation{}, false
+	}
+	attestedAt, err := time.Parse(time.RFC3339, entry.AttestedAt)
+	if err != nil {
+		return types.ManualValidation{}, false
+	}
+	expiresAt, err := time.Parse(time.RFC3339, entry.ExpiresAt)
+	if err != nil || !expiresAt.After(attestedAt) {
+		return types.ManualValidation{}, false
+	}
+	return types.ManualValidation{
+		RequirementID: strings.TrimSpace(entry.RequirementID),
+		Status:        string(types.LivePassed),
+		ValidatedBy:   entry.AttestedBy,
+		ValidatedAt:   attestedAt,
+		ExpiresAt:     expiresAt,
+		Notes:         entry.Notes,
+	}, true
 }
 
 // convertManualEntry converts a raw entry to ManualValidation.

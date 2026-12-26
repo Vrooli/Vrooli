@@ -4,7 +4,7 @@
   justify-content: center;
   gap: 0.65rem;
   padding: 1rem 1.1rem;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(9, 12, 22, 0.82);
   backdrop-filter: blur(2px);
 }

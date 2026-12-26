@@ -1,0 +1,24 @@
+{
+  "coverage": "NOW",
+  "description": "Business Suite landing visits through checkout, test payment, ledger reconciliation and verified result delivery. The first row shows the observed referral mix.",
+  "format": "integer",
+  "id": "market_scan_test_acquisition",
+  "kind": "funnel",
+  "label": "Company Market Scan · Test site acquisition",
+  "shape": "series",
+  "source": {
+    "binding": "scenario:landing-page-business-suite",
+    "contractVersion": "business-digest.v1",
+    "expectedUnit": "count",
+    "featureId": "commerce_funnel/test/acquisition:business-suite:company-market-scan:1",
+    "integrationId": "landing-page-business-suite",
+    "origin": "production",
+    "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+    "select": "commerce_funnel/test/acquisition:business-suite:company-market-scan:1",
+    "selector": "commerce_funnel/test/acquisition:business-suite:company-market-scan:1",
+    "sourceTimePolicy": "producer_required",
+    "team": "monetization",
+    "ttlSeconds": 300
+  },
+  "unit": "count"
+}

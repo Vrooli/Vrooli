@@ -1,0 +1,630 @@
+{
+  "$schema": "../../../../.vrooli/schemas/service.schema.json",
+  "version": "1.0.0",
+  "service": {
+    "parent": "vrooli",
+    "name": "device-control",
+    "displayName": "Device Control",
+    "description": "Operate authorized browser, desktop, mobile and TV surfaces. Record interactions, run reusable workflows and inspect verification evidence.",
+    "version": "0.0.1",
+    "type": "business-application",
+    "category": "ai_tools",
+    "tags": [
+      "react-ui",
+      "go-api"
+    ]
+  },
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "provider": "scenario-authenticator",
+    "resource": "device-control",
+    "default_mode": "personal_local",
+    "supported_modes": ["personal_local"],
+    "human_sign_in": "disabled",
+    "scenario_audience": "scenario-authenticator:device-control",
+    "requires_authenticator": false,
+    "offline": true,
+    "public_routes": ["/health", "/api/v1/health"],
+    "protected_routes": ["/api/v1/"]
+  },
+  "plugin": {
+    "slug": "website-verification",
+    "skills": [
+      {
+        "name": "verify-website",
+        "source": "skills/verify-website/SKILL.md",
+        "command_groups": ["verify"]
+      }
+    ],
+    "mcp": {
+      "name": "website-verification",
+      "command": "./verification/bin/device-control-verification",
+      "args": ["--service"],
+      "authentication": "user_config"
+    },
+    "standalone": {
+      "install_script": "verification/install.sh",
+      "runtime_binaries": ["verification/bin/device-control-verification"],
+      "resources": []
+    }
+  },
+  "ports": {
+    "api": {
+      "env_var": "API_PORT",
+      "description": "Go API server",
+      "range": "15000-19999"
+    },
+    "ui": {
+      "env_var": "UI_PORT",
+      "description": "React UI",
+      "range": "20000-24999"
+    },
+    "playwright_driver": {
+      "env_var": "PLAYWRIGHT_DRIVER_PORT",
+      "description": "Playwright driver HTTP server port",
+      "range": "24400-24499"
+    },
+    "playwright_driver_metrics": {
+      "env_var": "PLAYWRIGHT_DRIVER_METRICS_PORT",
+      "description": "Playwright driver Prometheus metrics port",
+      "range": "24400-24499"
+    }
+  },
+  "lifecycle": {
+    "version": "2.0.0",
+    "health": {
+      "description": "Standard API/UI health checks",
+      "endpoints": {
+        "api": "/health",
+        "ui": "/health"
+      },
+      "checks": [
+        {
+          "name": "api_endpoint",
+          "type": "http",
+          "target": "http://localhost:${API_PORT}/health",
+          "critical": true,
+          "timeout": 10000,
+          "interval": 30000
+        },
+        {
+          "name": "ui_endpoint",
+          "type": "http",
+          "target": "http://localhost:${UI_PORT}/health",
+          "timeout": 5000,
+          "interval": 30000
+        }
+      ],
+      "startup_grace_period": 15000
+    }
+  },
+  "dependencies": {
+    "scenarios": {
+      "vrooli-bridge": {
+        "purpose": "Trusted machine inventory, scoped dispatch and audit for Bridge-backed surfaces.",
+        "required": false,
+        "degraded_behavior": "Bridge-backed targets report an unavailable host. Local isolated browsers keep their separate session authority.",
+        "startup_policy": "try_start",
+        "bundle_policy": "discover"
+      },
+      "ai-gateway": {
+        "purpose": "Provider-neutral inference for ai.* flow steps and the vision rung of the target resolution ladder.",
+        "required": false,
+        "degraded_behavior": "ai.* steps report unavailable naming the missing gateway capability. Flows without ai.* steps run unaffected; this scenario never falls back to a direct provider call.",
+        "startup_policy": "try_start"
+      },
+      "agent-manager": {
+        "purpose": "Issue signed run identity and scoped turns for isolated browsers, approved tabs, shared devices and bounded goals.",
+        "config": {
+          "declarations": {
+            "reconcile": true,
+            "profileMode": "update_if_unmodified",
+            "sources": [
+              ".vrooli/agent-manager/prioritize-check-profile.json",
+              ".vrooli/agent-manager/prioritize-check.json"
+            ]
+          }
+        },
+        "required": false,
+        "degraded_behavior": "Agent mode and agent turns report unavailable. Human control and flow authoring and execution remain available.",
+        "startup_policy": "try_start"
+      },
+      "prompt-manager": {
+        "purpose": "Hosts the operator skill that teaches an agent this scenario's CLI contract.",
+        "required": false,
+        "degraded_behavior": "Skill discovery needs the prompt catalog. Existing signed runs and direct device controls keep their normal authority.",
+        "startup_policy": "ignore",
+        "bundle_policy": "discover"
+      },
+      "audio-tools": {
+        "purpose": "Optional shared voice input and audio output for device-control voice capabilities.",
+        "required": false,
+        "version": "0.0.1",
+        "versionRange": ">=0.0.1",
+        "degraded_behavior": "Voice input and output report unavailable; device discovery, leases, flows, and non-audio verbs remain unaffected.",
+        "startup_policy": "ignore",
+        "bundle_policy": "discover"
+      },
+      "scenario-authenticator": {
+        "purpose": "Authenticates the bridge-backed local control connection.",
+        "required": false,
+        "version": "0.0.1",
+        "versionRange": ">=0.0.1",
+        "degraded_behavior": "Bridge-backed devices report unavailable with an authentication dependency reason; no device verb is dispatched.",
+        "startup_policy": "try_start",
+        "bundle_policy": "discover"
+      },
+      "vrooli-memory": {
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "purpose": "Scoped recall and immutable attempt capture for programs that use learn.* verbs.",
+        "degraded_behavior": "Programs run without advice; captures queue in program-runtime's outbox until memory returns.",
+        "bundle_policy": "discover"
+      },
+      "experience-manager": {
+        "required": false,
+        "version": "0.0.1",
+        "versionRange": ">=0.0.1",
+        "description": "Resolve the application’s authored readiness profile for capture.",
+        "degraded_behavior": "Readiness-profile resolution is unavailable while experience-manager is stopped; capture and execution APIs continue with their bounded default readiness behavior.",
+        "startup_policy": "try_start",
+        "bundle_policy": "discover"
+      },
+      "landing-page-business-suite": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "version": "0.0.1",
+        "versionRange": ">=0.0.1",
+        "description": "Optional subscription and metering authority for paid product features",
+        "runtime_only": true,
+        "runtime_only_rationale": "Device Control resolves the local billing service through the control plane and verifies entitlements over HTTP.",
+        "degraded_behavior": "Workflow execution remains available. Paid features require their configured subscription authority.",
+        "bundle_policy": "discover",
+        "startup_policy": "ignore"
+      },
+      "workflow-health": {
+        "enabled": true,
+        "required": false,
+        "startup_policy": "try_start",
+        "purpose": "Validate scenario workflows and run the reviewed selection through the local owner transport.",
+        "degraded_behavior": "Local drafts remain editable. Referenced validations require the workflow owner.",
+        "bundle_policy": "either"
+      },
+      "search-hub": {
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "purpose": "Federated search for find-flows candidates.",
+        "degraded_behavior": "find-flows returns only local workflows.",
+        "bundle_policy": "discover"
+      },
+      "integration-hub": {
+        "required": false,
+        "startup_policy": "ignore",
+        "bundle_policy": "discover",
+        "runtime_only": true,
+        "runtime_only_rationale": "Resolve the owner-approved Browserbase grant over the private local transport.",
+        "degraded_behavior": "Hosted browsers are unavailable. Personal and managed browser sessions remain independent."
+      },
+      "web-console": {
+        "required": false,
+        "startup_policy": "ignore",
+        "bundle_policy": "discover",
+        "runtime_only": true,
+        "runtime_only_rationale": "Resolve the local settings link for Browserbase and the owner conversation for a shared browser.",
+        "degraded_behavior": "Use Studio locally. No private browser is silently substituted.",
+        "purpose": "Link back to the operator workspace without starting another instance of the embedding application."
+      },
+      "scenario-to-extension": {
+        "required": false,
+        "startup_policy": "ignore",
+        "bundle_policy": "discover",
+        "runtime_only": true,
+        "runtime_only_rationale": "Verify the selected Chrome installation artifact with the extension packaging owner.",
+        "degraded_behavior": "New extension verification is unavailable. Use an isolated browser for tasks that do not require a personal tab."
+      },
+      "scenario-to-android": {
+        "required": false,
+        "startup_policy": "ignore",
+        "bundle_policy": "discover",
+        "runtime_only": true,
+        "runtime_only_rationale": "Resolve an approved Android build reference before installation.",
+        "degraded_behavior": "Release references cannot be resolved. Already attached devices remain controllable under their leases."
+      },
+      "performance-health": {
+        "required": false,
+        "startup_policy": "ignore",
+        "bundle_policy": "discover",
+        "runtime_only": true,
+        "runtime_only_rationale": "Run an explicitly reviewed Lighthouse check through its local service.",
+        "degraded_behavior": "Report unavailable for this check. A required missing result prevents a pass."
+      },
+      "ui-health": {
+        "required": false,
+        "startup_policy": "ignore",
+        "bundle_policy": "discover",
+        "runtime_only": true,
+        "runtime_only_rationale": "Compare the two reviewed images over the private local transport.",
+        "degraded_behavior": "No visual comparison is produced. Retain the run and report the missing evidence."
+      }
+    },
+    "resources": {}
+  },
+  "storage": {
+    "entries": {
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "device-control.db",
+        "format": "sqlite",
+        "regenerable": false,
+        "rationale": "Durable inventory, leases, flows, audit data and private Android checkpoints.",
+        "budget": {
+          "max_bytes": "1GiB",
+          "rationale": "Detect unexpected growth without reclaiming durable provider data."
+        },
+        "sqlite_maintenance": {
+          "mode": "reuse",
+          "rationale": "Checkpoint count and age limits bound the working set. SQLite reuses pages released by the history retention loop."
+        }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "device-control.db-wal",
+        "format": "sqlite",
+        "regenerable": false,
+        "rationale": "SQLite owns writes and checkpointing for its write-ahead log."
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "device-control.db-shm",
+        "format": "sqlite",
+        "regenerable": false,
+        "rationale": "SQLite owns the live shared-memory coordination file."
+      },
+      "evidence": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "evidence",
+        "regenerable": false,
+        "rationale": "Native captures, logs and recording provenance. Keep private browser profiles and projects out of this target.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "Bound retained evidence while preserving audit references; operators can configure a stricter evidence directory policy."
+        }
+      },
+      "retention": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "retention",
+        "regenerable": true,
+        "rationale": "Framework retention receipts record the last enforcement decision and can be regenerated on the next retention run.",
+        "budget": {
+          "max_age": "30d",
+          "rationale": "Retention receipts are operational state and are safe to recreate; keep recent history for diagnosis."
+        }
+      },
+      "recordings": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": "recordings",
+        "rationale": "Recorded execution evidence is not reproducible; the owner applies its explicit retention policy with live-work protection.",
+        "budget": {
+          "max_bytes": "20GiB",
+          "max_age": "7d",
+          "rationale": "Retain recent reproducible evidence within an explicit capacity ceiling; the owner protects live work and removes oldest eligible entries when either bound is exceeded."
+        },
+        "reclaim": {
+          "pruner": "custom"
+        }
+      },
+      "captures": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": "captures",
+        "rationale": "Recorded execution evidence is not reproducible; the owner applies its explicit retention policy with live-work protection.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "max_age": "7d",
+          "rationale": "Retain recent reproducible evidence within an explicit capacity ceiling; the owner protects live work and removes oldest eligible entries when either bound is exceeded."
+        },
+        "reclaim": {
+          "pruner": "custom"
+        }
+      },
+      "session_profiles": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "session-profiles",
+        "regenerable": false,
+        "sensitive": true,
+        "rationale": "Persisted browser session profiles contain user-owned cookies, storage, and related authentication state.",
+        "budget": {
+          "max_bytes": "2GiB",
+          "rationale": "Session profiles are durable sensitive state; the ceiling detects runaway profile growth without authorizing generic deletion."
+        }
+      },
+      "data": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "projects",
+        "regenerable": false,
+        "rationale": "Scenario-owned project data is durable user work and is bounded independently from regenerable execution evidence.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "Project definitions are durable user work; 10GiB is a workload-derived alarm ceiling independent of recording retention."
+        }
+      },
+      "seed_state": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "seed",
+        "regenerable": false,
+        "rationale": "Seed identity preserves stable demo project and workflow IDs; 227 bytes were measured on 2026-08-27.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "The seed state measured 227 bytes on 2026-08-27; 1 MiB detects accidental payload growth without authorizing deletion."
+        }
+      }
+    },
+    "rationale": "Device Control owns retained flow evidence and the SQLite provider state, including the private Android timeline."
+  },
+  "generation": {
+    "template": {
+      "id": "react-vite",
+      "version": "1.6.5"
+    },
+    "generated_at": "2026-08-10T13:00:11Z",
+    "design": {
+      "id": "vrooli-default",
+      "version": "0.2.0",
+      "adapter": "react-vite-tailwind"
+    },
+    "manifest_sha": "f92252b0f99e9f3fd3da46518cafe5070f4ffd964be4fe99c972b4dceb2ae219",
+    "content_sha": "592f56a3232924a1b0134fb5acec7f8050d92f37d943059dad738db5df2137f5"
+  },
+  "cli": {
+    "enabled": true,
+    "command": "device-control",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "artifacts": {
+      "manifest": {},
+      "build_metadata": {}
+    },
+    "source_build": {
+      "kind": "go_module"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "device-control"
+    },
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        ".vrooli/service.json"
+      ]
+    }
+  },
+  "credentials": {
+    "descriptors": [
+      {
+        "logical_id": "vrooli/browser-automation-studio",
+        "field": "session-profile-keyring",
+        "label": "Browser profile encryption keys",
+        "description": "Stable key identity for persisted browser profiles. Retain across scenario changes and restore from the original authority if lost.",
+        "required": true,
+        "provisioning": "generated",
+        "owner": "device-control",
+        "kind": "generated",
+        "version": "credential-descriptor/v1"
+      },
+      {
+        "logical_id": "vrooli/openrouter",
+        "field": "api-key",
+        "label": "OpenRouter API key",
+        "description": "User-provisioned OpenRouter credential used by the gateway-backed vision navigator. The value is never returned or stored in browser local storage.",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://openrouter.ai/keys",
+        "tiers": [
+          "tier-1-local"
+        ]
+      },
+      {
+        "logical_id": "vrooli/claude-code",
+        "field": "anthropic-api-key",
+        "label": "Claude Code Anthropic API key",
+        "description": "Credential used by the Claude Code navigator through resource-claude-code. The value is never returned or stored in browser local storage.",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://console.anthropic.com/settings/keys"
+      },
+      {
+        "logical_id": "vrooli/lpbs-account",
+        "field": "refresh-token",
+        "label": "Vrooli subscription session",
+        "description": "Device-scoped refresh credential shared by bundled scenarios. Access tokens remain in memory only.",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/landing-page-business-suite/docs/guides/CONFIGURATION_GUIDE.md"
+      },
+      {
+        "version": "credential-descriptor/v1",
+        "logical_id": "vrooli/lpbs-issuer-trust",
+        "field": "jwks-keysets",
+        "label": "LPBS issuer verification keys",
+        "description": "Public issuer keys retained by the credential authority so an editable offline lease cache cannot supply its own trust root.",
+        "required": false,
+        "provisioning": "generated",
+        "kind": "public"
+      }
+    ]
+  },
+  "environment": {
+    "DEVICE_CONTROL_MAX_VOLUME_PERCENT": "15",
+    "DEVICE_CONTROL_DESKTOP_CONSENT": "disabled",
+    "DEVICE_CONTROL_APP_STORAGE_CATALOG": ""
+  },
+  "build_identity": {
+    "exclude_paths": [
+      "api/bin",
+      "resources/managed-browser",
+      "verification/bin",
+      "ui/src/consts/selectors.manifest.json"
+    ]
+  },
+  "components": {
+    "api": {
+      "role": "api",
+      "build": {
+        "kind": "go_module",
+        "dir": "api",
+        "output": "api/{scenario}-api-{variant}",
+        "source_identity_symbol": "github.com/vrooli/vrooli/scenarios/device-control/api/internal/buildidentity.SourceIdentity"
+      },
+      "run": {
+        "argv": [
+          "{{bin.api}}"
+        ],
+        "port": "api",
+        "cwd": "api",
+        "env": {
+          "REQUEST_TIMEOUT_MS": "7200000",
+          "SESSION_IDLE_TIMEOUT_MS": "7200000",
+          "DEVICE_CONTROL_BROWSER_DRIVER_EXECUTION_TIMEOUT_MS": "7200000",
+          "DEVICE_CONTROL_BROWSER_EXECUTION_MAX_TIMEOUT_MS": "7200000",
+          "PLAYWRIGHT_DRIVER_URL": "http://127.0.0.1:${PLAYWRIGHT_DRIVER_PORT}",
+          "PLAYWRIGHT_DRIVER_SCRIPT": "dist/${VROOLI_VARIANT}/server.js"
+        }
+      }
+    },
+    "ui": {
+      "role": "ui",
+      "build": {
+        "kind": "pnpm_vite",
+        "dir": "ui",
+        "output": "ui/dist-{variant}/index.html"
+      },
+      "run": {
+        "argv": [
+          "node",
+          "server.js"
+        ],
+        "cwd": "ui",
+        "port": "ui"
+      }
+    },
+    "desktop-helper": {
+      "role": "sidecar",
+      "build": {
+        "kind": "go_module",
+        "dir": "api",
+        "entry": "./cmd/desktop-helper",
+        "output": "api/device-control-desktop-helper-{variant}"
+      },
+      "run": {
+        "argv": [
+          "{{bin.desktop-helper}}"
+        ],
+        "cwd": "api"
+      }
+    },
+    "playwright-driver": {
+      "role": "sidecar",
+      "build": {
+        "kind": "node_bundle",
+        "dir": "playwright-driver",
+        "output": "playwright-driver/dist/{variant}/server.js"
+      },
+      "run": {
+        "argv": [
+          "node",
+          "{{bin.playwright-driver}}"
+        ],
+        "cwd": "playwright-driver",
+        "port": "playwright_driver",
+        "env": {
+          "METRICS_PORT": "${PLAYWRIGHT_DRIVER_METRICS_PORT}"
+        },
+        "supervised_by": "api"
+      }
+    }
+  },
+  "skills": {
+    "usage": {
+      "source": "skills/device-control/SKILL.md",
+      "programs": [
+        "device-control.do-task",
+        "device-control.prepare-task",
+        "device-control.replay-flow",
+        "device-control.author-flow"
+      ]
+    },
+    "improve": {
+      "source": "skills/device-control-improve/SKILL.md",
+      "programs": [
+        "device-control.setpoint-read"
+      ]
+    },
+    "feature": [
+      {"source": "skills/verify-website/SKILL.md"},
+      {"source": "skills/browser-agent-access/SKILL.md"}
+    ],
+    "learning": {
+      "scope": "device-control-usage"
+    },
+    "waivers": {}
+  },
+  "hostTools": [
+    {
+      "name": "adb",
+      "required": false,
+      "reason": "Enumerate, authorize and operate Android and Android TV devices over USB, Wi-Fi and network ADB",
+      "when": [
+        "setup",
+        "develop"
+      ],
+      "notes": "A packaged build ships adb under resources/host-tools and points DEVICE_CONTROL_TOOL_DIR at it, so an Android target works without an SDK install. Without it, only Cast, Android TV Remote, desktop and iOS targets are reachable."
+    },
+    {
+      "name": "ffmpeg",
+      "required": false,
+      "reason": "Encode native desktop streams, decode Android video and combine device recordings with audio",
+      "when": [
+        "setup",
+        "develop"
+      ],
+      "notes": "These device features need a compatible system FFmpeg. Managed browser recording uses the separately verified Playwright encoder."
+    },
+    {
+      "name": "ffprobe",
+      "required": false,
+      "reason": "Read recorded media duration and stream facts for recording evidence",
+      "when": [
+        "setup",
+        "develop"
+      ],
+      "notes": "Ships beside ffmpeg in a packaged build. Recording evidence names the media facts it could not measure when ffprobe is absent."
+    }
+  ]
+}

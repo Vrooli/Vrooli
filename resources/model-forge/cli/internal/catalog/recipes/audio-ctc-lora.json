@@ -1,0 +1,72 @@
+{
+  "id": "wav2vec2-ctc-lora",
+  "display_name": "Wav2Vec2 CTC LoRA",
+  "kind": "audio_ctc_lora",
+  "engine": "audio-ctc-lora",
+  "description": "Adapt a pinned Wav2Vec2 CTC recognizer with audio-aware feature extraction and CTC loss using a rights-reviewed audio/transcript dataset.",
+  "when_to_use": [
+    "measure whether a compact CTC recognizer can improve on a source-disjoint acoustic development split",
+    "keep the base weights fixed while adapting attention projections"
+  ],
+  "not_for": [
+    "Whisper encoder-decoder models or streaming Zipformer bundles",
+    "datasets without exact waveform pins, transcript provenance, reviewed rights, speaker IDs, and acoustic-environment IDs",
+    "claiming product eligibility before evaluation through the target serving route"
+  ],
+  "inputs": {
+    "base_formats": ["safetensors"],
+    "requires_dataset": true,
+    "requires_adapter": false,
+    "requires_teacher": false,
+    "requires_gpu": true
+  },
+  "parameters": {
+    "rank": 8,
+    "alpha": 16,
+    "dropout": 0.05,
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 2,
+    "gradient_accumulation": 4,
+    "target_modules": ["q_proj", "v_proj"],
+    "architecture": "wav2vec2_ctc",
+    "max_audio_seconds": 10,
+    "seed": 42
+  },
+  "outputs": {
+    "kind": "adapter",
+    "format": "safetensors",
+    "serving": []
+  },
+  "requirements": {
+    "tools": ["audio-ctc-lora-trainer"],
+    "platforms": ["linux/amd64"],
+    "notes": [
+      "The trainer accepts local pinned files only and runs offline; it does not acquire model weights or datasets.",
+      "Capacity is estimated from the pinned base and maximum waveform duration; measured peaks on the exact host are required before claiming host qualification.",
+      "The adapter and processor assets are Hugging Face artifacts and are not directly loadable by whisper.cpp or Sherpa-ONNX."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": ["heldout"],
+    "primary_metric": "word_error_rate",
+    "min_delta": 0,
+    "guardrails": {}
+  },
+  "rights": {
+    "redistribution": "review-required",
+    "obligations": [
+      "retain model and dataset rights receipts separately",
+      "retain source checkpoint, exact audio pins, transcript source, speaker/environment split identity, processor, and trainer toolchain identities",
+      "do not infer product serving or redistribution rights from this training recipe"
+    ],
+    "notes": ["This recipe declares the transformation contract, not the rights verdict for any specific model or dataset."]
+  },
+  "provenance": {
+    "source_kind": "operator",
+    "source": "audio-tools-maturity AT9 shared-engine feasibility work",
+    "confidence": "medium",
+    "observed_at": "2026-12-08"
+  }
+}

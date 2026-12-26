@@ -1,0 +1,25 @@
+{
+  "style_id": "bright-activity-cover",
+  "title": "The Very Best Puddle",
+  "subtitle": "An early reader about sharing",
+  "author": "Matt Halloran",
+  "kicker": "Read it together, then read it back",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/bright-activity-cover.png",
+  "art_sha256": "47a316d2a926b92527474b7983a1bdf317c420258aaa929edca5fdfda065b2df",
+  "reading_level": "early-reader",
+  "trim_width_in": 8.5,
+  "trim_height_in": 8.5,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A bright, gentle early reader about finding the very best puddle — and sharing it.",
+    "bullets": [
+      "Short sentences and big, clear type for new readers",
+      "Twelve bright gouache scenes with Mango, Pip and a little duckling",
+      "A read-together guide, word list and talking points"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated locally with image-tools book_art_cover (flux-2-klein-4b on local-gpu; recipe 55d4d42a-575b-401b-985e-6da4fd5fb6bc; seed 1610616745; 8.5x8.5 in at 300 dpi) for the open-posture early-reader proof, with the recurring Mango/Pip cast.",
+  "interior_pdf": ""
+}

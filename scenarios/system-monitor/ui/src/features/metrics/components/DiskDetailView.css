@@ -1,0 +1,41 @@
+.disk-volumes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .75rem;
+}
+.disk-partition-button {
+  display: grid;
+  align-content: start;
+  gap: .6rem;
+  min-width: 0;
+  padding: 1rem;
+  font: inherit;
+  text-align: start;
+  color: var(--color-foreground);
+  border: 1px solid var(--color-border);
+  border-radius: .95rem;
+  background: var(--color-background);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.disk-partition-button:hover { background: var(--color-surface-hover); }
+.disk-partition-button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.disk-partition-button[aria-pressed=true] {
+  border-color: color-mix(in srgb, var(--signal) 65%, transparent);
+  background: color-mix(in srgb, var(--signal) 8%, var(--color-background));
+}
+.disk-partition-button:disabled { cursor: wait; }
+.disk-volume-title { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .6rem; }
+.disk-volume-title svg { color: var(--signal); }
+.disk-volume-space { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .3rem .6rem; }
+.disk-analysis-notes {
+  color: var(--color-warning);
+}
+
+.disk-analysis-error {
+  color: var(--color-danger);
+}
+
+.disk-analysis-size {
+  white-space: nowrap;
+}

@@ -1,0 +1,146 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Specimen placement surface",
+        "mode": "focus",
+        "title": "Preview canvas"
+      },
+      "description": "The frame holds one specimen under its title and a focus status.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Preview canvas",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Specimen placement surface"
+        },
+        {
+          "kind": "text",
+          "value": "One specimen"
+        },
+        {
+          "attribute": "data-mode",
+          "kind": "attribute",
+          "selector": "[data-testid='preview.canvas-frame']",
+          "value": "focus"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Focus mode",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Specimen placement surface",
+        "mode": "canvas",
+        "title": "Preview canvas"
+      },
+      "axis": "mode",
+      "covers": {
+        "mode": [
+          "canvas"
+        ]
+      },
+      "description": "In canvas mode the status names a spatial canvas rather than one specimen.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Preview canvas",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Spatial canvas"
+        },
+        {
+          "attribute": "data-mode",
+          "kind": "attribute",
+          "selector": "[data-testid='preview.canvas-frame']",
+          "value": "canvas"
+        }
+      ],
+      "id": "mode-canvas",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Spatial canvas",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "mode": "focus",
+        "title": "Preview canvas"
+      },
+      "description": "With no children the frame keeps its header and an empty placement area.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Preview canvas",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "One specimen"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No specimen",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Specimen placement surface",
+        "mode": "focus",
+        "title": "A deliberately long canvas title that must wrap cleanly across several lines inside the frame header without widening it"
+      },
+      "description": "A long title wraps in the header instead of widening the frame.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='preview.canvas-frame']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "CanvasFrame"
+}

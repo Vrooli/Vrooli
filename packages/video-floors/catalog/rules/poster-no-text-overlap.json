@@ -1,0 +1,15 @@
+{
+  "id": "poster-no-text-overlap",
+  "title": "Poster text blocks do not overlap each other",
+  "domain": "poster",
+  "detector": "posterNoTextOverlapCheck",
+  "severity": "error",
+  "threshold": {
+    "minOverlapArea": 0.0005
+  },
+  "description": "Measured headline, endline and brand blocks are clear of one another; overlap hides copy and reads as a layout accident.",
+  "fix": "Fix the slot template or shorten the copy so fitted blocks stay in their own slots.",
+  "evidenceGrade": "ship",
+  "source": "marketing-creative/lists/07-static-ads-and-posters.md#layout-grids",
+  "calibration": "poster-no-text-overlap.json"
+}

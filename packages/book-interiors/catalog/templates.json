@@ -1,0 +1,888 @@
+{
+  "schema_version": 1,
+  "generated_by": "packages/book-interiors/bin/rules.mjs",
+  "digest": "ac7cac3fe9be7f9e8d04db608b133abf1cfb510c31666d071d23f7d569f2b97c",
+  "template_digest": "0e38fe3d3dd580a9fc011fe7936fb653c358bc3eb490f5bbee6d3585a99ca41d",
+  "count": 13,
+  "templates": [
+    {
+      "type": "activity-workbook",
+      "title": "Activity workbook with a cast (ages 3 to 12)",
+      "audience": "pre-teen children, ages 3 to 12; cast-driven",
+      "reading_level": "workbook",
+      "param_count": 58,
+      "page_types": [
+        {
+          "id": "colouring",
+          "role": "colouring page",
+          "share": "3 of every 5 in a colouring-led book"
+        },
+        {
+          "id": "activity",
+          "role": "activity page",
+          "share": "2 of every 5"
+        },
+        {
+          "id": "scene",
+          "role": "scene or lesson page on a colour field",
+          "share": "unit openers and lesson pages"
+        },
+        {
+          "id": "puzzle",
+          "role": "puzzle page",
+          "share": "every 3-5 pages"
+        },
+        {
+          "id": "review",
+          "role": "review page",
+          "share": "after every 3rd-4th unit"
+        },
+        {
+          "id": "trick",
+          "role": "physical page (fold, cut, sticker)",
+          "share": "1 in 5 to 1 in 20"
+        },
+        {
+          "id": "reward",
+          "role": "closing reward object",
+          "share": "1 per book"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "no-neighbour",
+          "rule": "Never the same response type on consecutive pages; never the same accent colour on neighbours."
+        },
+        {
+          "id": "fixed-order",
+          "rule": "A unit is a module in a fixed order; the reader learns where things are."
+        },
+        {
+          "id": "scaffold",
+          "rule": "Three-state scaffold for story problems: answer filled, second addend filled, blank."
+        },
+        {
+          "id": "read-do",
+          "rule": "Read a fact page, then do a page that uses it."
+        },
+        {
+          "id": "colour-then-line",
+          "rule": "Colour pages before line-drawn pages where the book teaches drawing."
+        }
+      ],
+      "randomise": {
+        "parameters": 11,
+        "invariants": 4
+      },
+      "counts": {
+        "params": 58,
+        "page_types": 7,
+        "sequence_rules": 5,
+        "randomised": 11,
+        "invariants": 4
+      },
+      "sha256": "c3b38cd97a242f9b91da8ad9794b9f4ee666fe637e37b70cd5a8d10fb0a983a2"
+    },
+    {
+      "type": "board-book",
+      "title": "Board book (ages 0 to 3)",
+      "audience": "ages 0 to 3, 0 to 5",
+      "reading_level": "picture-book",
+      "param_count": 15,
+      "page_types": [
+        {
+          "id": "one-object",
+          "role": "one focal object, 3-5 words",
+          "share": "most spreads"
+        },
+        {
+          "id": "flap",
+          "role": "hard fact under a flap",
+          "share": "optional"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "qa",
+          "rule": "Alternate question spreads and answer spreads; the turn is the answer."
+        }
+      ],
+      "randomise": {
+        "parameters": 2,
+        "invariants": 1
+      },
+      "counts": {
+        "params": 15,
+        "page_types": 2,
+        "sequence_rules": 1,
+        "randomised": 2,
+        "invariants": 1
+      },
+      "sha256": "b3258420a3038030b12d80d40045a8032f01c4adb9b22ebe00ddc99062cbd365"
+    },
+    {
+      "type": "chapter-book",
+      "title": "Illustrated chapter book and middle grade",
+      "audience": "ages 6 to 12",
+      "reading_level": "middle-grade",
+      "param_count": 37,
+      "page_types": [
+        {
+          "id": "opener",
+          "role": "chapter opener with picture",
+          "share": "one per chapter"
+        },
+        {
+          "id": "text",
+          "role": "text page",
+          "share": "most pages"
+        },
+        {
+          "id": "spot",
+          "role": "text page with spot art",
+          "share": "every other page (6-9) or per chapter (9-12)"
+        },
+        {
+          "id": "plate",
+          "role": "plate on a recto, blank verso",
+          "share": "every 6-14 pages (classic form)"
+        },
+        {
+          "id": "tinted",
+          "role": "tinted-ground page",
+          "share": "clusters by scene"
+        },
+        {
+          "id": "double-spread",
+          "role": "full double-spread painting",
+          "share": "one per 40-60 pages"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "plate-rhythm",
+          "rule": "Plates every 6 to 14 pages, on a recto."
+        },
+        {
+          "id": "no-long-bare-run",
+          "rule": "No bare text run beyond 30 pages without art."
+        },
+        {
+          "id": "cluster",
+          "rule": "Dark or tinted spreads cluster by scene."
+        },
+        {
+          "id": "set-piece",
+          "rule": "Set-piece pictures between dense text."
+        }
+      ],
+      "randomise": {
+        "parameters": 7,
+        "invariants": 2
+      },
+      "counts": {
+        "params": 37,
+        "page_types": 6,
+        "sequence_rules": 4,
+        "randomised": 7,
+        "invariants": 2
+      },
+      "sha256": "3aab976f419d8a66330e3bd53ebfe77b32070954e2faa7a1b79ce6ec1d435f23"
+    },
+    {
+      "type": "comic-graphic-novel",
+      "title": "Comic and graphic novel (western print)",
+      "audience": "teen and adult; children comics via the same frame with fewer panels",
+      "reading_level": "none (no comic level today)",
+      "param_count": 60,
+      "page_types": [
+        {
+          "id": "three-tier",
+          "role": "default page",
+          "share": "most pages"
+        },
+        {
+          "id": "splash",
+          "role": "one full-page or full-bleed image",
+          "share": "one per 12-15 pages (action 8-10)"
+        },
+        {
+          "id": "spread",
+          "role": "double-page spread",
+          "share": "rare, designed"
+        },
+        {
+          "id": "wordless-run",
+          "role": "silent sequence",
+          "share": "8-15 pages at a time"
+        },
+        {
+          "id": "black-ground",
+          "role": "text on black",
+          "share": "once per 20-30 pages"
+        },
+        {
+          "id": "opener",
+          "role": "chapter opener",
+          "share": "one per chapter"
+        },
+        {
+          "id": "essay",
+          "role": "text page",
+          "share": "rare"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "splash-spacing",
+          "rule": "Splash pages spaced at the budget; no two within the budget interval."
+        },
+        {
+          "id": "turn",
+          "rule": "Setup on the left page, payoff after the turn; shrinking panels before a flip."
+        },
+        {
+          "id": "mirror",
+          "rule": "A page and its facing page are designed together unless the book uses independent pages."
+        },
+        {
+          "id": "shots",
+          "rule": "Mix shot sizes on every page; establishing first per scene."
+        },
+        {
+          "id": "talk-silence",
+          "rule": "Alternate talk and silence."
+        },
+        {
+          "id": "intensity",
+          "rule": "Text-bearing pages form an intensity curve."
+        }
+      ],
+      "randomise": {
+        "parameters": 9,
+        "invariants": 5
+      },
+      "counts": {
+        "params": 60,
+        "page_types": 7,
+        "sequence_rules": 6,
+        "randomised": 9,
+        "invariants": 5
+      },
+      "sha256": "4ffb0c412dd950ccefb5fdcef84d7939bdedd045e02927708852a05b681bc031"
+    },
+    {
+      "type": "early-reader",
+      "title": "Early reader (ages 4 to 9)",
+      "audience": "read-alone, ages 4 to 8 (5 to 9)",
+      "reading_level": "early-reader",
+      "param_count": 26,
+      "page_types": [
+        {
+          "id": "S1",
+          "role": "one sentence, art half + text half",
+          "share": "home form"
+        },
+        {
+          "id": "BP",
+          "role": "balloon page",
+          "share": "home form (balloon-led)"
+        },
+        {
+          "id": "PP",
+          "role": "panel page",
+          "share": "once"
+        },
+        {
+          "id": "WL",
+          "role": "wordless pause",
+          "share": "at least one"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "side",
+          "rule": "Alternate the art side; the page turn puts an art page next."
+        },
+        {
+          "id": "balloon-order",
+          "rule": "Reading order inside the picture is height, then colour; balloons step up with character size."
+        },
+        {
+          "id": "repeat-break",
+          "rule": "Repeat a frame then break it once."
+        }
+      ],
+      "randomise": {
+        "parameters": 4,
+        "invariants": 2
+      },
+      "counts": {
+        "params": 26,
+        "page_types": 4,
+        "sequence_rules": 3,
+        "randomised": 4,
+        "invariants": 2
+      },
+      "sha256": "c3b8cd15b07c58fe4294e895d53483eb8f33db234d80a256e0a279ec31fa8022"
+    },
+    {
+      "type": "exercise-workbook",
+      "title": "Exercise workbook (school, ESL, adult, test prep)",
+      "audience": "older students and adults",
+      "reading_level": "workbook",
+      "param_count": 33,
+      "page_types": [
+        {
+          "id": "lesson",
+          "role": "lesson page",
+          "share": "most pages"
+        },
+        {
+          "id": "review",
+          "role": "review page",
+          "share": "every 3rd-4th unit"
+        },
+        {
+          "id": "puzzle",
+          "role": "puzzle page",
+          "share": "every 3-5 pages"
+        },
+        {
+          "id": "answer",
+          "role": "answer key",
+          "share": "back matter"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "drill-puzzle",
+          "rule": "A drill run is followed by a puzzle."
+        },
+        {
+          "id": "read-do",
+          "rule": "A read page and a do page are linked."
+        }
+      ],
+      "randomise": {
+        "parameters": 4,
+        "invariants": 2
+      },
+      "counts": {
+        "params": 33,
+        "page_types": 4,
+        "sequence_rules": 2,
+        "randomised": 4,
+        "invariants": 2
+      },
+      "sha256": "8cfa1e62e10cc1bedd9ad8576bb81c9cf92a088c1307bdc41c55bf1a69f29b4b"
+    },
+    {
+      "type": "illustrated-nonfiction",
+      "title": "Illustrated nonfiction (children reference, DK, Usborne, Eyewitness class)",
+      "audience": "ages 6 to 14 and general readers",
+      "reading_level": "none (nearest: middle-grade)",
+      "param_count": 57,
+      "page_types": [
+        {
+          "id": "landmark",
+          "role": "full-spread opener",
+          "share": "1 per 5-8 spreads (children) or 10 articles (adult)"
+        },
+        {
+          "id": "hero",
+          "role": "hero picture + text plate",
+          "share": "most spreads"
+        },
+        {
+          "id": "modular",
+          "role": "topic grid",
+          "share": "common"
+        },
+        {
+          "id": "map",
+          "role": "map spread",
+          "share": "by topic"
+        },
+        {
+          "id": "timeline",
+          "role": "timeline band",
+          "share": "by topic"
+        },
+        {
+          "id": "activity",
+          "role": "activity spread",
+          "share": "alternate with fact spreads"
+        },
+        {
+          "id": "reference-entry",
+          "role": "standard entry",
+          "share": "in reference books"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "rhythm",
+          "rule": "Alternate dense, sparse and hero spreads."
+        },
+        {
+          "id": "sibling",
+          "rule": "Neighbouring spreads never repeat the same accent; the facing article tint never matches."
+        },
+        {
+          "id": "uniform-shape",
+          "rule": "Spreads keep one shape so the reader learns the system in one spread."
+        }
+      ],
+      "randomise": {
+        "parameters": 7,
+        "invariants": 3
+      },
+      "counts": {
+        "params": 57,
+        "page_types": 7,
+        "sequence_rules": 3,
+        "randomised": 7,
+        "invariants": 3
+      },
+      "sha256": "5005e2207b46c87e737e02ddf1932d5d63aa77b0bfad6ffe54ee749a0e05a253"
+    },
+    {
+      "type": "interactive-lesson",
+      "title": "Interactive staged lesson / web-first reader",
+      "audience": "Learners and readers using a phone-first educational edition, with a clean print companion for the same content",
+      "reading_level": "workbook",
+      "param_count": 21,
+      "page_types": [
+        {
+          "id": "cover",
+          "role": "opening",
+          "share": "1 page"
+        },
+        {
+          "id": "intro",
+          "role": "setup",
+          "share": "1 page"
+        },
+        {
+          "id": "scene",
+          "role": "teaching context",
+          "share": "1-2 pages"
+        },
+        {
+          "id": "rule",
+          "role": "worked teaching",
+          "share": "1 page"
+        },
+        {
+          "id": "choice",
+          "role": "bounded practice",
+          "share": "1 page"
+        },
+        {
+          "id": "write",
+          "role": "production practice",
+          "share": "1 page"
+        },
+        {
+          "id": "transfer",
+          "role": "independent use",
+          "share": "1 page"
+        },
+        {
+          "id": "keys",
+          "role": "answer/model",
+          "share": "1 page"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "intro-before-practice",
+          "rule": "The cover and introduction (with a clear goal and how-to) appear before any exercise or choice."
+        },
+        {
+          "id": "two-variants",
+          "rule": "Generate two deliberate variants by default (for example call-first vs rule-first, or two design styles); never assume one sample is enough for comparison."
+        },
+        {
+          "id": "direct-answer-route",
+          "rule": "Each task page links to its answer/model and each answer block links back; contents includes the key."
+        },
+        {
+          "id": "bounded-feedback",
+          "rule": "A wrong choice explains the consequence and invites another try; a correct choice confirms why it works."
+        },
+        {
+          "id": "transfer-last",
+          "rule": "End the lesson with an unaided transfer question whose check can be revealed in place."
+        },
+        {
+          "id": "print-from-same-source",
+          "rule": "The print companion is rendered from the same lesson JSON and style; controls disappear and answers/writing lines appear on paper."
+        }
+      ],
+      "randomise": {
+        "parameters": 3,
+        "invariants": 4
+      },
+      "counts": {
+        "staged_pages_default": [
+          4,
+          8
+        ],
+        "variants_default": 2,
+        "writing_line_height_mm": 12.5,
+        "min_touch_target_px": 44
+      },
+      "sha256": "03f9e723dd60f303c9e6e80c2e5ebbef8f815c6b080d2462c99dac1400dd7ff1"
+    },
+    {
+      "type": "manga",
+      "title": "Manga (right-to-left print)",
+      "audience": "teen and adult",
+      "reading_level": "none",
+      "param_count": 48,
+      "page_types": [
+        {
+          "id": "page",
+          "role": "standard 3-5 tier page",
+          "share": "most pages"
+        },
+        {
+          "id": "splash",
+          "role": "splash",
+          "share": "1 per 8-12 pages"
+        },
+        {
+          "id": "opener-colour",
+          "role": "colour opening pages",
+          "share": "1-4 per chapter"
+        },
+        {
+          "id": "black-text",
+          "role": "black text panel",
+          "share": "sparing"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "turn",
+          "rule": "Setup before the flip, payoff after."
+        },
+        {
+          "id": "opening",
+          "rule": "Cold open, then title."
+        }
+      ],
+      "randomise": {
+        "parameters": 4,
+        "invariants": 3
+      },
+      "counts": {
+        "params": 48,
+        "page_types": 4,
+        "sequence_rules": 2,
+        "randomised": 4,
+        "invariants": 3
+      },
+      "sha256": "4288bc57f2cb83754933074ae6b3049e3970d1875cae784c521aefe52c45ae51"
+    },
+    {
+      "type": "novel",
+      "title": "Adult novel (text only, with optional plates)",
+      "audience": "adult and young-adult fiction",
+      "reading_level": "adult-trade",
+      "param_count": 34,
+      "page_types": [
+        {
+          "id": "text",
+          "role": "text page",
+          "share": "most pages"
+        },
+        {
+          "id": "opener",
+          "role": "chapter opener",
+          "share": "one per chapter"
+        },
+        {
+          "id": "scene-break",
+          "role": "scene break within a page",
+          "share": "by scene"
+        },
+        {
+          "id": "half-title",
+          "role": "front-matter set",
+          "share": "1"
+        },
+        {
+          "id": "plate",
+          "role": "plate on a recto, blank verso",
+          "share": "optional"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "recto-opener",
+          "rule": "Chapters start on a recto; the verso before may be blank."
+        },
+        {
+          "id": "no-head-on-opener",
+          "rule": "No running head on an opener page."
+        },
+        {
+          "id": "escalate",
+          "rule": "Scene break, then section head, then chapter, in escalating signals."
+        }
+      ],
+      "randomise": {
+        "parameters": 7,
+        "invariants": 3
+      },
+      "counts": {
+        "params": 34,
+        "page_types": 5,
+        "sequence_rules": 3,
+        "randomised": 7,
+        "invariants": 3
+      },
+      "sha256": "6fe314be3515059c79b4e0022fe914ed44bc3178f5504c1d5765a386c362e89d"
+    },
+    {
+      "type": "picture-book",
+      "title": "Picture book (art-led, ages 2 to 8)",
+      "audience": "read-aloud, ages 3 to 6 (2 to 8)",
+      "reading_level": "picture-book",
+      "param_count": 80,
+      "page_types": [
+        {
+          "id": "FB",
+          "role": "full-bleed painting, text in the quiet zone",
+          "share": "6-9 of 12 as home family"
+        },
+        {
+          "id": "HP",
+          "role": "art page + paper text page",
+          "share": "6-9 of 12 as home family"
+        },
+        {
+          "id": "WS",
+          "role": "white ground, spot art",
+          "share": "6-9 of 12 as home family"
+        },
+        {
+          "id": "FF",
+          "role": "full spread with brush circle",
+          "share": "event or home"
+        },
+        {
+          "id": "SB",
+          "role": "split colour page + bubble",
+          "share": "event"
+        },
+        {
+          "id": "DV",
+          "role": "disc vignette",
+          "share": "event"
+        },
+        {
+          "id": "EV-wide",
+          "role": "wide full-bleed for scale",
+          "share": "2-4 event spreads per book"
+        },
+        {
+          "id": "EV-close",
+          "role": "close-up in bubble or disc for feeling",
+          "share": "2-4 event spreads per book"
+        },
+        {
+          "id": "EV-gutter",
+          "role": "gutter-crossing picture",
+          "share": "1 near the climb (1-6 per book across the corpus)"
+        },
+        {
+          "id": "WL",
+          "role": "wordless spread",
+          "share": "1 of 12 (up to 3)"
+        },
+        {
+          "id": "PP",
+          "role": "panel page used once",
+          "share": "at most 1 per book"
+        },
+        {
+          "id": "CL",
+          "role": "closing single page",
+          "share": "1"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "home-family",
+          "rule": "Pick one home family and spend 2 to 4 spreads on event types; pure-family books work when camera and scale change every spread."
+        },
+        {
+          "id": "class-run",
+          "rule": "Never run the same spread class more than 3 times in a row."
+        },
+        {
+          "id": "text-side",
+          "rule": "Alternate the text side every 1 to 2 spreads; never the same side three times in a row."
+        },
+        {
+          "id": "camera",
+          "rule": "Change camera distance on every turn, or at least every second spread; reveal the biggest scale change on the turn."
+        },
+        {
+          "id": "text-after-art",
+          "rule": "Follow a text-heavy spread with a text-light or wordless one."
+        },
+        {
+          "id": "calm-loud",
+          "rule": "Alternate calm and loud spreads; repeat a frame then break it once at the end."
+        },
+        {
+          "id": "turn",
+          "rule": "Design every turn: hook at the foot of the left page, payoff on the next spread; rhyme lands after the turn."
+        },
+        {
+          "id": "motion",
+          "rule": "Subject motion runs left to right, the direction of the turn."
+        },
+        {
+          "id": "bookend",
+          "rule": "Open and close on the same composition or object."
+        },
+        {
+          "id": "mid-pivot",
+          "rule": "Mark the turning point with one grid change."
+        },
+        {
+          "id": "one-reveal",
+          "rule": "One idea and one reveal per spread."
+        },
+        {
+          "id": "pan",
+          "rule": "Consecutive full-bleed spreads can pan with a shared horizon."
+        }
+      ],
+      "randomise": {
+        "parameters": 12,
+        "invariants": 6
+      },
+      "counts": {
+        "params": 80,
+        "page_types": 12,
+        "sequence_rules": 12,
+        "randomised": 12,
+        "invariants": 6
+      },
+      "sha256": "2a02e012b68e0b5911bf2d605cd4198aa456f5fde19cea6c1a2796868cb16177"
+    },
+    {
+      "type": "prompt-journal",
+      "title": "Open-prompt journal and activity book (page as object)",
+      "audience": "teen and adult makers; creative prompt books",
+      "reading_level": "workbook",
+      "param_count": 22,
+      "page_types": [
+        {
+          "id": "prompt",
+          "role": "prompt page",
+          "share": "most pages"
+        },
+        {
+          "id": "trick",
+          "role": "physical page",
+          "share": "1 in 5 to 1 in 20"
+        },
+        {
+          "id": "refusal",
+          "role": "refusal or dedication page",
+          "share": "occasional"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "mix",
+          "rule": "Prompt kinds interleaved at random."
+        }
+      ],
+      "randomise": {
+        "parameters": 3,
+        "invariants": 1
+      },
+      "counts": {
+        "params": 22,
+        "page_types": 3,
+        "sequence_rules": 1,
+        "randomised": 3,
+        "invariants": 1
+      },
+      "sha256": "708d3b6a42de6f3888bbe7914b9a18ff178dba2e0d854804a8f8a7f14aa8e767"
+    },
+    {
+      "type": "webtoon",
+      "title": "Webtoon (vertical scroll episode)",
+      "audience": "teen and adult; read on a phone",
+      "reading_level": "none (screen format; print only after conversion)",
+      "param_count": 39,
+      "page_types": [
+        {
+          "id": "beat",
+          "role": "one beat of 700-1500 px",
+          "share": "most of the episode"
+        },
+        {
+          "id": "wordless-open",
+          "role": "wordless opening run",
+          "share": "optional"
+        },
+        {
+          "id": "fade-slice",
+          "role": "fade or ground change",
+          "share": "scene boundary"
+        },
+        {
+          "id": "cutaway",
+          "role": "object cutaway",
+          "share": "scene break"
+        },
+        {
+          "id": "text-only",
+          "role": "text-only strip panel",
+          "share": "rare"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "cold-open",
+          "rule": "Cold open before the logo."
+        },
+        {
+          "id": "reveal",
+          "rule": "Reveal by scroll length."
+        },
+        {
+          "id": "rhythm",
+          "rule": "Close-up rhythm; dialogue scene length."
+        },
+        {
+          "id": "thumbnail",
+          "rule": "Plan balloons at thumbnail."
+        }
+      ],
+      "randomise": {
+        "parameters": 5,
+        "invariants": 2
+      },
+      "counts": {
+        "params": 39,
+        "page_types": 5,
+        "sequence_rules": 4,
+        "randomised": 5,
+        "invariants": 2
+      },
+      "sha256": "d5686716bc0149bba0e906d2d3c8943b1f9dd9b7fcb81843ed05f1b77a7e7d06"
+    }
+  ]
+}

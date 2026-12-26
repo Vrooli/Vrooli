@@ -1,0 +1,5 @@
+{
+  "rule": "near-miss-values",
+  "broken": { "input": { "measurement": { "violations": 1, "fontPairs": 1, "greyPairs": 0, "gapPairs": 0 } }, "expected": "fail" },
+  "clean": { "input": { "measurement": { "violations": 0, "fontPairs": 0, "greyPairs": 0, "gapPairs": 0 } }, "expected": "pass" }
+}

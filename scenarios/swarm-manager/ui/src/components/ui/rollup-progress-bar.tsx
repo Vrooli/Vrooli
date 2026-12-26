@@ -1,19 +1,28 @@
 /* eslint-disable react-refresh/only-export-components */
 /**
- * RollupProgressBar - Segmented progress bar for initiative rollup data.
+ * RollupProgressBar - Segmented progress bar for goal rollup data.
  *
  * Displays a horizontal bar with colored segments proportional to each status
  * count (completed, inProgress, failed, pending). Optionally shows a numeric
  * breakdown below the bar.
  *
- * Used in InitiativeDetailsPage and initiative sidebar cards.
+ * Used in goal detail and sidebar cards.
  */
 
 import { cn } from "../../lib/utils";
-import type { InitiativeRollup } from "../../types";
+
+
+export interface GoalRollup {
+  total: number;
+  completed: number;
+  inProgress: number;
+  failed: number;
+  pending: number;
+  archived: number;
+}
 
 export interface RollupProgressBarProps {
-  rollup: InitiativeRollup;
+  rollup: GoalRollup;
   /** Show the numeric breakdown labels below the bar. Default: false. */
   showLabels?: boolean;
   /** Height class for the bar. Default: "h-2.5". */
@@ -25,8 +34,12 @@ export interface RollupProgressBarProps {
 
 /**
  * Compute the total count from a rollup object.
+ *
+ * Archived items are intentionally excluded. They remain part of goal
+ * scope, but the progress bar reflects only live work still participating in
+ * the active lifecycle.
  */
-export function rollupTotal(rollup: InitiativeRollup): number {
+export function rollupTotal(rollup: GoalRollup): number {
   return rollup.completed + rollup.inProgress + rollup.failed + rollup.pending;
 }
 
@@ -41,12 +54,12 @@ interface Segment {
   hideWhenZero?: boolean;
 }
 
-function getSegments(rollup: InitiativeRollup): Segment[] {
+function getSegments(rollup: GoalRollup): Segment[] {
   return [
     { key: "completed", count: rollup.completed, barColor: "bg-emerald-500", labelColor: "text-emerald-400", label: "completed" },
     { key: "inProgress", count: rollup.inProgress, barColor: "bg-purple-500", labelColor: "text-purple-400", label: "in progress" },
     { key: "failed", count: rollup.failed, barColor: "bg-red-500", labelColor: "text-red-400", label: "failed", hideWhenZero: true },
-    { key: "pending", count: rollup.pending, barColor: "bg-slate-600", labelColor: "text-slate-400", label: "pending" },
+    { key: "pending", count: rollup.pending, barColor: "bg-slate-600", labelColor: "text-app-muted-foreground", label: "pending" },
   ];
 }
 
@@ -65,18 +78,27 @@ export function RollupProgressBar({
   return (
     <div className={cn("space-y-1.5", className)} data-testid="rollup-progress-bar">
       {/* Segmented bar */}
-      <div className={cn("flex w-full overflow-hidden rounded-full bg-slate-800", barHeight)}>
-        {segments.map(
-          (seg) =>
-            seg.count > 0 && (
-              <div
+      <div className={cn("w-full overflow-hidden rounded-full bg-app-surface-muted", barHeight)}>
+        <svg className="block h-full w-full" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
+          {segments.reduce<{ x: number; rects: React.ReactNode[] }>((result, seg) => {
+            if (seg.count === 0) return result;
+            const width = (seg.count / total) * 100;
+            result.rects.push(
+              <rect
                 key={seg.key}
-                className={cn(seg.barColor, "transition-all")}
-                style={{ width: `${(seg.count / total) * 100}%` }}
-                title={`${seg.count} ${seg.label}`}
-              />
-            ),
-        )}
+                className={cn("transition-[width]", seg.barColor.replace("bg-", "text-"))}
+                fill="currentColor"
+                x={result.x}
+                width={width}
+                height="1"
+              >
+                <title>{`${seg.count} ${seg.label}`}</title>
+              </rect>,
+            );
+            result.x += width;
+            return result;
+          }, { x: 0, rects: [] }).rects}
+        </svg>
       </div>
 
       {/* Optional numeric breakdown */}

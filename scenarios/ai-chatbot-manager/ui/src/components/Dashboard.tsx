@@ -25,6 +25,7 @@ import {
 
 import apiClient from '../utils/api';
 import type { Chatbot } from '../types';
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface DashboardStats {
   totalChatbots: number;
@@ -59,6 +60,16 @@ function Dashboard() {
     leadsGenerated: 0,
   });
   const [recentActivity, setRecentActivity] = useState<ActivityPoint[]>(DEFAULT_ACTIVITY);
+  const [feedback, setFeedback] = useState('');
+
+  const copyDeploySnippet = async () => {
+    try {
+      await navigator.clipboard.writeText('<script src="/widget.js" data-chatbot-id="YOUR_ID"></script>');
+      setFeedback('Embed snippet copied to clipboard. Replace YOUR_ID before deploying.');
+    } catch {
+      setFeedback('Unable to copy automatically. You can copy the embed snippet from a chatbot card.');
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -285,25 +296,22 @@ function Dashboard() {
               icon={ArrowUpRight}
               title="Deploy widget"
               description="Generate responsive embed code for marketing sites in seconds."
-              onAction={() => {
-                navigator.clipboard
-                  .writeText('<script src="/widget.js" data-chatbot-id="YOUR_ID"></script>')
-                  .then(() => alert('Embed snippet copied to clipboard. Replace YOUR_ID before deploying.'));
-              }}
+              onAction={copyDeploySnippet}
             />
             <QuickAction
               icon={Workflow}
               title="Automate escalations"
               description="Route high-value conversations to human specialists instantly."
-              onAction={() => alert('Escalation workflow builder is coming soon.')}
+              onAction={() => setFeedback('Escalation workflow builder is coming soon.')}
             />
             <QuickAction
               icon={Layers}
               title="Clone best performer"
               description="Duplicate personas and language models to new verticals."
-              onAction={() => alert('Cloning pipeline is under development.')}
+              onAction={() => setFeedback('Cloning pipeline is under development.')}
             />
           </div>
+          {feedback && <p role="status" aria-live="polite">{feedback}</p>}
         </div>
       </section>
     </div>
@@ -368,7 +376,7 @@ interface QuickActionProps {
 
 function QuickAction({ icon: Icon, title, description, onAction }: QuickActionProps) {
   return (
-    <button className="quick-action" onClick={onAction}>
+    <RclButton type="submit" className="quick-action" onClick={onAction}>
       <div className="quick-icon">
         <Icon size={18} />
       </div>
@@ -377,7 +385,7 @@ function QuickAction({ icon: Icon, title, description, onAction }: QuickActionPr
         <span className="quick-description">{description}</span>
       </div>
       <ArrowUpRight size={16} />
-    </button>
+    </RclButton>
   );
 }
 

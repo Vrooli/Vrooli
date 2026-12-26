@@ -1,0 +1,101 @@
+{
+  "_metadata": {
+    "description": "Historical commercial-foundations requirements retained for traceability; not in scope for the single-person local product (D-046).",
+    "module": "commercial-foundations",
+    "prd_ref": "PRD.md",
+    "priority": "P2",
+    "schema_version": "1.0.0",
+    "auto_sync_enabled": false
+  },
+  "requirements": [
+    {
+      "id": "BIZ-001",
+      "title": "Commercial and multi-user readiness are out of scope",
+      "status": "planned",
+      "prd_ref": "OT-P2-001",
+      "category": "policy",
+      "criticality": "P2",
+      "description": "Commercial policies, private workspace ownership, tenant boundaries, and billing readiness are out of scope. Optional compute controls, if used, apply to the single local install and protect data integrity and predictable local resource use.",
+      "tags": [
+        "commercial",
+        "entitlements",
+        "configuration"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Server-side entitlement state enforces optional-compute disablement and budget limits and ignores an older event. Local UI visibility separation is not asserted.",
+          "ref": "api/internal/entitlements/sqlite_test.go::TestSQLiteEntitlementsServerBudgetAndOutOfOrderEvents"
+        }
+      ]
+    },
+    {
+      "id": "BIZ-002",
+      "title": "Core data and required checks are never gated",
+      "status": "planned",
+      "prd_ref": "OT-P2-001",
+      "category": "policy",
+      "criticality": "P2",
+      "description": "Optional provider availability or local compute limits shall not corrupt or make the single local dataset unusable. This is a local resilience property, not a commercial entitlement or upsell requirement.",
+      "tags": [
+        "resilience",
+        "data-ownership",
+        "policy"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Planned: with the provider down and the allowance at zero, recipe editing, plan access, and full export still succeed (ACT-062)."
+        }
+      ]
+    },
+    {
+      "id": "BIZ-003",
+      "title": "Subscription lifecycle is out of scope",
+      "status": "planned",
+      "prd_ref": "OT-P2-002",
+      "category": "integration",
+      "criticality": "P2",
+      "description": "Historical requirement retained for traceability only. Subscription billing, customer accounts, and billing webhooks are outside the single-person local product direction (D-046).",
+      "tags": [
+        "billing",
+        "webhooks",
+        "idempotency"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Planned: duplicate and out-of-order billing events cannot create inconsistent entitlements (ACT-063)."
+        }
+      ]
+    },
+    {
+      "id": "BIZ-004",
+      "title": "Billing identity export handling is out of scope",
+      "status": "planned",
+      "prd_ref": "OT-P2-002",
+      "category": "security",
+      "criticality": "P2",
+      "description": "Historical requirement retained for traceability only. The local product has no billing identities or subscription entitlements. Backups must still exclude secrets and external credentials.",
+      "tags": [
+        "backup",
+        "secrets",
+        "privacy"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Planned: a full portable export contains no billing identifier or credential and remains importable for its food-domain records (ACT-063)."
+        }
+      ]
+    }
+  ]
+}

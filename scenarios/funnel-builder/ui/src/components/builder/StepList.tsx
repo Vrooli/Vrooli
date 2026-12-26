@@ -3,6 +3,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { FunnelStep } from '../../types'
 import { GripVertical, FileText, HelpCircle, MousePointer, Zap, Trash2 } from 'lucide-react'
 import { useFunnelStore } from '../../store/useFunnelStore'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface StepListProps {
   steps: FunnelStep[]
@@ -68,7 +69,7 @@ const StepItem = ({ step, isSelected, onSelect, onDelete }: StepItemProps) => {
           <p className="text-xs text-gray-500 capitalize">{step.type}</p>
         </div>
         
-        <button
+        <RclButton type="submit"
           onClick={(e) => {
             e.stopPropagation()
             onDelete()
@@ -76,7 +77,7 @@ const StepItem = ({ step, isSelected, onSelect, onDelete }: StepItemProps) => {
           className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-red-50 rounded"
         >
           <Trash2 className="w-4 h-4 text-red-500" />
-        </button>
+        </RclButton>
       </div>
     </div>
   )

@@ -1,0 +1,341 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "commands": [
+          {
+            "id": "open",
+            "label": "Open workspace"
+          },
+          {
+            "id": "search",
+            "label": "Search catalog"
+          }
+        ],
+        "defaultOpen": false,
+        "shortcutLabel": "⌘K",
+        "status": "default",
+        "triggerLabel": "Open command palette"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Open command palette",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Command palette closed"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette]",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "name": "Trigger with its shortcut hint",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "id": "open",
+            "label": "Open workspace"
+          },
+          {
+            "id": "search",
+            "label": "Search catalog"
+          }
+        ],
+        "defaultOpen": true,
+        "shortcutLabel": "⌘K",
+        "status": "default",
+        "triggerLabel": "Open command palette"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Command palette",
+          "role": "dialog"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-option]",
+          "value": "2"
+        },
+        {
+          "kind": "text",
+          "value": "Command palette open"
+        }
+      ],
+      "id": "open",
+      "name": "Palette open over the trigger",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "id": "open",
+            "label": "Open workspace"
+          },
+          {
+            "id": "search",
+            "label": "Search catalog"
+          }
+        ],
+        "defaultOpen": true,
+        "shortcutLabel": "⌘K",
+        "status": "loading",
+        "triggerLabel": "Open command palette"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "loading"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-palette]",
+          "value": "loading"
+        }
+      ],
+      "id": "status-loading",
+      "name": "Commands loading",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "commands": [],
+        "defaultOpen": true,
+        "shortcutLabel": "⌘K",
+        "status": "empty",
+        "triggerLabel": "Open command palette"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "empty"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-palette]",
+          "value": "empty"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-option]",
+          "value": "0"
+        }
+      ],
+      "id": "status-empty",
+      "name": "No commands registered",
+      "role": "axis",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "id": "open",
+            "label": "Open workspace"
+          },
+          {
+            "id": "search",
+            "label": "Search catalog"
+          }
+        ],
+        "defaultOpen": true,
+        "errorMessage": "The command service did not respond.",
+        "shortcutLabel": "⌘K",
+        "status": "request-error",
+        "triggerLabel": "Open command palette"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "request-error"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "The command service did not respond."
+        }
+      ],
+      "id": "status-request-error",
+      "name": "Commands failed to load",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "id": "open",
+            "label": "Open workspace"
+          },
+          {
+            "id": "search",
+            "label": "Search catalog"
+          }
+        ],
+        "defaultOpen": true,
+        "shortcutLabel": "⌘K",
+        "status": "retry",
+        "triggerLabel": "Open command palette"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "retry"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-palette]",
+          "value": "retry"
+        }
+      ],
+      "id": "status-retry",
+      "name": "Commands need a retry",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "id": "open",
+            "label": "Open workspace"
+          }
+        ],
+        "defaultOpen": true,
+        "shortcutLabel": "⌘K",
+        "status": "default",
+        "triggerLabel": "Open command palette"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-option]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "A single command",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "id": "open",
+            "label": "Open workspace"
+          },
+          {
+            "id": "search",
+            "label": "Search catalog"
+          },
+          {
+            "id": "settings",
+            "label": "Open settings"
+          },
+          {
+            "id": "help",
+            "label": "Show help"
+          },
+          {
+            "id": "billing",
+            "label": "Open billing"
+          },
+          {
+            "id": "audit",
+            "label": "Review audit log"
+          }
+        ],
+        "defaultOpen": true,
+        "shortcutLabel": "⌘K",
+        "status": "default",
+        "triggerLabel": "Open command palette"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-option]",
+          "value": "6"
+        }
+      ],
+      "id": "many",
+      "name": "Many commands",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "id": "long",
+            "label": "Open the component workspace and inspect the latest evidence for every adopted scenario in the portfolio"
+          }
+        ],
+        "defaultOpen": true,
+        "shortcutLabel": "⌘K",
+        "status": "default",
+        "triggerLabel": "Open the component workspace and inspect the latest evidence for every adopted scenario in the portfolio"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Open the component workspace and inspect the latest evidence for every adopted scenario in the portfolio"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-global-command-system]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long trigger and command labels stay inside",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "GlobalCommandSystem"
+}

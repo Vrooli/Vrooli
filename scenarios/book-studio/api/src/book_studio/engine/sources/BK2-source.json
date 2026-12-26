@@ -1,0 +1,1449 @@
+{
+  "schema_version": 1,
+  "title": "Birding Field Notes",
+  "subtitle": "A practical journal for recording what you actually saw",
+  "reader_promise": "Record what you actually saw in the field: keep time, place, conditions, visible or audible details, uncertainty, and sketch space together without requiring a species identification.",
+  "trim": {
+    "width_in": 6.0,
+    "height_in": 9.0,
+    "margin_in": 0.55
+  },
+  "language": "en",
+  "provenance": {
+    "content_origin": "Original machine-assisted text written for the private BK2 commission. generation_runs.prompt_sha256 fingerprints source/generation-brief.txt (a preserved excerpt, not a full prompt transcript); output_sha256 is the exact Markdown reader-edition hash. Underlying model ID is unavailable in this execution context.",
+    "generated_with_ai": true,
+    "generation_runs": [
+      {
+        "date": "2026-11-10",
+        "model": "Codex sub-agent; underlying model ID unavailable in execution context",
+        "prompt_sha256": "343b435777bc10b353ae56655a61ded0d90ee74f9edf387e54672d51ec27927d",
+        "output_sha256": "0a24ada580d125126600d484d58c34c0bc0946a9ad9667814b6a550ae864c8d9"
+      }
+    ],
+    "external_assets": []
+  },
+  "claims": [],
+  "chapters": [
+    {
+      "title": "Welcome: your record is the point",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "This journal is for the moment after you notice a bird, when you want to keep the details that made you pause. It helps you capture a visit as it happened: where you were, when you looked, what was visible or audible, what changed, what you could not tell, and what you may want to revisit."
+        },
+        {
+          "type": "paragraph",
+          "text": "You do not need to settle on a name to make a useful record. A careful note such as “small bird, dark back, pale underside, crossed left to right behind the hedge; view lasted a few seconds” preserves more of your own observation than a guess written as a fact. If you later identify the bird, add that as a dated interpretation beside the original note. Keep the first record intact."
+        },
+        {
+          "type": "paragraph",
+          "text": "The book does not teach identification, supply species facts, or decide what you saw. It is a field notebook with a method: separate what you noticed from what you inferred, mark uncertainty in plain language, and leave room for the scene to remain unresolved."
+        },
+        {
+          "type": "checklist",
+          "title": "What you will find",
+          "items": [
+            "A quick routine for making a useful note before details blur.",
+            "Prompts for place, time, conditions, view, sound, movement, and group size.",
+            "Four invented examples that show how to write down uncertainty without disguising it.",
+            "Record pages shaped for a quick glimpse, a longer watch, sound, sketching, and a return visit.",
+            "An index that points to the page or record type you need."
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Contents and fast access",
+          "items": [
+            "The field-note loop",
+            "Place, time, and conditions",
+            "Visible view",
+            "Motion and sequence",
+            "Sound notes",
+            "Careful counts",
+            "Sketching",
+            "Revisits",
+            "Uncertainty",
+            "Worked records",
+            "Record pages",
+            "Record 11 — Two observations, no assumed link",
+            "Visit register and index",
+            "Revisit and preserve the earlier note",
+            "Final reminder",
+            "Index",
+            "Back-cover copy"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "A simple rule: Write in two layers. First, write what you directly noticed. Then, if it helps, write what you think it might mean. Label the second layer. You can be curious without turning a possibility into a conclusion."
+        },
+        {
+          "type": "paragraph",
+          "text": "Before you go: Bring whatever lets you make a quick mark: this journal, a pencil, or a notes app. Use places where observation is allowed. If continuing would require you to disturb an animal, enter a restricted area, or ignore a site rule, stop and move on. A missed view is still a valid reason to close the page."
+        }
+      ]
+    },
+    {
+      "title": "1. The field-note loop",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Use this short sequence whenever something catches your attention. It works for a brief glimpse and for a longer watch."
+        },
+        {
+          "type": "activity",
+          "title": "Use this sequence",
+          "instructions": "Work through the steps in order. Skip any detail you could not observe.",
+          "items": [
+            "Anchor the moment. Add date, time (or “approximate”), and the place description you are comfortable retaining.",
+            "Set the scene. Note your position and a few conditions that affected what you could see or hear.",
+            "Record the observation. Choose a visible detail, a sound, a movement, or a change. Use plain words.",
+            "Mark the boundary. Say what you could not see, hear, count, or decide. Add confidence only to the parts you mean.",
+            "Leave a next step. Write one question or a return cue. It can be “none.”"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Do not wait for a perfect account. A compact note with one reliable detail and one honest gap is complete for its purpose. If time is short, write the anchor and one observation now; add a fuller description when you are settled. Mark which details were added later."
+        },
+        {
+          "type": "paragraph",
+          "text": "A field note is not a verdict: Use the first line to capture evidence in your own words. Use a separate line for an interpretation, if you have one. These sentence starters help keep the layers apart:"
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "I saw: …",
+            "I heard: …",
+            "I could not see/hear: …",
+            "I think / wonder: …",
+            "Confidence in this part: low / medium / high, or your own scale.",
+            "What would help next time: …"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Confidence is not a grade for you. It describes how steady one particular detail feels in this record. You might be highly confident about the direction of movement and unsure about color because the view was brief. Split those judgments instead of assigning one score to the whole page."
+        },
+        {
+          "type": "paragraph",
+          "text": "When the moment is very short: Use the “quick glimpse” record. Put down the time and your position, then only the strongest details. A few seconds of view do not justify a long list of features. Use “not noticed” instead of filling in a gap from memory. Leave the sketch small and mark its orientation if that helps."
+        },
+        {
+          "type": "paragraph",
+          "text": "When the moment lasts: Start with the first state you noticed. Add changes in order: what happened, roughly when, and what remained steady. Do not compress several minutes into a single summary if the sequence matters to you. A short timeline with approximate times is enough. If nothing changed, write that the scene stayed as you observed it; do not invent an event to fill the page."
+        },
+        {
+          "type": "paragraph",
+          "text": "After the visit: If you add a location detail, guess, or memory later, label it “added after the visit” and date the addition. Keep original wording legible. If an older entry now seems wrong, draw one line through the old interpretation, leave it readable, and write the revision with its date and reason. The journal should show how your account changed."
+        },
+        {
+          "type": "guided_card",
+          "instances": [
+            {
+              "title": "Five-step field-note loop",
+              "prompt": "Use this sequence while the moment is fresh. Skip any detail you could not observe.",
+              "checklist": [
+                "Anchor the moment: date, time (or approximate), and place.",
+                "Set the scene: viewpoint and a few conditions that shaped the view.",
+                "Record one direct observation in plain words.",
+                "Mark what you could not see, hear, count, or decide.",
+                "Leave one next question, or write none."
+              ],
+              "response_label": "Compact field note: anchor, direct detail, boundary, next step",
+              "lines": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "2. Anchor place, time, and conditions",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "The setting is part of the observation. It helps you remember what the view was like and gives a future visit something to compare with. Record only what you experienced or can describe responsibly."
+        },
+        {
+          "type": "paragraph",
+          "text": "Time that stays honest: Write the time your watch or device showed, or mark it approximate. If you started writing after the moment, note the delay: “about five minutes later.” Use your own time zone if a record may be read elsewhere. Date a later addition separately."
+        },
+        {
+          "type": "paragraph",
+          "text": "For a longer watch, mark a start and end time. A short timeline can use “start,” “a little later,” and “end” when exact minutes are not useful. Do not manufacture precision. “Around 7:10” is clearer than a precise time you did not check."
+        },
+        {
+          "type": "paragraph",
+          "text": "Place at the detail you choose: Use a site name, route name, landmark, or a plain description such as “bench beside the west path.” A sketch map may be easier than a sentence. Add a compass direction only when you know which way you faced; otherwise use relative directions such as left/right or toward/away from the path."
+        },
+        {
+          "type": "paragraph",
+          "text": "Your location note is for your own use. Choose its precision deliberately. If a precise location could expose a sensitive place or person, keep the detail private or use a broader label. Do not post a location merely because the form has room for one."
+        },
+        {
+          "type": "paragraph",
+          "text": "Conditions you actually noticed: There is no required weather vocabulary. Note what affected your own view or listening: light in front of you or behind the subject, moving leaves, glare, rain on a lens, a blocked line of sight, nearby voices, traffic, or a quiet interval. Use a short phrase; the point is to remember why a detail was easy or hard to notice."
+        },
+        {
+          "type": "paragraph",
+          "text": "Separate a condition from its effect. For example: “light behind the branches; underside details were difficult to see.” The first clause names the scene; the second says how it shaped your record. If you did not notice a condition, leave it blank."
+        },
+        {
+          "type": "paragraph",
+          "text": "Your viewpoint: Write where you were and whether you stayed still or moved. “Standing at the trail sign, looking across the open patch” is often more useful later than a broad habitat label. Include a fixed landmark if you want to return to the same view. Add whether the view was clear, partial, distant, obstructed, or changing as you moved."
+        },
+        {
+          "type": "paragraph",
+          "text": "Context strip: Every full record includes five anchors: date, time, place, viewpoint, and conditions. If a detail does not apply, mark “not recorded.” Do not treat an empty line as a missing achievement. It is a record of what you had time and access to capture."
+        }
+      ]
+    },
+    {
+      "title": "3. Describe the visible view",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Write from the view you had, not from the view you wish you had. Begin broad, then add one or two details that distinguish this moment for you."
+        },
+        {
+          "type": "paragraph",
+          "text": "Start with the whole view: Try a neutral outline: where the bird was in relation to a nearby feature, how much of it was visible, and how long the view lasted. A position can be “on the near edge of the roof,” “low in the shrub,” or “crossing the gap.” Use the words that fit your scene; these are examples of phrasing, not identification clues."
+        },
+        {
+          "type": "paragraph",
+          "text": "Then choose details you truly noticed: apparent size relative to something familiar, overall light/dark pattern, a visible edge or shape, posture, or a part hidden from view. Say “seemed” when the detail depends on distance, light, angle, or a fleeting look. Avoid making a list of every possible feature."
+        },
+        {
+          "type": "paragraph",
+          "text": "Keep color tied to conditions: If color matters to your note, pair the word with the viewing condition: “looked gray in shade,” “bright patch visible as it turned,” or “color uncertain; backlit.” These are descriptions of a viewer’s report, not a definitive identification. If you cannot separate the subject from the background, record that instead."
+        },
+        {
+          "type": "paragraph",
+          "text": "Shape and position without a label: Try a silhouette first: compact or long-looking, upright or low, tail visible or hidden, wings open or folded. Use comparisons only when you can name the comparison object and the angle: “about the length of the nearby rail section from this position.” Avoid comparisons that pretend to be measurements. The note should help you remember your view, not establish a universal size."
+        },
+        {
+          "type": "paragraph",
+          "text": "Occlusion is information: Record what blocked the view: foliage, a structure, the edge of a window, movement, or your own angle. Mark which part was hidden and which part stayed visible. “Head hidden for most of the view; body crossed one gap” preserves the limits of the observation. A blank area in the sketch can be more honest than drawing a missing feature."
+        },
+        {
+          "type": "paragraph",
+          "text": "A compact view sentence: Use this pattern when writing quickly:"
+        },
+        {
+          "type": "paragraph",
+          "text": "At [position], I saw [one or two visible details] for [duration or estimate]. [Condition or obstruction] made [detail] uncertain."
+        },
+        {
+          "type": "paragraph",
+          "text": "You can leave out any bracket that does not matter. A sentence is a starting shape, not a form you have to obey."
+        }
+      ]
+    },
+    {
+      "title": "4. Describe motion and sequence",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Movement is easiest to remember as a sequence anchored to the scene. Use landmarks rather than labels for behavior. The aim is to describe what happened from your viewpoint, not to explain why."
+        },
+        {
+          "type": "paragraph",
+          "text": "Directions from where you stood: Choose a reference: toward the path, behind the bench, across the opening, left-to-right in your view. If you know the compass direction and it matters to you, add it. If you moved while watching, note the move; your left-to-right may have changed."
+        },
+        {
+          "type": "paragraph",
+          "text": "A three-mark timeline: For a quick sequence, make three lines:"
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "First: where it was when you noticed it.",
+            "Then: one change you saw, or “no change noticed.”",
+            "Last: where it was when the view ended, or why you stopped watching."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Include an approximate time if useful. “Then” can be a brief event: turned, crossed behind a branch, left the frame, or became hidden. Use “appeared to” when you are unsure the same individual remained in view. Avoid turning a sequence into a motive. Write “moved away from the path,” not “was frightened,” unless you have a separate reason for that interpretation and clearly label it as one."
+        },
+        {
+          "type": "paragraph",
+          "text": "Movement by the scene: If the bird is too small or distant for a detailed description, describe its route relative to stable features. You can draw an arrow on a sketch. Mark the starting and ending points, and use a question mark if either is uncertain. If you lose the bird, record the last place you saw it. Do not fill the unseen part of the route from expectation."
+        },
+        {
+          "type": "paragraph",
+          "text": "When several things happen: Number events in order rather than forcing one paragraph to carry them all. If you are unsure whether two moments involved the same bird, record “same individual uncertain.” A cautious timeline is more useful than a confident story that merges separate views."
+        }
+      ]
+    },
+    {
+      "title": "5. Record sound without translating it",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Sound notes can stand on their own when you did not see a source. Write what reached you and what prevented a clearer account. You do not need to transcribe it perfectly or assign a name."
+        },
+        {
+          "type": "paragraph",
+          "text": "Begin with the listening conditions: Write where you were, what else was audible, and whether you could distinguish the sound from nearby noise. Add whether you were facing the apparent direction, looking elsewhere, or unable to locate it. “Direction unclear” is an adequate record."
+        },
+        {
+          "type": "paragraph",
+          "text": "Use a personal sound notation: You can combine several simple descriptions:"
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "a syllable-like spelling you choose;",
+            "a broad quality such as high/low, smooth/rough, short/held, or repeated/isolated;",
+            "the rough count or rhythm you noticed;",
+            "the apparent direction and distance, marked uncertain if needed;",
+            "the start and end of the listening interval."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "These are listener descriptions, not standardized notation. Put quotation marks around a phonetic spelling if it may be mistaken for a literal word. Do not assume that a sound you wrote the same way on two visits came from the same source. Record the similarity you heard and keep the source question open."
+        },
+        {
+          "type": "paragraph",
+          "text": "If sound and sight do not connect: Write two entries or two clearly separated lines. For example: “Sound: repeated short notes from beyond the path; source not visible.” Then separately: “Visual: one bird crossed the opening later; connection to sound not established.” That distinction keeps two observations from silently becoming one."
+        },
+        {
+          "type": "paragraph",
+          "text": "Sound note starter: Listening from [place] between [time] and [time]. I heard [your sound description] from [direction or unknown]. [Other sound / condition] made [part] hard to separate. Source: unseen / partly seen / seen, connection uncertain."
+        },
+        {
+          "type": "paragraph",
+          "text": "Use the sound-first record page when listening is the main event. It has room for a repeatable notation and a scene sketch so you can mark where the sound seemed to come from without pretending to know its source."
+        }
+      ]
+    },
+    {
+      "title": "6. Count carefully, leave ranges open",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Counts can be useful, but an incomplete view makes exact numbers fragile. Record the count you could support from your view and name its limit."
+        },
+        {
+          "type": "checklist",
+          "title": "Separate three ideas",
+          "items": [
+            "Minimum seen: the smallest number you are confident were present at the same time.",
+            "Estimate: your best working count, if you want one.",
+            "Possible total: an upper bound only when you have a reason to set one; otherwise leave it blank."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Do not sum birds seen at different times unless you know they were separate individuals. If one left and another entered, write the sequence and say whether replacement is uncertain. If movement made counting difficult, record “count not reliable” and describe the grouping or flow instead."
+        },
+        {
+          "type": "paragraph",
+          "text": "Keep units clear: Write “three in view at once,” not just “three,” when that distinction matters. Use “at least” for a lower bound you can support. “Several” may be the honest choice if a number would overstate the view. Record whether you counted visually, from sound, or by alternating between the two. If a sound count is only an impression, say so."
+        },
+        {
+          "type": "paragraph",
+          "text": "Do not turn a count into a trend: A single visit tells you what you recorded on that visit. If you compare visits, keep the conditions and effort visible: where you stood, how long you watched, and what changed in the view or listening conditions. A difference between two notes may reflect many things, including what you were able to observe. This journal does not infer population change from a personal log."
+        },
+        {
+          "type": "paragraph",
+          "text": "Group record starter: Time window: [start–end]. I had [clear / partial / changing] view. Minimum seen together: [number / not reliable]. Estimate: [optional]. Movement in or out of view: [sequence]. What I could not count: [detail]."
+        },
+        {
+          "type": "paragraph",
+          "text": "The group record has a count panel with room for the method and its uncertainty. Use it when numbers matter; otherwise keep the page for description."
+        }
+      ]
+    },
+    {
+      "title": "7. Make a useful sketch",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "A field sketch is a memory aid, not an illustration test. A few shapes and labels can preserve position, angle, and movement when prose would take too long."
+        },
+        {
+          "type": "paragraph",
+          "text": "Draw the view before the bird: Mark the horizon or a simple boundary, the nearest landmark, and your viewpoint. A small arrow can show where you faced. Add the bird as a silhouette or mark, then label the direction of travel. If you do not know orientation, write “orientation not recorded.”"
+        },
+        {
+          "type": "paragraph",
+          "text": "Use labels and arrows: Write notes beside the drawing rather than relying on a color or shape to explain itself. Useful labels include “seen,” “heard,” “hidden,” “uncertain,” “start,” and “end.” A dashed line can mean “possible path” if you define it on the page. Do not use a convention you will forget; add a tiny key."
+        },
+        {
+          "type": "paragraph",
+          "text": "Show only what was visible: Leave gaps where something was blocked. If the subject turned and you saw a different side, draw two small views and link them with a time note. If a detail is uncertain, use a question mark. A sketch that records the limits of the view is doing its job."
+        },
+        {
+          "type": "paragraph",
+          "text": "Scale is personal: Unless you measured, do not label a sketch with exact dimensions. Use a known nearby object as a rough visual reference only when you note the angle and distance are not measured. The drawing helps you recall relative placement, not establish a formal scale."
+        },
+        {
+          "type": "paragraph",
+          "text": "Sketch page key: Write the visit ID at the top, then mark: viewpoint, a landmark, view boundary, subject position, movement arrow if seen, and any obstruction. Add words for details the drawing cannot hold. Leave the large blank area blank until you have something to record; it is space, not an invitation to invent detail."
+        }
+      ]
+    },
+    {
+      "title": "8. Return to a place with better questions",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "A revisit is a chance to compare your own records, not a test of whether the scene repeats. Keep the earlier page and make the new visit its own record."
+        },
+        {
+          "type": "paragraph",
+          "text": "Reuse the same anchors when practical: If you can and want to, use the same viewpoint, a similar time window, and a similar length of watch. Record what matched and what did not. If the place, access, conditions, or your position changed, say so. A comparison is only as clear as its context."
+        },
+        {
+          "type": "paragraph",
+          "text": "Compare one question at a time: Before you go, choose one question from the earlier page. Examples: “Was the opening visible from this position?” “Did I hear a similar rhythm?” “Could I see the far side of the hedge today?” Avoid turning a revisit into a hunt for a result you have already decided must occur."
+        },
+        {
+          "type": "paragraph",
+          "text": "The revisit table: Use these pairs in prose or in the comparison record:"
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Earlier note / this visit: what directly matched or differed?",
+            "Same / changed context: what changed about time, weather as experienced, access, viewpoint, or attention?",
+            "What remains uncertain: which parts cannot be compared?",
+            "Next question: what would make a future visit more informative to you?"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Corrections stay visible: If a later observation changes your interpretation, add the new interpretation on the revisit page and refer back to the earlier visit ID. Keep the original note visible. Do not rewrite an old observation to make it look as though you knew the later answer at the time."
+        }
+      ]
+    },
+    {
+      "title": "9. Leave room for what you do not know",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Uncertainty is a useful field result. It tells you where the edge of the observation was. You can be specific about that edge."
+        },
+        {
+          "type": "paragraph",
+          "text": "Name the uncertain part: Instead of “uncertain,” write what was uncertain: “left/right direction unclear,” “one or two individuals,” “sound source not located,” “color affected by backlight,” or “brief view; tail not seen.” This preserves the detail that might help on another visit."
+        },
+        {
+          "type": "paragraph",
+          "text": "Use a confidence scale only when helpful: The record pages offer low / medium / high. You may replace that with a word or your own scale. Apply it to a detail, not to your worth as an observer. If scales feel like noise, cross them out and write a short phrase instead."
+        },
+        {
+          "type": "paragraph",
+          "text": "A question is not a conclusion: Write “could this be the same individual?” rather than “same individual” when the connection is not established. Keep “maybe,” “appeared,” and “I wonder” where they belong. These words are not weakness; they preserve the difference between a view and an explanation."
+        },
+        {
+          "type": "paragraph",
+          "text": "A blank is allowed: Skip anything you could not observe. A closed page with a time and a note saying “lost view behind building” still records what happened to your observation. There is no completeness score and no need to fill every prompt."
+        }
+      ]
+    },
+    {
+      "title": "10. Four worked records",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "The following scenes are invented solely to demonstrate record-keeping choices. They do not describe real observations, identify a species, or provide wildlife facts. Their details are deliberately modest: each example shows how to preserve what is known and mark what is not."
+        },
+        {
+          "type": "conversation",
+          "title": "Example A — A brief view",
+          "scene": "Invented demonstration, not a real sighting or wildlife fact. The useful move here is not the description itself; it is the boundary around the description. The entry says what was seen, names the light and obstruction, and does not complete the unseen route.",
+          "turns": [
+            {
+              "speaker": "Anchor",
+              "text": "18 May, about 7:10 a.m.; public garden path; standing beside a wooden sign; time approximate."
+            },
+            {
+              "speaker": "Conditions",
+              "text": "Light behind the far shrubs; several leaves moved in the foreground. The view through one gap was partial."
+            },
+            {
+              "speaker": "I saw",
+              "text": "A small bird-shaped figure crossed the gap from left to right in my view. I noticed a darker upper outline and a lighter area below, but the contrast may have come from the light. View lasted only a few seconds."
+            },
+            {
+              "speaker": "I could not see",
+              "text": "The face and feet were hidden. I did not see where it went after the gap."
+            },
+            {
+              "speaker": "I think / wonder",
+              "text": "None recorded. I am not connecting this sighting to any sound heard earlier."
+            },
+            {
+              "speaker": "Sketch note",
+              "text": "One line for the shrub edge, a rectangle for the sign, arrow across the gap, question mark at the exit."
+            },
+            {
+              "speaker": "Next question",
+              "text": "If I return, can I see the gap from the same place? No identification task set."
+            }
+          ]
+        },
+        {
+          "type": "conversation",
+          "title": "Example B — Sound without a visible source",
+          "scene": "Invented demonstration, not a real sighting or wildlife fact. Here the visual and sound observations remain separate. The note preserves a pattern the observer heard, while its source stays open.",
+          "turns": [
+            {
+              "speaker": "Anchor",
+              "text": "2 June, time window about 6:40–6:47 a.m.; seated on a permitted overlook bench."
+            },
+            {
+              "speaker": "Conditions",
+              "text": "Other voices were audible at the beginning. The source direction was unclear. I kept looking toward the open patch, but did not locate a source."
+            },
+            {
+              "speaker": "I heard",
+              "text": "Three short, high notes followed by a pause, then a similar group once more. My spelling for the sound: “tik-tik-tik … tik-tik-tik.” This is my rough notation, not a literal word."
+            },
+            {
+              "speaker": "I saw",
+              "text": "No source connected to the sound. A bird-shaped figure crossed the distant opening later, but I cannot connect it to the earlier sound."
+            },
+            {
+              "speaker": "Confidence",
+              "text": "Moderate that I heard two similar groups; low on direction; no visual source."
+            },
+            {
+              "speaker": "Next question",
+              "text": "If the setting is quiet enough another time, can I locate the direction more clearly?"
+            }
+          ]
+        },
+        {
+          "type": "conversation",
+          "title": "Example C — Count with a limit",
+          "scene": "Invented demonstration, not a real sighting or wildlife fact. This entry distinguishes a simultaneous count from a total over time. It does not add numbers across uncertain intervals.",
+          "turns": [
+            {
+              "speaker": "Anchor",
+              "text": "14 July, late morning; looking from a fixed seat toward a low wall."
+            },
+            {
+              "speaker": "Conditions",
+              "text": "Partial view; branches blocked part of the wall. I watched for roughly four minutes."
+            },
+            {
+              "speaker": "I saw",
+              "text": "Two bird-shaped figures were visible at the same time near the wall. One left the visible area. Another appeared later, but I cannot tell whether it was the same individual returning or a different one."
+            },
+            {
+              "speaker": "Count",
+              "text": "Minimum seen together: two. Total individuals during the whole interval: not reliable. Counting method: visual, intermittent."
+            },
+            {
+              "speaker": "Sequence",
+              "text": "Start: two in view. Then: one moved behind the branch and was lost. Later: one appeared near the wall. End: view ended when I moved."
+            },
+            {
+              "speaker": "Next question",
+              "text": "Could I keep the whole wall in view from another allowed seat?"
+            }
+          ]
+        },
+        {
+          "type": "conversation",
+          "title": "Example D — A return comparison",
+          "scene": "Invented demonstration, not a real sighting or wildlife fact. This comparison keeps the two visits distinct and names the parts that cannot be compared.",
+          "turns": [
+            {
+              "speaker": "Earlier visit",
+              "text": "3 August, same route, 8:00–8:10 a.m. From the marked bench, I could see the open patch but not the far edge."
+            },
+            {
+              "speaker": "This visit",
+              "text": "17 August, about the same time. I used the same bench. The route was open; my view of the far edge was still blocked. I heard a short repeated sound from the right side of my view, source not located."
+            },
+            {
+              "speaker": "Matched",
+              "text": "Same bench and similar time window by my watch. Both notes mention the blocked far edge."
+            },
+            {
+              "speaker": "Changed",
+              "text": "Today I recorded the sound. I did not record one on the earlier visit. That difference may reflect attention or conditions; I do not know which."
+            },
+            {
+              "speaker": "Unresolved",
+              "text": "No direct visual comparison of the source. The notes do not establish that the same bird or sound source was present on both visits."
+            },
+            {
+              "speaker": "Next question",
+              "text": "If I return, can I note sound and view separately for the full ten minutes?"
+            },
+            {
+              "speaker": "Field-note step",
+              "text": "--"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "11. Use the record pages",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Choose a page shape that matches the moment. All forms share an anchor strip, but each gives extra space to a different kind of observation. You do not need to complete every field. If you need more room, continue on an open page and write the visit ID on both pages."
+        },
+        {
+          "type": "paragraph",
+          "text": "Use for a brief view or when you must keep moving. Aim for one anchor sentence and two strong details, not a full inventory."
+        },
+        {
+          "type": "record",
+          "title": "Quick glimpse",
+          "fields": [
+            {
+              "label": "Anchor: date, time or approximate, place, position",
+              "lines": 2
+            },
+            {
+              "label": "What I saw",
+              "lines": 2
+            },
+            {
+              "label": "One detail I trust",
+              "lines": 1
+            },
+            {
+              "label": "One detail I could not see",
+              "lines": 1
+            },
+            {
+              "label": "Condition that mattered",
+              "lines": 1
+            },
+            {
+              "label": "Sketch / direction",
+              "lines": 5
+            },
+            {
+              "label": "Interpretation, if any (labeled)",
+              "lines": 1
+            },
+            {
+              "label": "Next question or none",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Use when the order of events matters. Keep each line short enough to show sequence."
+        },
+        {
+          "type": "record",
+          "title": "Longer watch",
+          "fields": [
+            {
+              "label": "Anchor: date, start/end, place, viewpoint, conditions",
+              "lines": 2
+            },
+            {
+              "label": "At first I noticed",
+              "lines": 2
+            },
+            {
+              "label": "Timeline: approximate time, direct observation, hidden / uncertain detail",
+              "lines": 4
+            },
+            {
+              "label": "What stayed steady",
+              "lines": 1
+            },
+            {
+              "label": "What changed",
+              "lines": 1
+            },
+            {
+              "label": "View ended because",
+              "lines": 1
+            },
+            {
+              "label": "Sketch / route arrows",
+              "lines": 4
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Use when sound is the main observation, especially when the source is unseen."
+        },
+        {
+          "type": "record",
+          "title": "Sound-first",
+          "fields": [
+            {
+              "label": "Anchor: date, listening window, place, position",
+              "lines": 2
+            },
+            {
+              "label": "Listening conditions",
+              "lines": 1
+            },
+            {
+              "label": "My sound notation",
+              "lines": 2
+            },
+            {
+              "label": "Quality / rhythm words",
+              "lines": 1
+            },
+            {
+              "label": "Rough count or pattern",
+              "lines": 1
+            },
+            {
+              "label": "Apparent direction and confidence",
+              "lines": 1
+            },
+            {
+              "label": "Other sounds that complicated the note",
+              "lines": 1
+            },
+            {
+              "label": "Visual source and uncertain connection",
+              "lines": 1
+            },
+            {
+              "label": "Scene map or sound-direction sketch",
+              "lines": 4
+            },
+            {
+              "label": "What I did not establish",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Use when several birds are in view or a changing count is part of what you want to remember."
+        },
+        {
+          "type": "record",
+          "title": "Group and count",
+          "fields": [
+            {
+              "label": "Anchor: date, time window, place, view conditions",
+              "lines": 2
+            },
+            {
+              "label": "Minimum seen together; estimate optional",
+              "lines": 1
+            },
+            {
+              "label": "Possible total, only if useful",
+              "lines": 1
+            },
+            {
+              "label": "How I counted",
+              "lines": 1
+            },
+            {
+              "label": "Count limit",
+              "lines": 1
+            },
+            {
+              "label": "Entry / exit sequence",
+              "lines": 2
+            },
+            {
+              "label": "Same individuals across moments? why?",
+              "lines": 1
+            },
+            {
+              "label": "Group position sketch",
+              "lines": 4
+            },
+            {
+              "label": "What remains uncounted",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Use when a sketch is faster than a paragraph. Draw the scene first; annotate what you actually saw."
+        },
+        {
+          "type": "record",
+          "title": "Sketch-led view",
+          "fields": [
+            {
+              "label": "Anchor: date, time, place, viewpoint, view duration",
+              "lines": 2
+            },
+            {
+              "label": "Orientation: known / relative only / not recorded",
+              "lines": 1
+            },
+            {
+              "label": "Landmarks and view boundary",
+              "lines": 1
+            },
+            {
+              "label": "Large sketch area",
+              "lines": 8
+            },
+            {
+              "label": "Key for marks / arrows",
+              "lines": 1
+            },
+            {
+              "label": "Details the sketch cannot show",
+              "lines": 2
+            },
+            {
+              "label": "Hidden or uncertain parts",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Complete one copy on each visit. Refer to the earlier visit ID; do not rewrite it."
+        },
+        {
+          "type": "record",
+          "title": "Return comparison",
+          "fields": [
+            {
+              "label": "This visit ID and earlier visit ID",
+              "lines": 1
+            },
+            {
+              "label": "Anchor: date, time, place, viewpoint, duration",
+              "lines": 2
+            },
+            {
+              "label": "Question brought from earlier note",
+              "lines": 1
+            },
+            {
+              "label": "What matched directly",
+              "lines": 2
+            },
+            {
+              "label": "What differed directly",
+              "lines": 2
+            },
+            {
+              "label": "Changed context or effort",
+              "lines": 2
+            },
+            {
+              "label": "What I could not compare",
+              "lines": 1
+            },
+            {
+              "label": "New observation, kept separate",
+              "lines": 2
+            },
+            {
+              "label": "Interpretation, clearly labeled",
+              "lines": 1
+            },
+            {
+              "label": "Next question",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Use when the setting strongly shaped what you could observe."
+        },
+        {
+          "type": "record",
+          "title": "Scene and conditions",
+          "fields": [
+            {
+              "label": "Anchor: date, time, place, viewpoint",
+              "lines": 2
+            },
+            {
+              "label": "Light / visibility as I experienced it",
+              "lines": 2
+            },
+            {
+              "label": "Sound around me",
+              "lines": 1
+            },
+            {
+              "label": "Obstructions / changing view",
+              "lines": 2
+            },
+            {
+              "label": "What was easier to notice",
+              "lines": 1
+            },
+            {
+              "label": "What was harder to notice",
+              "lines": 1
+            },
+            {
+              "label": "Subject position relative to landmarks",
+              "lines": 2
+            },
+            {
+              "label": "Sketch with view boundary",
+              "lines": 4
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Use when no specialized layout fits. Keep the layers separate and use only the prompts you need."
+        },
+        {
+          "type": "record",
+          "title": "Open field sheet",
+          "fields": [
+            {
+              "label": "Visit ID, date, time / approximate",
+              "lines": 1
+            },
+            {
+              "label": "Place and viewpoint",
+              "lines": 2
+            },
+            {
+              "label": "Conditions I noticed",
+              "lines": 1
+            },
+            {
+              "label": "I saw",
+              "lines": 2
+            },
+            {
+              "label": "I heard",
+              "lines": 2
+            },
+            {
+              "label": "Sequence / change",
+              "lines": 2
+            },
+            {
+              "label": "Count, if reliable",
+              "lines": 1
+            },
+            {
+              "label": "Uncertainty / limits",
+              "lines": 2
+            },
+            {
+              "label": "I think / wonder, optional",
+              "lines": 1
+            },
+            {
+              "label": "Sketch / map",
+              "lines": 6
+            },
+            {
+              "label": "Next question",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Use when the observation ends because the view, access, or your attention changes."
+        },
+        {
+          "type": "record",
+          "title": "View interrupted",
+          "fields": [
+            {
+              "label": "Anchor: date, time, place, position",
+              "lines": 2
+            },
+            {
+              "label": "What I noticed before interruption",
+              "lines": 2
+            },
+            {
+              "label": "What interrupted the view",
+              "lines": 1
+            },
+            {
+              "label": "Last detail directly seen / heard",
+              "lines": 2
+            },
+            {
+              "label": "What happened after view ended: not observed / other",
+              "lines": 1
+            },
+            {
+              "label": "Did I move? where and when",
+              "lines": 1
+            },
+            {
+              "label": "Unseen interval",
+              "lines": 1
+            },
+            {
+              "label": "Sketch last known position and boundary",
+              "lines": 5
+            },
+            {
+              "label": "What I will not assume",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Use when you want to revisit one question without deciding the outcome first."
+        },
+        {
+          "type": "record",
+          "title": "Question-led visit",
+          "fields": [
+            {
+              "label": "Question before the visit",
+              "lines": 1
+            },
+            {
+              "label": "Anchor: date, time, place, viewpoint, observation effort",
+              "lines": 2
+            },
+            {
+              "label": "What I planned to notice",
+              "lines": 1
+            },
+            {
+              "label": "What I actually noticed",
+              "lines": 2
+            },
+            {
+              "label": "What was not observable today",
+              "lines": 1
+            },
+            {
+              "label": "Did the question change?",
+              "lines": 1
+            },
+            {
+              "label": "Context that may affect comparison",
+              "lines": 2
+            },
+            {
+              "label": "What would clarify a later comparison",
+              "lines": 1
+            },
+            {
+              "label": "Free note / sketch",
+              "lines": 5
+            }
+          ],
+          "repeat_count": 1
+        },
+        {
+          "type": "paragraph",
+          "text": "Use when the main result is what you could not settle."
+        },
+        {
+          "type": "record",
+          "title": "Unresolved, still useful",
+          "fields": [
+            {
+              "label": "Anchor: date, time, place, viewpoint, duration",
+              "lines": 2
+            },
+            {
+              "label": "The part I could record",
+              "lines": 2
+            },
+            {
+              "label": "The part I could not settle",
+              "lines": 2
+            },
+            {
+              "label": "Reason: brief view, blocked, distance, noise, other",
+              "lines": 1
+            },
+            {
+              "label": "What I can say without guessing",
+              "lines": 2
+            },
+            {
+              "label": "What remains a question",
+              "lines": 1
+            },
+            {
+              "label": "Would another visit help? why?",
+              "lines": 1
+            },
+            {
+              "label": "Sketch with known / unknown marked",
+              "lines": 5
+            }
+          ],
+          "repeat_count": 1
+        }
+      ]
+    },
+    {
+      "title": "12. Keep a small index as you go",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "An index works only if a record can be found again. Assign each visit a short ID in the order you make it: `2026-05-18-A`, for example. If you make two records in one visit, add `-1` and `-2`. Write the ID at the top of every continuation or sketch page."
+        },
+        {
+          "type": "record",
+          "title": "Visit register",
+          "fields": [
+            {
+              "label": "Visit ID",
+              "lines": 1
+            },
+            {
+              "label": "Date",
+              "lines": 1
+            },
+            {
+              "label": "Place label",
+              "lines": 1
+            },
+            {
+              "label": "Record page / type",
+              "lines": 1
+            },
+            {
+              "label": "Page or note location",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 8
+        },
+        {
+          "type": "paragraph",
+          "text": "If using a printed copy, fill the page number after you write the entry. If using a digital copy, use the visit ID as the note title and keep the register in the same folder. Use a broad place label if you do not want precise location details in the index."
+        },
+        {
+          "type": "paragraph",
+          "text": "Subject index — optional and reader-made: This journal deliberately does not provide a species index. You may index your own later identifications or your own descriptive tags, but keep them marked as your interpretation and preserve the original observation. Use the columns below or add a page in your preferred format."
+        },
+        {
+          "type": "record",
+          "title": "Index record",
+          "fields": [
+            {
+              "label": "Your word / later interpretation",
+              "lines": 1
+            },
+            {
+              "label": "Visit ID",
+              "lines": 1
+            },
+            {
+              "label": "Date added",
+              "lines": 1
+            },
+            {
+              "label": "Source or reason for revision",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 4
+        },
+        {
+          "type": "paragraph",
+          "text": "Do not put a guess in the index without labeling it. A searchable index should help you retrieve the note, not replace the note."
+        }
+      ]
+    },
+    {
+      "title": "13. The next page is yours",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Before you close this book, make a compact entry for one observation you already remember, or use the fictional task in the task-check sheet that accompanies this review edition. Write the anchor, one direct detail, one limit, and one next question. If you cannot remember a detail, mark it unknown. That is a complete start."
+        },
+        {
+          "type": "paragraph",
+          "text": "No species name is required. No page must be filled to its edge. You are keeping a record of a particular view, in a particular place and time, from the position you had. A later page can add context or a changed interpretation; it cannot make the first page know what it did not know."
+        },
+        {
+          "type": "paragraph",
+          "text": "About this review edition: This is an original, privately prepared journal manuscript. It has not been listed, offered for sale, uploaded to a publishing account, or tested with customers. The content is machine-assisted and needs author/pen-name choice and exact-version approval before any later commercial use. It contains no species identification guide and no natural-history reference section."
+        },
+        {
+          "type": "checklist",
+          "title": "End matter: field-note reminders",
+          "items": [
+            "Anchor the visit before details blur.",
+            "Separate what you noticed from what you think.",
+            "Describe the view and its limits.",
+            "Keep counts and connections as uncertain when they are uncertain.",
+            "Preserve original notes when you add a later interpretation.",
+            "Use the index to find the observation, not to turn it into a verdict."
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Record 11 — Two observations, no assumed link",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Use when two sounds, views, or moments occur near each other but you cannot establish a connection. This is the two-observation record. Find the matching “Record 11 — Two observations, no assumed link” label in fast access or the index. Add a confidence note to a detail when it helps; include a tiny key for any marks or arrows in the sketch. Leave the next question blank or write “none.”"
+        },
+        {
+          "type": "record",
+          "title": "Record 11 — Two observations, no assumed link",
+          "fields": [
+            {
+              "label": "Anchor: date (or not recorded), time window, place, viewpoint",
+              "lines": 2
+            },
+            {
+              "label": "Observation A: time, direct detail, confidence by detail if useful",
+              "lines": 2
+            },
+            {
+              "label": "Observation B: time, direct detail, confidence by detail if useful",
+              "lines": 2
+            },
+            {
+              "label": "What connects them or shares the same conditions",
+              "lines": 2
+            },
+            {
+              "label": "What does not establish a connection",
+              "lines": 2
+            },
+            {
+              "label": "Separate sketch / timeline with a tiny key for marks",
+              "lines": 5
+            },
+            {
+              "label": "Next question or none",
+              "lines": 1
+            }
+          ],
+          "repeat_count": 1
+        }
+      ]
+    },
+    {
+      "title": "Index",
+      "sections": [
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "A"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Approximate time — Time that stays honest; Quick glimpse",
+            "Added-after-visit note — After the visit; Corrections stay visible"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "C"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Confidence — A field note is not a verdict; Leave room for what you do not know",
+            "Count — Count carefully, leave ranges open; Group and count"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "D"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Direction, relative — Your viewpoint; Describe motion and sequence; Sound-first"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "I"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Index, visit register — Keep a small index as you go",
+            "Interpretation — A field note is not a verdict; Corrections stay visible"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "L"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Light and visibility — Conditions you actually noticed; Keep color tied to conditions; Scene and conditions",
+            "Location privacy — Place at the detail you choose"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "M"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Movement — Describe motion and sequence; Longer watch"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "O"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Observation vs. inference — A simple rule; A field note is not a verdict",
+            "Occlusion / obstruction — Occlusion is information; View interrupted"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "R"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Revisit — Return to a place with better questions; Return comparison",
+            "Record ID — Keep a small index as you go",
+            "Record 11 — Two observations, no assumed link; Contents and fast access"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "S"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Sketch — Make a useful sketch; Sketch-led view",
+            "Sound — Record sound without translating it; Sound-first"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "U"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Uncertainty — Leave room for what you do not know; Unresolved, still useful"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "V"
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "Viewpoint — Your viewpoint; Make a useful sketch"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Back cover copy",
+      "sections": [
+        {
+          "type": "checklist",
+          "title": "Field prompts",
+          "items": [
+            "A birding journal for the details you actually noticed."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Make a field note that keeps its time, place, conditions, view, sound, movement, and uncertainty together. Choose a quick-glimpse page, a sound-first record, a sketch-led view, or a revisit comparison. Leave a species name open when you do not know it. Keep the first observation intact when your thinking changes later."
+        },
+        {
+          "type": "paragraph",
+          "text": "This is a practical recording journal, not an identification guide. It makes room for careful notes, rough sketches, and honest unanswered questions."
+        }
+      ]
+    }
+  ],
+  "back_matter": [
+    {
+      "title": "Edition note",
+      "text": "Private review edition; version 1.1; 10 November 2026. No author or pen name has been selected."
+    },
+    {
+      "title": "About this review edition",
+      "text": "Original privately prepared manuscript, machine-assisted, not listed or offered for sale. Author/pen-name choice, editorial review and exact-version approval remain open. This is a recording journal, not an identification guide."
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+.process-snapshot header { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.process-snapshot h2 { font-size: 1.15rem; letter-spacing: -.025em; margin: 0; color: var(--color-text-heading); }
+.process-snapshot header span, .process-snapshot p { font-size: .8rem; color: var(--color-text-secondary); }
+.process-snapshot table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.process-snapshot :is(th,td) { text-align: right; padding-block: .55rem; font-weight: 450; }
+.process-snapshot th:first-child { text-align: left; width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.process-snapshot thead th { color: var(--color-text-secondary); font-size: .82rem; padding-block: 0; }
+.process-snapshot button { background: transparent; border: none; padding: 0; color: inherit; font: inherit; min-height: 44px; cursor: pointer; }
+.process-snapshot th[aria-sort] button, .process-snapshot button:hover { color: var(--color-primary); }
+.process-snapshot tbody tr { border-top: 1px solid var(--color-border); }
+.process-snapshot td:first-of-type { color: var(--color-text-secondary); }
+.process-snapshot { container: snapshot / inline-size; }
+@container snapshot (max-width: 26rem) {
+  .process-snapshot :is(td,th):nth-child(2) { display: none; }
+  .process-snapshot table, .process-snapshot thead th { font-size: .75rem; }
+}

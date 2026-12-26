@@ -1,0 +1,39 @@
+{
+  "family_id": "bk3-dialogue-orbit-v1",
+  "book_id": "BK3",
+  "composition": "dialogue-orbit",
+  "palette": {
+    "paper": "#FFFFFF",
+    "ink": "#172B45",
+    "teal": "#167C80",
+    "yellow": "#F0BE45"
+  },
+  "type_pairing": {
+    "display": "Arial, Helvetica, sans-serif; weight 800",
+    "text": "Arial, Helvetica, sans-serif; weight 400",
+    "audit": "System stacks only; no bundled font files. Licensing and glyph coverage unaudited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      55,
+      725,
+      490,
+      105
+    ],
+    "artSlot": [
+      80,
+      160,
+      440,
+      430
+    ],
+    "artScale": 1.1,
+    "displaySize": 46,
+    "titleAlign": "center"
+  },
+  "art_asset": "assets/covers/nb7/BK3/bk3-dialogue-orbit-v1.svg",
+  "source_family": "families/BK3/dialogue-orbit/family.json",
+  "art_sha256": "fe8285dce69c8e828f533d8a645747c199031442e57d71d5a816dded665835f6",
+  "rights": "Original SVG geometry authored for this concept; no external assets."
+}

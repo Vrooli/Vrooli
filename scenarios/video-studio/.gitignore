@@ -1,0 +1,19 @@
+# Scenario-local build output and runtime state.
+/api/api
+/api/main
+/api/*-api
+/cli/cli
+/cli/main
+/cli/*.exe
+/api/*.test
+/cli/*.test
+/api/coverage.out
+/cli/coverage.out
+/api/*.prof
+/cli/*.prof
+/ui/dist/
+/ui/node_modules/
+/ui/.vite/
+/data/
+/logs/
+/.build-fingerprint.json

@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-30T15:33:35.819532Z",
+  "decision": "rate_only",
+  "deliverable_id": "a-chicken-built-a-road",
+  "manifest_sha256": "44f9833c1322d4402d6a3b9e49408c53af8132edc4ca3d6f5cef79433a2a4ac2",
+  "ref": "0433ee2e-fab6-4382-a871-3f3f8fb78383",
+  "schema_version": 1,
+  "score": 9,
+  "sha256": "8a14798933be82bf54417ac1a2d6de65359953649e2140001a038c6b4438b5ae",
+  "source": "hub",
+  "version": "cta-and-tile-revision-2026-11-27"
+}

@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import {
   Folder,
   FolderOpen,
@@ -41,7 +42,7 @@ export function FileTree({
 
   if (entries.length === 0) {
     return (
-      <div className="text-slate-500 text-sm italic">
+      <div className="text-[color:var(--color-neutral-slate-500)] text-sm italic">
         Empty directory
       </div>
     );
@@ -51,16 +52,16 @@ export function FileTree({
     <div className="space-y-0.5">
       {/* Go up button */}
       {canGoUp && (
-        <button
+        <RclButton
           onClick={() => onNavigate(parentPath)}
           className={cn(
             "w-full flex items-center gap-2 px-2 py-1.5 rounded text-left",
-            "text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            "text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-slate-800)] transition-colors"
           )}
         >
           <ChevronUp className="h-4 w-4" />
           <span className="text-sm">..</span>
-        </button>
+        </RclButton>
       )}
 
       {/* File entries */}
@@ -105,28 +106,28 @@ function FileEntryRow({
   };
 
   return (
-    <button
+    <RclButton
       onClick={handleClick}
       className={cn(
         "w-full flex items-center gap-2 px-2 py-1.5 rounded text-left group",
         "transition-colors",
         isSelected
-          ? "bg-blue-500/20 text-blue-400"
-          : "text-slate-300 hover:text-white hover:bg-slate-800"
+          ? "bg-[color:var(--color-primary-blue-500)]/20 text-[color:var(--color-primary-blue-400)]"
+          : "text-[color:var(--color-neutral-slate-300)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-slate-800)]"
       )}
     >
       <Icon className={cn(
         "h-4 w-4 flex-shrink-0",
-        entry.type === "directory" ? "text-amber-400" : "text-slate-500",
-        isSelected && "text-blue-400"
+        entry.type === "directory" ? "text-[color:var(--color-warning-amber-400)]" : "text-[color:var(--color-neutral-slate-500)]",
+        isSelected && "text-[color:var(--color-primary-blue-400)]"
       )} />
 
       <span className="text-sm truncate flex-1">{entry.name}</span>
 
-      <span className="text-xs text-slate-500 group-hover:text-slate-400 flex-shrink-0">
+      <span className="text-xs text-[color:var(--color-neutral-slate-500)] group-hover:text-[color:var(--color-neutral-slate-400)] flex-shrink-0">
         {entry.type === "directory" ? "" : formatBytes(entry.size_bytes)}
       </span>
-    </button>
+    </RclButton>
   );
 }
 

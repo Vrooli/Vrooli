@@ -1,0 +1,140 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "How a Street Works",
+  "subject": "a mid-century geometric illustration of an ordinary street: simple houses, street trees, a pedestrian crossing, a bus and a curved street lamp in flat bold shapes",
+  "style_id": "midcentury-modern-cover",
+  "style_name": "Mid-Century Modern Cover",
+  "summary": "Cut-paper geometric shapes, flat spot colours and confident negative space.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "historic-movements#historic-movements-googie-mid-century-kitsch-1940-1960",
+    "poster-looks-tested-recipes#line-and-spectrum",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "mustard-slate",
+      "prompt": "mustard yellow, deep slate blue, warm cream and a burnt-orange accent",
+      "source": "random"
+    },
+    "composition": {
+      "option": "emblem",
+      "prompt": "centered emblem-like motif with generous surrounding space",
+      "source": "random"
+    },
+    "surface": {
+      "option": "risograph-paper",
+      "prompt": "soft risograph texture on uncoated stock",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a mid-century geometric illustration of an ordinary street: simple houses, street trees, a pedestrian crossing, a bus and a curved street lamp in flat bold shapes. Mid-century modern artwork, layered cut-paper geometric forms, simplified representational silhouette, limited spot-colour palette, generous flat colour and intentional negative space, subtle print grain and slight ink registration offset. mustard yellow, deep slate blue, warm cream and a burnt-orange accent centered emblem-like motif with generous surrounding space soft risograph texture on uncoated stock Keep the calm open area flat and calm; no typography or symbols resembling letters. Use strong shape hierarchy and one or two recognizable motifs; keep shapes clear of the trim and calm open area; the artwork must read as a confident print at thumbnail size. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "photograph, 3d render, glossy gradient, complex texture, clutter, small figures, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a mid-century geometric illustration of an ordinary street: simple houses, street trees, a pedestrian crossing, a bus and a curved street lamp in flat bold shapes. Mid-century modern artwork, layered cut-paper geometric forms, simplified representational silhouette, limited spot-colour palette, generous flat colour and intentional negative space, subtle print grain and slight ink registration offset. mustard yellow, deep slate blue, warm cream and a burnt-orange accent centered emblem-like motif with generous surrounding space soft risograph texture on uncoated stock Keep the calm open area flat and calm; no typography or symbols resembling letters. Use strong shape hierarchy and one or two recognizable motifs; keep shapes clear of the trim and calm open area; the artwork must read as a confident print at thumbnail size. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "photograph, 3d render, glossy gradient, complex texture, clutter, small figures, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "1184",
+      "--height",
+      "1536",
+      "--seed",
+      "1886469620",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/midcentury-modern-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a mid-century geometric illustration of an ordinary street: simple houses, street trees, a pedestrian crossing, a bus and a curved street lamp in flat bold shapes. Mid-century modern artwork, layered cut-paper geometric forms, simplified representational silhouette, limited spot-colour palette, generous flat colour and intentional negative space, subtle print grain and slight ink registration offset. mustard yellow, deep slate blue, warm cream and a burnt-orange accent centered emblem-like motif with generous surrounding space soft risograph texture on uncoated stock Keep the calm open area flat and calm; no typography or symbols resembling letters. Use strong shape hierarchy and one or two recognizable motifs; keep shapes clear of the trim and calm open area; the artwork must read as a confident print at thumbnail size. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"photograph, 3d render, glossy gradient, complex texture, clutter, small figures, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 1184 --height 1536 --seed 1886469620 --width-in 8.5 --height-in 11 --wait --out out/midcentury-modern-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "6cddeddf9bcc6280cc8c69c9ad22495dceaf251ce428594616441af3dd63fb30",
+    "negative_sha256": "599df0dbdb2c0b8d8558a57494869f40520ba03fccde3f438325585c4c7ae614",
+    "seed": 1886469620,
+    "aesthetic_refs": [
+      "historic-movements#historic-movements-googie-mid-century-kitsch-1940-1960",
+      "poster-looks-tested-recipes#line-and-spectrum",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "shape-silhouette-readability",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "design-intelligence L12 poster-looks-tested-recipes#line-and-spectrum",
+    "book-interiors 01/book-form-families",
+    "design-intelligence L14 cover hierarchy"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "book_type": "illustrated-nonfiction",
+  "job_name": "scover3"
+}

@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "curve": [
+          0.2,
+          0,
+          0,
+          1
+        ],
+        "label": "Standard ease"
+      },
+      "description": "The plot maps progress from start to finish and animates one point along the same cubic curve.",
+      "expect": [
+        {
+          "attribute": "aria-label",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.curve-plot']",
+          "value": "Standard ease: cubic-bezier(0.2, 0, 0, 1)"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-curve-path]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-curve-dot] animateMotion[repeatCount='indefinite']",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-curve-endpoint]",
+          "value": "2"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Standard easing curve",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "curve": [
+          0.16,
+          1.2,
+          0.3,
+          1.05
+        ],
+        "label": "Expressive ease"
+      },
+      "description": "Overshoot remains inside a fitted plot instead of being clipped or flattened.",
+      "expect": [
+        {
+          "attribute": "aria-label",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.curve-plot']",
+          "value": "Expressive ease: cubic-bezier(0.16, 1.2, 0.3, 1.05)"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-curve-path]",
+          "value": "1"
+        }
+      ],
+      "id": "overshoot",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Overshoot stays visible",
+      "role": "boundary"
+    }
+  ],
+  "title": "CurvePlot"
+}

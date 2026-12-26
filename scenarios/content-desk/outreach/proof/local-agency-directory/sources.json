@@ -1,0 +1,224 @@
+{
+  "schema": "vrooli.outreach.directory-sources/v1",
+  "generated_at": "2026-12-15T14:28:48Z",
+  "source_campaign": "o14-market-scan-buyers",
+  "note": "Public-source provenance for directory entries. Contact details are intentionally not included in the public directory.",
+  "entries": [
+    {
+      "lead_id": "O14-002",
+      "name": "Brolik",
+      "url": "https://brolik.com/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-005",
+      "name": "Build a Brand",
+      "url": "https://buildabrand.business/south-jersey-business-consulting/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "consultancy"
+    },
+    {
+      "lead_id": "O14-022",
+      "name": "Camden Design Studio",
+      "url": "https://camdends.com/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-003",
+      "name": "Casta Media",
+      "url": "https://castellamedia.com/small-business-marketing-philadelphia",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-025",
+      "name": "CBI Hub",
+      "url": "https://www.createbyinfluence.com/service-areas/voorhees-nj",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-017",
+      "name": "Cherry Hill Web Design",
+      "url": "https://cherryhillwebdesign.com/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-018",
+      "name": "Digital Creek",
+      "url": "https://digitalcreek.us/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-012",
+      "name": "Dynamic Wave Consulting",
+      "url": "https://dynamicwaveconsulting.com/full-stack-website-crm-development-company-philadelphia/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-027",
+      "name": "Engage Media",
+      "url": "https://engagemedia.com/contact/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-020",
+      "name": "Gallagher Business Development",
+      "url": "https://www.gallagherbd.com/marketing-consulting-in-mt-laurel-nj/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-021",
+      "name": "Grey Matter Direct",
+      "url": "https://greymatterdirect.com/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-007",
+      "name": "HitUsUpDesigns",
+      "url": "https://hitusupdesigns.com/service-areas/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-011",
+      "name": "John Walsh Design",
+      "url": "https://johnwalsh.design/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-026",
+      "name": "Lumi Digital",
+      "url": "https://lumidigitalcreative.com/voorhees-nj/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-009",
+      "name": "Marketing With Jared",
+      "url": "https://marketingwithjared.com/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "consultant"
+    },
+    {
+      "lead_id": "O14-013",
+      "name": "Media Proper",
+      "url": "https://mediaproper.com/philadelphia-web-design/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-001",
+      "name": "Milk Street Marketing",
+      "url": "https://milkstreetmarketing.com/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-014",
+      "name": "Mountwell Marketing",
+      "url": "https://mountwell.marketing/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-016",
+      "name": "Nova Studios NJ",
+      "url": "https://novastudiosnj.com/about/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-004",
+      "name": "Overskies",
+      "url": "https://www.overskies.com/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-028",
+      "name": "Quantum Advertising",
+      "url": "https://quantumadvertising.ai/social-media-management/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-006",
+      "name": "RC Website Group",
+      "url": "https://rcwebsitegroup.com/south-jersey-web-design/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-015",
+      "name": "Sparkable",
+      "url": "https://sparkable.com/services/small-business/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-008",
+      "name": "Spencer Taylor",
+      "url": "https://spencer-taylor.com/south-jersey-website-designer/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "freelance designer"
+    },
+    {
+      "lead_id": "O14-019",
+      "name": "Strativera",
+      "url": "https://strativera.com/locations/cherry-hill-nj/web-design/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-010",
+      "name": "The 215 Guys",
+      "url": "https://www.the215guys.com/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    },
+    {
+      "lead_id": "O14-024",
+      "name": "Thrive Internet Marketing Agency",
+      "url": "https://thriveagency.com/camden-digital-marketing-agency/",
+      "category": "Agencies & Consultancies",
+      "last_verified": "2026-12-15",
+      "source_family": "public business website + web-search discovery"
+    }
+  ]
+}

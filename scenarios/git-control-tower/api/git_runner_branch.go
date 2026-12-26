@@ -119,6 +119,7 @@ func (r *ExecGitRunner) SetUpstream(ctx context.Context, repoDir string, branch 
 func (r *ExecGitRunner) ListStagedFiles(ctx context.Context, repoDir string) ([]string, error) {
 	args := readArgs(repoDir, "diff", "--cached", "--name-only")
 	cmd := exec.CommandContext(ctx, r.gitPath(), args...)
+	r.bindIndex(cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		exitErr := &exec.ExitError{}

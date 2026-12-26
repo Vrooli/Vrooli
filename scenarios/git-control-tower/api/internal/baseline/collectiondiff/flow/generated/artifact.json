@@ -1,0 +1,687 @@
+{
+  "schemaVersion": 6,
+  "flowId": "gct.baseline.collection-diff-child.lifecycle.api",
+  "source": {
+    "contractPath": "api/internal/baseline/collectiondiff/flow/flow.json",
+    "contractSha256": "6b26963b13d25ee3db3987b68899c093d46e5fe2bb131a7c9d595ec75a96181e",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/baseline/collectiondiff/flow/generated/model.qnt",
+    "modelSha256": "96a25cacc98db37181154386aba7444b0fbba977fd979644d4e1b549ee029d17",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/baseline/collectiondiff/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121001",
+      "--max-samples",
+      "6",
+      "--n-traces",
+      "6",
+      "--max-steps",
+      "6",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/baseline/collectiondiff/flow/generated/model.qnt",
+      "--seed",
+      "2026121001"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/baseline/collectiondiff/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/baseline/collectiondiff/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "6"
+    ]
+  },
+  "states": [
+    "dispatching",
+    "awaiting_child",
+    "reconciling",
+    "passed",
+    "failed",
+    "not_comparable"
+  ],
+  "events": [
+    "child_attached",
+    "child_terminal",
+    "reconcile_passed",
+    "reconcile_failed",
+    "reconcile_not_comparable",
+    "dispatch_exhausted"
+  ],
+  "transitions": [
+    {
+      "from": "dispatching",
+      "event": "child_attached",
+      "to": "awaiting_child",
+      "wantError": false
+    },
+    {
+      "from": "dispatching",
+      "event": "child_terminal",
+      "to": "dispatching",
+      "wantError": true
+    },
+    {
+      "from": "dispatching",
+      "event": "reconcile_passed",
+      "to": "dispatching",
+      "wantError": true
+    },
+    {
+      "from": "dispatching",
+      "event": "reconcile_failed",
+      "to": "dispatching",
+      "wantError": true
+    },
+    {
+      "from": "dispatching",
+      "event": "reconcile_not_comparable",
+      "to": "dispatching",
+      "wantError": true
+    },
+    {
+      "from": "dispatching",
+      "event": "dispatch_exhausted",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_child",
+      "event": "child_attached",
+      "to": "awaiting_child",
+      "wantError": true
+    },
+    {
+      "from": "awaiting_child",
+      "event": "child_terminal",
+      "to": "reconciling",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_child",
+      "event": "reconcile_passed",
+      "to": "awaiting_child",
+      "wantError": true
+    },
+    {
+      "from": "awaiting_child",
+      "event": "reconcile_failed",
+      "to": "awaiting_child",
+      "wantError": true
+    },
+    {
+      "from": "awaiting_child",
+      "event": "reconcile_not_comparable",
+      "to": "awaiting_child",
+      "wantError": true
+    },
+    {
+      "from": "awaiting_child",
+      "event": "dispatch_exhausted",
+      "to": "awaiting_child",
+      "wantError": true
+    },
+    {
+      "from": "reconciling",
+      "event": "child_attached",
+      "to": "reconciling",
+      "wantError": true
+    },
+    {
+      "from": "reconciling",
+      "event": "child_terminal",
+      "to": "reconciling",
+      "wantError": true
+    },
+    {
+      "from": "reconciling",
+      "event": "reconcile_passed",
+      "to": "passed",
+      "wantError": false
+    },
+    {
+      "from": "reconciling",
+      "event": "reconcile_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "reconciling",
+      "event": "reconcile_not_comparable",
+      "to": "not_comparable",
+      "wantError": false
+    },
+    {
+      "from": "reconciling",
+      "event": "dispatch_exhausted",
+      "to": "reconciling",
+      "wantError": true
+    },
+    {
+      "from": "passed",
+      "event": "child_attached",
+      "to": "passed",
+      "wantError": true
+    },
+    {
+      "from": "passed",
+      "event": "child_terminal",
+      "to": "passed",
+      "wantError": true
+    },
+    {
+      "from": "passed",
+      "event": "reconcile_passed",
+      "to": "passed",
+      "wantError": true
+    },
+    {
+      "from": "passed",
+      "event": "reconcile_failed",
+      "to": "passed",
+      "wantError": true
+    },
+    {
+      "from": "passed",
+      "event": "reconcile_not_comparable",
+      "to": "passed",
+      "wantError": true
+    },
+    {
+      "from": "passed",
+      "event": "dispatch_exhausted",
+      "to": "passed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "child_attached",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "child_terminal",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "reconcile_passed",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "reconcile_failed",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "reconcile_not_comparable",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "dispatch_exhausted",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "not_comparable",
+      "event": "child_attached",
+      "to": "not_comparable",
+      "wantError": true
+    },
+    {
+      "from": "not_comparable",
+      "event": "child_terminal",
+      "to": "not_comparable",
+      "wantError": true
+    },
+    {
+      "from": "not_comparable",
+      "event": "reconcile_passed",
+      "to": "not_comparable",
+      "wantError": true
+    },
+    {
+      "from": "not_comparable",
+      "event": "reconcile_failed",
+      "to": "not_comparable",
+      "wantError": true
+    },
+    {
+      "from": "not_comparable",
+      "event": "reconcile_not_comparable",
+      "to": "not_comparable",
+      "wantError": true
+    },
+    {
+      "from": "not_comparable",
+      "event": "dispatch_exhausted",
+      "to": "not_comparable",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "successful_child_fan_in",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": false
+        },
+        {
+          "event": "child_terminal",
+          "want": "reconciling",
+          "wantError": false
+        },
+        {
+          "event": "reconcile_passed",
+          "want": "passed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "incomparable_child_is_terminal_with_diagnostic",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": false
+        },
+        {
+          "event": "child_terminal",
+          "want": "reconciling",
+          "wantError": false
+        },
+        {
+          "event": "reconcile_not_comparable",
+          "want": "not_comparable",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "failed_child_reconciliation",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": false
+        },
+        {
+          "event": "child_terminal",
+          "want": "reconciling",
+          "wantError": false
+        },
+        {
+          "event": "reconcile_failed",
+          "want": "failed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "lost_dispatch_exhausts_as_failure",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "dispatch_exhausted",
+          "want": "failed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "terminal_child_cannot_be_reopened",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": false
+        },
+        {
+          "event": "child_terminal",
+          "want": "reconciling",
+          "wantError": false
+        },
+        {
+          "event": "reconcile_passed",
+          "want": "passed",
+          "wantError": false
+        },
+        {
+          "event": "child_attached",
+          "want": "passed",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "child_terminal",
+          "want": "dispatching",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_failed",
+          "want": "dispatching",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_passed",
+          "want": "dispatching",
+          "wantError": true
+        },
+        {
+          "event": "child_terminal",
+          "want": "dispatching",
+          "wantError": true
+        },
+        {
+          "event": "dispatch_exhausted",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "reconcile_passed",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "dispatch_exhausted",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "reconcile_failed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_not_comparable",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "child_attached",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "dispatch_exhausted",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_passed",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "child_terminal",
+          "want": "dispatching",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_not_comparable",
+          "want": "dispatching",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_failed",
+          "want": "dispatching",
+          "wantError": true
+        },
+        {
+          "event": "dispatch_exhausted",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "reconcile_failed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_passed",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": false
+        },
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "dispatch_exhausted",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_passed",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_failed",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "dispatch_exhausted",
+          "want": "awaiting_child",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "reconcile_not_comparable",
+          "want": "dispatching",
+          "wantError": true
+        },
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": false
+        },
+        {
+          "event": "reconcile_failed",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "child_terminal",
+          "want": "reconciling",
+          "wantError": false
+        },
+        {
+          "event": "dispatch_exhausted",
+          "want": "reconciling",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": false
+        },
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "reconcile_passed",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "dispatch_exhausted",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "child_attached",
+          "want": "awaiting_child",
+          "wantError": true
+        },
+        {
+          "event": "child_terminal",
+          "want": "reconciling",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "dispatching",
+        "awaiting_child",
+        "reconciling",
+        "passed",
+        "failed",
+        "not_comparable"
+      ],
+      "coveredEvents": [
+        "child_attached",
+        "child_terminal",
+        "reconcile_passed",
+        "reconcile_failed",
+        "reconcile_not_comparable",
+        "dispatch_exhausted"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": false,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "dispatching",
+        "awaiting_child",
+        "reconciling",
+        "failed"
+      ],
+      "coveredEvents": [
+        "child_attached",
+        "child_terminal",
+        "reconcile_passed",
+        "reconcile_failed",
+        "reconcile_not_comparable",
+        "dispatch_exhausted"
+      ],
+      "coveredPairs": [
+        "dispatching/child_attached",
+        "dispatching/child_terminal",
+        "dispatching/reconcile_passed",
+        "dispatching/reconcile_failed",
+        "dispatching/reconcile_not_comparable",
+        "dispatching/dispatch_exhausted",
+        "awaiting_child/child_attached",
+        "awaiting_child/child_terminal",
+        "awaiting_child/reconcile_passed",
+        "awaiting_child/reconcile_failed",
+        "awaiting_child/dispatch_exhausted",
+        "reconciling/dispatch_exhausted",
+        "failed/child_attached",
+        "failed/reconcile_passed",
+        "failed/reconcile_failed",
+        "failed/reconcile_not_comparable",
+        "failed/dispatch_exhausted"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

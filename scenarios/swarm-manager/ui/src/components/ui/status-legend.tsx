@@ -21,7 +21,7 @@ interface StatusLegendProps {
 }
 
 export function StatusLegend({
-  items = [],
+  items,
   title = "Status Guide",
   compact = false,
   "data-testid": testId,
@@ -47,7 +47,7 @@ export function StatusLegend({
       </button>
 
       {isExpanded && (
-        <div className="absolute top-full left-0 z-20 mt-2 w-64 rounded-lg border border-white/10 bg-slate-800 p-3 shadow-xl">
+        <div className="absolute top-full left-0 z-20 mt-2 w-64 rounded-lg border border-white/10 bg-app-surface-muted p-3 shadow-xl">
           <div className="space-y-2">
             {items.map((item) => (
               <div key={item.status} className="flex items-start gap-2">
@@ -56,7 +56,7 @@ export function StatusLegend({
                 />
                 <div className="flex-1 min-w-0">
                   <span className="text-xs font-medium text-slate-200">{item.label}</span>
-                  <p className="text-xs text-slate-400">{item.description}</p>
+                  <p className="text-xs text-app-muted-foreground">{item.description}</p>
                 </div>
               </div>
             ))}

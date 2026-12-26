@@ -1,0 +1,318 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "apps",
+    "title": "Apps",
+    "routes": [
+      "/apps"
+    ],
+    "purpose": "Browse the live owner-discovered application catalog, inspect real owner UI previews when available, pin apps to the active Portal actor, and open a resolved app beside a conversation.",
+    "prd_refs": [
+      "OT-P0-003",
+      "OT-P0-007"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Use catalog identity, description and readiness from Portal discovery without synthesizing app UI."
+    },
+    {
+      "statement": "Render app content only from the resolved owner URL through the isolated viewer seam."
+    },
+    {
+      "statement": "Make empty, failed, unresolved and not-ready previews explicit while preserving catalog navigation."
+    },
+    {
+      "statement": "Resolve the selected owner directly before placing its real, non-interactive preview in Chat."
+    }
+  ],
+  "states": [
+    {
+      "id": "catalog-loading",
+      "description": "Portal is loading the owner-provided application catalog."
+    },
+    {
+      "id": "catalog-ready",
+      "description": "Current eligible apps and their live readiness values are shown."
+    },
+    {
+      "id": "catalog-empty-or-error",
+      "description": "Discovery is empty or unavailable; the library gives an explicit status."
+    },
+    {
+      "id": "preview-unavailable",
+      "description": "The owner target did not resolve; no app content is drawn from metadata."
+    },
+    {
+      "id": "target-not-ready",
+      "description": "An app is not running; preview/open actions remain unavailable."
+    },
+    {
+      "id": "pins-loading",
+      "description": "Portal is loading pins for the current actor."
+    },
+    {
+      "id": "pins-account-required",
+      "description": "The current browser session has no verified Portal actor; pin actions require sign-in."
+    },
+    {
+      "id": "pins-unavailable",
+      "description": "The actor-owned pin service is unavailable; app discovery remains usable."
+    },
+    {
+      "id": "account-dialog-open",
+      "description": "The shared Portal account dialog exposes sign-in or registration from Apps."
+    },
+    {
+      "id": "account-mfa-required",
+      "description": "The account owner requires a second factor before issuing an actor session."
+    },
+    {
+      "id": "account-session-error",
+      "description": "Authentication or session recovery failed; actor-owned actions stay unavailable."
+    },
+    {
+      "id": "mobile-navigation-open",
+      "description": "At viewport widths through 960px, the route disclosure is available before Apps content. The floating dock contains Home, Chat and Apps; Reports and Settings remain in the disclosure."
+    }
+  ],
+  "elements": [
+    {
+      "id": "apps-region",
+      "role": "region",
+      "name": "Application library"
+    },
+    {
+      "id": "mobile-navigation-menu",
+      "role": "button",
+      "name": "Open navigation"
+    },
+    {
+      "id": "mobile-navigation-panel",
+      "role": "navigation",
+      "name": "Desktop navigation"
+    },
+    {
+      "id": "featured-app",
+      "role": "region",
+      "name": "Featured available app"
+    },
+    {
+      "id": "app-list",
+      "role": "list",
+      "name": "Discovered applications"
+    },
+    {
+      "id": "chat-action",
+      "role": "button",
+      "name": "Continue chat"
+    },
+    {
+      "id": "connected-surfaces-link",
+      "role": "link",
+      "name": "Connected surfaces"
+    },
+    {
+      "id": "connected-surfaces",
+      "role": "region",
+      "name": "Connected Portal surfaces"
+    },
+    {
+      "id": "pin-control",
+      "role": "button",
+      "name": "Pin or unpin an app"
+    },
+    {
+      "id": "open-in-chat",
+      "role": "button",
+      "name": "Open app in conversation"
+    },
+    {
+      "id": "account-control",
+      "role": "button",
+      "name": "Open Portal account sign-in"
+    },
+    {
+      "id": "account-dialog",
+      "role": "dialog",
+      "name": "Portal account sign-in or registration"
+    },
+    {
+      "id": "catalog-search",
+      "role": "searchbox",
+      "name": "Search applications"
+    }
+  ],
+  "claims": [
+    {
+      "id": "apps-real-catalog",
+      "type": "element-present",
+      "statement": "Apps presents the Portal application library and real discovery states.",
+      "tier": "machine",
+      "elements": [
+        "apps-region",
+        "app-list"
+      ],
+      "states": [
+        "catalog-loading",
+        "catalog-ready",
+        "catalog-empty-or-error"
+      ]
+    },
+    {
+      "id": "apps-featured-owner-preview",
+      "type": "element-present",
+      "statement": "The featured preview is either owner-resolved content or an explicit loading/unavailable status.",
+      "tier": "machine",
+      "elements": [
+        "featured-app"
+      ],
+      "states": [
+        "catalog-ready",
+        "preview-unavailable",
+        "target-not-ready"
+      ]
+    },
+    {
+      "id": "apps-chat-route",
+      "type": "keyboard-reachable",
+      "statement": "The Continue chat action returns to the persistent Portal conversation route.",
+      "tier": "machine",
+      "elements": [
+        "chat-action"
+      ],
+      "states": [
+        "catalog-loading",
+        "catalog-ready",
+        "catalog-empty-or-error"
+      ]
+    },
+    {
+      "id": "mobile-shell-navigation",
+      "type": "keyboard-reachable",
+      "statement": "At viewport widths through 960px, keyboard users can open the route menu before traversing the app catalog and activate Home, Chat, Apps, Reports or Settings while the Home/Chat/Apps floating dock remains available.",
+      "tier": "machine",
+      "elements": [
+        "mobile-navigation-menu",
+        "mobile-navigation-panel"
+      ],
+      "states": [
+        "mobile-navigation-open"
+      ]
+    },
+    {
+      "id": "apps-connected-surfaces-route",
+      "type": "keyboard-reachable",
+      "statement": "The Connected surfaces link keeps the Apps route active, scrolls to its section, and honors reduced-motion preference.",
+      "tier": "machine",
+      "elements": [
+        "connected-surfaces-link",
+        "connected-surfaces"
+      ],
+      "states": [
+        "catalog-ready"
+      ]
+    },
+    {
+      "id": "actor-owned-pins",
+      "type": "element-present",
+      "statement": "Application pin controls use the current actor store and explain when authentication or the pin service is unavailable.",
+      "tier": "machine",
+      "elements": [
+        "pin-control"
+      ],
+      "states": [
+        "catalog-ready",
+        "pins-loading",
+        "pins-account-required",
+        "pins-unavailable"
+      ]
+    },
+    {
+      "id": "apps-open-owner-target",
+      "type": "element-present",
+      "statement": "Opening a running app in Chat carries its directly resolved owner target into the non-interactive widget.",
+      "tier": "machine",
+      "elements": [
+        "open-in-chat"
+      ],
+      "states": [
+        "catalog-ready"
+      ]
+    },
+    {
+      "id": "account-access",
+      "type": "keyboard-reachable",
+      "statement": "The shared account control opens a keyboard-reachable sign-in dialog for actor-owned app actions.",
+      "tier": "machine",
+      "elements": [
+        "account-control",
+        "account-dialog"
+      ],
+      "states": [
+        "pins-account-required",
+        "account-dialog-open",
+        "account-mfa-required",
+        "account-session-error"
+      ]
+    },
+    {
+      "id": "apps-catalog-search-keyboard",
+      "type": "keyboard-reachable",
+      "statement": "The local application-catalog search can be reached and focused from the keyboard without changing owner state.",
+      "tier": "machine",
+      "elements": [
+        "catalog-search"
+      ],
+      "states": [
+        "catalog-ready",
+        "catalog-empty-or-error"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "apps-region": {
+        "testid": "page-apps"
+      },
+      "mobile-navigation-menu": {
+        "testid": "layout-shell-menu"
+      },
+      "mobile-navigation-panel": {
+        "testid": "layout-shell-menu-panel"
+      },
+      "featured-app": {
+        "testid": "app-library-feature"
+      },
+      "app-list": {
+        "testid": "app-library-list"
+      },
+      "chat-action": {
+        "testid": "studio-apps-chat-action"
+      },
+      "connected-surfaces-link": {
+        "testid": "studio-apps-connected-surfaces-action"
+      },
+      "connected-surfaces": {
+        "selector": "#connected-surfaces"
+      },
+      "pin-control": {
+        "selector": "button[data-testid^='app-library-pin-']"
+      },
+      "open-in-chat": {
+        "selector": "button[data-testid^='app-library-open-']"
+      },
+      "account-control": {
+        "testid": "portal-account-control"
+      },
+      "account-dialog": {
+        "testid": "portal-account-dialog"
+      },
+      "catalog-search": {
+        "testid": "application-library-search"
+      }
+    }
+  }
+}

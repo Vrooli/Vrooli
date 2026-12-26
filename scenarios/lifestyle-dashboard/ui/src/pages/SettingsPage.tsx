@@ -33,6 +33,8 @@ import {
 } from "../lib/api";
 import { formatBytes, formatDate } from "../lib/format";
 import { DATA_SELECTORS } from "../consts/selectors";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const WEIGHT_OPTIONS = [
   { value: "high", label: "High", color: "text-green-400", description: "3x weight" },
@@ -175,7 +177,7 @@ export default function SettingsPage() {
       )}
 
       {/* Score Configuration [REQ:LD-SCORE-CALC] */}
-      <Card padding="lg">
+      <Card padding="spacious">
         <div className="flex items-center gap-3 mb-6">
           <Scale className="w-6 h-6 text-purple-400" />
           <div>
@@ -199,18 +201,12 @@ export default function SettingsPage() {
                   <p className="text-sm text-slate-500">{config.domain}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <select
+                  <RclSelect options={[...WEIGHT_OPTIONS.map((option) => ({ value: String(option.value), label: String(option.label) + "(" + String(option.description) + ")" }))]}
                     value={config.weight}
-                    onChange={(e) => handleWeightChange(config.domain, e.target.value)}
+                    onValueChange={(selectedValue) => handleWeightChange(config.domain, selectedValue)}
                     disabled={weightMutation.isPending}
                     className="bg-slate-800 border border-white/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
-                  >
-                    {WEIGHT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label} ({option.description})
-                      </option>
-                    ))}
-                  </select>
+                  ></RclSelect>
                   {weightMutation.isPending && (
                     <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
                   )}
@@ -235,7 +231,7 @@ export default function SettingsPage() {
       </Card>
 
       {/* Storage overview */}
-      <Card padding="lg">
+      <Card padding="spacious">
         <div className="flex items-center gap-3 mb-6">
           <HardDrive className="w-6 h-6 text-blue-400" />
           <h2 className="text-lg font-medium">Storage Overview</h2>
@@ -295,7 +291,7 @@ export default function SettingsPage() {
 
       {/* Events by domain */}
       {storage?.events_by_domain && storage.events_by_domain.length > 0 && (
-        <Card padding="lg">
+        <Card padding="spacious">
           <div className="flex items-center gap-3 mb-6">
             <Database className="w-6 h-6 text-purple-400" />
             <h2 className="text-lg font-medium">Events by Domain</h2>
@@ -315,13 +311,13 @@ export default function SettingsPage() {
                   <span className="text-slate-400">
                     {domainInfo.event_count.toLocaleString()} events
                   </span>
-                  <button
+                  <RclButton type="submit"
                     onClick={() => setSelectedDomain(domainInfo.domain)}
                     disabled={cleanupMutation.isPending}
                     className="px-3 py-1 text-sm rounded-lg bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 transition-colors disabled:opacity-50"
                   >
                     Clear
-                  </button>
+                  </RclButton>
                 </div>
               </div>
             ))}
@@ -330,7 +326,7 @@ export default function SettingsPage() {
       )}
 
       {/* Service info */}
-      <Card padding="lg">
+      <Card padding="spacious">
         <div className="flex items-center gap-3 mb-6">
           <RefreshCw className="w-6 h-6 text-green-400" />
           <h2 className="text-lg font-medium">Service Information</h2>
@@ -371,7 +367,7 @@ export default function SettingsPage() {
       </Card>
 
       {/* Data management */}
-      <Card padding="lg">
+      <Card padding="spacious">
         <div className="flex items-center gap-3 mb-6">
           <Trash2 className="w-6 h-6 text-red-400" />
           <h2 className="text-lg font-medium">Data Management</h2>
@@ -382,7 +378,7 @@ export default function SettingsPage() {
         </p>
 
         <div className="flex gap-3">
-          <button
+          <RclButton type="submit"
             onClick={() => setShowConfirmClear(true)}
             disabled={cleanupMutation.isPending || (storage?.total_events ?? 0) === 0}
             className="px-4 py-2 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
@@ -393,7 +389,7 @@ export default function SettingsPage() {
               <Trash2 className="w-4 h-4" />
             )}
             Clear All Events
-          </button>
+          </RclButton>
         </div>
 
         <p className="mt-4 text-xs text-slate-500">
@@ -414,20 +410,20 @@ export default function SettingsPage() {
               from the database. This action cannot be undone.
             </p>
             <div className="flex justify-end gap-3">
-              <button
+              <RclButton type="submit"
                 onClick={() => setShowConfirmClear(false)}
                 className="px-4 py-2 rounded-lg bg-slate-700 text-white hover:bg-slate-600 transition-colors"
               >
                 Cancel
-              </button>
-              <button
+              </RclButton>
+              <RclButton type="submit"
                 onClick={handleClearAll}
                 disabled={cleanupMutation.isPending}
                 className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-500 transition-colors disabled:opacity-50 flex items-center gap-2"
               >
                 {cleanupMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                 Clear All
-              </button>
+              </RclButton>
             </div>
           </div>
         </div>
@@ -446,20 +442,20 @@ export default function SettingsPage() {
               domain. This action cannot be undone.
             </p>
             <div className="flex justify-end gap-3">
-              <button
+              <RclButton type="submit"
                 onClick={() => setSelectedDomain(null)}
                 className="px-4 py-2 rounded-lg bg-slate-700 text-white hover:bg-slate-600 transition-colors"
               >
                 Cancel
-              </button>
-              <button
+              </RclButton>
+              <RclButton type="submit"
                 onClick={() => handleClearDomain(selectedDomain)}
                 disabled={cleanupMutation.isPending}
                 className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-500 transition-colors disabled:opacity-50 flex items-center gap-2"
               >
                 {cleanupMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                 Clear Domain
-              </button>
+              </RclButton>
             </div>
           </div>
         </div>

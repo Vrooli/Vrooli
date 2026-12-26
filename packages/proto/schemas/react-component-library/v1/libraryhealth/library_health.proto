@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.libraryhealth;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/libraryhealth;libraryhealth_v1";
+
+// LibraryHealthService is a typed read composition. It never becomes a source
+// of truth: Quality reads coverage, Activity reads events, Services reads the
+// capability registry, and Overview composes them.
+service LibraryHealthService {
+  // GetLibraryHealth returns every section with per-section availability.
+  rpc GetLibraryHealth(GetLibraryHealthRequest) returns (GetLibraryHealthResponse);
+}
+
+message GetLibraryHealthRequest {
+  // Optional bounded activity window in days; 0 means the server default.
+  int32 activity_days = 1;
+}
+
+// SectionState distinguishes a measured zero from unavailable data.
+enum SectionState {
+  SECTION_STATE_UNSPECIFIED = 0;
+  SECTION_STATE_AVAILABLE = 1;
+  SECTION_STATE_EMPTY = 2;
+  SECTION_STATE_PARTIAL = 3;
+  SECTION_STATE_UNAVAILABLE = 4;
+}
+
+message HealthMetric {
+  string key = 1;
+  string label = 2;
+  int32 value = 3;
+  int32 total = 4;
+  string detail = 5;
+}
+
+message HealthSection {
+  SectionState state = 1;
+  // Human-readable reason when the section is partial or unavailable.
+  string reason = 2;
+  repeated HealthMetric metrics = 3;
+  string generated_at = 4;
+}
+
+message HealthOverview {
+  int32 assets = 1;
+  int32 published = 2;
+  int32 workspaces = 3;
+  int32 findings_open = 4;
+  int32 coverage_rows = 5;
+}
+
+message LibraryHealth {
+  HealthSection overview = 1;
+  HealthSection quality = 2;
+  HealthSection activity = 3;
+  HealthSection services = 4;
+  HealthOverview counts = 5;
+  string generated_at = 6;
+}
+
+message GetLibraryHealthResponse {
+  LibraryHealth health = 1;
+}

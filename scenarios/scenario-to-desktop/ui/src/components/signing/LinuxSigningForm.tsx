@@ -1,10 +1,14 @@
 import { Laptop } from "lucide-react";
-import type { DiscoveredCertificate, LinuxSigningConfig } from "../../lib/api";
+import type {
+  DiscoveredCertificate,
+  LinuxSigningConfig,
+} from "../../domain/signing";
 import { Label } from "../ui/label";
-import { Input } from "../ui/input";
-import { Button } from "../ui/button";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SigningFormWrapper } from "./SigningFormWrapper";
 import { DiscoveredCertSelector } from "./DiscoveredCertSelector";
+import { selectors } from "../../consts/selectors";
 
 interface LinuxSigningFormProps {
   config?: LinuxSigningConfig;
@@ -23,12 +27,12 @@ export function LinuxSigningForm({
   onApplyDiscovered,
   onGenerate,
   generating,
-  generationMessage
+  generationMessage,
 }: LinuxSigningFormProps) {
   const handleChange = (updates: Partial<LinuxSigningConfig>) => {
     onChange({
       ...config,
-      ...updates
+      ...updates,
     });
   };
 
@@ -46,7 +50,7 @@ export function LinuxSigningForm({
       variant="outline"
       onClick={onGenerate}
       disabled={generating}
-    >
+     shape="square">
       {generating ? "Generating\u2026" : "Generate GPG key"}
     </Button>
   ) : null;
@@ -56,11 +60,12 @@ export function LinuxSigningForm({
       platform="Linux"
       platformId="linux"
       icon={Laptop}
-      iconClassName="h-4 w-4 text-orange-400"
+      iconClassName="h-4 w-4 text-[color:var(--color-warning-orange-400)]"
       isConfigured={!!config}
       onToggle={handleEnable}
       headerActions={headerActions}
       disabledMessage="Enable Linux signing to configure GPG key settings."
+      testId={selectors.signing.linuxForm}
     >
       {discovered && discovered.length > 0 && onApplyDiscovered && (
         <DiscoveredCertSelector
@@ -73,18 +78,41 @@ export function LinuxSigningForm({
 
       {/* GPG Key ID */}
       <div>
-        <Label htmlFor="linux-gpg-key" className="text-xs">GPG Key ID</Label>
+        <Label htmlFor="linux-gpg-key" className="text-xs">
+          GPG Key ID
+        </Label>
         <Input
           id="linux-gpg-key"
           value={config?.gpg_key_id || ""}
-          onChange={(e) => handleChange({ gpg_key_id: e.target.value })}
+          onChange={(e) => {
+            handleChange({ gpg_key_id: e.target.value });
+          }}
           placeholder="ABC123DEF456789012345678"
           className="mt-1 text-sm font-mono"
         />
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
           Your GPG key fingerprint or key ID for signing packages
         </p>
       </div>
+
+      {/* Managed custody identity */}
+      {config?.managed_key?.logical_id && (
+        <div>
+          <Label htmlFor="linux-managed-identity" className="text-xs">
+            Credential Identity (managed custody)
+          </Label>
+          <Input
+            id="linux-managed-identity"
+            value={config.managed_key.logical_id}
+            readOnly
+            className="mt-1 text-sm font-mono"
+          />
+          <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
+            Publisher key held by the credential authority. Scenarios naming the
+            same identity share one key; use Generate GPG key to rotate.
+          </p>
+        </div>
+      )}
 
       {/* GPG Passphrase Environment Variable */}
       <div>
@@ -94,11 +122,13 @@ export function LinuxSigningForm({
         <Input
           id="linux-gpg-passphrase-env"
           value={config?.gpg_passphrase_env || ""}
-          onChange={(e) => handleChange({ gpg_passphrase_env: e.target.value })}
+          onChange={(e) => {
+            handleChange({ gpg_passphrase_env: e.target.value });
+          }}
           placeholder="GPG_PASSPHRASE"
           className="mt-1 text-sm"
         />
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
           Name of environment variable containing the GPG passphrase
         </p>
       </div>
@@ -111,25 +141,28 @@ export function LinuxSigningForm({
         <Input
           id="linux-gpg-homedir"
           value={config?.gpg_homedir || ""}
-          onChange={(e) => handleChange({ gpg_homedir: e.target.value })}
+          onChange={(e) => {
+            handleChange({ gpg_homedir: e.target.value });
+          }}
           placeholder="~/.gnupg"
           className="mt-1 text-sm"
         />
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
           Custom GPG home directory. Leave empty to use default.
         </p>
       </div>
 
       {/* Info Box */}
-      <div className="p-3 rounded-lg bg-slate-800/50 border border-slate-700">
-        <p className="text-xs text-slate-400">
-          <strong className="text-slate-300">Note:</strong> Linux signing uses GPG to sign
-          .deb and .rpm packages. AppImage signing is also supported. Make sure your GPG key
-          is available in the keyring on the build machine.
+      <div className="p-3 rounded-lg bg-app-surface-muted/50 border border-app-border">
+        <p className="text-xs text-app-muted-foreground">
+          <strong className="text-[color:var(--color-neutral-slate-300)]">Note:</strong> Linux signing uses
+          GPG to sign .deb and .rpm packages. AppImage signing is also
+          supported. Make sure your GPG key is available in the keyring on the
+          build machine.
         </p>
       </div>
       {generationMessage && (
-        <div className="p-3 rounded-lg bg-slate-800/40 border border-slate-700 text-xs text-slate-200">
+        <div className="p-3 rounded-lg bg-app-surface-muted/40 border border-app-border text-xs text-[color:var(--color-neutral-slate-200)]">
           {generationMessage}
         </div>
       )}

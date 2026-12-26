@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "agent-workflow/v1",
+  "owner": "math-research",
+  "key": "math-research/research-author",
+  "version": "1.0.2",
+  "description": "Return one exact research draft or revise it using recorded review findings.",
+  "trigger": {"initiators": ["programmatic", "agent"], "selfTrigger": {"mode": "deny"}},
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "basis": {"type": "object"},
+      "draft": {"type": "string", "maxLength": 16000},
+      "findings": {"type": "array", "maxItems": 6}
+    },
+    "required": ["basis", "draft", "findings"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {"result": {"type": "object"}},
+    "required": ["result"],
+    "additionalProperties": false
+  },
+  "entryNode": "author",
+  "nodes": [
+    {
+      "id": "author",
+      "kind": "run",
+      "run": {
+        "profileKey": "math-research/research-author",
+        "tag": "math-research-author",
+        "force": true,
+        "promptRef": {"skillId": "math-research-paper-author"},
+        "resultSpec": {
+          "version": "result-spec/v1",
+          "kind": "json_schema",
+          "extractionMode": "deterministic_only",
+          "schema": {
+            "type": "object",
+            "properties": {"draft": {"type": "string", "minLength": 1, "maxLength": 16000}},
+            "required": ["draft"],
+            "additionalProperties": false
+          }
+        },
+        "bindings": [
+          {"name": "basis", "source": "workflow_input", "selector": "$.basis", "limit": 1, "maxBytes": 150000, "renderAs": "json_pretty", "missingPolicy": "error"},
+          {"name": "draft", "source": "workflow_input", "selector": "$.draft", "limit": 1, "maxBytes": 96002, "renderAs": "json_pretty", "missingPolicy": "error"},
+          {"name": "findings", "source": "workflow_input", "selector": "$.findings", "limit": 6, "maxBytes": 48000, "renderAs": "json_pretty", "missingPolicy": "error"}
+        ],
+        "maxTurns": 8,
+        "timeoutSeconds": 190,
+        "sandboxConfig": {
+          "mode": "protected",
+          "manualReview": false,
+          "autoApply": false,
+          "applyOnFailure": false,
+          "networkMode": "full",
+          "writePolicy": {"paths": []}
+        }
+      }
+    },
+    {
+      "id": "complete",
+      "kind": "end",
+      "end": {
+        "status": "succeeded",
+        "bindings": [
+          {"name": "result", "source": "structured_result", "selector": "node=author;$.value", "limit": 1, "maxBytes": 100000, "renderAs": "json", "missingPolicy": "error"}
+        ]
+      }
+    }
+  ],
+  "edges": [{"from": "author", "to": "complete"}],
+  "budgets": {
+    "wallTimeSeconds": 210,
+    "maxTurns": 8,
+    "maxTokens": 75000,
+    "maxChargeMicroUsd": 1000000,
+    "maxNodeAttempts": 1,
+    "maxChildren": 1,
+    "maxConcurrency": 1,
+    "maxRecursion": 1,
+    "maxRetries": 1,
+    "maxWaitSeconds": 1
+  }
+}

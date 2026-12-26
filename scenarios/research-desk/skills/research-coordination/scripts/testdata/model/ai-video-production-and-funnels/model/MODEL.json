@@ -1,0 +1,260 @@
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "ai-video-production-and-funnels",
+  "updated": "2026-12-04",
+  "dimensions": [
+    {
+      "id": "film",
+      "name": "Whole-film quality",
+      "target": "Complete cuts kept through the calibrated critic loop to the near-final gate"
+    },
+    {
+      "id": "repeatable",
+      "name": "Repeatable production",
+      "target": "A fresh producer replays the pipeline on a new brief"
+    },
+    {
+      "id": "funnel",
+      "name": "Portfolio evidence and funnels",
+      "target": "Vertical cuts feed the funnels every week"
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "AV9",
+      "title": "Whole-film quality and repeatable improvement",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [
+        120,
+        200
+      ],
+      "dimensions": [
+        "film",
+        "repeatable"
+      ],
+      "brief": "work/AV9/BRIEF.md",
+      "measure": {
+        "name": "Blind win rate of whole cuts against frozen reference films",
+        "metric": "win",
+        "unit": "win rate",
+        "target": 0.5
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "knowledge/CRITIC-LOOP.md",
+        "deliverable_ids": [
+          "av-mc-ep1",
+          "av-roblox-remake"
+        ]
+      },
+      "pace": {
+        "per_10h": 0.02,
+        "basis": "guess"
+      },
+      "serves": [
+        {
+          "ref": "step:O4:M3",
+          "why": "portfolio showreel"
+        }
+      ]
+    },
+    {
+      "id": "AV10",
+      "title": "Platform typography and motion",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        60,
+        120
+      ],
+      "dimensions": [
+        "film"
+      ],
+      "measure": {
+        "name": "Target profiles passing typography checks",
+        "metric": "check",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "av10-profile-preview",
+          "av10-planted-defects"
+        ]
+      }
+    },
+    {
+      "id": "AV11",
+      "title": "Reusable synthetic character voices",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        80,
+        140
+      ],
+      "dimensions": [
+        "repeatable"
+      ],
+      "measure": {
+        "name": "Voice identity checks",
+        "metric": "check",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "limits": {
+        "cost_per_unit": {
+          "cash_usd": 0
+        }
+      },
+      "finish": {
+        "checks": [
+          "av11-identity-recovered",
+          "av11-revocation"
+        ]
+      }
+    },
+    {
+      "id": "AV4",
+      "title": "Footage and podcast lane",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [
+        80,
+        160
+      ],
+      "dimensions": [
+        "film"
+      ],
+      "measure": {
+        "name": "Footage explainer quality",
+        "metric": "win",
+        "unit": "win rate"
+      },
+      "judge": {
+        "kind": "critic"
+      }
+    },
+    {
+      "id": "AV13",
+      "title": "Weekly vertical cuts from finished films",
+      "shape": "run",
+      "state": "open",
+      "size_hours": [
+        40,
+        80
+      ],
+      "dimensions": [
+        "funnel"
+      ],
+      "measure": {
+        "name": "Vertical cuts published",
+        "metric": "count",
+        "unit": "cuts per week"
+      },
+      "judge": {
+        "kind": "count"
+      },
+      "finish": {
+        "band": {
+          "low": 3,
+          "high": 6,
+          "period": "week",
+          "hold_periods": 3
+        }
+      }
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "narration",
+      "name": "Narration",
+      "unit": "narrated minute",
+      "drivers": [
+        {
+          "id": "minutes",
+          "name": "Narrated minutes",
+          "kind": "number",
+          "min": 1,
+          "max": 30,
+          "default": 6
+        }
+      ],
+      "routes": [
+        {
+          "id": "local-tts",
+          "name": "Local voice model",
+          "tool": "audio-tools",
+          "blocked_by": []
+        },
+        {
+          "id": "cloud-tts",
+          "name": "Cloud voice service",
+          "tool": "ai-gateway",
+          "blocked_by": [
+            "zero-spend rule"
+          ]
+        }
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "id": "explainer-film",
+      "name": "explainer film",
+      "workstream": "AV9",
+      "uses": [
+        "narration"
+      ],
+      "drivers": {
+        "minutes": 6
+      },
+      "income_line": "O4"
+    }
+  ],
+  "references": {
+    "tiers": []
+  },
+  "checks": [
+    {
+      "id": "av10-profile-preview",
+      "name": "Target preview matches export",
+      "workstream": "AV10",
+      "targets": [
+        "youtube",
+        "shorts",
+        "tiktok"
+      ]
+    },
+    {
+      "id": "av10-planted-defects",
+      "name": "Planted typography defects caught",
+      "workstream": "AV10",
+      "targets": [
+        "explainer",
+        "game-world"
+      ]
+    },
+    {
+      "id": "av11-identity-recovered",
+      "name": "Synthetic identity recovered from approved dialogue",
+      "workstream": "AV11",
+      "targets": [
+        "narrator",
+        "steve"
+      ]
+    },
+    {
+      "id": "av11-revocation",
+      "name": "Revoked voice is refused downstream",
+      "workstream": "AV11",
+      "targets": [
+        "narrator"
+      ]
+    }
+  ]
+}

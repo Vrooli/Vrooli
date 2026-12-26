@@ -1,0 +1,20 @@
+.claims-table {
+  display: grid;
+  gap: .7rem;
+  min-inline-size: 0;
+}
+
+.claims-table__summary {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: .8rem;
+  line-height: 1.45;
+}
+
+.claims-table__summary[data-attention] {
+  color: var(--color-warning-foreground);
+  font-weight: 600;
+}

@@ -1,0 +1,67 @@
+{
+  "metadata": {
+    "name": "experience-home",
+    "description": "Open Home at /. Verify the requested route and its primary control or the locked screen.",
+    "requirement": "SEC-HOME-001",
+    "version": "1",
+    "execution_mode": "observer",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "home",
+      "surface": "experience-home",
+      "requirements_json": "[\"SEC-HOME-001\"]"
+    }
+  },
+  "nodes": [
+    {
+      "id": "open-home",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Home"
+        }
+      }
+    },
+    {
+      "id": "assert-route",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/route.home",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Home did not show the requested destination."
+        },
+        "metadata": {
+          "label": "Verify the requested destination"
+        }
+      }
+    },
+    {
+      "id": "assert-ready",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/ready.home",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Home did not show its main control or lock screen."
+        },
+        "metadata": {
+          "label": "Verify its main control or lock screen"
+        }
+      }
+    }
+  ],
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 844
+  }
+}

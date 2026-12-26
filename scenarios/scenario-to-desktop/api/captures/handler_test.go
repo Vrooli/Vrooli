@@ -32,11 +32,13 @@ func newTestService(t *testing.T) (*Service, string) {
 	opts := storage.Options{ScenarioID: "scenario-to-desktop-captures"}
 	metaPath, err := resolver.Path(opts, storage.ClassData, "captures_meta.json")
 	require.NoError(t, err)
+	filesDir, err := resolver.Path(opts, storage.ClassData, "captures")
+	require.NoError(t, err)
 
 	store, err := NewFileStore(metaPath)
 	require.NoError(t, err)
 
-	svc := NewService(resolver, opts, store)
+	svc := NewService(resolver, opts, filesDir, store)
 	return svc, tmpDir
 }
 
@@ -92,6 +94,33 @@ func TestListCaptures_WithData(t *testing.T) {
 	var caps []Capture
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&caps))
 	assert.Len(t, caps, 2)
+}
+
+func TestSaveCaptureKeepsRunScopedFilenamesAndCaptureIDs(t *testing.T) {
+	svc, _ := newTestService(t)
+	first := seedCapture(t, svc, "my-app", "session-1")
+	time.Sleep(2 * time.Millisecond) // ensure distinct timestamped filenames
+	second := seedCapture(t, svc, "my-app", "session-2")
+	assert.NotEqual(t, first.ID, second.ID)
+	assert.NotEqual(t, first.Filename, second.Filename)
+	entries, err := os.ReadDir(svc.filesDir)
+	require.NoError(t, err)
+	assert.Len(t, entries, 2)
+	require.NoError(t, svc.DeleteCapture("my-app", first.ID))
+	_, err = os.Stat(filepath.Join(svc.filesDir, second.Filename))
+	require.NoError(t, err)
+	require.NoError(t, svc.DeleteCapture("my-app", second.ID))
+	_, err = os.Stat(filepath.Join(svc.filesDir, second.Filename))
+	assert.ErrorIs(t, err, os.ErrNotExist)
+}
+
+func TestOrphanFiles_ReportsUnreferencedRegularFiles(t *testing.T) {
+	svc, _ := newTestService(t)
+	seedCapture(t, svc, "my-app", "session-1")
+	require.NoError(t, os.WriteFile(filepath.Join(svc.filesDir, "orphan.bin"), []byte("orphan"), 0o600))
+	orphans, err := svc.OrphanFiles()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"orphan.bin"}, orphans)
 }
 
 func TestSummary_ReturnsCountAndSize(t *testing.T) {
@@ -222,4 +251,56 @@ func TestDownload_MultipleFiles(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, rr.Code)
 	assert.Equal(t, "application/zip", rr.Header().Get("Content-Type"))
+}
+
+func TestVoidedCaptureKeepsPrivateHistoryAndWithdrawsBytes(t *testing.T) {
+	h, service := newTestHandler(t)
+	r := newTestRouter(h)
+	c := seedCapture(t, service, "demo", "private-session")
+	path, err := service.CaptureFilePath("demo", c.ID)
+	require.NoError(t, err)
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	paths := []string{"/api/v1/captures/demo/" + c.ID + "/file", "/api/v1/captures/demo/download?ids=" + c.ID}
+	for _, url := range paths {
+		rr := httptest.NewRecorder()
+		r.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, url, nil))
+		require.Equal(t, http.StatusOK, rr.Code)
+		assert.Equal(t, "private, no-store", rr.Header().Get("Cache-Control"))
+	}
+	require.NoError(t, service.VoidCapture("demo", c.ID, "private session", ""))
+	for _, url := range paths {
+		rr := httptest.NewRecorder()
+		r.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, url, nil))
+		assert.Equal(t, http.StatusNotFound, rr.Code)
+	}
+	assert.FileExists(t, path)
+	caps, err := service.Store().List("demo")
+	require.NoError(t, err)
+	require.Len(t, caps, 1)
+	assert.NotNil(t, caps[0].VoidedAt)
+}
+
+func TestMetadataFailureKeepsDurableViewAndSource(t *testing.T) {
+	svc, dir := newTestService(t)
+	c := seedCapture(t, svc, "demo", "s1")
+	original, err := svc.CaptureFilePath("demo", c.ID)
+	require.NoError(t, err)
+	svc.store.(*FileStore).metaPath = dir // Cannot atomically replace a directory.
+	require.Error(t, svc.VoidCapture("demo", c.ID, "private", ""))
+	require.Error(t, svc.DeleteCapture("demo", c.ID))
+	require.FileExists(t, original)
+	src := filepath.Join(dir, "new.png")
+	require.NoError(t, os.WriteFile(src, []byte("diagnostic"), 0o600))
+	_, err = svc.SaveCapture("demo", CaptureScreenshot, "s2", src, 1, 1, 0)
+	require.Error(t, err)
+	require.FileExists(t, src)
+	caps, err := svc.Store().List("demo")
+	require.NoError(t, err)
+	require.Len(t, caps, 1)
+	assert.Nil(t, caps[0].VoidedAt)
+	files, err := os.ReadDir(svc.filesDir)
+	require.NoError(t, err)
+	require.Len(t, files, 1)
 }

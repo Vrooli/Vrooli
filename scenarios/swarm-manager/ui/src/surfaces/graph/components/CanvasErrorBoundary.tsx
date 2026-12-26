@@ -49,12 +49,12 @@ export class CanvasErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-4 overflow-y-auto px-6 py-4 text-slate-400">
+        <div className="flex h-full w-full flex-col items-center justify-center gap-4 overflow-y-auto px-6 py-4 text-app-muted-foreground">
           <AlertTriangle className="h-10 w-10 text-amber-400" />
           <p className="text-sm">Graph canvas encountered an error.</p>
           <button
             type="button"
-            className="flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-600 bg-app-surface-muted px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700"
             onClick={() => this.setState({ hasError: false, errorId: null, error: null, componentStack: null, timestamp: null })}
           >
             <RefreshCw className="h-3.5 w-3.5" />

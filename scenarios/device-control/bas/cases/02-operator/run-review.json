@@ -1,0 +1,81 @@
+{
+  "metadata": {
+    "name": "device-control-run-review",
+    "description": "Reach the result history and the activity control on a phone without launching a program.",
+    "requirement": "DVC-P1-008",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "Runs"
+    },
+    "execution_mode": "EXECUTION_MODE_OBSERVER"
+  },
+  "id": "c31d94f5-cf45-4e5a-a2d5-74ae75622a27",
+  "project_id": "device-control",
+  "name": "device-control-run-review",
+  "folder_path": "/bas/cases/02-operator",
+  "description": "Reach the result history and the activity control on a phone without launching a program.",
+  "version": 1,
+  "flow_definition": {
+    "settings": {
+      "viewport_width": 390,
+      "viewport_height": 844
+    },
+    "nodes": [
+      {
+        "id": "open-route",
+        "action": {
+          "type": "ACTION_TYPE_NAVIGATE",
+          "navigate": {
+            "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+            "scenario": "@scenario/self",
+            "scenario_path": "/runs",
+            "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+            "timeout_ms": 30000
+          },
+          "metadata": {
+            "label": "Open Runs"
+          }
+        }
+      },
+      {
+        "id": "wait-runs",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.runs",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Open Runs"
+          }
+        }
+      },
+      {
+        "id": "wait-openactivity",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.openActivity",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Offer active session review"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "open-route",
+        "target": "wait-runs"
+      },
+      {
+        "source": "wait-runs",
+        "target": "wait-openactivity"
+      }
+    ]
+  }
+}

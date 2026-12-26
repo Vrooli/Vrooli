@@ -1,0 +1,7 @@
+# Temporary protogen compatibility staging trees.
+/.proto-compatibility-*/
+
+# Runtime artifact stores default outside the checkout. Keep explicit local
+# overrides out of Git as a last-resort hygiene fence.
+/.runtime-artifacts/
+/.proto-artifacts-*/

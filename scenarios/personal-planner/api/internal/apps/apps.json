@@ -1,0 +1,64 @@
+{
+  "apps": [
+    {
+      "id": "portfolio",
+      "displayName": "Portfolio",
+      "colorToken": "portfolio",
+      "pulled": true,
+      "placement": "auto",
+      "needsMe": true,
+      "kinds": [
+        {"id": "action", "label": "Portfolio action", "defaultMinutes": 30},
+        {"id": "operator_time", "label": "Operator time", "defaultMinutes": 30}
+      ]
+    },
+    {
+      "id": "nutrition-planner",
+      "displayName": "Nooch",
+      "scenario": "nutrition-planner",
+      "colorToken": "nooch",
+      "placement": "auto",
+      "needsMe": true,
+      "kinds": [
+        {"id": "meal_prep", "label": "Meal prep", "defaultMinutes": 45},
+        {"id": "cooking", "label": "Cooking", "defaultMinutes": 30},
+        {"id": "shopping", "label": "Shopping", "defaultMinutes": 45}
+      ]
+    },
+    {
+      "id": "content-desk",
+      "displayName": "Content Desk",
+      "scenario": "content-desk",
+      "colorToken": "content",
+      "placement": "ask",
+      "needsMe": true,
+      "kinds": [
+        {"id": "content_work", "label": "Content work", "defaultMinutes": 60}
+      ]
+    },
+    {
+      "id": "agent-manager",
+      "displayName": "Agent Manager",
+      "scenario": "agent-manager",
+      "colorToken": "agent",
+      "placement": "ask",
+      "needsMe": true,
+      "kinds": [
+        {"id": "run_review", "label": "Run review", "defaultMinutes": 30}
+      ],
+      "activity": {"colorToken": "agent", "objectTypes": {"agent_run": "Agent batch"}}
+    },
+    {
+      "id": "storage-manager",
+      "displayName": "Storage Manager",
+      "scenario": "storage-manager",
+      "activity": {"colorToken": "backup", "objectTypes": {"storage_job": "Storage job"}}
+    },
+    {
+      "id": "image-tools",
+      "displayName": "Image Tools",
+      "scenario": "image-tools",
+      "activity": {"colorToken": "train", "objectTypes": {"image_job": "Image job"}}
+    }
+  ]
+}

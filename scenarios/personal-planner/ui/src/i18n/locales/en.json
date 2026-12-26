@@ -1,0 +1,1639 @@
+{
+  "workspaceAccess": {
+    "checking": "Opening Planner…",
+    "workspaceUnavailable": "Planner is reachable, but this connection does not identify which workspace to open.",
+    "account": "Workspace",
+    "signedInAs": "Workspace for {{email}}",
+    "sessionActive": "Workspace is open.",
+    "sessionExpired": "Your workspace connection ended.",
+    "statusUnavailable": "Workspace access is unavailable right now.",
+    "retryStatus": "Try again",
+    "calendarWorkspace": "Open Planner from your calendar workspace before creating this event."
+  },
+  "_comment": "Two interpolation surfaces live in this file. (1) Generator-time: tokens like Personal Planner are uppercase-snake-case placeholders replaced by `template-manager generate` before the scenario is built — they appear as literal display values at runtime. (2) Runtime: tokens like {{count}} are i18next interpolation, replaced by `t(key, { count })` at render time. Keys that start with an underscore (like this one) are sentinels — skipped by the codegen, parity test, and unused-key audit.",
+  "app": {
+    "title": "Planner"
+  },
+  "pages": {
+    "sharing": {
+      "title": "Sharing",
+      "recipientCode": "Recipient code",
+      "recipientHint": "Give this code to someone who wants to share a commitment with you.",
+      "records": "Commitments to include",
+      "publicField": "Shared {{field}}",
+      "fieldMask": "Fields to include",
+      "fieldHint": "Text fields use the wording you enter here.",
+      "preview": "Preview recipient view",
+      "create": "Grant read-only access",
+      "created": "Access granted. Copy the link from Issued shares.",
+      "issued": "Issued shares",
+      "noShares": "You haven’t shared any commitments.",
+      "expiryValue": "Expires {{time}}",
+      "expired": "Expired",
+      "revoked": "Revoked",
+      "revoke": "Revoke access",
+      "confirm": "Confirm revocation",
+      "cancel": "Cancel",
+      "copy": "Copy",
+      "copied": "Copied.",
+      "noCommitments": "Create a commitment in Plan before sharing.",
+      "working": "Updating sharing…",
+      "previewFailed": "The preview couldn’t be loaded. Check the recipient code, expiration, and selected fields.",
+      "previewChanged": "The commitment changed. Review a fresh preview before granting access.",
+      "listFailed": "Issued shares couldn’t be loaded.",
+      "revokeFailed": "Access couldn’t be revoked. Try again.",
+      "viewerTitle": "Shared commitments",
+      "viewerHint": "Read-only view from Personal Planner.",
+      "loadingShare": "Checking access…",
+      "unavailable": "This share is unavailable in this workspace.",
+      "loadFailed": "Shared commitments couldn’t be loaded.",
+      "retry": "Try again",
+      "commitment": "Commitment",
+      "result": "Result",
+      "promisedBoundary": "Promised deadline",
+      "status": "Status",
+      "updatedAt": "Last updated",
+      "forecast": "Forecast finish",
+      "forecastUnavailable": "No current estimate",
+      "criteria": "Completion criteria",
+      "reason": "Reason",
+      "note": "Note",
+      "history": "Recent promise revisions",
+      "noHistory": "No revisions.",
+      "proposed": "Proposed",
+      "active": "Active",
+      "fulfilled": "Fulfilled",
+      "cancelled": "Cancelled"
+    },
+    "workLifecycle": {
+      "showArchived": "Show archived tasks",
+      "find": "Task name",
+      "search": "Find tasks",
+      "loading": "Loading tasks…",
+      "empty": "No matching tasks.",
+      "error": "Could not complete the task change. Try again.",
+      "restore": "Restore",
+      "archive": "Archive",
+      "remove": "Review deletion",
+      "archiveTask": "Archive {{title}}",
+      "restoreTask": "Restore {{title}}",
+      "reviewDeletion": "Review deletion of {{title}}",
+      "archived": "Task archived.",
+      "restored": "Task restored.",
+      "deleted": "Task and linked history permanently deleted.",
+      "confirm": "Permanently delete {{title}}?",
+      "consequences": "This removes the task, its history, {{allocations}} planning records, {{actuals}} manual actuals, {{focus}} focus sessions and {{milestones}} milestone links. Learning recalculates from the remaining records.",
+      "permanent": "Delete permanently",
+      "cancel": "Cancel"
+    },
+    "portability": {
+      "nativeRestore": {
+        "largeFile": "Planner will check this large backup in the background. Return here to review it.",
+        "uploading": "Uploading backup…",
+        "cancelUpload": "Cancel upload",
+        "statusError": "Restore status is unavailable. Try checking again.",
+        "commandError": "Planner could not confirm the restore action. Check its status or try again.",
+        "records": "Records processed · {{records}}",
+        "expires": "Preview available until {{time}}",
+        "expired": "The preview expired. Select the backup again to check it.",
+        "cancel": "Cancel background restore",
+        "state": {
+          "queued": "Backup check queued.",
+          "validating": "Checking backup in the background…",
+          "previewed": "Backup checked. Review it before restoring.",
+          "apply_queued": "Workspace restore queued.",
+          "applying": "Restoring workspace backup…",
+          "restored": "Workspace backup restored.",
+          "canceled": "Background restore canceled.",
+          "failed": "The background restore could not finish."
+        }
+      },
+      "nativeExport": {
+        "title": "Background backup",
+        "hint": "For large workspaces. Preparation continues while you use Planner.",
+        "prepare": "Prepare backup in background",
+        "records": "Records prepared · {{records}}",
+        "expires": "Available until {{time}}",
+        "expired": "The prepared backup expired. You can prepare a new one.",
+        "download": "Download prepared backup (JSON)",
+        "cancel": "Cancel preparation",
+        "discard": "Discard prepared backup",
+        "state": {
+          "queued": "Backup queued.",
+          "running": "Preparing backup…",
+          "ready": "Backup ready to download.",
+          "failed": "Backup preparation failed. You can try again.",
+          "canceled": "The backup is no longer being prepared or stored."
+        }
+      },
+      "calendarHint": "Export your native calendar for the selected dates. Calendar notes stay private.",
+      "from": "From",
+      "through": "Through",
+      "titles": "Include titles",
+      "sessions": "Include accepted sessions",
+      "downloadCalendar": "Download calendar (ICS)",
+      "downloadError": "Could not download the file. Check your choices and try again.",
+      "restoreHint": "Restore into an empty private workspace. Calendar connections and sharing require fresh authorization.",
+      "chooseFile": "Backup file",
+      "preview": "Preview backup",
+      "checking": "Checking workspace backup…",
+      "restoreError": "The workspace backup could not be restored. Try again.",
+      "alreadyRestored": "This backup has already been restored in this workspace.",
+      "saved": "Workspace backup restored.",
+      "contents": "Tasks: {{tasks}} · Calendar events: {{events}} · Commitments: {{commitments}} · Manual actuals: {{actuals}} · Timezone: {{timezone}}",
+      "occupied": "This workspace already contains data. Use an empty private workspace.",
+      "focusReview": "Unfinished focus sessions need review. Their timers remain stopped and elapsed time after the last recording is uncertain.",
+      "apply": "Restore this backup"
+    }
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "message": "An unexpected error occurred while rendering the page. Try again, or reload if the problem persists.",
+    "retry": "Try again"
+  },
+  "observatory": {
+    "brand": "Planner",
+    "nav": {
+      "today": "Today",
+      "inbox": "Inbox",
+      "calendar": "Calendar",
+      "goals": "Goals",
+      "review": "Review",
+      "settings": "Settings"
+    },
+    "rail": {
+      "label": "Main",
+      "expand": "Expand sidebar",
+      "collapse": "Collapse sidebar"
+    },
+    "sky": {
+      "label": "Sky",
+      "auto": "Auto",
+      "day": "Day",
+      "night": "Night",
+      "autoTip": "Auto: follows the sun",
+      "dayTip": "Day sky",
+      "nightTip": "Night sky",
+      "nextChange": " · {{theme}} at {{time}}"
+    },
+    "topbar": {
+      "search": "Search",
+      "you": "You",
+      "captureLabel": "Capture",
+      "capturePlaceholder": "Capture or search… “lunch with Lia tue 1pm 1h”",
+      "shortcut": "⌘K"
+    },
+    "you": {
+      "reviewHint": "Close the day · This week · Estimates",
+      "settingsHint": "Hours, reminders, calendars, data"
+    },
+    "common": {
+      "undo": "Undo",
+      "dismiss": "Dismiss",
+      "loading": "Loading…",
+      "retry": "Try again",
+      "loadFailed": "Couldn't load this. {{message}}",
+      "close": "Close"
+    },
+    "duration": {
+      "minutes": "{{m}} min",
+      "hours": "{{h}} h",
+      "hoursMinutes": "{{h}} h {{mm}}"
+    },
+    "world": {
+      "thisMonth": "{{sign}} · this month"
+    },
+    "zodiac": {
+      "aries": "Aries",
+      "taurus": "Taurus",
+      "gemini": "Gemini",
+      "cancer": "Cancer",
+      "leo": "Leo",
+      "virgo": "Virgo",
+      "libra": "Libra",
+      "scorpio": "Scorpio",
+      "sagittarius": "Sagittarius",
+      "capricorn": "Capricorn",
+      "aquarius": "Aquarius",
+      "pisces": "Pisces"
+    },
+    "item": {
+      "markDone": "Mark done",
+      "markNotDone": "Mark not done",
+      "slippedFrom": "from {{date}}",
+      "promiseTo": "promise · {{to}}",
+      "due": "due {{date}}"
+    },
+    "focus": {
+      "openTask": "Open task",
+      "pause": "Pause",
+      "resume": "Resume",
+      "openScope": "Open focus view",
+      "scopeTip": "Focus view",
+      "barRunning": "Focusing · tap to open",
+      "barPaused": "Paused · tap to open",
+      "running": "Focusing",
+      "paused": "Paused",
+      "overtime": "overtime",
+      "countingDown": "counting down from {{m}} min",
+      "countingUp": "counting up",
+      "soFar": "{{m}} min so far",
+      "blockEnds": "block ends {{time}}",
+      "target": "target {{d}}",
+      "break": "Break",
+      "done": "Done",
+      "minimise": "Minimise",
+      "minimiseTip": "Minimise to the bar",
+      "steps": "Steps · {{done}}/{{total}}",
+      "interruptions": "Interruptions · {{n}}",
+      "logOne": "+ Log one",
+      "interruptionLogged": "Interruption logged. The clock keeps running.",
+      "breakFor": "Break · {{d}}. The focus clock is paused.",
+      "breakOpen": "Break. The focus clock is paused.",
+      "endedDone": "Session ended · {{m}} min on “{{title}}”. Marked done.",
+      "ended": "Session ended · {{m}} min on “{{title}}”.",
+      "failed": "That didn’t go through. {{message}}",
+      "undoExpired": "Can’t undo any more: it has changed since."
+    },
+    "capture": {
+      "placeholder": "What’s on your mind? Type a task, or search",
+      "inputLabel": "Capture or search",
+      "chip": {
+        "day": "Day",
+        "time": "Time",
+        "len": "Length",
+        "goal": "Goal",
+        "due": "Due",
+        "rep": "Repeat"
+      },
+      "change": "Change {{what}}",
+      "remove": "Remove {{what}}",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "tmrw": "Tmrw",
+      "typeIt": "Type it, e.g. “by jan 15” or “every monday”.",
+      "dest": {
+        "inbox": "Goes to your <b>Inbox</b>",
+        "inboxGoal": "Goes to your <b>Inbox</b> under {{goal}}",
+        "inboxHint": "No day yet, so it waits for you to decide.",
+        "at": "Adds to <b>{{day}}</b> at <b>{{time}}</b>",
+        "atFor": "Adds to <b>{{day}}</b> at <b>{{time}}</b> for <b>{{len}}</b>",
+        "any": "Adds to <b>{{day}}</b>, any time",
+        "anyFor": "Adds to <b>{{day}}</b>, any time for <b>{{len}}</b>",
+        "repeats": "Repeats <b>{{rep}}</b> at <b>{{time}}</b> for <b>{{len}}</b>",
+        "repeatNeedsTime": "Repeats <b>{{rep}}</b>",
+        "repeatNeedsTimeHint": "Add a time so it can repeat."
+      },
+      "fit": {
+        "overlap": "Overlaps “{{title}}” {{start}}–{{end}}",
+        "freeThen": "Free then · {{day}} keeps {{free}} free",
+        "fits": "Fits · {{day}} has {{free}} free",
+        "full": "{{day}} is full · over by {{over}}"
+      },
+      "try": "Try",
+      "tries": {
+        "a": {
+          "q": "lunch with lia tue 1pm 1h",
+          "hint": "Day, time and length"
+        },
+        "b": {
+          "q": "renew passport by jan 15",
+          "hint": "A due date, no time"
+        },
+        "c": {
+          "q": "write offer terms 2h #freelance",
+          "hint": "Linked to a goal"
+        }
+      },
+      "recent": "Recent captures",
+      "matches": "Matches",
+      "goTo": "Go to {{page}}",
+      "goal": "goal",
+      "keys": {
+        "enter": "Enter",
+        "tab": "Tab",
+        "esc": "Esc"
+      },
+      "foot": {
+        "add": "add",
+        "edit": "edit chips",
+        "close": "close",
+        "search": "Search works here too"
+      },
+      "added": "Added “{{title}}” to <b>{{day}}</b>.",
+      "addedAt": "Added “{{title}}” to <b>{{day}} {{time}}</b>.",
+      "captured": "Captured “{{title}}” to your <b>Inbox</b>.",
+      "repeating": "“{{title}}” now repeats <b>{{rep}}</b> at <b>{{time}}</b>.",
+      "failed": "Couldn’t capture that. {{message}}",
+      "when": {
+        "justNow": "just now",
+        "today": "captured today",
+        "yesterday": "captured yesterday",
+        "on": "captured {{date}}"
+      },
+      "undoExpired": "Can’t undo any more: it has changed since."
+    },
+    "settings": {
+      "kicker": "The instrument",
+      "title": "Settings",
+      "sections": "Settings sections",
+      "panes": {
+        "appearance": "Appearance",
+        "hours": "Your hours",
+        "planning": "Planning",
+        "reminders": "Reminders",
+        "calendars": "Calendars & apps",
+        "sharing": "Sharing",
+        "data": "Your data",
+        "about": "About"
+      },
+      "flows": {
+        "timeOff": "Days off and protected time",
+        "share": "Share a promise",
+        "shared": "Shared with you",
+        "calendarExport": "Export calendar",
+        "restore": "Restore from a backup",
+        "archive": "Archived tasks",
+        "diagnostics": "Diagnostics"
+      },
+      "appearance": {
+        "sky": "Sky",
+        "skyAuto": "Auto · follows the sun",
+        "skyDay": "Day",
+        "skyNight": "Night",
+        "scenes": "Each page has its own scene",
+        "scenery": "Scenery",
+        "sceneryHint": "Full art, a quieter version, or plain colour.",
+        "full": "Full",
+        "reduced": "Reduced",
+        "off": "Off",
+        "ambient": "Ambient life",
+        "ambientHint": "Twinkling stars and the odd comet at night; clouds and a balloon by day.",
+        "motion": "Motion",
+        "motionHint": "Calm turns off transitions and ambient movement. Planner also follows your device’s reduced-motion setting.",
+        "calm": "Calm",
+        "place": "Where Auto looks for the sun",
+        "placeHint": "{{place}}, {{how}}. Planner uses your device location if you allow it. Today: sunrise {{rise}}, sunset {{set}}. A running focus session keeps its sky.",
+        "yourLocation": "Your location",
+        "nearTimeZone": "Near your time zone",
+        "fromDevice": "from your device",
+        "fromTimeZone": "from your time zone",
+        "useLocation": "Use my location",
+        "locating": "Finding you…",
+        "locationSet": "Auto now follows the sun where you are.",
+        "locationFailed": "Planner couldn’t read your location, so Auto keeps using your time zone.",
+        "language": "Language",
+        "languageHint": "Planner’s words, dates and numbers."
+      },
+      "hours": {
+        "label": "When Planner may place work",
+        "intro": "Drag either end of a day to change it, or drag the middle to move it. Tap a day’s name to turn it on or off. Meetings from your calendars always count, even outside these hours.",
+        "today": "today",
+        "off": "Day off · press to add hours",
+        "dayOn": "{{day}}: working, press for a day off",
+        "dayOff": "{{day}}: day off, press to work",
+        "startOf": "{{day}} start",
+        "endOf": "{{day}} end",
+        "span": "{{day}} {{start}} to {{end}}. Arrow keys move the whole day.",
+        "startsAt": "Starts {{time}}",
+        "endsAt": "Ends {{time}}",
+        "sunrise": "Sunrise today",
+        "sunset": "Sunset today",
+        "copyMonday": "Copy Monday to Tue–Fri",
+        "reset": "Reset to 09:00–18:00 weekdays",
+        "keys": "Arrow keys: 15 min · Shift: 1 h",
+        "copied": "Tue–Fri now match Monday: {{start}}–{{end}}.",
+        "copiedOff": "Tue–Fri are now days off, like Monday.",
+        "resetDone": "Back to 09:00–18:00, Monday to Friday.",
+        "empty": "No working days yet. Tap a day’s name to give it hours.",
+        "summary": "That gives <b>{{total}}</b> a week across <b>{{days}}</b>. After your {{buffer}} daily buffer, about <b>{{plan}} a day</b> can be planned.",
+        "oneDay": "{{count}} day",
+        "manyDays": "{{count}} days",
+        "todayRuns": "Today ({{day}}) runs {{start}}–{{end}}; the bar on Today uses it.",
+        "todayOff": "Today ({{day}}) is a day off, so Today shows no working hours.",
+        "changedElsewhere": "Your hours changed somewhere else; this shows the latest.",
+        "saveFailed": "Your hours weren’t saved: {{message}}",
+        "timeOff": "Days off and protected time",
+        "timeOffHint": "Holidays, recovery days, lunch, deep-work mornings.",
+        "add": "Add",
+        "remove": "Remove",
+        "removeLabel": "Remove {{date}}",
+        "timeOffAdded": "Added to your hours.",
+        "timeOffRemoved": "Removed from your hours.",
+        "date": "Date",
+        "kind": "Kind",
+        "when": "When",
+        "allDay": "All day",
+        "partOfDay": "Part of the day",
+        "from": "From",
+        "until": "Until",
+        "protectedTime": "Protected",
+        "extra": "Extra hours",
+        "protectedHint": "Planner places no work in protected time.",
+        "extraHint": "Planner may place work in these hours, even on a day off.",
+        "note": "Note",
+        "notePlaceholder": "Holiday, lunch, deep-work morning…"
+      },
+      "planning": {
+        "buffer": "Daily buffer",
+        "bufferHint": "Time kept free for the unexpected. Planner warns before you plan into it.",
+        "none": "none",
+        "noBuffer": "No buffer",
+        "bufferValue": "{{duration}} buffer",
+        "focus": "Default focus length",
+        "focusHint": "For tasks without an estimate.",
+        "focusLength": "Focus length",
+        "countDown": "Focus counts down from the estimate",
+        "countDownHint": "Then keeps counting into overtime.",
+        "askActual": "Ask “how long did it take?” when I finish",
+        "askActualHint": "One tap. Improves forecasts.",
+        "pad": "Pad estimates using my history",
+        "padHint": "New estimates grow by how long similar work really took.",
+        "zoneWeek": "Timezone · week starts",
+        "timezone": "Timezone",
+        "weekStart": "Week starts",
+        "monday": "Monday",
+        "sunday": "Sunday",
+        "saveFailed": "Not saved: {{message}}",
+        "padActive": "{{list}} today.",
+        "padKind": "{{kind}} ×{{x}}"
+      },
+      "reminders": {
+        "enabled": "Reminders",
+        "enabledHint": "Turn off to pause every reminder.",
+        "delivery": "Phone delivery",
+        "state": {
+          "ready": "Reminders set to Phone reach your phone through Notification Hub.",
+          "readyAt": "Reminders set to Phone reach your phone through Notification Hub. Last one delivered {{when}}.",
+          "failing": "Notification Hub isn’t accepting reminders right now. Planner keeps trying; meanwhile they show in Planner while it’s open.",
+          "senderNotAuthorized": "Planner isn’t allowed to send through Notification Hub yet, so nothing reaches your phone. Reminders show in Planner while it’s open.",
+          "notConfigured": "This installation has no phone delivery set up. Reminders show in Planner while it’s open.",
+          "notLinked": "Phone reminders need this workspace linked to your Vrooli account. Reminders show in Planner while it’s open.",
+          "authorityUnavailable": "Planner can’t check its Notification Hub permission right now. Reminders show in Planner while it’s open."
+        },
+        "badge": {
+          "ready": "Working",
+          "failing": "Not delivering",
+          "off": "Off"
+        },
+        "groups": {
+          "calendar": "Calendar",
+          "work": "Work",
+          "apps": "Apps",
+          "goals": "Goals & milestones",
+          "reviews": "Reviews",
+          "focus": "Focus",
+          "machine": "Machine jobs",
+          "quiet": "Quiet hours"
+        },
+        "mode": {
+          "label": "Where to remind you: {{name}}",
+          "off": "Off",
+          "app": "In Planner",
+          "phone": "Phone"
+        },
+        "lead": "Remind me",
+        "leadBefore": "{{time}} before",
+        "atStart": "When it starts",
+        "workingHours": "Only during your working hours.",
+        "details": "Timing for {{name}}",
+        "appOn": "Reminders for {{name}}",
+        "appHint": "Time this app asked for.",
+        "noApps": "No app has asked for your time yet.",
+        "quiet": "Quiet hours",
+        "quietHint": "Nothing is sent in this window. Reminders for the day wait until it ends.",
+        "quietFrom": "Quiet from",
+        "quietUntil": "Quiet until",
+        "saveFailed": "Not saved: {{message}}",
+        "categories": {
+          "calendarEvents": {
+            "name": "Calendar events",
+            "summary": "Before an event that needs you starts."
+          },
+          "calendarConnection": {
+            "name": "Calendar connection",
+            "summary": "When a connected calendar needs you to sign in again."
+          },
+          "workBlocks": {
+            "name": "Planned work",
+            "summary": "Before a task or flexible block on your plan starts."
+          },
+          "portfolioActions": {
+            "name": "Portfolio actions",
+            "summary": "Each Portfolio action by name, before its planned time or on its day."
+          },
+          "workOverdue": {
+            "name": "Unfinished blocks",
+            "summary": "Once a day, when planned blocks ended without being finished."
+          },
+          "appTime": {
+            "name": "Time apps asked for",
+            "summary": "Before time another app asked for starts, such as meal prep."
+          },
+          "goalDates": {
+            "name": "Goals and milestones due",
+            "summary": "On the day a goal target or a milestone is due."
+          },
+          "planRisk": {
+            "name": "Plan at risk",
+            "summary": "When the forecast for your plan moves from on track to at risk."
+          },
+          "dailyReview": {
+            "name": "Close the day",
+            "summary": "At your chosen time, until the day is closed."
+          },
+          "weeklyReview": {
+            "name": "Weekly review",
+            "summary": "At your chosen time, until the week’s top three are chosen."
+          },
+          "lineReviews": {
+            "name": "Portfolio line reviews",
+            "summary": "On the day a Portfolio line is due for review."
+          },
+          "focusBoundary": {
+            "name": "Focus timer",
+            "summary": "When a focus or break period ends."
+          },
+          "wrapUp": {
+            "name": "Wrap up before an event",
+            "summary": "While you focus, before an event that needs you."
+          },
+          "activityFinished": {
+            "name": "Machine jobs finished",
+            "summary": "When a training run, backup or other job you follow finishes."
+          }
+        },
+        "leadFor": "When to remind you about {{name}}",
+        "dayFor": "Day for {{name}}",
+        "timeFor": "Time for {{name}}"
+      },
+      "calendars": {
+        "intro": "Every source has a colour and a kind. <b>Needs me</b> takes your time and counts against the day. <b>Just so I know</b> shows in a thin lane and never counts. The calendar’s filter uses the same list.",
+        "planner": "Planner",
+        "apps": "Apps",
+        "machine": "This machine",
+        "tasks": "Your tasks & blocks",
+        "tasksHint": "Everything you plan in Planner",
+        "routines": "Routines",
+        "routinesHint": "Repeating blocks you set up",
+        "needsMe": "Needs me",
+        "fyi": "Just so I know",
+        "alwaysShown": "always shown",
+        "kindLabel": "How {{name}} counts",
+        "toInbox": "To inbox",
+        "muted": "Muted",
+        "inboxLabel": "Where {{name}} goes",
+        "synced": "synced {{ago}}",
+        "neverSynced": "not synced yet",
+        "syncNow": "Sync now",
+        "syncing": "Syncing…",
+        "syncedToast": "{{name}} is up to date.",
+        "syncFailed": "Sync didn’t finish: {{message}}",
+        "readOnly": "Read-only",
+        "sharedWithYou": "Shared with you",
+        "none": "No calendars or apps are connected yet.",
+        "connect": "Connect another calendar or app",
+        "connectHint": "Calendar accounts are linked when Planner is set up.",
+        "saveFailed": "Not saved: {{message}}",
+        "stale": "out of date",
+        "reauth": "needs signing in again",
+        "disconnected": "disconnected"
+      },
+      "sharing": {
+        "share": "Share a promise read-only",
+        "shareHint": "You choose exactly which fields they see. You can revoke at any time.",
+        "shareActive": "Active shares: {{count}}. You can revoke at any time.",
+        "shareButton": "Share…",
+        "until": "Until",
+        "created": "Shared. Copy the link below and send it to them.",
+        "failed": "Not shared: {{message}}",
+        "copyLink": "Copy link",
+        "linkCopied": "Link copied.",
+        "revoked": "Revoked.",
+        "sharedWithYou": "Shared with you",
+        "sharedHint": "Promises other people shared with you arrive as a link.",
+        "view": "View",
+        "sharedIntro": "Paste the link you were sent to open the promise read-only.",
+        "link": "Link",
+        "linkPlaceholder": "https://…/shared#…",
+        "open": "Open",
+        "recipient": "Your recipient code",
+        "recipientHint": "Give this to someone who wants to share with you.",
+        "copy": "Copy",
+        "copied": "Recipient code copied.",
+        "copyFailed": "Couldn’t copy. Select the text and copy it yourself."
+      },
+      "data": {
+        "backup": "Back up everything",
+        "backupHint": "Includes private notes and history.",
+        "download": "Download",
+        "csv": "Export time log (CSV)",
+        "ics": "Export calendar (ICS)",
+        "chooseDates": "Choose dates…",
+        "restore": "Restore from a backup",
+        "restoreHint": "Preview first; sharing and calendar links need re-approval.",
+        "restoreButton": "Restore…",
+        "archive": "Archived tasks",
+        "openArchive": "Open archive"
+      },
+      "about": {
+        "version": "Planner · version",
+        "versionOf": "Planner · version {{version}}",
+        "checking": "Checking the service…",
+        "healthy": "Service healthy · workspace open",
+        "degraded": "Service {{status}} · workspace open",
+        "unreachable": "Service not answering",
+        "diagnostics": "Diagnostics",
+        "diagnosticsHint": "API health, sample calendar for testing, background jobs. Hidden from the main settings.",
+        "open": "Open",
+        "api": "API health",
+        "connected": "connected · {{ms}} ms",
+        "notConnected": "not connected",
+        "connections": "Calendar connections",
+        "disconnect": "Disconnect",
+        "disconnected": "{{name}} disconnected.",
+        "sample": "Sample calendar for testing",
+        "sampleHint": "Adds a made-up calendar so you can try Planner safely.",
+        "add": "Add",
+        "sampleAdded": "Sample calendar added.",
+        "jobs": "Background jobs",
+        "failed": "That didn’t work: {{message}}"
+      }
+    },
+    "today": {
+      "greeting": {
+        "morning": "Good morning",
+        "afternoon": "Good afternoon",
+        "evening": "Good evening"
+      },
+      "kicker": "{{greeting}} · {{time}}",
+      "soon": "{{title}} at {{time}}",
+      "fit": {
+        "fits": "Your day fits, with <b>{{free}}</b> still free.",
+        "over": "You’re over by <b>{{over}}</b>. Something has to move.",
+        "offBefore": "Today is a day off in ",
+        "offLink": "your hours",
+        "offAfter": ".",
+        "offPlanned": " You still have <b>{{planned}}</b> planned.",
+        "part": {
+          "ev": "Meetings",
+          "pl": "Planned",
+          "bu": "Buffer",
+          "fr": "Free"
+        },
+        "legend": "{{part}} {{d}}",
+        "partAria": "{{part}} {{d}}: show what is in it",
+        "yourHours": "Your hours {{start}}–{{end}}",
+        "dayOff": "Day off"
+      },
+      "now": {
+        "upNext": "Up next",
+        "next": "next",
+        "startNow": "Start now",
+        "startsIn": "{{d}} · starts in {{in}}",
+        "focusing": "Focusing now",
+        "pausedAt": "Paused at {{m}} of {{t}} min",
+        "pause": "Pause",
+        "resume": "Resume",
+        "focusView": "Focus view",
+        "steps": "{{done}} of {{total}} steps"
+      },
+      "group": {
+        "slipped": "Slipped from earlier · {{n}}",
+        "slippedShort": "Slipped · {{n}}",
+        "putInGaps": "Put into today’s gaps",
+        "letGo": "Let go",
+        "scheduled": "Scheduled · {{n}}",
+        "anyTime": "Any time today · {{n}}",
+        "done": "Done today · {{n}}"
+      },
+      "row": {
+        "focus": "Focus",
+        "schedule": "Schedule",
+        "notNow": "Not now"
+      },
+      "close": {
+        "title": "Close the day",
+        "body": "Two minutes from {{time}}: what got done, where the rest goes, one line.",
+        "bodyNoTime": "Two minutes: what got done, where the rest goes, one line.",
+        "start": "Start early"
+      },
+      "agenda": {
+        "yourDay": "Your day",
+        "openCalendar": "Open calendar",
+        "free": "{{d}} free",
+        "fill": "+ Fill",
+        "inFocus": " · in focus"
+      },
+      "phone": {
+        "label": "Today view",
+        "list": "List",
+        "agenda": "Agenda"
+      },
+      "toast": {
+        "movedTo": "Moved “{{title}}” to <b>{{where}}</b>.",
+        "slippedMoved": "{{n}} slipped tasks now sit in today’s free gaps.",
+        "slippedNone": "None of the slipped tasks fit today’s free gaps.",
+        "letGo": "Let go of {{n}} tasks. They stay in history as “dropped”, not “done”.",
+        "putAt": "Put “{{title}}” at {{time}}.",
+        "done": "<b>Done.</b> Planned {{d}}. It took about",
+        "reopened": "“{{title}}” is open again.",
+        "took": {
+          "onTime": "on time",
+          "plus15": "+15",
+          "plus30": "+30"
+        },
+        "logged": "Logged: took {{d}}. Your estimates learn from this.",
+        "failed": "That didn’t save. {{message}}",
+        "nothingLater": "Nothing fits later today."
+      },
+      "pop": {
+        "head": "{{part}} · {{d}}",
+        "meetingsFoot": "Overlapping meetings count once. “Just so I know” items never count.",
+        "plannedFoot": "{{n}} slipped tasks ({{d}}) count once you put them back into a day.",
+        "bufferNote": "Kept free for overruns and surprises.",
+        "bufferPadding": " Your deep work usually runs about {{x}}× long, so {{d}} covers today’s plan.",
+        "changeBuffer": "Change the buffer",
+        "changeBufferWhere": "Settings → Planning",
+        "freeFoot": "Free time is what’s left after the buffer, so it adds up to less than the open gaps.",
+        "earlier": "earlier today",
+        "open": "open",
+        "nothing": "Nothing here today.",
+        "sum": {
+          "hours": "{{d}} your hours",
+          "meetings": "− {{d}} meetings",
+          "planned": "− {{d}} planned",
+          "buffer": "− {{d}} buffer",
+          "free": "= {{d}} free"
+        }
+      },
+      "snooze": {
+        "title": "Not now: move to",
+        "laterToday": "Later today",
+        "tomorrow": "Tomorrow",
+        "monday": "Monday",
+        "someday": "Someday (inbox)"
+      },
+      "fill": {
+        "title": "Fits {{d}} at {{time}}",
+        "none": "Nothing open fits here."
+      }
+    },
+    "inbox": {
+      "kicker": "Decide",
+      "title": "Inbox",
+      "sub": "Nothing here takes calendar time until you say where it goes.",
+      "tabs": {
+        "label": "Show",
+        "all": "All",
+        "mine": "Mine",
+        "apps": "From apps"
+      },
+      "oneAtATime": "One at a time",
+      "capturedByYou": "Captured by you · {{n}}",
+      "fromSource": "{{name}} · {{n}}",
+      "sourceOptions": "{{name}} options",
+      "more": "More",
+      "chip": {
+        "dateOnly": "date only · {{date}}",
+        "wasDue": "was due {{date}}",
+        "due": "due {{date}}"
+      },
+      "captured": {
+        "today": "captured today",
+        "yesterday": "captured yesterday",
+        "date": "captured {{date}}"
+      },
+      "action": {
+        "today": "Today",
+        "sched": "Schedule",
+        "goal": "Goal",
+        "someday": "Someday",
+        "drop": "Drop",
+        "estimate": "Estimate",
+        "keep": "Keep",
+        "release": "Release",
+        "accept": "Accept",
+        "move": "Move"
+      },
+      "notAllowed": "The sending app doesn’t allow this.",
+      "legend": {
+        "chip": "date only · {{date}}",
+        "text": "means the app gave a day but no time. It shows as a tag on that day until you schedule it."
+      },
+      "zero": {
+        "title": "Inbox clear",
+        "body": "Everything has a place. New captures and app requests land here.",
+        "back": "Back to today"
+      },
+      "stack": {
+        "list": "List",
+        "progress": "{{done}} of {{total}}",
+        "undoLast": "Undo last",
+        "hint": "Drag the card: right for Today, left for Someday, up to Schedule. Or use the keys.",
+        "sentBy": "Sent by {{name}}",
+        "about": " · about {{d}}",
+        "suggested": "Suggested: {{action}}"
+      },
+      "why": {
+        "late": "{{n}} days late",
+        "dueToday": "Due today",
+        "dueTomorrow": "Due tomorrow",
+        "askedTime": "{{day}} {{time}} was asked for",
+        "wantedBy": "Wanted by {{date}}",
+        "fitsToday": "About {{d}}, fits today",
+        "filed": "Already filed under a goal",
+        "loose": "No date, no goal",
+        "notNeeded": "{{name}} no longer needs this time"
+      },
+      "toast": {
+        "triaged": "“{{title}}” → <b>{{action}}</b>.",
+        "triagedAt": "“{{title}}” → <b>{{action}}</b> · {{when}}.",
+        "failed": "That didn’t save. {{message}}",
+        "nothingFits": "Nothing fits in the next two weeks. {{reason}}",
+        "acceptedAll": "Put {{n}} items on their days as date-only tasks.",
+        "fyi": "{{name}} is now “just so I know”: it never counts against your day.",
+        "muted": "Requests from {{name}} are muted.",
+        "answered": "“{{title}}” → <b>{{action}}</b>. Your promises keep this in their history."
+      },
+      "menu": {
+        "decide": "Decide",
+        "acceptAll": "Accept all as date-only tasks",
+        "fyi": "Treat as just so I know",
+        "mute": "Mute requests from this app",
+        "open": "Open {{name}}"
+      },
+      "goalpick": {
+        "title": "Add to a goal",
+        "none": "No goal"
+      },
+      "drawer": {
+        "date": "Date",
+        "about": "About",
+        "from": "From"
+      },
+      "someday": {
+        "show": "Someday · {{n}}",
+        "hide": "Hide Someday"
+      },
+      "handoff": {
+        "app": {
+          "nutrition-planner": "Nooch",
+          "other": "An app"
+        },
+        "kicker": "From {{app}}",
+        "wantsToAdd": "{{app}} wants to add",
+        "removedBy": "{{app}} removed this from its plan",
+        "thisItem": "This item",
+        "about": "about {{d}}",
+        "forDay": "for {{date}}",
+        "accept": "Add to Inbox",
+        "acceptRemoval": "Remove it here too",
+        "notNow": "Not now",
+        "close": "Close",
+        "freeTime": "Free that time",
+        "problemTitle": "This link can’t be read",
+        "problem": {
+          "unreadable": "The link from {{app}} is incomplete. Open it again from {{app}}.",
+          "wrongSource": "The link says it comes from {{app}}, but the item inside belongs to another app. Nothing was added.",
+          "noKey": "The link from {{app}} is missing a piece Planner needs to add it safely. Open it again from {{app}}.",
+          "tooLong": "The link from {{app}} is too long to read. Open it again from {{app}}.",
+          "unsupported": "Planner doesn’t take links from this app yet. Nothing was added."
+        },
+        "outcome": {
+          "waiting": "It’s in your Inbox. Decide when to do it below.",
+          "scheduled": "It’s already on your calendar: {{when}}.",
+          "removed": "Removed. It’s no longer in your Inbox or on your calendar.",
+          "removedHeld": "Removed from {{app}}, but you’d booked {{when}}. That time is still held.",
+          "noted": "Noted. It doesn’t need any of your time.",
+          "newer": "Planner already has a newer version of this from {{app}}. Nothing changed."
+        },
+        "failure": {
+          "conflict": "Planner already has a different version of this. Open the latest link from {{app}}.",
+          "rejected": "Planner couldn’t accept this link. Open it again from {{app}}.",
+          "unknown": "Planner couldn’t confirm this. Try again; it won’t be added twice."
+        }
+      },
+      "estimate": {
+        "label": "Estimate",
+        "unknown": "{{app}} didn’t say how long this takes. Give your own estimate so you can schedule it.",
+        "save": "Use {{d}}",
+        "saved": "“{{title}}” → about <b>{{d}}</b>",
+        "failed": "Planner couldn’t save the estimate. Try again."
+      },
+      "answer": {
+        "review": {
+          "keep": "Keep the time",
+          "release": "Free the time"
+        },
+        "change": {
+          "accept": "Use the new date",
+          "keep": "Keep my dates",
+          "release": "Stop following"
+        }
+      },
+      "review": {
+        "lead": {
+          "changed": "{{name}} changed this request after you booked time for it.",
+          "withdrawn": "{{name}} withdrew this request. The time is still held.",
+          "expired": "This request from {{name}} expired. The time is still held."
+        },
+        "chip": {
+          "changed": "changed",
+          "withdrawn": "withdrawn",
+          "expired": "expired"
+        },
+        "held": "Held"
+      },
+      "change": {
+        "lead": {
+          "changed": "{{name}} moved the target from {{before}} to {{after}}.",
+          "withdrawn": "{{name}} withdrew this.",
+          "omitted": "{{name}} no longer lists this."
+        },
+        "chip": {
+          "changed": "{{before}} → {{after}}",
+          "withdrawn": "withdrawn",
+          "omitted": "no longer listed",
+          "promises": "promises · {{n}}",
+          "blocks": "booked · {{n}}"
+        },
+        "said": "{{name}} says: {{reason}}",
+        "baseline": "You accepted {{name}}’s dates for this.",
+        "promises": "Promises that follow it",
+        "promised": "promised {{date}}",
+        "affected": "Booked after the new target",
+        "affectedWithdrawn": "Booked time for it"
+      },
+      "move": {
+        "day": "Day",
+        "time": "Time",
+        "checking": "Checking…",
+        "fits": "Fits · {{when}}",
+        "blocked": "Doesn’t fit. {{reason}}",
+        "confirm": "Move here",
+        "cancel": "Cancel"
+      }
+    },
+    "task": {
+      "label": "Task",
+      "title": "Title",
+      "done": "done",
+      "when": "When",
+      "today": "Today",
+      "anyTime": "any time",
+      "notScheduled": "Not scheduled",
+      "slipped": "slipped",
+      "estimate": "Estimate",
+      "kind": "Kind",
+      "kinds": {
+        "deep": "Deep work",
+        "admin": "Admin",
+        "errand": "Errand",
+        "other": "Other"
+      },
+      "kindHint": "{{kind}} usually takes you {{x}}× — about {{d}}",
+      "goal": "Goal",
+      "addGoal": "Add to a goal",
+      "promise": "Promise",
+      "promiseDue": "· due {{date}}",
+      "from": "From",
+      "open": "Open",
+      "steps": "Steps",
+      "addStep": "Add a step",
+      "stepDone": "Step done",
+      "notes": "Notes",
+      "notesPlaceholder": "Anything you’ll want when you start…",
+      "rules": {
+        "summary": "Rules for this task",
+        "none": "No rules yet. Add one below.",
+        "after": "Must follow “{{title}}”",
+        "wait": "Waits for {{label}}",
+        "lag": " (+{{d}})",
+        "addAfter": "Must follow another task…",
+        "remove": "Remove",
+        "split": "Can split into sessions",
+        "minimum": "Minimum session",
+        "noMinimum": "None"
+      },
+      "history": {
+        "title": "History",
+        "none": "Nothing yet.",
+        "created": "Created {{date}}",
+        "estimate": "Estimate {{from}} → {{to}} on {{date}}",
+        "snoozed": "Put off to {{to}} on {{date}}",
+        "rescheduled": "Moved {{from}} → {{to}}",
+        "actual": "Focus {{d}} on {{date}}",
+        "completed": "Done {{date}}",
+        "reopened": "Reopened {{date}}",
+        "dropped": "Dropped {{date}}",
+        "restored": "Restored {{date}}",
+        "someday": "Put off to Someday on {{date}}",
+        "goal": "Goal changed on {{date}}",
+        "edited": "Edited {{date}}",
+        "reason": " · {{reason}}"
+      },
+      "startFocus": "Start focus",
+      "schedule": "Schedule",
+      "markDone": "Done",
+      "notDone": "Not done",
+      "notNow": "Not now",
+      "focusing": "Focusing",
+      "paused": "Paused",
+      "minutesOf": "{{state}} · {{m}} of {{t}} min",
+      "pause": "Pause",
+      "resume": "Resume",
+      "focusView": "Focus view",
+      "readOnly": "Managed by {{name}}. Change it there.",
+      "missing": "This task is gone. It may have been deleted elsewhere."
+    },
+    "calendar": {
+      "kicker": "The plan desk",
+      "today": "Today",
+      "previous": "Previous",
+      "next": "Next",
+      "views": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month"
+      },
+      "viewLabel": "{{name}} view",
+      "viewsLabel": "Calendar view",
+      "filters": "Calendars & filters",
+      "filtersLabel": "Calendars and filters",
+      "display": "Display options",
+      "routines": {
+        "kicker": "Routines",
+        "title": "Rhythms that leave room",
+        "fixed": "Fixed time",
+        "flexible": "Flexible",
+        "flexibleTimes": "Flexible: {{n}} a week",
+        "everyDay": "Every day",
+        "new": "New routine",
+        "empty": "No routines yet.",
+        "name": "Name",
+        "days": "Days",
+        "at": "At",
+        "length": "Length",
+        "kind": "Kind",
+        "save": "Save",
+        "delete": "Delete",
+        "saved": "Saved “{{title}}”.",
+        "deleted": "Deleted “{{title}}”.",
+        "failed": "Not saved: {{message}}"
+      },
+      "whatIf": {
+        "kicker": "Try a change",
+        "title": "What if…",
+        "intro": "A preview against your current plan. Nothing is saved.",
+        "choices": {
+          "add": "Add a task",
+          "dayOff": "Take a day off",
+          "hours": "Change my hours",
+          "moveDate": "Move a goal date",
+          "cut": "Cut scope"
+        },
+        "heads": {
+          "add": "Add a {{d}} task",
+          "dayOff": "Take {{day}} off",
+          "hours": "Work {{from}}–{{to}} on {{day}}",
+          "moveDate": "Move “{{title}}” to {{date}}",
+          "cut": "Cut “{{title}}” to {{d}}"
+        },
+        "overall": "Everything you know: likely <b>{{from}} → {{to}}</b>",
+        "finish": "likely <b>{{from}} → {{to}}</b>",
+        "unplaced": "<b>{{d}}</b> no longer fits",
+        "same": "no change",
+        "noChange": "Nothing moves.",
+        "working": "Working it out…",
+        "failed": "Couldn’t preview: {{message}}",
+        "applyDayOff": "Take the day off",
+        "openHours": "Change it in Your hours",
+        "discard": "Discard",
+        "tookOff": "{{day}} is now protected time.",
+        "nothingToPick": "Nothing to choose from yet.",
+        "length": "Length",
+        "day": "Day",
+        "from": "From",
+        "to": "To",
+        "promise": "Promise",
+        "date": "Date",
+        "work": "Task"
+      },
+      "customView": "Custom view",
+      "builtInViews": {
+        "everything": "Everything",
+        "mytime": "My time",
+        "just_so_i_know": "Just so I know"
+      },
+      "free": "{{d}} free",
+      "overBy": "over by {{d}}",
+      "overnight": "{{n}} overnight",
+      "tonight": "{{n}} tonight",
+      "preview": "preview",
+      "fyiLane": "Just so you know",
+      "toSchedule": "To schedule · {{n}}",
+      "due": "due {{date}}",
+      "pickOne": "Pick one to see times that fit.",
+      "nothingToSchedule": "Everything decided has a day.",
+      "panel": {
+        "title": "Calendars",
+        "saved": "Saved",
+        "show": "Show",
+        "lens": {
+          "all": "Everything",
+          "me": "Needs me",
+          "fyi": "Just so I know"
+        },
+        "views": "Views",
+        "saveView": "Save this view",
+        "myView": "My view {{n}}",
+        "savedToast": "Saved “{{name}}”. Rename it from the Calendars panel.",
+        "rename": "Rename {{name}}",
+        "renameHint": "Double-click to rename; clear the name to remove it",
+        "kindMe": "Needs me",
+        "kindFyi": "FYI",
+        "kindTip": "Switch between needs me and just so I know",
+        "always": "always",
+        "showSource": "Show {{name}}",
+        "only": "only",
+        "colourFor": "Colour for {{name}}",
+        "foot": "“Needs me” items take your time and count against the day. “Just so I know” items (machine jobs, family plans) show in a thin lane and never count. Connections live in <link>Settings → Calendars & apps</link>.",
+        "display": {
+          "title": "Display",
+          "density": "Density",
+          "compact": "Compact",
+          "comfy": "Comfortable",
+          "hours": "Hours shown",
+          "hoursHint": "Yours: {{from}}–{{to}}",
+          "yours": "Yours",
+          "full": "24 h",
+          "weekends": "Weekends",
+          "fullness": "Day fullness bars",
+          "fullnessHint": "Meetings, planned, buffer in each day header",
+          "fyi": "“Just so I know” items",
+          "lane": "Side lane",
+          "blocks": "Blocks",
+          "hide": "Hide",
+          "weekStarts": "Week starts",
+          "foot": "Saved to your workspace, so phone and desktop match.",
+          "reset": "Reset"
+        }
+      },
+      "event": {
+        "label": "Calendar item",
+        "missing": "This item is no longer on the calendar.",
+        "needsMe": "Needs me",
+        "fyi": "Just so I know",
+        "dateOnly": "date only",
+        "nextDay": "next day",
+        "onMachine": "On the machine",
+        "calendar": "Calendar",
+        "where": "Where",
+        "counts": "Counts",
+        "countsMe": "Takes your time · counts against the day",
+        "countsFyi": "Never counts against your day",
+        "giveTime": "Give it a time",
+        "openIn": "Open in {{name}}",
+        "dateNote": "{{name}} gave a day but no time, so it doesn’t take calendar time yet.",
+        "addPrep": "Add prep time",
+        "prepTitle": "Prep · {{title}}",
+        "prepToast": "Added a {{d}} prep block before “{{title}}”.",
+        "readOnly": "Read-only here. Edit it in {{name}}; changes sync in a few minutes.",
+        "startFocus": "Start focus",
+        "editRoutine": "Edit routine",
+        "thisCalendar": "This calendar",
+        "treatFyi": "Treat as just so I know",
+        "treatMe": "Treat as needs me",
+        "hide": "Hide {{name}}",
+        "allCalendars": "All calendars…",
+        "failed": "Couldn’t do that: {{message}}",
+        "watch": "Tell me when it ends",
+        "watching": "I’ll tell you when it ends",
+        "watchOn": "We’ll tell you when “{{title}}” finishes.",
+        "watchOff": "No message when “{{title}}” finishes.",
+        "finishesAbout": "finishes about {{time}}",
+        "endedAt": "ended {{time}}",
+        "state": {
+          "queued": "Queued",
+          "running": "Running",
+          "done": "Done",
+          "failed": "Failed",
+          "canceled": "Canceled"
+        }
+      },
+      "place": {
+        "kicker": "Schedule",
+        "due": "due {{date}}",
+        "timesThatFit": "Times that fit",
+        "best": "best",
+        "today": "Today",
+        "reasons": {
+          "earliest": "the earliest open time that fits",
+          "afterBlock": "right after {{block}}",
+          "startOfHours": "when your hours start",
+          "snug": "fits the gap with little left over",
+          "roomy": "leaves the day roomy",
+          "beforeDue": "lands before it’s due"
+        },
+        "pick": "Pick on calendar",
+        "picking": "Press a time on the calendar to put it there.",
+        "split": "Split into 2 sessions",
+        "unsplit": "Keep it in one session",
+        "dateOnly": "Date only, no time",
+        "previewOn": "The preview is on the calendar.",
+        "freeAfter": "{{day}} still has <b>{{free}}</b> free after this.",
+        "accept": "Accept",
+        "cancel": "Cancel",
+        "rules": "Rules for this task",
+        "rulesHint": "Earliest start · must follow another task · minimum session length · mornings only.",
+        "scheduled": "Scheduled “{{title}}” for {{day}} {{time}}.",
+        "scheduledDate": "Put “{{title}}” on {{day}}, any time.",
+        "nothingFits": "Nothing fits in the next two weeks.",
+        "noEstimate": "Give it an estimate to see times that fit.",
+        "failed": "Not scheduled: {{message}}",
+        "decided": "This request is no longer waiting, so there’s nothing to schedule here.",
+        "length": "How long it takes (minutes)"
+      },
+      "nutrition": {
+        "kicker": "From Nutrition Planner",
+        "source": "Nutrition Planner",
+        "kinds": {
+          "meal": "Meal",
+          "prep": "Prep",
+          "cook": "Cook",
+          "shopping": "Shopping",
+          "fast": "Fast"
+        },
+        "defaultTitle": {
+          "meal": "Meal",
+          "prep": "Meal prep",
+          "cook": "Cook meal",
+          "shopping": "Shopping",
+          "fast": "Fast"
+        },
+        "unreadable": "This link can’t be read",
+        "nothingAdded": "Nothing was added.",
+        "errors": {
+          "kind": "It names a kind of event Planner doesn’t know.",
+          "identity": "It’s missing a title or a valid source.",
+          "interval": "It needs a start and a later end, each with its offset.",
+          "zone": "Its time zone isn’t a real one.",
+          "recipe": "A recipe needs both an id and a revision, and shopping or fasting can’t have one.",
+          "block": "It isn’t a complete prep or cook block. Open it again from Nutrition Planner."
+        },
+        "planned": "Planned for {{day}} · plan revision {{revision}}",
+        "recipe": "Recipe {{recipe}}, revision {{revision}}",
+        "checking": "Checking whether this is already on your calendar…",
+        "checkFailed": "Couldn’t check whether this is already on your calendar.",
+        "checkAgain": "Check again",
+        "review": "Nothing is added until you confirm. Change anything first.",
+        "reopenOnly": "This older link can only reopen an event it added before, and there isn’t one. Open it again from Nutrition Planner.",
+        "acceptedHead": "Already on your calendar",
+        "canceledHead": "Canceled",
+        "revision": "{{day}} · revision {{revision}}",
+        "canceledNote": "Its Nutrition Planner source is kept, so you can restore it.",
+        "newerPlan": "Nutrition Planner has a newer plan (revision {{revision}}) since you added this.",
+        "moved": "You moved it to {{day}}.",
+        "allDay": "It’s an all-day event now, so it’s edited from the calendar.",
+        "collision": "Another event already uses this source, so nothing can be added from this link.",
+        "existing": "Existing",
+        "revisionOf": "{{title}} · {{day}} · revision {{revision}}",
+        "openEvent": "Open it",
+        "fields": {
+          "title": "Title",
+          "day": "Day",
+          "starts": "Starts",
+          "length": "Length in minutes",
+          "minutes": "minutes",
+          "zone": "Time zone",
+          "which": "Which {{time}}"
+        },
+        "fold": {
+          "earlier": "The earlier one",
+          "later": "The later one"
+        },
+        "confirmMove": "Move it off {{day}}, the day it was planned for",
+        "problems": {
+          "zone": "Choose a real time zone.",
+          "time": "Choose a start time that exists on that day.",
+          "fold": "That time happens twice that night; choose which one.",
+          "move": "Confirm the move off the planned day.",
+          "title": "Give it a title.",
+          "length": "Choose a length from 1 to {{max}} minutes."
+        },
+        "failure": {
+          "access": "Sign in to this workspace again, then check.",
+          "conflict": "It changed elsewhere. Check again to load the current version.",
+          "uncertain": "Couldn’t confirm that it saved. Check again before retrying; the same link can’t add it twice."
+        },
+        "add": "Add to calendar",
+        "notNow": "Not now",
+        "saveChanges": "Save changes",
+        "cancelEvent": "Cancel event",
+        "restore": "Restore event",
+        "addedToast": "Added “{{title}}” to {{day}} at {{time}}.",
+        "savedToast": "Saved “{{title}}”.",
+        "canceledToast": "Canceled “{{title}}”.",
+        "restoredToast": "Restored “{{title}}”."
+      }
+    },
+    "goals": {
+      "kicker": "Aim",
+      "title": "Goals",
+      "sub": "Where your weeks are pointed, and whether each will land on time.",
+      "target": "target {{date}}",
+      "pctDone": "{{pct}}% done",
+      "next": "Next:",
+      "lands": "Lands",
+      "thisWeek": "This week",
+      "weekOf": "{{done}} of {{pace}}",
+      "newGoal": "New goal",
+      "promises": "Promises to people",
+      "finished": "Finished",
+      "none": "None yet.",
+      "failed": "Couldn't save. {{message}}",
+      "promiseTo": "To {{to}} · due {{date}}",
+      "promiseToOpen": "To {{to}}",
+      "finishedOn": "Finished {{date}}",
+      "status": {
+        "onTrack": "On track",
+        "atRisk": "At risk · {{late}}",
+        "noTarget": "No target",
+        "unknown": "Not enough to forecast"
+      },
+      "late": {
+        "day": "{{n}} day late",
+        "days": "{{n}} days late",
+        "week": "about a week late",
+        "weeks": "about {{n}} weeks late"
+      },
+      "diff": {
+        "onTarget": "on the target",
+        "early": "{{n}} days early",
+        "earlyOne": "1 day early",
+        "late": "{{n}} days late",
+        "lateOne": "1 day late"
+      },
+      "progress": {
+        "hours": "of {{total}} h done",
+        "milestones": "of {{total}} milestones done",
+        "percent": "% done"
+      },
+      "promiseStatus": {
+        "revised": "Revised",
+        "sourceChanged": "Source changed"
+      },
+      "history": {
+        "promised": "Promised {{on}} for {{due}}",
+        "accepted": "Accepted Portfolio target {{due}} on {{on}}",
+        "kept": "Kept {{due}} on {{on}}",
+        "moved": "Moved to {{due}} on {{on}} — {{reason}}",
+        "movedPlain": "Moved to {{due}} on {{on}}"
+      },
+      "upstream": {
+        "changed": "Portfolio now says {{date}}",
+        "withdrawn": "Portfolio withdrew this",
+        "omitted": "Portfolio no longer lists this",
+        "acceptDate": "Accept new date",
+        "keepMine": "Keep mine",
+        "accept": "Accept",
+        "accepted": "“{{title}}” now follows Portfolio's date.",
+        "kept": "Kept your date for “{{title}}”."
+      },
+      "create": {
+        "title": "What's the goal?",
+        "why": "Why it matters",
+        "target": "Target date",
+        "pace": "Hours a week",
+        "submit": "Create goal",
+        "cancel": "Cancel",
+        "created": "“{{title}}” is a goal now."
+      },
+      "land": {
+        "sayUnknown": "Not enough to date this yet.",
+        "sayNoTarget": "Likely lands {{date}}.",
+        "say": "Likely lands {{date}}, {{rel}}.",
+        "relOn": "right on your {{target}} target",
+        "relBefore": "{{n}} days before your {{target}} target",
+        "relBeforeOne": "1 day before your {{target}} target",
+        "relAfter": "{{n}} days after your {{target}} target",
+        "relAfterOne": "1 day after your {{target}} target",
+        "unestimated": "{{n}} linked tasks have no estimate yet.",
+        "subHours": "{{left}} of work left at {{pace}}, about {{weeks}} weeks.",
+        "paceValue": "{{h}} h a week",
+        "subMilestones": "Measured by milestones: {{n}} to go.",
+        "subNone": "Link work with estimates, or add milestones, and Planner can date this.",
+        "today": "Today",
+        "target": "Target {{date}}",
+        "likely": "Likely {{date}}",
+        "keyLikely": "Likely, at your pace",
+        "keyBand": "If weeks go slower (to {{date}})"
+      },
+      "detail": {
+        "missing": "This goal is finished or gone.",
+        "subTarget": "{{why}} · target {{date}}",
+        "milestones": "Milestones",
+        "nextUp": "Next up · {{n}} linked tasks",
+        "nextUpOne": "Next up · 1 linked task",
+        "linkedWork": "Linked work · {{n}}",
+        "add": "Add",
+        "promises": "Promises",
+        "whenLand": "When will it land?",
+        "tryPace": "Try a different pace",
+        "previewOnly": "preview only",
+        "hoursAWeek": "Hours a week",
+        "paceTick": "{{h}} h",
+        "usePace": "Use this pace",
+        "resetTo": "Reset to {{h}} h",
+        "paceNote": "Nothing changes until you use it; then Planner suggests where the extra hours go.",
+        "paceSaved": "{{title}} now plans {{h}} h a week. Planner will suggest where the extra time goes.",
+        "firstForecast": "{{date}} · first forecast {{finish}}",
+        "moveLine": "{{date}} · {{from}} → {{to}} · {{why}}",
+        "moveLineNoDates": "{{date}} · {{why}}",
+        "whyMoved": "Why it moved",
+        "noMoves": "No changes yet.",
+        "why": {
+          "paceChanged": "pace {{from}} → {{to}} a week",
+          "targetMoved": "target moved {{from}} → {{to}}",
+          "scopeAdded": "scope added",
+          "scopeAddedWith": "scope added ({{subject}})",
+          "estimateChanged": "“{{subject}}” re-estimated {{from}} → {{to}}",
+          "finishedOver": "“{{subject}}” took {{to}}, planned {{from}}",
+          "finishedUnder": "“{{subject}}” took {{to}}, planned {{from}}",
+          "slowWeek": "a slow week ({{to}})",
+          "fastWeek": "a strong week ({{to}})",
+          "milestoneLate": "“{{subject}}” slipped {{n}} days",
+          "milestoneEarly": "“{{subject}}” finished {{n}} days early"
+        }
+      }
+    },
+    "review": {
+      "kicker": "Look back",
+      "title": "Review",
+      "tabsLabel": "Review view",
+      "tabs": {
+        "close": "Close the day",
+        "week": "This week",
+        "estimates": "Estimates"
+      },
+      "kinds": {
+        "deep": "Deep work",
+        "admin": "Admin",
+        "errand": "Errands",
+        "other": "Other"
+      },
+      "charts": {
+        "soFar": "{{day}} · so far",
+        "planned": "Planned",
+        "focus": "Focus",
+        "logged": "Logged",
+        "overPlan": "{{d}} over plan",
+        "ofPlan": "{{pct}}% of plan",
+        "unplanned": "Nothing was planned",
+        "weekLabel": "Planned against done, by day",
+        "avg": "avg {{d}}",
+        "donutLabel": "{{d}} this week",
+        "thisWeekCaps": "THIS WEEK",
+        "swarmLabel": "How long finished tasks took against their estimates",
+        "tasks": "{{n}} tasks",
+        "tasksOne": "1 task",
+        "dot": "{{title}} · took {{ratio}} the estimate",
+        "trendLabel": "Share of estimates within ±{{tol}}% by week",
+        "weekOf": "Week of {{date}}",
+        "within": "{{pct}}% within ±{{tol}}%"
+      },
+      "close": {
+        "closed": "Day closed. Sleep well.",
+        "closedFree": "Day closed. Tomorrow has {{d}} free. Sleep well.",
+        "failed": "Couldn't close the day. {{message}}",
+        "doneTitle": "What got done?",
+        "doneHint": "Ticked items come from focus sessions. Fix anything that’s wrong.",
+        "nothingPlanned": "Nothing was planned today.",
+        "leftTitle": "What’s left: where does it go?",
+        "leftHint": "Nothing moves on its own. Reasons are optional and teach your estimates.",
+        "dest": {
+          "tomorrow": "Tomorrow",
+          "monday": "Monday",
+          "pick": "Pick a day",
+          "inbox": "Back to inbox",
+          "drop": "Let it go"
+        },
+        "why": "Why?",
+        "reasons": {
+          "interrupted": "Interrupted",
+          "underestimated": "Took longer",
+          "blocked": "Blocked",
+          "deprioritized": "Not important now"
+        },
+        "nothingLeft": "Nothing left over. A clean finish.",
+        "tomorrowFree": "Tomorrow would have <b>{{d}}</b> free after these moves.",
+        "tomorrowOver": "Tomorrow would be <b>{{d}}</b> over after these moves.",
+        "noteTitle": "One line about today",
+        "noteHint": "Optional. A win, a lesson, or what to protect tomorrow.",
+        "notePlaceholder": "e.g. The redesign review ran long because I kept fixing things instead of noting them.",
+        "prompts": {
+          "wentWell": "What went well?",
+          "askedTooMuch": "Where did the plan ask too much?",
+          "protect": "What will you protect tomorrow?"
+        },
+        "back": "Back",
+        "stepOf": "Step {{n}} of {{total}}",
+        "next": "Next",
+        "closeDay": "Close the day",
+        "focusOver": "focus {{d}} · {{over}} over",
+        "focus": "focus {{d}}",
+        "planned": "planned {{d}}"
+      },
+      "week": {
+        "notLinked": "Not linked",
+        "plannedVsDone": "Planned against done",
+        "legendPlanned": "Planned",
+        "legendDone": "Done",
+        "legendOver": "Over plan",
+        "ofPlanDone": "of plan done",
+        "aDay": "focus a day",
+        "dayOver": "day over plan",
+        "daysOver": "days over plan",
+        "whereTime": "Where the time went",
+        "noTime": "Nothing recorded this week yet.",
+        "goalsThisWeek": "Goals this week",
+        "noGoals": "No active goals.",
+        "ranOver": "{{day}} ran {{d}} over",
+        "cameShort": "{{day}} came in short",
+        "story": "{{parts}}. Hover a day for the breakdown.",
+        "storyJoin": "; ",
+        "storyCalm": "Every day landed close to plan. Hover a day for the breakdown.",
+        "slipped": "slipped, {{late}}",
+        "onTrack": "on track",
+        "noTarget": "no target",
+        "unknown": "not enough to forecast",
+        "spent": "{{d}} this week",
+        "span": "{{from}}–{{to}}",
+        "nextWeek": "Next week",
+        "noHours": "Next week has none of your hours set. Set them in Settings → Your hours.",
+        "capacity": "{{span}} has <b>{{hours}}</b> of your hours, minus <b>{{busy}}</b> of meetings and a <b>{{buffer}}</b> buffer, which leaves <b>{{toPlan}}</b> to plan. Already planned: {{planned}}.",
+        "topThree": "Top 3:",
+        "chooseTop": "Choose next week’s top 3",
+        "openNext": "Open next week",
+        "topSaved": "Next week’s top 3 saved.",
+        "failed": "Couldn't save. {{message}}",
+        "pickHint": "Pick up to {{max}} ({{n}} chosen).",
+        "cancel": "Cancel",
+        "saveTop": "Save top 3"
+      },
+      "estimates": {
+        "ofTasks": "of tasks",
+        "upFrom": "of tasks, up from {{pct}}%",
+        "downFrom": "of tasks, down from {{pct}}%",
+        "sameAs": "of tasks, same as {{pct}}%",
+        "reallyTake": "How long things really take",
+        "reallyTakeHint": "Each dot is a finished task: how long it took against your estimate. The green band is “close enough” (±{{tol}}%). Hover a dot.",
+        "empty": "Finish a few tasks with estimates and this fills in.",
+        "within": "Estimates within ±{{tol}}%",
+        "trendNote": "Six weeks. Close-the-day reasons and focus sessions feed this.",
+        "padded": "New {{kind}} estimates will start at {{x}} what you type. You can change this in Settings → Planning.",
+        "kindNoun": {
+          "deep": "deep-work",
+          "admin": "admin",
+          "errand": "errand",
+          "other": "other"
+        },
+        "failed": "Couldn't save. {{message}}",
+        "longer": "{{kind}} usually takes <b>about {{pct}}% longer</b> than you plan.",
+        "quickerOne": "{{kinds}} is quicker.",
+        "quicker": "{{kinds}} are quicker.",
+        "pad": {
+          "deep": "Pad new deep-work estimates",
+          "admin": "Pad new admin estimates",
+          "errand": "Pad new errand estimates",
+          "other": "Pad new estimates"
+        },
+        "notNow": "Not now",
+        "notNowToast": "Okay. Estimates stay as you type them. Planner asks again once more of these tasks finish."
+      }
+    },
+    "errors": {
+      "invalid": "Check what you entered and try again.",
+      "precondition": "That can’t be done right now. Refresh and try again.",
+      "duplicate": "That was already done.",
+      "conflict": "This changed somewhere else. Refresh and try again.",
+      "notFound": "That item no longer exists.",
+      "signedOut": "Your session ended. Open Planner again to sign in.",
+      "notAllowed": "This workspace doesn’t allow that.",
+      "busy": "Planner is busy. Try again in a moment.",
+      "unreachable": "Planner couldn’t reach the server. Check the connection and try again.",
+      "unsupported": "This isn’t available on this server yet.",
+      "generic": "Something went wrong on Planner’s side. Try again."
+    },
+    "portfolioSync": {
+      "stale": "Portfolio last updated {{when}} — showing those items.",
+      "staleUnknown": "Portfolio hasn’t updated lately — showing the last items it gave.",
+      "unavailable": "Portfolio can’t be reached right now."
+    },
+    "reminderToast": {
+      "open": "Open",
+      "more": "(and {{count}} more)"
+    }
+  }
+}

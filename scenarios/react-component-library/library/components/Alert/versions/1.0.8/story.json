@@ -1,0 +1,310 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "title": "Update available",
+        "tone": "info"
+      },
+      "description": "A title and description announced politely, with the tone carried by an icon label as well as colour.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert]",
+          "value": "info"
+        },
+        {
+          "kind": "role",
+          "name": "Information",
+          "role": "img"
+        },
+        {
+          "kind": "text",
+          "value": "Update available"
+        },
+        {
+          "kind": "text",
+          "value": "A new version is ready to install."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Information message",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "title": "Workspace saved",
+        "tone": "success"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "success"
+        ]
+      },
+      "description": "The success tone keeps a polite status role and its own icon label.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert]",
+          "value": "success"
+        },
+        {
+          "kind": "role",
+          "name": "Success",
+          "role": "img"
+        }
+      ],
+      "id": "tone-success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Success",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "title": "Storage almost full",
+        "tone": "warning"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "warning"
+        ]
+      },
+      "description": "The warning tone is still a polite status.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert]",
+          "value": "warning"
+        },
+        {
+          "kind": "role",
+          "name": "Warning",
+          "role": "img"
+        }
+      ],
+      "id": "tone-warning",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Warning",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "title": "Sync failed",
+        "tone": "danger"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "description": "The error tone interrupts: it is an assertive alert.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert]",
+          "value": "danger"
+        },
+        {
+          "attribute": "aria-live",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert]",
+          "value": "assertive"
+        },
+        {
+          "kind": "role",
+          "name": "Error",
+          "role": "img"
+        }
+      ],
+      "id": "tone-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "div",
+        "title": "Update available",
+        "tone": "info"
+      },
+      "axis": "descriptionAs",
+      "covers": {
+        "descriptionAs": [
+          "div"
+        ]
+      },
+      "description": "A block-level description element announces the same message.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "div[data-rcl-alert-description]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "A new version is ready to install."
+        }
+      ],
+      "id": "description-div",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Block description",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "dismissible": true,
+        "title": "Update available",
+        "tone": "info"
+      },
+      "description": "A dismiss control joins the message with a named button.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Dismiss message",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Update available"
+        }
+      ],
+      "id": "dismissible",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Dismissible",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "description": "",
+        "descriptionAs": "span",
+        "title": "Update available",
+        "tone": "info"
+      },
+      "description": "With no description the message is just its title and the description region is not rendered.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Update available"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-alert-description]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Title only",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "description": "This alert contains deliberately long copy so the message wraps while its tone, dismissal affordance, and readable boundary remain visible.",
+        "descriptionAs": "span",
+        "dismissible": true,
+        "title": "Update available",
+        "tone": "info"
+      },
+      "description": "A long description wraps inside the message and the dismiss control stays reachable.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "readable boundary remain visible"
+        },
+        {
+          "kind": "role",
+          "name": "Dismiss message",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-alert]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long description",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Alert"
+}

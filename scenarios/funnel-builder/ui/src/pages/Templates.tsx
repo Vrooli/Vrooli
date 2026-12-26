@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import { FileText, Users, Zap, TrendingUp, Gift, Calendar, ShoppingCart, Rocket } from 'lucide-react'
 import { funnelTemplates, TemplateIcon } from '../data/funnelTemplates'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const iconMap: Record<TemplateIcon, LucideIcon> = {
   users: Users,
@@ -46,7 +47,7 @@ const Templates = () => {
       <div className="mb-6">
         <div className="flex gap-2 flex-wrap">
           {categories.map((category) => (
-            <button
+            <RclButton type="submit"
               key={category}
               onClick={() => setActiveCategory(category)}
               className={`px-4 py-2 rounded-lg font-medium transition-colors ${
@@ -56,7 +57,7 @@ const Templates = () => {
               }`}
             >
               {category}
-            </button>
+            </RclButton>
           ))}
         </div>
       </div>
@@ -103,9 +104,9 @@ const Templates = () => {
               </div>
 
               <div className="px-6 pb-4">
-                <button className="btn btn-primary w-full opacity-0 group-hover:opacity-100 transition-opacity">
+                <RclButton type="submit" className="btn btn-primary w-full opacity-0 group-hover:opacity-100 transition-opacity">
                   Use Template
-                </button>
+                </RclButton>
               </div>
             </div>
           )
@@ -120,12 +121,12 @@ const Templates = () => {
           <p className="text-gray-600 mb-6">
             Start from scratch and build your own custom funnel with our intuitive drag-and-drop builder.
           </p>
-          <button
+          <RclButton type="submit"
             onClick={() => navigate('/builder')}
             className="btn btn-primary"
           >
             Create Custom Funnel
-          </button>
+          </RclButton>
         </div>
       </div>
     </div>

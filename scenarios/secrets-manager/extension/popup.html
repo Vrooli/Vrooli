@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{{APP_NAME}}</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <span class="mark" aria-hidden="true">✦</span><strong>{{APP_NAME}}</strong
+      ><button id="dock" title="Keep open" aria-label="Keep open"></button
+      ><button id="lock" title="Lock" aria-label="Lock" hidden></button>
+      <button id="close" title="Close" aria-label="Close"></button>
+    </header>
+    <div class="search">
+      <input id="find" type="search" placeholder="Find a login" aria-label="Find a login" hidden /><kbd
+        >/</kbd
+      >
+    </div>
+    <main aria-live="polite"></main>
+    <div id="notice" role="status" hidden></div>
+    <nav aria-label="Vault" hidden></nav>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

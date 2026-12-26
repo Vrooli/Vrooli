@@ -1,7 +1,7 @@
 import { useMemo, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { ChevronDown, GripVertical, Loader2, RefreshCw, ShieldCheck, Trash2, Tag, X } from 'lucide-react';
 import { Button } from '../../../../shared/ui/button';
-import { Textarea } from '../../../../shared/ui/input';
+import { Textarea } from '../../../../shared/ui/textarea';
 import { Card, CardContent, CardHeader } from '../../../../shared/ui/card';
 import { FormField } from '../FormField';
 import { inputClassName, textareaClassName } from '../formFieldClasses';
@@ -89,17 +89,17 @@ export function PriceFormCard({
   const verifyDisabled = formState.saving || verificationStatus === 'checking';
   const verificationIcon = useMemo(() => {
     if (verificationStatus === 'checking') {
-      return <Loader2 className="h-4 w-4 animate-spin text-slate-400" />;
+      return <Loader2 className="h-4 w-4 animate-spin text-app-muted-foreground" />;
     }
     return (
       <ShieldCheck
         className={cn(
           'h-4 w-4',
           verificationStatus === 'ok'
-            ? 'text-emerald-400'
+            ? 'text-app-success'
             : verificationStatus === 'error'
-              ? 'text-amber-300'
-              : 'text-slate-500'
+              ? 'text-app-warning'
+              : 'text-app-muted-foreground'
         )}
       />
     );
@@ -120,9 +120,9 @@ export function PriceFormCard({
   return (
     <Card
       className={cn(
-        'border-white/10 bg-slate-900/50 shadow-none transition-all',
+        'border-app-foreground/10 bg-app-surface/50 shadow-none transition-all',
         isDragging && 'opacity-60 scale-[0.99]',
-        isDragOver && 'ring-2 ring-blue-500/40 ring-offset-2 ring-offset-slate-950'
+        isDragOver && 'ring-2 ring-app-focus/40 ring-offset-2 ring-offset-slate-950'
       )}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
@@ -141,7 +141,7 @@ export function PriceFormCard({
             <button
               type="button"
               className={cn(
-                'mt-1 flex items-center gap-2 text-slate-400',
+                'mt-1 flex items-center gap-2 text-app-muted-foreground',
                 draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default opacity-60'
               )}
               title={draggable ? 'Drag to reorder' : undefined}
@@ -153,14 +153,14 @@ export function PriceFormCard({
             >
               <GripVertical className="h-4 w-4" />
               {planIndex !== undefined && (
-                <span className="text-xs text-slate-500 font-mono">#{planIndex + 1}</span>
+                <span className="text-xs text-app-muted-foreground font-mono">#{planIndex + 1}</span>
               )}
             </button>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-semibold text-white truncate">{planLabel}</h3>
+                <h3 className="text-lg font-semibold text-app-foreground truncate">{planLabel}</h3>
                 {dirty && !demoPlan && (
-                  <span className="rounded-full border border-blue-500/40 bg-blue-500/10 px-2 py-0.5 text-xs text-blue-200">
+                  <span className="rounded-full border border-app-primary/40 bg-app-primary/10 px-2 py-0.5 text-xs text-app-primary">
                     Unsaved changes
                   </span>
                 )}
@@ -168,14 +168,14 @@ export function PriceFormCard({
                   className={cn(
                     'inline-flex items-center gap-2 rounded-full border px-2 py-0.5 text-xs',
                     demoPlan
-                      ? 'border-amber-500/50 bg-amber-500/10 text-amber-200'
-                      : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100'
+                      ? 'border-app-warning/50 bg-app-warning/10 text-app-warning'
+                      : 'border-app-success/40 bg-app-success/10 text-app-success'
                   )}
                 >
                   {demoPlan ? 'Demo placeholder (not saved)' : `Stripe price: ${stripePriceSummary}`}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-app-muted-foreground">
                 <span>{getIntervalLabel(normalizeInterval(price.billing_interval))}</span>
                 <span>·</span>
                 <span>{currencyLabel}</span>
@@ -184,7 +184,7 @@ export function PriceFormCard({
                 {formState.values.stripePriceId && (
                   <>
                     <span>·</span>
-                    <span className="font-mono text-slate-500 truncate max-w-[160px]">
+                    <span className="font-mono text-app-muted-foreground truncate max-w-[160px]">
                       {formState.values.stripePriceId}
                     </span>
                   </>
@@ -193,12 +193,12 @@ export function PriceFormCard({
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0" onClick={stopPropagation}>
-            <label className="flex items-center gap-2 text-xs text-slate-200">
+            <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
               <input
                 type="checkbox"
                 checked={formState.values.displayEnabled}
                 onChange={onPriceChange(bundleKey, priceIdentifier, 'displayEnabled')}
-                className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-blue-500"
+                className="h-4 w-4 rounded border-app-border bg-app-surface text-app-primary"
               />
               Visible
             </label>
@@ -207,8 +207,8 @@ export function PriceFormCard({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="gap-2 text-amber-200 hover:text-amber-100"
-                onClick={() => onRemoveDemoPlan(bundleKey, priceIdentifier)}
+                className="gap-2 text-app-warning hover:text-app-warning"
+                onClick={() => { onRemoveDemoPlan(bundleKey, priceIdentifier); }}
               >
                 Remove demo placeholder
               </Button>
@@ -218,8 +218,8 @@ export function PriceFormCard({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-rose-300 hover:text-rose-200 hover:bg-rose-500/10"
-                  onClick={() => onDeletePlan(bundleKey, priceIdentifier)}
+                  className="text-app-danger hover:text-app-danger hover:bg-app-danger/10"
+                  onClick={() => { onDeletePlan(bundleKey, priceIdentifier); }}
                   disabled={formState.saving}
                   title="Delete plan"
                 >
@@ -276,19 +276,19 @@ export function PriceFormCard({
               />
               <button
                 type="button"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50"
-                onClick={() => onVerifyPrice(bundleKey, priceIdentifier)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md border border-app-foreground/10 bg-app-foreground/5 px-2.5 py-1 text-xs font-medium text-app-foreground hover:bg-app-foreground/10 disabled:opacity-50"
+                onClick={() => { void onVerifyPrice(bundleKey, priceIdentifier); }}
                 disabled={verifyDisabled}
               >
                 {verificationStatus === 'checking' ? 'Checking...' : 'Verify'}
               </button>
             </div>
             <div className="mt-2 flex items-center gap-2 text-xs">
-              {verificationStatus === 'checking' && <span className="text-slate-300">Checking...</span>}
-              {verificationStatus === 'ok' && <span className="text-emerald-300">{priceCheck?.message || 'Verified'}</span>}
-              {verificationStatus === 'error' && <span className="text-amber-200">{priceCheck?.message || 'Verification failed'}</span>}
+              {verificationStatus === 'checking' && <span className="text-app-muted-foreground">Checking...</span>}
+              {verificationStatus === 'ok' && <span className="text-app-success">{priceCheck?.message || 'Verified'}</span>}
+              {verificationStatus === 'error' && <span className="text-app-warning">{priceCheck?.message || 'Verification failed'}</span>}
             </div>
-            <p className="mt-1 text-xs text-slate-400">Use the Stripe price ID (starts with price_). Create a $0 price in Stripe for free tiers.</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Use the Stripe price ID (starts with price_). Create a $0 price in Stripe for free tiers.</p>
           </FormField>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -319,12 +319,12 @@ export function PriceFormCard({
                 className={inputClassName}
               />
             </FormField>
-            <label className="mt-6 flex items-center gap-2 text-sm text-slate-200">
+            <label className="mt-6 flex items-center gap-2 text-sm text-app-muted-foreground">
               <input
                 type="checkbox"
                 checked={formState.values.highlight}
                 onChange={onPriceChange(bundleKey, priceIdentifier, 'highlight')}
-                className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-blue-500"
+                className="h-4 w-4 rounded border-app-border bg-app-surface text-app-primary"
               />
               Highlight tier (apply hero styling)
             </label>
@@ -345,17 +345,17 @@ export function PriceFormCard({
             <FormField label="Intro Coupon">
               <div className="space-y-2">
                 {assignedCoupon ? (
-                  <div className="flex items-center gap-2 p-3 rounded-md bg-emerald-500/10 border border-emerald-500/30">
-                    <Tag className="h-4 w-4 text-emerald-400" />
+                  <div className="flex items-center gap-2 p-3 rounded-md bg-app-success/10 border border-app-success/30">
+                    <Tag className="h-4 w-4 text-app-success" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-emerald-200 truncate">
+                      <p className="text-sm font-medium text-app-success truncate">
                         {assignedCoupon.name || assignedCoupon.id}
                       </p>
-                      <p className="text-xs text-emerald-300/70">
+                      <p className="text-xs text-app-success/70">
                         {getCouponSummary(assignedCoupon)}
                       </p>
                       {price.amount_cents > 0 && (
-                        <p className="text-xs text-emerald-300 mt-0.5">
+                        <p className="text-xs text-app-success mt-0.5">
                           {formatDiscountPreview(price.amount_cents, assignedCoupon)}
                         </p>
                       )}
@@ -364,10 +364,9 @@ export function PriceFormCard({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-7 w-7 p-0 text-emerald-300 hover:text-white hover:bg-emerald-500/20"
-                      onClick={async () => {
-                        await onUnassignCoupon(priceIdentifier);
-                      }}
+                      aria-label="Unassign intro coupon"
+                      className="h-7 w-7 p-0 text-app-success hover:text-app-foreground hover:bg-app-success/20"
+                      onClick={() => { void onUnassignCoupon(priceIdentifier); }}
                       disabled={couponSaving}
                     >
                       {couponSaving ? (
@@ -381,9 +380,9 @@ export function PriceFormCard({
                   <select
                     className={cn(inputClassName, 'cursor-pointer')}
                     value=""
-                    onChange={async (e) => {
+                    onChange={(e) => {
                       if (e.target.value) {
-                        await onAssignCoupon(priceIdentifier, e.target.value);
+                        void onAssignCoupon(priceIdentifier, e.target.value);
                       }
                     }}
                     disabled={couponSaving || availableCoupons.length === 0}
@@ -398,7 +397,7 @@ export function PriceFormCard({
                     ))}
                   </select>
                 )}
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-app-muted-foreground">
                   Assign a Stripe coupon to apply during checkout for new customers on this plan.
                 </p>
               </div>
@@ -406,13 +405,13 @@ export function PriceFormCard({
           )}
 
           {formState.error && (
-            <p className="mt-3 text-sm text-rose-300">{formState.error}</p>
+            <p className="mt-3 text-sm text-app-danger">{formState.error}</p>
           )}
 
           <div className="mt-4 flex items-center gap-3">
             <Button
               type="button"
-              onClick={() => onSavePrice(bundleKey, priceIdentifier)}
+              onClick={() => { void onSavePrice(bundleKey, priceIdentifier); }}
               disabled={!dirty || formState.saving || demoPlan}
               className="gap-2"
             >
@@ -420,10 +419,10 @@ export function PriceFormCard({
               {demoPlan ? 'Demo plan' : dirty ? 'Save changes' : 'Up to date'}
             </Button>
             {!price.display_enabled && (
-              <span className="text-xs text-slate-400">Hidden from landing page visitors</span>
+              <span className="text-xs text-app-muted-foreground">Hidden from landing page visitors</span>
             )}
             {demoPlan && (
-              <span className="text-xs text-amber-300">Connect Stripe & reload to edit this slot.</span>
+              <span className="text-xs text-app-warning">Connect Stripe & reload to edit this slot.</span>
             )}
           </div>
         </CardContent>

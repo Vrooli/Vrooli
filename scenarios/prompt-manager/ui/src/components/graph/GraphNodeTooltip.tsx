@@ -5,8 +5,11 @@
  * so the tooltip receives the score as an optional prop.
  */
 
+import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import type { GraphNode, HealthScore } from '@/lib/schemas'
+
+const tooltipPositionStyle = (x: number, y: number): CSSProperties => ({ '--tooltip-left': `${x + 12}px`, '--tooltip-top': `${y - 8}px` } as CSSProperties)
 
 interface GraphNodeTooltipProps {
   node: GraphNode
@@ -20,12 +23,12 @@ export function GraphNodeTooltip({ node, healthScore, x, y, className }: GraphNo
   return (
     <div
       className={cn(
-        'absolute z-50 px-3 py-2 bg-popover border border-border rounded-lg shadow-lg',
+        'absolute left-[var(--tooltip-left)] top-[var(--tooltip-top)] z-50 px-3 py-2 bg-popover border border-border rounded-lg shadow-lg',
         'text-xs text-popover-foreground pointer-events-none',
         'max-w-[240px]',
         className,
       )}
-      style={{ left: x + 12, top: y - 8 }}
+      style={tooltipPositionStyle(x, y)}
     >
       <p className="font-medium mb-1">{node.label}</p>
       <p className="text-muted-foreground mb-1.5">
@@ -38,9 +41,9 @@ export function GraphNodeTooltip({ node, healthScore, x, y, className }: GraphNo
             <span className="text-muted-foreground">Health</span>
             <span className={cn(
               'font-medium',
-              healthScore.score < 0.3 && 'text-red-400',
-              healthScore.score >= 0.3 && healthScore.score < 0.6 && 'text-yellow-400',
-              healthScore.score >= 0.6 && 'text-green-400',
+              healthScore.score < 0.3 && 'text-app-danger',
+              healthScore.score >= 0.3 && healthScore.score < 0.6 && 'text-app-warning',
+              healthScore.score >= 0.6 && 'text-app-success',
             )}>
               {Math.round(healthScore.score * 100)}%
             </span>

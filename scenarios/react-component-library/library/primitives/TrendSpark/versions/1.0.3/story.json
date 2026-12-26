@@ -1,0 +1,235 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "An unlabelled image is not a supported state: the label is the image's only accessible name and is mandatory, so the empty case is a series with no values instead.",
+    "overflow": "The label is exposed only as the image's accessible name and is never painted, so a long label cannot overflow; the drawn line is a fixed viewBox that scales to its container."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Adoption trend",
+        "tone": "neutral",
+        "values": [
+          0,
+          10
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adoption trend",
+          "role": "img"
+        },
+        {
+          "attribute": "points",
+          "kind": "attribute",
+          "selector": "[data-rcl-trend-spark] polyline",
+          "value": "0,28 100,4"
+        },
+        {
+          "attribute": "class",
+          "kind": "attribute",
+          "selector": "[data-rcl-trend-spark]",
+          "value": "rcl-trend-spark-neutral"
+        }
+      ],
+      "id": "default",
+      "name": "Rising line",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Adoption trend",
+        "tone": "success",
+        "values": [
+          2,
+          4,
+          3,
+          8,
+          6
+        ]
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "success"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adoption trend",
+          "role": "img"
+        },
+        {
+          "attribute": "class",
+          "kind": "attribute",
+          "selector": "[data-rcl-trend-spark]",
+          "value": "rcl-trend-spark-success"
+        }
+      ],
+      "id": "tone-success",
+      "name": "Success tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Adoption trend",
+        "tone": "warning",
+        "values": [
+          2,
+          4,
+          3,
+          8,
+          6
+        ]
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "warning"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adoption trend",
+          "role": "img"
+        },
+        {
+          "attribute": "class",
+          "kind": "attribute",
+          "selector": "[data-rcl-trend-spark]",
+          "value": "rcl-trend-spark-warning"
+        }
+      ],
+      "id": "tone-warning",
+      "name": "Warning tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Adoption trend",
+        "tone": "danger",
+        "values": [
+          2,
+          4,
+          3,
+          8,
+          6
+        ]
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adoption trend",
+          "role": "img"
+        },
+        {
+          "attribute": "class",
+          "kind": "attribute",
+          "selector": "[data-rcl-trend-spark]",
+          "value": "rcl-trend-spark-danger"
+        }
+      ],
+      "id": "tone-danger",
+      "name": "Danger tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Adoption trend",
+        "values": []
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adoption trend",
+          "role": "img"
+        },
+        {
+          "attribute": "points",
+          "kind": "attribute",
+          "selector": "[data-rcl-trend-spark] polyline",
+          "value": "0,28 100,28"
+        }
+      ],
+      "id": "no-values",
+      "name": "No values",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Adoption trend",
+        "values": [
+          42
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adoption trend",
+          "role": "img"
+        },
+        {
+          "attribute": "points",
+          "kind": "attribute",
+          "selector": "[data-rcl-trend-spark] polyline",
+          "value": "0,28 100,28"
+        }
+      ],
+      "id": "one",
+      "name": "One value",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "label": "Adoption trend",
+        "values": [
+          12,
+          18,
+          24,
+          31,
+          42,
+          38,
+          35,
+          44,
+          50,
+          47,
+          52,
+          58,
+          61,
+          66
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adoption trend",
+          "role": "img"
+        }
+      ],
+      "id": "many",
+      "name": "Longer history",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    }
+  ],
+  "title": "TrendSpark"
+}

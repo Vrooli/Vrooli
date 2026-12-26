@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "state_contract": "math-research-sqlite-v1",
+  "paths": ["api/math-research-api"],
+  "interpreters": []
+}

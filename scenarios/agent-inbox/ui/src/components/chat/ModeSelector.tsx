@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import { Bot, MessageSquare, ChevronDown, Settings } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1";
 
 export type ChatMode = "llm" | "agent";
 
@@ -53,83 +53,21 @@ export function ModeSelector({
   onOpenAttachModal: _onOpenAttachModal,
 }: ModeSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number } | null>(null);
-
-  // Position the portal dropdown relative to the toggle button, clamped to viewport
-  useEffect(() => {
-    if (!isOpen || !toggleRef.current) {
-      setDropdownPos(null);
-      return;
-    }
-    const rect = toggleRef.current.getBoundingClientRect();
-    const dropdownWidth = 256; // w-64 = 16rem = 256px
-    const dropdownHeight = 120; // approximate height of the dropdown
-    const margin = 8;
-
-    // Default: open upward above the button
-    let top = rect.top - margin;
-    let left = rect.left;
-
-    // If it would go above viewport, open below the button instead
-    if (top - dropdownHeight < margin) {
-      top = rect.bottom + margin;
-    }
-
-    // Clamp horizontally to viewport
-    if (left + dropdownWidth > window.innerWidth - margin) {
-      left = window.innerWidth - dropdownWidth - margin;
-    }
-    if (left < margin) {
-      left = margin;
-    }
-
-    setDropdownPos({ top, left });
-  }, [isOpen]);
-
-  // Close dropdown when clicking outside both the toggle and the portal dropdown
-  useEffect(() => {
-    if (!isOpen) return;
-
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target as Node;
-      if (
-        toggleRef.current?.contains(target) ||
-        dropdownRef.current?.contains(target)
-      ) {
-        return;
-      }
-      setIsOpen(false);
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
-
-  // Close the dropdown first, then change mode. This prevents a React reconciliation
-  // crash where the dropdown div and newly-appearing action buttons occupy the same
-  // child positions, causing "removeChild" errors during DOM patching.
-  const handleSelectMode = useCallback((newMode: ChatMode) => {
+  const handleSelectMode = (newMode: ChatMode) => {
     setIsOpen(false);
     onModeChange(newMode);
-  }, [onModeChange]);
+  };
 
   const currentMode = MODES.find((m) => m.value === mode) ?? DEFAULT_MODE;
 
-  // Determine if dropdown opens upward or downward based on position
-  const opensUpward = dropdownPos
-    ? dropdownPos.top < (toggleRef.current?.getBoundingClientRect().bottom ?? 0)
-    : true;
-
   return (
     <div className="relative flex items-center gap-1">
-      <button
-        ref={toggleRef}
-        type="button"
-        onClick={() => !disabled && !isAgentActive && setIsOpen(!isOpen)}
-        disabled={disabled || isAgentActive}
-        className={`
+      <Popover open={isOpen} onOpenChange={setIsOpen} placement="top-start" responsive="none">
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            disabled={disabled || isAgentActive}
+            className={`
           flex items-center gap-1.5 px-2 py-1 rounded-md text-sm
           transition-colors duration-150
           ${disabled || isAgentActive
@@ -138,24 +76,15 @@ export function ModeSelector({
           }
           ${mode === "agent" ? "text-blue-400" : "text-slate-400"}
         `}
-        title={isAgentActive ? "Cannot change mode while agent is running" : `Mode: ${currentMode.label}`}
-      >
-        {currentMode.icon}
-        <span className="hidden sm:inline">{currentMode.label}</span>
-        {!isAgentActive && <ChevronDown className="h-3 w-3 opacity-50" />}
-      </button>
+            title={isAgentActive ? "Cannot change mode while agent is running" : `Mode: ${currentMode.label}`}
+          >
+            {currentMode.icon}
+            <span className="hidden sm:inline">{currentMode.label}</span>
+            {!isAgentActive && <ChevronDown className="h-3 w-3 opacity-50" />}
+          </button>
+        </PopoverTrigger>
 
-      {/* Portal the dropdown so it escapes overflow-hidden/auto ancestors */}
-      {isOpen && dropdownPos && createPortal(
-        <div
-          ref={dropdownRef}
-          className="fixed w-64 bg-slate-900 border border-white/10 rounded-lg shadow-xl z-[9999] animate-in fade-in-0 zoom-in-95 duration-100"
-          style={{
-            top: dropdownPos.top,
-            left: dropdownPos.left,
-            transform: opensUpward ? "translateY(-100%)" : undefined,
-          }}
-        >
+        <PopoverContent className="mode-selector-popover w-64 p-0 bg-slate-900 border border-white/10 rounded-lg shadow-xl animate-in fade-in-0 zoom-in-95 duration-100" initialFocus="none">
           <div className="p-1">
             {MODES.map((option) => (
               <div
@@ -204,9 +133,8 @@ export function ModeSelector({
               Agent mode uses claude-code for agentic coding tasks
             </div>
           )}
-        </div>,
-        document.body
-      )}
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:ObjectField",
+  "version": "1.0.13",
+  "resolvedAt": "2026-12-14T14:58:01Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:ClassMerge",
+      "major": 1,
+      "observed": "1.0.6",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:FormField",
+      "major": 1,
+      "observed": "1.0.7",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:FormSection",
+      "major": 1,
+      "observed": "1.0.11",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:FormStore",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 2
+    },
+    {
+      "libraryId": "react-component-library:Input",
+      "major": 1,
+      "observed": "1.3.7",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:StyleSheet",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:useLocale",
+      "major": 1,
+      "observed": "1.1.3",
+      "rank": 2
+    }
+  ]
+}

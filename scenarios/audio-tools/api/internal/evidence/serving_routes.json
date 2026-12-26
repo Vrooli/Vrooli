@@ -1,0 +1,354 @@
+{
+  "schema": "audio-tools.serving-routes/v1",
+  "notes": "Executable route contracts for kept post-processor versions. The route id is the evidence-store route identity; base_model is the local STT model that produces raw text, and transforms run in declared order. No hidden weights or defaults; the checked selection rule chooses the route and this contract only maps it to an executable plan.",
+  "routes": [
+    {
+      "route_id": "dictation-dictionary-v5",
+      "version": "dictation-dictionary@v5",
+      "job": "dictate",
+      "base_model": "whisper-small",
+      "transforms": [
+        "cleanup",
+        "dictionary"
+      ],
+      "dictionary": [
+        {
+          "from": "Acne Corporation",
+          "to": "Acme Corporation"
+        },
+        {
+          "from": "coober netties",
+          "to": "Kubernetes"
+        },
+        {
+          "from": "cooper netties",
+          "to": "Kubernetes"
+        },
+        {
+          "from": "connect r p c",
+          "to": "Connect RPC"
+        },
+        {
+          "from": "connected rpc",
+          "to": "Connect RPC"
+        },
+        {
+          "from": "grant invoice",
+          "to": "Qdrant invoice"
+        },
+        {
+          "from": "kuber netties",
+          "to": "Kubernetes"
+        },
+        {
+          "from": "whisper floor",
+          "to": "WhisperFlow"
+        },
+        {
+          "from": "Whisper Flow",
+          "to": "WhisperFlow"
+        },
+        {
+          "from": "whisper flow",
+          "to": "WhisperFlow"
+        },
+        {
+          "from": "container d",
+          "to": "containerd"
+        },
+        {
+          "from": "jason lines",
+          "to": "JSON Lines"
+        },
+        {
+          "from": "postgre sql",
+          "to": "PostgreSQL"
+        },
+        {
+          "from": "postgres ql",
+          "to": "PostgreSQL"
+        },
+        {
+          "from": "sherpa on x",
+          "to": "Sherpa ONNX"
+        },
+        {
+          "from": "sherpa onyx",
+          "to": "Sherpa ONNX"
+        },
+        {
+          "from": "web sockets",
+          "to": "WebSocket"
+        },
+        {
+          "from": "connectrpc",
+          "to": "Connect RPC"
+        },
+        {
+          "from": "containers",
+          "to": "containerd"
+        },
+        {
+          "from": "proto buff",
+          "to": "protobuf"
+        },
+        {
+          "from": "rake a vik",
+          "to": "Reykjavik"
+        },
+        {
+          "from": "web socket",
+          "to": "WebSocket"
+        },
+        {
+          "from": "container",
+          "to": "containerd"
+        },
+        {
+          "from": "graph ana",
+          "to": "Grafana"
+        },
+        {
+          "from": "json line",
+          "to": "JSON Lines"
+        },
+        {
+          "from": "numpy pie",
+          "to": "NumPy"
+        },
+        {
+          "from": "pie torch",
+          "to": "PyTorch"
+        },
+        {
+          "from": "proto buf",
+          "to": "protobuf"
+        },
+        {
+          "from": "reikjavik",
+          "to": "Reykjavik"
+        },
+        {
+          "from": "reykjavic",
+          "to": "Reykjavik"
+        },
+        {
+          "from": "think hat",
+          "to": "ThinkPad"
+        },
+        {
+          "from": "think pad",
+          "to": "ThinkPad"
+        },
+        {
+          "from": "toron toe",
+          "to": "Toronto"
+        },
+        {
+          "from": "whisperer",
+          "to": "Whisper"
+        },
+        {
+          "from": "cut rant",
+          "to": "Qdrant"
+        },
+        {
+          "from": "dim itri",
+          "to": "Dmitri"
+        },
+        {
+          "from": "from peg",
+          "to": "ffmpeg"
+        },
+        {
+          "from": "grafanna",
+          "to": "Grafana"
+        },
+        {
+          "from": "hetz ner",
+          "to": "Hetzner"
+        },
+        {
+          "from": "jsonline",
+          "to": "JSON Lines"
+        },
+        {
+          "from": "lib opus",
+          "to": "libopus"
+        },
+        {
+          "from": "oh llama",
+          "to": "Ollama"
+        },
+        {
+          "from": "ought to",
+          "to": "Otter"
+        },
+        {
+          "from": "pi torch",
+          "to": "PyTorch"
+        },
+        {
+          "from": "postgres",
+          "to": "PostgreSQL"
+        },
+        {
+          "from": "py torch",
+          "to": "PyTorch"
+        },
+        {
+          "from": "quadrant",
+          "to": "Qdrant"
+        },
+        {
+          "from": "seeobhan",
+          "to": "Siobhan"
+        },
+        {
+          "from": "thinkpad",
+          "to": "ThinkPad"
+        },
+        {
+          "from": "torronto",
+          "to": "Toronto"
+        },
+        {
+          "from": "demetri",
+          "to": "Dmitri"
+        },
+        {
+          "from": "dockers",
+          "to": "Docker"
+        },
+        {
+          "from": "g r p c",
+          "to": "gRPC"
+        },
+        {
+          "from": "gee rpc",
+          "to": "gRPC"
+        },
+        {
+          "from": "hatsner",
+          "to": "Hetzner"
+        },
+        {
+          "from": "hetsner",
+          "to": "Hetzner"
+        },
+        {
+          "from": "ko koro",
+          "to": "Kokoro"
+        },
+        {
+          "from": "lennovo",
+          "to": "Lenovo"
+        },
+        {
+          "from": "lipopus",
+          "to": "libopus"
+        },
+        {
+          "from": "q drain",
+          "to": "Qdrant"
+        },
+        {
+          "from": "shalban",
+          "to": "Siobhan"
+        },
+        {
+          "from": "cocoro",
+          "to": "Kokoro"
+        },
+        {
+          "from": "dmitry",
+          "to": "Dmitri"
+        },
+        {
+          "from": "kokomo",
+          "to": "Kokoro"
+        },
+        {
+          "from": "lenova",
+          "to": "Lenovo"
+        },
+        {
+          "from": "num pi",
+          "to": "NumPy"
+        },
+        {
+          "from": "preeya",
+          "to": "Priya"
+        },
+        {
+          "from": "sherpa",
+          "to": "Sherpa ONNX"
+        },
+        {
+          "from": "shevon",
+          "to": "Siobhan"
+        },
+        {
+          "from": "shivon",
+          "to": "Siobhan"
+        },
+        {
+          "from": "verily",
+          "to": "Vrooli"
+        },
+        {
+          "from": "vruley",
+          "to": "Vrooli"
+        },
+        {
+          "from": "wisper",
+          "to": "Whisper"
+        },
+        {
+          "from": "Rulee",
+          "to": "Vrooli"
+        },
+        {
+          "from": "alama",
+          "to": "Ollama"
+        },
+        {
+          "from": "broly",
+          "to": "Vrooli"
+        },
+        {
+          "from": "crant",
+          "to": "Qdrant"
+        },
+        {
+          "from": "grant",
+          "to": "Qdrant"
+        },
+        {
+          "from": "odder",
+          "to": "Otter"
+        },
+        {
+          "from": "olama",
+          "to": "Ollama"
+        },
+        {
+          "from": "rests",
+          "to": "REST"
+        },
+        {
+          "from": "wrist",
+          "to": "REST"
+        },
+        {
+          "from": "pria",
+          "to": "Priya"
+        }
+      ],
+      "dictionary_sha256": "c3072ad89f42c7d96ffb4ca241cee35ce4e021fefc9e55f7469351006a68dc72",
+      "source_dictionary_sha256": "bd1b45f0b2f7d0f6c645e5edac99986f569bf2faab5b9bb0cbbafe0f8735f1eb",
+      "source_version_sha256": "f8669c25713394e51da0e972105463c70576997e273f9506e00b6e294a4d0892",
+      "deliverable": "dictation-dictionary/v5"
+    }
+  ]
+}

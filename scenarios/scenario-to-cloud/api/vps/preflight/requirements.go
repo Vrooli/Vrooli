@@ -1,5 +1,10 @@
 package preflight
 
+import (
+	setup "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/setup"
+	"github.com/vrooli/vrooli/scenarios/compute-manager/workloads"
+)
+
 // Canonical VPS requirement values used by runtime checks and CLI/docs output.
 const (
 	SupportedOSID             = "ubuntu"
@@ -7,7 +12,11 @@ const (
 	SupportedUbuntuAltVersion = "22.04"
 	LegacyUbuntuAltVersion    = "20.04"
 
-	MinDiskFreeKB    int64 = 5 * 1024 * 1024 // 5 GiB
+	// MinDiskFreeKB is the minimum operational cushion for a deployment with
+	// no release artifact size available.  It is deliberately not a fixed
+	// multi-gigabyte VPS gate: the actual transaction budget is calculated
+	// from the built release in RequiredDiskFreeKB.
+	MinDiskFreeKB    int64 = 512 * 1024      // 512 MiB
 	MinRAMKB         int64 = 512 * 1024      // 512 MiB
 	RecommendedRAMKB int64 = 2 * 1024 * 1024 // 2 GiB
 	DefaultSSHPort         = 22
@@ -15,9 +24,30 @@ const (
 	DefaultHTTPSPort       = 443
 )
 
+const deploymentStagingHeadroomKB int64 = 256 * 1024 // 256 MiB
+
+// RequiredDiskFreeKB calculates the free space needed to stage one release.
+// A deployment can temporarily hold the compressed archive, its extracted
+// release, and a filesystem-copy/metadata cushion. Analyzer disk values are
+// persistent-footprint estimates and must not be substituted for this
+// transaction budget; doing so made low-confidence resource metadata refuse
+// otherwise viable redeployments.
+func RequiredDiskFreeKB(bundleSizeBytes int64) int64 {
+	if bundleSizeBytes <= 0 {
+		return MinDiskFreeKB
+	}
+	bundleKB := (bundleSizeBytes + 1023) / 1024
+	needed := bundleKB*3 + deploymentStagingHeadroomKB
+	if needed < MinDiskFreeKB {
+		return MinDiskFreeKB
+	}
+	return needed
+}
+
 // RequirementsResponse is returned by GET /api/v1/preflight/requirements.
 type RequirementsResponse struct {
-	VPS struct {
+	Workloads []*setup.Workload `json:"workloads"`
+	VPS       struct {
 		OS struct {
 			RequiredID            string   `json:"required_id"`
 			RequiredFamily        string   `json:"required_family"`
@@ -48,6 +78,7 @@ type RequirementsResponse struct {
 // BuildRequirementsResponse returns the canonical requirement contract.
 func BuildRequirementsResponse() RequirementsResponse {
 	var resp RequirementsResponse
+	resp.Workloads = []*setup.Workload{workloads.Verification()}
 
 	resp.VPS.OS.RequiredID = SupportedOSID
 	resp.VPS.OS.RequiredFamily = "ubuntu-lts"
@@ -66,8 +97,8 @@ func BuildRequirementsResponse() RequirementsResponse {
 	resp.VPS.Network.RequiredInboundPorts = []int{DefaultSSHPort, DefaultHTTPPort, DefaultHTTPSPort}
 	resp.VPS.Network.SSHPort = DefaultSSHPort
 
-	resp.VPS.Authentication.RequiredMethod = "ssh_key"
-	resp.VPS.Authentication.BootstrapFlow = "scenario-to-cloud ssh bootstrap"
+	resp.VPS.Authentication.RequiredMethod = "bridge_enrollment_or_ssh_key_binding"
+	resp.VPS.Authentication.BootstrapFlow = "vrooli-bridge onboard (or authorise the operator key with ssh-copy-id; the cloud reaches it through the credential binding vrooli/scenario-to-cloud:ssh-key)"
 
 	return resp
 }

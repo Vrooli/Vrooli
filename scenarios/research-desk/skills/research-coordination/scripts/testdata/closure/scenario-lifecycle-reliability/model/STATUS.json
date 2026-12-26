@@ -1,0 +1,1358 @@
+{
+  "schema": "research-desk.topic-status/v1",
+  "topic": "scenario-lifecycle-reliability",
+  "computed_at": "2026-12-08T22:24:04Z",
+  "model_sha256": "621c07cfacc4fab456b4df532d756073107f5de8e217e47268ac49fa0d05c8d0",
+  "tiers": [],
+  "inputs": {
+    "readings": 117,
+    "readings_rejected": 0,
+    "moves": 0,
+    "moves_rejected": 0,
+    "budget": false
+  },
+  "retired": null,
+  "blocked_by": [],
+  "limits": {
+    "total": []
+  },
+  "workstreams": [
+    {
+      "id": "SL1",
+      "title": "Unify lifecycle mutations and durable operation outcomes",
+      "shape": "reach",
+      "state": "open",
+      "measure": {
+        "value": 20,
+        "unit": "checks passed",
+        "as_of": "2026-12-08T02:42:09Z",
+        "known": true
+      },
+      "readings": {
+        "good": {
+          "value": 20,
+          "metric": "check",
+          "unit": "checks passed",
+          "as_of": "2026-12-08T02:42:09Z",
+          "state": "known",
+          "role": "goal",
+          "required": true
+        },
+        "cheap": {
+          "value": {},
+          "metric": "cost",
+          "unit": "",
+          "as_of": null,
+          "state": "unknown",
+          "role": "limit",
+          "required": false
+        },
+        "fast": {
+          "value": null,
+          "metric": "agent_h",
+          "unit": "",
+          "as_of": null,
+          "state": "unknown",
+          "role": "limit",
+          "required": false
+        },
+        "sound": {
+          "value": null,
+          "metric": "interest_h",
+          "unit": "share of hours",
+          "as_of": null,
+          "state": "unknown",
+          "role": "floor",
+          "required": true
+        }
+      },
+      "progress": {
+        "passed": 20,
+        "total": 20,
+        "cells": [
+          {
+            "check": "sl1-transition-table",
+            "name": "Pure transition table defines preconditions, actions, typed causes and invalid input behavior for start/restart/stop",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-07T23:01:23Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-transition-table-internal-lifecycle-20261207T230123203833Z.json",
+              "sha256": "19723cfba073a5a8dbc0a0066f4837e13bf03f9d174c59e31838e619868e2c6e"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-start-restart-replay",
+            "name": "Production start/reuse/restart journeys persist operation progress and terminal evidence",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-07T23:49:37Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-start-restart-replay-internal-lifecycle-20261207T234937798205Z.json",
+              "sha256": "d6e36104583930fcea4ce0b995ba1b2528c6d99ba327d74afd70e69c29140e6f"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-start-restart-replay",
+            "name": "Production start/reuse/restart journeys persist operation progress and terminal evidence",
+            "target": "internal/scenarioruntime",
+            "state": "pass",
+            "at": "2026-12-07T23:49:38Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-start-restart-replay-internal-scenarioruntime-20261207T234938417153Z.json",
+              "sha256": "e18293dfda448a727be7b3f829c1bb8e8508a67f18fd9f918501b6449266e70f"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-stop-terminal-record",
+            "name": "Stop emits a durable terminal operation record with ownership and cleanup results",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-07T22:58:05Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-stop-terminal-record-internal-lifecycle-20261207T225805309154Z.json",
+              "sha256": "8ca2c23f17cca7e70fd5ce8e6630c448ed17e6aaed2f3137a500527a39dba0a9"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-stop-terminal-record",
+            "name": "Stop emits a durable terminal operation record with ownership and cleanup results",
+            "target": "internal/scenarioruntime",
+            "state": "pass",
+            "at": "2026-12-07T22:58:06Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-stop-terminal-record-internal-scenarioruntime-20261207T225806565202Z.json",
+              "sha256": "7a2a3a8cf465f8009e70031587327adbfe0345e0325408025a110f58c66a91d4"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-error-and-cancel-replay",
+            "name": "Injected error and cancellation retain stable categories, stage, recovery and retry evidence through supported routes",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-07T23:35:25Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-lifecycle-20261207T233525912483Z.json",
+              "sha256": "58da302183c20cdf194680f6456b9b1e6fe5d8b910158932096ba87389bfb34a"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-error-and-cancel-replay",
+            "name": "Injected error and cancellation retain stable categories, stage, recovery and retry evidence through supported routes",
+            "target": "internal/scenarioruntime",
+            "state": "pass",
+            "at": "2026-12-08T02:13:49Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-scenarioruntime-20261208T021349255454Z.json",
+              "sha256": "2f0b6028dc92a1e116d6ffcd83bc9326a2f3c2a18592bde8540fc8a38f09cf59"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-error-and-cancel-replay",
+            "name": "Injected error and cancellation retain stable categories, stage, recovery and retry evidence through supported routes",
+            "target": "internal/app/scenario",
+            "state": "pass",
+            "at": "2026-12-07T23:35:29Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-app-scenario-20261207T233529398423Z.json",
+              "sha256": "5150fbd06f3a2a6809100af42cba948ea3c6b782e07dad828ab55e3036577760"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-error-and-cancel-replay",
+            "name": "Injected error and cancellation retain stable categories, stage, recovery and retry evidence through supported routes",
+            "target": "internal/cli/scenariohandlers",
+            "state": "pass",
+            "at": "2026-12-07T23:35:32Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-cli-scenariohandlers-20261207T233532689105Z.json",
+              "sha256": "42d66efb0e635143dbf41dafc659ad97ee904b1f0f987e71cf0663fac58f7167"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-error-and-cancel-replay",
+            "name": "Injected error and cancellation retain stable categories, stage, recovery and retry evidence through supported routes",
+            "target": "internal/api",
+            "state": "pass",
+            "at": "2026-12-08T00:00:22Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-api-20261208T000022345253Z.json",
+              "sha256": "53b01a636b71ad4627f36c67c8b070debfd5d5b27a079627444d47ff2126a814"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-compatibility",
+            "name": "Existing persisted start-operation records remain readable or use an explicit versioned migration",
+            "target": "internal/scenarioruntime",
+            "state": "pass",
+            "at": "2026-12-07T22:58:07Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-compatibility-internal-scenarioruntime-20261207T225807456270Z.json",
+              "sha256": "bbbf68ecda02f8a90aa4f6d013a9bda0931d2b1e311f86045b80d2c2ac2c8da7"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-debt-friction-resolution",
+            "name": "An owner-level audit resolves or explicitly dispositions identified lifecycle duplication, hardcoded state/policy, error-signal gaps and development friction with before/after evidence",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-08T02:42:09Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl1-debt-friction-resolution",
+            "name": "An owner-level audit resolves or explicitly dispositions identified lifecycle duplication, hardcoded state/policy, error-signal gaps and development friction with before/after evidence",
+            "target": "internal/app/scenario",
+            "state": "pass",
+            "at": "2026-12-08T02:42:09Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl1-debt-friction-resolution",
+            "name": "An owner-level audit resolves or explicitly dispositions identified lifecycle duplication, hardcoded state/policy, error-signal gaps and development friction with before/after evidence",
+            "target": "internal/api",
+            "state": "pass",
+            "at": "2026-12-08T02:42:09Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl1-debt-friction-resolution",
+            "name": "An owner-level audit resolves or explicitly dispositions identified lifecycle duplication, hardcoded state/policy, error-signal gaps and development friction with before/after evidence",
+            "target": "internal/cli/scenariohandlers",
+            "state": "pass",
+            "at": "2026-12-08T02:42:09Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl1-debt-friction-resolution",
+            "name": "An owner-level audit resolves or explicitly dispositions identified lifecycle duplication, hardcoded state/policy, error-signal gaps and development friction with before/after evidence",
+            "target": "internal/clifreshness",
+            "state": "pass",
+            "at": "2026-12-08T02:42:09Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl1-operator-feedback",
+            "name": "Every operator correction is preserved verbatim, reviewed against the showcase, and addressed or left as a named operator-owned tradeoff",
+            "target": "MISSION.md",
+            "state": "pass",
+            "at": "2026-12-08T02:42:09Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl1-operator-feedback",
+            "name": "Every operator correction is preserved verbatim, reviewed against the showcase, and addressed or left as a named operator-owned tradeoff",
+            "target": "showcase evidence",
+            "state": "pass",
+            "at": "2026-12-08T02:42:09Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl1-api-restart-readiness",
+            "name": "API-only restart uses a measured bounded readiness grace, preserves critical health failures, and reports the last health response",
+            "target": "internal/setup",
+            "state": "pass",
+            "at": "2026-12-08T01:45:19Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-api-restart-readiness-internal-setup-20261208T014519745525Z.json",
+              "sha256": "38298864514ed7ace8034f59707a15499a6a47f6b4055506811df541f8b788ea"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl1-api-restart-readiness",
+            "name": "API-only restart uses a measured bounded readiness grace, preserves critical health failures, and reports the last health response",
+            "target": "internal/api",
+            "state": "pass",
+            "at": "2026-12-08T01:45:25Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-api-restart-readiness-internal-api-20261208T014525851711Z.json",
+              "sha256": "75295396fd37a1063aea858c44da8caac1e11c7240ca70da87c59d974805b9de"
+            },
+            "regressed": false,
+            "route": "command"
+          }
+        ]
+      },
+      "pace": {
+        "hours_spent": null,
+        "rate_per_10h": null,
+        "remaining": 0,
+        "remaining_hours": [
+          40,
+          80
+        ],
+        "projected": null,
+        "range": null,
+        "beyond_horizon": false,
+        "basis": "unknown",
+        "needed_by": null,
+        "behind": null,
+        "need": "measure",
+        "hours_per_week": null,
+        "guess_per_10h": null
+      },
+      "finish": {
+        "state": "watching",
+        "why": "finished earlier; every finish check still passes"
+      },
+      "next": {
+        "rung": null,
+        "move": "watch",
+        "why": "Every finish check passes; watch for a regression.",
+        "stopped_by": null
+      },
+      "moves": {
+        "window": null,
+        "said_done": [],
+        "overrides": 0,
+        "overrides_without_gain": 0,
+        "recent": []
+      },
+      "debt": {
+        "interest_h": null,
+        "hours": null,
+        "share": null,
+        "limit": 0.25
+      },
+      "judge": {
+        "kind": "checks",
+        "critic": null,
+        "agreement": null,
+        "calibrated": null,
+        "calibration_basis": null
+      },
+      "rule": {
+        "fail_window": 10,
+        "fail_max": 3,
+        "interest_share": 0.25,
+        "cost_ratio": 1.0,
+        "flat_tries": 5,
+        "stale_days": 30
+      },
+      "bar_met": false,
+      "blocked_by": [],
+      "guards": [],
+      "gaps": [
+        {
+          "ws": "SL1",
+          "what": "sound reading (interest_h) is unknown",
+          "owner": "SL1"
+        }
+      ]
+    },
+    {
+      "id": "SL2",
+      "title": "Converge scenario status on one app-owned query projection",
+      "shape": "reach",
+      "state": "open",
+      "measure": {
+        "value": 8,
+        "unit": "checks passed",
+        "as_of": "2026-12-08T01:45:12Z",
+        "known": true
+      },
+      "readings": {
+        "good": {
+          "value": 8,
+          "metric": "check",
+          "unit": "checks passed",
+          "as_of": "2026-12-08T01:45:12Z",
+          "state": "known",
+          "role": "goal",
+          "required": true
+        },
+        "cheap": {
+          "value": {},
+          "metric": "cost",
+          "unit": "",
+          "as_of": null,
+          "state": "unknown",
+          "role": "limit",
+          "required": false
+        },
+        "fast": {
+          "value": null,
+          "metric": "agent_h",
+          "unit": "",
+          "as_of": null,
+          "state": "unknown",
+          "role": "limit",
+          "required": false
+        },
+        "sound": {
+          "value": null,
+          "metric": "interest_h",
+          "unit": "share of hours",
+          "as_of": null,
+          "state": "unknown",
+          "role": "floor",
+          "required": true
+        }
+      },
+      "progress": {
+        "passed": 8,
+        "total": 8,
+        "cells": [
+          {
+            "check": "sl2-projection-owner",
+            "name": "App scenario service owns the single canonical state/operation/owner/health/next-action projection",
+            "target": "internal/app/scenario",
+            "state": "pass",
+            "at": "2026-12-07T23:01:22Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-projection-owner-internal-app-scenario-20261207T230122022863Z.json",
+              "sha256": "4469b6039d22532ad9ec594fd3dc29a06638324aea0f68c90badb72b2fcae96a"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl2-live-status-parity",
+            "name": "Native REST, control-plane API and CLI report the same semantic facts for a healthy live scenario",
+            "target": "internal/api",
+            "state": "pass",
+            "at": "2026-12-08T01:45:06Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-live-status-parity-internal-api-20261208T014506980848Z.json",
+              "sha256": "be43636781b3f98e7386a82302c47be2198507471dac9bd63b8a5a9adffec1ab"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl2-live-status-parity",
+            "name": "Native REST, control-plane API and CLI report the same semantic facts for a healthy live scenario",
+            "target": "internal/app/scenario",
+            "state": "pass",
+            "at": "2026-12-08T01:44:59Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-live-status-parity-internal-app-scenario-20261208T014459814627Z.json",
+              "sha256": "deaa0d4473672aebac96119b2e0b16e2271f2ff246df909ddc4e7642d5d91df8"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl2-live-status-parity",
+            "name": "Native REST, control-plane API and CLI report the same semantic facts for a healthy live scenario",
+            "target": "internal/cli/scenariohandlers",
+            "state": "pass",
+            "at": "2026-12-08T01:45:12Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-live-status-parity-internal-cli-scenariohandlers-20261208T014512490244Z.json",
+              "sha256": "4f0e208064b5dfb66c3c35c333d7bba2c0766503cce60d13fc0fa4dfbec91655"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl2-failure-evidence-parity",
+            "name": "Those supported query surfaces expose matching typed operation and remediation evidence for a failed start",
+            "target": "internal/api",
+            "state": "pass",
+            "at": "2026-12-07T23:35:38Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-failure-evidence-parity-internal-api-20261207T233538484871Z.json",
+              "sha256": "b2a441adcecfbdd2cfe118616d6f8d36ced1c69ebc1767e0341109af81f2a239"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl2-failure-evidence-parity",
+            "name": "Those supported query surfaces expose matching typed operation and remediation evidence for a failed start",
+            "target": "internal/app/scenario",
+            "state": "pass",
+            "at": "2026-12-07T23:35:39Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-failure-evidence-parity-internal-app-scenario-20261207T233539714684Z.json",
+              "sha256": "350a20d454b6f04baade8675e0dec0deb2f7d91e38f31e817057b2f04437fd14"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl2-failure-evidence-parity",
+            "name": "Those supported query surfaces expose matching typed operation and remediation evidence for a failed start",
+            "target": "internal/cli/scenariohandlers",
+            "state": "pass",
+            "at": "2026-12-07T23:35:40Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-failure-evidence-parity-internal-cli-scenariohandlers-20261207T233540827965Z.json",
+              "sha256": "ac785b6b7eb82096884b9603c9dbcc71956087ef8b07deaca36cfda74a098473"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl2-legacy-path-retired",
+            "name": "Native REST preserves the canonical app-owned projection for healthy and failed status",
+            "target": "internal/api/handlers_scenarios.go",
+            "state": "pass",
+            "at": "2026-12-08T01:03:42Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-legacy-path-retired-internal-api-handlers-scenarios-go-20261208T010342737515Z.json",
+              "sha256": "9b67cf33873b550d1304c1a104ce71d8c7c58e1950198be3ff94030b529fd796"
+            },
+            "regressed": false,
+            "route": "command"
+          }
+        ]
+      },
+      "pace": {
+        "hours_spent": null,
+        "rate_per_10h": null,
+        "remaining": 0,
+        "remaining_hours": [
+          30,
+          60
+        ],
+        "projected": null,
+        "range": null,
+        "beyond_horizon": false,
+        "basis": "unknown",
+        "needed_by": null,
+        "behind": null,
+        "need": "measure",
+        "hours_per_week": null,
+        "guess_per_10h": null
+      },
+      "finish": {
+        "state": "watching",
+        "why": "finished earlier; every finish check still passes"
+      },
+      "next": {
+        "rung": null,
+        "move": "watch",
+        "why": "Every finish check passes; watch for a regression.",
+        "stopped_by": null
+      },
+      "moves": {
+        "window": null,
+        "said_done": [],
+        "overrides": 0,
+        "overrides_without_gain": 0,
+        "recent": []
+      },
+      "debt": {
+        "interest_h": null,
+        "hours": null,
+        "share": null,
+        "limit": 0.25
+      },
+      "judge": {
+        "kind": "checks",
+        "critic": null,
+        "agreement": null,
+        "calibrated": null,
+        "calibration_basis": null
+      },
+      "rule": {
+        "fail_window": 10,
+        "fail_max": 3,
+        "interest_share": 0.25,
+        "cost_ratio": 1.0,
+        "flat_tries": 5,
+        "stale_days": 30
+      },
+      "bar_met": false,
+      "blocked_by": [],
+      "guards": [],
+      "gaps": [
+        {
+          "ws": "SL2",
+          "what": "sound reading (interest_h) is unknown",
+          "owner": "SL2"
+        }
+      ]
+    },
+    {
+      "id": "SL3",
+      "title": "Unify dependency outcomes and generation-bound process supervision",
+      "shape": "reach",
+      "state": "open",
+      "measure": {
+        "value": 21,
+        "unit": "checks passed",
+        "as_of": "2026-12-08T03:54:16Z",
+        "known": true
+      },
+      "readings": {
+        "good": {
+          "value": 21,
+          "metric": "check",
+          "unit": "checks passed",
+          "as_of": "2026-12-08T03:54:16Z",
+          "state": "known",
+          "role": "goal",
+          "required": true
+        },
+        "cheap": {
+          "value": {},
+          "metric": "cost",
+          "unit": "",
+          "as_of": null,
+          "state": "unknown",
+          "role": "limit",
+          "required": false
+        },
+        "fast": {
+          "value": 0.001949,
+          "metric": "wall_s",
+          "unit": "h",
+          "as_of": "2026-12-08T03:50:22Z",
+          "state": "known",
+          "role": "limit",
+          "required": false
+        },
+        "sound": {
+          "value": null,
+          "metric": "interest_h",
+          "unit": "share of hours",
+          "as_of": null,
+          "state": "unknown",
+          "role": "floor",
+          "required": true
+        }
+      },
+      "progress": {
+        "passed": 21,
+        "total": 23,
+        "cells": [
+          {
+            "check": "sl3-policy-owner",
+            "name": "Dependency policy is consumer-owned and no longer branches on scenario name",
+            "target": "internal/lifecycle/dependencies.go",
+            "state": "pass",
+            "at": "2026-12-07T23:06:29Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-policy-owner-internal-lifecycle-dependencies-go-20261207T230629389365Z.json",
+              "sha256": "040c880bec025ca59e1be2645f713c49c579bb28f3c39ec896dd3bdce524ea6a"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-policy-owner",
+            "name": "Dependency policy is consumer-owned and no longer branches on scenario name",
+            "target": "scenario manifests",
+            "state": "pass",
+            "at": "2026-12-08T02:13:47Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-policy-owner-scenario-manifests-20261208T021347803455Z.json",
+              "sha256": "02043a38ae5dc4167a7c3425f4f089e22086ec1f121dfcebe14104ed72e124a4"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-structured-outcomes",
+            "name": "Required, optional, reused, failed and ignored/deferred scenario/resource dependencies have explicit outcomes, and degraded resource failures retain causes",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-07T23:35:43Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-structured-outcomes-internal-lifecycle-20261207T233543345065Z.json",
+              "sha256": "63a4d83270a9ea97f6da4d4038f8e2a7b051bfd773cb14dc324d14be7e5312dc"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-dependency-cancellation",
+            "name": "Cancellation during required/optional scenario and resource dependency startup remains a distinct, queryable dependency outcome",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-08T01:07:16Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-lifecycle-20261208T010716518863Z.json",
+              "sha256": "2853fd67d6c57317931f367c6e47cba97e007e98a1f727c8d7e0e12875c98a91"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-dependency-cancellation",
+            "name": "Cancellation during required/optional scenario and resource dependency startup remains a distinct, queryable dependency outcome",
+            "target": "internal/resources",
+            "state": "pass",
+            "at": "2026-12-08T01:07:17Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-resources-20261208T010717399239Z.json",
+              "sha256": "f2b1d14228be593070444d296ebda02955261562c4145aed4b6ca9b45d231b8a"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-dependency-cancellation",
+            "name": "Cancellation during required/optional scenario and resource dependency startup remains a distinct, queryable dependency outcome",
+            "target": "internal/resources/control",
+            "state": "pass",
+            "at": "2026-12-08T01:07:17Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-resources-control-20261208T010717848852Z.json",
+              "sha256": "2c186b0db51d7408c3b9a8ee0b117159db4ed129e13fedcb9dc3d91902e11c49"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-dependency-cancellation",
+            "name": "Cancellation during required/optional scenario and resource dependency startup remains a distinct, queryable dependency outcome",
+            "target": "internal/runtime",
+            "state": "pass",
+            "at": "2026-12-08T01:07:18Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-runtime-20261208T010718876576Z.json",
+              "sha256": "0ae309fd2df44151934f5997ab5ba44676b0921a84ad6748d3248b4882e2cc00"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-dependency-cancellation",
+            "name": "Cancellation during required/optional scenario and resource dependency startup remains a distinct, queryable dependency outcome",
+            "target": "internal/cliinstall",
+            "state": "pass",
+            "at": "2026-12-08T01:07:19Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-cliinstall-20261208T010719504250Z.json",
+              "sha256": "9608d7404346646879aec958883e82706c9987b7e75492372eee973d4d6f52a7"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-generation-binding",
+            "name": "Registry instance generation is explicitly linked to each process launch generation, scope and cleanup record",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-07T23:35:44Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-internal-lifecycle-20261207T233544591031Z.json",
+              "sha256": "56cba3b96e6a61fc22fb0e5756a42d42b19fb194ff3da67fbc15c0000e097ffc"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-generation-binding",
+            "name": "Registry instance generation is explicitly linked to each process launch generation, scope and cleanup record",
+            "target": "internal/process",
+            "state": "pass",
+            "at": "2026-12-07T23:35:45Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-internal-process-20261207T233545876660Z.json",
+              "sha256": "bcdc118d0cb987821b0aeb09a69d31d3a24323bfc7c79fb664366e4b26d5f5ba"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-generation-binding",
+            "name": "Registry instance generation is explicitly linked to each process launch generation, scope and cleanup record",
+            "target": "internal/scenarioruntime",
+            "state": "pass",
+            "at": "2026-12-07T23:35:47Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-internal-scenarioruntime-20261207T233547211112Z.json",
+              "sha256": "4908563284c1972b56baa96b3633c06367eeb4c2252b68a40628745dcf4045ef"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-generation-binding",
+            "name": "Registry instance generation is explicitly linked to each process launch generation, scope and cleanup record",
+            "target": "packages/platform-go",
+            "state": "pass",
+            "at": "2026-12-07T23:35:48Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-packages-platform-go-20261207T233548631938Z.json",
+              "sha256": "4b4c63bf49ea4791aec319cb35130a59d6950b5bdb4bc05cabb4bd71cc8944b8"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-session-preservation",
+            "name": "Replacing a live Web Console component leaves all retained tmux sessions reattachable and exposes recovery evidence",
+            "target": "scenarios/web-console",
+            "state": "pass",
+            "at": "2026-12-08T03:54:16Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL3/evidence/web-console-session-recovery-20261208.json#sha256=7f0dc3b4a58f5fc276f2cb2ae49161e72b76d9498719659209deb2eb731616f0"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl3-session-preservation",
+            "name": "Replacing a live Web Console component leaves all retained tmux sessions reattachable and exposes recovery evidence",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-08T03:54:16Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL3/evidence/web-console-session-recovery-20261208.json#sha256=7f0dc3b4a58f5fc276f2cb2ae49161e72b76d9498719659209deb2eb731616f0"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl3-startup-root-cause-prevented",
+            "name": "A reproducible already-loaded systemd scope collision selects a fresh generation scope or classified retry, starts healthy and keeps sessions intact",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-07T23:01:01Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-internal-lifecycle-20261207T230101472265Z.json",
+              "sha256": "1bca291ac1f7066f371b301024fbc35147cc34f3dfdaa2cc17b5cb88d6a2f398"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-startup-root-cause-prevented",
+            "name": "A reproducible already-loaded systemd scope collision selects a fresh generation scope or classified retry, starts healthy and keeps sessions intact",
+            "target": "packages/platform-go",
+            "state": "pass",
+            "at": "2026-12-07T23:01:19Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-packages-platform-go-20261207T230119248714Z.json",
+              "sha256": "3178e4f7afa654945b999c2bc5b7c3885489a07f179db6a1ba96aead9e9fd63c"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-startup-root-cause-prevented",
+            "name": "A reproducible already-loaded systemd scope collision selects a fresh generation scope or classified retry, starts healthy and keeps sessions intact",
+            "target": "internal/clifreshness",
+            "state": "pass",
+            "at": "2026-12-07T23:01:21Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-internal-clifreshness-20261207T230121051772Z.json",
+              "sha256": "7812bea9de8dc2fb01d98aaa4de08d83600de2871986bbd86180e40e845c7378"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-startup-root-cause-prevented",
+            "name": "A reproducible already-loaded systemd scope collision selects a fresh generation scope or classified retry, starts healthy and keeps sessions intact",
+            "target": "internal/setup",
+            "state": "pass",
+            "at": "2026-12-07T23:52:46Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-internal-setup-20261207T235246347848Z.json",
+              "sha256": "75f2c9b52f8a94372f5c988bfe4cb04b17ceb2763962acf1327c6150c7da1352"
+            },
+            "regressed": false,
+            "route": "command"
+          },
+          {
+            "check": "sl3-cost-baseline",
+            "name": "Same source and scenario graph show measured before/after lifecycle reads, builds and wall-time; improvements do not weaken source identity",
+            "target": "internal/lifecycle",
+            "state": "unrun",
+            "at": null,
+            "source": null,
+            "regressed": false,
+            "route": "manual"
+          },
+          {
+            "check": "sl3-cost-baseline",
+            "name": "Same source and scenario graph show measured before/after lifecycle reads, builds and wall-time; improvements do not weaken source identity",
+            "target": "internal/clifreshness",
+            "state": "unrun",
+            "at": null,
+            "source": null,
+            "regressed": false,
+            "route": "manual"
+          },
+          {
+            "check": "sl3-operator-feedback",
+            "name": "Retained tmux continuity, startup prevention and workflow friction findings are tested against direct operator feedback before completion",
+            "target": "MISSION.md",
+            "state": "pass",
+            "at": "2026-12-08T02:42:09Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl3-operator-feedback",
+            "name": "Retained tmux continuity, startup prevention and workflow friction findings are tested against direct operator feedback before completion",
+            "target": "web-console showcase",
+            "state": "pass",
+            "at": "2026-12-08T02:42:09Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+            },
+            "regressed": false,
+            "route": "results"
+          },
+          {
+            "check": "sl3-background-process-reaping",
+            "name": "Detached background launches are supervised through early exit and reaped after Stop while the lifecycle runner stays alive",
+            "target": "internal/lifecycle",
+            "state": "pass",
+            "at": "2026-12-07T22:58:11Z",
+            "source": {
+              "kind": "checks",
+              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-background-process-reaping-internal-lifecycle-20261207T225811065842Z.json",
+              "sha256": "aaf835c96abb8556c56203cf522c8fb1bcfc327712df2845d2447055b06c3f5e"
+            },
+            "regressed": false,
+            "route": "command"
+          }
+        ]
+      },
+      "pace": {
+        "hours_spent": null,
+        "rate_per_10h": null,
+        "remaining": 2,
+        "remaining_hours": [
+          40,
+          80
+        ],
+        "projected": null,
+        "range": null,
+        "beyond_horizon": false,
+        "basis": "unknown",
+        "needed_by": null,
+        "behind": null,
+        "need": "measure",
+        "hours_per_week": null,
+        "guess_per_10h": null
+      },
+      "finish": {
+        "state": "open",
+        "why": "the finish line is not reached"
+      },
+      "next": {
+        "rung": 1,
+        "move": "measure",
+        "why": "The required sound reading (interest_h) is unknown.",
+        "stopped_by": {
+          "reading": "sound",
+          "metric": "interest_h",
+          "state": "unknown"
+        }
+      },
+      "moves": {
+        "window": null,
+        "said_done": [],
+        "overrides": 0,
+        "overrides_without_gain": 0,
+        "recent": []
+      },
+      "debt": {
+        "interest_h": null,
+        "hours": null,
+        "share": null,
+        "limit": 0.25
+      },
+      "judge": {
+        "kind": "checks",
+        "critic": null,
+        "agreement": null,
+        "calibrated": null,
+        "calibration_basis": null
+      },
+      "rule": {
+        "fail_window": 10,
+        "fail_max": 3,
+        "interest_share": 0.25,
+        "cost_ratio": 1.0,
+        "flat_tries": 5,
+        "stale_days": 30
+      },
+      "bar_met": false,
+      "blocked_by": [],
+      "guards": [],
+      "gaps": [
+        {
+          "ws": "SL3",
+          "what": "sound reading (interest_h) is unknown",
+          "owner": "SL3"
+        }
+      ]
+    },
+    {
+      "id": "SL4",
+      "title": "Prevent recurring core degradation across owner CLIs and lifecycle signals",
+      "shape": "reach",
+      "state": "open",
+      "measure": {
+        "value": null,
+        "unit": "checks passed",
+        "as_of": null,
+        "known": false
+      },
+      "readings": {
+        "good": {
+          "value": null,
+          "metric": "check",
+          "unit": "checks passed",
+          "as_of": null,
+          "state": "unknown",
+          "role": "goal",
+          "required": true
+        },
+        "cheap": {
+          "value": {},
+          "metric": "cost",
+          "unit": "",
+          "as_of": null,
+          "state": "unknown",
+          "role": "limit",
+          "required": false
+        },
+        "fast": {
+          "value": null,
+          "metric": "agent_h",
+          "unit": "",
+          "as_of": null,
+          "state": "unknown",
+          "role": "limit",
+          "required": false
+        },
+        "sound": {
+          "value": null,
+          "metric": "interest_h",
+          "unit": "share of hours",
+          "as_of": null,
+          "state": "unknown",
+          "role": "floor",
+          "required": true
+        }
+      },
+      "progress": {
+        "passed": 0,
+        "total": 4,
+        "cells": [
+          {
+            "check": "sl4-each-cause-attributed",
+            "name": "Each injected fault is attributed to its exact scenario owner and failing operation",
+            "target": "core scenarios",
+            "state": "unrun",
+            "at": null,
+            "source": null,
+            "regressed": false,
+            "route": "manual"
+          },
+          {
+            "check": "sl4-bounded-containment",
+            "name": "Each fault has bounded owner-supported containment that preserves healthy services and durable work",
+            "target": "core scenarios",
+            "state": "unrun",
+            "at": null,
+            "source": null,
+            "regressed": false,
+            "route": "manual"
+          },
+          {
+            "check": "sl4-repeat-prevention",
+            "name": "The repaired fault class cannot trigger another plain repair launch",
+            "target": "core recovery route",
+            "state": "unrun",
+            "at": null,
+            "source": null,
+            "regressed": false,
+            "route": "manual"
+          },
+          {
+            "check": "sl4-independent-core-recheck",
+            "name": "A second independent full-core check proves every required owner operation healthy after repair",
+            "target": "core health",
+            "state": "unrun",
+            "at": null,
+            "source": null,
+            "regressed": false,
+            "route": "manual"
+          }
+        ]
+      },
+      "pace": {
+        "hours_spent": null,
+        "rate_per_10h": null,
+        "remaining": 4,
+        "remaining_hours": [
+          40,
+          80
+        ],
+        "projected": null,
+        "range": null,
+        "beyond_horizon": false,
+        "basis": "unknown",
+        "needed_by": null,
+        "behind": null,
+        "need": "measure",
+        "hours_per_week": null,
+        "guess_per_10h": null
+      },
+      "finish": {
+        "state": "open",
+        "why": "the finish line is not reached"
+      },
+      "next": {
+        "rung": 1,
+        "move": "measure",
+        "why": "No finish check result is recorded. Bind or cite evidence for sl4-each-cause-attributed on core scenarios first. None of the 4 unrun targets has a command or results source.",
+        "stopped_by": {
+          "reading": "good",
+          "metric": "check",
+          "state": "unknown"
+        }
+      },
+      "moves": {
+        "window": null,
+        "said_done": [],
+        "overrides": 0,
+        "overrides_without_gain": 0,
+        "recent": []
+      },
+      "debt": {
+        "interest_h": null,
+        "hours": null,
+        "share": null,
+        "limit": 0.25
+      },
+      "judge": {
+        "kind": "checks",
+        "critic": null,
+        "agreement": null,
+        "calibrated": null,
+        "calibration_basis": null
+      },
+      "rule": {
+        "fail_window": 10,
+        "fail_max": 3,
+        "interest_share": 0.25,
+        "cost_ratio": 1.0,
+        "flat_tries": 5,
+        "stale_days": 30
+      },
+      "bar_met": false,
+      "blocked_by": [],
+      "guards": [],
+      "gaps": [
+        {
+          "ws": "SL4",
+          "what": "good reading (check) is unknown",
+          "owner": "SL4"
+        },
+        {
+          "ws": "SL4",
+          "what": "sound reading (interest_h) is unknown",
+          "owner": "SL4"
+        }
+      ]
+    }
+  ],
+  "capabilities": [],
+  "recipes": [],
+  "budget": null,
+  "research": {
+    "manual_share": 0.008547,
+    "record_share": null,
+    "supervision": {
+      "hours": null,
+      "record_share": null
+    }
+  },
+  "gaps": [
+    {
+      "ws": "SL1",
+      "what": "sound reading (interest_h) is unknown",
+      "owner": "SL1"
+    },
+    {
+      "ws": "SL2",
+      "what": "sound reading (interest_h) is unknown",
+      "owner": "SL2"
+    },
+    {
+      "ws": "SL3",
+      "what": "sound reading (interest_h) is unknown",
+      "owner": "SL3"
+    },
+    {
+      "ws": "SL4",
+      "what": "good reading (check) is unknown",
+      "owner": "SL4"
+    },
+    {
+      "ws": "SL4",
+      "what": "sound reading (interest_h) is unknown",
+      "owner": "SL4"
+    }
+  ],
+  "problems": [],
+  "certificate": {
+    "status": "verified",
+    "lean": "Lean (version 4.33.1, x86_64-unknown-linux-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)",
+    "checker_sha256": "b94eb40f776c736675fb9c34c813d8e353eeec0135d0d254d94173f78b0422b7",
+    "kernel_sha256": "d8257a49354ab83c2a4aee9d53588283a199e1345071589df233c58299ce3f72",
+    "proof_sha256": "e23bc4d34d810f85a50cf575c35ada3ac32a208ce241fccf48aaf9ee73a22207",
+    "summary_sha256": "d83df88169ac1f0aa7d260e621de4f0b34ffb31d1c6b0ca757b81cd4f8e4e417",
+    "axiom_audit": [
+      "'ResearchModel.checkedStatus' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'PlanKernel.staleIsUnknown' depends on axioms: [propext]",
+      "'ResearchModel.ruleTotalFirstRung' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'ResearchModel.unknownRequiredMeansMeasure' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'ResearchModel.noRuleWaitsOnOperator' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'ResearchModel.unpublishableNeverReady' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'ResearchModel.reachAllPassFinishes' depends on axioms: [propext, Quot.sound]",
+      "'ResearchModel.answerSeparatedFinishes' depends on axioms: [propext, Quot.sound]",
+      "'PlanKernel.unknownPropagates' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'PlanKernel.currenciesNeverAdd' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'ResearchModel.planFitsWindow' depends on axioms: [propext, Quot.sound]",
+      "'ResearchModel.planAtMostOwners' depends on axioms: [propext, Quot.sound]",
+      "'ResearchModel.urgentNeverPassedOver' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'PlanKernel.behindNeedsBothDays' depends on axioms: [propext]",
+      "'PlanKernel.projectValid' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'PlanKernel.needTotal' depends on axioms: [propext]",
+      "'PlanKernel.unknownNeedsMeasure' depends on axioms: [propext]",
+      "'PlanKernel.guessNeverActs' depends on axioms: [propext, Quot.sound]",
+      "'PlanKernel.beyondClass' depends on axioms: [propext]",
+      "'PlanKernel.beyondNeverPushed' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'ResearchModel.tierNeverDrops' depends on axioms: [propext, Quot.sound]",
+      "'ResearchModel.overrideHasReason' depends on axioms: [propext]"
+    ],
+    "theorems": [
+      "PlanKernel.staleIsUnknown",
+      "ruleTotalFirstRung",
+      "unknownRequiredMeansMeasure",
+      "noRuleWaitsOnOperator",
+      "unpublishableNeverReady",
+      "reachAllPassFinishes",
+      "answerSeparatedFinishes",
+      "PlanKernel.unknownPropagates",
+      "PlanKernel.currenciesNeverAdd",
+      "planFitsWindow",
+      "planAtMostOwners",
+      "urgentNeverPassedOver",
+      "PlanKernel.behindNeedsBothDays",
+      "PlanKernel.projectValid",
+      "PlanKernel.needTotal",
+      "PlanKernel.unknownNeedsMeasure",
+      "PlanKernel.guessNeverActs",
+      "PlanKernel.beyondClass",
+      "PlanKernel.beyondNeverPushed",
+      "tierNeverDrops",
+      "overrideHasReason"
+    ],
+    "checked": {
+      "workstreams": 4,
+      "recipe_rows": 0,
+      "plan_rows": 0,
+      "moves": 0
+    },
+    "boundary": "Each workstream's reading states and requiredness, critic calibration, bar verdict, finish state, rung, move and pace (the plan kernel's projection, basis, behind and need) are re-derived from the summarised facts; recipe totals keep each currency apart and stay unknown with any unknown part; plans rank behind, then at risk, then MODEL order and give whole owner shares, min(remaining, window / owners), to at most `owners` of them; every frozen reference tier stays frozen with its items, so no lane's bar drops; every override carries a reason. Whether a reading is true, and the facts model.py extracts from readings (latest values, ages, page citations, cells that passed before), are outside the proof."
+  }
+}

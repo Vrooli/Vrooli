@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package vrooli.content_desk.v1.intake;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/intake;intake_v1";
+
+// ArticleIntakeService is a restartable, synthetic-capable admission surface.
+// Raw item JSON is retained by the domain service; callers must not submit
+// private source material until the operator's exact approval permits it.
+service ArticleIntakeService {
+  rpc Preview(PreviewRequest) returns (PreviewResponse);
+  rpc Admit(AdmitRequest) returns (AdmitResponse);
+  rpc List(ListRequest) returns (ListResponse);
+  rpc Reconcile(ReconcileRequest) returns (ReconcileResponse);
+  rpc Promote(PromoteRequest) returns (PromoteResponse);
+}
+
+message Source { string artifact_id = 1; string revision_id = 2; string producer = 3; string import_intent = 4; }
+message PreviewRequest { Source source = 1; repeated string raw_items_json = 2; }
+message PreviewResponse { string result_json = 1; }
+message AdmitRequest { Source source = 1; string idempotency_key = 2; repeated string raw_items_json = 3; }
+message AdmitResponse { string result_json = 1; }
+message ListRequest { string batch_id = 1; }
+message ListResponse { string result_json = 1; }
+message ReconcileRequest { string batch_id = 1; Source source = 2; repeated string raw_items_json = 3; }
+message ReconcileResponse { string result_json = 1; }
+message PromoteRequest {
+  string batch_id = 1;
+  string external_id = 2;
+  string expected_receipt_id = 3;
+  repeated string variant_ids = 4;
+  string channel = 5;
+  string format = 6;
+  string post_type_id = 7;
+  string campaign_id = 8;
+  string project_id = 9;
+}
+message PromoteResponse { string result_json = 1; }

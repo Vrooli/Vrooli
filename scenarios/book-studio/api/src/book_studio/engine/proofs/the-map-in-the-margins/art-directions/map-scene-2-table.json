@@ -1,0 +1,138 @@
+{
+  "variant": 1,
+  "role": "illustration",
+  "title": "The Map in the Margins",
+  "subject": "close view of Mira's rust-coloured sleeve resting beside a folded blank map on a library table, a sharpened pencil and a small brass key, warm lamplight; the map shows only simple plain street lines and one river with no labels or writing anywhere",
+  "style_id": "watercolor-ink-storybook",
+  "style_name": "Watercolor & Ink Storybook",
+  "summary": "Loose ink line with transparent watercolor washes, wet edges and airy paper.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "mood-print-looks#mood-print-looks-botanical-general",
+    "surfaces-materials-finishes#surfaces-materials-finishes-water-ripples",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "seaside-wash",
+      "prompt": "turquoise, sand warm grey and coral",
+      "source": "random"
+    },
+    "lighting": {
+      "option": "mist-light",
+      "prompt": "diffuse misty light with glowing paper highlights",
+      "source": "random"
+    },
+    "surface": {
+      "option": "ink-bleed",
+      "prompt": "expressive ink line with subtle bleed and splatter",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "lighting": "random",
+    "surface": "random"
+  },
+  "prompt": "Interior storybook illustration for a scene about close view of Mira's rust-coloured sleeve resting beside a folded blank map on a library table, a sharpened pencil and a small brass key, warm lamplight; the map shows only simple plain street lines and one river with no labels or writing anywhere. Confident loose ink drawing with transparent watercolor washes, wet-on-wet blooms, bright paper showing through, restrained limited palette, graceful line hierarchy and airy composition. turquoise, sand warm grey and coral diffuse misty light with glowing paper highlights expressive ink line with subtle bleed and splatter Keep the requested quiet text zone as open pale paper wash; no lettering, text or borders. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+  "negative": "heavy opaque paint, dense crosshatching, photorealistic detail, 3d render, plastic colors, text, letters, numbers, watermark, signature, frame, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_illustration",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-illustration",
+      "--prompt",
+      "Interior storybook illustration for a scene about close view of Mira's rust-coloured sleeve resting beside a folded blank map on a library table, a sharpened pencil and a small brass key, warm lamplight; the map shows only simple plain street lines and one river with no labels or writing anywhere. Confident loose ink drawing with transparent watercolor washes, wet-on-wet blooms, bright paper showing through, restrained limited palette, graceful line hierarchy and airy composition. turquoise, sand warm grey and coral diffuse misty light with glowing paper highlights expressive ink line with subtle bleed and splatter Keep the requested quiet text zone as open pale paper wash; no lettering, text or borders. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "--negative",
+      "heavy opaque paint, dense crosshatching, photorealistic detail, 3d render, plastic colors, text, letters, numbers, watermark, signature, frame, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "114427834",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/watercolor-ink-storybook-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior storybook illustration for a scene about close view of Mira's rust-coloured sleeve resting beside a folded blank map on a library table, a sharpened pencil and a small brass key, warm lamplight; the map shows only simple plain street lines and one river with no labels or writing anywhere. Confident loose ink drawing with transparent watercolor washes, wet-on-wet blooms, bright paper showing through, restrained limited palette, graceful line hierarchy and airy composition. turquoise, sand warm grey and coral diffuse misty light with glowing paper highlights expressive ink line with subtle bleed and splatter Keep the requested quiet text zone as open pale paper wash; no lettering, text or borders. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"heavy opaque paint, dense crosshatching, photorealistic detail, 3d render, plastic colors, text, letters, numbers, watermark, signature, frame, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 992 --height 1536 --seed 114427834 --width-in 5.5 --height-in 8.5 --wait --out out/watercolor-ink-storybook-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "page",
+    "live_type": "typeset text in the book layout, never inside the illustration"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "eba556d03770f2b107d98b074bc7cec9a7a0a81849a96e5fc2a53ab28fcd8acb",
+    "negative_sha256": "64e3d32c71e3a43003a82235a2357dcfea8d8b965e0555eb83fc8d87d0fe137f",
+    "seed": 114427834,
+    "aesthetic_refs": [
+      "mood-print-looks#mood-print-looks-botanical-general",
+      "surfaces-materials-finishes#surfaces-materials-finishes-water-ripples",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "one-drawing-hand",
+    "quiet-zone-clear",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "book-interiors 01/picture-book-family",
+    "book-interiors 07/one-hand-one-voice"
+  ],
+  "defaults_why": "",
+  "book_type": "chapter-book",
+  "job_name": "mart2"
+}

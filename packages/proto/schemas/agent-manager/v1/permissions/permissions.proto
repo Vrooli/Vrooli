@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package agent_manager.v1.permissions;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/permissions;permissionsv1";
+
+// PermissionProjectionService is a read-only owner API for onboarding. The
+// authenticated principal is derived from request authentication, never body.
+service PermissionProjectionService {
+  rpc ListPermissionProjection(ListPermissionProjectionRequest) returns (ListPermissionProjectionResponse);
+  rpc ReadPermissionProjection(ReadPermissionProjectionRequest) returns (ReadPermissionProjectionResponse);
+}
+
+message ListPermissionProjectionRequest {
+  uint32 limit = 1;
+  string cursor = 2;
+}
+
+message PermissionScopeDeclaration {
+  string scenario = 1;
+  string scope = 2;
+  string effect = 3;
+  bool run_eligible = 4;
+  repeated string permissions = 5;
+  string command = 6;
+  string service = 7;
+  string method = 8;
+}
+
+message StandingGrantMetadata {
+  string grant_ref = 1;
+  string subject = 2;
+  string approver = 3;
+  repeated string operations = 4;
+  repeated string targets = 5;
+  string state = 6;
+  int32 max_concurrent_runs = 7;
+  double max_run_budget_usd = 8;
+  google.protobuf.Timestamp approved_at = 9;
+  google.protobuf.Timestamp expires_at = 10;
+  google.protobuf.Timestamp revoked_at = 11;
+}
+
+message ListPermissionProjectionResponse {
+  string owner = 1;
+  string source_revision = 2;
+  repeated PermissionScopeDeclaration scope_catalog = 3;
+  repeated StandingGrantMetadata grants = 4;
+  string next_cursor = 5;
+}
+
+message ReadPermissionProjectionRequest {
+  string kind = 1;
+  string reference = 2;
+  string expected_source_revision = 3;
+}
+
+message ReadPermissionProjectionResponse {
+  string owner = 1;
+  string source_revision = 2;
+  oneof value {
+    PermissionScopeDeclaration scope = 3;
+    StandingGrantMetadata grant = 4;
+  }
+}

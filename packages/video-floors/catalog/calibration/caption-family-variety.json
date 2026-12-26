@@ -1,0 +1,35 @@
+{
+  "rule": "caption-family-variety",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "text": {
+        "duration_seconds": 60,
+        "families": [
+          {
+            "id": "word-rise-fade",
+            "class": "word"
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "text": {
+        "duration_seconds": 60,
+        "families": [
+          {
+            "id": "word-rise-fade",
+            "class": "word"
+          },
+          {
+            "id": "stacked-lockup",
+            "class": "lockup"
+          }
+        ]
+      }
+    }
+  }
+}

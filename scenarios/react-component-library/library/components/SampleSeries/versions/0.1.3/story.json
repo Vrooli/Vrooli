@@ -1,0 +1,148 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "illustrative": true,
+        "label": "Revenue sample",
+        "series": [
+          8100,
+          8800,
+          9600,
+          10200,
+          11300,
+          12400
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Revenue sample",
+          "role": "img"
+        },
+        {
+          "attribute": "data-rcl-sample-series",
+          "kind": "attribute",
+          "selector": "[data-rcl-sample-series]",
+          "value": "illustrative"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sample-series] circle",
+          "value": "6"
+        }
+      ],
+      "id": "default",
+      "name": "Illustrative series",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "illustrative": false,
+        "label": "Weekly readings",
+        "series": [
+          30,
+          43,
+          16,
+          17,
+          174,
+          72
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Weekly readings",
+          "role": "img"
+        },
+        {
+          "attribute": "data-rcl-sample-series",
+          "kind": "attribute",
+          "selector": "[data-rcl-sample-series]",
+          "value": "measured"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sample-series] circle",
+          "value": "6"
+        }
+      ],
+      "id": "measured",
+      "name": "Measured series",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "illustrative": false,
+        "label": "Monthly readings",
+        "series": [
+          3,
+          5,
+          4,
+          8,
+          7,
+          12,
+          10,
+          15,
+          14,
+          19,
+          18,
+          24
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sample-series] circle",
+          "value": "12"
+        }
+      ],
+      "id": "many",
+      "name": "Twelve readings",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "illustrative": true,
+        "label": "Revenue sample",
+        "series": [
+          7
+        ]
+      },
+      "expect": [],
+      "id": "one",
+      "name": "A single point",
+      "reason": "A single point is not a series, so nothing is drawn rather than a misleading flat line.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "illustrative": true,
+        "label": "Revenue sample",
+        "series": []
+      },
+      "expect": [],
+      "id": "empty",
+      "name": "No points",
+      "reason": "With no readings there is no line to draw, so the component renders nothing.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    }
+  ],
+  "title": "SampleSeries"
+}

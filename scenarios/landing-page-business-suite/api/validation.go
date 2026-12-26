@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/mail"
+	"strconv"
 	"strings"
 )
 
@@ -71,10 +72,10 @@ func ValidateNonEmpty(value, fieldName string) error {
 func ValidateStringLength(value, fieldName string, minLen, maxLen int) error {
 	length := len(value)
 	if minLen > 0 && length < minLen {
-		return errors.New(fieldName + " must be at least " + string(rune('0'+minLen)) + " characters")
+		return errors.New(fieldName + " must be at least " + strconv.Itoa(minLen) + " characters")
 	}
 	if maxLen > 0 && length > maxLen {
-		return errors.New(fieldName + " must be at most " + string(rune('0'+maxLen)) + " characters")
+		return errors.New(fieldName + " must be at most " + strconv.Itoa(maxLen) + " characters")
 	}
 	return nil
 }
@@ -136,41 +137,6 @@ func ValidateURL(urlStr string) (string, error) {
 	}
 
 	return urlStr, nil
-}
-
-// ValidateURLOptional validates a URL if provided, returns empty string if not provided.
-// This is useful for optional URL fields.
-func ValidateURLOptional(urlStr string) (string, error) {
-	urlStr = strings.TrimSpace(urlStr)
-	if urlStr == "" {
-		return "", nil // Optional - empty is valid
-	}
-	return ValidateURL(urlStr)
-}
-
-// NormalizeRedirectURL validates an optional redirect URL.
-// Allows relative paths ("/success") or absolute http(s) URLs.
-// Returns empty string when input is empty.
-func NormalizeRedirectURL(urlStr string) (string, error) {
-	trimmed := strings.TrimSpace(urlStr)
-	if trimmed == "" {
-		return "", nil
-	}
-	if strings.HasPrefix(trimmed, "/") {
-		return trimmed, nil
-	}
-	return ValidateURL(trimmed)
-}
-
-// NormalizeRedirectURLForHandler validates a redirect URL and writes an error response if invalid.
-// Returns normalized URL and true on success, or empty string and false on failure.
-func NormalizeRedirectURLForHandler(w http.ResponseWriter, urlStr, fieldName string) (string, bool) {
-	normalized, err := NormalizeRedirectURL(urlStr)
-	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "Invalid "+fieldName+" format", ApiErrorTypeValidation)
-		return "", false
-	}
-	return normalized, true
 }
 
 // ValidateURLForHandler validates a URL and writes an error response if invalid.

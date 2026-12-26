@@ -1,0 +1,62 @@
+syntax = "proto3";
+package vrooli.nutrition_planner.v1.fasting;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/fasting;fasting_v1";
+
+service FastingService {
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse);
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (UpdateScheduleResponse);
+  rpc ListOccurrences(ListOccurrencesRequest) returns (ListOccurrencesResponse);
+}
+
+// An empty weekdays list makes one dated fast. A non-empty list repeats on
+// weekdays 0=Sunday through 6=Saturday until end_date, or indefinitely when
+// end_date is empty.
+message Schedule {
+  string id = 1;
+  int64 revision = 2;
+  string start_date = 3;
+  string start_time = 4;
+  string timezone = 5;
+  int32 duration_minutes = 6;
+  repeated int32 weekdays = 7;
+  string end_date = 8;
+  bool active = 9;
+}
+message Occurrence {
+  string schedule_id = 1;
+  int64 schedule_revision = 2;
+  string start_at = 3;
+  string end_at = 4;
+  string timezone = 5;
+}
+message ListSchedulesRequest { string workspace_id = 1; }
+message ListSchedulesResponse { repeated Schedule schedules = 1; }
+message CreateScheduleRequest {
+  string workspace_id = 1;
+  string start_date = 2;
+  string start_time = 3;
+  string timezone = 4;
+  int32 duration_minutes = 5;
+  repeated int32 weekdays = 6;
+  string end_date = 7;
+  reserved 8;
+  string idempotency_key = 9;
+}
+message CreateScheduleResponse { Schedule schedule = 1; }
+message UpdateScheduleRequest {
+  string workspace_id = 1;
+  string id = 2;
+  int64 expected_revision = 3;
+  string start_date = 4;
+  string start_time = 5;
+  string timezone = 6;
+  int32 duration_minutes = 7;
+  repeated int32 weekdays = 8;
+  string end_date = 9;
+  bool active = 10;
+}
+message UpdateScheduleResponse { Schedule schedule = 1; }
+message ListOccurrencesRequest { string workspace_id = 1; string from_date = 2; string to_date = 3; }
+message ListOccurrencesResponse { repeated Occurrence occurrences = 1; }

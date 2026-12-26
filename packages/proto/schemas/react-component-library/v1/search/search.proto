@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.search;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/search;search_v1";
+
+// SearchService is the one retrieval surface for Start, the command palette and
+// Ask. It indexes workspaces, pages, displays, states, page types, assets,
+// experience pages, commands and findings.
+service SearchService {
+  // Search returns ranked, grouped results with honest status and timing.
+  rpc Search(SearchRequest) returns (SearchResponse);
+  // Suggest returns query completions derived from indexed titles and tags.
+  rpc Suggest(SuggestRequest) returns (SuggestResponse);
+  // GetSearchStatus reports index freshness and semantic-leg availability.
+  rpc GetSearchStatus(GetSearchStatusRequest) returns (SearchStatus);
+  // Reindex rebuilds the lexical index from owned sources.
+  rpc Reindex(ReindexRequest) returns (ReindexResponse);
+}
+
+// SearchKind is the result taxonomy. Outcome kinds rank before component kinds.
+enum SearchKind {
+  SEARCH_KIND_UNSPECIFIED = 0;
+  SEARCH_KIND_WORKSPACE = 1;
+  SEARCH_KIND_PAGE = 2;
+  SEARCH_KIND_DISPLAY = 3;
+  SEARCH_KIND_STATE = 4;
+  SEARCH_KIND_PAGE_TYPE = 5;
+  SEARCH_KIND_ASSET = 6;
+  SEARCH_KIND_COMMAND = 7;
+  SEARCH_KIND_EVIDENCE = 8;
+}
+
+// SearchAvailability tells the reader whether an object is built, planned or
+// unavailable so a blueprint never looks like a finished page.
+enum SearchAvailability {
+  SEARCH_AVAILABILITY_UNSPECIFIED = 0;
+  SEARCH_AVAILABILITY_AVAILABLE = 1;
+  SEARCH_AVAILABILITY_DRAFT = 2;
+  SEARCH_AVAILABILITY_PLANNED = 3;
+  SEARCH_AVAILABILITY_UNAVAILABLE = 4;
+}
+
+message SearchResult {
+  string id = 1;
+  SearchKind kind = 2;
+  string title = 3;
+  string subtitle = 4;
+  string snippet = 5;
+  // Canonical UI route for this object.
+  string href = 6;
+  double score = 7;
+  SearchAvailability availability = 8;
+  repeated string badges = 9;
+  // Addressable parent chain, for example workspace/page/display/state.
+  repeated string relations = 10;
+}
+
+message SearchFacetValue {
+  string value = 1;
+  string label = 2;
+  int32 count = 3;
+}
+
+message SearchFacet {
+  string key = 1;
+  string label = 2;
+  repeated SearchFacetValue values = 3;
+}
+
+message SearchRequest {
+  string query = 1;
+  // Optional kind filter; unspecified returns every kind.
+  repeated SearchKind kinds = 2;
+  int32 limit = 3;
+  // Ask is an explicit mode; it never silently replaces lexical results.
+  bool ask = 4;
+}
+
+message SearchResponse {
+  string query = 1;
+  repeated SearchResult results = 2;
+  repeated SearchFacet facets = 3;
+  int32 total = 4;
+  int64 took_ms = 5;
+  SearchStatus status = 6;
+  // answer is populated only for explicit Ask requests. Citations reference
+  // IDs in results; consumers must not infer unsupported citations.
+  AskAnswer answer = 7;
+}
+
+message AskCitation {
+  // ID of a SearchResult supplied as bounded evidence to the answerer.
+  string result_id = 1;
+}
+
+message AskAnswer {
+  string text = 1;
+  repeated AskCitation citations = 2;
+}
+
+message SuggestRequest {
+  string query = 1;
+  int32 limit = 2;
+}
+
+message SuggestResponse {
+  repeated string suggestions = 1;
+}
+
+message GetSearchStatusRequest {}
+
+// SemanticLegState reports the optional AI retrieval leg without pretending it
+// answered when it did not.
+enum SemanticLegState {
+  SEMANTIC_LEG_STATE_UNSPECIFIED = 0;
+  SEMANTIC_LEG_STATE_READY = 1;
+  SEMANTIC_LEG_STATE_DEGRADED = 2;
+  SEMANTIC_LEG_STATE_DISABLED = 3;
+}
+
+message SearchStatus {
+  bool indexed = 1;
+  int32 document_count = 2;
+  string indexed_at = 3;
+  bool stale = 4;
+  string last_error = 5;
+  SemanticLegState semantic_leg = 6;
+}
+
+message ReindexRequest {
+  // When true, rebuild even if the index is current.
+  bool force = 1;
+}
+
+message ReindexResponse {
+  int32 document_count = 1;
+  string indexed_at = 2;
+}

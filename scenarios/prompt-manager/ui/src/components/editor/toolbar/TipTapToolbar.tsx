@@ -29,7 +29,7 @@ import {
 import { ToolbarButton, ToolbarDivider } from './ToolbarButton'
 import { ToolbarDropdown, DropdownItem } from '../ToolbarDropdown'
 import { useToolbarActions } from './useToolbarActions'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import {
   EditorActionButtons,
   EditorToggle,
@@ -82,7 +82,7 @@ export function TipTapToolbar({
   isValid,
 }: TipTapToolbarProps) {
   const actions = useToolbarActions(editor)
-  const isMobile = useIsMobile()
+  const isMobile = useMediaQuery("(max-width: 768px)")
   const editorActions: EditorActionState = {
     isDirty,
     dirtyCount,

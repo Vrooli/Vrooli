@@ -1,0 +1,25 @@
+{
+  "id": "film-picture-gate",
+  "title": "Picture is constant-frame-rate progressive with legal geometry",
+  "domain": "film",
+  "detector": "pictureGateCheck",
+  "severity": "error",
+  "threshold": {
+    "allowedFrameRates": [
+      23.976,
+      24,
+      25,
+      29.97,
+      30,
+      50,
+      59.94,
+      60
+    ],
+    "dimensionsDivisibleBy": 4
+  },
+  "description": "ffprobe values must show constant frame rate on the whitelist, dimensions divisible by four and progressive scan.",
+  "fix": "Re-render with constant frame rate, progressive scan and dimensions divisible by four.",
+  "evidenceGrade": "spec",
+  "source": "video-production-craft/lists/10-deliverables-and-handoff.md#runnable-checks",
+  "calibration": "film-picture-gate.json"
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "text": {
+    "default": "Example item",
+    "label": "Save changes",
+    "children": "Example item",
+    "title": "Example item",
+    "description": "A clear, useful description.",
+    "message": "A clear, useful description.",
+    "placeholder": "Search items",
+    "overflow": "W0123456789ABCDEFGHIJ0123456789KLMNOPQRSTUVWX",
+    "error": "An example error occurred."
+  },
+  "number": 3,
+  "boolean": false,
+  "arrays": {
+    "empty": [],
+    "one": ["Example item"],
+    "many": ["First item", "Second item", "Third item"]
+  },
+  "object": {}
+}

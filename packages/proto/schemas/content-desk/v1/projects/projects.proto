@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package vrooli.content_desk.v1.projects;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/projects;projects_v1";
+
+// ProjectsService owns named editorial scopes used by campaign-free drafts.
+service ProjectsService {
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
+}
+
+message Project {
+  string id = 1;
+  string name = 2;
+  string status = 3;
+}
+message ListProjectsRequest {}
+message ListProjectsResponse { repeated Project projects = 1; }
+message CreateProjectRequest { string name = 1; }
+message CreateProjectResponse { Project project = 1; }

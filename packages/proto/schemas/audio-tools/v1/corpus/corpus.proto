@@ -1,0 +1,267 @@
+syntax = "proto3";
+
+package vrooli.audio_tools.v1.corpus;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/corpus;corpus_v1";
+
+// =============================================================================
+// CORPUS DOMAIN — the speech-eval clip store.
+// =============================================================================
+//
+// @layer 5  (api surface)
+// @domain corpus
+// @stability stable
+//
+// Holds operator-recorded audio clips with corrected ground-truth
+// transcripts for the offline STT eval harness. Metadata lives in the
+// `corpus` SQLite domain; the audio BYTES live in the blob store under the
+// git-ignored runtime data dir (never git, never the DB). Operator-facing
+// and local-only in v1 — not exposed cross-scenario.
+// =============================================================================
+
+service CorpusService {
+  // CreateClip stores the audio bytes in the blob store and the metadata
+  // row, returning the saved clip (without bytes).
+  rpc CreateClip(CreateClipRequest) returns (CreateClipResponse);
+  // ListClips returns clip metadata, newest first, optionally tag-filtered.
+  rpc ListClips(ListClipsRequest) returns (ListClipsResponse);
+  // GetClip returns one clip's metadata.
+  rpc GetClip(GetClipRequest) returns (GetClipResponse);
+  // GetClipAudio streams a clip's audio bytes back for playback/replay.
+  rpc GetClipAudio(GetClipAudioRequest) returns (GetClipAudioResponse);
+  // DeleteClip removes the metadata row and its blob.
+  rpc DeleteClip(DeleteClipRequest) returns (DeleteClipResponse);
+  // ReviewReference updates a transcript and binds explicit review provenance
+  // to the exact saved text, conditional on the currently displayed digest.
+  rpc ReviewReference(ReviewReferenceRequest) returns (ReviewReferenceResponse);
+  // ReviewReferenceGroup applies one corrected transcript to an explicit set
+  // of clips. Every member must have been reviewed directly and is guarded by
+  // its own digest from the reviewer's displayed version.
+  rpc ReviewReferenceGroup(ReviewReferenceGroupRequest) returns (ReviewReferenceGroupResponse);
+  // ReviewAttribution binds an authenticated human review to the exact timed
+  // word and speaker annotation currently displayed to the reviewer.
+  rpc ReviewAttribution(ReviewAttributionRequest) returns (ReviewAttributionResponse);
+  // BackfillSourceLineage applies curator metadata only to clips whose exact
+  // manifest identity still matches; dry_run reports eligible rows without
+  // writing them.
+  rpc BackfillSourceLineage(BackfillSourceLineageRequest) returns (BackfillSourceLineageResponse);
+}
+
+// ClipSource records how a clip was captured.
+enum ClipSource {
+  CLIP_SOURCE_UNSPECIFIED = 0;
+  CLIP_SOURCE_FREE_FORM = 1; // free-form dictation
+  CLIP_SOURCE_SCRIPTED = 2; // a scripted prompt read aloud
+}
+
+enum CorpusSplit {
+  CORPUS_SPLIT_UNSPECIFIED = 0;
+  CORPUS_SPLIT_DEV = 1;
+  CORPUS_SPLIT_HELD_OUT = 2;
+}
+
+enum NoiseCondition {
+  NOISE_CONDITION_UNSPECIFIED = 0;
+  NOISE_CONDITION_CLEAN = 1;
+  NOISE_CONDITION_NOISY = 2;
+}
+
+// Clip is one corpus item's metadata. Audio bytes are NOT carried here —
+// fetch them via GetClipAudio.
+message Clip {
+  string id = 1;
+  string reference_text = 2;
+  repeated string tags = 3;
+  int64 duration_ms = 4;
+  int32 sample_rate_hz = 5;
+  string format = 6; // audioformat hint, e.g. "pcm_s16le"
+  string blob_key = 7;
+  ClipSource source = 8;
+  google.protobuf.Timestamp created_at = 9;
+  string corpus_revision = 10;
+  string license_reference = 11;
+  string speaker_pseudonym = 12;
+  CorpusSplit split = 13;
+  NoiseCondition noise_condition = 14;
+  double snr_db = 15;
+  string content_sha256 = 16;
+  TimedReference timed_reference = 17;
+  ReferenceReview reference_review = 18;
+  // Stable source-family identifier used to find related recordings for
+  // direct, per-clip review. It does not imply transcript equivalence.
+  string source_id = 19;
+  // Accent or variety label supplied by the corpus curator (for example,
+  // "en-US" or "en-GB").
+  string accent_group = 20;
+  string manifest_transcript_sha256 = 21;
+  string lineage_manifest_sha256 = 22;
+  AttributionReview attribution_review = 23;
+}
+
+// Human review of the transcript itself, distinct from word timing review.
+// The server binds this record to the exact reference text digest.
+message ReferenceReview {
+  string reviewer = 1;
+  string protocol = 2;
+  string reviewed_at = 3;
+  string reference_sha256 = 4;
+  string review_group_id = 5;
+}
+
+// Owner-issued review metadata for the exact speaker-attributed timed words.
+// The server derives the digest and authenticated identity binding.
+message AttributionReview {
+  string reviewer = 1;
+  string protocol = 2;
+  string reviewed_at = 3;
+  string timed_reference_sha256 = 4;
+}
+
+// Reviewed word timings and the provenance required to use them as evidence.
+// Human review is asserted by the importer; ingestion validates required fields
+// but does not independently certify that review took place.
+message TimedReference {
+  repeated TimedWord words = 1;
+  TimingProvenance provenance = 2;
+  string words_sha256 = 3;
+}
+
+message TimedWord {
+  string word = 1;
+  double start_seconds = 2;
+  double end_seconds = 3;
+  // Optional anonymous speaker label, stable only within this clip's
+  // reference. Word intervals may overlap across speakers.
+  string speaker_id = 4;
+}
+
+message TimingProvenance {
+  string status = 1; // draft, aligner_only, human_reviewed
+  string source_reference = 2;
+  string alignment_tool = 3;
+  string alignment_model = 4;
+  string reviewer = 5;
+  string review_method = 6;
+  string reviewed_at = 7;
+  string notes = 8;
+}
+
+message CreateClipRequest {
+  bytes audio = 1; // raw bytes in `format`
+  string reference_text = 2;
+  repeated string tags = 3;
+  int64 duration_ms = 4;
+  int32 sample_rate_hz = 5;
+  string format = 6;
+  ClipSource source = 7;
+  string corpus_revision = 8;
+  string license_reference = 9;
+  string speaker_pseudonym = 10;
+  CorpusSplit split = 11;
+  NoiseCondition noise_condition = 12;
+  double snr_db = 13;
+  TimedReference timed_reference = 14;
+  ReferenceReview reference_review = 15;
+}
+
+message CreateClipResponse {
+  Clip clip = 1;
+}
+
+message ListClipsRequest {
+  string tag_contains = 1; // optional substring filter on tags
+  int32 limit = 2; // 0 = no limit
+  int32 offset = 3;
+}
+
+message ListClipsResponse {
+  repeated Clip clips = 1;
+}
+
+message GetClipRequest {
+  string id = 1;
+}
+
+message GetClipResponse {
+  Clip clip = 1;
+}
+
+message GetClipAudioRequest {
+  string id = 1;
+}
+
+message GetClipAudioResponse {
+  bytes audio = 1;
+  Clip clip = 2;
+}
+
+message DeleteClipRequest {
+  string id = 1;
+}
+
+message DeleteClipResponse {}
+
+message ReviewReferenceRequest {
+  string id = 1;
+  string expected_reference_sha256 = 2;
+  string reference_text = 3;
+  string reviewer = 4;
+  string protocol = 5;
+}
+
+message ReviewReferenceResponse { Clip clip = 1; }
+
+message ReviewAttributionRequest {
+  string id = 1;
+  string expected_timed_reference_sha256 = 2;
+  string protocol = 3;
+}
+
+message ReviewAttributionResponse { Clip clip = 1; }
+
+// One explicitly reviewed clip and the digest of the reference shown to the
+// reviewer. The server rejects the whole request if any member is stale.
+message ReviewReferenceGroupMember {
+  string id = 1;
+  string expected_reference_sha256 = 2;
+}
+
+message ReviewReferenceGroupRequest {
+  repeated ReviewReferenceGroupMember members = 1;
+  string reference_text = 2;
+  string reviewer = 3;
+  string protocol = 4;
+}
+
+message ReviewReferenceGroupResponse {
+  repeated Clip clips = 1;
+  int32 affected_count = 2;
+}
+
+// One clip entry from a trusted source manifest. The server requires exact
+// matches for clip_id, corpus_revision, content_sha256, and
+// manifest_transcript_sha256 before changing any metadata.
+message SourceLineageBackfillEntry {
+  string clip_id = 1;
+  string corpus_revision = 2;
+  string content_sha256 = 3;
+  string manifest_transcript_sha256 = 4;
+  string source_id = 5;
+  string speaker_pseudonym = 6;
+  string accent_group = 7;
+  CorpusSplit split = 8;
+  string license_reference = 9;
+  string manifest_sha256 = 10;
+}
+
+message BackfillSourceLineageRequest {
+  repeated SourceLineageBackfillEntry entries = 1;
+  bool dry_run = 2;
+}
+
+message BackfillSourceLineageResponse {
+  int32 would_update_count = 1;
+  int32 updated_count = 2;
+}

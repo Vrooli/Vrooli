@@ -3,9 +3,10 @@ package main
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
+
+	httpx "github.com/vrooli/api-core/servertest"
 
 	"github.com/vrooli/api-core/discovery"
 )
@@ -16,12 +17,12 @@ func TestPeriodicCapture_SkipsWhenBASUnavailable(t *testing.T) {
 	// Create a registry where BAS is unavailable
 	registry := NewCapabilityRegistry(
 		[]CapabilityDef{{
-			ID:             "browser-automation-studio",
+			ID:             "device-control",
 			DependencyKind: DependencyScenario,
-			DependencySlug: "browser-automation-studio",
+			DependencySlug: "device-control",
 		}},
 		map[string]StatusChecker{
-			"browser-automation-studio": &fakeChecker{status: StatusUnavailable},
+			"device-control": &fakeChecker{status: StatusUnavailable},
 		},
 		1*time.Second,
 	)
@@ -60,19 +61,18 @@ func TestPeriodicCapture_StartStop(t *testing.T) {
 	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	})
-	server := httptest.NewServer(mux)
-	defer server.Close()
+	server := httpx.NewHandlerServer(t, mux)
 
 	registry := NewCapabilityRegistry(
 		[]CapabilityDef{{
-			ID:             "browser-automation-studio",
+			ID:             "device-control",
 			DependencyKind: DependencyScenario,
-			DependencySlug: "browser-automation-studio",
+			DependencySlug: "device-control",
 		}},
 		map[string]StatusChecker{
-			"browser-automation-studio": &ScenarioChecker{
-				Slug:     "browser-automation-studio",
-				Client:   server.Client(),
+			"device-control": &ScenarioChecker{
+				Slug:     "device-control",
+				Client:   httpx.TestClient(),
 				Resolver: discovery.NewStaticResolver(server.URL),
 			},
 		},

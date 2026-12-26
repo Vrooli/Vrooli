@@ -1,0 +1,27 @@
+{
+  "category": "uncategorized",
+  "deprecatedVersions": [],
+  "description": "Live character-count feedback and optional limit message for editable text controls",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Character Count",
+  "draft": "",
+  "entry": "CharacterCount.tsx",
+  "evictedVersions": [
+    "0.1.1"
+  ],
+  "kind": "control",
+  "latest": "0.1.2",
+  "libraryId": "react-component-library:CharacterCount",
+  "slot": "ui-primitive",
+  "supplemental": true,
+  "tags": [
+    "forms",
+    "feedback"
+  ]
+}

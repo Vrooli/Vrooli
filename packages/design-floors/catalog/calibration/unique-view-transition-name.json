@@ -1,0 +1,5 @@
+{
+  "rule": "unique-view-transition-name",
+  "broken": { "input": { "measurement": { "violations": 1, "sample": "hero" } }, "expected": "fail" },
+  "clean": { "input": { "measurement": { "violations": 0 } }, "expected": "pass" }
+}

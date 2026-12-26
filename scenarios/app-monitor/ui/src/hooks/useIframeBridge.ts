@@ -12,7 +12,9 @@ import type {
   BridgeInspectResultPayload,
   BridgeShortcutIntent,
 } from '@vrooli/iframe-bridge';
+import { HOST_SHORTCUT_ACTION_NAVIGATE_SCENARIO } from '@vrooli/iframe-bridge';
 import { logger } from '@/services/logger';
+import { isTrustedScenarioNavigationMessage } from './scenarioNavigationMessagePolicy';
 
 type BridgeHelloMessage = {
   v: 1;
@@ -638,6 +640,11 @@ export const useIframeBridge = ({ iframeRef, previewUrl, onLocation, onShortcut 
         }
 
         case 'SHORTCUT': {
+          if (message.intent?.action === HOST_SHORTCUT_ACTION_NAVIGATE_SCENARIO
+            && !isTrustedScenarioNavigationMessage(message.intent, event.origin, window.location.origin)) {
+            logger.warn('[Bridge] Rejected scenario navigation from a non-host origin', { received: event.origin });
+            break;
+          }
           onShortcut?.(message);
           break;
         }

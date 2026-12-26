@@ -1,0 +1,42 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "research-desk.claim-review-evidence",
+  "version": "1",
+  "purpose": "Read scoped math or physics peer-review evidence for one exact claim, target and draft through the Math Research owner.",
+  "owner_skill": "research-desk",
+  "helpers": {"program": "1"},
+  "inputs": {
+    "claim_id": {"type": "string", "required": true, "description": "Immutable Math Research claim ID."},
+    "target_sha256": {"type": "string", "required": true, "description": "Exact reviewed target SHA-256."},
+    "draft_sha256": {"type": "string", "required": true, "description": "Exact reviewed draft SHA-256."},
+    "after_review_id": {"type": "string", "default": "", "description": "Optional cursor from the previous owner page."}
+  },
+  "assumptions": [
+    "Math Research owns review records and the disposition of peer-review evidence."
+  ],
+  "invariants": [
+    "Always filter by both exact digests. Never mix review records from multiple draft or target versions.",
+    "Return one owner page of identities, verdicts, evidence kinds and finding counts, plus the owner's exact-pair dispositions.",
+    "An empty read, a page with more results and an unavailable owner remain distinguishable.",
+    "Omit draft text, arbitrary reviewer labels and finding bodies."
+  ],
+  "bindings": [
+    {"id": "math-research/claim/peer-reviews", "effect": "read"}
+  ],
+  "outputs": {
+    "status": {"enum": ["ok", "partial", "failed", "refused", "unavailable"], "note": "ok means a complete owner read, even when no reviews exist. partial includes an owner cursor for remaining rows."},
+    "phase": {"enum": ["validate", "collect", "report"]},
+    "signals": {
+      "reviews": "One page of review identities, evidence kinds, verdicts, finding counts and optional linked replay IDs.",
+      "dispositions": "Owner evidence-kind verdicts for the exact target and draft.",
+      "next_after_review_id": "Owner cursor for the next page, empty if complete."
+    },
+    "errors": {"classes": ["invalid_input", "invalid_response", "scenario_unreachable", "no_grant", "not_run_eligible", "ambiguous_response", "deadline_exceeded", "binding_error", "kernel_runtime", "remote_error", "no_governed_binding"]},
+    "evidence": "Claim, review and replay identities from Math Research."
+  },
+  "budget": {"wall_ms": 30000, "inference_calls": 0, "delegated_runs": 0, "materialize_limit": 20, "output_bytes": 65536},
+  "fixtures": [
+    {"id": "missing-exact-digest", "inputs": {"claim_id": "claim-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "target_sha256": "invalid", "draft_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, "expect": {"status": ["failed"], "signals": {"reviews": []}}}
+  ],
+  "rung": "S3"
+}

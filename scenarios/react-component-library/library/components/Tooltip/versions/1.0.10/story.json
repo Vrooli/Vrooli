@@ -1,0 +1,225 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "closeDelay": 100,
+        "defaultOpen": true,
+        "delay": 0,
+        "placement": "top"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Identity",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen · Online",
+          "role": "tooltip"
+        },
+        {
+          "kind": "role",
+          "name": "Maya Chen",
+          "role": "button"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-tooltip]",
+          "value": "top"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Open tooltip on its trigger",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "closeDelay": 100,
+        "defaultOpen": true,
+        "delay": 0,
+        "placement": "bottom"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Identity",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "bottom"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen · Online",
+          "role": "tooltip"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-tooltip]",
+          "value": "bottom"
+        }
+      ],
+      "id": "placement-bottom",
+      "name": "Placed bottom",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "closeDelay": 100,
+        "defaultOpen": true,
+        "delay": 0,
+        "placement": "start"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Identity",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "start"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen · Online",
+          "role": "tooltip"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-tooltip]",
+          "value": "start"
+        }
+      ],
+      "id": "placement-start",
+      "name": "Placed start",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "closeDelay": 100,
+        "defaultOpen": true,
+        "delay": 0,
+        "placement": "end"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Identity",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "end"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen · Online",
+          "role": "tooltip"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-tooltip]",
+          "value": "end"
+        }
+      ],
+      "id": "placement-end",
+      "name": "Placed end",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "closeDelay": 100,
+        "defaultOpen": true,
+        "delay": 0,
+        "placement": "top"
+      },
+      "composition": {
+        "specimen": {
+          "export": "EmptyContent",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-tooltip-content]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Tooltip without content renders nothing",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "closeDelay": 100,
+        "defaultOpen": true,
+        "delay": 0,
+        "placement": "top"
+      },
+      "composition": {
+        "specimen": {
+          "export": "LongContent",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Maya Chen is the owner of this workspace, signed in on three devices, and last active a few minutes ago from the Berlin office network."
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tooltip-content]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long content wraps instead of clipping",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Tooltip"
+}

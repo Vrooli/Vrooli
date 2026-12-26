@@ -1,0 +1,333 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Inbox",
+        "dot": false,
+        "max": 99,
+        "tone": "neutral",
+        "value": 7
+      },
+      "description": "A count badge sits on the corner of the element it decorates.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Inbox"
+        },
+        {
+          "kind": "text",
+          "value": "7"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "neutral"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Count on an anchor",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Inbox",
+        "dot": false,
+        "max": 99,
+        "tone": "info",
+        "value": 7
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "info"
+        ]
+      },
+      "description": "The info tone colours the badge.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "7"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "info"
+        }
+      ],
+      "id": "tone-info",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Info tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Inbox",
+        "dot": false,
+        "max": 99,
+        "tone": "success",
+        "value": 7
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "success"
+        ]
+      },
+      "description": "The success tone colours the badge.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "7"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "success"
+        }
+      ],
+      "id": "tone-success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Success tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Inbox",
+        "dot": false,
+        "max": 99,
+        "tone": "warning",
+        "value": 7
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "warning"
+        ]
+      },
+      "description": "The warning tone colours the badge.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "7"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "warning"
+        }
+      ],
+      "id": "tone-warning",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Warning tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Inbox",
+        "dot": false,
+        "max": 99,
+        "tone": "danger",
+        "value": 7
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "description": "The danger tone colours the badge.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "7"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "danger"
+        }
+      ],
+      "id": "tone-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Danger tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "badgeLabel": "Unread activity",
+        "children": "Inbox",
+        "dot": true,
+        "max": 99,
+        "tone": "danger"
+      },
+      "description": "A dot marks unread activity without a number.",
+      "expect": [
+        {
+          "attribute": "data-dot",
+          "kind": "attribute",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "1"
+        }
+      ],
+      "id": "dot",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Dot",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Inbox",
+        "dot": false,
+        "max": 99,
+        "tone": "neutral",
+        "value": 1500
+      },
+      "description": "A count above the maximum is capped with a plus.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "99+"
+        }
+      ],
+      "id": "capped",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Count above the maximum",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Inbox",
+        "dot": false,
+        "max": 99,
+        "tone": "neutral",
+        "value": ""
+      },
+      "description": "Without a value no badge is drawn.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Inbox"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "0"
+        }
+      ],
+      "id": "no-count",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No count",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "dot": false,
+        "max": 99,
+        "tone": "neutral",
+        "value": 7
+      },
+      "description": "A badge on an empty anchor still draws its indicator.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "7"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty anchor",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Notifications from the regional operations review board https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef",
+        "dot": false,
+        "max": 99,
+        "tone": "neutral",
+        "value": "1234567890123456789012345678901234567890"
+      },
+      "description": "A long anchor label and count stay inside the component's box.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-notification-badge]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long anchor and count",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "NotificationBadge"
+}

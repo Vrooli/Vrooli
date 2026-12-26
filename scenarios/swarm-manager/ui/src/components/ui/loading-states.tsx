@@ -1,7 +1,7 @@
 import { Loader2 } from "lucide-react";
 import * as config from "../../config";
 import { cn } from "../../lib";
-import { Card } from "./card";
+import { Card } from "./card-adapter";
 
 interface SkeletonBlockProps {
   className?: string;
@@ -49,7 +49,7 @@ function ListSkeleton() {
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }).map((_, index) => (
-          <div key={`list-skeleton-${index}`} className="rounded-xl border border-white/10 bg-slate-800/35 p-4">
+          <div key={`list-skeleton-${index}`} className="rounded-xl border border-white/10 bg-app-surface-muted/35 p-4">
             <SkeletonBlock className="h-5 w-3/5" />
             <SkeletonBlock className="mt-3 h-4 w-full" />
             <SkeletonBlock className="mt-2 h-4 w-4/5" />
@@ -146,7 +146,7 @@ export function PanelLoadingState({ label, testId }: { label: string; testId?: s
   if (!shouldUseSkeletonLoading()) {
     return (
       <div
-        className="rounded-lg border border-white/10 bg-slate-800/40 p-4 text-sm text-slate-300"
+        className="rounded-lg border border-white/10 bg-app-surface-muted/40 p-4 text-sm text-slate-300"
         data-testid={testId}
         role="status"
         aria-live="polite"
@@ -162,7 +162,7 @@ export function PanelLoadingState({ label, testId }: { label: string; testId?: s
 
   return (
     <div
-      className="space-y-3 rounded-lg border border-white/10 bg-slate-800/40 p-4"
+      className="space-y-3 rounded-lg border border-white/10 bg-app-surface-muted/40 p-4"
       data-testid={testId}
       role="status"
       aria-live="polite"

@@ -1,0 +1,23 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "mcp-registry",
+    "display_name": "github.com/vrooli/mcp-registry",
+    "description": "Safe shared projection for the public Model Context Protocol Registry.",
+    "kind": "go_runtime",
+    "language": "go",
+    "module_identifiers": ["github.com/vrooli/mcp-registry"],
+    "adoption": {
+      "scenario_adoptable": true,
+      "allowed_consumers": ["scenario_api", "scenario_cli", "template_api", "template_cli"],
+      "adoption_modes": ["go_module_replace"]
+    },
+    "lifecycle": {},
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    },
+    "docs": ["packages/mcp-registry/README.md", "docs/package-governance.md"]
+  }
+}

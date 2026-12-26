@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package vrooli.source_ledger.v1.shared;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared;shared_v1";
+
+// Attribution declared for an immutable observation. The journal records the
+// submitter separately. A reference does not attest authorship or truth.
+message SourceReference {
+  // Stable publisher or source identifier used by corpus trust decisions.
+  // Positive publisher trust requires the verified submitter principal_id.
+  string source_id = 1;
+  string author = 2;
+  string artifact_uri = 3;
+  string artifact_version = 4;
+  // Stable identifier of the original evidence chain for derivative copies.
+  string evidence_chain_id = 5;
+  // SHA-256 of the cited artifact, when available, as lowercase hexadecimal.
+  string artifact_sha256 = 6;
+}
+
+enum TrustState {
+  TRUST_STATE_UNSPECIFIED = 0;
+  TRUST_STATE_UNREVIEWED = 1;
+  TRUST_STATE_ACCEPTED = 2;
+  TRUST_STATE_DISPUTED = 3;
+  TRUST_STATE_QUARANTINED = 4;
+}
+
+// A decision targets the same identifier recorded in each observation. An
+// artifact target without a version applies to every version of that URI.
+message TrustTarget {
+  oneof identifier {
+    string source_id = 1;
+    ArtifactTarget artifact = 2;
+    string evidence_chain_id = 3;
+    // An exact immutable Journal entry. This can record acceptance after
+    // inspecting an imported artifact, independent of publisher identity.
+    string entry_id = 4;
+  }
+}
+
+message ArtifactTarget {
+  string uri = 1;
+  string version = 2;
+}
+
+message TrustDecision {
+  TrustTarget target = 1;
+  TrustState state = 2;
+  string reason = 3;
+  string reviewer_id = 4;
+  google.protobuf.Timestamp recorded_at = 5;
+  int64 revision = 6;
+}
+
+// The verified actor who wrote the observation. Absent on older records and
+// when there was no authenticated principal. Subject is scoped to its issuer.
+message Submitter {
+  string principal_id = 1;
+  string subject = 2;
+  string actor_kind = 3;
+  string identity_source = 4;
+  string issuer = 5;
+  string realm = 6;
+}

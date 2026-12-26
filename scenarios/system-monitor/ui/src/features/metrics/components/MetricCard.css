@@ -1,0 +1,110 @@
+.metric-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "identity measure action";
+  align-items: center;
+  gap: var(--space-lg);
+  min-block-size: 4.5rem;
+}
+
+.metric-card__identity {
+  display: grid;
+  grid-area: identity;
+}
+.metric-card__source[data-rcl-icon-button] {
+  flex: 0 0 auto;
+  inline-size: var(--control-size-xs);
+  block-size: var(--control-size-xs);
+  color: var(--color-text-muted);
+}
+.metric-card__source[data-rcl-icon-button]:hover { color: var(--color-foreground); }
+.metric-card__source[data-rcl-icon-button]:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.metric-card__measure {
+  display: grid;
+  grid-area: measure;
+  justify-items: end;
+}
+
+.metric-card__loading-placeholder--quiet,
+.metric-card__reason--reserved,
+.metric-card__evidence--reserved {
+  visibility: hidden;
+}
+.metric-card__figure {
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  line-height: 1;
+}
+.metric-card__figure-value {
+  font-weight: 600;
+  letter-spacing: -.03em;
+}
+
+.metric-card__reason,
+.metric-card__evidence--detailed,
+.metric-card__evidence--compact {
+  min-height: 1.4em;
+  line-height: 1.4;
+}
+.metric-card__reason {
+  overflow-wrap: anywhere;
+}
+
+.metric-card__evidence--detailed,
+.metric-card__evidence--compact {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2xs);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.metric-card__evidence-time {
+  flex: 0 0 auto;
+}
+.metric-card__action {
+  grid-area: action;
+}
+.metric-card__quick {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border-block-start: var(--border-hairline) solid var(--color-border);
+  padding-block-start: var(--space-2xs);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+.metric-card__quick summary { width: fit-content; cursor: pointer; color: var(--color-foreground); }
+.metric-card__quick-state { margin: var(--space-2xs) 0 0; }
+.metric-card__quick-list { display: grid; gap: var(--space-3xs); margin: var(--space-2xs) 0 0; padding: 0; list-style: none; }
+.metric-card__quick-list li { display: flex; justify-content: space-between; gap: var(--space-sm); min-width: 0; }
+.metric-card__quick-list li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.metric-card__quick-age { display: block; margin-block-start: var(--space-2xs); }
+
+@container signal-grid (max-width: 48rem) {
+  .metrics-grid .metric-card {
+    min-block-size: 4.75rem;
+    gap: var(--space-3xs) var(--space-xs);
+  }
+  .metrics-grid .metric-card__measure { justify-items: start; }
+}
+
+@container signal-grid (min-width: 64rem) {
+  .metrics-grid .metric-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "identity measure" "identity action";
+    min-block-size: 5rem;
+    gap: var(--space-xs) var(--space-sm);
+  }
+  .metrics-grid .metric-card__measure { justify-items: end; }
+}
+
+/* A narrow card must be able to leave the phone's multi-column ledger. */
+@container metric-signal (max-width: 18rem) {
+  .metrics-grid .metric-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identity" "measure" "action";
+  }
+  .metrics-grid .metric-card__measure { justify-items: start; }
+  .metrics-grid .metric-card__reason { white-space: normal; }
+}

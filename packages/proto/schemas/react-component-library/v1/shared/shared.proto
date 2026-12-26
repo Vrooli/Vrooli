@@ -1,0 +1,220 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.shared;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/shared;shared_v1";
+
+import "google/protobuf/struct.proto";
+
+// @stability stable
+
+// Canonical support contracts reused across React Component Library domains.
+// Field numbers and proto types are unchanged; only their package identity has
+// moved from preview/sketch into this shared namespace. This changes protobuf
+// fully-qualified names, so external clients that bind descriptors or type
+// URLs to the old names must regenerate; first-party API/CLI consumers have
+// been migrated, and Connect service paths and JSON field names are unchanged.
+message AssetReference {
+  string asset = 1;
+  string version = 2;
+}
+
+message CandidateReference {
+ string scenario = 1;
+ string design_id = 2;
+ string hash = 3;
+}
+
+message CandidateRefinement {
+ int32 round = 1;
+ int32 budget = 2;
+ string reason = 3;
+ repeated string requested_regions = 4;
+ repeated string changed_regions = 5;
+ string broader_change_reason = 6;
+}
+
+message CandidateResponse {
+ CandidateRefinement refinement = 7;
+ string parent_hash = 6;
+ CandidateReference candidate = 1;
+ string page = 2;
+ string base_hash = 3;
+ Sketch sketch = 4;
+ repeated SketchRegion declared_regions = 5;
+}
+
+message DesignConstraints {
+ string design_source = 1;
+ // Exact source bytes consulted when proposing; not a conformance receipt.
+ string design_source_hash = 4;
+ optional bool preserve_routes = 2;
+ optional bool preserve_business_behavior = 3;
+}
+
+message DesignIntent {
+ DesignConstraints constraints = 8;
+ string intent = 1;
+ repeated string users = 2;
+ repeated string primary_tasks = 3;
+ string target = 4;
+ string kit = 5;
+ repeated string required_capabilities = 6;
+ repeated string viewports = 7;
+}
+
+message DesignProposal {
+ string title = 1;
+ Sketch sketch = 2;
+ repeated string obligations = 3;
+}
+
+message DesignSourceSnapshot {
+ string path = 1;
+ string content_hash = 2;
+ string content = 3;
+}
+
+message Fill {
+  string asset = 1;
+  string version = 2;
+  string placeholder = 3;
+  string intent = 4;
+}
+
+message Grid {
+  int32 x = 1;
+  int32 y = 2;
+  int32 w = 3;
+  int32 h = 4;
+}
+
+message Placement {
+  string region = 1;
+  Fill fills = 2;
+  string state = 3;
+  string note = 4;
+  string intent = 5;
+}
+
+message ProposeSketchRequest {
+ SketchTarget target = 1;
+ string expected_content_hash = 2;
+ DesignIntent intent = 3;
+ int32 candidate_limit = 4;
+}
+
+message ProposeSketchResponse {
+ DesignSourceSnapshot design_source = 5;
+ string content_hash = 1;
+ repeated DesignProposal candidates = 2;
+ string retrieval_mode = 3;
+ repeated string diagnostics = 4;
+}
+
+message RenderCandidateRequest {
+ CandidateReference candidate = 1;
+ string missing_label = 2;
+ string failed_label = 3;
+ string kit = 4;
+ string theme = 5;
+ string direction = 6;
+ // Optional declared $preview state; participates in the render identity.
+ string preview_state = 7;
+}
+
+message RenderFixture {
+ string target = 1;
+ string asset = 2;
+ string version = 3;
+ string state = 4;
+ string field = 5;
+ repeated string prop = 6;
+}
+
+message RenderRegion {
+ // Optional containing region. Slot is relative to that asset's props;
+ // absent means the page template. Parents must form an acyclic graph.
+ string parent = 7;
+ string story = 6;
+ string template_region = 5;
+ string id = 1;
+ string export = 2;
+ repeated string slot = 3;
+ bool optional = 4;
+}
+
+message RenderSettings {
+ string template_export = 1;
+ repeated RenderRegion regions = 2;
+ google.protobuf.Struct bindings = 3;
+ repeated RenderFixture fixtures = 4;
+}
+
+message Sketch {
+  string viewport = 1;
+  AssetReference template = 2;
+  repeated Placement placements = 3;
+  repeated UnplacedItem unplaced = 4;
+  repeated SketchNote notes = 5;
+  repeated SketchRegion regions = 6;
+  RenderSettings render = 7;
+ DesignIntent intent = 8;
+}
+
+message SketchNote {
+  string scope = 1;
+  string text = 2;
+}
+
+message SketchRegion {
+  bool locked = 6;
+  string origin = 5;
+  string id = 1;
+  string note = 2;
+  repeated string elements = 3;
+  Grid grid = 4;
+}
+
+message SketchTarget {
+  string scenario = 1;
+  string page = 2;
+}
+
+message UnplacedItem {
+  string was = 1;
+  string reason = 2;
+  string region = 3;
+  Placement placement = 4;
+}
+
+message CompositionGap { string region = 1; string code = 2; string message = 3; bool required = 4; }
+
+message CompositionRenderTarget {
+ // Digests of independently comparable rendering inputs and generated harness.
+ map<string, string> input_hashes = 9;
+ string revision = 1;
+ string render_hash = 2;
+ string html_sha256 = 3;
+ string inputs_sha256 = 4;
+ string kind = 5;
+ string kit = 6;
+ string theme = 7;
+ string direction = 8;
+}
+
+message GetCompositionBundleResponse {
+ string revision = 1;
+ string source = 2;
+ string js = 3;
+ string sha256 = 4;
+ repeated string warnings = 5;
+ repeated CompositionGap gaps = 6;
+}
+
+message RenderCompositionResponse {
+ GetCompositionBundleResponse bundle = 1;
+ string html = 2;
+ string render_hash = 3;
+ CompositionRenderTarget target = 4;
+}

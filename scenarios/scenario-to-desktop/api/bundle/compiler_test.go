@@ -1,10 +1,35 @@
 package bundle
 
 import (
+	"bytes"
+	"debug/buildinfo"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
-	bundlemanifest "scenario-to-desktop-runtime/manifest"
+	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
+
+func assertPortableGoBinary(t *testing.T, output, source string) {
+	t.Helper()
+	data, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte(filepath.ToSlash(source))) {
+		t.Errorf("%s contains its build directory", output)
+	}
+	info, err := buildinfo.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, setting := range info.Settings {
+		if strings.HasPrefix(setting.Key, "vcs.") {
+			t.Errorf("%s contains checkout metadata %s", output, setting.Key)
+		}
+	}
+}
 
 func TestDefaultServiceCompilerCompile(t *testing.T) {
 	compiler := &defaultServiceCompiler{
@@ -24,6 +49,174 @@ func TestDefaultServiceCompilerCompile(t *testing.T) {
 			t.Error("expected error for unsupported build type")
 		}
 	})
+}
+
+func TestFindNpmEntryPointPrefersRecognizedServerEntrypoints(t *testing.T) {
+	dist := t.TempDir()
+	if _, err := findNpmEntryPoint(dist); err == nil {
+		t.Fatal("expected an error when dist has no supported entrypoint")
+	}
+	if err := os.WriteFile(filepath.Join(dist, "main.js"), []byte("main"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := findNpmEntryPoint(dist); err != nil || got != "main.js" {
+		t.Fatalf("findNpmEntryPoint() = %q, %v; want main.js, nil", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(dist, "index.js"), []byte("index"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dist, "server.js"), []byte("server"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := findNpmEntryPoint(dist); err != nil || got != "server.js" {
+		t.Fatalf("findNpmEntryPoint() = %q, %v; want server.js, nil", got, err)
+	}
+}
+
+func TestAssembleNpmOutputProducesPortableLaunchers(t *testing.T) {
+	src := t.TempDir()
+	dist := filepath.Join(src, "dist")
+	if err := os.MkdirAll(filepath.Join(dist, "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dist, "server.js"), []byte("console.log('ready')"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dist, "nested", "asset.txt"), []byte("asset"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(src, "node_modules", "example"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "node_modules", "example", "index.js"), []byte("module"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "package.json"), []byte(`{"name":"desktop-service"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(t.TempDir(), "bundle")
+	if err := assembleNpmOutput(src, out, dist, "server.js", "windows"); err != nil {
+		t.Fatalf("assembleNpmOutput: %v", err)
+	}
+	for _, path := range []string{"dist/server.js", "dist/nested/asset.txt", "node_modules/example/index.js", "package.json", "run.sh", "run.cmd"} {
+		if _, err := os.Stat(filepath.Join(out, path)); err != nil {
+			t.Fatalf("expected packaged %s: %v", path, err)
+		}
+	}
+	runSH, err := os.ReadFile(filepath.Join(out, "run.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(runSH), "exec node dist/server.js \"$@\"") {
+		t.Fatalf("run.sh does not invoke the selected entrypoint: %s", runSH)
+	}
+	runCMD, err := os.ReadFile(filepath.Join(out, "run.cmd"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(runCMD), `node dist\server.js %*`) {
+		t.Fatalf("run.cmd does not invoke the selected entrypoint: %s", runCMD)
+	}
+}
+
+func TestCompileCustomBinaryRequiresCommand(t *testing.T) {
+	err := compileCustomBinary(t.TempDir(), filepath.Join(t.TempDir(), "output"), "linux", "amd64", &bundlemanifest.BuildConfig{})
+	if err == nil || !strings.Contains(err.Error(), "requires args") {
+		t.Fatalf("compileCustomBinary() error = %v, want missing-command error", err)
+	}
+}
+
+func TestDefaultServiceCompilerCompilesGoAndCustomServices(t *testing.T) {
+	compiler := &defaultServiceCompiler{platform: &defaultPlatformResolver{}, fileOps: &defaultFileOperations{}}
+
+	t.Run("go service", func(t *testing.T) {
+		root := t.TempDir()
+		src := filepath.Join(root, "service")
+		if err := os.MkdirAll(src, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte("module fixture\n\ngo 1.22\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		svc := bundlemanifest.Service{ID: "fixture", Build: &bundlemanifest.BuildConfig{Type: "go", SourceDir: "service", EntryPoint: "."}}
+		out, err := compiler.Compile(svc, "linux-amd64", root)
+		if err != nil {
+			t.Fatalf("compile Go service: %v", err)
+		}
+		assertPortableGoBinary(t, out, src)
+
+		// A manifest path alone cannot bind a prebuilt file to the current
+		// source or runtime home. Supply a stale file under that path.
+		if err := os.WriteFile(filepath.Join(root, "old"), []byte("stale"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		svc.Binaries = map[string]bundlemanifest.Binary{"linux-amd64": {Path: "old"}}
+		p := NewPackager()
+		if got := p.planServicePlatform(svc, "linux-amd64", root); got.Disposition != "build-configured" {
+			t.Errorf("expected a Go source build, got %+v", got)
+		}
+		copied, err := p.stageServiceBinaries(svc, []string{"linux-amd64"}, t.TempDir(), root, root)
+		if err != nil || len(copied) != 1 {
+			t.Fatalf("stage Go service %v: %v", copied, err)
+		}
+		assertPortableGoBinary(t, copied[0], src)
+		svc.Build.SourceDir = "missing"
+		if _, err := p.stageServiceBinaries(svc, []string{"linux-amd64"}, t.TempDir(), root, root); err == nil {
+			t.Fatal("accepted the stale binary after the source build failed")
+		}
+	})
+
+	t.Run("custom service substitutes output placeholder", func(t *testing.T) {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, "service"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		out, err := compiler.Compile(bundlemanifest.Service{ID: "custom", Build: &bundlemanifest.BuildConfig{
+			Type: "custom", SourceDir: "service", OutputPattern: "out/{{platform}}/artifact", Args: []string{"sh", "-c", "printf built > \"$1\"", "ignored", "{{output}}"},
+		}}, "linux-amd64", root)
+		if err != nil {
+			t.Fatalf("compile custom service: %v", err)
+		}
+		data, err := os.ReadFile(out)
+		if err != nil || string(data) != "built" {
+			t.Fatalf("custom output = %q, %v", data, err)
+		}
+	})
+}
+
+func TestRuntimeBinariesOmitBuildLocation(t *testing.T) {
+	src := t.TempDir()
+	if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte("module fixture\n\ngo 1.22\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"runtime", "runtimectl"} {
+		dir := filepath.Join(src, "cmd", target)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := filepath.Join(src, target)
+		if err := (&defaultRuntimeBuilder{}).Build(src, out, "linux", "amd64", target); err != nil {
+			t.Fatal(err)
+		}
+		assertPortableGoBinary(t, out, src)
+	}
+}
+
+func TestCompilerRejectsMissingSourceAndUnknownRuntimeTarget(t *testing.T) {
+	compiler := &defaultServiceCompiler{platform: &defaultPlatformResolver{}, fileOps: &defaultFileOperations{}}
+	if _, err := compiler.Compile(bundlemanifest.Service{ID: "missing", Build: &bundlemanifest.BuildConfig{Type: "go", SourceDir: "missing"}}, "linux-amd64", t.TempDir()); err == nil {
+		t.Fatal("expected missing source error")
+	}
+	if err := (&defaultRuntimeBuilder{}).Build(t.TempDir(), filepath.Join(t.TempDir(), "runtime"), "linux", "amd64", "unknown"); err == nil {
+		t.Fatal("expected unknown runtime target error")
+	}
 }
 
 func TestRustTarget(t *testing.T) {

@@ -1,0 +1,45 @@
+{
+  "schema": "vrooli.sw23.git-path-set/1",
+  "boundaries": [
+    {
+      "name": "Agent Manager",
+      "paths": [
+        "scenarios/agent-manager/Makefile",
+        "scenarios/agent-manager/api/internal/wiring/shared_grant_pool_producers_test.go",
+        "scenarios/agent-manager/api/internal/wiring/testdata/standing-grant-concurrency-20.json"
+      ]
+    },
+    {
+      "name": "Prompt Manager",
+      "paths": [
+        "scenarios/prompt-manager/Makefile",
+        "scenarios/prompt-manager/api/internal/heartbeat/seeded_wake_canary_test.go",
+        "scenarios/prompt-manager/api/internal/heartbeat/st2_grant_pool_producer_integration_test.go",
+        "scenarios/prompt-manager/api/internal/heartbeat/testdata/finite-delivery-prompt.golden",
+        "scenarios/prompt-manager/cli/teams/teams_test.go"
+      ]
+    },
+    {
+      "name": "Swarm Manager",
+      "paths": [
+        "scenarios/swarm-manager/Makefile",
+        "scenarios/swarm-manager/api/internal/execution/st2_grant_pool_producer_integration_test.go"
+      ]
+    },
+    {
+      "name": "Shared packages and Research Desk",
+      "paths": [
+        "mk/st2-guarded-check.mk",
+        "packages/api-core/Makefile",
+        "scenarios/research-desk/scripts/st2-guarded-landing.sh",
+        "scenarios/research-desk/scripts/st2-landing-git-snapshot.sh",
+        "scenarios/research-desk/scripts/st2-landing-path-set.json",
+        "scenarios/research-desk/skills/research-coordination/references/scorecard.md",
+        "scenarios/research-desk/skills/research-coordination/scripts/scorecard.py",
+        "scenarios/research-desk/skills/research-coordination/scripts/test_scorecard.py",
+        "scenarios/research-desk/skills/research-coordination/scripts/testdata/sw23-line-accounting-example-v1.json",
+        "scenarios/research-desk/skills/research-coordination/templates/scorecard-baselines/standing-teams-work-routes-2026-11-09-v1.json"
+      ]
+    }
+  ]
+}

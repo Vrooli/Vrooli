@@ -1,0 +1,1220 @@
+{
+  "schema": "book-interiors/template/v1",
+  "type": "picture-book",
+  "title": "Picture book (art-led, ages 2 to 8)",
+  "audience": "read-aloud, ages 3 to 6 (2 to 8)",
+  "built": "2026-12-11",
+  "list": "11-book-type-templates",
+  "book_studio_reading_level": "picture-book",
+  "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+  "params": {
+    "trim, bleed, safe area": {
+      "page_shape": {
+        "value": "square",
+        "range": [
+          "square",
+          "landscape"
+        ],
+        "source": [
+          "01/spread-is-the-unit",
+          "01/trim-bleed-safe-numbers"
+        ],
+        "estimate": true,
+        "note": "Book Dash pages about 200 mm square (estimate from pixels); landscape also seen"
+      },
+      "trim_in": {
+        "value": "8.5 x 8.5",
+        "range": [
+          "8.25 x 8.25",
+          "8.5 x 8.5"
+        ],
+        "source": [
+          "01/trim-bleed-safe-numbers",
+          "10/picture-book-32-page-softcover"
+        ],
+        "estimate": true,
+        "note": "KDP regular trims have no square; both are on the large-trim table"
+      },
+      "spread_ratio": {
+        "value": "2:1",
+        "source": [
+          "01/spread-is-the-unit"
+        ]
+      },
+      "bleed_in": {
+        "value": 0.125,
+        "unit": "in on top, bottom, outside; 0 on the bind edge",
+        "source": [
+          "10/bleed-amount"
+        ]
+      },
+      "bleed_whole_file": {
+        "value": true,
+        "source": [
+          "10/bleed-all-or-nothing",
+          "10/bleed-decision-by-book-type"
+        ],
+        "note": "full-bleed spreads force bleed on the whole interior file"
+      },
+      "interior_safety_in": {
+        "value": 0.5,
+        "unit": "in from trim for text and non-bleed images",
+        "source": [
+          "10/interior-safety-margin"
+        ]
+      },
+      "gutter_keepout_pct_of_spread_width": {
+        "value": 8,
+        "range": [
+          5,
+          8
+        ],
+        "source": [
+          "01/gutter-safe-zone",
+          "02/gutter-keepout"
+        ],
+        "estimate": true,
+        "note": "no faces or key words in the centre band; derived from one photographed hardcover"
+      },
+      "text_from_trim_pct_of_spread_width": {
+        "value": 8,
+        "range": [
+          4,
+          10
+        ],
+        "source": [
+          "02/margins-from-trim-and-gutter"
+        ],
+        "estimate": true
+      },
+      "text_from_gutter_pct_of_spread_width": {
+        "value": 15,
+        "source": [
+          "02/margins-from-trim-and-gutter"
+        ],
+        "estimate": true
+      },
+      "single_pages_in_file": {
+        "value": true,
+        "source": [
+          "10/single-pages-only"
+        ],
+        "note": "design the 2:1 spread, export two facing single pages"
+      }
+    },
+    "pagination": {
+      "printed_pages": {
+        "value": 32,
+        "range": [
+          16,
+          48
+        ],
+        "source": [
+          "01/page-count-multiples-of-8",
+          "02/twelve-spreads-twenty-four-pages"
+        ],
+        "note": "multiples of 8; nonfiction picture book to 96"
+      },
+      "story_spreads": {
+        "value": 12,
+        "source": [
+          "01/twelve-story-spreads-in-the-corpus",
+          "02/book-dash-spread-count"
+        ],
+        "note": "self-ended 32 = 24 story pages"
+      },
+      "image_set": {
+        "value": "14 = cover + 12 spreads + closing page",
+        "source": [
+          "01/twelve-story-spreads-in-the-corpus"
+        ]
+      },
+      "manuscript_segments": {
+        "value": 27,
+        "range": [
+          24,
+          28
+        ],
+        "source": [
+          "01/split-manuscript-into-26-to-28",
+          "02/twelve-spreads-twenty-four-pages"
+        ],
+        "derived": true,
+        "note": "cut the text into 26 to 28 strips, not 32"
+      },
+      "beginning_middle_end_split": {
+        "value": [
+          0.25,
+          0.5,
+          0.25
+        ],
+        "source": [
+          "01/tension-then-release-structure"
+        ],
+        "derived": true,
+        "note": "quarter / half / quarter; 7/14/7 on a 28-page story, about 3/6/3 of 12 spreads (derived); rule of thumb from one teacher, not a gate"
+      },
+      "min_pages_kdp_softcover": {
+        "value": 24,
+        "source": [
+          "10/page-count-min-and-even",
+          "10/picture-book-32-page-softcover"
+        ],
+        "note": "KDP hardcover needs 75 pages, so the 32-page picture book is softcover on KDP"
+      },
+      "spread_or_single_per_story_page": {
+        "value": "chosen per beat",
+        "source": [
+          "01/spread-or-single-chosen-for-pace"
+        ]
+      }
+    },
+    "grid and text placement": {
+      "text_zone": {
+        "value": "chosen after the picture, in the quiet zone the art leaves",
+        "source": [
+          "01/zone-before-text",
+          "02/plan-the-zone-before-the-art"
+        ]
+      },
+      "quiet_zone_size_pct": {
+        "value": {
+          "width_of_page": [
+            35,
+            45
+          ],
+          "height_of_page": [
+            10,
+            25
+          ]
+        },
+        "source": [
+          "02/zone-size-spec"
+        ],
+        "note": "asked of the art step, per text block"
+      },
+      "quiet_zone_min_pct_of_spread": {
+        "value": 28,
+        "source": [
+          "02/zone-size-spec"
+        ],
+        "estimate": true,
+        "note": "plain wash, Ann-Nem-Oh-Nee"
+      },
+      "blocks_per_spread_max": {
+        "value": 3,
+        "range": [
+          1,
+          4
+        ],
+        "source": [
+          "01/block-count-and-size-per-spread",
+          "02/block-max-three-per-spread"
+        ],
+        "note": "4 only for a staggered conversation"
+      },
+      "lines_per_block": {
+        "value": [
+          2,
+          6
+        ],
+        "source": [
+          "02/text-block-shapes"
+        ],
+        "note": "on art; 1 to 3 lines when several blocks"
+      },
+      "block_width_pct_of_spread_on_art": {
+        "value": [
+          20,
+          35
+        ],
+        "source": [
+          "02/text-block-shapes"
+        ]
+      },
+      "block_width_pct_of_page_on_paper_page": {
+        "value": [
+          45,
+          65
+        ],
+        "source": [
+          "02/text-block-shapes",
+          "02/text-block-on-a-text-page"
+        ]
+      },
+      "text_share_pct_of_spread_area": {
+        "value": [
+          2,
+          6
+        ],
+        "source": [
+          "01/block-count-and-size-per-spread",
+          "02/text-share-of-the-spread"
+        ]
+      },
+      "anchor_mode": {
+        "value": "free per spread on art; fixed on a paper-page template",
+        "source": [
+          "01/block-position-moves-per-spread",
+          "01/fixed-anchor-is-a-rhythm",
+          "02/disagree-anchor"
+        ]
+      },
+      "gaze_offset_pct_of_spread_width": {
+        "value": [
+          5,
+          12
+        ],
+        "source": [
+          "02/place-by-gaze-and-speaker"
+        ],
+        "note": "from the focal figure, in the whitespace it looks into"
+      },
+      "speaker_offset_pct_of_spread_width": {
+        "value": 15,
+        "source": [
+          "01/text-zone-table"
+        ],
+        "note": "maximum, from the mouth, at speaker height"
+      },
+      "text_on_faces_or_detail": {
+        "value": "never",
+        "source": [
+          "01/text-never-on-faces-or-detail",
+          "02/text-never-on-the-pattern"
+        ]
+      },
+      "text_container": {
+        "value": "none (no box, band or tint); a flat wash or painted strip only where the art has no quiet zone",
+        "source": [
+          "02/zone-made-by-a-wash",
+          "02/black-type-on-a-light-strip"
+        ]
+      },
+      "wash_opacity": {
+        "value": 0.6,
+        "source": [
+          "02/zone-made-by-a-wash"
+        ],
+        "estimate": true,
+        "note": "dominant colour at 60 % opacity (one book)"
+      },
+      "text_page_ground": {
+        "value": "#F3F3F1 with grain",
+        "source": [
+          "01/paper-tone-and-ornament",
+          "02/text-page-types"
+        ],
+        "note": "off-white paper or the art paper cream; never tinted to the art; one book measured"
+      },
+      "text_page_vertical_anchor": {
+        "value": "follows the art focal point; fixed 34-66 % when the template fixes it",
+        "source": [
+          "01/text-page-follows-art-height",
+          "01/text-page-anchor-and-measure"
+        ]
+      }
+    },
+    "type chassis": {
+      "body_face_class": {
+        "value": "light geometric or rounded sans (19 of 25 Book Dash); old-style serif the alternative (5 of 25)",
+        "source": [
+          "02/geometric-sans-dominates-book-dash",
+          "02/book-dash-type-table"
+        ]
+      },
+      "faces_per_book": {
+        "value": 1,
+        "range": [
+          1,
+          2
+        ],
+        "source": [
+          "02/one-face-one-size-per-book",
+          "02/disagree-one-face-vs-two"
+        ],
+        "note": "second face for one named role only: sound words, a second voice, the cover title"
+      },
+      "body_size_pt": {
+        "value": 22,
+        "range": [
+          14,
+          30
+        ],
+        "unit": "on a 200 mm square page",
+        "source": [
+          "02/book-dash-type-table",
+          "02/size-ladder-by-reader",
+          "02/disagree-type-size"
+        ],
+        "estimate": true,
+        "note": "judge by the white around it; trade teachers say 14-18"
+      },
+      "leading_ratio": {
+        "value": 1.32,
+        "range": [
+          1.35,
+          1.45
+        ],
+        "source": [
+          "02/leading-ratio"
+        ],
+        "note": "open to 1.6 for centred blocks of 2-4 lines"
+      },
+      "measure_chars": {
+        "value": 26,
+        "range": [
+          25,
+          45
+        ],
+        "source": [
+          "02/characters-per-line",
+          "02/disagree-line-length"
+        ],
+        "derived": true,
+        "note": "display block, not running text"
+      },
+      "alignment": {
+        "value": "flush left ragged right on or beside art; centred for 2-6 lines on its own page",
+        "source": [
+          "02/left-vs-centred",
+          "02/disagree-alignment"
+        ]
+      },
+      "justify": {
+        "value": "never",
+        "source": [
+          "02/ragged-right-never-justified"
+        ]
+      },
+      "hyphenation": {
+        "value": "off in blocks",
+        "source": [
+          "02/no-hyphens-in-short-blocks"
+        ]
+      },
+      "line_breaks": {
+        "value": "by beat, clause or rhyme; never by box width",
+        "source": [
+          "02/break-by-beat",
+          "02/rhyme-breaks-at-the-rhyme",
+          "01/line-breaks-by-phrase"
+        ]
+      },
+      "refrain": {
+        "value": "one beat per line, fixed position, verbatim",
+        "source": [
+          "02/refrain-one-beat-per-line",
+          "02/refrain-verbatim-fixed-position"
+        ]
+      },
+      "couplet_per_block": {
+        "value": true,
+        "source": [
+          "02/couplet-per-block"
+        ]
+      },
+      "type_colour": {
+        "value": "#222 or near-black on light ground; light on dark ground; size, weight and leading hold when colour flips",
+        "source": [
+          "02/black-or-near-black-default",
+          "02/flip-colour-keep-size",
+          "01/text-colour-follows-the-ground"
+        ]
+      },
+      "emphasis_per_block": {
+        "value": 1,
+        "unit": "word, at 1.6x to 4x body",
+        "source": [
+          "02/emphasis-one-per-block"
+        ]
+      },
+      "loudness_ladder_x_body": {
+        "value": {
+          "whisper": [
+            0.2,
+            0.4
+          ],
+          "speech": 1,
+          "emphasis": [
+            1.3,
+            1.6
+          ],
+          "call": [
+            2,
+            2.5
+          ],
+          "exclamation": [
+            3,
+            4
+          ]
+        },
+        "source": [
+          "02/loudness-ladder",
+          "01/size-ladder"
+        ],
+        "estimate": true
+      },
+      "sound_words": {
+        "value": {
+          "max_per_book": 3,
+          "size_x_body": [
+            2.5,
+            3
+          ]
+        },
+        "source": [
+          "02/sound-words-big-and-few"
+        ],
+        "note": "or tiny tags at 1/6 of the main line (02/sound-words-small-and-tucked)"
+      },
+      "turn_text": {
+        "value": "sentence, rhyme or question ends at the turn; ellipsis handshake when a sentence runs across it",
+        "source": [
+          "02/turn-is-punctuation",
+          "02/ellipsis-handshake",
+          "02/preposition-break-only-at-suspense"
+        ]
+      },
+      "min_type_pt_print": {
+        "value": 7,
+        "unit": "pt, except licence lines",
+        "source": [
+          "10/min-7pt",
+          "02/disagree-min-size"
+        ],
+        "note": "imprint 5-7 pt (est) is below the KDP floor"
+      },
+      "quotes_and_ellipsis": {
+        "value": "curly quotes; ellipsis character",
+        "source": [
+          "02/curly-quotes-and-ellipsis-character"
+        ]
+      },
+      "caps_letterspacing_pct": {
+        "value": [
+          5,
+          12
+        ],
+        "source": [
+          "02/letter-spacing-on-caps"
+        ]
+      }
+    },
+    "words": {
+      "words_per_spread_age_2_5": {
+        "value": {
+          "mean": [
+            10,
+            30
+          ],
+          "range": [
+            5,
+            30
+          ]
+        },
+        "source": [
+          "02/book-dash-words-per-spread",
+          "01/words-per-spread-calibration"
+        ]
+      },
+      "words_per_book_12_spreads": {
+        "value": [
+          85,
+          370
+        ],
+        "source": [
+          "02/book-dash-words-per-spread"
+        ]
+      },
+      "words_per_spread_read_aloud_4_8": {
+        "value": [
+          35,
+          60
+        ],
+        "source": [
+          "02/read-aloud-long-form-bands"
+        ],
+        "note": "book 450-800"
+      },
+      "total_words_ceiling": {
+        "value": {
+          "typical": 500,
+          "max": 1000
+        },
+        "source": [
+          "01/picture-book-total-word-counts",
+          "02/disagree-word-count"
+        ],
+        "note": "another teacher: 150-1000, trending to 300"
+      },
+      "word_curve": {
+        "value": "heaviest spread at the meeting or setup; least text and largest art at the emotional peak; last spread lightest",
+        "source": [
+          "01/word-count-curve-follows-the-story",
+          "01/word-count-curve-rules",
+          "02/text-volume-peaks-then-drops",
+          "02/sparse-end-spread"
+        ]
+      },
+      "wordless_spreads": {
+        "value": 1,
+        "range": [
+          1,
+          3
+        ],
+        "source": [
+          "02/disagree-silent-spread-count",
+          "01/wordless-spread-after-the-longest-text"
+        ],
+        "note": "of 12; one after the heaviest text; 2-3 only in a wordless-peak book"
+      },
+      "text_heavy_threshold_words": {
+        "value": 40,
+        "source": [
+          "01/word-count-curve-rules"
+        ],
+        "estimate": true,
+        "note": "a spread of about 40 words or more is followed by a text-light one"
+      },
+      "text_does_not_repeat_picture": {
+        "value": true,
+        "source": [
+          "02/text-must-not-repeat-the-picture"
+        ]
+      }
+    },
+    "colour roles": {
+      "ground_per_beat": {
+        "value": "change dominant ground hue at each beat, saturation mid",
+        "source": [
+          "01/ground-colour-per-beat"
+        ]
+      },
+      "emotion_to_ground": {
+        "value": "one table fixed per book; no universal table",
+        "source": [
+          "01/emotion-to-ground-table",
+          "01/where-sources-disagree"
+        ]
+      },
+      "speaker_colour": {
+        "value": "one hue family per character, constant for the whole book",
+        "source": [
+          "01/colour-per-speaker",
+          "02/colour-per-speaker-stays-for-the-book"
+        ]
+      },
+      "colour_budget": {
+        "value": "optional: grey world, coloured hero on a halo keyed to emotion",
+        "source": [
+          "01/colour-budget-grey-world-coloured-hero"
+        ]
+      },
+      "paper_grain": {
+        "value": "one grain layer over everything",
+        "source": [
+          "01/paper-grain-unifies"
+        ]
+      },
+      "cover_vs_interior_colour": {
+        "value": "may differ deliberately",
+        "source": [
+          "01/cover-white-vs-bleed",
+          "02/cover-colour-not-used-inside"
+        ]
+      }
+    },
+    "furniture and devices": {
+      "envelope": {
+        "value": "cover; belongs-to page; endpaper spread; imprint + title spread; story; endpaper or closing page; back cover",
+        "source": [
+          "01/envelope-sequence-table",
+          "01/front-matter-order"
+        ]
+      },
+      "endpapers": {
+        "value": "pattern spread front and back, identical or with one change",
+        "source": [
+          "01/endpaper-pattern-spreads",
+          "02/endpapers-carry-the-joke"
+        ]
+      },
+      "belongs_to_line_pct_of_page_width": {
+        "value": [
+          30,
+          55
+        ],
+        "source": [
+          "01/belongs-to-page"
+        ]
+      },
+      "imprint_type_pt": {
+        "value": [
+          5,
+          7
+        ],
+        "source": [
+          "02/imprint-type-size",
+          "01/imprint-spread"
+        ],
+        "estimate": true,
+        "note": "serif, justified italic allowed; KDP floor 7 pt applies on KDP files"
+      },
+      "exit_page_spot": {
+        "value": {
+          "size_pct_of_page": [
+            15,
+            20
+          ],
+          "from_bottom_pct": 10
+        },
+        "source": [
+          "01/back-page-spot-sizes"
+        ],
+        "note": "one spot, no text; 15 % at about 10 % from the bottom edge in one book, 20 % in another"
+      },
+      "drop_initial": {
+        "value": "once, to open the story, 2-3 lines",
+        "source": [
+          "01/drop-initial-as-entry-mark",
+          "02/drop-cap-once"
+        ]
+      },
+      "cover_title": {
+        "value": "lettered into the art, key word large (about 3x) and function words small; never a band",
+        "source": [
+          "01/cover-title-is-art",
+          "02/cover-key-word-big",
+          "02/title-sits-in-the-art"
+        ]
+      },
+      "cover_title_height_pct_of_cover": {
+        "value": [
+          11,
+          17
+        ],
+        "source": [
+          "02/title-size-per-line"
+        ],
+        "note": "per line; 11-14 typical, brush script about 17"
+      },
+      "cover_credits": {
+        "value": "one baseline, about 5 % of cover height when set over art",
+        "source": [
+          "02/credits-line"
+        ]
+      },
+      "cover_image_recurs_inside": {
+        "value": true,
+        "source": [
+          "01/cover-promises-an-inside-spread",
+          "02/cover-image-is-an-inside-spread"
+        ]
+      },
+      "recurring_witness_character": {
+        "value": {
+          "spreads": "most (9 of 12 Sbu, 10 of 13 Oyisa, 12 of 12 Sima and Siza)",
+          "size_pct_of_page_height": [
+            8,
+            12
+          ],
+          "closing_page": "alone"
+        },
+        "source": [
+          "01/recurring-witness-character"
+        ]
+      },
+      "stage_constancy": {
+        "value": "fix the stage, vary the actors, on repeated wide spreads",
+        "source": [
+          "01/stage-constancy"
+        ]
+      },
+      "balloons": {
+        "value": "none by default; exception for crowds and classrooms",
+        "source": [
+          "02/disagree-balloons",
+          "02/balloons-by-exception"
+        ]
+      },
+      "participation_space": {
+        "value": "drawn into the picture, not a box",
+        "source": [
+          "01/answer-space-is-part-of-the-art"
+        ]
+      }
+    }
+  },
+  "page_types": [
+    {
+      "id": "FB",
+      "role": "full-bleed painting, text in the quiet zone",
+      "share": "6-9 of 12 as home family",
+      "text": "One painting across both pages; text directly on the art, no band or box, in the emptiest region.",
+      "source": [
+        "01/full-bleed-text-in-negative-space",
+        "01/default-twelve-spread-recipe"
+      ]
+    },
+    {
+      "id": "HP",
+      "role": "art page + paper text page",
+      "share": "6-9 of 12 as home family",
+      "text": "One square page bleeds on three edges, facing page is paper with one block (45-65 % of page width).",
+      "source": [
+        "01/art-page-plus-paper-text-page",
+        "02/art-page-text-page-pairs"
+      ]
+    },
+    {
+      "id": "WS",
+      "role": "white ground, spot art",
+      "share": "6-9 of 12 as home family",
+      "text": "Unframed spot art with feathered edge, ink 25-60 % of spread, white carries the type.",
+      "source": [
+        "01/white-ground-spot-pages",
+        "02/spot-art-share"
+      ]
+    },
+    {
+      "id": "FF",
+      "role": "full spread with brush circle",
+      "share": "event or home",
+      "text": "Art across both pages, text in a hand-brushed white circle about 62 % of page width on the right page.",
+      "source": [
+        "01/full-spread-with-brush-circle",
+        "02/text-circle-on-wash"
+      ]
+    },
+    {
+      "id": "SB",
+      "role": "split colour page + bubble",
+      "share": "event",
+      "text": "One flat colour page with an oval close-up (about 85 % of page height) plus one wide establishing page.",
+      "source": [
+        "01/split-colour-page-and-bubble"
+      ]
+    },
+    {
+      "id": "DV",
+      "role": "disc vignette",
+      "share": "event",
+      "text": "White pages with discs 75-90 % of page height alternate with full-bleed spreads.",
+      "source": [
+        "01/disc-vignette-grammar"
+      ]
+    },
+    {
+      "id": "EV-wide",
+      "role": "wide full-bleed for scale",
+      "share": "2-4 event spreads per book",
+      "text": "A wide spread for scale or place; the biggest scale change lands on the turn.",
+      "source": [
+        "01/default-twelve-spread-recipe",
+        "01/biggest-scale-change-on-the-turn"
+      ]
+    },
+    {
+      "id": "EV-close",
+      "role": "close-up in bubble or disc for feeling",
+      "share": "2-4 event spreads per book",
+      "text": "A close-up carries the emotion.",
+      "source": [
+        "01/default-twelve-spread-recipe"
+      ]
+    },
+    {
+      "id": "EV-gutter",
+      "role": "gutter-crossing picture",
+      "share": "1 near the climb (1-6 per book across the corpus)",
+      "text": "A figure or a path crosses the fold; faces never sit in it.",
+      "source": [
+        "01/figure-crosses-the-gutter",
+        "01/one-true-gutter-spread",
+        "01/where-sources-disagree"
+      ]
+    },
+    {
+      "id": "WL",
+      "role": "wordless spread",
+      "share": "1 of 12 (up to 3)",
+      "text": "No text frame; follows the heaviest text spread.",
+      "source": [
+        "01/wordless-mode",
+        "02/disagree-silent-spread-count"
+      ]
+    },
+    {
+      "id": "PP",
+      "role": "panel page used once",
+      "share": "at most 1 per book",
+      "text": "A 2 x 2 comic grid for a list, then broken.",
+      "source": [
+        "01/panel-page-used-once",
+        "02/panel-page-once"
+      ]
+    },
+    {
+      "id": "CL",
+      "role": "closing single page",
+      "share": "1",
+      "text": "One page, one spot, no text.",
+      "source": [
+        "01/back-page-spot-sizes"
+      ]
+    }
+  ],
+  "sequence_rules": [
+    {
+      "id": "home-family",
+      "rule": "Pick one home family and spend 2 to 4 spreads on event types; pure-family books work when camera and scale change every spread.",
+      "source": [
+        "01/book-form-families",
+        "01/default-twelve-spread-recipe"
+      ]
+    },
+    {
+      "id": "class-run",
+      "rule": "Never run the same spread class more than 3 times in a row.",
+      "source": [
+        "01/spread-class-sequencing"
+      ]
+    },
+    {
+      "id": "text-side",
+      "rule": "Alternate the text side every 1 to 2 spreads; never the same side three times in a row.",
+      "source": [
+        "01/text-side-alternation-rule"
+      ]
+    },
+    {
+      "id": "camera",
+      "rule": "Change camera distance on every turn, or at least every second spread; reveal the biggest scale change on the turn.",
+      "source": [
+        "01/scale-and-camera-alternation",
+        "01/biggest-scale-change-on-the-turn"
+      ]
+    },
+    {
+      "id": "text-after-art",
+      "rule": "Follow a text-heavy spread with a text-light or wordless one.",
+      "source": [
+        "01/wordless-spread-after-the-longest-text",
+        "02/wordless-after-the-heaviest-text"
+      ]
+    },
+    {
+      "id": "calm-loud",
+      "rule": "Alternate calm and loud spreads; repeat a frame then break it once at the end.",
+      "source": [
+        "02/calm-and-loud-alternate",
+        "01/repeat-frame-then-break",
+        "02/repeat-then-break"
+      ]
+    },
+    {
+      "id": "turn",
+      "rule": "Design every turn: hook at the foot of the left page, payoff on the next spread; rhyme lands after the turn.",
+      "source": [
+        "01/page-turn-is-the-unit",
+        "01/hook-then-answer-picture",
+        "01/rhyme-lands-after-the-turn"
+      ]
+    },
+    {
+      "id": "motion",
+      "rule": "Subject motion runs left to right, the direction of the turn.",
+      "source": [
+        "01/motion-direction-equals-turn-direction"
+      ]
+    },
+    {
+      "id": "bookend",
+      "rule": "Open and close on the same composition or object.",
+      "source": [
+        "01/bookend-composition",
+        "02/bookend-line"
+      ]
+    },
+    {
+      "id": "mid-pivot",
+      "rule": "Mark the turning point with one grid change.",
+      "source": [
+        "01/mid-book-pivot"
+      ]
+    },
+    {
+      "id": "one-reveal",
+      "rule": "One idea and one reveal per spread.",
+      "source": [
+        "01/one-reveal-per-spread",
+        "02/one-beat-per-spread"
+      ]
+    },
+    {
+      "id": "pan",
+      "rule": "Consecutive full-bleed spreads can pan with a shared horizon.",
+      "source": [
+        "01/two-spread-pan"
+      ]
+    }
+  ],
+  "weak_form_replaced": [
+    {
+      "weak": "One art box 261 pt wide (62 % of the page), 13-15 % of the page area, the same footprint on every page",
+      "instead": "footprint follows the beat: bleed, vignette, white spot, wordless; picture 65-85 % of page height or full bleed",
+      "source": [
+        "01/what-the-weak-form-does",
+        "02/weak-one-box"
+      ]
+    },
+    {
+      "weak": "Text always below the picture, centred, 12 pt, 1-4 lines, 38-80 % of the page empty",
+      "instead": "text in the quiet zone or on its own page, position per spread, size by voice",
+      "source": [
+        "02/weak-text-under",
+        "01/text-zone-table"
+      ]
+    },
+    {
+      "weak": "Line breaks by box width (\"hair!\" alone on a line); no turn awareness",
+      "instead": "break by beat; hook, turn and payoff",
+      "source": [
+        "02/weak-wrap-breaks",
+        "02/weak-no-turn"
+      ]
+    },
+    {
+      "weak": "Sound word as plain caps in the caption; no voice by size or colour",
+      "instead": "sound lives in the art; loudness ladder",
+      "source": [
+        "02/weak-plain-sound",
+        "02/weak-no-voice"
+      ]
+    },
+    {
+      "weak": "Cover is the first art box with a logo and level badge; licence pages 12-53 % of the book",
+      "instead": "title lettered into the art; designed envelope with one imprint spread and one exit spot",
+      "source": [
+        "02/weak-no-cover",
+        "02/weak-backmatter"
+      ]
+    }
+  ],
+  "randomise": {
+    "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+    "parameters": [
+      {
+        "name": "home family",
+        "path": "page_types.home",
+        "kind": "choice",
+        "choices": [
+          "FB",
+          "HP",
+          "WS",
+          "FF",
+          "SB",
+          "DV"
+        ],
+        "source": [
+          "01/book-form-families"
+        ],
+        "constraint": "one per book; 6-9 of 12 spreads"
+      },
+      {
+        "name": "event spreads",
+        "path": "page_types.event_count",
+        "kind": "int",
+        "range": [
+          2,
+          4
+        ],
+        "source": [
+          "01/default-twelve-spread-recipe"
+        ]
+      },
+      {
+        "name": "first text side",
+        "path": "grid and text placement.text_side_start",
+        "kind": "choice",
+        "choices": [
+          "left",
+          "right"
+        ],
+        "source": [
+          "01/text-side-alternation-rule"
+        ],
+        "constraint": "alternation rule still holds"
+      },
+      {
+        "name": "body size",
+        "path": "type chassis.body_size_pt",
+        "kind": "range",
+        "range": [
+          14,
+          30
+        ],
+        "source": [
+          "02/book-dash-type-table"
+        ],
+        "constraint": "quiet zone still fits at this size"
+      },
+      {
+        "name": "leading",
+        "path": "type chassis.leading_ratio",
+        "kind": "range",
+        "range": [
+          1.35,
+          1.45
+        ],
+        "source": [
+          "02/leading-ratio"
+        ]
+      },
+      {
+        "name": "alignment",
+        "path": "type chassis.alignment",
+        "kind": "choice",
+        "choices": [
+          "left",
+          "centred"
+        ],
+        "source": [
+          "02/left-vs-centred"
+        ],
+        "constraint": "centred only for 2-6 lines on its own page"
+      },
+      {
+        "name": "block width on art",
+        "path": "grid and text placement.block_width_pct_of_spread_on_art",
+        "kind": "range",
+        "range": [
+          20,
+          35
+        ],
+        "source": [
+          "02/text-block-shapes"
+        ]
+      },
+      {
+        "name": "words per spread mean",
+        "path": "words.words_per_spread_age_2_5.mean",
+        "kind": "range",
+        "range": [
+          10,
+          30
+        ],
+        "source": [
+          "02/book-dash-words-per-spread"
+        ],
+        "constraint": "age band decides: board 3-5, read-aloud 35-60"
+      },
+      {
+        "name": "wordless spreads",
+        "path": "words.wordless_spreads",
+        "kind": "int",
+        "range": [
+          1,
+          3
+        ],
+        "source": [
+          "02/disagree-silent-spread-count"
+        ]
+      },
+      {
+        "name": "gutter-crossing spreads",
+        "path": "page_types.EV-gutter",
+        "kind": "int",
+        "range": [
+          1,
+          6
+        ],
+        "source": [
+          "01/where-sources-disagree"
+        ],
+        "constraint": "faces never in the fold"
+      },
+      {
+        "name": "emotion-to-ground table",
+        "path": "colour roles.emotion_to_ground",
+        "kind": "choice",
+        "choices": [
+          "author a table per book"
+        ],
+        "source": [
+          "01/emotion-to-ground-table"
+        ]
+      },
+      {
+        "name": "cover title treatment",
+        "path": "furniture and devices.cover_title",
+        "kind": "choice",
+        "choices": [
+          "key word large",
+          "title on a path",
+          "title as speech",
+          "title in the sky"
+        ],
+        "source": [
+          "02/cover-key-word-big",
+          "02/title-on-a-path",
+          "02/title-as-speech",
+          "02/title-sits-in-the-art"
+        ]
+      }
+    ],
+    "invariants": [
+      {
+        "id": "no-box",
+        "rule": "text is never set in a band or box under a small picture",
+        "source": [
+          "02/weak-same-for-machine-and-llm",
+          "01/weak-form-check-list"
+        ]
+      },
+      {
+        "id": "no-face",
+        "rule": "text never covers a face or busy detail",
+        "source": [
+          "01/text-never-on-faces-or-detail"
+        ]
+      },
+      {
+        "id": "gutter",
+        "rule": "no faces or key words in the gutter band",
+        "source": [
+          "01/gutter-safe-zone"
+        ]
+      },
+      {
+        "id": "class-run-3",
+        "rule": "no spread class more than 3 times in a row",
+        "source": [
+          "01/spread-class-sequencing"
+        ]
+      },
+      {
+        "id": "ragged",
+        "rule": "text is never justified",
+        "source": [
+          "02/ragged-right-never-justified"
+        ]
+      },
+      {
+        "id": "bleed",
+        "rule": "any bleed page means the whole file has bleed",
+        "source": [
+          "10/bleed-all-or-nothing"
+        ]
+      }
+    ]
+  },
+  "counts": {
+    "params": 80,
+    "page_types": 12,
+    "sequence_rules": 12,
+    "randomised": 12,
+    "invariants": 6
+  }
+}
